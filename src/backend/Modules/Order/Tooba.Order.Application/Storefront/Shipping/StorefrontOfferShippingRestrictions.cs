@@ -9,8 +9,8 @@ namespace Tooba.Order.Application.Storefront.Shipping;
 
 /// <summary>
 /// Order-owned read-only eligibility for the legacy storefront path. The existing group planner
-/// remains responsible for membership. A code can be displayed for one line without authorizing it
-/// for another line or group; selection and final submission both check every actual group member.
+/// remains responsible for membership. A code is displayed only for a complete legacy seller
+/// group; selection and final submission check every actual group member.
 /// </summary>
 public sealed class StorefrontOfferShippingRestrictions(
     IOfferFulfillmentAssignmentLookup assignments,
@@ -99,6 +99,6 @@ public sealed class StorefrontOfferShippingEligibility(
         return ids.Length > 0 && ids.All(id => AllowsLine(id, code));
     }
 
-    public bool AllowsAny(string code) =>
-        methodsByLine.Keys.Any(id => AllowsLine(id, code));
+    public bool AllowsAnyGroup(IEnumerable<IEnumerable<Guid>> groups, string code) =>
+        groups.Any(group => AllowsGroup(group, code));
 }

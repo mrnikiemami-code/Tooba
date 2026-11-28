@@ -632,6 +632,7 @@ export function StorefrontShippingGroupCards({
   unassigned,
   methodByLine,
   methods,
+  sellerMethodCodes,
   unavailableNotices = [],
   currency,
   schedules,
@@ -650,6 +651,7 @@ export function StorefrontShippingGroupCards({
   unassigned: readonly UnassignedSellerBlock[];
   methodByLine: Readonly<Record<string, string>>;
   methods: readonly StorefrontShippingMethod[];
+  sellerMethodCodes?: Readonly<Record<string, readonly string[]>>;
   /**
    * TB-165: توضیح سطح-روش برای روش‌های بدون نرخ معتبر. نرخ‌دهی مالک روش به فروشندهٔ سبد وابسته
    * نیست، بنابراین این بلوک یک‌بار و بدون نسبت‌دادن به فروشندهٔ خاص رندر می‌شود و هرگز روش را
@@ -679,6 +681,9 @@ export function StorefrontShippingGroupCards({
   onSelectDate: (groupKey: string, value: string) => void;
   onSelectWindow: (groupKey: string, value: string) => void;
 }) {
+  const methodsForSeller = (sellerId: string) => sellerMethodCodes
+    ? methods.filter(method => sellerMethodCodes[sellerId]?.includes(method.methodCode))
+    : methods;
   // TB-229: نام نمایشی فروشنده از همان گروه‌های واقعی سبد؛ هیچ نام/شناسهٔ ساختگی ساخته نمی‌شود.
   const sellerNames: Record<string, string> = {};
   const lineById: Record<string, StorefrontCartLine> = {};
@@ -808,7 +813,7 @@ export function StorefrontShippingGroupCards({
                       key={line.lineId}
                       line={line}
                       methodCode={methodByLine[line.lineId] ?? ""}
-                      methods={methods}
+                      methods={methodsForSeller(seller.sellerPartyId)}
                       testIdPrefix={`shipping-group-method-${seller.sellerPartyId}`}
                       onSelectMethod={onSelectMethod}
                     />
@@ -845,7 +850,7 @@ export function StorefrontShippingGroupCards({
                       key={line.lineId}
                       line={line}
                       methodCode={methodByLine[line.lineId] ?? group.methodCode}
-                      methods={methods}
+                      methods={methodsForSeller(group.sellerPartyId)}
                       testIdPrefix={`shipping-group-method-${group.identity}`}
                       onSelectMethod={onSelectMethod}
                     />

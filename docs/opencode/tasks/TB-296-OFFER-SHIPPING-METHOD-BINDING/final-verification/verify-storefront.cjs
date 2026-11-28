@@ -194,8 +194,9 @@ async function createGuestCart(customer, offerId) {
       { ...customer.auth });
     const automaticMethods = (proj16.body?.methods ?? []).map(m => m.methodCode).sort();
     const adminCandidates = (await call(`/v1/admin/offers/${offerA.offerId}/shipping-methods?language=fa`, "GET", undefined, admin.headers)).body?.methods ?? [];
-    rec("SHIP-16", proj16.status === 200 && automaticMethods.includes("tipax:express") && adminCandidates.length >= 2 ? "FAIL" : "FAIL",
-      { status: proj16.status, projectionMethods: automaticMethods, adminCandidates: adminCandidates.map(m => m.methodId), note: "service-level post capture maps to code 'post'; legacy option methods are 'post:<option>'" });    // SHIP-18: two offers in the same seller group with disjoint allowlists -> group unavailable.
+    const expectedCodes16 = [...new Set(adminCandidates.map(m => m.optionCode ? `${m.serviceCode}:${m.optionCode}` : m.serviceCode))].sort();
+    rec("SHIP-16", proj16.status === 200 && expectedCodes16.includes("post") && expectedCodes16.includes("tipax:express") && JSON.stringify(automaticMethods) === JSON.stringify(expectedCodes16) ? "PASS" : "FAIL",
+      { status: proj16.status, projectionMethods: automaticMethods, expectedCodes: expectedCodes16, adminCandidates: adminCandidates.map(m => m.methodId), note: "exact published bindings, including service-level post; no invented option aliases; future-publication subcase still required" });    // SHIP-18: two offers in the same seller group with disjoint allowlists -> group unavailable.
     const sellerOfA = psql(`select seller_party_id from offer.offers where offer_id=${quote(offerId)}`);
     const offerBId = psql(`select o.offer_id from offer.offers o join pricing.prices p on p.offer_id=o.offer_id and p.status='Active' join inventory.stock_positions s on s.offer_id=o.offer_id where o.seller_party_id=${quote(sellerOfA)} and o.offer_id<>${quote(offerId)} and o.status='Active' and o.channel='Marketplace' and o.fulfillment_responsibility is null and s.on_hand>1 and not exists(select 1 from "order".order_lines l where l.offer_id=o.offer_id) order by o.offer_id limit 1`).trim();
     if (/^[0-9a-f-]{36}$/i.test(offerBId)) {

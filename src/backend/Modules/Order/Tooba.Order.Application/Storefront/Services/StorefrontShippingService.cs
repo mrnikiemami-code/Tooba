@@ -269,8 +269,9 @@ public sealed class StorefrontShippingService
             var preparationDays = StorefrontShippingCalculator.SellerPreparationDays(seller, _shippingOptions);
             foreach (var method in eligibleMethods)
             {
-                if (offerEligibility is not null && !cart.Lines.Any(line =>
-                    line.SellerPartyId == seller && offerEligibility.AllowsLine(line.LineId, method.MethodCode)))
+                if (offerEligibility is not null && !offerEligibility.AllowsGroup(
+                    cart.Lines.Where(line => line.SellerPartyId == seller).Select(line => line.LineId),
+                    method.MethodCode))
                 {
                     continue;
                 }
@@ -499,11 +500,6 @@ public sealed class StorefrontShippingService
             : null;
         var legacyWindow = (request.SelectedDeliveryTimeWindow ?? string.Empty).Trim();
 
-        if (!multiGroupWrite && legacySelectedDate is null)
-        {
-            throw new StorefrontOrderException(StorefrontOrderErrors.ShippingDeliveryInvalid);
-        }
-
         var sellerByLine = cart.Lines.ToDictionary(x => x.LineId, x => x.SellerPartyId);
         var validatedGroups = new List<CartShippingGroupRequest>(requestedGroups.Count);
 
@@ -517,7 +513,9 @@ public sealed class StorefrontShippingService
             }
 
             if (eligibleMethods.OfferEligibility is { } offerEligibility
-                && !offerEligibility.AllowsGroup(requested.CartLineIds, requested.MethodCode))
+                && (!offerEligibility.AllowsGroup(requested.CartLineIds, requested.MethodCode)
+                    || !offerEligibility.AllowsGroup(cart.Lines.Where(line => line.SellerPartyId == groupSeller)
+                        .Select(line => line.LineId), requested.MethodCode)))
             {
                 throw new StorefrontOrderException(StorefrontOrderErrors.ShippingMethodUnavailable);
             }
@@ -535,7 +533,7 @@ public sealed class StorefrontShippingService
             var groupDate = requested.SelectedDeliveryDate;
             if (groupDate is null)
             {
-                if (multiGroupWrite)
+                if (multiGroupWrite || legacySelectedDate is null)
                 {
                     throw new StorefrontOrderException(StorefrontOrderErrors.ShippingDeliveryInvalid);
                 }
@@ -950,6 +948,12 @@ public sealed class StorefrontShippingService
         var catalog = await _shippingCatalog.ListAsync(cancellationToken);
         var services = catalog.Where(x => x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Code).ToList();
 
+        var offerEligibility = await ResolveOfferEligibilityAsync(cart, cancellationToken);
+        var sellerGroups = cart.Lines.GroupBy(line => line.SellerPartyId)
+            .Select(group => group.Select(line => line.LineId).ToArray()).ToArray();
+        bool AllowedForAnySellerGroup(string code) =>
+            offerEligibility is null || offerEligibility.AllowsAnyGroup(sellerGroups, code);
+
         var result = new List<StorefrontShippingMethodView>();
         foreach (var service in services)
         {
@@ -970,6 +974,14 @@ public sealed class StorefrontShippingService
                 continue;
             }
 
+            // A published service-level method is a distinct canonical identity, not a wildcard
+            // for its legacy child options. Offer eligibility can authorize it even when the old
+            // catalog also contains options. The existing rate/coverage path still decides its price.
+            if (offerEligibility is not null && AllowedForAnySellerGroup(service.Code))
+            {
+                TryAddMethod(result, service.Code, serviceName, service.Code, service.IconKey, cartSubtotal, provinceName);
+            }
+
             foreach (var option in serviceOptions)
             {
                 var optionName = option.Translations
@@ -983,13 +995,9 @@ public sealed class StorefrontShippingService
             }
         }
 
-        // The legacy top-level list is a discovery view. Actual group membership is independently
-        // checked before writing selection and final checkout; never intersect unrelated groups.
-        var offerEligibility = await ResolveOfferEligibilityAsync(cart, cancellationToken);
-        if (offerEligibility is not null)
-        {
-            result.RemoveAll(method => !offerEligibility.AllowsAny(method.MethodCode));
-        }
+        // The legacy top-level list is the union of valid seller-group intersections, not a
+        // union of individual lines. No method from a disjoint group becomes selectable.
+        result.RemoveAll(method => !AllowedForAnySellerGroup(method.MethodCode));
 
         // TB-SHIPPING-STOREFRONT-STRICT-RATE-CUTOVER-163: دروازهٔ نرخ مالک. خاموش (پیش‌فرض) یعنی
         // صفر فراخوانی و همان فهرست/قیمت/خطای قدیمی. روشن یعنی تنها نرخ authoritative مالک قیمت
@@ -1004,7 +1012,7 @@ public sealed class StorefrontShippingService
             if (offerEligibility is not null)
             {
                 canonicalOnly = canonicalOnly
-                    .Where(method => offerEligibility.AllowsAny(method.MethodCode))
+                    .Where(method => AllowedForAnySellerGroup(method.MethodCode))
                     .ToArray();
             }
             var legacyCandidates = result

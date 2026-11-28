@@ -16,13 +16,30 @@ public sealed class StorefrontOfferShippingEligibilityTests
             [second] = new(StringComparer.OrdinalIgnoreCase) { "freight", "post" },
         });
 
-        Assert.True(rules.AllowsAny("truck"));
-        Assert.True(rules.AllowsAny("freight"));
+        Assert.True(rules.AllowsAnyGroup([[first], [second]], "truck"));
+        Assert.True(rules.AllowsAnyGroup([[first], [second]], "freight"));
+        Assert.False(rules.AllowsAnyGroup([[first, second]], "truck"));
+        Assert.False(rules.AllowsAnyGroup([[first, second]], "freight"));
+        Assert.True(rules.AllowsAnyGroup([[first, second]], "post"));
         Assert.True(rules.AllowsGroup([first], "TRUCK"));
         Assert.True(rules.AllowsGroup([second], "freight"));
         Assert.False(rules.AllowsGroup([first, second], "truck"));
         Assert.False(rules.AllowsGroup([first, second], "freight"));
         Assert.True(rules.AllowsGroup([first, second], "post"));
+    }
+
+    [Fact]
+    public void Service_level_identity_does_not_authorize_an_unselected_child_option()
+    {
+        var line = Guid.NewGuid();
+        var rules = new StorefrontOfferShippingEligibility(new Dictionary<Guid, HashSet<string>>
+        {
+            [line] = new(StringComparer.OrdinalIgnoreCase) { "post", "tipax:express" },
+        });
+        Assert.True(rules.AllowsGroup([line], "POST"));
+        Assert.True(rules.AllowsGroup([line], "tipax:express"));
+        Assert.False(rules.AllowsGroup([line], "post:standard"));
+        Assert.False(rules.AllowsGroup([line], "tipax"));
     }
 
     [Fact]

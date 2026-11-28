@@ -1109,6 +1109,11 @@ export function StorefrontShopeivaShipping() {
                   unassigned={unassignedSellerBlocks}
                   methodByLine={lineMethodByLine}
                   methods={projection.methods}
+                  sellerMethodCodes={Object.fromEntries(sellerGroups.map(seller => [
+                    seller.sellerPartyId, projection.shippingGroupHorizons
+                      .filter(horizon => horizon.sellerPartyId === seller.sellerPartyId)
+                      .map(horizon => horizon.methodCode),
+                  ]))}
                   unavailableNotices={unavailableNotices}
                   currency={projection.currency}
    schedules={groupSchedules}
