@@ -1,0 +1,150 @@
+{
+  "offer": "7924a1ab-1dac-d8b2-4ea4-79c7f19cadf5",
+  "seller": "01a03826-97c0-7000-887d-ccb50e8caafe",
+  "sku": "TB296-FINAL-FIX-1",
+  "ledger": [
+    {
+      "testId": "SHIP-01",
+      "result": "PASS",
+      "facts": {
+        "status": 200,
+        "ids": [
+          "01a16eeb-70b3-7000-87c2-564c82835496",
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "labels": [
+          "پیشتاز",
+          "TB264R2 تیپاکس اکسپرس آزمایشی"
+        ],
+        "dbPublished": [
+          "01a16eeb-70b3-7000-87c2-564c82835496",
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "excludedHeavyDraft": true
+      }
+    },
+    {
+      "testId": "SHIP-03",
+      "result": "PASS",
+      "facts": {
+        "status": 200,
+        "count": 2,
+        "spoofedSellerIgnoredForPlatform": true
+      }
+    },
+    {
+      "testId": "SHIP-04",
+      "result": "PASS",
+      "facts": {
+        "firstStatus": 200,
+        "mode": "Specific",
+        "ids": [
+          "01a16eeb-70b3-7000-87c2-564c82835496"
+        ],
+        "dbLinks": [
+          "01a16eeb-70b3-7000-87c2-564c82835496"
+        ]
+      }
+    },
+    {
+      "testId": "SHIP-05",
+      "result": "PASS",
+      "facts": {
+        "addStatus": 200,
+        "removeStatus": 200,
+        "autoStatus": 200,
+        "set2": [
+          "01a16eeb-70b3-7000-87c2-564c82835496",
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "set3": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "set4": [],
+        "mode": "Automatic"
+      }
+    },
+    {
+      "testId": "SHIP-12",
+      "result": "PASS",
+      "facts": {
+        "replayStatus": 409,
+        "replayError": "concurrency.conflict",
+        "afterReplay": [
+          "01a16eeb-70b3-7000-87c2-564c82835496"
+        ],
+        "set1": [
+          "01a16eeb-70b3-7000-87c2-564c82835496"
+        ]
+      }
+    },
+    {
+      "testId": "SHIP-06",
+      "result": "PASS",
+      "facts": {
+        "dup": "offer.shipping.method_duplicate",
+        "empty": "offer.shipping.methods_required",
+        "unknown": "offer.shipping.method_unavailable",
+        "malformedStatus": 400,
+        "malformedCode": "offer.fulfillment.body_malformed",
+        "historyBefore": 6,
+        "historyAfter": 6
+      }
+    },
+    {
+      "testId": "SHIP-07",
+      "result": "PASS",
+      "facts": {
+        "legacyStatus": 409,
+        "legacyCode": "offer.shipping.reconciliation_required",
+        "unchangedAfterReject": true,
+        "wrongTypeStatus": 400,
+        "wrongTypeCode": "offer.shipping.method_unavailable",
+        "reconcileStatus": 200
+      }
+    },
+    {
+      "testId": "SHIP-25-restore",
+      "result": "PASS",
+      "facts": {
+        "status": 200,
+        "links": []
+      }
+    },
+    {
+      "testId": "SHIP-08",
+      "result": "PASS",
+      "facts": {
+        "migrationApplied": true,
+        "preexistingLinks": "0",
+        "nullModes": "3325",
+        "total": "3325"
+      }
+    },
+    {
+      "testId": "SHIP-13",
+      "result": "PASS",
+      "facts": {
+        "statuses": [
+          409,
+          200
+        ],
+        "winnerDbLinks": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ]
+      }
+    },
+    {
+      "testId": "SHIP-25-cleanup",
+      "result": "PASS",
+      "facts": {
+        "residual": "0|0|0",
+        "identity": {
+          "offer": "7924a1ab-1dac-d8b2-4ea4-79c7f19cadf5",
+          "seller": "01a03826-97c0-7000-887d-ccb50e8caafe",
+          "sku": "TB296-FINAL-FIX-1"
+        }
+      }
+    }
+  ]
+}

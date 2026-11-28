@@ -1,0 +1,63 @@
+{
+  "offer": "ba979a98-a3cb-4cd0-88af-1d12d5ebc461",
+  "ledger": [
+    {
+      "testId": "SHIP-21",
+      "result": "PASS",
+      "facts": {
+        "controls": {
+          "root": true,
+          "responsibility": true,
+          "type": true,
+          "modeAuto": true,
+          "modeSpecific": true,
+          "dir": "rtl"
+        }
+      }
+    },
+    {
+      "testId": "SHIP-22",
+      "result": "PASS",
+      "facts": {
+        "popup": {
+          "top": 638.40625,
+          "bottom": 796.40625,
+          "left": 41,
+          "right": 349,
+          "height": 158
+        },
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "noHorizontalOverflow": true,
+        "listScrollable": false,
+        "closedByEscape": true
+      }
+    },
+    {
+      "testId": "SHIP-22-negative",
+      "result": "PASS",
+      "facts": {
+        "rejected": true,
+        "mutatedPopup": false
+      }
+    },
+    {
+      "testId": "SHIP-21-picker",
+      "result": "PASS",
+      "facts": {
+        "optionCount": 1
+      }
+    },
+    {
+      "testId": "SHIP-23",
+      "result": "PASS",
+      "facts": {
+        "dir": "ltr",
+        "lang": "en-US",
+        "modeText": "AutomaticAll allowed methods for this type"
+      }
+    }
+  ]
+}
