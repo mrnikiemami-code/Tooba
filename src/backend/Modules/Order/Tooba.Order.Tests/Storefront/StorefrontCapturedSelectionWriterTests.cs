@@ -876,6 +876,7 @@ public sealed class StorefrontCapturedSelectionWriterTests
             {
                 var method = Assert.Single(group.Methods);
                 Assert.False(string.IsNullOrWhiteSpace(method.AvailableDates[0].Date));
+                var slot = Assert.Single(method.AvailableDates[0].Slots!);
                 return new StorefrontCapturedGroupSelection(
                     group.GroupKey,
                     method.ServiceCode,
@@ -887,7 +888,9 @@ public sealed class StorefrontCapturedSelectionWriterTests
                     method.ConfirmationAreaGroupId,
                     method.ConfirmationRateRowId,
                     // TB-237: بازتاب مبلغ کالا برای هر گروه الزامی است؛ متن دقیق همان خواندن.
-                    group.FinalGoodsAmountAfterDiscountAndTax);
+                    group.FinalGoodsAmountAfterDiscountAndTax,
+                    SelectedSlotStartTicks: slot.StartTicks,
+                    SelectedSlotEndTicks: slot.EndTicks);
             })
             .ToArray();
 
@@ -1039,7 +1042,10 @@ public sealed class StorefrontCapturedSelectionWriterTests
             0m,
             new ShippingCapturedQuoteSettings(
                 ShippingFreightPayerMode.Prepaid,
-                ShippingAuthoringCalculationMode.Manual),
+                ShippingAuthoringCalculationMode.Manual,
+                PreparationMinutes: 0,
+                HandoffMinutes: 0,
+                ProcessingMode: ShippingAuthoringPreparationProcessingMode.Continuous),
             SnapshotId: Snapshot,
             DraftId: request.DraftId,
             SourceRevision: request.SourceRevision,

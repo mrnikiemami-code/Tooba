@@ -168,6 +168,14 @@ public sealed class StorefrontCapturedSelectionWriter(
             throw Refuse(resolved.Early?.NoticeReason ?? StorefrontCapturedSelectionReasons.Unavailable);
         }
 
+        // Reject incomplete or foreign group coverage before validating an individual group's
+        // quote, date or dispatch schedule. An invalid partial intent cannot become a slot error.
+        if (seenKeys.Count != context.Plans.Count
+            || context.Plans.Any(plan => !seenKeys.Contains(plan.GroupKey)))
+        {
+            throw Refuse(StorefrontCapturedSelectionReasons.IntentInvalid);
+        }
+
         var now = clock.UtcNow;
 
         // TB-233-R3: شناسهٔ واقعی آدرس ذخیره‌شده فقط از منشأ سرور می‌آید؛ تصویر snapshot قدیمی تهی است
@@ -292,12 +300,6 @@ public sealed class StorefrontCapturedSelectionWriter(
                 plan.CartLineIds.ToHashSet(),
                 composedGroup.FinalGoodsAmountAfterDiscountAndTax,
                 evidence));
-        }
-
-        // همهٔ گروه‌های سرور باید انتخاب شوند؛ گروه ناقص/ناشناخته کل نوشتن را می‌بندد.
-        if (seenKeys.Count != context.Plans.Count)
-        {
-            throw Refuse(StorefrontCapturedSelectionReasons.IntentInvalid);
         }
 
         IReadOnlyList<CartShippingDraftGroup> groups;

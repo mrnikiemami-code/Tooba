@@ -284,7 +284,7 @@ public sealed class StorefrontCapturedPreviewPlanner(
         if (options.Value.Enabled is false)
         {
             return Early(new StorefrontCapturedPreviewView(
-                false, currencyCode, DateTimeOffset.UtcNow, [], null, null, null));
+                false, currencyCode, composer.ReadUtcNow(), [], null, null, null));
         }
 
         // روشن‌بودن کلید بدون سیاست تعداد تاریخ معتبر یعنی هیچ قیمت/تاریخی ادعا نمی‌شود (fail-closed).
@@ -293,7 +293,7 @@ public sealed class StorefrontCapturedPreviewPlanner(
             return Early(new StorefrontCapturedPreviewView(
                 true,
                 currencyCode,
-                DateTimeOffset.UtcNow,
+                composer.ReadUtcNow(),
                 [],
                 null,
                 null,
@@ -370,7 +370,7 @@ public sealed class StorefrontCapturedPreviewPlanner(
             return Early(new StorefrontCapturedPreviewView(
                 true,
                 currencyCode,
-                DateTimeOffset.UtcNow,
+                composer.ReadUtcNow(),
                 groups.Select(group => group with
                 {
                     UnavailableReason = StorefrontCapturedPreviewReasons.DestinationRequired,
@@ -488,7 +488,7 @@ public sealed class StorefrontCapturedPreviewPlanner(
             return Early(new StorefrontCapturedPreviewView(
                 true,
                 currencyCode,
-                DateTimeOffset.UtcNow,
+                composer.ReadUtcNow(),
                 groups.Select(group => group with
                 {
                     UnavailableReason = group.UnavailableReason
@@ -588,19 +588,19 @@ public sealed class StorefrontCapturedPreviewPlanner(
             or StorefrontCapturedGroupProjectionReasons.FactsMismatch
             or StorefrontCapturedGroupProjectionReasons.BindingMismatch;
 
-    private static StorefrontCapturedPreviewView Empty(string currency, string reason, bool enabled = true) =>
-        new(enabled, currency, DateTimeOffset.UtcNow, [], null, null, reason);
+    private StorefrontCapturedPreviewView Empty(string currency, string reason, bool enabled = true) =>
+        new(enabled, currency, composer.ReadUtcNow(), [], null, null, reason);
 
     private static StorefrontCapturedResolution Early(StorefrontCapturedPreviewView view) => new(view, null);
 
     /// <summary>گروه‌ها با دلیل صریح می‌مانند و هیچ مبلغ/تاریخی ادعا نمی‌شود.</summary>
-    private static StorefrontCapturedPreviewView Refused(
+    private StorefrontCapturedPreviewView Refused(
         string currency,
         IReadOnlyList<StorefrontCapturedPreviewGroupView> groups) =>
         new(
             true,
             currency,
-            DateTimeOffset.UtcNow,
+            composer.ReadUtcNow(),
             groups.Select(group => group with
             {
                 UnavailableReason = group.UnavailableReason

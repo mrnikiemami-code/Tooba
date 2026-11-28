@@ -33,6 +33,9 @@ public sealed class StorefrontCapturedGroupProjectionComposer(
     private readonly StorefrontCapturedGroupCompositionCore _core =
         new(capturedQuoteLookup, clock);
 
+    // Early preview refusals use the same injected clock as the successful composition.
+    internal DateTimeOffset ReadUtcNow() => clock.UtcNow;
+
     /// <summary>
     /// برنامهٔ گروه‌ها و نامزدها را اعتبارسنجی می‌کند، فکت‌های مالی را یک‌بار برای کل سبد می‌خواند و
     /// برای هر نامزد یک قیمت دقیق و یک تقویم دریافت می‌سازد.
