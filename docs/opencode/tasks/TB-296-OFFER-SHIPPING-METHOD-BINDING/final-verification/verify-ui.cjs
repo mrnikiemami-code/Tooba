@@ -99,6 +99,31 @@ async function open(page, prefix) {
     }));
     record("SHIP-23", locale.dir === "ltr" && (locale.lang || "").toLowerCase().startsWith("en") && /Automatic/i.test(locale.modeText) ? "PASS" : "FAIL", locale);
     await en.close();
+
+    // SHIP-02: controlled reference failure is a localized blocking error, not a false empty list;
+    // no assignment write; restoring the reference returns the real list.
+    const refCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fa-IR" });
+    const refPage = await refCtx.newPage();
+    let aborted = 0;
+    await refPage.route("**/shipping-methods**", (route) => { aborted += 1; return route.abort(); });
+    await open(refPage, "fa");
+    await refPage.click('[data-testid="offer-shipping-mode-specific"]');
+    await refPage.waitForTimeout(800);
+    const errorVisible = await refPage.locator('[data-testid="offer-shipping-methods-error"]').count();
+    const modeBefore = await refPage.evaluate(async (offerId) => {
+      const actor = localStorage.getItem("tooba.adminActorUserId");
+      const r = await fetch(`/v1/admin/offers/${offerId}`, { headers: { "X-Tooba-Dev-Actor-User-Id": actor, "Accept-Language": "fa" } });
+      return r.ok ? (await r.json()).fulfillmentShippingMode : "read-failed";
+    }, OFFER);
+    await refPage.unroute("**/shipping-methods**");
+    await refPage.reload({ waitUntil: "domcontentloaded" });
+    await refPage.waitForSelector('[data-testid="offer-tab-shipping"]', { timeout: 60000 });
+    await refPage.waitForTimeout(1500);
+    await refPage.click('[data-testid="offer-shipping-mode-specific"]');
+    const retryEnabled = await refPage.locator('[data-testid="offer-shipping-method-picker"]').isEnabled().catch(() => false);
+    record("SHIP-02", aborted > 0 && errorVisible > 0 && modeBefore === "Automatic" && retryEnabled ? "PASS" : "FAIL",
+      { aborted, localizedErrorVisible: errorVisible > 0, persistedModeUnchanged: modeBefore, retryPickerEnabled: retryEnabled });
+    await refCtx.close();
   } finally {
     await browser.close();
   }

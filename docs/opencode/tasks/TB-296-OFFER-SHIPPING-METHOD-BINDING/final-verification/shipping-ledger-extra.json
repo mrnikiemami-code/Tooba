@@ -1,0 +1,62 @@
+{
+  "offer": "f1988f7d-f3de-b264-ee04-7f193fb77a67",
+  "ledger": [
+    {
+      "testId": "SHIP-14",
+      "result": "PASS",
+      "facts": {
+        "committedMode": "Specific",
+        "committedIds": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "linksAfterLost": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "histBefore": 2,
+        "histAfterLost": 3,
+        "retryStatus": 409,
+        "retryError": "concurrency.conflict",
+        "linksAfterRetry": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "histAfterRetry": 3
+      }
+    },
+    {
+      "testId": "SHIP-12-assertions",
+      "result": "PASS",
+      "facts": {
+        "missingStatus": 409,
+        "missingError": "concurrency.conflict",
+        "malformedStatus": 400,
+        "malformedError": "offer.fulfillment.body_malformed",
+        "noopStatus": 200,
+        "histBeforeNoop": 3,
+        "histAfterNoop": 3,
+        "lastHistory": {
+          "new": "responsibility=Platform;type=01a16f43-6b4a-7000-8670-4c16e14c6345;mode=Specific;methods=[01a1cd43-b98d-7000-b2a9-a35ab39d8058]",
+          "old": "responsibility=Platform;type=01a16f43-6b4a-7000-8670-4c16e14c6345;mode=Automatic;methods=[]",
+          "kind": "FulfillmentChanged"
+        }
+      }
+    },
+    {
+      "testId": "SHIP-10",
+      "result": "PASS",
+      "facts": {
+        "noAdminPut": 401,
+        "noAdminGet": 401,
+        "foreignSeller": 403,
+        "foreignSellerError": "seller.authorization.denied",
+        "sellerShipping": 404
+      }
+    },
+    {
+      "testId": "SHIP-25-extra-cleanup",
+      "result": "PASS",
+      "facts": {
+        "residual": "0|0|0"
+      }
+    }
+  ]
+}

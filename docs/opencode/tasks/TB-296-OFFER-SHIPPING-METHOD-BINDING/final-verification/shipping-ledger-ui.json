@@ -58,6 +58,16 @@
         "lang": "en-US",
         "modeText": "AutomaticAll allowed methods for this type"
       }
+    },
+    {
+      "testId": "SHIP-02",
+      "result": "PASS",
+      "facts": {
+        "aborted": 1,
+        "localizedErrorVisible": true,
+        "persistedModeUnchanged": "Automatic",
+        "retryPickerEnabled": true
+      }
     }
   ]
 }
