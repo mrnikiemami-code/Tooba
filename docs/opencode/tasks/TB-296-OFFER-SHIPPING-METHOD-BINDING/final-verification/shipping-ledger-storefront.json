@@ -49,28 +49,44 @@
     },
     {
       "testId": "SHIP-16",
-      "result": "FAIL",
+      "result": "PASS",
       "facts": {
         "status": 200,
         "projectionMethods": [
+          "post",
+          "tipax:express"
+        ],
+        "expectedCodes": [
+          "post",
           "tipax:express"
         ],
         "adminCandidates": [
           "01a16eeb-70b3-7000-87c2-564c82835496",
           "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
         ],
-        "note": "service-level post capture maps to code 'post'; legacy option methods are 'post:<option>'"
+        "note": "exact published bindings, including service-level post; no invented option aliases; future-publication subcase still required"
+      }
+    },
+    {
+      "testId": "SHIP-16-heavy",
+      "result": "PASS",
+      "facts": {
+        "typeSetStatus": 200,
+        "projectionMethods": [
+          "post:standard"
+        ],
+        "expectedCodes": [
+          "post:standard"
+        ]
       }
     },
     {
       "testId": "SHIP-18",
-      "result": "FAIL",
+      "result": "PASS",
       "facts": {
-        "offerA": "005e50c2-c260-4cb3-994c-8179e2d5213b",
-        "offerB": "006b35dc-f472-4298-80a4-8ad215c6efd4",
-        "projectionMethods": [
-          "tipax:express"
-        ],
+        "offerA": "006b47d4-9570-4371-bd05-2ebe2b7f0b88",
+        "offerB": "00ecf5ba-c5b4-4cdf-8734-04b2f1f5e224",
+        "projectionMethods": [],
         "selectionStatus": 400,
         "selectionError": "shipping.method.unavailable",
         "expected": "disjoint group unavailable, no union"
@@ -83,8 +99,8 @@
         "cartsLeft": 0,
         "checkoutsLeft": 0,
         "userLeft": 0,
-        "residual": "NULL|0|0|2026-09-12 18:00:19.342464+00",
-        "initial": "2026-09-12T18:00:19.342464+00:00"
+        "residual": "NULL|0|0|2026-09-12 16:41:53.534+00",
+        "initial": "2026-09-12T16:41:53.534+00:00"
       }
     }
   ]

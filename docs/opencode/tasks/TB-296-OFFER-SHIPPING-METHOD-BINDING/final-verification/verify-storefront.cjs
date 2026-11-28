@@ -9,6 +9,7 @@ const L = require("D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/o
 
 const { call, check, psql, quote, adminContext } = L;
 const STANDARD = "01a16f43-6b4a-7000-8670-4c16e14c6345";
+const HEAVY = "01a1785e-01f3-7000-b50d-d6372e756f89";
 const POST = "01a16eeb-70b3-7000-87c2-564c82835496";      // service-level post, type standard
 const TIPAX = "01a1cd43-b98d-7000-b2a9-a35ab39bd8058";    // wrong on purpose (guard below)
 const TIPAX_EXPRESS = "01a1cd43-b98d-7000-b2a9-a35ab39d8058";
@@ -102,7 +103,7 @@ async function createGuestCart(customer, offerId) {
   const add = await call(`/v1/storefront/cart/${mergedId}/lines`, "POST", { offerId, quantity: 1 },
     { ...customer.auth, "X-Tooba-Cart-Version": String(version) });
   check(add.status === 200, "add line " + add.status + " " + JSON.stringify(add.body));
-  return { cartId: mergedId, secret: null, cartVersion: add.body.version, offerId, quantity: 1 };
+  return { cartId: mergedId, originalCartId: cartId, secret: null, cartVersion: add.body.version, offerId, quantity: 1 };
 }
 
 (async () => {
@@ -119,7 +120,7 @@ async function createGuestCart(customer, offerId) {
     // SHIP-15: Specific [tipax:express] -> projection shows only that method.
     await setSpecific(admin, offerA.offerId, [TIPAX_EXPRESS]);
     const base = await createGuestCart(customer, offerA.offerId);
-    owned.cartIds.push(base.cartId);
+    owned.cartIds.push(base.cartId, base.originalCartId);
     const proj15 = await call("/v1/storefront/shipping/projection", "POST",
       { cartId: base.cartId, provinceName: "تهران", cityName: "تهران", language: "fa", methodCode: "tipax:express" },
       { ...customer.auth });
@@ -163,7 +164,7 @@ async function createGuestCart(customer, offerId) {
 
     // SHIP-19: a saved draft is revalidated at final checkout after the offer allowlist changes.
     const base19 = await createGuestCart(customer, offerA.offerId);
-    owned.cartIds.push(base19.cartId);
+    owned.cartIds.push(base19.cartId, base19.originalCartId);
     const proj19 = await call("/v1/storefront/shipping/projection", "POST",
       { cartId: base19.cartId, provinceName: "تهران", cityName: "تهران", language: "fa", methodCode: "tipax:express" },
       { ...customer.auth });
@@ -188,7 +189,7 @@ async function createGuestCart(customer, offerId) {
     // SHIP-16: Automatic has no allowlist; the served projection exposes the published owner/type methods.
     await setAutomatic(admin, offerA.offerId);
     const base16 = await createGuestCart(customer, offerA.offerId);
-    owned.cartIds.push(base16.cartId);
+    owned.cartIds.push(base16.cartId, base16.originalCartId);
     const proj16 = await call("/v1/storefront/shipping/projection", "POST",
       { cartId: base16.cartId, provinceName: "تهران", cityName: "تهران", language: "fa" },
       { ...customer.auth });
@@ -196,7 +197,21 @@ async function createGuestCart(customer, offerId) {
     const adminCandidates = (await call(`/v1/admin/offers/${offerA.offerId}/shipping-methods?language=fa`, "GET", undefined, admin.headers)).body?.methods ?? [];
     const expectedCodes16 = [...new Set(adminCandidates.map(m => m.optionCode ? `${m.serviceCode}:${m.optionCode}` : m.serviceCode))].sort();
     rec("SHIP-16", proj16.status === 200 && expectedCodes16.includes("post") && expectedCodes16.includes("tipax:express") && JSON.stringify(automaticMethods) === JSON.stringify(expectedCodes16) ? "PASS" : "FAIL",
-      { status: proj16.status, projectionMethods: automaticMethods, expectedCodes: expectedCodes16, adminCandidates: adminCandidates.map(m => m.methodId), note: "exact published bindings, including service-level post; no invented option aliases; future-publication subcase still required" });    // SHIP-18: two offers in the same seller group with disjoint allowlists -> group unavailable.
+      { status: proj16.status, projectionMethods: automaticMethods, expectedCodes: expectedCodes16, adminCandidates: adminCandidates.map(m => m.methodId), note: "exact published bindings, including service-level post; no invented option aliases; future-publication subcase still required" });    // SHIP-16-heavy: after Automatic, selecting the heavy type exposes its exact published option method.
+    const cur16h = (await call(`/v1/admin/offers/${offerId}`, "GET", undefined, admin.headers)).body;
+    const heavySet = await call(`/v1/admin/offers/${offerId}/fulfillment`, "PUT",
+      { responsibility: "Platform", shippingTypeId: HEAVY, shippingMode: "Automatic", expectedVersion: cur16h.revisions.offer }, admin.headers);
+    const baseH = await createGuestCart(customer, offerId);
+    owned.cartIds.push(baseH.cartId, baseH.originalCartId);
+    const projH = await call("/v1/storefront/shipping/projection", "POST",
+      { cartId: baseH.cartId, provinceName: "تهران", cityName: "تهران", language: "fa" },
+      { ...customer.auth });
+    const heavyMethods = (projH.body?.methods ?? []).map(m => m.methodCode).sort();
+    const heavyCandidates = (await call(`/v1/admin/offers/${offerId}/shipping-methods?language=fa`, "GET", undefined, admin.headers)).body?.methods ?? [];
+    const heavyExpected = [...new Set(heavyCandidates.map(m => m.optionCode ? `${m.serviceCode}:${m.optionCode}` : m.serviceCode))].sort();
+    rec("SHIP-16-heavy", heavySet.status === 200 && projH.status === 200 && heavyMethods.includes("post:standard")
+      && JSON.stringify(heavyMethods) === JSON.stringify(heavyExpected) ? "PASS" : "FAIL",
+      { typeSetStatus: heavySet.status, projectionMethods: heavyMethods, expectedCodes: heavyExpected });    // SHIP-18: two offers in the same seller group with disjoint allowlists -> group unavailable.
     const sellerOfA = psql(`select seller_party_id from offer.offers where offer_id=${quote(offerId)}`);
     const offerBId = psql(`select o.offer_id from offer.offers o join pricing.prices p on p.offer_id=o.offer_id and p.status='Active' join inventory.stock_positions s on s.offer_id=o.offer_id where o.seller_party_id=${quote(sellerOfA)} and o.offer_id<>${quote(offerId)} and o.status='Active' and o.channel='Marketplace' and o.fulfillment_responsibility is null and s.on_hand>1 and not exists(select 1 from "order".order_lines l where l.offer_id=o.offer_id) order by o.offer_id limit 1`).trim();
     if (/^[0-9a-f-]{36}$/i.test(offerBId)) {
@@ -206,7 +221,7 @@ async function createGuestCart(customer, offerId) {
         await setSpecific(admin, offerId, [TIPAX_EXPRESS]);
         await setSpecific(admin, offerBId, [POST]);
         const base18 = await createGuestCart(customer, offerId);
-        owned.cartIds.push(base18.cartId);
+        owned.cartIds.push(base18.cartId, base18.originalCartId);
         const addB = await call(`/v1/storefront/cart/${base18.cartId}/lines`, "POST", { offerId: offerBId, quantity: 1 },
           { ...customer.auth, "X-Tooba-Cart-Version": String(base18.cartVersion) });
         const ver18 = addB.body?.version ?? base18.cartVersion;
