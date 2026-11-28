@@ -564,8 +564,7 @@ export function StorefrontShopeivaShipping() {
 
   const selectedMethod = projection?.methods.find((m) => m.methodCode === methodCode) ?? null;
 
-  // --- نمایش گروهی اقلام (فروشندهٔ authoritative + روش هر خط) ---------------------------------
-  // خطوط سبد و فروشندهٔ هر خط از projection واقعی سبد می‌آید؛ هیچ فروشنده/انبار جعلی ساخته نمی‌شود.
+  // گروه‌بندی نمای قدیمی بر اساس فروشندهٔ authoritative سبد است.
   const sellerGroups = useMemo(() => {
     const bySeller = new Map<string, { sellerPartyId: string; sellerDisplayName: string; lines: StorefrontCartLine[] }>();
     for (const line of cartLines) {
@@ -582,10 +581,7 @@ export function StorefrontShopeivaShipping() {
     return [...bySeller.values()];
   }, [cartLines]);
 
-  /**
-   * (135) حالت «انتخاب هر خط» وقتی سبد بیش از یک خط قابل‌ارسال دارد فعال می‌شود — چه چند فروشنده،
-   * چه یک فروشنده با چند خط. سبد تک‌خطی همان مسیر و همان کارت قدیمی را دست‌نخورده نگه می‌دارد.
-   */
+  // سبد چندخطی کارت گروهی دارد؛ سبد تک‌خطی همان نمای قبلی.
   const isGroupedCart = cartLines.length > 1;
 
   const methodByCode = useMemo(() => {
@@ -1100,9 +1096,7 @@ export function StorefrontShopeivaShipping() {
                 }}
               />
 
-              {/* (150) یک کارت مستقل برای هر گروه ارسال واقعی؛ تاریخ/بازه داخل همان کارت.
-                  TB-229-R1: وقتی پیش‌نمایش capture‌شده روشن است، همین کارت‌ها تنها نمایش ارسال‌اند
-                  (سبد تک‌خطی هم از همین مسیر می‌آید) و هیچ کارت/روش/تاریخ قدیمی در کنارش رندر نمی‌شود. */}
+              {/* کارت‌های گروهی؛ پیش‌نمایش capture‌شده جایگزین مسیر قدیمی است. */}
               {isGroupedCart || projection.capturedPreview !== null ? (
                 <StorefrontShippingGroupCards
                   groups={groupCards}

@@ -104,7 +104,10 @@ public sealed partial class CheckoutDirectory
                     cart.Lines.Select(line => (line.LineId, line.OfferId, line.SellerPartyId)), cancellationToken);
                 var allowed = callerPlans.Count == 0
                     ? eligibility.AllowsGroup(cart.Lines.Select(line => line.LineId), command.ShippingMethodCode)
-                    : callerPlans.All(plan => eligibility.AllowsGroup(plan.CartLineIds, plan.MethodCode));
+                    : callerPlans.All(plan =>
+                        eligibility.AllowsGroup(plan.CartLineIds, plan.MethodCode)
+                        && eligibility.AllowsGroup(cart.Lines.Where(line => line.SellerPartyId == plan.SellerPartyId)
+                            .Select(line => line.LineId), plan.MethodCode));
                 if (!allowed)
                 {
                     throw new ContractOperationException(StorefrontOrderErrors.ShippingMethodUnavailable);

@@ -652,11 +652,7 @@ export function StorefrontShippingGroupCards({
   methodByLine: Readonly<Record<string, string>>;
   methods: readonly StorefrontShippingMethod[];
   sellerMethodCodes?: Readonly<Record<string, readonly string[]>>;
-  /**
-   * TB-165: توضیح سطح-روش برای روش‌های بدون نرخ معتبر. نرخ‌دهی مالک روش به فروشندهٔ سبد وابسته
-   * نیست، بنابراین این بلوک یک‌بار و بدون نسبت‌دادن به فروشندهٔ خاص رندر می‌شود و هرگز روش را
-   * قابل انتخاب نمی‌کند.
-   */
+  /** TB-165: توضیح روش بدون نرخ معتبر، نه گزینهٔ قابل انتخاب. */
   unavailableNotices?: readonly StorefrontShippingUnavailableNotice[];
   currency: string;
   schedules: Readonly<Record<string, StorefrontShippingGroupSchedule>>;
@@ -666,10 +662,7 @@ export function StorefrontShippingGroupCards({
   /** TB-237: انتخاب روش/تاریخ هر گروه capture‌شده، کلید = GroupKey سرور. */
   capturedChoices?: Readonly<Record<string, StorefrontCapturedGroupChoice>>;
   onSelectCapturedMethod?: (groupKey: string, methodKey: string, date: string | null) => void;
-  /**
-   * TB-241: انتخاب صریح نوبت همان روز (تیک‌های دقیق سرور). روزی با یک نوبت، همان نوبت را انتخاب
-   * می‌کند و روزی با چند نوبت تا انتخاب کاربر هیچ نوبتی را فرض نمی‌کند.
-   */
+  /** TB-241: انتخاب صریح نوبت با تیک‌های دقیق سرور؛ بدون حدس. */
   onSelectCapturedSlot?: (groupKey: string, methodKey: string, date: string, startTicks: number, endTicks: number) => void;
   /**
    * TB-230-R1: وضعیت صریح تازه‌سازی مقصد. `failed` تنها حالت شکست برای همین هویت است و یک Retry

@@ -528,12 +528,17 @@ public sealed class StorefrontShippingService
                         StringComparison.OrdinalIgnoreCase))
                 ?? throw new StorefrontOrderException(StorefrontOrderErrors.ShippingMethodUnavailable);
 
+            if (!multiGroupWrite && legacySelectedDate is null)
+            {
+                throw new StorefrontOrderException(StorefrontOrderErrors.ShippingDeliveryInvalid);
+            }
+
             // زمان‌بندی مختص همین گروه مقدم است؛ در نوشتن چندگروهی نبودش fail-closed رد می‌شود
             // (هیچ تاریخ/پنجرهٔ اسکالری روی گروه‌ها کپی نمی‌شود).
             var groupDate = requested.SelectedDeliveryDate;
             if (groupDate is null)
             {
-                if (multiGroupWrite || legacySelectedDate is null)
+                if (multiGroupWrite)
                 {
                     throw new StorefrontOrderException(StorefrontOrderErrors.ShippingDeliveryInvalid);
                 }
@@ -977,7 +982,9 @@ public sealed class StorefrontShippingService
             // A published service-level method is a distinct canonical identity, not a wildcard
             // for its legacy child options. Offer eligibility can authorize it even when the old
             // catalog also contains options. The existing rate/coverage path still decides its price.
-            if (offerEligibility is not null && AllowedForAnySellerGroup(service.Code))
+            if (offerEligibility is not null && AllowedForAnySellerGroup(service.Code)
+                && (_ownedRates?.IsEnabled == true || _shippingOptions.Rates.Any(rate =>
+                    string.Equals(rate.Code?.Trim(), service.Code, StringComparison.OrdinalIgnoreCase))))
             {
                 TryAddMethod(result, service.Code, serviceName, service.Code, service.IconKey, cartSubtotal, provinceName);
             }
