@@ -1,0 +1,15 @@
+# TB-296 consolidated architect closure register
+Base: 2fe8fb869ecd97d4000bb59d59a8261b91ef1cac. Scope: Offer closure only, no Discount implementation, no unrelated refactor. Each row distinguishes source correction from runtime acceptance. Preserve prior evidence and immutable matrices.
+
+| ID | Finding | Source state | Connected proof |
+|---|---|---|---|
+| C01 | First save Active/Draft | corrected 5dd0b3c | pending |
+| C02 | Edit activation before owner writes | corrected in this commit: activation deferred until other intended writes and independent readback; use current revision, not a fresh conflicting one | pending |
+| C03 | Return policy precreate authority | open | pending |
+| C04 | Shipping options scale/paging | open | pending |
+| C05 | Actual group semantics | open; preserve existing independent group behavior; no invented grouping policy | pending |
+| C06 | Offered allocation initial save | open | pending |
+| C07 | Seller/locale/history/rollback/future publication evidence | pending connected verification | pending |
+| C08 | Formal architecture and immutable gates | open | pending |
+
+No claim of runtime PASS. Previous DEV 5088/3000/tooba_alpha only. No screenshots, no new DB, no weakened gates. No worker dispatched during source closure.

@@ -156,6 +156,9 @@ export function createOfferActions(ctx: OfferActionsContext) {
     if ((ctx.shippingChanged && ctx.detail.capabilities?.canAssignFulfillment !== true) || (ctx.stockChanged && ctx.detail.capabilities?.canEditPhysicalInventory !== true) || (ctx.offeredChanged && (ctx.detail.capabilities?.canEditOfferedQuantity !== true || !ctx.adapter.saveOfferedQuantity))) {
       ctx.showBlocking("error", ctx.t.saveErrorTitle, ctx.t.denied); return;
     }
+    if (ctx.commercialChanged && ctx.detail.status !== "Active" && ctx.draft.status === "Active" && !ctx.adapter.loadDetail) {
+      ctx.showBlocking("error", ctx.t.saveErrorTitle, ctx.t.saveUnknown); return;
+    }
     if (ctx.saveNeedsReload) {
       ctx.showBlocking("reload", ctx.t.saveErrorTitle, ctx.t.concurrentChange);
       return;
@@ -195,6 +198,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
     ctx.setSaveRetryable(true);
     let savedAny = false;
     let current = ctx.detail;
+    const activateLast = ctx.commercialChanged && current.status !== "Active" && ctx.draft.status === "Active";
     const expectedAmount = parseDecimal(ctx.draft.amount);
     const retirePrice = ctx.priceChanged && ctx.draft.amount.trim() === "";
     const priceMatches = (next: OfferWorkspaceDetail) => {
@@ -224,7 +228,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
         }
       }
 
-      if (ctx.commercialChanged) {
+      if (ctx.commercialChanged && !activateLast) {
         const revision = current.revisions?.offer ?? current.offerRevision;
         if (!revision) return finishSaveFailure("conditions", { errorCode: "concurrency.conflict" }, savedAny);
         const result = await ctx.adapter.saveCommercial(buildCommercialPatch(current, ctx.draft), revision);
@@ -312,7 +316,8 @@ export function createOfferActions(ctx: OfferActionsContext) {
           ctx.setShippingError(ctx.t.perTabError);
           return finishSaveFailure("shipping", { errorCode: "seller.shipping.response_mismatch" }, savedAny);
         }
-        ctx.setDetail(verification.detail);
+        current = verification.detail;
+        ctx.setDetail(current);
         ctx.setShippingNotice(ctx.t.shippingSaved);
         savedAny = true;
       }
@@ -328,7 +333,14 @@ export function createOfferActions(ctx: OfferActionsContext) {
         const expectedMin = ctx.draft.minimumOrderQuantity.trim() ? parseDecimal(ctx.draft.minimumOrderQuantity) : null;
         const expectedMax = ctx.draft.maximumOrderQuantity.trim() ? parseDecimal(ctx.draft.maximumOrderQuantity) : null;
         const expectedDays = ctx.draft.returnPolicyChoice === "Custom" ? parseDecimal(ctx.draft.customReturnWindowDays) : null;
-        const commercialMismatch = ctx.commercialChanged && (
+        const commercialMatches = (actual: OfferWorkspaceDetail) => (
+          (actual.sellerSku ?? null) === (ctx.draft.sellerSku.trim() || null)
+          && actual.status === ctx.draft.status
+          && actual.returnPolicyChoice === ctx.draft.returnPolicyChoice
+          && (actual.customReturnWindowDays ?? null) === expectedDays
+          && (actual.minimumOrderQuantity ?? null) === expectedMin
+          && (actual.maximumOrderQuantity ?? null) === expectedMax);
+        const commercialMismatch = ctx.commercialChanged && !activateLast && (
           (verification.detail.sellerSku ?? null) !== (ctx.draft.sellerSku.trim() || null)
           || verification.detail.status !== ctx.draft.status
           || verification.detail.returnPolicyChoice !== ctx.draft.returnPolicyChoice
@@ -360,7 +372,23 @@ export function createOfferActions(ctx: OfferActionsContext) {
           ctx.setSaveRetryable(false);
           return;
         }
-        ctx.applyLoadedDetail(verification.detail);
+        if (activateLast) {
+          // Never activate using a fresh revision borrowed from another writer.
+          if (detailVersionChanged(current, verification.detail))
+            return finishSaveFailure("conditions", { errorCode: "concurrency.conflict" }, savedAny);
+          const revision = verification.detail.revisions?.offer ?? verification.detail.offerRevision;
+          if (!revision) return finishSaveFailure("conditions", { errorCode: "concurrency.conflict" }, savedAny);
+          const result = await ctx.adapter.saveCommercial(buildCommercialPatch(verification.detail, ctx.draft), revision);
+          if (!result.ok) return finishSaveFailure("conditions", result, savedAny);
+          savedAny = true;
+          const activated = await ctx.adapter.loadDetail();
+          if (!activated.ok || !commercialMatches(activated.detail)
+            || detailVersionChanged(result.detail, activated.detail))
+            return finishSaveFailure("conditions", { errorCode: "offer.create.response_mismatch" }, savedAny);
+          ctx.applyLoadedDetail(activated.detail);
+        } else {
+          ctx.applyLoadedDetail(verification.detail);
+        }
       }
 
       if (ctx.shippingChanged) ctx.setShippingNotice(ctx.t.shippingSaved);
