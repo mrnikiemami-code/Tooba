@@ -430,6 +430,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
         catalogVariantId: ctx.selectedVariant.catalogVariantId,
         sellerSku: ctx.draft.sellerSku.trim() || null,
         channel: ctx.selectedChannel,
+        status: ctx.draft.status,
         inventory: inventoryInputs.map((row) => ({ locationId: row.locationId, onHand: row.parsed!, reason: "" })),
         amount: parsedAmount,
         currency: ctx.draft.currency,
@@ -443,6 +444,10 @@ export function createOfferActions(ctx: OfferActionsContext) {
         shippingMode: ctx.adapter.role === "admin" ? ctx.shippingMode : "Automatic" as const,
         shippingMethodIds: ctx.adapter.role === "admin" ? ctx.shippingMethodIds : [],
       };
+      if (!ctx.adapter.createAndSaveDraft && createInput.status !== "Draft") {
+        ctx.showBlocking("error", ctx.t.saveErrorTitle, ctx.t.saveUnknown);
+        return;
+      }
       const result = ctx.adapter.createAndSaveDraft
         ? await ctx.adapter.createAndSaveDraft(createInput)
         : await ctx.adapter.createDraft({ sellerPartyId: createInput.sellerPartyId, catalogVariantId: createInput.catalogVariantId, sellerSku: createInput.sellerSku, channel: createInput.channel });

@@ -7,6 +7,7 @@ export interface OfferCreateAndApplyInput {
   catalogVariantId: string;
   sellerSku: string | null;
   channel: string;
+  status?: string;
   amount: number | null;
   currency: string;
   prices?: Array<{ currency: string; amount: number }>;
@@ -77,7 +78,7 @@ function matches(detail: OfferCreateAndApplyDetail, input: OfferCreateAndApplyIn
   return detail.offerId === offerId
     && detail.sellerPartyId !== ""
     && (!input.sellerPartyId || detail.sellerPartyId === input.sellerPartyId)
-    && detail.status === "Draft"
+    && detail.status === (input.status ?? "Draft")
     && detail.catalogVariantId === input.catalogVariantId
     && (detail.sellerSku ?? null) === input.sellerSku
     && (input.prices ? input.prices.every(({ currency, amount }) => priceMatches(detail, currency, amount)) : sameNumber(priceRowFor(detail, input.currency || detail.currency)?.amount ?? null, input.amount))
@@ -100,6 +101,9 @@ export async function createAndApplyOffer(
   transport: OfferCreateAndApplyTransport,
   input: OfferCreateAndApplyInput,
 ): Promise<OfferCreateAndApplyResult> {
+  const targetStatus = input.status ?? "Draft";
+  if (!["Draft", "Active", "Suspended", "Archived"].includes(targetStatus))
+    return { ok: false, errorCode: "offer.create.response_mismatch" };
   if (input.prices && (new Set(input.prices.map(row => row.currency.toUpperCase())).size !== input.prices.length
     || input.prices.some(row => !row.currency.trim() || !Number.isFinite(row.amount) || row.amount < 0 || (row.currency.toUpperCase() === "IRR" && !Number.isInteger(row.amount)))))
     return { ok: false, errorCode: "offer.price.invalid" };
@@ -107,16 +111,23 @@ export async function createAndApplyOffer(
   if (!created.ok) return created;
   const offerId = created.offerId;
   const partial = (errorCode: string): OfferCreateAndApplyResult => ({ ok: false, errorCode, createdOfferId: offerId, partial: true });
-  const read = async () => {
+  const read = async (expectedStatus: string | null = "Draft") => {
     const result = await transport.load(offerId);
     if (!result.ok) throw new Error(result.errorCode);
     const detail = result.detail;
-    if (detail.offerId !== offerId || detail.sellerPartyId !== input.sellerPartyId || detail.catalogVariantId !== input.catalogVariantId || detail.channel !== input.channel || detail.status !== "Draft")
+    if (detail.offerId !== offerId || detail.sellerPartyId !== input.sellerPartyId || detail.catalogVariantId !== input.catalogVariantId || detail.channel !== input.channel || (expectedStatus !== null && detail.status !== expectedStatus))
       throw new Error("offer.create.response_mismatch");
     return detail;
   };
   try {
-    let current = await read();
+    let current = await read(null);
+    // A lost activation response can replay only the exact completed intent, never modify an Active offer.
+    if (current.status !== "Draft") {
+      if (!matches(current, { ...input, currency: input.currency || current.currency }, offerId))
+        return partial("offer.create.response_mismatch");
+      transport.onCommitted?.();
+      return { ok: true, offerId };
+    }
     // Initial commercial fields belong to the idempotent create. Do not silently rewrite
     // someone else's modified Draft after an unknown creation response.
     if ((current.sellerSku ?? null) !== input.sellerSku || current.returnPolicyChoice !== input.returnPolicyChoice
@@ -167,8 +178,17 @@ export async function createAndApplyOffer(
         return partial("offer.create.response_mismatch");
       intent.clear();
     }
-    const final = await read();
-    if (!matches(final, { ...input, currency }, offerId)) return partial("offer.create.response_mismatch");
+    let final = await read();
+    if (!matches(final, { ...input, currency, status: "Draft" }, offerId)) return partial("offer.create.response_mismatch");
+    // Activate only after all owner writes have been verified. The existing lifecycle command and
+    // latest Offer revision remain authoritative; no bypass or direct status mutation.
+    if (targetStatus !== "Draft") {
+      if (!final.revisions?.offer) return partial("concurrency.conflict");
+      const result = await transport.saveConditions(offerId, { ...input, status: targetStatus }, final.revisions.offer);
+      if (!result.ok) return partial(result.errorCode);
+      final = await read(targetStatus);
+      if (!matches(final, { ...input, currency }, offerId)) return partial("offer.create.response_mismatch");
+    }
     transport.onCommitted?.();
     return { ok: true, offerId };
   } catch (error) {

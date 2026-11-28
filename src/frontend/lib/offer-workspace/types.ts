@@ -257,6 +257,7 @@ export interface OfferWorkspaceAdapter {
     catalogVariantId: string;
     sellerSku: string | null;
     channel: string;
+    status?: string;
     amount: number | null;
     currency: string;
     prices?: Array<{ currency: string; amount: number }>;

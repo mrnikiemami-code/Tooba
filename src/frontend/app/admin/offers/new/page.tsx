@@ -129,7 +129,7 @@ export default function AdminCreateOfferPage() {
           saveConditions: async (offerId, value, version) => {
             const result = await patchAdminOffer(offerId, {
               sellerSku: value.sellerSku,
-              status: "Draft",
+              status: value.status ?? "Draft",
               returnPolicyChoice: value.returnPolicyChoice,
               customReturnWindowDays: value.customReturnWindowDays,
               minimumOrderQuantity: value.minimumOrderQuantity,

@@ -453,9 +453,9 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const title = detail?.productTitle || selectedProduct?.title || t.titleCreate;
   const sellerName = detail?.sellerDisplayName || selectedSeller?.displayName || adapter.fixedSeller?.displayName || (adapter.role === "seller" ? t.sellerSession : t.notSelected);
   const mediaId = detail?.primaryMediaAssetId ?? selectedProduct?.primaryMediaAssetId ?? selectedVariant?.primaryMediaAssetId ?? null;
-  const currentStatus = detail ? draft.status : "Draft";
+  const currentStatus = draft.status;
   const existingOfferId = messageBox?.offerId ?? activeConflict?.offerId;
-  const saveLabel = saveNeedsReload ? t.reloadState : isEdit ? t.save : activeConflict ? t.viewExistingOffer : t.saveDraft;
+  const saveLabel = saveNeedsReload ? t.reloadState : isEdit ? t.save : activeConflict ? t.viewExistingOffer : draft.status === "Draft" ? t.saveDraft : t.save;
   function requestSave() {
     if (saveNeedsReload) { showBlocking("reload", t.saveErrorTitle, t.concurrentChange); return; }
     if (!isEdit && !activeConflict && conflictState !== "clear") { if (conflictState === "unavailable") { setConflictRetry(n => n + 1); showBlocking("error", t.saveErrorTitle, t.conflictUnavailable); } return; }

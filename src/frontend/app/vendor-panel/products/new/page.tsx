@@ -124,7 +124,7 @@ export default function VendorCreateOfferPage() {
           saveConditions: async (offerId, value, version) => {
             const result = await patchSellerOffer(sellerPartyId, offerId, {
               sellerSku: value.sellerSku,
-              status: "Draft",
+              status: value.status ?? "Draft",
               returnPolicyChoice: value.returnPolicyChoice,
               customReturnWindowDays: value.customReturnWindowDays,
               minimumOrderQuantity: value.minimumOrderQuantity,
