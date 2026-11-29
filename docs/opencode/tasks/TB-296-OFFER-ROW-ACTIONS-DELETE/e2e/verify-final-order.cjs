@@ -11,6 +11,17 @@ async function request(customer,route,method,body,headers={}){
   assert.equal(r.status,200,route+" "+JSON.stringify(json));
   return json;
 }
+async function raceAgainstDelete(offer,label,write){
+  const detail=await F.call("/v1/admin/offers/"+offer.offerId); assert.equal(detail.status,200);
+  offer.revision=detail.json.offerRevision;
+  const before=F.state(offer); assert.equal(before.offer,1); assert.equal(before.fence.protected,true);
+  const [result,denial]=await Promise.all([write(),F.del(offer)]);
+  assert.equal(denial.status,409,JSON.stringify(denial.json));
+  assert.equal(denial.json.errorCode,"offer.delete.protected");
+  assert.deepEqual(F.state(offer),before);
+  console.log(JSON.stringify({id:label,status:"PASS",note:"sellable Offer already protected; connected invariant, not isolated fence race"}));
+  return result;
+}
 async function waitStatus(checkoutId,status){
   const deadline=Date.now()+15000;
   let state;
@@ -28,13 +39,14 @@ async function waitStatus(checkoutId,status){
     const guest=await request(customer,"/v1/storefront/cart","POST"); carts.push(guest.cartId);
     const merged=await request(customer,"/v1/storefront/cart/merge","POST",{cartId:guest.cartId},{"X-Tooba-Guest-Secret":guest.guestSecret});
     const cartId=merged.cartId??guest.cartId; if(!carts.includes(cartId))carts.push(cartId);
-    const line=await request(customer,"/v1/storefront/cart/"+cartId+"/lines","POST",{offerId:offer.offerId,quantity:1},{"X-Tooba-Cart-Version":String(merged.version)});
+    const line=await raceAgainstDelete(offer,"D07-cart",()=>request(customer,"/v1/storefront/cart/"+cartId+"/lines","POST",{offerId:offer.offerId,quantity:1},{"X-Tooba-Cart-Version":String(merged.version)}));
+    assert.equal(F.psql("SELECT count(*) FROM cart.cart_lines WHERE cart_id="+F.id(cartId)+" AND offer_id="+F.id(offer.offerId)),"1");
     const version=line.version;
     const projection=await request(customer,"/v1/storefront/shipping/projection","POST",{cartId,provinceName:"تهران",cityName:"تهران",language:"fa",methodCode:"tipax:express"});
     const date=projection.deliveryDates?.[0]?.value??projection.minimumDeliveryDate;
     const window=projection.deliveryTimeWindows?.[0]?.value??"9-12"; assert.ok(date);
     await request(customer,"/v1/storefront/shipping/selection","PUT",{cartId,expectedCartVersion:version,recipientName:"TB296 Final",contactMobile:"09120000000",provinceName:"تهران",cityName:"تهران",postalAddress:"TB296 final address",postalCode:"1234567890",savedAddressId:null,firstName:"TB296",lastName:"Final",shippingMethodCode:"tipax:express",selectedDeliveryDate:date,selectedDeliveryTimeWindow:window,customerNote:null});
-    const committed=await request(customer,"/v1/storefront/shipping/commit","POST",{cartId,expectedCartVersion:version,idempotencyKey:"TB296-d05-"+crypto.randomUUID()});
+    const committed=await raceAgainstDelete(offer,"D07-checkout",()=>request(customer,"/v1/storefront/shipping/commit","POST",{cartId,expectedCartVersion:version,idempotencyKey:"TB296-d05-"+crypto.randomUUID()}));
     checkoutId=committed.checkoutId; F.id(checkoutId);
     const unpaid=await waitStatus(checkoutId,"PendingPayment"); assert.ok(unpaid.lines.some(l=>l.offer===offer.offerId));
     await O.protectedDelete(offer); assert.deepEqual(L.orderState(checkoutId),unpaid);
