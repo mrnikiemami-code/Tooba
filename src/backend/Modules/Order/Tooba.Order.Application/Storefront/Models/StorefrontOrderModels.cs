@@ -194,7 +194,13 @@ public sealed record StorefrontShippingProjection(
     /// capture‌شده. <c>null</c> یعنی کلید پیش‌فرض-خاموش فعال نیست و پاسخ دقیقاً همان شکل قبلی است؛ هرگز
     /// به‌عنوان روش/قیمت/تاریخ قابل انتخاب خوانده نمی‌شود.
     /// </summary>
-    StorefrontCapturedPreviewView? CapturedPreview = null);
+    StorefrontCapturedPreviewView? CapturedPreview = null,
+    IReadOnlyList<StorefrontShippingLineMethodsView>? GroupLineMethods = null);
+
+/// <summary>Actual eligible methods for one whole cart line, for explicit legacy seller+method grouping.</summary>
+public sealed record StorefrontShippingLineMethodsView(
+    Guid CartLineId,
+    IReadOnlyList<StorefrontShippingMethodView> Methods);
 
 /// <summary>
 /// افق زمان‌بندی یک گروه ارسال. همهٔ مقادیر از منابع authoritative سرور می‌آید

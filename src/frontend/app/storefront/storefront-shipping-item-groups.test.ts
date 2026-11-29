@@ -212,3 +212,19 @@ test("سیم‌کشی سطح ارسال: انتخاب هر خط، گروه‌ب�
   assert.doesNotMatch(shippingSource, /shipping\/commit/);
   assert.doesNotMatch(modelSource, /fetch\(/);
 });
+
+test("explicit separate groups remain possible but a line cannot borrow another line's method", () => {
+  const lines = [line("l1", "seller-a"), line("l2", "seller-a")];
+  const lineMethodCodes = { l1: [twoMethods[0].methodCode], l2: [twoMethods[1].methodCode] };
+  const good = buildShippingItemGroups({ lines, methods: twoMethods, lineMethodCodes,
+    methodCodeByLine: { l1: twoMethods[0].methodCode, l2: twoMethods[1].methodCode } });
+  assert.equal(good.groups.length, 2);
+  assert.equal(isItemGroupingComplete(good, lines), true);
+  const bad = buildShippingItemGroups({ lines, methods: twoMethods, lineMethodCodes,
+    methodCodeByLine: { l1: twoMethods[0].methodCode, l2: twoMethods[0].methodCode } });
+  assert.deepEqual(bad.unassignedLineIds, ["l2"]);
+  assert.equal(isItemGroupingComplete(bad, lines), false);
+  assert.deepEqual(restoreLineMethodSelections({ lines, methods: twoMethods, lineMethodCodes,
+    persistedGroups: [{ sellerPartyId: "seller-a", methodCode: twoMethods[0].methodCode, cartLineIds: ["l1", "l2"] }] }),
+    { l1: twoMethods[0].methodCode });
+});

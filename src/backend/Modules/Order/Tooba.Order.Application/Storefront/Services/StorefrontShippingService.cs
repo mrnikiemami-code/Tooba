@@ -120,6 +120,16 @@ public sealed class StorefrontShippingService
             cityName,
             destination);
         var methods = eligible.Methods;
+        var lineRules = eligible.OfferEligibility;
+        var sellerGroups = cart.Lines.GroupBy(line => line.SellerPartyId)
+            .Select(group => group.Select(line => line.LineId).ToArray()).ToArray();
+        // Existing shorthand projection keeps complete seller-group intersections. The explicit
+        // seller+method UI gets the independently eligible line choices, not an unsafe cart-wide union.
+        var shorthandMethods = lineRules is null ? methods
+            : methods.Where(method => lineRules.AllowsAnyGroup(sellerGroups, method.MethodCode)).ToArray();
+        var groupLineMethods = lineRules is null || cart.Lines.Count <= 1 ? null
+            : cart.Lines.Select(line => new StorefrontShippingLineMethodsView(line.LineId,
+                methods.Where(method => lineRules.AllowsLine(line.LineId, method.MethodCode)).ToArray())).ToArray();
 
         var draft = await LoadDraftAsync(cart.CartId, guestSecret, cancellationToken);
 
@@ -151,7 +161,7 @@ public sealed class StorefrontShippingService
         var selectedCode = !string.IsNullOrWhiteSpace(methodCode)
             ? methodCode.Trim().ToLowerInvariant()
             : draft?.ShippingMethodCode?.Trim().ToLowerInvariant();
-        StorefrontShippingMethodView? selected = methods.FirstOrDefault(m =>
+        StorefrontShippingMethodView? selected = shorthandMethods.FirstOrDefault(m =>
             selectedCode is not null
             && string.Equals(m.MethodCode, selectedCode, StringComparison.OrdinalIgnoreCase));
 
@@ -219,7 +229,7 @@ public sealed class StorefrontShippingService
             cartSubtotal,
             sellerIds.Length,
             maxPrep,
-            methods,
+            shorthandMethods,
             selected?.MethodCode,
             selected?.PriceAmount ?? 0m,
             minDate?.ToString("yyyy-MM-dd"),
@@ -230,7 +240,8 @@ public sealed class StorefrontShippingService
             StorefrontIranGeography.Provinces,
             groupHorizons.Length == 0 ? null : groupHorizons,
             eligible.Unavailable,
-            capturedPreviewView);
+            capturedPreviewView,
+            groupLineMethods);
     }
 
     /// <summary>
@@ -269,7 +280,7 @@ public sealed class StorefrontShippingService
             var preparationDays = StorefrontShippingCalculator.SellerPreparationDays(seller, _shippingOptions);
             foreach (var method in eligibleMethods)
             {
-                if (offerEligibility is not null && !offerEligibility.AllowsGroup(
+                if (offerEligibility is not null && !offerEligibility.AllowsAnyLine(
                     cart.Lines.Where(line => line.SellerPartyId == seller).Select(line => line.LineId),
                     method.MethodCode))
                 {
@@ -513,9 +524,7 @@ public sealed class StorefrontShippingService
             }
 
             if (eligibleMethods.OfferEligibility is { } offerEligibility
-                && (!offerEligibility.AllowsGroup(requested.CartLineIds, requested.MethodCode)
-                    || !offerEligibility.AllowsGroup(cart.Lines.Where(line => line.SellerPartyId == groupSeller)
-                        .Select(line => line.LineId), requested.MethodCode)))
+                && !offerEligibility.AllowsGroup(requested.CartLineIds, requested.MethodCode))
             {
                 throw new StorefrontOrderException(StorefrontOrderErrors.ShippingMethodUnavailable);
             }
@@ -954,10 +963,9 @@ public sealed class StorefrontShippingService
         var services = catalog.Where(x => x.IsActive).OrderBy(x => x.SortOrder).ThenBy(x => x.Code).ToList();
 
         var offerEligibility = await ResolveOfferEligibilityAsync(cart, cancellationToken);
-        var sellerGroups = cart.Lines.GroupBy(line => line.SellerPartyId)
-            .Select(group => group.Select(line => line.LineId).ToArray()).ToArray();
-        bool AllowedForAnySellerGroup(string code) =>
-            offerEligibility is null || offerEligibility.AllowsAnyGroup(sellerGroups, code);
+        var lineIds = cart.Lines.Select(line => line.LineId).ToArray();
+        bool AllowedForAnyLine(string code) =>
+            offerEligibility is null || offerEligibility.AllowsAnyLine(lineIds, code);
 
         var result = new List<StorefrontShippingMethodView>();
         foreach (var service in services)
@@ -982,7 +990,7 @@ public sealed class StorefrontShippingService
             // A published service-level method is a distinct canonical identity, not a wildcard
             // for its legacy child options. Offer eligibility can authorize it even when the old
             // catalog also contains options. The existing rate/coverage path still decides its price.
-            if (offerEligibility is not null && AllowedForAnySellerGroup(service.Code)
+            if (offerEligibility is not null && AllowedForAnyLine(service.Code)
                 && (_ownedRates?.IsEnabled == true || _shippingOptions.Rates.Any(rate =>
                     string.Equals(rate.Code?.Trim(), service.Code, StringComparison.OrdinalIgnoreCase))))
             {
@@ -1002,9 +1010,9 @@ public sealed class StorefrontShippingService
             }
         }
 
-        // The legacy top-level list is the union of valid seller-group intersections, not a
-        // union of individual lines. No method from a disjoint group becomes selectable.
-        result.RemoveAll(method => !AllowedForAnySellerGroup(method.MethodCode));
+        // Internal rate candidates may serve separate explicit groups. The public shorthand
+        // projection filters complete seller groups; each selected group is validated by membership.
+        result.RemoveAll(method => !AllowedForAnyLine(method.MethodCode));
 
         // TB-SHIPPING-STOREFRONT-STRICT-RATE-CUTOVER-163: دروازهٔ نرخ مالک. خاموش (پیش‌فرض) یعنی
         // صفر فراخوانی و همان فهرست/قیمت/خطای قدیمی. روشن یعنی تنها نرخ authoritative مالک قیمت
@@ -1019,7 +1027,7 @@ public sealed class StorefrontShippingService
             if (offerEligibility is not null)
             {
                 canonicalOnly = canonicalOnly
-                    .Where(method => AllowedForAnySellerGroup(method.MethodCode))
+                    .Where(method => AllowedForAnyLine(method.MethodCode))
                     .ToArray();
             }
             var legacyCandidates = result

@@ -632,7 +632,7 @@ export function StorefrontShippingGroupCards({
   unassigned,
   methodByLine,
   methods,
-  sellerMethodCodes,
+  lineMethodCodes,
   unavailableNotices = [],
   currency,
   schedules,
@@ -651,7 +651,7 @@ export function StorefrontShippingGroupCards({
   unassigned: readonly UnassignedSellerBlock[];
   methodByLine: Readonly<Record<string, string>>;
   methods: readonly StorefrontShippingMethod[];
-  sellerMethodCodes?: Readonly<Record<string, readonly string[]>>;
+  lineMethodCodes?: Readonly<Record<string, readonly string[]>>;
   /** TB-165: توضیح روش بدون نرخ معتبر، نه گزینهٔ قابل انتخاب. */
   unavailableNotices?: readonly StorefrontShippingUnavailableNotice[];
   currency: string;
@@ -674,8 +674,8 @@ export function StorefrontShippingGroupCards({
   onSelectDate: (groupKey: string, value: string) => void;
   onSelectWindow: (groupKey: string, value: string) => void;
 }) {
-  const methodsForSeller = (sellerId: string) => sellerMethodCodes
-    ? methods.filter(method => sellerMethodCodes[sellerId]?.includes(method.methodCode))
+  const methodsForLine = (lineId: string) => lineMethodCodes
+    ? methods.filter(method => lineMethodCodes[lineId]?.includes(method.methodCode))
     : methods;
   // TB-229: نام نمایشی فروشنده از همان گروه‌های واقعی سبد؛ هیچ نام/شناسهٔ ساختگی ساخته نمی‌شود.
   const sellerNames: Record<string, string> = {};
@@ -806,7 +806,7 @@ export function StorefrontShippingGroupCards({
                       key={line.lineId}
                       line={line}
                       methodCode={methodByLine[line.lineId] ?? ""}
-                      methods={methodsForSeller(seller.sellerPartyId)}
+                      methods={methodsForLine(line.lineId)}
                       testIdPrefix={`shipping-group-method-${seller.sellerPartyId}`}
                       onSelectMethod={onSelectMethod}
                     />
@@ -843,7 +843,7 @@ export function StorefrontShippingGroupCards({
                       key={line.lineId}
                       line={line}
                       methodCode={methodByLine[line.lineId] ?? group.methodCode}
-                      methods={methodsForSeller(group.sellerPartyId)}
+                      methods={methodsForLine(line.lineId)}
                       testIdPrefix={`shipping-group-method-${group.identity}`}
                       onSelectMethod={onSelectMethod}
                     />

@@ -13,7 +13,23 @@
  * - روش ناشناخته (خارج از فهرست authoritative سرور) هرگز گروه نمی‌سازد.
  */
 import type { StorefrontCartLine } from "./storefront-cart-api.ts";
-import type { StorefrontShippingMethod } from "./storefront-shipping-api.ts";
+import type { StorefrontShippingMethod, StorefrontShippingProjection } from "./storefront-shipping-api.ts";
+
+export function legacyGroupOptions(projection: StorefrontShippingProjection | null) {
+  const rows = projection?.groupLineMethods;
+  if (rows == null) return { methods: projection?.methods ?? [], lineMethodCodes: undefined };
+  const methods = new Map<string, StorefrontShippingMethod>();
+  const lineMethodCodes: Record<string, string[]> = {};
+  for (const row of rows) {
+    lineMethodCodes[row.cartLineId] = row.methods.map(method => method.methodCode);
+    for (const method of row.methods) methods.set(method.methodCode, method);
+  }
+  return { methods: [...methods.values()], lineMethodCodes };
+}
+
+function lineAllows(code: string, lineId: string, codes?: Readonly<Record<string, readonly string[]>>): boolean {
+  return !codes || !!codes[lineId]?.some(candidate => candidate.toLowerCase() === code.toLowerCase());
+}
 
 /** یک گروه ارسال واقعی: فروشندهٔ خطوط + یک روش authoritative + خطوط سبد عضو. */
 export interface StorefrontShippingItemGroup {
@@ -71,6 +87,7 @@ export function buildShippingItemGroups(input: {
   lines: readonly StorefrontCartLine[];
   methodCodeByLine: Readonly<Record<string, string>>;
   methods: readonly StorefrontShippingMethod[];
+  lineMethodCodes?: Readonly<Record<string, readonly string[]>>;
 }): StorefrontShippingItemGrouping {
   const lookup = methodLookup(input.methods);
   const byKey = new Map<string, StorefrontShippingItemGroup>();
@@ -78,7 +95,7 @@ export function buildShippingItemGroups(input: {
 
   for (const line of input.lines) {
     const method = resolveMethod(lookup, (input.methodCodeByLine[line.lineId] ?? "").trim());
-    if (!method) {
+    if (!method || !lineAllows(method.methodCode, line.lineId, input.lineMethodCodes)) {
       unassignedLineIds.push(line.lineId);
       continue;
     }
@@ -134,6 +151,7 @@ export function restoreLineMethodSelections(input: {
   lines: readonly StorefrontCartLine[];
   persistedGroups: readonly PersistedShippingGroupAssignment[];
   methods: readonly StorefrontShippingMethod[];
+  lineMethodCodes?: Readonly<Record<string, readonly string[]>>;
 }): Record<string, string> {
   const lookup = methodLookup(input.methods);
   const lineById = new Map(input.lines.map((line) => [line.lineId, line]));
@@ -161,7 +179,7 @@ export function restoreLineMethodSelections(input: {
         : [];
 
     for (const line of targets) {
-      if (restored[line.lineId]) continue;
+      if (restored[line.lineId] || !lineAllows(method.methodCode, line.lineId, input.lineMethodCodes)) continue;
       restored[line.lineId] = method.methodCode;
     }
   }

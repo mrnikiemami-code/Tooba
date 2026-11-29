@@ -28,7 +28,7 @@ import { readStoredCouponCode } from "./storefront-checkout-api.ts";
 import {
   buildShippingItemGroups,
   isItemGroupingComplete,
-  restoreLineMethodSelections,
+  restoreLineMethodSelections, legacyGroupOptions,
 } from "./storefront-shipping-item-groups.ts";
 import { useCheckoutAuthGate } from "./use-checkout-auth-gate.ts";
 import {
@@ -323,7 +323,7 @@ export function StorefrontShopeivaShipping() {
           methodCode: group.methodCode,
           cartLineIds: group.cartLineIds ?? [],
         })),
-        methods: projection.methods,
+        ...legacyGroupOptions(projection),
       }),
     }));
   }, [projection, cartLines]);
@@ -584,11 +584,7 @@ export function StorefrontShopeivaShipping() {
   // سبد چندخطی کارت گروهی دارد؛ سبد تک‌خطی همان نمای قبلی.
   const isGroupedCart = cartLines.length > 1;
 
-  const methodByCode = useMemo(() => {
-    const map = new Map<string, StorefrontShippingMethod>();
-    for (const method of projection?.methods ?? []) map.set(method.methodCode, method);
-    return map;
-  }, [projection]);
+  const legacyOptions = useMemo(() => legacyGroupOptions(projection), [projection]);
 
   /**
    * TB-165: توضیح سطح-روش برای روش‌های بدون نرخ معتبر. تنها از پاسخ سرور؛ گیت خاموش/پاسخ قدیمی
@@ -609,9 +605,9 @@ export function StorefrontShopeivaShipping() {
       buildShippingItemGroups({
         lines: cartLines,
         methodCodeByLine: lineMethodByLine,
-        methods: projection?.methods ?? [],
+        ...legacyOptions,
       }),
-    [cartLines, lineMethodByLine, projection],
+    [cartLines, lineMethodByLine, legacyOptions],
   );
 
   const groupSelectionsByMethod = itemGrouping.groups;
@@ -651,10 +647,10 @@ export function StorefrontShopeivaShipping() {
         .map((seller) => ({
           sellerPartyId: seller.sellerPartyId,
           sellerDisplayName: seller.sellerDisplayName,
-          lines: seller.lines.filter((line) => !(lineMethodByLine[line.lineId] ?? "")),
+          lines: seller.lines.filter((line) => itemGrouping.unassignedLineIds.includes(line.lineId)),
         }))
         .filter((seller) => seller.lines.length > 0),
-    [sellerGroups, lineMethodByLine],
+    [sellerGroups, itemGrouping],
   );
 
   // انتخاب هر گروه از سرور بازیابی/پاک‌سازی می‌شود؛ تغییر یک گروه بقیه را دست نمی‌زند.
@@ -752,7 +748,7 @@ export function StorefrontShopeivaShipping() {
       choices: capturedChoices,
     },
     legacy: {
-      available: (projection?.methods.length ?? 0) > 0,
+      available: (isGroupedCart ? legacyOptions.methods.length : projection?.methods.length ?? 0) > 0,
       methodReady: legacyMethodReady,
       scheduleReady: legacyScheduleReady,
     },
@@ -1102,12 +1098,8 @@ export function StorefrontShopeivaShipping() {
                   groups={groupCards}
                   unassigned={unassignedSellerBlocks}
                   methodByLine={lineMethodByLine}
-                  methods={projection.methods}
-                  sellerMethodCodes={Object.fromEntries(sellerGroups.map(seller => [
-                    seller.sellerPartyId, projection.shippingGroupHorizons
-                      .filter(horizon => horizon.sellerPartyId === seller.sellerPartyId)
-                      .map(horizon => horizon.methodCode),
-                  ]))}
+                  methods={legacyOptions.methods}
+                  lineMethodCodes={legacyOptions.lineMethodCodes}
                   unavailableNotices={unavailableNotices}
                   currency={projection.currency}
    schedules={groupSchedules}
