@@ -55,8 +55,7 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 whitespace-normal break-words font-semibold leading-tight" title={row.productTitle}>{row.productTitle}</span>
-              {row.brandName ? <span className="block truncate text-xs leading-tight text-muted" title={row.brandName}>{row.brandName}</span> : null}
+              <span className="block truncate font-semibold leading-tight" title={row.productTitle}>{row.productTitle}</span>
             </span>
           </div>
         );
@@ -71,7 +70,7 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.variant,
       accessor: (row) => row.variantLabel ?? "",
       cell: (row) => (
-        <span className="block min-w-0 whitespace-normal break-words leading-tight line-clamp-3 text-sm" title={row.variantLabel || undefined}>{row.variantLabel || "—"}</span>
+        <span className="block min-w-0 truncate leading-tight text-sm" title={row.variantLabel || undefined}>{row.variantLabel || "—"}</span>
       ),
       width: 240,
       minWidth: 180,
@@ -215,7 +214,7 @@ export default function AdminOffersPage() {
       </div>
       <section className="overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-sm">
         <div className="p-2 md:p-4">
-          <AppDataGrid<AdminOfferGridRow> {...gridProps} rowHeight={80} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
+          <AppDataGrid<AdminOfferGridRow> {...gridProps} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
         </div>
       </section>
     </main>
