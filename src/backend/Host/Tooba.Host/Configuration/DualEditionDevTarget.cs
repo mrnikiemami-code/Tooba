@@ -84,6 +84,7 @@ internal static class DualEditionDevTarget
         return new StopLease(name, app.Lifetime);
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private sealed class StopLease : IDisposable
     {
         private readonly EventWaitHandle _signal;

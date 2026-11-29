@@ -102,6 +102,21 @@ function Set-Profile([string]$Name,[string]$PgId,[string]$LaunchId=''){
     $env:Tooba__CatalogDemo__RunLegacyBootstraps='false'
     $env:Tooba__CatalogDemo__AllowResetAndSeed='false'
     $env:Tooba__ShippingOneLevelCatalog__Enabled='true'
+    # Per-edition explicit nonsecret DEV shipping flags. No connection, identity, external provider
+    # or payment override is accepted. Defaults remain those of the committed Development config.
+    $flagFile=Join-Path $Work 'local-shipping-flags.json'
+    foreach($key in @('Tooba__ShippingOwnedRateAuthority__Enabled','Tooba__ShippingOperationalShadow__Enabled','Tooba__ShippingOneLevelCatalog__Enabled')){
+        if($key -ne 'Tooba__ShippingOneLevelCatalog__Enabled'){[Environment]::SetEnvironmentVariable($key,$null,'Process')}
+    }
+    if(Test-Path -LiteralPath $flagFile){
+        $flags=(Read-Json $flagFile).PSObject.Properties[$Name]
+        if($null -ne $flags){
+            foreach($flag in $flags.Value.PSObject.Properties){
+                if($flag.Name -notin @('Tooba__ShippingOwnedRateAuthority__Enabled','Tooba__ShippingOperationalShadow__Enabled','Tooba__ShippingOneLevelCatalog__Enabled') -or $flag.Value -isnot [bool]){throw 'Unapproved local shipping flag.'}
+                [Environment]::SetEnvironmentVariable($flag.Name,([string]$flag.Value).ToLowerInvariant(),'Process')
+            }
+        }
+    }
     $env:Tooba__Messaging__Enabled='true'
     $env:Tooba__Messaging__Transport='PostgreSql'
     $env:Tooba__Messaging__Schema='transport'
@@ -159,6 +174,13 @@ function Prepare([string]$PgId){
         if($null -ne $info -and [string]$info.ExecutablePath -eq $Exe){throw 'Stop managed Host before rebuilding.'}
     }
     $alpha=Backup 'tooba_alpha'
+    & dotnet build (Join-Path $Content 'Tooba.Host.csproj') -c Debug -o $HostOut --nologo -v minimal
+    if($LASTEXITCODE -ne 0){throw 'Host build failed.'}
+    & dotnet build (Join-Path $Root 'src\backend\Host\Tooba.MigrationRunner\Tooba.MigrationRunner.csproj') -c Debug -o $RunnerOut --nologo -v minimal
+    if($LASTEXITCODE -ne 0){throw 'MigrationRunner build failed.'}
+    # Before creating Marketplace, prove the configured real alpha connection and server through Npgsql.
+    if (@(Port-Owners).Count -eq 0) { Migrations 'SingleStore' 'apply' $PgId }
+    Migrations 'SingleStore' 'status' $PgId
     $exists=Sql 'postgres' "SELECT count(*) FROM pg_database WHERE datname='tooba_marketplace'"
     $marker=Join-Path $Work 'marketplace-provisioning.json'
     if(Test-Path $marker){
@@ -172,11 +194,6 @@ function Prepare([string]$PgId){
     }else{throw 'Unexpected DB catalog result.'}
     if(-not(Test-Path $marker)){Write-Json $marker @{systemId=$PgId;database='tooba_marketplace';createdAt=(Get-Date).ToString('o')}}
     $mp=Backup 'tooba_marketplace'
-    & dotnet build (Join-Path $Content 'Tooba.Host.csproj') -c Debug -o $HostOut --nologo -v minimal
-    if($LASTEXITCODE -ne 0){throw 'Host build failed.'}
-    & dotnet build (Join-Path $Root 'src\backend\Host\Tooba.MigrationRunner\Tooba.MigrationRunner.csproj') -c Debug -o $RunnerOut --nologo -v minimal
-    if($LASTEXITCODE -ne 0){throw 'MigrationRunner build failed.'}
-    Migrations 'SingleStore' 'status' $PgId
     Migrations 'Marketplace' 'apply' $PgId
     Migrations 'Marketplace' 'status' $PgId
     Write-Json $Manifest @{systemId=$PgId;hostSha=(File-Hash $Dll);runnerSha=(File-Hash $Runner);alphaBackup=$alpha;marketplaceBackup=$mp;preparedAt=(Get-Date).ToString('o')}
@@ -239,7 +256,7 @@ function Assert-Ready([string]$Name){
         if(@($authorized|Select-Object -Unique).Count -lt 2){throw 'Two real edit-authorized Marketplace sellers required.'}
         if((Sql 'tooba_marketplace' "SELECT count(*) FROM inventory.locations WHERE owner_kind='Marketplace' AND seller_party_id IS NULL AND status='Active'") -eq '0'){throw 'Marketplace active warehouse missing.'}
     }
-    if((Invoke-WebRequest $Profiles[$Name].Browser -UseBasicParsing -TimeoutSec 20).StatusCode -ne 200){throw 'Next not ready.'}
+    if((Invoke-WebRequest ($Profiles[$Name].Browser) -UseBasicParsing -TimeoutSec 20).StatusCode -ne 200){throw 'Next not ready.'}
 }
 function Start-Managed([string]$Name,[string]$PgId){
     if(@(Port-Owners).Count -ne 0){throw 'Host port occupied.'}
@@ -261,6 +278,15 @@ function Start-Managed([string]$Name,[string]$PgId){
                     Assert-Provenance $ctx $Name
                     $record=@{edition=$Name;pid=[int]$owners[0];wrapperPid=$wrapper;runId=$id;startTicks=(Get-Process -Id $owners[0]).StartTime.ToUniversalTime().Ticks.ToString();systemId=$PgId;hostSha=(File-Hash $Dll)}
                     Write-Json $State $record
+                    # The listener may precede hosted-service readiness; allow only a bounded readiness wait.
+                    $readyDeadline=(Get-Date).AddSeconds(30)
+                    $ready=$false
+                    while((Get-Date) -lt $readyDeadline){
+                        try{ $ready=(Invoke-WebRequest "$Base/ready" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 }catch{}
+                        if($ready){break}
+                        Start-Sleep -Milliseconds 500
+                    }
+                    if(-not $ready){throw 'Hosted services did not become ready.'}
                     Assert-Ready $Name
                     return
                 }
@@ -290,21 +316,22 @@ if($Action -eq 'Serve'){
 }
 $lock=[System.IO.File]::Open((Join-Path $Work 'switch.lock'),[System.IO.FileMode]::OpenOrCreate,[System.IO.FileAccess]::ReadWrite,[System.IO.FileShare]::None)
 try{
+    if($Action -eq 'Stop'){
+        $owners=@(Port-Owners)
+        if($owners.Count -eq 1 -and (Test-Path $State)){Stop-Managed (Read-Json $State)}
+        elseif($owners.Count -ne 0){throw 'Unmanaged Host; refusing stop.'}
+        return
+    }
     $pg=Get-SystemId
     if($Action -eq 'Status'){
         [pscustomobject]@{systemId=$pg;active=(Provenance);listeners=@(Port-Owners);prepared=(Test-Path $Manifest)}|ConvertTo-Json -Depth 5
         return
     }
     if($Action -eq 'Prepare'){Prepare $pg;return}
-    $prepared=Assert-Prepared $pg
-    Get-Connections|Out-Null
     $owners=@(Port-Owners)
     if($owners.Count -gt 1){throw 'Multiple listeners.'}
-    if($Action -eq 'Stop'){
-        if($owners.Count -eq 1 -and (Test-Path $State)){Stop-Managed (Read-Json $State)}
-        elseif($owners.Count -ne 0){throw 'Unmanaged Host; refusing stop.'}
-        return
-    }
+    $prepared=Assert-Prepared $pg
+    Get-Connections|Out-Null
     $previous=$null
     if($owners.Count -eq 1){
         $record=if(Test-Path -LiteralPath $State){Read-Json $State}else{$null}
@@ -326,5 +353,5 @@ try{
     }
     Write-Host "ACTIVE: $Edition | $($Profiles[$Edition].Database) | Host :5088 | Next :3000"
     Write-Host 'Close previous edition tabs; use distinct browser origin.'
-    if(-not $NoBrowser){Start-Process $Profiles[$Edition].Browser}
+    if(-not $NoBrowser){Start-Process ($Profiles[$Edition].Browser)}
 }finally{$lock.Dispose()}

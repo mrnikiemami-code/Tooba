@@ -139,6 +139,12 @@ internal static class Program
         Console.WriteLine(JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
 
         var failed = states.Any(s => !s.Succeeded);
+        if (DualEditionDevTarget.Enabled && command != MigrationRunnerCommand.Plan
+            && states.Any(s => s.PendingMigrations.Count != 0))
+        {
+            logger.LogError("Dual-edition preparation requires zero pending migrations for database {Database}.", target.DatabaseLogicalName);
+            failed = true;
+        }
         if (failed)
         {
             logger.LogError(
