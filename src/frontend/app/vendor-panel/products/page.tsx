@@ -4,7 +4,7 @@ import Link from "next/link";
 import { discardCreateDrafts } from "../../../lib/offer-workspace/draft-recovery";
 import { useOfferWriteAccess } from "./use-offer-write-access";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus } from "lucide-react";
 import { AppDataGrid, ErrorState, useLegacyAdminGridDirectProps } from "../../../design-system";
 import { AppGridRowActionsCell, type AppGridRowAction } from "../../../design-system/app-data-grid/app-grid-row-actions";
 import { SELLER_OFFER_GRID_VIEW_KEY, createHostSavedViewStore } from "../../admin/saved-view-store";
@@ -34,14 +34,22 @@ function statusClass(status: string): string {
   return "bg-secondary text-secondary-foreground";
 }
 
-function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOfferFormatters>, localizePath: (path: string) => string): GridColumnDef<SellerOfferGridRow>[] {
+function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOfferFormatters>, localizePath: (path: string) => string, canEdit: boolean): GridColumnDef<SellerOfferGridRow>[] {
   const actions: AppGridRowAction<SellerOfferGridRow>[] = [
     {
-      id: "edit",
+      id: "view",
       label: t.view,
       icon: Eye,
+      href: (row) => localizePath(`/vendor-panel/products/${row.offerId}`) + "?view=1",
+      testId: (row) => `seller-offer-view-${row.offerId}`,
+    },
+    {
+      id: "edit",
+      label: t.edit,
+      icon: Pencil,
       href: (row) => localizePath(`/vendor-panel/products/${row.offerId}`),
       testId: (row) => `seller-offer-edit-${row.offerId}`,
+      visible: () => canEdit,
     },
   ];
   return [
@@ -153,9 +161,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.actions,
       accessor: () => "",
       cell: (row) => <AppGridRowActionsCell row={row} actions={actions} compact />,
-      width: 80,
-      minWidth: 72,
-      maxWidth: 100,
+      width: 116,
+      minWidth: 104,
+      maxWidth: 160,
       exportable: false,
       sortable: false,
     },
@@ -168,13 +176,14 @@ export default function VendorProductsPage() {
   const offerLocale = { code: registry.locale.code, culture: registry.locale.culture, language: registry.locale.language, direction: registry.locale.direction, calendar: registry.locale.calendar };
   const format = useMemo(() => createOfferFormatters(offerLocale), [offerLocale]);
   const t = useMemo(() => offerListMessagesFor(offerLocale.language, offerListMessagesForRegistry(offerLocale.language)), [offerLocale.language]);
-  const columns = useMemo(() => buildColumns(t, format, localizePath), [t, format, localizePath]);
   const [source, setSource] = useState<HostReadSource | "loading">("loading");
   const [total, setTotal] = useState(0);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [denied, setDenied] = useState(false);
   const [sellerPartyId, setSellerPartyId] = useState("");
   const createAccess = useOfferWriteAccess(sellerPartyId, "product.create");
+  const editAccess = useOfferWriteAccess(sellerPartyId, "product.edit");
+  const columns = useMemo(() => buildColumns(t, format, localizePath, editAccess === "allowed"), [t, format, localizePath, editAccess]);
   const savedViewStore = useMemo(() => createHostSavedViewStore(SELLER_OFFER_GRID_VIEW_KEY), []);
   const [reloadKey, setReloadKey] = useState(0);
 

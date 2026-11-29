@@ -20,6 +20,7 @@ export interface OfferActionsContext {
   adapter: OfferWorkspaceAdapter;
   t: OfferWorkspaceMessages;
   isEdit: boolean;
+  readOnly?: boolean;
   detail: OfferWorkspaceDetail | null;
   draft: OfferWorkspaceDraft;
   selectedSeller: OfferSellerOption | null;
@@ -115,6 +116,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
   }
 
   async function reloadAfterUnknown() {
+    if (ctx.readOnly) return;
     if (ctx.saveReloading) return;
     if (!ctx.isEdit) { await runCreate(); return; }
     if (!ctx.adapter.loadDetail || !ctx.detail) return;
@@ -155,6 +157,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
   }
 
   async function runSave() {
+    if (ctx.readOnly) return;
     if (!ctx.detail || ctx.saving || ctx.saveRef.current) return;
     if ((ctx.shippingChanged && ctx.detail.capabilities?.canAssignFulfillment !== true) || (ctx.stockChanged && ctx.detail.capabilities?.canEditPhysicalInventory !== true) || (ctx.offeredChanged && (ctx.detail.capabilities?.canEditOfferedQuantity !== true || !ctx.adapter.saveOfferedQuantity))) {
       ctx.showBlocking("error", ctx.t.saveErrorTitle, ctx.t.denied); return;
@@ -418,6 +421,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
   }
 
   async function runCreate() {
+    if (ctx.readOnly) return;
     if (ctx.saving || ctx.saveRef.current) return;
     if (ctx.activeConflict) {
       ctx.showBlocking("duplicate", ctx.t.duplicateActiveTitle, ctx.t.duplicateActive);
@@ -534,6 +538,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
   }
 
   async function runProvisionPosition(locationId: string) {
+    if (ctx.readOnly) return;
     const previous = ctx.detail;
     if (!ctx.isEdit || !previous || !ctx.adapter.provisionPosition || !ctx.adapter.loadDetail || !locationId
         || ctx.saving || ctx.saveRef.current || ctx.saveNeedsReload || previous.status === "Archived"

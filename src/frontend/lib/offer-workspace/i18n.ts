@@ -174,6 +174,7 @@ export interface OfferListMessages {
   lastUpdated: string;
   actions: string;
   view: string;
+  edit: string;
   unavailable: string;
   offersNoun: string;
   statusDraft: string;
@@ -208,6 +209,7 @@ const faList: OfferListMessages = {
   lastUpdated: "آخرین تغییر",
   actions: "عملیات",
   view: "مشاهده",
+  edit: "ویرایش",
   unavailable: "ناموجود",
   offersNoun: "آفر",
   statusDraft: "پیش‌نویس",
@@ -242,6 +244,7 @@ const enList: OfferListMessages = {
   lastUpdated: "Last updated",
   actions: "Actions",
   view: "View",
+  edit: "Edit",
   unavailable: "Unavailable",
   offersNoun: "offers",
   statusDraft: "Draft",

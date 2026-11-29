@@ -622,6 +622,34 @@ test("a network save is uncertain: draft kept, no retry button, reload action of
   await tree.unmount();
 });
 
+test("read-only view loads server values, preserves an existing edit draft, and exposes no save action", async () => {
+  const { click } = await import("../../../features/order-carrier-execution/test-dom-harness.ts");
+  const first = await mountEdit();
+  const originalSku = first.current().sellerSku ?? "";
+  await setInputValue(q(first.container, "[data-testid=offer-seller-sku]"), "SKU-UNSAVED-VIEW");
+  await first.unmount();
+  const saved = Array.from({ length: window.sessionStorage.length }, (_, index) => {
+    const key = window.sessionStorage.key(index)!;
+    return [key, window.sessionStorage.getItem(key)];
+  });
+  const view = await mount(createElement(OfferWorkspace, { adapter: first.adapter, readOnly: true }));
+  try {
+    await waitFor(() => Boolean(view.container.querySelector("[data-testid=offer-workspace]")));
+    assert.equal((q(view.container, "[data-testid=offer-seller-sku]") as HTMLInputElement).value, originalSku);
+    assert.equal(view.container.querySelector("[data-offer-save]"), null);
+    assert.equal(view.container.querySelector("[data-testid=offer-workspace-dirty]"), null);
+    assert.ok(q(view.container, "[data-testid=offer-view-fields]").hasAttribute("disabled"));
+    await click(q(view.container, "[data-testid=offer-tab-button-pricing]"));
+    assert.ok(q(view.container, "[data-testid=offer-view-fields]").hasAttribute("disabled"));
+    await click(q(view.container, "[data-testid=offer-tab-button-history]"));
+    assert.ok(view.container.querySelector("[data-testid=offer-tab-panel-history]"));
+    assert.equal(first.calls.commercial + first.calls.price + first.calls.inventory + first.calls.fulfillment, 0);
+    await click(q(view.container, "[data-testid=offer-cancel]"));
+    assert.equal(first.calls.cancelled, 1);
+    for (const [key, value] of saved) assert.equal(window.sessionStorage.getItem(key!), value);
+  } finally { await view.unmount(); }
+});
+
 test("language navigation restores unsaved selections and drafts", async () => {
   window.sessionStorage.clear();
   const first = await mountEdit();

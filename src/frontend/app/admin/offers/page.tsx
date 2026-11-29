@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { discardCreateDrafts } from "../../../lib/offer-workspace/draft-recovery";
 import { useMemo } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus } from "lucide-react";
 import { AppDataGrid, useLegacyAdminGridDirectProps } from "../../../design-system";
 import { AppGridRowActionsCell, type AppGridRowAction } from "../../../design-system/app-data-grid/app-grid-row-actions";
 import type { GridColumnDef } from "../../../design-system/data-grid";
@@ -31,9 +31,16 @@ function statusClass(status: string): string {
 function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOfferFormatters>, localizePath: (path: string) => string): GridColumnDef<AdminOfferGridRow>[] {
   const actions: AppGridRowAction<AdminOfferGridRow>[] = [
     {
-      id: "edit",
+      id: "view",
       label: t.view,
       icon: Eye,
+      href: (row) => localizePath(`/admin/offers/${row.offerId}`) + "?view=1",
+      testId: (row) => `admin-offer-view-${row.offerId}`,
+    },
+    {
+      id: "edit",
+      label: t.edit,
+      icon: Pencil,
       href: (row) => localizePath(`/admin/offers/${row.offerId}`),
       testId: (row) => `admin-offer-edit-${row.offerId}`,
     },
@@ -160,9 +167,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.actions,
       accessor: () => "",
       cell: (row) => <AppGridRowActionsCell row={row} actions={actions} compact />,
-      width: 80,
-      minWidth: 72,
-      maxWidth: 100,
+      width: 116,
+      minWidth: 104,
+      maxWidth: 160,
       exportable: false,
       sortable: false,
     },

@@ -4,6 +4,7 @@ import { offerListMessages, type OfferListMessages } from "./i18n.ts";
 /** Russian resources for offer-owned copy; other modules retain their own resources. */
 const workspaceOverrides: Partial<OfferWorkspaceMessages> = {
   titleEdit: "Предложение",
+  titleView: "Просмотр предложения",
   productAdditionalInformation: "Дополнительная информация о продукте",
   denied: "Доступ запрещён",
   sellerSessionHint: "Продавец определяется текущим сеансом.",
@@ -271,6 +272,7 @@ const listOverrides: Partial<OfferListMessages> = {
   lastUpdated: "Последнее изменение",
   actions: "Действия",
   view: "Открыть",
+  edit: "Редактировать",
   unavailable: "Нет в наличии",
   offersNoun: "предложений",
   statusDraft: "Черновик",

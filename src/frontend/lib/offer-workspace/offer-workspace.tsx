@@ -59,11 +59,12 @@ import type {
 const TAB_ORDER: OfferTabId[] = ["identity", "pricing", "discounts", "inventory", "shipping", "conditions", "history"];
 export interface OfferWorkspaceProps {
   adapter: OfferWorkspaceAdapter;
+  readOnly?: boolean;
   renderExtras?: (tab: OfferTabId, detail: OfferWorkspaceDetail) => ReactNode;
   localeDefinition?: OfferLocaleDefinition;
   messages?: Partial<OfferWorkspaceMessages>;
 }
-export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messages }: OfferWorkspaceProps) {
+export function OfferWorkspace({ adapter, readOnly = false, renderExtras, localeDefinition, messages }: OfferWorkspaceProps) {
   const appLocale = useLocale();
   const offerLocale = localeDefinition ?? offerLocaleFromAppLocale(appLocale);
   const format: OfferFormatters = useMemo(() => createOfferFormatters(offerLocale), [offerLocale]);
@@ -111,6 +112,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   }
   function setSaveError(value: string | null) { if (value) showBlocking("error", t.saveErrorTitle, value); }
   function handleCancel() {
+    if (readOnly) { adapter.onCancel(); return; }
     if (anyDirty) {
       showBlocking("confirm", t.dirtyExitTitle, t.dirtyExitText);
       return;
@@ -231,9 +233,9 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
     || offeredChanged || localInventory.some((row) => row.onHand.trim().length > 0)
     || (localDetail ? priceChanged || commercialDirty(localDetail, draft) || (adapter.role === "admin" && (responsibility !== localDetail.fulfillmentResponsibility || shippingTypeId !== "" || shippingMode !== "Automatic" || shippingMethodIds.length > 0)) : false)
   );
-  const anyDirty = isEdit
+  const anyDirty = !readOnly && (isEdit
     ? commercialChanged || priceChanged || stockChanged || offeredChanged || shippingChanged
-    : createDirty;
+    : createDirty);
   useEffect(() => {
     if (!anyDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -306,7 +308,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
     return () => { active = false; };
   }, [adapter, isEdit, selectedSeller?.sellerPartyId, responsibility, detail?.sellerPartyId, detail?.fulfillmentResponsibility, detail?.capabilities?.canEditPhysicalInventory, detail?.status]);
   useEffect(() => {
-    if (restored || (isEdit && (!detail || loading))) return;
+    if (readOnly || restored || (isEdit && (!detail || loading))) return;
     const stored = readDraft(persistKey, adapter);
     if (stored) {
       setDraft({ ...(detail ? draftFromDetail(detail) : emptyDraft()), ...stored.draft });
@@ -329,15 +331,15 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
       setSaveNotice(t.draftRestored);
     }
     setRestored(true);
-  }, [detail, isEdit, loading, persistKey, restored, t, adapter]);
+  }, [detail, isEdit, loading, persistKey, restored, t, adapter, readOnly]);
   useEffect(() => {
-    if (!restored || saveNeedsReload || createCommitted.current) return;
+    if (readOnly || !restored || saveNeedsReload || createCommitted.current) return;
     if (!anyDirty) { discardDraft(persistKey, adapter); return; }
     writeDraft(persistKey, adapter, {
       draft, selectedSeller, selectedProduct, selectedVariant, responsibility, shippingTypeId,
       shippingMode, shippingMethodIds, selectedChannel, localInventory, baseVersion: detail ? draftVersion(detail) : undefined,
     });
-  }, [anyDirty, detail, draft, restored, saveNeedsReload, localInventory, persistKey, responsibility, selectedChannel, selectedProduct, selectedSeller, selectedVariant, shippingTypeId, shippingMode, shippingMethodIds, adapter]);
+  }, [anyDirty, detail, draft, restored, saveNeedsReload, localInventory, persistKey, responsibility, selectedChannel, selectedProduct, selectedSeller, selectedVariant, shippingTypeId, shippingMode, shippingMethodIds, adapter, readOnly]);
   function clearPersistedDraft() { if (!isEdit) { createCommitted.current = true; discardCreateDrafts(adapter); } else discardDraft(persistKey, adapter); }
   useEffect(() => {
     if (!adapter.loadShippingTypes) return;
@@ -383,13 +385,14 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
     history: false,
   };
   function patchDraft(patch: Partial<OfferWorkspaceDraft>) {
+    if (readOnly) return;
     setDraft((current) => ({ ...current, ...patch }));
     setSaveNotice(null);
     setTabError(null);
     setSaveError(null);
   }
   const actions = createOfferActions({
-    adapter, t, isEdit, detail, draft, selectedSeller, selectedProduct, selectedVariant, selectedChannel, localInventory, currencies, currencyReferenceUnavailable: currencyReference.status === "loading" || currencyReference.status === "unavailable",
+    adapter, t, isEdit, readOnly, detail, draft, selectedSeller, selectedProduct, selectedVariant, selectedChannel, localInventory, currencies, currencyReferenceUnavailable: currencyReference.status === "loading" || currencyReference.status === "unavailable",
     returnPolicy: returnReference.policy, canStageOfferedQuantity, createReady: createReady && !createCommitted.current, identityReady, activeConflict, saving, saveRef, saveNeedsReload, saveReloading,
     priceChanged, commercialChanged, stockChanged, offeredChanged, shippingChanged, responsibility, shippingTypeId, shippingMode, shippingMethodIds, shippingReferenceBlocked: shippingMode === "Specific" && (!responsibility || !shippingTypeId || shippingMethods.selectionLoading || !!shippingMethods.selectionError || shippingMethodIds.length === 0 || shippingMethodIds.some(id => !shippingMethods.selectedOptions.some(option => option.methodId === id))),
     setDraft, setDetail, setSaving, setSaveError, setSaveNotice, setSaveNeedsReload, setSaveRetryable,
@@ -459,6 +462,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const existingOfferId = messageBox?.offerId ?? activeConflict?.offerId;
   const saveLabel = saveNeedsReload ? t.reloadState : isEdit ? t.save : activeConflict ? t.viewExistingOffer : draft.status === "Draft" ? t.saveDraft : t.save;
   function requestSave() {
+    if (readOnly) return;
     if (saveNeedsReload) { showBlocking("reload", t.saveErrorTitle, t.concurrentChange); return; }
     if (!isEdit && !activeConflict && conflictState !== "clear") { if (conflictState === "unavailable") { setConflictRetry(n => n + 1); showBlocking("error", t.saveErrorTitle, t.conflictUnavailable); } return; }
     if (isEdit && priceChanged && draft.amount.trim() === "") { showBlocking("retire", t.pricingRemove, t.pricingRemoveConfirm); return; }
@@ -468,7 +472,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
     ? adapter.role === "admin" ? "admin-offer-save" : "offer-save"
     : adapter.role === "admin" ? "admin-offer-submit" : "seller-create-submit";
   return (
-    <div className={styles.root} data-testid="offer-workspace" dir={offerLocale.direction} lang={offerLocale.code}>
+    <div className={styles.root} data-testid="offer-workspace" data-offer-readonly={readOnly ? "true" : undefined} dir={offerLocale.direction} lang={offerLocale.code}>
       <header className={styles.stickyHead} data-testid="offer-workspace-header">
         <div className={styles.headInner}>
           <div className={styles.headGrid}>
@@ -485,7 +489,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
                 <div className={styles.eyebrow}>
                   <span>{t.breadcrumb}</span>
                   <span className={styles.dotSep} />
-                  <strong>{isEdit ? t.titleEdit : t.titleCreate}</strong>
+                  <strong>{readOnly ? t.titleView : isEdit ? t.titleEdit : t.titleCreate}</strong>
                   {detail?.lastUpdatedAt ? <><span className={styles.dotSep} /><span>{t.lastSaved} {format.dateTime(detail.lastUpdatedAt)}</span></> : null}
                   {anyDirty ? <span className={`${styles.pill} ${styles.pillWarn}`} data-testid="offer-workspace-dirty">{t.unsaved}</span> : null}
                 </div>
@@ -542,7 +546,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
               )}
             </div>
             <div className={styles.actions}>
-              <button
+              {!readOnly ? <button
                 type="button"
                 className={`${styles.btn} ${styles.btnPrimary} ${styles.btnLg}`}
                 onClick={requestSave}
@@ -551,7 +555,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
                 data-testid={saveTestId}
               >
                 <Check size={14} aria-hidden /> {saving ? t.saving : saveLabel}
-              </button>
+              </button> : null}
               <button
                 type="button"
                 className={`${styles.btn} ${styles.btnGhost} ${styles.btnLg}`}
@@ -559,7 +563,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
                 data-offer-cancel="true"
                 data-testid={isEdit ? "offer-cancel" : adapter.role === "admin" ? "admin-offer-cancel" : "seller-create-cancel"}
               >
-                {t.cancel}
+                {readOnly ? t.close : t.cancel}
               </button>
             </div>
           </div>
@@ -596,11 +600,13 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
         </div>
       </header>
       <main className={styles.page} data-testid={`offer-tab-panel-${activeTab}`} id={`offer-pane-${activeTab}`} role="tabpanel" aria-labelledby={`offer-tab-${activeTab}`}>
-        {renderTab()}
+        {readOnly && activeTab !== "history" ? (
+          <fieldset disabled className="m-0 min-w-0 border-0 p-0" data-testid="offer-view-fields">{renderTab()}</fieldset>
+        ) : renderTab()}
       </main>
 
       <div className={styles.mobileActions}>
-        <button
+        {!readOnly ? <button
           type="button"
           className={`${styles.btn} ${styles.btnPrimary}`}
           onClick={requestSave}
@@ -608,9 +614,9 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
           data-offer-save="true"
         >
           <Check size={14} aria-hidden /> {saving ? t.saving : saveLabel}
-        </button>
+        </button> : null}
         <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={handleCancel} data-offer-cancel="true">
-          {t.cancel}
+          {readOnly ? t.close : t.cancel}
         </button>
       </div>
       <MessageBox
@@ -708,7 +714,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             dirty={priceChanged}
             onAddCurrency={!isEdit && draft.currency && draft.amount.trim() && currencies.some(row => !Object.prototype.hasOwnProperty.call(createPriceEntries(draft), row.code)) ? () => patchDraft(switchCreateCurrency(draft, "")) : undefined}
             onAmountChange={(value) => patchDraft({ amount: value })}
-            onRemove={(code) => { if (!isEdit) { patchDraft(removeCreateCurrency(draft, code)); return; } if (priceChanged && draft.currency !== code) { showBlocking("error", t.saveErrorTitle, t.pricingSaveBeforeSwitch); return; } patchDraft({ currency: code, amount: "" }); }}
+            onRemove={readOnly ? undefined : (code) => { if (!isEdit) { patchDraft(removeCreateCurrency(draft, code)); return; } if (priceChanged && draft.currency !== code) { showBlocking("error", t.saveErrorTitle, t.pricingSaveBeforeSwitch); return; } patchDraft({ currency: code, amount: "" }); }}
             onCurrencyChange={(code) => {
               if (!isEdit) { patchDraft(switchCreateCurrency(draft, code)); return; }
               if (priceChanged && draft.currency) { showBlocking("error", t.saveErrorTitle, t.pricingSaveBeforeSwitch); return; }
@@ -733,7 +739,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             onOnHandChange={(stockItemId, value) => patchDraft({ inventoryOnHand: { ...draft.inventoryOnHand, [stockItemId]: value } })}
             onReasonChange={(value) => patchDraft({ inventoryReason: value })}
             mode={adapter.mode}
-            onProvision={isEdit && adapter.provisionPosition ? actions.runProvisionPosition : undefined}
+            onProvision={!readOnly && isEdit && adapter.provisionPosition ? actions.runProvisionPosition : undefined}
             provisionDisabled={saving || saveNeedsReload}
             localLocations={inventoryLocations}
             localInventory={localInventory}
@@ -760,10 +766,10 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             saving={shippingSaving}
             notice={shippingNotice}
             error={shippingError}
-            setResponsibility={setResponsibility}
-            setShippingTypeId={setShippingTypeId}
-            setMode={setShippingMode}
-            setSelectedMethodIds={setShippingMethodIds}
+            setResponsibility={readOnly ? () => undefined : setResponsibility}
+            setShippingTypeId={readOnly ? () => undefined : setShippingTypeId}
+            setMode={readOnly ? () => undefined : setShippingMode}
+            setSelectedMethodIds={readOnly ? () => undefined : setShippingMethodIds}
             setNotice={setShippingNotice}
             setError={setShippingError}
           />

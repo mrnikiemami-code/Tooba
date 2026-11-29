@@ -1,7 +1,7 @@
 ﻿"use client";
 
-import { useParams, useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo } from "react";
 import { useRegistryLocale } from "../../../../lib/i18n/registry-locale";
 import { offerWorkspaceMessagesForRegistry } from "../../../../lib/offer-workspace/messages-ru";
 import { useLocalizedPath } from "../../../../lib/i18n/locale-context";
@@ -24,6 +24,11 @@ import {
 } from "../admin-offer-api";
 
 export default function AdminOfferDetailPage() {
+  return <Suspense fallback={null}><AdminOfferDetailPageContent /></Suspense>;
+}
+
+function AdminOfferDetailPageContent() {
+  const readOnly = useSearchParams().get("view") === "1";
   const params = useParams<{ offerId: string }>();
   const router = useRouter();
   const localizePath = useLocalizedPath();
@@ -79,7 +84,7 @@ export default function AdminOfferDetailPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl">
-      <OfferWorkspace adapter={adapter} localeDefinition={offerLocale} messages={workspaceMessages} />
+      <OfferWorkspace key={readOnly ? "view" : "edit"} readOnly={readOnly} adapter={adapter} localeDefinition={offerLocale} messages={workspaceMessages} />
     </main>
   );
 }

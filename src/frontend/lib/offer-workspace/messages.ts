@@ -7,6 +7,7 @@ import { shippingMessagesEn, shippingMessagesFa } from "./messages-shipping.ts";
 export interface OfferWorkspaceMessages {
   titleCreate: string;
   titleEdit: string;
+  titleView: string;
   breadcrumb: string;
   save: string;
   saveDraft: string;
@@ -259,6 +260,7 @@ export interface OfferWorkspaceMessages {
 const fa: OfferWorkspaceMessages = {
   titleCreate: "ایجاد آفر",
   titleEdit: "ویرایش آفر",
+  titleView: "مشاهده آفر",
   breadcrumb: "خانه / آفرها",
   save: "ذخیره تغییرات",
   saveDraft: "ذخیره پیش‌نویس",
@@ -496,6 +498,7 @@ const en: OfferWorkspaceMessages = {
   ...fa,
   titleCreate: "Create offer",
   titleEdit: "Edit offer",
+  titleView: "View offer",
   breadcrumb: "Home / Offers",
   save: "Save changes",
   saveDraft: "Save draft",

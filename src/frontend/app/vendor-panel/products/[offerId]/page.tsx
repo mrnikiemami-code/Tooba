@@ -1,7 +1,7 @@
 ﻿"use client";
 
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRegistryLocale } from "../../../../lib/i18n/registry-locale";
 import { offerWorkspaceMessagesForRegistry } from "../../../../lib/offer-workspace/messages-ru";
 import { ErrorState, Skeleton } from "../../../../design-system";
@@ -27,6 +27,11 @@ import { ReservationPolicyEditor, draftFromView, type ReservationPolicyDraft } f
 import type { ReservationPolicyEditorView } from "../../../admin/reservation-policy-api";
 
 export default function VendorProductDetailPage() {
+  return <Suspense fallback={null}><VendorProductDetailPageContent /></Suspense>;
+}
+
+function VendorProductDetailPageContent() {
+  const readOnly = useSearchParams().get("view") === "1";
   const params = useParams<{ offerId: string }>();
   const router = useRouter();
   const localizePath = useLocalizedPath();
@@ -153,7 +158,7 @@ export default function VendorProductDetailPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl">
-      <OfferWorkspace adapter={adapter} renderExtras={renderExtras} localeDefinition={offerLocale} messages={workspaceMessages} />
+      <OfferWorkspace key={readOnly ? "view" : "edit"} readOnly={readOnly} adapter={adapter} renderExtras={renderExtras} localeDefinition={offerLocale} messages={workspaceMessages} />
     </main>
   );
 }
