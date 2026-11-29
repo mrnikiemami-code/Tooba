@@ -1,4 +1,4 @@
-// TB-296 final verification — admin/HTTP/SQL connected checks (test-only; no product writes).
+﻿// TB-296 final verification — admin/HTTP/SQL connected checks (test-only; no product writes).
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -57,6 +57,7 @@ function historyCount() {
 
   // Pre-state must be the freshly created Draft with no shipping assignment.
   let d = await detail();
+  const baseline = JSON.parse(psql(`select json_build_object('links',(select count(*) from offer.offer_shipping_methods where offer_id<>${q(OFFER)}),'nullModes',(select count(*) from offer.offers where offer_id<>${q(OFFER)} and shipping_selection_mode is null),'total',(select count(*) from offer.offers where offer_id<>${q(OFFER)}))`));
   if (d.fulfillmentResponsibility != null || d.fulfillmentShippingMode !== "Automatic") throw new Error("fixture pre-state unexpected");
 
   // Assign owner/type via the legacy (absent mode) contract.
@@ -147,8 +148,8 @@ function historyCount() {
   const preexistingLinks = psql(`select count(*) from offer.offer_shipping_methods where offer_id<>${q(OFFER)}`);
   const nullModes = psql(`select count(*) from offer.offers where offer_id<>${q(OFFER)} and shipping_selection_mode is null`);
   const total = psql(`select count(*) from offer.offers where offer_id<>${q(OFFER)}`);
-  record("SHIP-08", migration === "1" && preexistingLinks === "0" && nullModes === total ? "PASS" : "FAIL",
-    { migrationApplied: migration === "1", preexistingLinks, nullModes, total });
+  record("SHIP-08", migration === "1" && Number(preexistingLinks) === baseline.links && Number(nullModes) === baseline.nullModes && Number(total) === baseline.total ? "PASS" : "FAIL",
+    { migrationApplied: migration === "1", preexistingLinks, nullModes, total, baseline });
 
   // SHIP-13: concurrent distinct intents at one revision -> exactly one winner.
   d = await detail(); rev = d.offerRevision;

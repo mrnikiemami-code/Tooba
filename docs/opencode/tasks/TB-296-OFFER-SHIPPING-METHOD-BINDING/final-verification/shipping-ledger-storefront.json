@@ -18,7 +18,7 @@
         "status": 400,
         "errorCode": "shipping.method.unavailable",
         "tried": "post:standard while specific tipax:express",
-        "date": "2026-12-02",
+        "date": "2026-12-03",
         "window": "9-12"
       }
     },
@@ -28,7 +28,7 @@
       "facts": {
         "selectionStatus": 200,
         "checkoutStatus": 200,
-        "date": "2026-12-02",
+        "date": "2026-12-03",
         "window": "9-12",
         "draft": "tipax:express|tipax:express",
         "mode": "Specific",
@@ -84,12 +84,31 @@
       "testId": "SHIP-18",
       "result": "PASS",
       "facts": {
-        "offerA": "006b47d4-9570-4371-bd05-2ebe2b7f0b88",
-        "offerB": "00ecf5ba-c5b4-4cdf-8734-04b2f1f5e224",
+        "offerA": "00ecf5ba-c5b4-4cdf-8734-04b2f1f5e224",
+        "offerB": "01184f5d-d704-4cc8-80be-7357976571d4",
         "projectionMethods": [],
         "selectionStatus": 400,
         "selectionError": "shipping.method.unavailable",
         "expected": "disjoint group unavailable, no union"
+      }
+    },
+    {
+      "testId": "C05",
+      "result": "FAIL",
+      "facts": {
+        "offerA": "00ecf5ba-c5b4-4cdf-8734-04b2f1f5e224",
+        "offerB": "01a030d1-40f1-7000-95f6-b8efc58e2619",
+        "selectionStatus": 400,
+        "selectionError": "shipping.rejected",
+        "draftGroups": [
+          {
+            "code": "tipax:express",
+            "seller": "01a030d1-40cb-7000-8abe-6d31739956c5"
+          }
+        ],
+        "commitStatus": 400,
+        "commitError": "shipping.rejected",
+        "orderGroups": []
       }
     },
     {
@@ -99,8 +118,8 @@
         "cartsLeft": 0,
         "checkoutsLeft": 0,
         "userLeft": 0,
-        "residual": "NULL|0|0|2026-09-12 16:41:53.534+00",
-        "initial": "2026-09-12T16:41:53.534+00:00"
+        "residual": "NULL|0|0|2026-09-12 18:00:19.342464+00",
+        "initial": "2026-09-12T18:00:19.342464+00:00"
       }
     }
   ]

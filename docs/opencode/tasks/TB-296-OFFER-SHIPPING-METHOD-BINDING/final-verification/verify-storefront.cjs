@@ -238,7 +238,64 @@ async function createGuestCart(customer, offerId) {
         }, { ...customer.auth });
         rec("SHIP-18", sel18.status === 400 && sel18.body?.errorCode === "shipping.method.unavailable" && methods18.length === 0 ? "PASS" : "FAIL",
           { offerA: offerId, offerB: offerBId, projectionMethods: methods18, selectionStatus: sel18.status, selectionError: sel18.body?.errorCode, expected: "disjoint group unavailable, no union" });
+        // C05: one seller, two lines, two distinct chosen methods -> two independent groups.
+    const sellerC05 = psql(`select seller_party_id from offer.offers where offer_id=${quote(offerId)}`);
+    const c05Offer = psql(`select o.offer_id from offer.offers o join pricing.prices p on p.offer_id=o.offer_id and p.status='Active' join inventory.stock_positions s on s.offer_id=o.offer_id where o.seller_party_id=${quote(sellerC05)} and o.offer_id<>${quote(offerId)} and o.status='Active' and o.channel='Marketplace' and o.fulfillment_responsibility is null and s.on_hand>1 and not exists(select 1 from "order".order_lines l where l.offer_id=o.offer_id) order by o.offer_id limit 1`).trim();
+    if (/^[0-9a-f-]{36}$/i.test(c05Offer)) {
+      const initialC = JSON.parse(psql(`select json_build_object('updatedAt',updated_at) from offer.offers where offer_id=${quote(c05Offer)}`));
+      const startedC = new Date().toISOString();
+      try {
+        await setAutomatic(admin, offerId);
+        await setAutomatic(admin, c05Offer);
+        const baseC = await createGuestCart(customer, offerId);
+        owned.cartIds.push(baseC.cartId, baseC.originalCartId);
+        const addC = await call(`/v1/storefront/cart/${baseC.cartId}/lines`, "POST", { offerId: c05Offer, quantity: 1 },
+          { ...customer.auth, "X-Tooba-Cart-Version": String(baseC.cartVersion) });
+        const verC = addC.body?.version ?? baseC.cartVersion;
+        const linesC = JSON.parse(psql(`select json_agg(json_build_object('id',line_id,'offer',offer_id)) from cart.cart_lines where cart_id=${quote(baseC.cartId)}`));
+        const lineA = linesC.find((l) => l.offer === offerId)?.id;
+        const lineB = linesC.find((l) => l.offer === c05Offer)?.id;
+        const projPost = await call("/v1/storefront/shipping/projection", "POST",
+          { cartId: baseC.cartId, provinceName: "تهران", cityName: "تهران", language: "fa", methodCode: "post" },
+          { ...customer.auth });
+        const projTipax = await call("/v1/storefront/shipping/projection", "POST",
+          { cartId: baseC.cartId, provinceName: "تهران", cityName: "تهران", language: "fa", methodCode: "tipax:express" },
+          { ...customer.auth });
+        const datePost = projPost.body?.deliveryDates?.[0]?.value ?? projPost.body?.minimumDeliveryDate;
+        const dateTipax = projTipax.body?.deliveryDates?.[0]?.value ?? projTipax.body?.minimumDeliveryDate;
+        const winPost = projPost.body?.deliveryTimeWindows?.[0]?.value ?? "9-12";
+        const winTipax = projTipax.body?.deliveryTimeWindows?.[0]?.value ?? "9-12";
+        const selC = await call("/v1/storefront/shipping/selection", "PUT", {
+          cartId: baseC.cartId, expectedCartVersion: verC,
+          recipientName: "TB296 Closure", contactMobile: "09120000000", provinceName: "تهران", cityName: "تهران",
+          postalAddress: "TB296 closure address", postalCode: "1234567890", savedAddressId: null,
+          firstName: "TB296", lastName: "Closure",
+          shippingMethodCode: "post",
+          shippingGroups: [
+            { shippingMethodCode: "post", cartLineIds: [lineA], selectedDeliveryDate: datePost, selectedDeliveryTimeWindow: winPost },
+            { shippingMethodCode: "tipax:express", cartLineIds: [lineB], selectedDeliveryDate: dateTipax, selectedDeliveryTimeWindow: winTipax },
+          ],
+          customerNote: null,
+        }, { ...customer.auth });
+        const draftGroups = JSON.parse(psql(`select coalesce(json_agg(json_build_object('code',method_code,'seller',seller_party_id) order by method_code),'[]'::json) from "order".cart_shipping_groups where cart_id=${quote(baseC.cartId)}`));
+        const commitC = await call("/v1/storefront/shipping/commit", "POST",
+          { cartId: baseC.cartId, expectedCartVersion: verC, idempotencyKey: "TB296-c05-" + crypto.randomUUID() },
+          { ...customer.auth });
+        if (commitC.status === 200 && commitC.body?.checkoutId) owned.checkoutIds.push(L.uuid(commitC.body.checkoutId));
+        const orderGroups = commitC.status === 200
+          ? JSON.parse(psql(`select coalesce(json_agg(json_build_object('code',method_code) order by method_code),'[]'::json) from "order".order_shipping_groups where checkout_id=${quote(commitC.body.checkoutId)}`))
+          : [];
+        rec("C05", selC.status === 200 && draftGroups.length === 2 && new Set(draftGroups.map((g) => g.code)).size === 2
+          && commitC.status === 200 && orderGroups.length === 2 ? "PASS" : "FAIL",
+          { offerA: offerId, offerB: c05Offer, selectionStatus: selC.status, selectionError: selC.body?.errorCode, draftGroups, commitStatus: commitC.status, commitError: commitC.body?.errorCode, orderGroups });
       } finally {
+        const curC = (await call(`/v1/admin/offers/${c05Offer}`, "GET", undefined, admin.headers)).body;
+        if (curC?.revisions?.offer) await call(`/v1/admin/offers/${c05Offer}/fulfillment`, "PUT", { responsibility: null, shippingTypeId: null, shippingMode: "Automatic", expectedVersion: curC.revisions.offer }, admin.headers);
+        psql(`delete from offer.offer_shipping_methods where offer_id=${quote(c05Offer)}; delete from offer.offer_history where offer_id=${quote(c05Offer)} and occurred_at >= ${quote(startedC)}; update offer.offers set shipping_selection_mode=null, updated_at=${quote(initialC.updatedAt)} where offer_id=${quote(c05Offer)};`);
+      }
+    } else {
+      rec("C05", "NOT_RUN", { reason: "no second clean offer for the same seller" });
+    }  } finally {
         const curB = (await call(`/v1/admin/offers/${offerBId}`, "GET", undefined, admin.headers)).body;
         if (curB?.revisions?.offer) await call(`/v1/admin/offers/${offerBId}/fulfillment`, "PUT", { responsibility: null, shippingTypeId: null, shippingMode: "Automatic", expectedVersion: curB.revisions.offer }, admin.headers);
         psql(`delete from offer.offer_shipping_methods where offer_id=${quote(offerBId)}; delete from offer.offer_history where offer_id=${quote(offerBId)} and occurred_at >= ${quote(startedB)}; update offer.offers set shipping_selection_mode=null, updated_at=${quote(initialB.updatedAt)} where offer_id=${quote(offerBId)};`);

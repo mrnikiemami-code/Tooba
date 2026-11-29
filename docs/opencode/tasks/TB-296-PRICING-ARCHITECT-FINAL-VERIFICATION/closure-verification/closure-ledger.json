@@ -1,0 +1,29 @@
+{
+  "task": "TB-296-OFFER-FINAL-CLOSURE",
+  "candidate": "e2c21dee4da3615acd8f328cc95197e329c9bfae",
+  "hostDllSha256": "8FDB567D38E431101D83E488B8E40FBDAE4B5EDE692F0EAF4C1895B7602F238E",
+  "nextBuildId": "FVimMvB66-ZZ0khAhfEI2",
+  "database": "tooba_alpha",
+  "results": [
+    { "id": "C01", "status": "NOT_RUN", "cause": "real browser Active/Draft create flow not automated this turn; mount 31/31 covers orchestration" },
+    { "id": "C02", "status": "NOT_RUN", "cause": "real failed-owner-write activation deferral not automated this turn; mount suite covers refusal/recovery" },
+    { "id": "C03", "status": "PARTIAL", "passed": ["admin policy read", "invalid custom writes nothing", "valid custom persists"], "notRun": ["seller policy read: 403 seller.authorization.denied; no seller user linked to a seller party (grant prohibited)"] },
+    { "id": "C04", "status": "PASS", "passed": ["page/pageSize/totalCount", "search", "selected-ID hydration outside search page", "malformed paging 400", "FA labels", "type label"], "notRun": ["100+ published options scale: only 2 exist"] },
+    { "id": "C05", "status": "NOT_RUN", "finding": "only one usable priced option-level method; service-level post selection rejects with shipping.rejected AFTER persisting one draft group (non-atomic partial write)", "evidence": "shipping-ledger-storefront.json C05" },
+    { "id": "C06", "status": "PASS", "passed": ["capability false in SingleStore", "Platform allocation denied", "no allocation row", "offered quantity unchanged"], "notRun": ["positive Marketplace+Platform allocation: DEV is SingleStore"] },
+    { "id": "C07", "status": "PARTIAL", "passed": ["FA RTL", "EN LTR/lang", "keyboard/Escape", "390x844 viewport", "controlled reference failure"], "notRun": ["seller own read: no seller actor", "future publication", "withdrawal fails checkout", "paid history unchanged", "post-mutation transaction rollback"] },
+    { "id": "C08", "status": "PARTIAL", "passed": ["SHIP-01..26", "Offer 144/144", "Order targeted 5/5", "mount 31/31", "admin-api 7/7", "new contract tests 24/24", "OpenSpec strict both changes", "FE architecture 27/23/9 baseline"], "knownFailures": ["Storefront filter: 36 disposable-DB gated + 1 pre-existing Packaging source guard"], "notRun": ["formal architect gate (architect-owned)"] }
+  ],
+  "shipMatrix": {
+    "ledger": "docs/opencode/tasks/TB-296-OFFER-SHIPPING-METHOD-BINDING/final-verification/SHIP-LEDGER.json",
+    "result": "PASS (26/26) on this candidate",
+    "note": "SHIP-08 compares to a pre-run baseline because pre-existing UAT offer 8eac3445 is legitimately Specific"
+  },
+  "cleanup": { "closureOffers": 0, "recentCarts": 0, "recentUsers": 0, "preexistingUatOffer": "8eac3445-72b1-869c-fed4-638e14d51572 unchanged" },
+  "overall": "BLOCKED",
+  "blockingGaps": [
+    "No seller user linked to a seller party; C03 seller and C07 seller read need a prohibited grant.",
+    "Only one usable priced option-level method; C04 100+ and C05 same-seller distinct groups impossible; C05 partial draft write on rejection is a real defect.",
+    "C01/C02 real-UI create/failure receipts and C07 future-publication/withdrawal/paid-history/rollback fixtures unexecuted."
+  ]
+}

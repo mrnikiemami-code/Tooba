@@ -1,7 +1,7 @@
 {
-  "offer": "793217b7-2d5f-b013-cdd2-35fb3345f892",
+  "offer": "329a8178-adea-2b84-be8a-8156ec0bc3e4",
   "seller": "01a03826-97c0-7000-887d-ccb50e8caafe",
-  "sku": "TB296-FINAL-FIX-5",
+  "sku": "TB296-CLOSURE-2",
   "ledger": [
     {
       "testId": "SHIP-01",
@@ -116,9 +116,14 @@
       "result": "PASS",
       "facts": {
         "migrationApplied": true,
-        "preexistingLinks": "0",
+        "preexistingLinks": "2",
         "nullModes": "3325",
-        "total": "3325"
+        "total": "3326",
+        "baseline": {
+          "links": 2,
+          "nullModes": 3325,
+          "total": 3326
+        }
       }
     },
     {
@@ -140,9 +145,9 @@
       "facts": {
         "residual": "0|0|0",
         "identity": {
-          "offer": "793217b7-2d5f-b013-cdd2-35fb3345f892",
+          "offer": "329a8178-adea-2b84-be8a-8156ec0bc3e4",
           "seller": "01a03826-97c0-7000-887d-ccb50e8caafe",
-          "sku": "TB296-FINAL-FIX-5"
+          "sku": "TB296-CLOSURE-2"
         }
       }
     }
