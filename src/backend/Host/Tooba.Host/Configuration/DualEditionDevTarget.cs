@@ -79,7 +79,7 @@ internal static class DualEditionDevTarget
         if (Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP") == "1")
             throw new InvalidOperationException("Dual-edition requires its normal scoped Development bootstrap.");
         var name = Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_STOP_EVENT");
-        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(name) || !Regex.IsMatch(name, @"^Local\\ToobaDevSwitch-[0-9a-f]{32}$"))
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(name) || !Regex.IsMatch(name, @"^Global\\ToobaDevSwitch-[0-9a-f]{32}$"))
             throw new InvalidOperationException("Verified Windows launcher stop event required.");
         return new StopLease(name, app.Lifetime);
     }
