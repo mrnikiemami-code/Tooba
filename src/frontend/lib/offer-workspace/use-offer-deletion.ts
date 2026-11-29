@@ -24,7 +24,8 @@ export function useOfferDeletion<T extends Row>(client: Client, toIntent: (row: 
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const reason = useCallback((code: string | null) =>
     code === "offer.delete.protected" ? t.deleteProtected :
-    code === "offer.delete.history_unknown" ? t.deleteHistoryUnknown : t.deleteFailed, [t]);
+    code === "offer.delete.history_unknown" ? t.deleteHistoryUnknown :
+    code === "concurrency.conflict" ? t.deleteVersionConflict : t.deleteFailed, [t]);
   const open = useCallback((rows: T[], bulk: boolean, resolve?: (value: Outcome) => void) => {
     if (!enabled || active.current || running.current || rows.length < 1 || rows.length > 100) {
       resolve?.({ ok: false, message: t.deleteFailed });

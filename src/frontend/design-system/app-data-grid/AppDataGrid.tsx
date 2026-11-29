@@ -80,7 +80,6 @@ export interface AppDataGridProps<T extends { id: string }> {
   messageOverrides?: Partial<Record<LocaleKey, string>>;
   savedViewStore?: SavedViewStore;
   bulkActions?: GridBulkAction<T>[];
-  /** TB-296: keep a single external toolbar bulk button without a duplicate footer. */
   bulkActionsPlacement?: "both" | "toolbar";
   deselectRowIds?: readonly string[];
   getExportRow?: (row: T) => string[];

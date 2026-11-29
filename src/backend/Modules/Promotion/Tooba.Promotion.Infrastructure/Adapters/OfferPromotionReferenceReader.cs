@@ -10,6 +10,7 @@ public sealed class OfferPromotionReferenceReader(PromotionDbContext db) : IOffe
     /// <inheritdoc />
     public Task<bool> HasPromotionReferenceAsync(Guid offerId, CancellationToken cancellationToken) =>
         db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT 1 FROM promotion.promotions WHERE offer_id = {offerId}) AS "Value"
+            SELECT (EXISTS (SELECT 1 FROM promotion.promotions WHERE offer_id = {offerId})
+                OR EXISTS (SELECT 1 FROM promotion.merchandising_campaign_offers WHERE seller_offer_id = {offerId})) AS "Value"
             """).SingleAsync(cancellationToken);
 }

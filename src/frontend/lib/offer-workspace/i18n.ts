@@ -184,6 +184,7 @@ export interface OfferListMessages {
   deleteFailed: string;
   deleteProtected: string;
   deleteHistoryUnknown: string;
+  deleteVersionConflict: string;
   cancel: string;
   unavailable: string;
   offersNoun: string;
@@ -229,6 +230,7 @@ const faList: OfferListMessages = {
   deleteFailed: "حذف ناموفق بود.",
   deleteProtected: "این آفر به دلیل وابستگی قابل حذف نیست.",
   deleteHistoryUnknown: "سابقهٔ استفاده تأیید نشده است؛ حذف مجاز نیست.",
+  deleteVersionConflict: "آفر تغییر کرده است؛ اطلاعات جدید را بررسی و دوباره تأیید کنید.",
   cancel: "انصراف",
   unavailable: "ناموجود",
   offersNoun: "آفر",
@@ -274,6 +276,7 @@ const enList: OfferListMessages = {
   deleteFailed: "Deletion failed.",
   deleteProtected: "This Offer has dependencies and cannot be deleted.",
   deleteHistoryUnknown: "Historical absence is not proven; deletion is not allowed.",
+  deleteVersionConflict: "The offer changed. Review the refreshed information and confirm again.",
   cancel: "Cancel",
   unavailable: "Unavailable",
   offersNoun: "offers",

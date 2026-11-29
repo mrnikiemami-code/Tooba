@@ -282,6 +282,7 @@ const listOverrides: Partial<OfferListMessages> = {
   deleteFailed: "Удаление не удалось.",
   deleteProtected: "Предложение имеет зависимости и не может быть удалено.",
   deleteHistoryUnknown: "Историческое отсутствие не подтверждено; удаление запрещено.",
+  deleteVersionConflict: "Предложение изменилось. Проверьте обновлённые данные и подтвердите снова.",
   cancel: "Отмена",
   unavailable: "Нет в наличии",
   offersNoun: "предложений",
