@@ -37,6 +37,7 @@ public sealed class CartModule : IToobaModule
         services.AddSingleton<IOutboxModuleRegistration, CartOutboxRegistration>();
         services.AddScoped<ICartUseCaseGuard, OpenCartUseCaseGuard>();
         services.AddScoped<ICartDirectory, CartDirectory>();
+        services.AddScoped<ICartOfferUsageReader, Tooba.Cart.Infrastructure.Directories.CartOfferUsageReader>();
         services.AddScoped<ICartConversionPort, CartConversionAdapter>();
         services.AddScoped<ICartQueryGateway>(sp => (CartDirectory)sp.GetRequiredService<ICartDirectory>());
         services.AddScoped<ICartExpiryReconciler, CartExpiryReconciler>();

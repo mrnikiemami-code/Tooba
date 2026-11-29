@@ -1,0 +1,3 @@
+## Decisions
+Cart retains positive reference facts in its own schema, transactionally with line changes. Unknown historical absence is not proof. The read port cannot authorize deletion.
+Offer must own deletion command and receipt; other modules must supply evidence/disposal through their contracts, and all reference-creating writers must share a durable coordination boundary with deletion. Existing authoring facts are not automatically disposable. No foreign schema joins, no speculative cascade, no reuse of deleted IDs. Do not enable UI until these remaining decisions have executable protection and tests. See task CART-USAGE-ARCHITECTURE.md.
