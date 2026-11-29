@@ -98,3 +98,6 @@ docs/architecture/evidence/**/host-stdout*.txt
 
 # P1-C ECC raw host stdout (424 MB; GitHub blob limit)
 docs/opencode/tasks/TB-296-P1-C-INTEGRATION/final-host.out.log
+
+# TB-297 Marketplace DataProtection ring is private runtime material too.
+**/App_Data/marketplace/dataprotection-keys/

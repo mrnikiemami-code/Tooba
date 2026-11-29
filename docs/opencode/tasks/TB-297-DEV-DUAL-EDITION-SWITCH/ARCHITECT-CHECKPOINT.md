@@ -9,3 +9,6 @@ Operational BLOCKED: S01 PASS, S02 BLOCKED, S03–S11 NOT_RUN, S12 FAIL. Existin
 
 ## Recovery after worker 297f651d
 S01–S03 PASS: adopted Marketplace OID 180368, both DB heads current, Host 38/38, runner 7/7. Detached Marketplace start failed, direct Serve worked, rollback SingleStore succeeded. Source-only launcher correction: native stream redirection and per-run exit receipt, bounded lease cleanup and competing-start refusal. Keep prepared manifest, backups, marker and existing DLL/Next unchanged. See ARCHITECT-LAUNCHER-CLOSURE.md; no re-Prepare. Operational acceptance remains open; no downstream goal.
+
+## Recovery after e3dce29c
+S01–S06/S10/S11 PASS; S07/S08/S09/S12 PARTIAL. One-click both modes proven; strict-mode omitted tenantId corrected by worker. ShippingModule already separates key directories and application discriminators in prepared candidate 2f2f762f; no Host source correction needed for this. Marketplace ring ignore rule hardened; do not commit key XML. Remaining gaps are reference/fixture authoring and isolation evidence. See ARCHITECT-FIXTURE-CLOSURE.md and marketplace-fixtures.cjs. No Host/Next build, Prepare, migration or DB replacement; retain known prepared bytes. TB-296 still open until final acceptance.
