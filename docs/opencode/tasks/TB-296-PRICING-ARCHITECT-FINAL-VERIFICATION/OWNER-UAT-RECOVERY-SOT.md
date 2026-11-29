@@ -62,3 +62,6 @@ See CLOSURE-REGISTER.md and CLOSURE-VERIFICATION.md; raw closure-verification/cl
 - C01 raw UI FAIL (existing-offer dialog); runner selected first seller/product/variant, not a preverified unused combination. No demonstrated product defect; fix fixture choice, not uniqueness guard. C02 remains NOT_RUN.
 - C03 seller, C04 101+ scale, C06 authorized Marketplace positive, C07 seller/publication/withdrawal/paid history/actual rollback still open. No unauthorized grants or global edition change. The prior 72 Storefront failures are reported as 71 environment-gated and one historical guard; do not classify as green.
 - Decision: BLOCKED for full closure; no new product defect proven by R1. Do not rebuild unchanged product or rerun passing suites just to compensate for fixture absence. Next step is a bounded fixture/preflight and remaining-only verification, or explicit owner decision on limitations. Discount remains outside the closure scope. No new product edit in this review.
+
+## Remaining-only preparation after R1
+Added closure-remaining/remaining-preflight.cjs (read-only) and RUN-REMAINING.md. Both local bridge routes unavailable; no actual DEV preparation or run claimed. No product source changes or rebuild requested. Readiness distinguishes candidate discovery from acceptance; do not waive unresolved cases.
