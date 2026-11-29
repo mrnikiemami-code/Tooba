@@ -10,3 +10,5 @@
 Action Prepare آماده‌سازی اولیه/بیلد نسخه جدید، Action Stop توقف مدیریت‌شده، Action Status نمایش وضعیت. فایل‌های خصوصی و بکاپ و لاگ در .tmp-dev-dual-edition خارج از Git. هیچ دیتابیس موجود حذف یا تبدیل نمی‌شود.
 
 مرجع پذیرش: docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/TASK.md. هنوز تست عملیاتی نشده است.
+
+Existing nonempty DEV Marketplace without a marker: refuse by default. Only after independent read-only provenance/migration-history and exclusive-use review, use Prepare with `-AdoptMarketplaceOid <actual OID> -ExpectedMarketplaceSystemId <verified system ID>`; exact target and backup are checked before ownership is recorded or migrations run. No reset/drop or manual marker. See TB-297 `ARCHITECT-REMEDIATION.md`.

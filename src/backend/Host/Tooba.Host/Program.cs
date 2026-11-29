@@ -400,7 +400,8 @@ if (app.Environment.IsDevelopment() && skipDevelopmentBootstrap)
             "AccessControl InMemory projection recovery failed; Host continues with empty local authorization (fail-closed).");
     }
 }
-else if (app.Environment.IsDevelopment() && !skipDevelopmentBootstrap)
+// The preceding branch already handles Development with skipDevelopmentBootstrap=true.
+else if (app.Environment.IsDevelopment())
 {
     if (app.Services.GetRequiredService<ControlPlaneRegistry>().Edition == ToobaEdition.Marketplace)
     {

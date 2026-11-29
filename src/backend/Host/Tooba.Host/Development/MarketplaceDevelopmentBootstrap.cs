@@ -28,6 +28,11 @@ internal static class MarketplaceDevelopmentBootstrap
 {
     public static async Task ApplyAsync(IServiceProvider services, IHostEnvironment environment)
     {
+        if (!environment.IsDevelopment())
+        {
+            return;
+        }
+
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
         var registry = provider.GetRequiredService<ControlPlaneRegistry>();
@@ -170,7 +175,7 @@ internal static class MarketplaceDevelopmentBootstrap
                     .EnsureAsync(provider, ct);
                 // TB240-R2: a non-Completed commissioning is an explicit startup refusal, never success. The
                 // seed now validates the existing shape before staging, so nothing stays eligible for a later
-                // SaveChanges on this scope.
+                // subsequent persistence on this scope.
                 if (outcome.Status != Tooba.Geography.Infrastructure.Development.GeographyDevSeedStatus.Completed)
                 {
                     throw new InvalidOperationException(

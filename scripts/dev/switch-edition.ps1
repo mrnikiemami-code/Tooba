@@ -4,11 +4,14 @@ param(
     [ValidateSet('SingleStore','Marketplace')][string]$Edition='SingleStore',
     [ValidateSet('Switch','Prepare','Status','Stop','Serve')][string]$Action='Switch',
     [switch]$AdoptLegacy,
+    [string]$AdoptMarketplaceOid,
+    [string]$ExpectedMarketplaceSystemId,
     [switch]$NoBrowser,
     [string]$SystemId,
     [string]$RunId
 )
 $ErrorActionPreference='Stop'
+if($Action -ne 'Prepare' -and ($AdoptMarketplaceOid -or $ExpectedMarketplaceSystemId)){throw 'Marketplace adoption is Prepare-only.'}
 Set-StrictMode -Version Latest
 $Root=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Content=Join-Path $Root 'src\backend\Host\Tooba.Host'
@@ -165,11 +168,14 @@ function Backup([string]$Db){
         @{database=$Db;file=$local;sha256=(File-Hash $local)}
     }finally{Invoke-Docker @('exec',$Container,'rm','-f',$remote)|Out-Null}
 }
+function Marketplace-Oid {
+    return (Sql 'postgres' "SELECT oid::text FROM pg_database WHERE datname='tooba_marketplace'")
+}
 function Assert-Prepared([string]$PgId){
     if(-not(Test-Path -LiteralPath $Manifest)){throw 'Run Prepare once; Switch never builds.'}
     $m=Read-Json $Manifest
     if($m.systemId -ne $PgId -or $m.hostSha -ne (File-Hash $Dll) -or $m.runnerSha -ne (File-Hash $Runner)){throw 'Prepared binary or PostgreSQL identity changed.'}
-    if((Sql 'tooba_marketplace' 'SELECT current_database()') -ne 'tooba_marketplace'){throw 'Marketplace DB not verified.'}
+    if((Sql 'tooba_marketplace' 'SELECT current_database()') -ne 'tooba_marketplace' -or $m.marketplaceOid -ne (Marketplace-Oid)){throw 'Marketplace DB identity changed.'}
     return $m
 }
 function Prepare([string]$PgId){
@@ -188,22 +194,35 @@ function Prepare([string]$PgId){
     # Before creating Marketplace, prove the configured real alpha connection and server through Npgsql.
     if (@(Port-Owners).Count -eq 0) { Migrations 'SingleStore' 'apply' $PgId }
     Migrations 'SingleStore' 'status' $PgId
-    $exists=Sql 'postgres' "SELECT count(*) FROM pg_database WHERE datname='tooba_marketplace'"
+    $oid=Marketplace-Oid
     $marker=Join-Path $Work 'marketplace-provisioning.json'
-    if(Test-Path $marker){
-        $prior=Read-Json $marker
-        if($prior.systemId -ne $PgId -or $prior.database -ne 'tooba_marketplace'){throw 'Provisioning marker mismatch.'}
+    $hasMarker=Test-Path -LiteralPath $marker
+    $adoptRequested=(-not [string]::IsNullOrWhiteSpace($AdoptMarketplaceOid)) -or (-not [string]::IsNullOrWhiteSpace($ExpectedMarketplaceSystemId))
+    if($adoptRequested -and ($AdoptMarketplaceOid -notmatch '^\d+$' -or $ExpectedMarketplaceSystemId -ne $PgId -or $AdoptMarketplaceOid -ne $oid -or $hasMarker -or $null -ne $old)){
+        throw 'Explicit Marketplace adoption requires matching existing DB OID and PostgreSQL system ID, without prior ownership.'
     }
-    if($exists -eq '0'){Invoke-Docker @('exec',$Container,'createdb','-U','admin','tooba_marketplace')|Out-Null}
-    elseif($exists -eq '1'){
+    if($hasMarker){
+        $prior=Read-Json $marker
+        if($prior.systemId -ne $PgId -or $prior.database -ne 'tooba_marketplace' -or $prior.databaseOid -ne $oid -or $oid -notmatch '^\d+$'){throw 'Provisioning marker mismatch.'}
+    }
+    if([string]::IsNullOrWhiteSpace($oid)){
+        if($null -ne $old -or $hasMarker){throw 'Previously prepared Marketplace DB disappeared; refusing recreation.'}
+        Invoke-Docker @('exec',$Container,'createdb','-U','admin','tooba_marketplace')|Out-Null
+        $oid=Marketplace-Oid
+    }elseif($oid -match '^\d+$'){
         $relations=Sql 'tooba_marketplace' "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')"
-        if($relations -ne '0' -and $null -eq $old -and -not(Test-Path $marker)){throw 'Nonempty Marketplace DB is not owned by this workflow.'}
+        if($relations -ne '0' -and -not $hasMarker -and -not $adoptRequested){throw 'Nonempty Marketplace DB is not owned by this workflow; verified explicit adoption required.'}
     }else{throw 'Unexpected DB catalog result.'}
-    if(-not(Test-Path $marker)){Write-Json $marker @{systemId=$PgId;database='tooba_marketplace';createdAt=(Get-Date).ToString('o')}}
+    if($oid -notmatch '^\d+$'){throw 'Marketplace DB OID not verified.'}
+    # Explicit adoption is for independently verified DEV only; it never substitutes for provenance review.
+    if((Sql 'postgres' "SELECT count(*) FROM pg_stat_activity WHERE datname='tooba_marketplace'") -ne '0'){throw 'Marketplace database has active sessions; refusing commissioning.'}
     $mp=Backup 'tooba_marketplace'
+    if((Marketplace-Oid) -ne $oid -or (File-Hash $mp.file) -ne $mp.sha256){throw 'Marketplace identity or backup changed.'}
+    if(-not $hasMarker){Write-Json $marker @{systemId=$PgId;database='tooba_marketplace';databaseOid=$oid;adopted=$adoptRequested;initialBackup=$mp;createdAt=(Get-Date).ToString('o')}}
     Migrations 'Marketplace' 'apply' $PgId
     Migrations 'Marketplace' 'status' $PgId
-    Write-Json $Manifest @{systemId=$PgId;hostSha=(File-Hash $Dll);runnerSha=(File-Hash $Runner);alphaBackup=$alpha;marketplaceBackup=$mp;preparedAt=(Get-Date).ToString('o')}
+    if((Marketplace-Oid) -ne $oid){throw 'Marketplace identity changed during commissioning.'}
+    Write-Json $Manifest @{systemId=$PgId;marketplaceOid=$oid;hostSha=(File-Hash $Dll);runnerSha=(File-Hash $Runner);alphaBackup=$alpha;marketplaceBackup=$mp;preparedAt=(Get-Date).ToString('o')}
     Write-Host 'PREPARED: build/database only; runtime acceptance still required.'
 }
 function Assert-Managed($Record,[int]$Listener){
