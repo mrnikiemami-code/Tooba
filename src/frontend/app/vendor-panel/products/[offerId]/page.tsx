@@ -6,7 +6,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/registry-locale";
 import { offerWorkspaceMessagesForRegistry } from "../../../../lib/offer-workspace/messages-ru";
 import { ErrorState, Skeleton } from "../../../../design-system";
 import { useLocale, useLocalizedPath } from "../../../../lib/i18n/locale-context";
-import { OfferWorkspace, offerWorkspaceMessages } from "../../../../lib/offer-workspace";
+import { OfferWorkspace, offerWorkspaceMessages, createOfferFormatters } from "../../../../lib/offer-workspace";
 import type { OfferTabId, OfferWorkspaceAdapter } from "../../../../lib/offer-workspace";
 import { loadSellerReservationPolicy, readSellerPartyId } from "../../seller-api";
 import {
@@ -23,7 +23,8 @@ import {
   writeSellerOfferPrice,
 } from "../seller-offer-api";
 import { SellerProductAttributesPanel } from "../../../admin/catalog-attribute-ui";
-import { ReservationPolicyEditor, draftFromView, type ReservationPolicyDraft } from "../../../admin/reservation-policy-editor.tsx";
+import { ReservationPolicyReadOnly } from "../../../admin/reservation-policy-editor.tsx";
+import { useOfferWriteAccess } from "../use-offer-write-access";
 import type { ReservationPolicyEditorView } from "../../../admin/reservation-policy-api";
 
 export default function VendorProductDetailPage() {
@@ -31,7 +32,7 @@ export default function VendorProductDetailPage() {
 }
 
 function VendorProductDetailPageContent() {
-  const readOnly = useSearchParams().get("view") === "1";
+  const requestedView = useSearchParams().get("view") === "1";
   const params = useParams<{ offerId: string }>();
   const router = useRouter();
   const localizePath = useLocalizedPath();
@@ -41,27 +42,21 @@ function VendorProductDetailPageContent() {
   const workspaceMessages = offerWorkspaceMessagesForRegistry(registry.locale.language) ?? offerWorkspaceMessages[resourceLocale];
   const offerId = params?.offerId ?? "";
   const [sellerPartyId, setSellerPartyId] = useState<string | null>(null);
+  const writeAccess = useOfferWriteAccess(sellerPartyId, "product.edit");
+  const readOnly = requestedView || writeAccess !== "allowed";
   const [reservation, setReservation] = useState<ReservationPolicyEditorView | null>(null);
-  const [reservationDraft, setReservationDraft] = useState<ReservationPolicyDraft>({
-    initial: "",
-    retry: "",
-    max: "",
-    inheritInitial: true,
-    inheritRetry: true,
-    inheritMax: true,
-  });
 
   useEffect(() => {
     setSellerPartyId(readSellerPartyId(window.location.search) ?? "");
   }, []);
 
   useEffect(() => {
+    setReservation(null);
     if (!sellerPartyId || !offerId) return;
     let active = true;
     void loadSellerReservationPolicy(sellerPartyId, offerId).then((policy) => {
       if (!active || !policy.ok) return;
       setReservation(policy.data);
-      setReservationDraft(draftFromView(policy.data));
     });
     return () => {
       active = false;
@@ -119,20 +114,12 @@ function VendorProductDetailPageContent() {
         </details>
       );
     }
-    if (tab === "conditions" && reservation) {
-      return (
-        <section className="rounded-ds border border-border p-3" data-testid="seller-reservation-policy-readonly">
-          <ReservationPolicyEditor
-            view={reservation}
-            draft={reservationDraft}
-            onDraftChange={setReservationDraft}
-            canEdit={false}
-            locale={resourceLocale}
-          />
-        </section>
-      );
-    }
-    return null;
+    return renderReadOnlyExtras(tab);
+  }
+
+  function renderReadOnlyExtras(tab: OfferTabId): ReactNode {
+    if (tab !== "conditions" || !reservation) return null;
+    return <ReservationPolicyReadOnly view={reservation} locale={resourceLocale} formatNumber={createOfferFormatters(offerLocale).integer} />;
   }
 
   if (sellerPartyId === null) {
@@ -155,10 +142,11 @@ function VendorProductDetailPageContent() {
     );
   }
   if (!adapter) return null;
+  if (!requestedView && writeAccess === "loading") return <Skeleton className="h-16 w-full" />;
 
   return (
     <main className="mx-auto w-full max-w-6xl">
-      <OfferWorkspace key={readOnly ? "view" : "edit"} readOnly={readOnly} adapter={adapter} renderExtras={renderExtras} localeDefinition={offerLocale} messages={workspaceMessages} />
+      <OfferWorkspace key={readOnly ? "view" : "edit"} readOnly={readOnly} adapter={adapter} renderExtras={renderExtras} renderReadOnlyExtras={renderReadOnlyExtras} localeDefinition={offerLocale} messages={workspaceMessages} />
     </main>
   );
 }

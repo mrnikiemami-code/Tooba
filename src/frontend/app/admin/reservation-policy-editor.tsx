@@ -194,3 +194,35 @@ export function readReservationWrite(draft: ReservationPolicyDraft):
     },
   };
 }
+
+/** Read projection: no draft, form inputs, submit actions or mutation callbacks. */
+export function ReservationPolicyReadOnly({ view, locale, formatNumber }: {
+  view: ReservationPolicyEditorView;
+  locale: "fa" | "en";
+  formatNumber: (value: number) => string;
+}) {
+  const fa = locale === "fa";
+  const fields = [
+    { key: "initial", field: view.initialHold, unit: fa ? "دقیقه" : "minutes" },
+    { key: "retry", field: view.retryHold, unit: fa ? "دقیقه" : "minutes" },
+    { key: "max", field: view.maxCycles, unit: fa ? "دفعه" : "cycles" },
+  ];
+  return (
+    <section className="space-y-3 rounded-ds border border-border p-3" data-testid="seller-reservation-policy-readonly">
+      <h3 className="text-sm font-semibold">{fa ? "سیاست رزرو موجودی" : "Inventory reservation policy"}</h3>
+      <p className="text-xs text-muted">{fa ? view.multiLineHelpFa : view.multiLineHelpEn}</p>
+      {view.scope === "offer" ? <p className="text-xs text-muted">{fa ? view.flashSaleHelpFa : view.flashSaleHelpEn}</p> : null}
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {fields.map(({ key, field, unit }) => (
+          <div key={key} className="rounded-ds border border-border p-3">
+            <dt className="text-xs text-muted">{fa ? field.labelFa : field.labelEn}</dt>
+            <dd className="mt-1 text-sm font-semibold" data-testid={`reservation-policy-effective-${key}`}>{formatNumber(field.effectiveValue)} {unit}</dd>
+            <dd className="mt-1 text-xs text-muted">{field.overridden ? (fa ? "بازنویسی‌شده" : "Overridden") : (fa ? "ارث از " + field.sourceLabelFa : "Inherited from " + field.sourceLabelEn)}</dd>
+          </div>
+        ))}
+      </dl>
+      {view.flashSaleStricter ? <p className="text-xs text-muted">{fa ? view.stricterNoteFa : view.stricterNoteEn}</p> : null}
+      {view.longHoldWarning ? <p className="text-xs text-muted">{fa ? view.longHoldNoteFa : view.longHoldNoteEn}</p> : null}
+    </section>
+  );
+}

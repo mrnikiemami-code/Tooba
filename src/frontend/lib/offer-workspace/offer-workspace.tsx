@@ -62,10 +62,11 @@ export interface OfferWorkspaceProps {
   adapter: OfferWorkspaceAdapter;
   readOnly?: boolean;
   renderExtras?: (tab: OfferTabId, detail: OfferWorkspaceDetail) => ReactNode;
+  renderReadOnlyExtras?: (tab: OfferTabId, detail: OfferWorkspaceDetail) => ReactNode;
   localeDefinition?: OfferLocaleDefinition;
   messages?: Partial<OfferWorkspaceMessages>;
 }
-export function OfferWorkspace({ adapter, readOnly = false, renderExtras, localeDefinition, messages }: OfferWorkspaceProps) {
+export function OfferWorkspace({ adapter, readOnly = false, renderExtras, renderReadOnlyExtras, localeDefinition, messages }: OfferWorkspaceProps) {
   const appLocale = useLocale();
   const offerLocale = localeDefinition ?? offerLocaleFromAppLocale(appLocale);
   const format: OfferFormatters = useMemo(() => createOfferFormatters(offerLocale), [offerLocale]);
@@ -594,7 +595,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
       </header>
       <main className={styles.page} data-testid={`offer-tab-panel-${activeTab}`} id={`offer-pane-${activeTab}`} role="tabpanel" aria-labelledby={`offer-tab-${activeTab}`}>
         {readOnly && activeTab !== "history" ? (
-          detail ? <OfferReadOnlyTab tab={activeTab} detail={detail} t={t} format={format} shippingTypes={shippingTypes} shippingTypeLabel={shippingMethods.shippingTypeLabel} selectedMethods={shippingMethods.selectedOptions ?? shippingMethodOptions} shippingLoading={shippingMethodsLoading || shippingMethods.selectionLoading} extra={renderExtras?.(activeTab, detail)} /> : null
+          detail ? <OfferReadOnlyTab tab={activeTab} detail={detail} t={t} format={format} shippingTypes={shippingTypes} shippingTypeLabel={shippingMethods.shippingTypeLabel} selectedMethods={shippingMethods.selectedOptions ?? shippingMethodOptions} shippingLoading={shippingMethodsLoading || shippingMethods.selectionLoading} extra={renderReadOnlyExtras?.(activeTab, detail)} /> : null
         ) : renderTab()}
       </main>
 

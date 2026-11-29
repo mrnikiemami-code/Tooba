@@ -61,5 +61,5 @@ export function OfferReadOnlyTab({ tab, detail: d, t, format: f, shippingTypes, 
         {card(t.returnPolicy, grid(<>{field(t.returnPolicy, d.returnPolicyChoice === "Custom" ? t.returnCustom : d.returnPolicyChoice === "NonReturnable" ? t.returnNonReturnable : d.returnPolicyChoice === "Default" ? t.returnDefault : d.returnPolicyChoice)}{d.returnPolicyChoice === "Custom" ? field(t.returnCustomDays, number(d.customReturnWindowDays)) : d.returnPolicyChoice === "Default" ? field(t.returnWindowHint, number(d.defaultReturnWindowDays)) : null}</>))}
         {card(t.lifecycle, field(t.lifecycle, statusLabel(t, d.status)))}</>; break;
   }
-  return <div className={styles.stack} data-testid="offer-view-fields">{content}{extra ? <fieldset disabled className="m-0 min-w-0 border-0 p-0">{extra}</fieldset> : null}</div>;
+  return <div className={styles.stack} data-testid="offer-view-fields">{content}{extra ?? null}</div>;
 }

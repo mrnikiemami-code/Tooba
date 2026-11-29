@@ -20,6 +20,8 @@ import { normalizeDigits } from "../../../lib/offer-workspace/model.ts";
 import { offerWorkspaceMessages } from "../../../lib/offer-workspace/messages.ts";
 import type { OfferWorkspaceAdapter } from "../../../lib/offer-workspace/types.ts";
 import { baseDetail } from "./offer-workspace.mount.fixtures.ts";
+import { ReservationPolicyReadOnly } from "../reservation-policy-editor.tsx";
+import type { ReservationPolicyEditorView } from "../reservation-policy-api.ts";
 
 ensureDom();
 test.beforeEach(() => {
@@ -266,5 +268,30 @@ test("new offer stages three independent currency amounts before one save", asyn
     assert.equal(normalizeDigits((q(tree.container, "[data-testid=offer-price-input]") as HTMLInputElement).value).replace(/[٬,]/g, ""), "100000");
     await click(q(tree.container, "[data-testid=admin-offer-submit]"));
     assert.deepEqual(calls, [[{currency:"IRR",amount:100000},{currency:"EUR",amount:20.5},{currency:"USD",amount:13.25}]]);
+  } finally { await tree.unmount(); }
+});
+
+test("seller View never mounts edit extras and renders reservation as text in all seven tabs", async () => {
+  const { click } = await import("../../../features/order-carrier-execution/test-dom-harness.ts");
+  const { adapter, calls } = editAdapter({ role: "seller" });
+  const field = { overrideValue: null, effectiveValue: 12, source: "platform", overridden: false, sourceLabelFa: "پلتفرم", sourceLabelEn: "Platform", labelFa: "مهلت رزرو", labelEn: "Hold", helperFa: "", helperEn: "" };
+  const policy: ReservationPolicyEditorView = { scope: "offer", scopeId: "offer-1", initialHold: field, retryHold: field, maxCycles: { ...field, effectiveValue: 3 }, canEdit: false, sellerCanMutate: false, flashSaleStricter: false, longHoldWarning: false, inheritLabelFa: "", inheritLabelEn: "", multiLineHelpFa: "", multiLineHelpEn: "", flashSaleHelpFa: "", flashSaleHelpEn: "", stricterNoteFa: "", stricterNoteEn: "", longHoldNoteFa: "", longHoldNoteEn: "" };
+  let editExtraCalls = 0;
+  const tree = await mount(createElement(OfferWorkspace, {
+    adapter, readOnly: true,
+    renderExtras: () => { editExtraCalls++; return createElement("input", { "data-testid": "unsafe-edit-extra" }); },
+    renderReadOnlyExtras: tab => tab === "conditions" ? createElement(ReservationPolicyReadOnly, { view: policy, locale: "fa", formatNumber: n => n.toLocaleString("fa-IR") }) : null,
+  }));
+  try {
+    await waitFor(() => Boolean(tree.container.querySelector("[data-testid=offer-seller-sku]")));
+    for (const tab of ["identity", "pricing", "discounts", "inventory", "shipping", "conditions", "history"]) {
+      await click(q(tree.container, `[data-testid=offer-tab-button-${tab}]`));
+      const pane = q(tree.container, `[data-testid=offer-tab-panel-${tab}]`);
+      assert.equal(pane.querySelector("input,select,textarea,[contenteditable=true],[role=combobox]"), null);
+      assert.equal(tree.container.querySelector("[data-offer-save],[data-testid=offer-save],[data-testid=offer-save-retry]"), null);
+      if (tab === "conditions") assert.match(q(pane, "[data-testid=reservation-policy-effective-initial]").textContent ?? "", /۱۲/);
+    }
+    assert.equal(editExtraCalls, 0);
+    assert.equal(calls.commercial + calls.price + calls.inventory + calls.fulfillment, 0);
   } finally { await tree.unmount(); }
 });
