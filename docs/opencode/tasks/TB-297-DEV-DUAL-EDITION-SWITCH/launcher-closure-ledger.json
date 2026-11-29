@@ -1,0 +1,20 @@
+{
+  "task": "TB-297-LAUNCHER-FINAL-CLOSURE",
+  "candidate": "5a81ebd47a45cfc7e0a68da28f40da5f0b35e9c6",
+  "status": "BLOCKED",
+  "systemId": "7644592530349551654",
+  "marketplaceOid": 180368,
+  "hostDllSha256": "38E5CF13C3C19E75792248D95D5EE9599BB3351079562DC5BC664C85A859EC18",
+  "nextBuildId": "NFIexR0swNsfJAbNUa-lx",
+  "mechanicalLauncherFix": "strict-mode-safe Property-Value for Marketplace null tenantId",
+  "launchers": { "marketplaceCmd": "PASS managed", "singleStoreCmd": "PASS same-mode", "sameModeNoRestart": true, "unknownOwnerRefusal": "PASS no kill" },
+  "s04_s12": { "S04": "PASS", "S05": "PASS", "S06": "PASS", "S07": "PARTIAL", "S08": "PARTIAL", "S09": "PARTIAL", "S10": "PASS", "S11": "PASS", "S12": "PARTIAL" },
+  "findings": [
+    "Marketplace fulfillment.shipping_types=0 (7 legacy shipping methods only)",
+    "Marketplace catalog has one variant already used by both seed Active offers; no free variant for a new uniquely tagged Draft",
+    "Marketplace key-ring separation not configured/verified"
+  ],
+  "roundTrip": { "marketplaceOffer": "ARM-LN-01", "singleStoreDraftSku": "TB297-SS-14e188a6", "crossApiStatus": 404 },
+  "finalSingleStore": { "pid": 43452, "health": 200, "prepared": true },
+  "productCodeModified": false
+}
