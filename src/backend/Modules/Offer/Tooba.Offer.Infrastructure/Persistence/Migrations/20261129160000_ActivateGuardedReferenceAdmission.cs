@@ -20,30 +20,7 @@ public sealed class ActivateGuardedReferenceAdmission : Migration
                 SELECT string_agg(c.table_schema || '.' || c.table_name || '.' || c.column_name, ', ')
                 INTO unexpected FROM information_schema.columns c
                 WHERE c.table_schema NOT IN ('pg_catalog','information_schema')
-                  AND c.column_name ~ '(^|_)offer_ids?
-            LANGUAGE plpgsql AS $$
-            BEGIN
-                INSERT INTO offer.reference_fences (offer_id, seller_party_id, catalog_variant_id, coverage_epoch)
-                VALUES (NEW.offer_id, NEW.seller_party_id, NEW.catalog_variant_id, 2)
-                ON CONFLICT (offer_id) DO NOTHING;
-                IF EXISTS (
-                    SELECT 1 FROM offer.reference_fences AS fence
-                    WHERE fence.offer_id = NEW.offer_id
-                        AND (fence.deleted_at IS NOT NULL OR fence.seller_party_id <> NEW.seller_party_id
-                            OR fence.catalog_variant_id <> NEW.catalog_variant_id)
-                ) THEN
-                    RAISE EXCEPTION 'offer identity already retired or assigned'
-                        USING ERRCODE = '23505', CONSTRAINT = 'offer_deleted_identity';
-                END IF;
-                RETURN NEW;
-            END;
-            $$;
-            """);
-
-    protected override void Down(MigrationBuilder migrationBuilder) =>
-        throw new NotSupportedException("Do not restore an uncertified deletion epoch.");
-}
-
+                  AND c.column_name ~ '(^|_)offer_ids?$'
                   AND (c.table_schema,c.table_name,c.column_name) NOT IN (
                     ('cart','cart_lines','offer_id'), ('cart','offer_usage_facts','offer_id'),
                     ('order','order_lines','offer_id'), ('pricing','prices','offer_id'),

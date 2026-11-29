@@ -3,7 +3,15 @@
  * React caches InputEvent support at module load; without this it falls into IE attachEvent polyfill.
  */
 import Module from "node:module";
-import { JSDOM } from "jsdom";
+// jsdom is a test-only CommonJS dependency without bundled declarations.
+// Type the small boundary this harness actually uses; do not suppress typechecking.
+type MountWindow = Window & typeof globalThis;
+const { JSDOM } = Module.createRequire(import.meta.url)("jsdom") as {
+  JSDOM: new (
+    html: string,
+    options: { url: string; pretendToBeVisual: boolean },
+  ) => { window: MountWindow };
+};
 
 // Allow CJS require of .css (AppDataGrid) under mount tests without parsing stylesheets.
 const cjs = Module as unknown as { _extensions?: Record<string, (m: NodeModule, filename: string) => void> };
@@ -44,35 +52,19 @@ if (!already) {
   define("HTMLInputElement", window.HTMLInputElement);
   define("HTMLButtonElement", window.HTMLButtonElement);
   // jsdom lacks <dialog> showModal/close — polyfill for Dialog mount tests.
-  const dialogProto = (window as unknown as { HTMLDialogElement?: { prototype: HTMLDialogElement } })
-    .HTMLDialogElement?.prototype;
-  if (dialogProto) {
-    if (typeof dialogProto.showModal !== "function") {
-      dialogProto.showModal = function showModal(this: HTMLDialogElement) {
-        this.setAttribute("open", "");
-      };
-    }
-    if (typeof dialogProto.close !== "function") {
-      dialogProto.close = function close(this: HTMLDialogElement) {
-        this.removeAttribute("open");
-      };
-    }
-  } else {
-    class HTMLDialogElementPolyfill extends window.HTMLElement {
-      showModal() {
-        this.setAttribute("open", "");
-      }
-      close() {
-        this.removeAttribute("open");
-      }
-    }
-    define("HTMLDialogElement", HTMLDialogElementPolyfill);
-    try {
-      window.customElements.define("dialog", HTMLDialogElementPolyfill as unknown as CustomElementConstructor);
-    } catch {
-      /* already defined */
-    }
+  // jsdom supplies the real constructor; patch its prototype, not a custom built-in tag.
+  const dialogProto = window.HTMLDialogElement.prototype;
+  if (typeof dialogProto.showModal !== "function") {
+    dialogProto.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
   }
+  if (typeof dialogProto.close !== "function") {
+    dialogProto.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    };
+  }
+  define("HTMLDialogElement", window.HTMLDialogElement);
   define("Node", window.Node);
   define("MutationObserver", window.MutationObserver);
   define("Event", window.Event);
