@@ -1,0 +1,25 @@
+{
+  "task": "TB-296-OFFER-FINAL-CLOSURE",
+  "candidate": "da27ff7133c20ad3731aad5f9fbb7f60b5b19669",
+  "hostDllSha256": "68752E5A1EDA943854A2D74261B6363D1A7AAABF935327ACA23B1C657AAE2493",
+  "nextBuildId": "ac-CMfMY4dM1yA5SO-8ar",
+  "backupSha256": "441d4c9262ad7199c7d7ee817927547ef29b0fce13b93fafcff77ae1b796d550",
+  "results": {
+    "D01": "PASS_PRESERVED", "D02": "PASS_PRESERVED", "D03": "PASS_PRESERVED", "D04": "PASS_PRESERVED",
+    "D05": "PASS", "D06": "PASS_ALLOCATION_POSITIVE_NOT_RUN", "D07": "PASS_SUPPLEMENTAL",
+    "D08": "PASS_PRESERVED", "D09": "PASS_PRESERVED",
+    "D10": "FAIL_SELLER_VIEW", "D11": "PASS", "D12": "PASS", "D13": "PASS",
+    "D14": "PASS_AFFECTED"
+  },
+  "tests": {
+    "offer": "147/147", "cart": "29/29", "inventory": "53/53", "promotion": "44/44",
+    "frontendDeletionMountGrid": "41/41", "typecheck": "PASS", "build": "PASS",
+    "openspecStrict": "PASS",
+    "frontendArchitecture": "26 size / 23 import / 9 folder pre-existing unrelated; no task-introduced"
+  },
+  "blocking": [
+    "D10 seller read-only view exposes 5 offer-save controls (expected 0); seller edit not reached",
+    "D06 Marketplace-positive allocation NOT_RUN (SingleStore only; no edition spoof)"
+  ],
+  "overall": "BLOCKED"
+}
