@@ -6,6 +6,7 @@ import "../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import test from "node:test";
+import { toast } from "react-toastify";
 import {
   ensureDom,
   mount,
@@ -174,6 +175,40 @@ test("valid price save persists and clears the pricing dirty flag", async () => 
   assert.equal(tree.current().amount, 1500);
   await waitFor(() => !tree.container.querySelector("[data-testid=offer-workspace-dirty]"));
   await tree.unmount();
+});
+
+test("owner UAT: verified edit saves emit one localized success toast per action, no-op and invalid save do not", async () => {
+  const { click } = await import("../../../features/order-carrier-execution/test-dom-harness.ts");
+  const success = toast.success;
+  const info = toast.info;
+  const notices: { message: unknown; options: unknown }[] = [];
+  const infos: unknown[] = [];
+  toast.success = (message, options) => { notices.push({ message, options }); return "offer-test-success"; };
+  toast.info = (message) => { infos.push(message); return "offer-test-info"; };
+  let tree: Awaited<ReturnType<typeof mountEdit>> | undefined;
+  try {
+    tree = await mountEdit();
+    const save = () => click(q(tree!.container, "[data-testid=admin-offer-save]"));
+    assert.equal(notices.length, 0, "initial load cannot report success");
+    for (const sku of ["SKU-UAT-ONE", "SKU-UAT-TWO"]) {
+      await setInputValue(q(tree.container, "[data-testid=offer-seller-sku]"), sku);
+      await save();
+      await waitFor(() => !tree!.container.querySelector("[data-testid=offer-workspace-dirty]"));
+      assert.equal(tree.current().sellerSku, sku);
+    }
+    assert.deepEqual(notices.map(n => n.message), [offerWorkspaceMessages.fa.saved, offerWorkspaceMessages.fa.saved]);
+    assert.deepEqual(notices[0]?.options, { autoClose: 3000, pauseOnHover: false, pauseOnFocusLoss: false, closeOnClick: true });
+    await save();
+    assert.equal(notices.length, 2);
+    assert.equal(infos.at(-1), offerWorkspaceMessages.fa.noChanges);
+    await click(q(tree.container, "[data-testid=offer-tab-button-pricing]"));
+    await setInputValue(q(tree.container, "[data-testid=offer-price-input]"), "1.5");
+    await save();
+    assert.equal(notices.length, 2);
+    assert.ok(tree.container.querySelector("[data-testid=offer-message-error]"));
+  } finally {
+    try { await tree?.unmount(); } finally { toast.success = success; toast.info = info; }
+  }
 });
 
 test("inventory below reserved blocks save; valid adjust requires a reason and then persists", async () => {

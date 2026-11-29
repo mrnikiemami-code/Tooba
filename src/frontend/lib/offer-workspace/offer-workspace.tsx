@@ -96,16 +96,16 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const [conflictCheck, setConflictCheck] = useState<{ key: string; state: "checking" | "clear" | "existing" | "unavailable" } | null>(null);
   const [conflictRetry, setConflictRetry] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [messageBox, setMessageBox] = useState<{ kind: "duplicate" | "reload" | "error" | "confirm" | "retire"; title: string; text: string; offerId?: string } | null>(null);
-  useEffect(() => {
-    if (!saveNotice) return;
-    const options = { autoClose: 3000 };
-    if (saveNotice === t.partialSaved) toast.warning(saveNotice, options);
-    else if (saveNotice === t.noChanges || saveNotice === t.reloaded || saveNotice === t.draftRestored) toast.info(saveNotice, options);
-    else toast.success(saveNotice, options);
-    setSaveNotice(null);
-  }, [saveNotice, t.draftRestored, t.noChanges, t.partialSaved, t.reloaded]);
+  // Emit once at the action completion boundary, not from transient React state.
+  // Keep the existing application-wide ToastContainer and registry messages.
+  function setSaveNotice(message: string | null) {
+    if (!message) return;
+    const options = { autoClose: 3000, pauseOnHover: false, pauseOnFocusLoss: false, closeOnClick: true };
+    if (message === t.partialSaved) toast.warning(message, options);
+    else if (message === t.noChanges || message === t.reloaded || message === t.draftRestored) toast.info(message, options);
+    else toast.success(message, options);
+  }
   function showBlocking(kind: "duplicate" | "reload" | "error" | "confirm" | "retire", title: string, text: string, offerId?: string) {
     setMessageBox({ kind, title, text, offerId });
   }
