@@ -1,0 +1,24 @@
+{
+  "task": "TB-296-D10-FINAL-CLOSURE",
+  "candidate": "68844dd54b94e983eaa64e12231bf0e9939d2676",
+  "hostDllSha256": "68752E5A1EDA943854A2D74261B6363D1A7AAABF935327ACA23B1C657AAE2493",
+  "nextBuildId": "NFIexR0swNsfJAbNUa-lx",
+  "results": {
+    "D10-seller-view": "PASS",
+    "D10-seller-edit": "NOT_RUN",
+    "D10-admin": "PASS_PRESERVED",
+    "D01-D09": "PASS_PRESERVED",
+    "D11": "PASS_PRESERVED",
+    "D12": "PASS_PRESERVED",
+    "D13": "PASS_PRESERVED",
+    "D14": "PASS_AFFECTED"
+  },
+  "checks": {
+    "typecheck": "PASS", "frontendBuild": "PASS", "offerMountSuites": "34/34",
+    "architecture": "26/23/9 pre-existing unrelated; no task-introduced",
+    "editActor": "none with global product.edit; no grant created",
+    "viewOnlyDirectEditUrl": "read-only"
+  },
+  "overall": "BLOCKED",
+  "blocking": ["D10 seller Edit NOT_RUN: no existing linked seller actor with global product.edit; no permission grant allowed"]
+}
