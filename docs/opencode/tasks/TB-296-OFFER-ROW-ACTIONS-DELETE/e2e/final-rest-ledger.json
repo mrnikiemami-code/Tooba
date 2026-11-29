@@ -1,0 +1,159 @@
+{
+  "results": [
+    {
+      "id": "D01",
+      "status": "PASS",
+      "facts": {
+        "before": {
+          "offer": 1,
+          "price": 0,
+          "history": 1,
+          "fence": {
+            "epoch": 2,
+            "protected": false,
+            "deleted": false
+          }
+        },
+        "after": {
+          "offer": 0,
+          "price": 0,
+          "history": 1,
+          "fence": {
+            "epoch": 2,
+            "protected": false,
+            "deleted": true
+          }
+        },
+        "delete": 200
+      }
+    },
+    {
+      "id": "D02",
+      "status": "PASS",
+      "facts": {
+        "linksBefore": 1,
+        "linksAfter": 0,
+        "before": {
+          "offer": 1,
+          "price": 0,
+          "history": 2,
+          "fence": {
+            "epoch": 2,
+            "protected": false,
+            "deleted": false
+          }
+        },
+        "after": {
+          "offer": 0,
+          "price": 0,
+          "history": 2,
+          "fence": {
+            "epoch": 2,
+            "protected": false,
+            "deleted": true
+          }
+        },
+        "delete": 200
+      }
+    },
+    {
+      "id": "D03",
+      "status": "PASS",
+      "facts": {
+        "fence": {
+          "epoch": 2,
+          "protected": true,
+          "deleted": false
+        },
+        "usageFact": "1",
+        "delete": 409,
+        "error": "offer.delete.protected"
+      }
+    },
+    {
+      "id": "D04",
+      "status": "PASS",
+      "facts": {
+        "removeStatus": 200,
+        "usageFact": "1",
+        "delete": 409,
+        "error": "offer.delete.protected"
+      }
+    },
+    {
+      "id": "D05",
+      "status": "FAIL",
+      "facts": {
+        "projection": 200,
+        "selection": 200,
+        "commit": 409,
+        "commitError": "checkout.tax.unavailable",
+        "orderLines": "0",
+        "delete": 409,
+        "deleteError": "offer.delete.protected",
+        "orderLinesAfter": "0"
+      }
+    },
+    {
+      "id": "D06-price",
+      "status": "PASS",
+      "facts": {
+        "price": 200,
+        "delete": 409,
+        "error": "offer.delete.protected"
+      }
+    },
+    {
+      "id": "D06-position",
+      "status": "PASS",
+      "facts": {
+        "delete": 409,
+        "error": "offer.delete.protected"
+      }
+    },
+    {
+      "id": "D08",
+      "status": "PASS",
+      "facts": {
+        "stale": 409,
+        "delete": 200,
+        "replay": 200,
+        "unauth": 401,
+        "cross": 404,
+        "viewOnly": 403,
+        "offerExists": 1
+      }
+    },
+    {
+      "id": "D09",
+      "status": "PASS",
+      "facts": {
+        "rows": [
+          {
+            "offerId": "33267b58-f63a-1994-a306-b0b94f590211",
+            "status": "replayed",
+            "operationId": "a10eda94-0e20-4c85-9761-a5eb4e4d1e6e"
+          },
+          {
+            "offerId": "eaf01315-2895-1c7a-da4a-a0878f63cf74",
+            "status": "failed",
+            "errorCode": "offer.delete.protected",
+            "operationId": "01a225b3-12f9-7000-9538-7d37d9a37370"
+          },
+          {
+            "offerId": "ba98b105-6291-b77d-7cf5-55f6ca10e725",
+            "status": "deleted",
+            "operationId": "01a225b3-1323-7000-b776-7d78fc2778a7"
+          }
+        ]
+      }
+    },
+    {
+      "id": "CLEANUP",
+      "status": "PASS",
+      "facts": {
+        "residual": "0"
+      }
+    }
+  ]
+}
