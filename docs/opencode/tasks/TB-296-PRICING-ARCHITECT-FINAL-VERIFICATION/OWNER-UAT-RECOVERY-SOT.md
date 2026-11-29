@@ -78,3 +78,7 @@ Owner reports clipped product/variant row text and cramped columns in Admin Offe
 
 ## Owner correction — uniform Offer grid row height (2026-11-29)
 Supersedes the 80px proposal: retain original 64px row height in Admin and Seller Offer grids. Product cell is a single-line name with existing image; no secondary line. Variant label appears only in its separate localized column, single line with full-value title. Keep the widened column defaults and existing AppDataGrid; no shared grid style or backend change. Verify standard row height and separate variant in connected Chromium alongside pending save-toast UAT; frontend build only. No runtime verification claimed.
+
+
+## Owner approved row actions and guarded deletion — 2026-11-29
+Three actions View / Edit / Delete and external bulk delete requested. Existing Order uses shared AppGridRowActionsCell with Eye; AppDataGrid exposes bulkActions in toolbar and footer. No hard-delete endpoint or store removal present as of 22b44584; do not claim implementation. Issued single bounded [TB-296-OFFER-ROW-ACTIONS-DELETE](../TB-296-OFFER-ROW-ACTIONS-DELETE/TASK.md) with safe unused-only physical delete, unknown history fail-closed, cross-domain and concurrency proof, true read-only view, shared icons, one external bulk button, previous feedback/grid UAT consolidated. No runtime verification or product code changed in this checkpoint. R2 gaps remain. Next action execute this exact goal once; STOP_FOR_ARCHITECT.
