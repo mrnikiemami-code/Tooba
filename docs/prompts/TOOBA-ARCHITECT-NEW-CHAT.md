@@ -95,3 +95,6 @@ reviewed.
 - Next recommended Task: `TB-TMAR-FND-OBSERR-001-R4`
 - Evidence: `docs/evidence/TB-TMAR-FND-OBSERR-001-R3/`
 - Master: `docs/architecture/TOOBA-TMAR-MASTER-RECOVERY.md`
+
+## Current TB-296 Offer closure checkpoint
+For the active Offer workstream on opencode/iso-agents-002, use `docs/opencode/tasks/TB-296-PRICING-ARCHITECT-FINAL-VERIFICATION/CLOSURE-REGISTER.md`, `CLOSURE-VERIFICATION.md`, and `OWNER-UAT-RECOVERY-SOT.md` in that directory. Worker evidence 088a7b91 is BLOCKED; architect atomic legacy shipping source repair 9f9b18f3 is unbuilt/unverified. C05 raw FAIL is preserved; rejection attribution requires baseline equality. No Discount implementation until independent closure; do not repeat committed source corrections.

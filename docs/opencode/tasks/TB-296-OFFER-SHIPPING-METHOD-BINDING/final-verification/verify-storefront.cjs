@@ -265,6 +265,14 @@ async function createGuestCart(customer, offerId) {
         const dateTipax = projTipax.body?.deliveryDates?.[0]?.value ?? projTipax.body?.minimumDeliveryDate;
         const winPost = projPost.body?.deliveryTimeWindows?.[0]?.value ?? "9-12";
         const winTipax = projTipax.body?.deliveryTimeWindows?.[0]?.value ?? "9-12";
+        // Capture the full durable graph, not merely the presence of an old group.
+        // The authenticated cart may have been merged with an earlier cart in this runner.
+        const snapshotC = () => JSON.parse(psql(`select json_build_object(
+          'root',(select to_jsonb(d) from "order".cart_shipping_drafts d where d.cart_id=${quote(baseC.cartId)}),
+          'groups',(select coalesce(jsonb_agg(to_jsonb(g) order by g.shipping_group_id),'[]'::jsonb) from "order".cart_shipping_groups g where g.cart_id=${quote(baseC.cartId)}),
+          'lines',(select coalesce(jsonb_agg(to_jsonb(l) order by l.shipping_group_id,l.cart_line_id),'[]'::jsonb) from "order".cart_shipping_group_lines l join "order".cart_shipping_groups g on g.shipping_group_id=l.shipping_group_id where g.cart_id=${quote(baseC.cartId)}))`));
+        check(addC.status === 200 && lineA && lineB && linesC.length === 2 && lineA !== lineB, "C05 requires exactly two isolated cart lines");
+        const beforeC = snapshotC();
         const selC = await call("/v1/storefront/shipping/selection", "PUT", {
           cartId: baseC.cartId, expectedCartVersion: verC,
           recipientName: "TB296 Closure", contactMobile: "09120000000", provinceName: "تهران", cityName: "تهران",
@@ -278,9 +286,17 @@ async function createGuestCart(customer, offerId) {
           customerNote: null,
         }, { ...customer.auth });
         const draftGroups = JSON.parse(psql(`select coalesce(json_agg(json_build_object('code',method_code,'seller',seller_party_id) order by method_code),'[]'::json) from "order".cart_shipping_groups where cart_id=${quote(baseC.cartId)}`));
-        const commitC = await call("/v1/storefront/shipping/commit", "POST",
-          { cartId: baseC.cartId, expectedCartVersion: verC, idempotencyKey: "TB296-c05-" + crypto.randomUUID() },
-          { ...customer.auth });
+        const afterC = snapshotC();
+        if (selC.status !== 200) {
+          rec("C05-rejected-selection-graph", JSON.stringify(beforeC) === JSON.stringify(afterC) ? "PASS" : "FAIL",
+            { selectionStatus: selC.status, selectionError: selC.body?.errorCode,
+              unchanged: JSON.stringify(beforeC) === JSON.stringify(afterC), before: beforeC, after: afterC });
+        }
+        const commitC = selC.status === 200
+          ? await call("/v1/storefront/shipping/commit", "POST",
+              { cartId: baseC.cartId, expectedCartVersion: verC, idempotencyKey: "TB296-c05-" + crypto.randomUUID() },
+              { ...customer.auth })
+          : { status: null, body: null };
         if (commitC.status === 200 && commitC.body?.checkoutId) owned.checkoutIds.push(L.uuid(commitC.body.checkoutId));
         const orderGroups = commitC.status === 200
           ? JSON.parse(psql(`select coalesce(json_agg(json_build_object('code',method_code) order by method_code),'[]'::json) from "order".order_shipping_groups where checkout_id=${quote(commitC.body.checkoutId)}`))

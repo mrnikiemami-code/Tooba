@@ -27,3 +27,11 @@ Explicit shipping groups SHALL retain distinct seller/method memberships and val
 #### Scenario: one seller chooses distinct methods
 - **WHEN** two lines of one seller select distinct eligible methods
 - **THEN** each group SHALL keep its own eligible membership and historical paid captures SHALL remain unchanged.
+
+#### Scenario: existing selection replacement fails after its first flush
+- **WHEN** a previously saved legacy shipping selection is replaced and a failure occurs after deleting old groups but before the new groups are committed
+- **THEN** the original draft, groups, line membership and revision SHALL remain durable and unchanged, and no pending failed write SHALL be flushed by a subsequent save.
+
+#### Scenario: competing selection replacement
+- **WHEN** a competing replacement advances the persisted selection revision after the previous selection is read
+- **THEN** the stale replacement SHALL be rejected without changing the newer selection or downgrading captured evidence.
