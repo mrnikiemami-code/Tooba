@@ -55,3 +55,10 @@ Owner requested all identified Offer corrections before one worker build. Direct
 
 ## Latest closure follow-up (after 088a7b91)
 See CLOSURE-REGISTER.md and CLOSURE-VERIFICATION.md; raw closure-verification/closure-ledger.json and shipping-ledger-storefront.json retain historical findings. Legacy selection atomic replacement source repair is pending connected regression. Do not repeat prior source repairs or enter Discount before architect closure.
+
+## Architect review of R1 (b39515da; built product candidate 2ee402e0)
+- Build and reported SHIP-01..26, Offer 144, affected Order 16, mount 31, contract 24, admin-api 7, and strict OpenSpec receipts reviewed; retain as scoped evidence, not blanket acceptance.
+- C05 positive two-method same-seller selection/checkout and stale concurrent rejection observed. Rejected selection snapshot covers selected root fields and group/line identities, not all persisted fields; positive ledger records input line IDs and output method codes but not independent persisted per-group membership. Do not overclaim full-graph or exact membership evidence. Failure-after-first-flush test target missing; no provider rollback PASS.
+- C01 raw UI FAIL (existing-offer dialog); runner selected first seller/product/variant, not a preverified unused combination. No demonstrated product defect; fix fixture choice, not uniqueness guard. C02 remains NOT_RUN.
+- C03 seller, C04 101+ scale, C06 authorized Marketplace positive, C07 seller/publication/withdrawal/paid history/actual rollback still open. No unauthorized grants or global edition change. The prior 72 Storefront failures are reported as 71 environment-gated and one historical guard; do not classify as green.
+- Decision: BLOCKED for full closure; no new product defect proven by R1. Do not rebuild unchanged product or rerun passing suites just to compensate for fixture absence. Next step is a bounded fixture/preflight and remaining-only verification, or explicit owner decision on limitations. Discount remains outside the closure scope. No new product edit in this review.
