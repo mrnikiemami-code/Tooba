@@ -16,6 +16,7 @@ using Tooba.Offer.Application.Offers.Queries.FindActiveOffer;
 using Tooba.Offer.Application.Offers.Queries.GetAllowedOfferChannels;
 using Tooba.Offer.Application.Offers.Queries.GetOfferCurrencies;
 using Tooba.Offer.Application.Offers.Queries.GetOfferReturnPolicy;
+using Tooba.Offer.Application.Offers.Queries.GetOfferCreationCapabilities;
 using Tooba.Offer.Application.Offers.Queries.GetOffer;
 using Tooba.Offer.Application.Offers.Queries.GetOfferHistory;
 using Tooba.Offer.Application.Offers.Queries.QueryOffers;
@@ -36,6 +37,7 @@ public static class OfferAdminEndpoints
         group.MapGet("/offers/allowed-channels", AllowedChannelsAsync);
         group.MapGet("/offers/currencies", CurrenciesAsync);
         group.MapGet("/offers/return-policy", ReturnPolicyAsync);
+        group.MapGet("/offers/creation-capabilities", CreationCapabilitiesAsync);
         group.MapGet("/offers/active-listing", FindActiveAsync);
         group.MapPost("/offers", CreateAsync);
         group.MapGet("/offers/{offerId:guid}", GetAsync);
@@ -71,6 +73,15 @@ public static class OfferAdminEndpoints
         return api.From(await sender.Send(new GetAllowedOfferChannelsQuery(), token));
     }
 
+
+    private static async Task<IResult> CreationCapabilitiesAsync(
+        ISender sender, IOfferAdminAuthorizer authorizer, IOfferFulfillmentAdminAuthorizer fulfillmentAuthorizer,
+        ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        await authorizer.RequireEditAsync(context, token);
+        await fulfillmentAuthorizer.RequireManageAsync(context, token);
+        return api.From(await sender.Send(new GetOfferCreationCapabilitiesQuery(), token));
+    }
 
     private static async Task<IResult> ReturnPolicyAsync(
         ISender sender,

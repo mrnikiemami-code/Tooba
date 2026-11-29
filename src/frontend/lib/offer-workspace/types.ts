@@ -262,6 +262,7 @@ export interface OfferWorkspaceAdapter {
   loadChannels?: () => Promise<string[]>;
   loadCurrencies?: () => Promise<OfferCurrencyOption[]>;
   loadReturnPolicy?: () => Promise<OfferReturnPolicyReference | null>;
+  loadCreationCapabilities?: () => Promise<{ canStagePlatformOfferedQuantity: boolean } | null>;
   loadInventoryLocations?: (sellerPartyId?: string, responsibility?: OfferFulfillmentResponsibility | null) => Promise<OfferInventoryLocationOption[]>;
   provisionPosition?: (locationId: string) => Promise<{ stockItemId: string } | null>;
   loadHistory?: (page: number, pageSize: number) => Promise<OfferHistoryPage>;
@@ -278,6 +279,7 @@ export interface OfferWorkspaceAdapter {
     sellerSku: string | null;
     channel: string;
     status?: string;
+    offeredQuantity?: number | null;
     amount: number | null;
     currency: string;
     prices?: Array<{ currency: string; amount: number }>;

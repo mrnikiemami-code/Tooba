@@ -7,6 +7,7 @@ using Tooba.Inventory.Contracts.Errors;
 using Tooba.Inventory.Contracts.Orders;
 using Tooba.Inventory.Contracts.Seller;
 using Tooba.Offer.Application.Offers.Ports;
+using Tooba.Offer.Application.Offers.Policies;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Errors;
 using Tooba.Offer.Contracts.Ports;
@@ -144,8 +145,7 @@ public sealed class OfferReadModelComposer(
                             || (adminSurface && fulfillment?.Responsibility == OfferFulfillmentResponsibility.Platform),
                         _ => false,
                     },
-                commerce?.Current is { Edition.Edition: ToobaEdition.Marketplace, Tenant: null }
-                    && fulfillment?.Responsibility == OfferFulfillmentResponsibility.Platform,
+                OfferCapabilityPolicy.CanEditOfferedQuantity(commerce, fulfillment?.Responsibility),
                 adminSurface,
                 adminSurface || fulfillment?.Responsibility == OfferFulfillmentResponsibility.Seller),
             price?.PriceId,

@@ -19,6 +19,7 @@ export interface InventoryTabProps {
   reason: string;
   dirty: boolean;
   offeredQuantity?: string;
+  canStageOfferedQuantity?: boolean;
   onOfferedQuantityChange?: (value: string) => void;
   onOnHandChange: (stockItemId: string, value: string) => void;
   onReasonChange: (value: string) => void;
@@ -49,6 +50,13 @@ export function InventoryTab(props: InventoryTabProps) {
             <SectionTitle title={t.inventoryTitle} />
           </header>
           <div className={styles.cardBd}>
+            {props.canStageOfferedQuantity || props.offeredQuantity?.trim() ? (
+              <label className={styles.field} style={{ maxWidth: 420, marginBottom: 14 }}>
+                <span className={styles.fieldLabel}>{t.inventoryOfferedQuantity}</span>
+                <QuantityInput value={props.offeredQuantity ?? ""} onChange={value => props.onOfferedQuantityChange?.(value)} scale={detail.unitQuantityDecimalPlaces} format={format} testId="offer-offered-quantity-input" />
+                <span className={styles.fieldHint}>{props.canStageOfferedQuantity ? t.inventoryOfferedHint : t.denied}</span>
+              </label>
+            ) : null}
             {selectedLocations.length > 0 ? <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>

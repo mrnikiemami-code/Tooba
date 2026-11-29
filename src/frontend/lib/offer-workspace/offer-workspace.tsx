@@ -35,6 +35,7 @@ import { PricingTab } from "./pricing-tab";
 import { createPriceEntries, createPriceRows, removeCreateCurrency, switchCreateCurrency } from "./create-price-draft";
 import { useOfferCurrencies } from "./use-offer-currencies";
 import { useOfferReturnPolicy } from "./use-offer-return-policy";
+import { useOfferCreationCapabilities } from "./use-offer-creation-capabilities";
 import { ShippingTabConnected } from "./shipping-tab-connected";
 import { useOfferShippingMethods } from "./use-offer-shipping-methods";
 import { emptyDraft } from "./empty-draft";
@@ -205,7 +206,8 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const commercialChanged = dirtyDetail ? commercialDirty(dirtyDetail, draft) : false;
   const priceChanged = isEdit ? Boolean(dirtyDetail && priceDirty(dirtyDetail, draft)) : Boolean(draft.amount.trim() || Object.keys(createPriceEntries(draft)).length);
   const stockChanged = detail ? inventoryDirty(detail, draft) : false;
-  const offeredChanged = detail ? offeredQuantityDirty(detail, draft) : false;
+  const canStageOfferedQuantity = useOfferCreationCapabilities(adapter, isEdit) && responsibility === "Platform";
+  const offeredChanged = detail ? offeredQuantityDirty(detail, draft) : Boolean(draft.offeredQuantity.trim());
   const sortedShippingMethodIds = [...shippingMethodIds].sort();
   const shippingChanged = Boolean(
     dirtyDetail &&
@@ -219,14 +221,14 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const conflictKey = JSON.stringify([selectedSeller?.sellerPartyId ?? adapter.fixedSeller?.sellerPartyId, selectedVariant?.catalogVariantId, selectedChannel]);
   const conflictState = !adapter.findActiveOffer ? "clear" : conflictCheck?.key === conflictKey ? conflictCheck.state : "checking";
   const preCreateTabs = adapter.role === "admin"
-    ? new Set<OfferTabId>(["pricing", "conditions", "shipping", ...(inventoryLocations.length ? ["inventory" as OfferTabId] : [])])
+    ? new Set<OfferTabId>(["pricing", "conditions", "shipping", ...(inventoryLocations.length || canStageOfferedQuantity || offeredChanged ? ["inventory" as OfferTabId] : [])])
     : new Set<OfferTabId>(["pricing", "conditions", ...(inventoryLocations.length ? ["inventory" as OfferTabId] : [])]);
   const createDirty = !isEdit && (
     Boolean(selectedSeller)
     || Boolean(selectedProduct)
     || Boolean(selectedVariant)
     || draft.sellerSku.trim().length > 0
-    || localInventory.some((row) => row.onHand.trim().length > 0)
+    || offeredChanged || localInventory.some((row) => row.onHand.trim().length > 0)
     || (localDetail ? priceChanged || commercialDirty(localDetail, draft) || (adapter.role === "admin" && (responsibility !== localDetail.fulfillmentResponsibility || shippingTypeId !== "" || shippingMode !== "Automatic" || shippingMethodIds.length > 0)) : false)
   );
   const anyDirty = isEdit
@@ -388,7 +390,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   }
   const actions = createOfferActions({
     adapter, t, isEdit, detail, draft, selectedSeller, selectedProduct, selectedVariant, selectedChannel, localInventory, currencies, currencyReferenceUnavailable: currencyReference.status === "loading" || currencyReference.status === "unavailable",
-    returnPolicy: returnReference.policy, createReady: createReady && !createCommitted.current, identityReady, activeConflict, saving, saveRef, saveNeedsReload, saveReloading,
+    returnPolicy: returnReference.policy, canStageOfferedQuantity, createReady: createReady && !createCommitted.current, identityReady, activeConflict, saving, saveRef, saveNeedsReload, saveReloading,
     priceChanged, commercialChanged, stockChanged, offeredChanged, shippingChanged, responsibility, shippingTypeId, shippingMode, shippingMethodIds, shippingReferenceBlocked: shippingMode === "Specific" && (!responsibility || !shippingTypeId || shippingMethods.selectionLoading || !!shippingMethods.selectionError || shippingMethodIds.length === 0 || shippingMethodIds.some(id => !shippingMethods.selectedOptions.some(option => option.methodId === id))),
     setDraft, setDetail, setSaving, setSaveError, setSaveNotice, setSaveNeedsReload, setSaveRetryable,
     setSaveReloading, setTabError, setActiveTab, setActiveConflict, setShippingSaving, setShippingError,
@@ -562,7 +564,6 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             </div>
           </div>
         </div>
-
         <div className={styles.tabWrap}>
           <div className={styles.tabbar} role="tablist" aria-label={t.titleEdit} ref={tabListRef}>
             {TAB_ORDER.map((tab, index) => {
@@ -594,7 +595,6 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
           </div>
         </div>
       </header>
-
       <main className={styles.page} data-testid={`offer-tab-panel-${activeTab}`} id={`offer-pane-${activeTab}`} role="tabpanel" aria-labelledby={`offer-tab-${activeTab}`}>
         {renderTab()}
       </main>
@@ -728,7 +728,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             onHand={draft.inventoryOnHand}
             reason={draft.inventoryReason}
             dirty={stockChanged || offeredChanged}
-            offeredQuantity={draft.offeredQuantity}
+            offeredQuantity={draft.offeredQuantity} canStageOfferedQuantity={canStageOfferedQuantity}
             onOfferedQuantityChange={(value) => patchDraft({ offeredQuantity: value })}
             onOnHandChange={(stockItemId, value) => patchDraft({ inventoryOnHand: { ...draft.inventoryOnHand, [stockItemId]: value } })}
             onReasonChange={(value) => patchDraft({ inventoryReason: value })}

@@ -15,6 +15,8 @@ import {
   findAdminActiveOffer,
   loadAdminAllowedOfferChannels,
   loadAdminOfferReturnPolicy,
+  loadAdminOfferCreationCapabilities,
+  writeAdminOfferedQuantity,
   loadAdminOfferCurrencies,
   loadAdminInventoryLocations,
   loadAdminOfferDetail,
@@ -91,6 +93,7 @@ export default function AdminCreateOfferPage() {
       loadShippingMethodOptions: (input) =>
         loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code, input),
       loadReturnPolicy: loadAdminOfferReturnPolicy,
+      loadCreationCapabilities: loadAdminOfferCreationCapabilities,
       loadChannels: () => loadAdminAllowedOfferChannels(),
       loadCurrencies: () => loadAdminOfferCurrencies(),
       loadInventoryLocations: (sellerId, responsibility) => responsibility === "Platform" ? loadAdminInventoryLocations() : sellerId ? loadAdminInventoryLocations(sellerId) : Promise.resolve([]),
@@ -145,6 +148,10 @@ export default function AdminCreateOfferPage() {
           },
           saveInventory: async (offerId, stockItemId, onHand, reason, version, operationId) => {
             const result = await writeAdminOfferInventory(offerId, { stockItemId, onHand, reason, operationId }, version);
+            return result.ok ? { ok: true } : { ok: false, errorCode: result.errorCode };
+          },
+          saveOfferedQuantity: async (offerId, quantity, version, operationId) => {
+            const result = await writeAdminOfferedQuantity(offerId, quantity, version, operationId);
             return result.ok ? { ok: true } : { ok: false, errorCode: result.errorCode };
           },
           saveFulfillment: async (offerId, value, version) => {

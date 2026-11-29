@@ -8,6 +8,7 @@ export interface OfferCreateAndApplyInput {
   sellerSku: string | null;
   channel: string;
   status?: string;
+  offeredQuantity?: number | null;
   amount: number | null;
   currency: string;
   prices?: Array<{ currency: string; amount: number }>;
@@ -41,9 +42,10 @@ export interface OfferCreateAndApplyDetail {
   fulfillmentShippingMode?: OfferShippingSelectionMode;
   fulfillmentShippingMethodIds?: string[];
   status: string;
+  offeredQuantity?: number | null;
   inventoryLocations: Array<{ locationId: string; stockItemId: string; onHand: number; revision: string | null }>;
   revisions: { offer: string; price: string; offeredQuantity: string } | null;
-  capabilities: { canEditPhysicalInventory: boolean; canAssignFulfillment: boolean } | null;
+  capabilities: { canEditPhysicalInventory: boolean; canAssignFulfillment: boolean; canEditOfferedQuantity?: boolean } | null;
 }
 
 export interface OfferCreateAndApplyTransport {
@@ -54,6 +56,7 @@ export interface OfferCreateAndApplyTransport {
   saveConditions: (offerId: string, input: OfferCreateAndApplyInput, version: string) => Promise<{ ok: true } | { ok: false; errorCode: string }>;
   provisionPosition: (offerId: string, locationId: string) => Promise<{ ok: true; stockItemId: string } | { ok: false; errorCode: string }>;
   saveInventory: (offerId: string, stockItemId: string, onHand: number, reason: string, version: string, operationId: string) => Promise<{ ok: true } | { ok: false; errorCode: string }>;
+  saveOfferedQuantity?: (offerId: string, quantity: number, version: string, operationId: string) => Promise<{ ok: true } | { ok: false; errorCode: string }>;
   saveFulfillment?: (offerId: string, input: OfferCreateAndApplyInput, version: string) => Promise<{ ok: true } | { ok: false; errorCode: string }>;
   onCommitted?: () => void;
 }
@@ -88,6 +91,7 @@ function matches(detail: OfferCreateAndApplyDetail, input: OfferCreateAndApplyIn
     && sameNumber(detail.minimumOrderQuantity, input.minimumOrderQuantity)
     && sameNumber(detail.maximumOrderQuantity, input.maximumOrderQuantity)
     && sameShipping(detail, input)
+    && (input.offeredQuantity == null || detail.offeredQuantity === input.offeredQuantity)
     && input.inventory.every((position) => detail.inventoryLocations.some((row) => row.locationId === position.locationId && row.onHand === position.onHand));
 }
 
@@ -107,6 +111,8 @@ export async function createAndApplyOffer(
   if (input.prices && (new Set(input.prices.map(row => row.currency.toUpperCase())).size !== input.prices.length
     || input.prices.some(row => !row.currency.trim() || !Number.isFinite(row.amount) || row.amount < 0 || (row.currency.toUpperCase() === "IRR" && !Number.isInteger(row.amount)))))
     return { ok: false, errorCode: "offer.price.invalid" };
+  if (input.offeredQuantity != null && (!transport.saveOfferedQuantity || !Number.isFinite(input.offeredQuantity) || input.offeredQuantity < 0))
+    return { ok: false, errorCode: "denied" };
   const created = await transport.create();
   if (!created.ok) return created;
   const offerId = created.offerId;
@@ -176,6 +182,17 @@ export async function createAndApplyOffer(
       current = await read();
       if (!current.inventoryLocations.some((row) => row.stockItemId === target!.stockItemId && row.locationId === position.locationId && row.onHand === position.onHand))
         return partial("offer.create.response_mismatch");
+      intent.clear();
+    }
+    if (input.offeredQuantity != null && current.offeredQuantity !== input.offeredQuantity) {
+      if (!transport.saveOfferedQuantity || current.capabilities?.canEditOfferedQuantity !== true) return partial("denied");
+      const revision = current.revisions?.offeredQuantity;
+      if (!revision) return partial("concurrency.conflict");
+      const intent = ownerWriteIntent(transport.scope + ":allocation:" + offerId, revision, input.offeredQuantity);
+      const saved = await transport.saveOfferedQuantity(offerId, input.offeredQuantity, revision, intent.operationId);
+      if (!saved.ok) return partial(saved.errorCode);
+      current = await read();
+      if (current.offeredQuantity !== input.offeredQuantity) return partial("offer.allocation.response_mismatch");
       intent.clear();
     }
     let final = await read();

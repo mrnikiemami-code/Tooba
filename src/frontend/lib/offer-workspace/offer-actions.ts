@@ -29,6 +29,7 @@ export interface OfferActionsContext {
   localInventory: import("./types.ts").OfferLocalInventoryDraft[];
   createReady: boolean;
   returnPolicy?: import("./types.ts").OfferReturnPolicyReference | null;
+  canStageOfferedQuantity?: boolean;
   identityReady: boolean;
   activeConflict: { offerId: string } | null;
   saving: boolean;
@@ -438,6 +439,10 @@ export function createOfferActions(ctx: OfferActionsContext) {
     if ((parsedMin != null && !quantityAligned(parsedMin, dp, step)) || (parsedMax != null && !quantityAligned(parsedMax, dp, step))) {
       ctx.setActiveTab("conditions"); ctx.setSaveError(ctx.t.validationStep); return;
     }
+    const stagedOffered = ctx.draft.offeredQuantity.trim() ? parseDecimal(ctx.draft.offeredQuantity) : null;
+    if (ctx.draft.offeredQuantity.trim() && (!ctx.canStageOfferedQuantity || stagedOffered == null || stagedOffered < 0 || (stagedOffered > 0 && !quantityAligned(stagedOffered, dp, step)))) {
+      ctx.setActiveTab("inventory"); ctx.setSaveError(ctx.canStageOfferedQuantity ? ctx.t.validationStep : ctx.t.denied); return;
+    }
     const inventoryInputs = ctx.localInventory.filter((row) => row.onHand.trim().length > 0).map((row) => ({ ...row, parsed: parseDecimal(row.onHand) }));
     if (inventoryInputs.some((row) => row.parsed == null || row.parsed < 0 || (row.parsed > 0 && !quantityAligned(row.parsed, dp, step)))) {
       ctx.setActiveTab("inventory"); ctx.setSaveError(ctx.t.validationStep); return;
@@ -464,6 +469,7 @@ export function createOfferActions(ctx: OfferActionsContext) {
         sellerSku: ctx.draft.sellerSku.trim() || null,
         channel: ctx.selectedChannel,
         status: ctx.draft.status,
+        offeredQuantity: stagedOffered,
         inventory: inventoryInputs.map((row) => ({ locationId: row.locationId, onHand: row.parsed!, reason: "" })),
         amount: parsedAmount,
         currency: ctx.draft.currency,

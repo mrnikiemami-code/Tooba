@@ -727,6 +727,17 @@ export async function findAdminActiveOffer(
   }
 }
 
+export async function loadAdminOfferCreationCapabilities() {
+  try {
+    await prepareAdminDevActor();
+    const response = await fetch("/v1/admin/offers/creation-capabilities", { headers: headers() });
+    if (!response.ok) return null;
+    const row = record(await response.json());
+    const canStage = row ? prop(row, "canStagePlatformOfferedQuantity", "CanStagePlatformOfferedQuantity") : null;
+    return typeof canStage === "boolean" ? { canStagePlatformOfferedQuantity: canStage } : null;
+  } catch { return null; }
+}
+
 export async function loadAdminOfferReturnPolicy() {
   try {
     await prepareAdminDevActor();

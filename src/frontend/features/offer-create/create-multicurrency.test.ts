@@ -18,7 +18,7 @@ function fixture() {
     amount:null,currency:"IRR",prices:[],priceRevision:"absent",status:"Draft",returnPolicyChoice:"Default",
     customReturnWindowDays:null,minimumOrderQuantity:null,maximumOrderQuantity:null,fulfillmentResponsibility:null,
     fulfillmentShippingTypeId:null,inventoryLocations:[],revisions:{offer:"o1",price:"absent",offeredQuantity:"absent"},
-    capabilities:{canEditPhysicalInventory:true,canAssignFulfillment:true},
+    capabilities:{canEditPhysicalInventory:true,canAssignFulfillment:true,canEditOfferedQuantity:true},
   };
   const calls: Array<{currency:string;amount:number;version:string;operationId:string}> = [];
   let creates=0, committed=0;
@@ -31,6 +31,11 @@ function fixture() {
       calls.push({currency,amount,version,operationId});
       const row={priceId:currency,currency,amount,revision:currency+"-rev",status:"Active"};
       current={...current,prices:[...(current.prices??[]),row],...(currency==="IRR"?{amount,priceRevision:row.revision,revisions:{...current.revisions!,price:row.revision}}:{})};
+      return {ok:true};
+    },
+    saveOfferedQuantity:async(_id,quantity,version)=>{
+      assert.equal(version,"absent");
+      current={...current,offeredQuantity:quantity,revisions:{...current.revisions!,offeredQuantity:"allocated"}};
       return {ok:true};
     },
     saveConditions:async(_id,value,version)=>{
@@ -82,4 +87,17 @@ test("an acknowledged activation that still reads Draft is not success",async()=
   const result=await createAndApplyOffer(f.transport,{...input,status:"Active"});
   assert.equal(result.ok,false);
   assert.equal(f.committed,0);
+});
+
+test("initial offered allocation is verified before activation, without rewriting physical stock", async()=>{
+  const f=fixture();
+  const original=f.transport.saveConditions;
+  f.transport.saveConditions=async(...args)=>{
+    assert.equal(f.current().offeredQuantity,8);
+    assert.equal(f.current().inventoryLocations.length,0);
+    return original(...args);
+  };
+  assert.deepEqual(await createAndApplyOffer(f.transport,{...input,status:"Active",offeredQuantity:8}),{ok:true,offerId:"offer"});
+  assert.equal(f.current().status,"Active");
+  assert.equal(f.current().offeredQuantity,8);
 });
