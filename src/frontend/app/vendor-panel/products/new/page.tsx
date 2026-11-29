@@ -15,6 +15,7 @@ import {
   ensureSellerInventoryPosition,
   findSellerActiveOffer,
   loadSellerAllowedOfferChannels,
+  loadSellerOfferReturnPolicy,
   loadSellerOfferCurrencies,
   loadSellerInventoryLocations,
   loadSellerOfferDetail,
@@ -74,6 +75,7 @@ export default function VendorCreateOfferPage() {
       },
       findActiveOffer: async (_sellerId, catalogVariantId, channel) =>
         findSellerActiveOffer(sellerPartyId, catalogVariantId, channel),
+      loadReturnPolicy: () => loadSellerOfferReturnPolicy(sellerPartyId),
       loadChannels: () => loadSellerAllowedOfferChannels(sellerPartyId),
       loadCurrencies: () => loadSellerOfferCurrencies(sellerPartyId),
       loadInventoryLocations: () => loadSellerInventoryLocations(sellerPartyId),

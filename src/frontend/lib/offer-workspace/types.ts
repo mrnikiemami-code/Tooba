@@ -47,6 +47,14 @@ export interface OfferCurrencyOption {
   decimalPlaces: number;
 }
 
+export interface OfferReturnPolicyReference {
+  defaultReturnWindowDays: number;
+  sellerCanOverrideReturnPolicy: boolean;
+  minReturnWindowDays: number;
+  maxReturnWindowDays: number;
+  allowNonReturnableOffers: boolean;
+}
+
 /** Normalized detail used by both admin and seller workspace routes. */
 export interface OfferWorkspaceDetail {
   offerId: string;
@@ -242,6 +250,7 @@ export interface OfferWorkspaceAdapter {
   loadProductVariants: (productId: string) => Promise<OfferVariantOption[]>;
   loadChannels?: () => Promise<string[]>;
   loadCurrencies?: () => Promise<OfferCurrencyOption[]>;
+  loadReturnPolicy?: () => Promise<OfferReturnPolicyReference | null>;
   loadInventoryLocations?: (sellerPartyId?: string, responsibility?: OfferFulfillmentResponsibility | null) => Promise<OfferInventoryLocationOption[]>;
   provisionPosition?: (locationId: string) => Promise<{ stockItemId: string } | null>;
   loadHistory?: (page: number, pageSize: number) => Promise<OfferHistoryPage>;

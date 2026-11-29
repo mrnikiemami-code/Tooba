@@ -3,6 +3,7 @@ import { offerIntentScope, ownerWriteIntent } from "./owner-write-intent.ts";
 import { draftFromDetail, changedInventoryRows, detailVersionChanged, parseDecimal, priceRevisionFor, priceRowFor, quantityAligned, validateDraft, validatePrice, type OfferWorkspaceDraft } from "./model.ts";
 import { offerErrorText, type OfferWorkspaceMessages } from "./messages.ts";
 import { validateCreatePrices } from "./create-price-draft.ts";
+import { allowsOfferReturnChoice } from "./return-policy-contract.ts";
 import type {
   OfferCommercialPatch,
   OfferCurrencyOption,
@@ -27,6 +28,7 @@ export interface OfferActionsContext {
   selectedChannel: string;
   localInventory: import("./types.ts").OfferLocalInventoryDraft[];
   createReady: boolean;
+  returnPolicy?: import("./types.ts").OfferReturnPolicyReference | null;
   identityReady: boolean;
   activeConflict: { offerId: string } | null;
   saving: boolean;
@@ -443,7 +445,10 @@ export function createOfferActions(ctx: OfferActionsContext) {
     if (parsedMin != null && parsedMax != null && parsedMin > parsedMax) {
       ctx.setActiveTab("conditions"); ctx.setSaveError(ctx.t.validationQtyOrder); return;
     }
-    if (ctx.draft.returnPolicyChoice === "Custom" && (!Number.isInteger(parseDecimal(ctx.draft.customReturnWindowDays)) || (parseDecimal(ctx.draft.customReturnWindowDays) ?? 0) <= 0)) {
+    if (ctx.adapter.loadReturnPolicy && !ctx.returnPolicy) {
+      ctx.setActiveTab("conditions"); ctx.setSaveError(ctx.t.dataUnavailable); return;
+    }
+    if (!allowsOfferReturnChoice(ctx.returnPolicy ?? null, ctx.draft.returnPolicyChoice, parseDecimal(ctx.draft.customReturnWindowDays))) {
       ctx.setActiveTab("conditions"); ctx.setSaveError(ctx.t.validationReturnWindow); return;
     }
     ctx.saveRef.current = true;

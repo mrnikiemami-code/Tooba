@@ -14,6 +14,7 @@ import {
   ensureAdminInventoryPosition,
   findAdminActiveOffer,
   loadAdminAllowedOfferChannels,
+  loadAdminOfferReturnPolicy,
   loadAdminOfferCurrencies,
   loadAdminInventoryLocations,
   loadAdminOfferDetail,
@@ -89,6 +90,7 @@ export default function AdminCreateOfferPage() {
       loadShippingTypes: () => loadAdminShippingTypes(),
       loadShippingMethodOptions: (input) =>
         loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code),
+      loadReturnPolicy: loadAdminOfferReturnPolicy,
       loadChannels: () => loadAdminAllowedOfferChannels(),
       loadCurrencies: () => loadAdminOfferCurrencies(),
       loadInventoryLocations: (sellerId, responsibility) => responsibility === "Platform" ? loadAdminInventoryLocations() : sellerId ? loadAdminInventoryLocations(sellerId) : Promise.resolve([]),

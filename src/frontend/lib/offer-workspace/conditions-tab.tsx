@@ -15,6 +15,9 @@ export interface ConditionsTabProps {
   format: OfferFormatters;
   detail: OfferWorkspaceDetail;
   returnPolicyChoice: string;
+  returnPolicyUnavailable?: boolean;
+  returnPolicyLoading?: boolean;
+  retryReturnPolicy?: () => void;
   customReturnWindowDays: string;
   minimumOrderQuantity: string;
   maximumOrderQuantity: string;
@@ -79,7 +82,7 @@ export function ConditionsTab(props: ConditionsTabProps) {
               className={`${styles.ctl} ${styles.select}`}
               value={props.returnPolicyChoice}
               onChange={(event) => props.onReturnPolicyChange(event.target.value)}
-              disabled={!detail.sellerCanOverrideReturnPolicy && props.returnPolicyChoice === "Default"}
+              disabled={props.returnPolicyUnavailable || (!detail.sellerCanOverrideReturnPolicy && props.returnPolicyChoice === "Default")}
               data-testid="offer-return-policy"
             >
               {returnOptions.map((option) => (
@@ -87,12 +90,15 @@ export function ConditionsTab(props: ConditionsTabProps) {
               ))}
             </select>
             <span className={styles.fieldHint}>
-              {detail.sellerCanOverrideReturnPolicy
+              {props.returnPolicyUnavailable ? (props.returnPolicyLoading ? t.loading : t.dataUnavailable) : detail.sellerCanOverrideReturnPolicy
                 ? props.returnPolicyChoice === "Custom" ? `${format.integer(detail.minReturnWindowDays)}–${format.integer(detail.maxReturnWindowDays)}` : props.returnPolicyChoice === "Default" ? `${t.returnWindowHint}: ${format.integer(detail.defaultReturnWindowDays)}` : ""
                 : t.returnSellerCannotOverride}
             </span>
           </label>
-          {props.returnPolicyChoice === "Custom" ? (
+          {props.returnPolicyUnavailable && !props.returnPolicyLoading && props.retryReturnPolicy ? (
+            <button type="button" className={styles.btn} onClick={props.retryReturnPolicy}>{t.retry}</button>
+          ) : null}
+          {props.returnPolicyChoice === "Custom" && !props.returnPolicyUnavailable ? (
             <label className={styles.field} style={{ marginTop: 10, maxWidth: 460 }}>
               <span className={styles.fieldLabel}>{t.returnCustomDays}</span>
               <QuantityInput value={props.customReturnWindowDays} onChange={props.onCustomReturnWindowChange} scale={0} format={format} testId="offer-custom-return-days" />

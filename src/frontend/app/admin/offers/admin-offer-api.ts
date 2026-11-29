@@ -1,5 +1,6 @@
 ﻿import { parseOfferHistory } from "../../../lib/offer-workspace/history-contract.ts";
 import { parseOfferCurrencies } from "../../../lib/offer-workspace/currency-contract.ts";
+import { parseOfferReturnPolicy } from "../../../lib/offer-workspace/return-policy-contract.ts";
 ﻿import type { GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { postAdminGridQuery, type AdminGridQueryResult } from "../../../design-system/app-data-grid/admin-grid-query-client.ts";
 import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
@@ -702,6 +703,14 @@ export async function findAdminActiveOffer(
   } catch {
     throw new Error("offer.duplicate_lookup.unavailable");
   }
+}
+
+export async function loadAdminOfferReturnPolicy() {
+  try {
+    await prepareAdminDevActor();
+    const response = await fetch("/v1/admin/offers/return-policy", { headers: headers() });
+    return response.ok ? parseOfferReturnPolicy(await response.json()) : null;
+  } catch { return null; }
 }
 
 export async function loadAdminAllowedOfferChannels(): Promise<string[]> {

@@ -1,5 +1,6 @@
 ﻿import { parseOfferHistory } from "../../../lib/offer-workspace/history-contract.ts";
 import { parseOfferCurrencies } from "../../../lib/offer-workspace/currency-contract.ts";
+import { parseOfferReturnPolicy } from "../../../lib/offer-workspace/return-policy-contract.ts";
 ﻿import type { HostReadSource, SellerOfferDetail } from "../seller-api.ts";
 import { sellerHeaders, readJson, currentActor, isDeniedStatus, readProp, asString, asNullableString, asNumber, asNullableNumber, mapSellerOfferDetail } from "../seller-api.ts";
 
@@ -436,6 +437,13 @@ export async function findSellerActiveOffer(
   } catch {
     throw new Error("offer.duplicate_lookup.unavailable");
   }
+}
+
+export async function loadSellerOfferReturnPolicy(sellerPartyId: string) {
+  try {
+    const response = await fetch("/v1/seller/offers/return-policy", { headers: sellerHeaders(sellerPartyId, currentActor()) });
+    return response.ok ? parseOfferReturnPolicy(await response.json()) : null;
+  } catch { return null; }
 }
 
 export async function loadSellerAllowedOfferChannels(sellerPartyId: string): Promise<string[]> {

@@ -1,5 +1,4 @@
 ﻿"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, ImageOff, Lock } from "lucide-react";
 import { toast } from "react-toastify";
@@ -35,6 +34,7 @@ import { InventoryTab } from "./inventory-tab";
 import { PricingTab } from "./pricing-tab";
 import { createPriceEntries, createPriceRows, removeCreateCurrency, switchCreateCurrency } from "./create-price-draft";
 import { useOfferCurrencies } from "./use-offer-currencies";
+import { useOfferReturnPolicy } from "./use-offer-return-policy";
 import { ShippingTabConnected } from "./shipping-tab-connected";
 import { useOfferShippingMethods } from "./use-offer-shipping-methods";
 import { emptyDraft } from "./empty-draft";
@@ -85,7 +85,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const [selectedProduct, setSelectedProduct] = useState<OfferProductOption | null>(null);
   const [selectedChannel, setSelectedChannel] = useState("");
   const [channels, setChannels] = useState<string[]>([]);
-  const currencyReference = useOfferCurrencies(adapter);
+  const currencyReference = useOfferCurrencies(adapter), returnReference = useOfferReturnPolicy(adapter, isEdit);
   const currencies = currencyReference.rows;
   const [inventoryLocations, setInventoryLocations] = useState<OfferInventoryLocationOption[]>([]);
   const [localInventory, setLocalInventory] = useState<OfferLocalInventoryDraft[]>([]);
@@ -196,10 +196,10 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const localDetail = useMemo(
     () => detail ?? (
       identityReady && selectedProduct && selectedVariant
-        ? buildLocalDetail(adapter, selectedSeller, selectedProduct, selectedVariant, draft.sellerSku, selectedChannel)
+        ? buildLocalDetail(adapter, selectedSeller, selectedProduct, selectedVariant, draft.sellerSku, selectedChannel, returnReference.policy)
         : null
     ),
-    [adapter, detail, draft.sellerSku, identityReady, selectedProduct, selectedSeller, selectedVariant, selectedChannel],
+    [adapter, detail, draft.sellerSku, identityReady, selectedProduct, selectedSeller, selectedVariant, selectedChannel, returnReference.policy],
   );
   const dirtyDetail = detail ?? localDetail;
   const commercialChanged = dirtyDetail ? commercialDirty(dirtyDetail, draft) : false;
@@ -388,7 +388,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   }
   const actions = createOfferActions({
     adapter, t, isEdit, detail, draft, selectedSeller, selectedProduct, selectedVariant, selectedChannel, localInventory, currencies, currencyReferenceUnavailable: currencyReference.status === "loading" || currencyReference.status === "unavailable",
-    createReady: createReady && !createCommitted.current, identityReady, activeConflict, saving, saveRef, saveNeedsReload, saveReloading,
+    returnPolicy: returnReference.policy, createReady: createReady && !createCommitted.current, identityReady, activeConflict, saving, saveRef, saveNeedsReload, saveReloading,
     priceChanged, commercialChanged, stockChanged, offeredChanged, shippingChanged, responsibility, shippingTypeId, shippingMode, shippingMethodIds, shippingReferenceBlocked: shippingMode === "Specific" && (!responsibility || !shippingTypeId || shippingMethodsLoading || !!shippingMethodsError || shippingMethodIds.length === 0 || shippingMethodIds.some(id => !shippingMethodOptions.some(option => option.methodId === id))),
     setDraft, setDetail, setSaving, setSaveError, setSaveNotice, setSaveNeedsReload, setSaveRetryable,
     setSaveReloading, setTabError, setActiveTab, setActiveConflict, setShippingSaving, setShippingError,
@@ -539,7 +539,6 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
                 <span className={styles.priceEmpty}>{t.priceEmpty}</span>
               )}
             </div>
-
             <div className={styles.actions}>
               <button
                 type="button"
@@ -768,13 +767,14 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             setNotice={setShippingNotice}
             setError={setShippingError}
           />
-        );      case "conditions":
+        );
+      case "conditions":
         return (
           <ConditionsTab
             t={t}
             format={format}
             detail={localDetail}
-            returnPolicyChoice={draft.returnPolicyChoice}
+            returnPolicyChoice={draft.returnPolicyChoice} returnPolicyUnavailable={!isEdit && returnReference.unavailable} returnPolicyLoading={returnReference.loading} retryReturnPolicy={returnReference.retry}
             customReturnWindowDays={draft.customReturnWindowDays}
             minimumOrderQuantity={draft.minimumOrderQuantity}
             maximumOrderQuantity={draft.maximumOrderQuantity}
