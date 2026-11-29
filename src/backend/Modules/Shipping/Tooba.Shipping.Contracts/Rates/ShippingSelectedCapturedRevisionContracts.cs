@@ -119,4 +119,18 @@ public interface IShippingSelectedCapturedRevisionLookup
     Task<ShippingSelectedCapturedRevisionResult> ReadAsync(
         ShippingSelectedCapturedRevisionRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>Reads only selected captures for the exact requested owner and bindings.</summary>
+    async Task<IReadOnlyList<ShippingSelectedCapturedRevisionResult>> ReadSelectedAsync(
+        IReadOnlyList<ShippingSelectedCapturedRevisionRequest> requests,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<ShippingSelectedCapturedRevisionResult>();
+        foreach (var request in requests)
+        {
+            var result = await ReadAsync(request, cancellationToken);
+            if (result.Verdict == ShippingSelectedCaptureVerdict.Selected) results.Add(result);
+        }
+        return results;
+    }
 }

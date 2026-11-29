@@ -48,27 +48,26 @@ public sealed class ShippingOfferMethodLookup(
         var result = new List<OfferShippingMethodItem>(bindings.Count);
         var seen = new HashSet<Guid>();
 
-        foreach (var (serviceCode, optionCode) in bindings)
+        var eligibleBindings = bindings.Select(binding => (binding.ServiceCode.ToUpperInvariant(), binding.OptionCode?.ToUpperInvariant())).ToHashSet();
+        var requests = bindings.Select(binding => new ShippingSelectedCapturedRevisionRequest(
+            query.OwnerKind, query.OwnerTenantId, query.OwnerSellerPartyId, binding.ServiceCode, binding.OptionCode)).ToArray();
+        var selected = await selectedCaptures.ReadSelectedAsync(requests, cancellationToken);
+
+        foreach (var pointer in selected)
         {
-            var pointer = await selectedCaptures.ReadAsync(
-                new ShippingSelectedCapturedRevisionRequest(
-                    query.OwnerKind,
-                    query.OwnerTenantId,
-                    query.OwnerSellerPartyId,
-                    serviceCode,
-                    optionCode),
-                cancellationToken);
 
             if (pointer.Verdict != ShippingSelectedCaptureVerdict.Selected
                 || pointer.DraftId is not Guid draftId
                 || draftId == Guid.Empty
                 || pointer.ShippingTypeId != query.ShippingTypeId
+                || string.IsNullOrWhiteSpace(pointer.ServiceCode)
+                || !eligibleBindings.Contains((pointer.ServiceCode.Trim().ToUpperInvariant(), pointer.OptionCode?.Trim().ToUpperInvariant()))
                 || !seen.Add(draftId))
             {
                 continue;
             }
 
-            var resolvedService = pointer.ServiceCode ?? serviceCode;
+            var resolvedService = pointer.ServiceCode;
             var resolvedOption = pointer.OptionCode;
             var label = ResolveLabel(pointer.Translations, languageId, resolvedService, resolvedOption);
             result.Add(new OfferShippingMethodItem(draftId, resolvedService, resolvedOption, label));

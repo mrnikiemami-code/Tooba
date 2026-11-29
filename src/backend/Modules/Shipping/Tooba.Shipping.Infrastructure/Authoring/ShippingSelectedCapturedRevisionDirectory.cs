@@ -349,6 +349,49 @@ public sealed class ShippingSelectedCapturedRevisionDirectory(
             return Refused(ContractVerdict.SnapshotUnavailable, ContractReasons.SnapshotUnavailable);
         }
 
+        return ReadSelected(pointer, snapshot);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ShippingSelectedCapturedRevisionResult>> ReadSelectedAsync(
+        IReadOnlyList<ShippingSelectedCapturedRevisionRequest> requests,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<ShippingSelectedCapturedRevisionResult>();
+        foreach (var group in requests.GroupBy(request => (request.OwnerKind, request.OwnerTenantId, request.OwnerSellerPartyId)))
+        {
+            var owner = ShippingCapturedOwnerScopeResolver.Resolve(group.Key.OwnerKind,
+                group.Key.OwnerTenantId, group.Key.OwnerSellerPartyId, edition, tenant);
+            if (owner is null) continue;
+            var key = ToDomainOwner(owner);
+            var bindings = group.Select(request => (Service: ShippingSelectedCapturedRevision.CanonicalKey(request.ServiceCode),
+                    Option: ShippingSelectedCapturedRevision.CanonicalKey(request.OptionCode), ValidOption: request.OptionCode is null || ShippingSelectedCapturedRevision.CanonicalKey(request.OptionCode) is not null))
+                .Where(binding => binding.Service is not null && binding.ValidOption)
+                .Select(binding => (binding.Service!, binding.Option)).ToHashSet();
+            if (bindings.Count == 0) continue;
+            var services = bindings.Select(binding => binding.Item1).Distinct().ToArray();
+            var rows = await (from pointer in context.SelectedCapturedRevisions.AsNoTracking()
+                join snapshot in context.AuthoringRevisionSnapshots.AsNoTracking()
+                    on pointer.SelectedSnapshotId equals (Guid?)snapshot.SnapshotId
+                where pointer.OwnerKind == key.Kind && pointer.OwnerTenantId == key.TenantId
+                    && pointer.OwnerSellerPartyId == key.SellerPartyId
+                    && snapshot.OwnerKind == key.Kind && snapshot.OwnerTenantId == key.TenantId
+                    && snapshot.OwnerSellerPartyId == key.SellerPartyId
+                    && services.Contains(pointer.BindingServiceKey)
+                select new { pointer, snapshot }).ToListAsync(cancellationToken);
+            foreach (var row in rows)
+            {
+                if (!bindings.Contains((row.pointer.BindingServiceKey, row.pointer.BindingOptionKey))) continue;
+                var result = ReadSelected(row.pointer, row.snapshot);
+                if (result.Verdict == ContractVerdict.Selected) results.Add(result);
+            }
+        }
+        return results;
+    }
+
+    private static ShippingSelectedCapturedRevisionResult ReadSelected(
+        ShippingSelectedCapturedRevision pointer, ShippingAuthoringRevisionSnapshot snapshot)
+    {
         ShippingAuthoringRevisionPayload payload;
         try
         {
