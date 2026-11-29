@@ -12,3 +12,5 @@ Action Prepare آماده‌سازی اولیه/بیلد نسخه جدید، Act
 مرجع پذیرش: docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/TASK.md. هنوز تست عملیاتی نشده است.
 
 Existing nonempty DEV Marketplace without a marker: refuse by default. Only after independent read-only provenance/migration-history and exclusive-use review, use Prepare with `-AdoptMarketplaceOid <actual OID> -ExpectedMarketplaceSystemId <verified system ID>`; exact target and backup are checked before ownership is recorded or migrations run. No reset/drop or manual marker. See TB-297 `ARCHITECT-REMEDIATION.md`.
+
+Detached Host runs now have per-run private `*.launch.json`, native stdout and stderr logs; a native stderr line is not a PowerShell terminating error. The wrapper remains the verified parent until Host exit. A failed startup with an unconfirmed stop refuses rollback rather than creating a competing listener. No Prepare or rebuild for launcher-only updates.

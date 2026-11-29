@@ -284,6 +284,12 @@ function Assert-Ready([string]$Name){
     }
     if((Invoke-WebRequest ($Profiles[$Name].Browser) -UseBasicParsing -TimeoutSec 20).StatusCode -ne 200){throw 'Next not ready.'}
 }
+function Wrapper-Alive([int]$ProcessId){
+    return ($null -ne (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue))
+}
+function Launch-Receipt([string]$Name,[string]$Id){
+    return (Join-Path $Work "$Name-$Id.launch.json")
+}
 function Start-Managed([string]$Name,[string]$PgId){
     if(@(Port-Owners).Count -ne 0){throw 'Host port occupied.'}
     $id=[Guid]::NewGuid().ToString('N')
@@ -291,6 +297,8 @@ function Start-Managed([string]$Name,[string]$PgId){
     $created=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$command;CurrentDirectory=$Root}
     if($null -eq $created -or $created.ReturnValue -ne 0){throw 'Detached launcher failed.'}
     $wrapper=[int]$created.ProcessId
+    $receipt=Launch-Receipt $Name $id
+    Write-Host "START: $Name | run=$id | wrapper=$wrapper"
     $deadline=(Get-Date).AddSeconds(180)
     try{
         while((Get-Date) -lt $deadline){
@@ -317,28 +325,80 @@ function Start-Managed([string]$Name,[string]$PgId){
                     return
                 }
             }
-            if($null -eq (Process-Record $wrapper)){throw 'Host exited before readiness; inspect local logs.'}
+            if(-not (Wrapper-Alive $wrapper)){
+                $detail='no launch receipt'
+                if(Test-Path -LiteralPath $receipt){
+                    $last=Read-Json $receipt
+                    $detail="stage=$($last.stage); exitCode=$($last.exitCode); errorType=$($last.errorType)"
+                }
+                throw "Host exited before readiness ($Name, run=$id, $detail); inspect private launch/stdout/stderr logs."
+            }
             Start-Sleep -Seconds 1
         }
         throw 'Bounded Host startup timeout.'
     }catch{
-        try{
-            $event=[System.Threading.EventWaitHandle]::OpenExisting("Global\ToobaDevSwitch-$id")
-            try{[void]$event.Set()}finally{$event.Dispose()}
-        }catch{}
-        $end=(Get-Date).AddSeconds(30)
-        while((Get-Date) -lt $end -and $null -ne (Process-Record $wrapper)){Start-Sleep -Milliseconds 400}
-        if($null -eq (Process-Record $wrapper) -and @(Port-Owners).Count -eq 0){Remove-Item -LiteralPath $State -Force -ErrorAction SilentlyContinue}
+        # A slow child can create its stop event after the first failed startup probe.
+        # Signal only this run's lease; never kill an unverified process or an unrelated listener.
+        $end=(Get-Date).AddSeconds(60)
+        $signaled=$false
+        while((Get-Date) -lt $end -and (Wrapper-Alive $wrapper)){
+            if(-not $signaled){
+                try{
+                    $event=[System.Threading.EventWaitHandle]::OpenExisting("Global\ToobaDevSwitch-$id")
+                    try{[void]$event.Set();$signaled=$true}finally{$event.Dispose()}
+                }catch{}
+            }
+            Start-Sleep -Milliseconds 400
+        }
+        if(-not (Wrapper-Alive $wrapper) -and @(Port-Owners).Count -eq 0){
+            Remove-Item -LiteralPath $State -Force -ErrorAction SilentlyContinue
+        }else{
+            # Leave a marker even if the listener never appeared: rollback must not start a competing Host.
+            if(-not(Test-Path -LiteralPath $State)){
+                Write-Json $State @{edition=$Name;pid=0;wrapperPid=$wrapper;runId=$id;startTicks='';systemId=$PgId;hostSha=(File-Hash $Dll)}
+            }
+            Write-Warning "Startup cleanup incomplete for run=$id; rollback refused until verified stopped."
+        }
         throw
     }
 }
 if($Action -eq 'Serve'){
     if($RunId -notmatch '^[0-9a-f]{32}$' -or $SystemId -notmatch '^\d+$'){throw 'Serve is internal.'}
-    Set-Profile $Edition $SystemId $RunId
     $out=Join-Path $Work "$Edition-$RunId.stdout.log"
     $err=Join-Path $Work "$Edition-$RunId.stderr.log"
-    Push-Location $Root
-    try{& $Exe --contentRoot $Content 1>> $out 2>> $err;exit $LASTEXITCODE}finally{Pop-Location}
+    $receipt=Launch-Receipt $Edition $RunId
+    $entry=@{edition=$Edition;runId=$RunId;wrapperPid=$PID;hostPid=$null;stage='profile';exitCode=$null;errorType=$null}
+    Write-Json $receipt $entry
+    $child=$null
+    $code=1
+    try{
+        Set-Profile $Edition $SystemId $RunId
+        $entry.stage='native-start'
+        Write-Json $receipt $entry
+        # Windows PowerShell native stderr can become ErrorRecord under ErrorActionPreference=Stop.
+        # Start-Process uses native stream redirection instead of the PowerShell error pipeline.
+        # The wrapper stays alive as the verified parent until the actual Host exits.
+        $child=Start-Process -FilePath $Exe -ArgumentList @('--contentRoot',('"' + $Content + '"')) -WorkingDirectory $Root -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+        $entry.hostPid=$child.Id
+        $entry.stage='native-running'
+        Write-Json $receipt $entry
+        $child.WaitForExit()
+        $code=$child.ExitCode
+        $entry.stage='native-exited'
+        $entry.exitCode=$code
+    }catch{
+        $entry.stage='wrapper-error'
+        $entry.errorType=$_.Exception.GetType().FullName
+        # Do not dump exception messages or environment (connection strings may be present).
+        # If a child was created, keep the wrapper alive until it exits so ownership remains provable.
+        if($null -ne $child){
+            try{$child.WaitForExit();$entry.exitCode=$child.ExitCode}catch{}
+        }
+    }finally{
+        if($null -ne $child){$child.Dispose()}
+        Write-Json $receipt $entry
+    }
+    exit $code
 }
 $lock=[System.IO.File]::Open((Join-Path $Work 'switch.lock'),[System.IO.FileMode]::OpenOrCreate,[System.IO.FileAccess]::ReadWrite,[System.IO.FileShare]::None)
 try{
@@ -369,6 +429,11 @@ try{
         }else{Stop-Legacy $owners[0]}
     }
     if(@(Port-Owners).Count -eq 0){
+        if(Test-Path -LiteralPath $State){
+            $stale=Read-Json $State
+            if((Wrapper-Alive ([int]$stale.wrapperPid)) -or ([int]$stale.pid -gt 0 -and (Wrapper-Alive ([int]$stale.pid)))){throw 'Prior managed process still exists; refusing competing startup.'}
+            Remove-Item -LiteralPath $State -Force
+        }
         try{Start-Managed $Edition $pg}catch{
             if($previous -and @(Port-Owners).Count -eq 0 -and -not(Test-Path -LiteralPath $State)){
                 Write-Host "Requested profile failed; one rollback to $previous."

@@ -6,3 +6,6 @@ Implementation commits d75cd603 (target isolation, commissioning and policy), ac
 
 ## Recovery after worker c8a9f62e
 Operational BLOCKED: S01 PASS, S02 BLOCKED, S03–S11 NOT_RUN, S12 FAIL. Existing nonempty Marketplace found; alpha intact/current. Architect fixes source guard shape and misleading comment; adds explicit existing-DEV adoption gate with OID/system binding and backup before marker. No database touched by architect; review and commissioning remain mandatory. Read ARCHITECT-REMEDIATION.md for exact continuation, not a new full task. TB-296 remains open.
+
+## Recovery after worker 297f651d
+S01–S03 PASS: adopted Marketplace OID 180368, both DB heads current, Host 38/38, runner 7/7. Detached Marketplace start failed, direct Serve worked, rollback SingleStore succeeded. Source-only launcher correction: native stream redirection and per-run exit receipt, bounded lease cleanup and competing-start refusal. Keep prepared manifest, backups, marker and existing DLL/Next unchanged. See ARCHITECT-LAUNCHER-CLOSURE.md; no re-Prepare. Operational acceptance remains open; no downstream goal.
