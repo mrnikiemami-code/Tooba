@@ -635,12 +635,15 @@ test("read-only view loads server values, preserves an existing edit draft, and 
   const view = await mount(createElement(OfferWorkspace, { adapter: first.adapter, readOnly: true }));
   try {
     await waitFor(() => Boolean(view.container.querySelector("[data-testid=offer-workspace]")));
-    assert.equal((q(view.container, "[data-testid=offer-seller-sku]") as HTMLInputElement).value, originalSku);
+    assert.equal(q(view.container, "[data-testid=offer-seller-sku]").textContent, originalSku || "—");
     assert.equal(view.container.querySelector("[data-offer-save]"), null);
     assert.equal(view.container.querySelector("[data-testid=offer-workspace-dirty]"), null);
-    assert.ok(q(view.container, "[data-testid=offer-view-fields]").hasAttribute("disabled"));
-    await click(q(view.container, "[data-testid=offer-tab-button-pricing]"));
-    assert.ok(q(view.container, "[data-testid=offer-view-fields]").hasAttribute("disabled"));
+    for (const tab of ["identity", "pricing", "discounts", "inventory", "shipping", "conditions"]) {
+      await click(q(view.container, `[data-testid=offer-tab-button-${tab}]`));
+      const pane = q(view.container, "[data-testid=offer-view-fields]");
+      assert.equal(pane.querySelector("input, select, textarea, [contenteditable=true], [role=combobox]"), null);
+      assert.equal(pane.querySelector("button"), null);
+    }
     await click(q(view.container, "[data-testid=offer-tab-button-history]"));
     assert.ok(view.container.querySelector("[data-testid=offer-tab-panel-history]"));
     assert.equal(first.calls.commercial + first.calls.price + first.calls.inventory + first.calls.fulfillment, 0);

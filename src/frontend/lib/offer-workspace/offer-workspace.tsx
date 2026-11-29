@@ -30,6 +30,7 @@ import { buildLocalDetail } from "./local-detail.ts";
 import { ConditionsTab } from "./conditions-tab";
 import { DiscountsTab, HistoryTab, NeedsCreateTab } from "./gated-tabs";
 import { IdentityTab } from "./identity-tab";
+import { OfferReadOnlyTab } from "./offer-readonly-tab";
 import { InventoryTab } from "./inventory-tab";
 import { PricingTab } from "./pricing-tab";
 import { createPriceEntries, createPriceRows, removeCreateCurrency, switchCreateCurrency } from "./create-price-draft";
@@ -180,7 +181,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
     }
     const next = result.detail;
     const identity = JSON.stringify([next.offerId, next.sellerPartyId, next.catalogVariantId, next.channel]);
-    if (loadedIdentity.current === identity) {
+    if (!readOnly && loadedIdentity.current === identity) {
       // Locale changes refresh presentation only, not the user's draft or write revisions.
       setDetail(previous => previous ? { ...previous, productTitle: next.productTitle,
         sellerDisplayName: next.sellerDisplayName, brandName: next.brandName,
@@ -192,7 +193,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
       loadedIdentity.current = identity;
       applyLoadedDetail(next);
     }
-  }, [adapter, isEdit, applyLoadedDetail]);
+  }, [adapter, isEdit, applyLoadedDetail, readOnly]);
   const identityReady = adapter.role === "seller"
     ? Boolean(adapter.fixedSeller) && Boolean(selectedProduct) && Boolean(selectedVariant) && Boolean(selectedChannel)
     : Boolean(selectedSeller) && Boolean(selectedProduct) && Boolean(selectedVariant) && Boolean(selectedChannel);
@@ -458,7 +459,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
   const title = detail?.productTitle || selectedProduct?.title || t.titleCreate;
   const sellerName = detail?.sellerDisplayName || selectedSeller?.displayName || adapter.fixedSeller?.displayName || (adapter.role === "seller" ? t.sellerSession : t.notSelected);
   const mediaId = detail?.primaryMediaAssetId ?? selectedProduct?.primaryMediaAssetId ?? selectedVariant?.primaryMediaAssetId ?? null;
-  const currentStatus = draft.status;
+  const currentStatus = readOnly && detail ? detail.status : draft.status;
   const existingOfferId = messageBox?.offerId ?? activeConflict?.offerId;
   const saveLabel = saveNeedsReload ? t.reloadState : isEdit ? t.save : activeConflict ? t.viewExistingOffer : draft.status === "Draft" ? t.saveDraft : t.save;
   function requestSave() {
@@ -569,7 +570,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
           </div>
         </div>
         <div className={styles.tabWrap}>
-          <div className={styles.tabbar} role="tablist" aria-label={t.titleEdit} ref={tabListRef}>
+          <div className={styles.tabbar} role="tablist" aria-label={readOnly ? t.titleView : t.titleEdit} ref={tabListRef}>
             {TAB_ORDER.map((tab, index) => {
               const disabled = !isEdit && tab !== "identity" && !(identityReady && preCreateTabs.has(tab));
               const selected = activeTab === tab;
@@ -601,7 +602,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
       </header>
       <main className={styles.page} data-testid={`offer-tab-panel-${activeTab}`} id={`offer-pane-${activeTab}`} role="tabpanel" aria-labelledby={`offer-tab-${activeTab}`}>
         {readOnly && activeTab !== "history" ? (
-          <fieldset disabled className="m-0 min-w-0 border-0 p-0" data-testid="offer-view-fields">{renderTab()}</fieldset>
+          detail ? <OfferReadOnlyTab tab={activeTab} detail={detail} t={t} format={format} shippingTypes={shippingTypes} shippingTypeLabel={shippingMethods.shippingTypeLabel} selectedMethods={shippingMethods.selectedOptions ?? shippingMethodOptions} shippingLoading={shippingMethodsLoading || shippingMethods.selectionLoading} extra={renderExtras?.(activeTab, detail)} /> : null
         ) : renderTab()}
       </main>
 
