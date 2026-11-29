@@ -362,6 +362,7 @@ builder.Services.AddOpenTelemetry()
     });
 
 var app = builder.Build();
+using var dualEditionSwitch = await DualEditionDevTarget.AttachHostAsync(app);
 // TB-281-R2: composition-only process opt-out for safe Host refresh without Development business seeds.
 // Default behaviour unchanged. Select via env TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP=1 for the refresh process only.
 var skipDevelopmentBootstrap = string.Equals(

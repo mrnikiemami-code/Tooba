@@ -57,13 +57,22 @@ internal static class MarketplaceDevelopmentBootstrap
         await MigrateAsync(provider.GetRequiredService<MediaDbContext>());
         await MigrateAsync(provider.GetRequiredService<PageCompositionDbContext>());
         await MigrateAsync(provider.GetRequiredService<StoryDbContext>());
+        // Dual-edition provisioning has already run the full canonical MigrationRunner (including
+        // Geography, Shipping, Returns and Wallet). Reference data must precede content and sellable seeds.
+        if (DualEditionDevTarget.Enabled)
+        {
+            await EnsureReferenceDataAsync(provider, environment, CancellationToken.None);
+            await Tooba.Host.Admin.Development.AdminDevActorBootstrap.EnsureMarketplaceAsync(provider, CancellationToken.None);
+            await Tooba.Fulfillment.Infrastructure.Shipping.ShippingOneLevelCatalogDevelopmentSeed.ApplyAsync(provider, CancellationToken.None);
+        }
         await ContentDevelopmentSeed.ApplyAsync(provider, CancellationToken.None);
         await PageCompositionDevelopmentSeed.ApplyAsync(provider, CancellationToken.None);
         await StoryDevelopmentSeed.ApplyAsync(provider, CancellationToken.None);
         // TB240-R1: opt-in commission of the REFERENCE data that must exist before any shipping method can be
         // authored — the canonical Localization languages first, then the Geography module's own bounded seed.
         // Inert by default; each module keeps its own persistence authority.
-        await EnsureReferenceDataAsync(provider, environment, CancellationToken.None);
+        if (!DualEditionDevTarget.Enabled)
+            await EnsureReferenceDataAsync(provider, environment, CancellationToken.None);
         // TB240: opt-in commissioning of the EXISTING Catalog-owned Development sellable fixture inside
         // THIS assigned Tenant=NULL Marketplace scope, so real seller organizations and buyable offers exist
         // before seller contexts are reconciled. Inert by default; the module keeps all data authority.

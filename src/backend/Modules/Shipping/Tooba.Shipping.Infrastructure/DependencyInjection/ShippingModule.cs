@@ -69,9 +69,16 @@ public sealed class ShippingModule : IToobaModule
         // is explicitly enabled and complete. Existing Manual/Free behavior is unchanged.
         services.Configure<TipaxV4Options>(configuration.GetSection(TipaxV4Options.SectionName));
         var keys = Path.Combine(environment.ContentRootPath, "App_Data", "dataprotection-keys");
+        var applicationName = "Tooba";
+        if (environment.IsDevelopment() && configuration["Tooba:Edition"] == "Marketplace"
+            && Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH") == "1")
+        {
+            keys = Path.Combine(environment.ContentRootPath, "App_Data", "marketplace", "dataprotection-keys");
+            applicationName = "Tooba.Dev.Marketplace";
+        }
         Directory.CreateDirectory(keys);
         services.AddDataProtection()
-            .SetApplicationName("Tooba")
+            .SetApplicationName(applicationName)
             .PersistKeysToFileSystem(new DirectoryInfo(keys));
         services.AddHttpClient("Shipping.Tipax.Auth");
         services.AddHttpClient("Shipping.Tipax.Api");

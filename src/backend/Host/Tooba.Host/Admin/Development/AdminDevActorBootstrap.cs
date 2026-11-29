@@ -77,6 +77,16 @@ internal static class AdminDevActorBootstrap
             return;
         }
 
+        await EnsureForScopeAsync(provider, tenant.TenantId.Value, cancellationToken);
+    }
+
+    // The isolated dual-edition Development launcher uses the existing synthetic admin authorization
+    // scope, not a business TenantContext. Identity registration remains the existing Development seam.
+    internal static Task EnsureMarketplaceAsync(IServiceProvider provider, CancellationToken cancellationToken)
+        => EnsureForScopeAsync(provider, Tooba.Host.Admin.Access.HostAdminPanelAccess.MarketplacePlatformTenantId, cancellationToken);
+
+    private static async Task EnsureForScopeAsync(IServiceProvider provider, string authorizationScope, CancellationToken cancellationToken)
+    {
         var authentication = provider.GetRequiredService<IIdentityAuthenticationService>();
         var actor = await authentication.FindUserIdByIdentifierAsync(
             LoginIdentifierKind.Email, AdminEmail, cancellationToken);
@@ -114,7 +124,7 @@ internal static class AdminDevActorBootstrap
                 Resource = new AuthorizationResource
                 {
                     Type = AuthorizationObjectTypes.Tenant,
-                    Id = tenant.TenantId.Value,
+                    Id = authorizationScope,
                 },
                 Relation = AuthorizationRelations.Member,
             },
@@ -122,7 +132,7 @@ internal static class AdminDevActorBootstrap
 
         lock (Gate)
         {
-            _snapshot = new AdminDevActorSnapshot(actor.Value, AdminEmail, tenant.TenantId.Value);
+            _snapshot = new AdminDevActorSnapshot(actor.Value, AdminEmail, authorizationScope);
         }
     }
 

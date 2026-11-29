@@ -76,6 +76,12 @@ internal static class Program
             var connectionString = provider.GetRequiredService<DatabaseConnectionResolver>()
                 .Resolve(new ConnectionReference(target.ConnectionReference));
 
+            if (DualEditionDevTarget.Enabled)
+            {
+                DualEditionDevTarget.AssertDevelopment(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"));
+                await DualEditionDevTarget.VerifyDatabaseAsync(connectionString, target.Edition, target.ConnectionReference, target.TenantId);
+            }
+
             if (cli.Command == MigrationRunnerCommand.Apply)
             {
                 var migrationLock = await PostgresMigrationAdvisoryLock.TryAcquireAsync(
