@@ -7,6 +7,7 @@ namespace Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods;
 /// <summary>Transport shape; owner and eligibility remain in the handler.</summary>
 public sealed class GetOfferShippingMethodsQueryValidator : AbstractValidator<GetOfferShippingMethodsQuery>
 {
+    /// <summary>Wires the transport-shape rules for the edit-surface shipping options query.</summary>
     public GetOfferShippingMethodsQueryValidator()
     {
         OfferFluentRules.RequireOfferId(this, x => x.OfferId);
@@ -15,8 +16,10 @@ public sealed class GetOfferShippingMethodsQueryValidator : AbstractValidator<Ge
     }
 }
 
+/// <summary>Transport shape for the create-surface shipping options query; owner stays server-side.</summary>
 public sealed class ListOfferShippingMethodOptionsQueryValidator : AbstractValidator<ListOfferShippingMethodOptionsQuery>
 {
+    /// <summary>Wires the transport-shape rules for the create-surface shipping options query.</summary>
     public ListOfferShippingMethodOptionsQueryValidator()
     {
         RuleFor(x => x.Page).InclusiveBetween(1, 100_000).WithErrorCode(OfferValidationCodes.HistoryPageMin);
