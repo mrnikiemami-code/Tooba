@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { discardCreateDrafts } from "../../../lib/offer-workspace/draft-recovery";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { AppDataGrid, Button, MessageBox, useLegacyAdminGridDirectProps } from "../../../design-system";
 import { AppGridRowActionsCell, type AppGridRowAction } from "../../../design-system/app-data-grid/app-grid-row-actions";
-import type { GridBulkAction, GridColumnDef } from "../../../design-system/data-grid";
+import type { GridColumnDef } from "../../../design-system/data-grid";
 import { ADMIN_OFFER_GRID_VIEW_KEY, createHostSavedViewStore } from "../saved-view-store";
-import { deleteAdminOffer, deleteAdminOffersBulk, queryAdminOffersGrid, type AdminOfferRow } from "./admin-offer-api";
+import { queryAdminOffersGrid, type AdminOfferRow } from "./admin-offer-api";
+import { adminOfferDeletion } from "./admin-offer-deletion-api";
+import { useOfferDeletion } from "../../../lib/offer-workspace/use-offer-deletion";
 import { useRegistryLocale } from "../../../lib/i18n/registry-locale";
 import { useLocalizedPath } from "../../../lib/i18n/locale-context";
 import { offerListMessagesForRegistry } from "../../../lib/offer-workspace/messages-ru";
@@ -190,44 +192,10 @@ export default function AdminOffersPage() {
   const offerLocale = { code: registry.locale.code, culture: registry.locale.culture, language: registry.locale.language, direction: registry.locale.direction, calendar: registry.locale.calendar };
   const format = useMemo(() => createOfferFormatters(offerLocale), [offerLocale]);
   const t = useMemo(() => offerListMessagesFor(offerLocale.language, offerListMessagesForRegistry(offerLocale.language)), [offerLocale.language]);
-  const [pendingDelete, setPendingDelete] = useState<AdminOfferGridRow | null>(null);
-  const [pendingBulk, setPendingBulk] = useState<{ rows: AdminOfferGridRow[]; resolve: (value: { ok: boolean; message: string }) => void } | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [refreshToken, setRefreshToken] = useState(0);
-  const reason = useCallback((code: string | null) => code === "offer.delete.protected" ? t.deleteProtected : code === "offer.delete.history_unknown" ? t.deleteHistoryUnknown : t.deleteFailed, [t]);
-  const onDelete = useCallback((row: AdminOfferGridRow) => setPendingDelete(row), []);
-  const columns = useMemo(() => buildColumns(t, format, localizePath, onDelete), [t, format, localizePath, onDelete]);
-  const bulkActions = useMemo<GridBulkAction<AdminOfferGridRow>[]>(() => [{
-    id: "delete",
-    label: t.deleteSelected,
-    requiresConfirmation: false,
-    isAvailable: (rows) => rows.length > 0,
-    execute: (rows) => new Promise((resolve) => setPendingBulk({ rows, resolve })),
-  }], [t]);
-  const closeConfirm = useCallback(() => { if (!busy) { setPendingDelete(null); setPendingBulk(null); } }, [busy]);
-  const runSingle = useCallback(async () => {
-    if (!pendingDelete || busy) return;
-    setBusy(true);
-    const result = await deleteAdminOffer(pendingDelete.offerId, pendingDelete.offerRevision ?? pendingDelete.lastUpdatedAt, pendingDelete.sellerPartyId);
-    setBusy(false);
-    setPendingDelete(null);
-    if (result.ok) { setFeedback({ tone: "ok", text: t.deleteSuccess }); setRefreshToken((value) => value + 1); }
-    else { setFeedback({ tone: "danger", text: reason(result.errorCode) }); }
-  }, [busy, pendingDelete, reason, t.deleteSuccess]);
-  const runBulk = useCallback(async () => {
-    if (!pendingBulk || busy) return;
-    const pending = pendingBulk;
-    setBusy(true);
-    const result = await deleteAdminOffersBulk(pending.rows.map((row) => ({ offerId: row.offerId, expectedVersion: row.offerRevision ?? row.lastUpdatedAt, sellerPartyId: row.sellerPartyId })));
-    setBusy(false);
-    const failed = result.items.filter((row) => row.status !== "deleted" && row.status !== "replayed");
-    const ok = failed.length === 0;
-    if (ok) { setFeedback({ tone: "ok", text: t.deleteSuccess }); setRefreshToken((value) => value + 1); }
-    else { setFeedback({ tone: "danger", text: `${t.deletePartial} ${failed.length}/${result.items.length} — ${reason(failed[0]?.errorCode ?? null)}` }); }
-    pending.resolve({ ok, message: ok ? t.deleteSuccess : t.deletePartial });
-    setPendingBulk(null);
-  }, [busy, pendingBulk, reason, t.deletePartial, t.deleteSuccess]);
+  const deletion = useOfferDeletion<AdminOfferGridRow>(adminOfferDeletion, row => ({
+    offerId: row.offerId, expectedVersion: row.offerRevision ?? row.lastUpdatedAt, sellerPartyId: row.sellerPartyId,
+  }), true, t, format.integer);
+  const columns = useMemo(() => buildColumns(t, format, localizePath, deletion.onDelete), [t, format, localizePath, deletion.onDelete]);
   const adapter = useMemo(
     () => async (query: Parameters<typeof queryAdminOffersGrid>[0]) => {
       const result = await queryAdminOffersGrid(query);
@@ -266,30 +234,23 @@ export default function AdminOffersPage() {
       </div>
       <section className="overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-sm">
         <div className="p-2 md:p-4">
-          <AppDataGrid<AdminOfferGridRow> {...gridProps} bulkActions={bulkActions} bulkActionsPlacement="toolbar" refreshToken={refreshToken} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
+          <AppDataGrid<AdminOfferGridRow> {...gridProps} bulkActions={deletion.bulkActions} bulkActionsPlacement="toolbar" refreshToken={deletion.refreshToken} deselectRowIds={deletion.removedIds} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
         </div>
       </section>
       <MessageBox
-        open={pendingDelete !== null || pendingBulk !== null}
+        open={deletion.pending !== null}
         title={t.deleteConfirmTitle}
-        text={pendingBulk ? `${t.deleteSelected} (${pendingBulk.rows.length})` : t.deleteConfirmText}
+        text={deletion.pending?.bulk ? `${t.deleteSelected} (${format.integer(deletion.pending.items.length)})` : t.deleteConfirmText}
         testId="admin-offer-delete-confirm"
-        onClose={closeConfirm}
+        onClose={deletion.closeConfirm}
         actions={<>
-          <Button type="button" tone="secondary" onClick={closeConfirm} disabled={busy}>{t.cancel}</Button>
-          <Button type="button" tone="danger" onClick={() => void (pendingBulk ? runBulk() : runSingle())} disabled={busy}>{t.delete}</Button>
+          <Button type="button" tone="secondary" onClick={deletion.closeConfirm} disabled={deletion.busy}>{t.cancel}</Button>
+          <Button type="button" tone="danger" onClick={() => void deletion.confirm()} disabled={deletion.busy}>{t.delete}</Button>
         </>}
       />
-      {feedback ? (
-        <div
-          role="status"
-          data-testid="admin-offer-delete-feedback"
-          onClick={() => setFeedback(null)}
-          className={feedback.tone === "ok" ? "fixed bottom-4 end-4 z-50 rounded-ds bg-success/15 px-4 py-2 text-sm font-bold text-success" : "fixed bottom-4 end-4 z-50 rounded-ds bg-danger/15 px-4 py-2 text-sm font-bold text-danger"}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
+      <MessageBox open={deletion.feedback !== null} title={t.deleteFailed}
+        text={deletion.feedback ?? ""} testId="admin-offer-delete-feedback" onClose={deletion.clearFeedback}
+        actions={<Button type="button" tone="secondary" onClick={deletion.clearFeedback}>{t.cancel}</Button>} />
     </main>
   );
 }

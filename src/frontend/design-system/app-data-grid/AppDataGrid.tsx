@@ -41,6 +41,8 @@ import { AdvancedFilterBuilder } from "./AdvancedFilterBuilder";
 import { AdvancedFilterDrawer } from "./AdvancedFilterDrawer";
 import { ColumnManagerDrawer } from "./ColumnManagerDrawer";
 import { SavedViewsToolbar } from "./SavedViewsToolbar";
+import { GridBulkToolbarActions } from "./GridBulkToolbarActions";
+import { GridBulkFooterActions } from "./GridBulkFooterActions";
 import {
   agFilterModelForSavedView,
   buildAgColumnApplyState,
@@ -80,6 +82,7 @@ export interface AppDataGridProps<T extends { id: string }> {
   bulkActions?: GridBulkAction<T>[];
   /** TB-296: keep a single external toolbar bulk button without a duplicate footer. */
   bulkActionsPlacement?: "both" | "toolbar";
+  deselectRowIds?: readonly string[];
   getExportRow?: (row: T) => string[];
   exportHeaders?: string[];
   exportFilenameBase?: string;
@@ -122,6 +125,7 @@ export function AppDataGrid<T extends { id: string }>({
   savedViewStore,
   bulkActions = [],
   bulkActionsPlacement = "both",
+  deselectRowIds,
   getExportRow,
   exportHeaders = [],
   exportFilenameBase = "export",
@@ -162,6 +166,11 @@ export function AppDataGrid<T extends { id: string }>({
   const queryRef = useRef(query);
   queryRef.current = query;
   const refreshTokenRef = useRef(refreshToken);
+  useEffect(() => {
+    if (!deselectRowIds?.length) return;
+    for (const id of deselectRowIds) gridApiRef.current?.getRowNode(id)?.setSelected(false);
+    setSelected(current => current.filter(row => !deselectRowIds.includes(row.id)));
+  }, [deselectRowIds]);
   const suppressGridEventsRef = useRef(false);
   const defaultLayoutRef = useRef<GridColumnLayout | null>(null);
 
@@ -774,28 +783,7 @@ export function AppDataGrid<T extends { id: string }>({
               {messages.selectedCount}: {selected.length.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}
             </span>
           ) : null}
-          {bulkActions.length > 0 && selected.length > 0
-            ? bulkActions
-                .filter((action) => action.isAvailable(selected))
-                .map((action) => {
-                  const destructive = action.id.includes("remove") || action.id.includes("delete");
-                  return (
-                    <button
-                      key={action.id}
-                      type="button"
-                      className={
-                        destructive
-                          ? "inline-flex min-h-9 items-center rounded-full border border-red-300 bg-red-50 px-3 text-sm font-bold text-red-700"
-                          : "inline-flex min-h-9 items-center rounded-full border border-[#2563EB] bg-[#2563EB] px-3 text-sm font-bold text-white"
-                      }
-                      onClick={() => void action.execute(selected)}
-                      data-testid={`app-grid-bulk-${action.id}`}
-                    >
-                      {action.label}
-                    </button>
-                  );
-                })
-            : null}
+          <GridBulkToolbarActions actions={bulkActions} selected={selected} />
         </div>
         {capabilities.savedViews && savedViewStore ? (
           <SavedViewsToolbar
@@ -1092,22 +1080,7 @@ export function AppDataGrid<T extends { id: string }>({
         </label>
       </div>
 
-      {bulkActionsPlacement === "both" && bulkActions.length > 0 && selected.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {bulkActions
-            .filter((action) => action.isAvailable(selected))
-            .map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                className="rounded-ds border border-border bg-surface px-3 py-2 text-sm"
-                onClick={() => void action.execute(selected)}
-              >
-                {action.label}
-              </button>
-            ))}
-        </div>
-      ) : null}
+      {bulkActionsPlacement === "both" ? <GridBulkFooterActions actions={bulkActions} selected={selected} /> : null}
     </div>
   );
 }

@@ -25,11 +25,12 @@ public sealed record OfferDeletionReceipt(Guid OfferId, Guid OperationId, bool R
 internal sealed class DeleteOfferHandler(
     IOfferDeletionStore store,
     IClock clock,
-    ICartOfferUsageReader? cartUsage = null,
-    IOfferOrderReferenceReader? orders = null,
-    IOfferPriceReferenceReader? prices = null,
-    IOfferInventoryReferenceReader? inventory = null,
-    IOfferPromotionReferenceReader? promotions = null)
+    IOfferStore offers,
+    ICartOfferUsageReader cartUsage,
+    IOfferOrderReferenceReader orders,
+    IOfferPriceReferenceReader prices,
+    IOfferInventoryReferenceReader inventory,
+    IOfferPromotionReferenceReader promotions)
     : IRequestHandler<DeleteOfferCommand, Result<OfferDeletionReceipt>>
 {
     public async Task<Result<OfferDeletionReceipt>> Handle(DeleteOfferCommand request, CancellationToken cancellationToken)
@@ -39,18 +40,20 @@ internal sealed class DeleteOfferHandler(
             request.ExpectedVersion == default)
             return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionRequestInvalid));
 
-        // Every owning module is asked through its own Contract. A positive durable reference refuses deletion;
-        // the Offer-owned atomic fence still serializes the final delete with Cart admission and Offer edits.
-        if (cartUsage is not null && await cartUsage.HasObservedUsageAsync(request.OfferId, cancellationToken))
-            return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
-        if (orders is not null && await orders.HasOrderReferenceAsync(request.OfferId, cancellationToken))
-            return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
-        if (prices is not null && await prices.HasPriceReferenceAsync(request.OfferId, cancellationToken))
-            return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
-        if (inventory is not null && await inventory.HasInventoryReferenceAsync(request.OfferId, cancellationToken))
-            return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
-        if (promotions is not null && await promotions.HasPromotionReferenceAsync(request.OfferId, cancellationToken))
-            return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
+        // Check owner before any dependency lookup to avoid cross-seller existence disclosure.
+        // Missing live rows are handled only by the atomic owner-scoped receipt kernel.
+        var offer = await offers.GetByIdAsync(request.OfferId, cancellationToken);
+        if (offer is not null)
+        {
+            if (offer.SellerPartyId != request.SellerPartyId)
+                return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.NotFound));
+            if (await cartUsage.HasObservedUsageAsync(request.OfferId, cancellationToken) ||
+                await orders.HasOrderReferenceAsync(request.OfferId, cancellationToken) ||
+                await prices.HasPriceReferenceAsync(request.OfferId, cancellationToken) ||
+                await inventory.HasInventoryReferenceAsync(request.OfferId, cancellationToken) ||
+                await promotions.HasPromotionReferenceAsync(request.OfferId, cancellationToken))
+                return Result.Failure<OfferDeletionReceipt>(new SemanticError(OfferErrorCodes.DeletionProtected));
+        }
 
         var outcome = await store.TryDeleteAsync(request.OfferId, request.SellerPartyId,
             request.ExpectedVersion, request.OperationId, request.ActorUserId, clock.UtcNow, cancellationToken);

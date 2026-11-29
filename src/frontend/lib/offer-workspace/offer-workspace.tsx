@@ -1,7 +1,7 @@
 ﻿"use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, ImageOff, Lock } from "lucide-react";
-import { toast } from "react-toastify";
+import { showOfferSaveNotice } from "./save-notice";
 import { MessageBox } from "../../design-system";
 import { useLocale } from "../i18n/locale-context";
 import {
@@ -99,15 +99,7 @@ export function OfferWorkspace({ adapter, readOnly = false, renderExtras, locale
   const [conflictRetry, setConflictRetry] = useState(0);
   const [saving, setSaving] = useState(false);
   const [messageBox, setMessageBox] = useState<{ kind: "duplicate" | "reload" | "error" | "confirm" | "retire"; title: string; text: string; offerId?: string } | null>(null);
-  // Emit once at the action completion boundary, not from transient React state.
-  // Keep the existing application-wide ToastContainer and registry messages.
-  function setSaveNotice(message: string | null) {
-    if (!message) return;
-    const options = { autoClose: 3000, pauseOnHover: false, pauseOnFocusLoss: false, closeOnClick: true };
-    if (message === t.partialSaved) toast.warning(message, options);
-    else if (message === t.noChanges || message === t.reloaded || message === t.draftRestored) toast.info(message, options);
-    else toast.success(message, options);
-  }
+  const setSaveNotice = (message: string | null) => showOfferSaveNotice(message, t);
   function showBlocking(kind: "duplicate" | "reload" | "error" | "confirm" | "retire", title: string, text: string, offerId?: string) {
     setMessageBox({ kind, title, text, offerId });
   }
