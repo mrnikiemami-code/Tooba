@@ -57,6 +57,13 @@ function Assert-Provenance($Actual,[string]$Name){
     if($null -eq $Actual -or $Actual.edition -ne $Name -or $Actual.deploymentId -ne $p.Deployment -or [string]$Actual.tenantId -ne $p.Tenant -or $Actual.connectionReference -ne $p.Reference){throw "Provenance mismatch: $Name."}
 }
 function File-Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
+function Connection-Part([string]$ConnectionString,[string]$Key){
+    foreach($part in $ConnectionString.Split(';')){
+        $index=$part.IndexOf('=')
+        if($index -gt 0 -and $part.Substring(0,$index).Trim() -ieq $Key){return $part.Substring($index+1).Trim()}
+    }
+    return ''
+}
 function Get-Connections {
     $cfg=Read-Json (Join-Path $Content 'appsettings.Development.json')
     $refs=@{}
@@ -73,11 +80,11 @@ function Get-Connections {
     }
     foreach($name in @('tenant-alpha','marketplace','messaging')){
         if(-not $refs.ContainsKey($name) -or [string]::IsNullOrWhiteSpace($refs[$name])){throw "Missing local reference: $name"}
-        $builder=New-Object System.Data.Common.DbConnectionStringBuilder
-        try{$builder.ConnectionString=$refs[$name]}catch{throw "Invalid local reference: $name"}
-        if([string]$builder['Host'] -notin @('127.0.0.1','localhost','::1')){throw "Non-loopback reference: $name"}
+        $hostPart=Connection-Part $refs[$name] 'Host'
+        $dbPart=Connection-Part $refs[$name] 'Database'
+        if($hostPart -notin @('127.0.0.1','localhost','::1')){throw "Non-loopback reference: $name"}
         $allowed=switch($name){'tenant-alpha'{'tooba_alpha'} 'marketplace'{'tooba_marketplace'} 'messaging'{'tooba_messaging';'tooba_alpha'}}
-        if([string]$builder['Database'] -notin @($allowed)){throw "DB name mismatch: $name"}
+        if($dbPart -notin @($allowed)){throw "DB name mismatch: $name"}
     }
     return $refs
 }
