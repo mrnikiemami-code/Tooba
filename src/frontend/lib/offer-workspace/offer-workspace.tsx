@@ -341,13 +341,13 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   function clearPersistedDraft() { if (!isEdit) { createCommitted.current = true; discardCreateDrafts(adapter); } else discardDraft(persistKey, adapter); }
   useEffect(() => {
     if (!adapter.loadShippingTypes) return;
-    void adapter
-      .loadShippingTypes()
-      .then((rows) => {
-        setShippingTypes(rows);
-        setTypesError(null);
-      })
-      .catch(() => setTypesError(t.pickerError));
+    let active = true;
+    setShippingTypes([]);
+    setTypesError(null);
+    void adapter.loadShippingTypes().then(rows => {
+      if (active) setShippingTypes(rows);
+    }).catch(() => { if (active) setTypesError(t.pickerError); });
+    return () => { active = false; };
   }, [adapter, t.pickerError]);
   const shippingMethods = useOfferShippingMethods({
     adapter,

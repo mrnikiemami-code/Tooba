@@ -31,3 +31,9 @@ test("panel language switching preserves offer identity, seller context and tab"
   assert.equal(registryPanelSwitchPath("english", "/products/abc"), null);
   assert.equal(registryPanelSwitchPath("../bad", "/admin/offers"), null);
 });
+
+test("active registry exposes owner language identity without inventing one for fallback", () => {
+  const active = parseRegistryLanguages([{ ...rows[0], languageId: "lang-fa" }, { ...rows[1], languageId: "lang-tr" }]);
+  assert.equal(resolveRegistryLanguage(active, "turkish")?.languageId, "lang-tr");
+  assert.equal(renderingFallback("fa").languageId, undefined);
+});

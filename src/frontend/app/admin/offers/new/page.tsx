@@ -38,6 +38,8 @@ export default function AdminCreateOfferPage() {
   const router = useRouter();
   const localizePath = useLocalizedPath();
   const registry = useRegistryLocale();
+  const shippingLanguageId = registry.locale.languageId;
+  const shippingFallbackId = registry.languages.find(row => row.active && row.isDefault)?.languageId;
   const offerLocale = { code: registry.locale.code, culture: registry.locale.culture, language: registry.locale.language, direction: registry.locale.direction, calendar: registry.locale.calendar };
   const workspaceMessages = offerWorkspaceMessagesForRegistry(registry.locale.language);
 
@@ -89,7 +91,7 @@ export default function AdminCreateOfferPage() {
       },
       findActiveOffer: async (sellerPartyId, catalogVariantId, channel) =>
         findAdminActiveOffer(sellerPartyId, catalogVariantId, channel),
-      loadShippingTypes: () => loadAdminShippingTypes(),
+      loadShippingTypes: () => loadAdminShippingTypes(shippingLanguageId, shippingFallbackId),
       loadShippingMethodOptions: (input) =>
         loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code, input),
       loadReturnPolicy: loadAdminOfferReturnPolicy,
@@ -186,7 +188,7 @@ export default function AdminCreateOfferPage() {
       onCreated: (offerId) => router.push(localizePath(`/admin/offers/${offerId}`)),
       onCancel: () => router.push(localizePath("/admin/offers")),
     }),
-    [router, localizePath, offerLocale.code],
+    [router, localizePath, offerLocale.code, shippingLanguageId, shippingFallbackId],
   );
 
   return (

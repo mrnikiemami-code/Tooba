@@ -1,6 +1,7 @@
 import type { Locale, TextDirection } from "./locale.ts";
 
 export interface RegistryLocaleDefinition {
+  languageId?: string;
   code: string;
   urlPrefix: string;
   active: boolean;
@@ -44,7 +45,8 @@ export function parseRegistryLanguages(raw: unknown): RegistryLocaleDefinition[]
       throw new Error("localization.registry.invalid");
     const language = new Intl.Locale(culture).language;
     prefixes.add(urlPrefix.toLowerCase());
-    rows.push({ code, urlPrefix, active: true, culture, language, direction, calendar, isDefault: row.isDefault === true, nativeName: typeof row.nativeName === "string" ? row.nativeName : code });
+    const languageId = typeof row.languageId === "string" && row.languageId.trim() ? row.languageId : undefined;
+    rows.push({ ...(languageId ? { languageId } : {}), code, urlPrefix, active: true, culture, language, direction, calendar, isDefault: row.isDefault === true, nativeName: typeof row.nativeName === "string" ? row.nativeName : code });
   }
   return rows;
 }

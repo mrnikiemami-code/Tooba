@@ -484,18 +484,20 @@ export async function assignAdminOfferFulfillment(
   }
 }
 
-export async function loadAdminShippingTypes(): Promise<OfferShippingTypeOption[]> {
+export async function loadAdminShippingTypes(languageId?: string, fallbackId?: string): Promise<OfferShippingTypeOption[]> {
   await prepareAdminDevActor();
   const response = await fetch("/v1/admin/shipping-types", { headers: headers() });
-  if (!response.ok) return [];
-  const payload = await response.json().catch(() => null);
-  if (!Array.isArray(payload)) return [];
+  if (!response.ok) throw new Error("offer.shipping.types_unavailable");
+  const payload = await response.json();
+  if (!Array.isArray(payload)) throw new Error("offer.shipping.types_unavailable");
   return payload
     .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
     .map((row) => {
       const translations = Array.isArray(row.translations) ? row.translations : Array.isArray(row.Translations) ? row.Translations : [];
-      const first = translations.find((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
-      const label = first ? text(prop(first, "name", "Name")) : "";
+      const translated = (id?: string) => id ? translations.find((item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object" && prop(item as Record<string, unknown>, "languageId", "LanguageId") === id) : undefined;
+      const match = translated(languageId) ?? translated(fallbackId);
+      const label = match ? text(prop(match, "name", "Name")) : "";
       return {
         shippingTypeId: text(prop(row, "shippingTypeId", "ShippingTypeId")),
         code: text(prop(row, "code", "Code")),

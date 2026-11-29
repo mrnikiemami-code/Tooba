@@ -13,3 +13,15 @@ Base: 2fe8fb869ecd97d4000bb59d59a8261b91ef1cac. Scope: Offer closure only, no Di
 | C08 | Formal architecture and immutable gates | endpoint request manifest now includes all new queries including qualified names, input-bearing shipping queries have transport validators; focused selection conflict test added; formal execution pending | pending |
 
 No claim of runtime PASS. Previous DEV 5088/3000/tooba_alpha only. No screenshots, no new DB, no weakened gates. No worker dispatched during source closure.
+
+## Durable source checkpoints (do not repeat already committed repairs)
+- C01: 5dd0b3c — initial Active/Draft intent and final activation/readback.
+- C02: aceaaf4 — edit activation after owner writes; 84e6498 — additional baseline commercial facts and shipping selection conflict checks.
+- C03: 6a8a13d — real return-policy CQRS reference and validation.
+- C04: 37d863d — bounded options API and UI pagination; 11d17c6 — batch selected publication reads; 84e6498 — keyboard scroll and validators; this commit — registry type labels and malformed/paging parser tests.
+- C05: c493746 — explicit same-seller distinct method groups, authoritative line membership and checkout revalidation; 84e6498 — extract parser from oversized API.
+- C06: e652b4f — authorized initial offered allocation and independent readback.
+- C07: 67efc9e — seller read-only exact-own selection; active registry method labels; this commit — active registry type translation and failed type-read distinction. Dirty-language recovery, positive seller create, future publication, atomic fault and historic paid-order evidence remain connected obligations, not certified.
+- C08: 84e6498 — strengthened endpoint request manifest (21 real request names statically enumerated, including qualified names), shipping query validators and conflict regression. Formal execution remains pending.
+
+Source inspection and successful remote commits only; no local build, provider execution, OpenSpec strict run, formal ledger/gate or owner UAT performed by architect in this session. New API paging is bounded but still enumerates selected publications for the owner before slicing; real large-list performance must be measured, not claimed as SQL-level paging. Existing unverified/failed cases remain open. No new seller mutation permission. Next action is the single consolidated build/verification in CLOSURE-VERIFICATION.md; no unrelated repair loop and no Discount implementation.

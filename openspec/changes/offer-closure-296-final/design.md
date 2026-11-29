@@ -1,0 +1,3 @@
+# Design
+
+Use the existing authorized commands and CQRS read boundaries; no cross-domain direct write. Activate only after verified writes and revision checks. Offer obtains return policy from its existing resolver. Stage allocation separately from physical stock under existing capability. Shipping reads exact selected immutable publications for owner/binding, never latest draft; bounded results and selected identities remain distinct. Seller reads only persisted own selection. Actual explicit seller/method group membership is authoritative; shorthand retains group intersection. Do not alter paid captured orders. Use the shared language registry, shared picker and existing DEV. Connected proof is required before formal acceptance.
