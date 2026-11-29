@@ -44,9 +44,6 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.product,
       accessor: (row) => row.productTitle,
       cell: (row) => {
-        const variantMeta = row.variantLabel
-          ? `${row.brandName ? `${row.brandName} · ` : ""}${row.variantLabel}`
-          : row.brandName;
         return (
           <div className="app-grid-cell-content flex min-w-0 items-center gap-2">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary">
@@ -57,17 +54,28 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
                 <span className="text-[10px] text-muted">—</span>
               )}
             </span>
-            <span className="min-w-0">
-              <span className="block truncate font-semibold" title={row.productTitle}>{row.productTitle}</span>
-              <span className="block truncate text-xs text-muted md:hidden" title={row.sellerDisplayName ?? ""}>{row.sellerDisplayName || "—"}</span>
-              <span className="hidden truncate text-xs text-muted md:block" title={variantMeta ?? ""}>{variantMeta || "—"}</span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 whitespace-normal break-words font-semibold leading-tight" title={row.productTitle}>{row.productTitle}</span>
+              {row.brandName ? <span className="block truncate text-xs leading-tight text-muted" title={row.brandName}>{row.brandName}</span> : null}
             </span>
           </div>
         );
       },
-      width: 190,
-      minWidth: 170,
-      maxWidth: 300,
+      width: 280,
+      minWidth: 220,
+      maxWidth: 420,
+      sortable: false,
+    },
+    {
+      id: "variantLabel",
+      header: t.variant,
+      accessor: (row) => row.variantLabel ?? "",
+      cell: (row) => (
+        <span className="block min-w-0 whitespace-normal break-words leading-tight line-clamp-3 text-sm" title={row.variantLabel || undefined}>{row.variantLabel || "—"}</span>
+      ),
+      width: 240,
+      minWidth: 180,
+      maxWidth: 400,
       sortable: false,
     },
     {
@@ -75,9 +83,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.seller,
       accessor: (row) => row.sellerDisplayName ?? "",
       cell: (row) => <span className="block truncate text-sm" title={row.sellerDisplayName ?? ""}>{row.sellerDisplayName || "—"}</span>,
-      width: 150,
-      minWidth: 110,
-      maxWidth: 200,
+      width: 185,
+      minWidth: 150,
+      maxWidth: 260,
       sortable: false,
     },
     {
@@ -85,9 +93,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.sellerSku,
       accessor: (row) => row.sellerSku ?? "",
       cell: (row) => <span dir="ltr" className="block truncate text-sm" title={row.sellerSku || undefined}>{row.sellerSku || "—"}</span>,
-      width: 130,
-      minWidth: 100,
-      maxWidth: 180,
+      width: 150,
+      minWidth: 120,
+      maxWidth: 220,
       sortable: true,
     },
     {
@@ -105,9 +113,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.price,
       accessor: (row) => row.amount ?? 0,
       cell: (row) => <span className="tabular-nums text-sm">{format.money(row.amount, row.currency)}</span>,
-      width: 150,
-      minWidth: 120,
-      maxWidth: 200,
+      width: 180,
+      minWidth: 150,
+      maxWidth: 260,
       sortable: false,
     },
     {
@@ -207,7 +215,7 @@ export default function AdminOffersPage() {
       </div>
       <section className="overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-sm">
         <div className="p-2 md:p-4">
-          <AppDataGrid<AdminOfferGridRow> {...gridProps} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
+          <AppDataGrid<AdminOfferGridRow> {...gridProps} rowHeight={80} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
         </div>
       </section>
     </main>

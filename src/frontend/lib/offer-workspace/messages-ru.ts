@@ -261,6 +261,7 @@ const listOverrides: Partial<OfferListMessages> = {
   breadcrumb: "Главная / Предложения продавцов",
   create: "Создать предложение",
   product: "Продукт",
+  variant: "Вариант",
   seller: "Продавец",
   sellerSku: "Артикул",
   channel: "Канал",

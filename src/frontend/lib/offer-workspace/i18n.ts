@@ -164,6 +164,7 @@ export interface OfferListMessages {
   breadcrumb: string;
   create: string;
   product: string;
+  variant: string;
   seller: string;
   sellerSku: string;
   channel: string;
@@ -197,6 +198,7 @@ const faList: OfferListMessages = {
   breadcrumb: "خانه / پیشنهادهای فروشندگان",
   create: "ایجاد آفر",
   product: "محصول",
+  variant: "تنوع",
   seller: "فروشنده",
   sellerSku: "کد کالا",
   channel: "کانال",
@@ -230,6 +232,7 @@ const enList: OfferListMessages = {
   breadcrumb: "Home / Seller offers",
   create: "Create offer",
   product: "Product",
+  variant: "Variant",
   seller: "Seller",
   sellerSku: "Item code",
   channel: "Channel",

@@ -59,17 +59,27 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
               <span className="text-[10px] text-muted">—</span>
             )}
           </span>
-          <span className="min-w-0">
-            <span className="block truncate font-semibold" title={row.productTitle}>{row.productTitle}</span>
-            <span className="block truncate text-xs text-muted" title={row.variantLabel ?? ""}>
-              {row.variantLabel || row.brandName || "—"}
-            </span>
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 whitespace-normal break-words font-semibold leading-tight" title={row.productTitle}>{row.productTitle}</span>
+            {row.brandName ? <span className="block truncate text-xs leading-tight text-muted" title={row.brandName}>{row.brandName}</span> : null}
           </span>
         </div>
       ),
-      width: 190,
-      minWidth: 170,
-      maxWidth: 300,
+      width: 280,
+      minWidth: 220,
+      maxWidth: 420,
+      sortable: false,
+    },
+    {
+      id: "variantLabel",
+      header: t.variant,
+      accessor: (row) => row.variantLabel ?? "",
+      cell: (row) => (
+        <span className="block min-w-0 whitespace-normal break-words leading-tight line-clamp-3 text-sm" title={row.variantLabel || undefined}>{row.variantLabel || "—"}</span>
+      ),
+      width: 240,
+      minWidth: 180,
+      maxWidth: 400,
       sortable: false,
     },
     {
@@ -77,9 +87,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.sellerSku,
       accessor: (row) => row.sellerSku ?? "",
       cell: (row) => <span dir="ltr" className="block truncate text-sm" title={row.sellerSku || undefined}>{row.sellerSku || "—"}</span>,
-      width: 130,
-      minWidth: 100,
-      maxWidth: 180,
+      width: 150,
+      minWidth: 120,
+      maxWidth: 220,
       sortable: true,
     },
     {
@@ -97,9 +107,9 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       header: t.price,
       accessor: (row) => row.amount ?? 0,
       cell: (row) => <span className="tabular-nums text-sm">{format.money(row.amount, row.currency)}</span>,
-      width: 150,
-      minWidth: 120,
-      maxWidth: 200,
+      width: 180,
+      minWidth: 150,
+      maxWidth: 260,
       sortable: false,
     },
     {
@@ -237,7 +247,7 @@ export default function VendorProductsPage() {
           {source === "error" ? (
             <ErrorState title={t.hostUnavailable} detail={message} onRetry={refresh} retryLabel={t.retry} />
           ) : (
-            <AppDataGrid<SellerOfferGridRow> {...gridProps} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
+            <AppDataGrid<SellerOfferGridRow> {...gridProps} rowHeight={80} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
           )}
         </div>
       </section>
