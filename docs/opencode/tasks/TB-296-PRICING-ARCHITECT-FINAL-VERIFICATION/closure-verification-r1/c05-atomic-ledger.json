@@ -1,0 +1,84 @@
+{
+  "offerId": "0116bbba-d257-4fdd-88ce-f2669bb4cd58",
+  "ledger": [
+    {
+      "testId": "C05-reject-atomic",
+      "result": "PASS",
+      "facts": {
+        "validStatus": 200,
+        "rejectedStatus": 400,
+        "rejectedError": "shipping.method.unavailable",
+        "before": {
+          "root": {
+            "revision": 0,
+            "amount": 260000,
+            "method": "tipax:express",
+            "cartVersion": 4
+          },
+          "groups": [
+            {
+              "id": "01a224e0-f090-7000-a4db-b80c4b3f2b38",
+              "code": "tipax:express"
+            }
+          ],
+          "lines": [
+            {
+              "group": "01a224e0-f090-7000-a4db-b80c4b3f2b38",
+              "line": "01a224e0-f023-7000-8932-735231943891"
+            }
+          ]
+        },
+        "afterReject": {
+          "root": {
+            "revision": 0,
+            "amount": 260000,
+            "method": "tipax:express",
+            "cartVersion": 4
+          },
+          "groups": [
+            {
+              "id": "01a224e0-f090-7000-a4db-b80c4b3f2b38",
+              "code": "tipax:express"
+            }
+          ],
+          "lines": [
+            {
+              "group": "01a224e0-f090-7000-a4db-b80c4b3f2b38",
+              "line": "01a224e0-f023-7000-8932-735231943891"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "testId": "C05-stale-concurrent",
+      "result": "PASS",
+      "facts": {
+        "statuses": [
+          200,
+          400
+        ],
+        "errors": [
+          null,
+          "storefront.captured_selection.stale"
+        ],
+        "groups": [
+          {
+            "id": "01a224e0-f090-7000-a4db-b80c4b3f2b38",
+            "code": "tipax:express"
+          }
+        ]
+      }
+    },
+    {
+      "testId": "C05-cleanup",
+      "result": "PASS",
+      "facts": {
+        "cartsLeft": 0,
+        "checkoutsLeft": 0,
+        "userLeft": 0,
+        "residual": "NULL|0|0"
+      }
+    }
+  ]
+}

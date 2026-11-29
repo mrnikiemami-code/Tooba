@@ -1,0 +1,76 @@
+{
+  "result": "PASS",
+  "covered": {
+    "outcome": "Quoted",
+    "serviceCode": "tipax",
+    "optionCode": "express",
+    "currencyCode": "IRR",
+    "freightAmount": 260000,
+    "packagingAmount": 0,
+    "totalServiceExpense": 260000,
+    "amountPayableAtCheckout": 260000,
+    "amountCollectOnDelivery": 0,
+    "freightPayerMode": "Prepaid",
+    "packagingPayer": "Checkout",
+    "carrierFreight": {
+      "outcome": "Quoted",
+      "serviceCode": "tipax",
+      "chargeAmount": 260000,
+      "currencyCode": "IRR",
+      "preparationDays": 1,
+      "leadDays": 1,
+      "reasonCode": "shipping.quote.quoted",
+      "optionCode": "express",
+      "isQuoted": true
+    },
+    "packaging": {
+      "isCharged": false,
+      "feeAmount": 0,
+      "freightPayerMode": "Prepaid",
+      "packagingPayer": "Checkout",
+      "reasonCode": "shipping.packaging.not_configured"
+    },
+    "schedule": {
+      "availability": "InactiveNotEnforced",
+      "reasonCode": "shipping.schedule.inactive_not_enforced",
+      "capacityEnforcement": "NotEnforced",
+      "isConstraintSatisfied": true
+    },
+    "reasonCode": "shipping.operational_quote.quoted",
+    "isQuoted": true,
+    "isOperationallyEligible": true
+  },
+  "uncovered": {
+    "outcome": "FreightNotQuoted",
+    "serviceCode": "tipax",
+    "optionCode": "express",
+    "freightPayerMode": "Prepaid",
+    "packagingPayer": "Checkout",
+    "carrierFreight": {
+      "outcome": "UnknownService",
+      "serviceCode": "tipax",
+      "chargeAmount": 0,
+      "preparationDays": 0,
+      "leadDays": 0,
+      "reasonCode": "shipping.service.not_priced",
+      "optionCode": "express",
+      "isQuoted": false
+    },
+    "packaging": {
+      "isCharged": false,
+      "feeAmount": 0,
+      "freightPayerMode": "Prepaid",
+      "packagingPayer": "Checkout",
+      "reasonCode": "shipping.packaging.not_configured"
+    },
+    "schedule": {
+      "availability": "InactiveNotEnforced",
+      "reasonCode": "shipping.schedule.inactive_not_enforced",
+      "capacityEnforcement": "NotEnforced",
+      "isConstraintSatisfied": true
+    },
+    "reasonCode": "shipping.operational_quote.freight_not_quoted",
+    "isQuoted": false,
+    "isOperationallyEligible": false
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "sku": "TB296-R1-UI-1746469a",
+  "ledger": [
+    {
+      "testId": "C01-ui-draft",
+      "result": "FAIL",
+      "facts": {
+        "sku": "TB296-R1-UI-1746469a",
+        "error": "TimeoutError: page.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"admin-offer-submit\"]')\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" data-offer-save=\"true\" data-testid=\"admin-offer-submit\" class=\"offer-workspace_btn__B6liq offer-workspace_btnPrimary__xv1Id offer-workspace_btnLg__N07mF\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <dialog open=\"\" class=\"z-[var(--z-modal)] box-border max-h-[90vh] overflow-x-hidden overflow-y-auto whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds w-full max-w-[min(32rem,calc(100vw-2rem))]\">…</dialog> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <dialog open=\"\" class=\"z-[var(--z-modal)] box-border max-h-[90vh] overflow-x-hidden overflow-y-auto whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds w-full max-w-[min(32rem,calc(100vw-2rem))]\">…</dialog> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    58 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <dialog open=\"\" class=\"z-[var(--z-modal)] box-border max-h-[90vh] overflow-x-hidden overflow-y-auto whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds w-full max-w-[min(32rem,calc(100vw-2rem))]\">…</dialog> intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n",
+        "url": "http://127.0.0.1:3000/fa/admin/offers/new",
+        "body": "مرکز عملیات توبا\n\nپنل مدیریت · پیشنهادهای فروشندگان\n\nفارسی\nEnglish\nРусский\nدسترسی مدیر\n\nعملیات\n\nداشبورد\nسفارش‌ها و پرداخت\nارسال و تحویل\nسرویس ارسال\nمرجوعی‌ها و بازگشت وجه\nاستوری‌ها\nترکیب صفحهٔ خانه\nصفحات فروشگاه\nمنوها\n\nمحتوا\n\nمقالات\nدسته‌بندی مقالات\nنویسندگان\nراهنمای محتوا\n\nمالی\n\nدریافت‌ها\nتسویه فروشندگان\nپرداخت به فروشندگان\n\nکاتالوگ / دسته‌بندی‌ها\n\nمدیریت دسته‌بندی‌ها\nویژگی‌ها و فیلترها\nواحدهای اندازه‌گیری\n\nمحصولات\n\nفهرست محصولات\nافزودن محصول\nپیشنهادهای فروشندگان\n\nبازار\n\nفروشندگان\nمشتریان\n\nنظارت\n\nنظرات\nتیکت پشتیبانی\nکارت هدیه\nکیف پول مشتریان\nپروموشن‌ها\nکمپین‌های فروش\n\nسامانه\n\nتنظیمات\nزبان‌ها\nکنترل دسترسی\nخانه / آفرها\nایجاد آفر\nتغییرات ذخیره‌نشده\nسامسونگ هدفون سری 1\nسامسونگ · رنگ (mobile): مشکی\nفروشنده\nDEV-SEED OOS Seller\nوضعیت آفر\nپیش‌نویس\nقابلیت خرید (نمایشی)\nغیرقابل خرید\nقیمتی ثبت نشده "
+      }
+    },
+    {
+      "testId": "C01-cleanup",
+      "result": "PASS",
+      "facts": {
+        "residual": "0"
+      }
+    }
+  ]
+}

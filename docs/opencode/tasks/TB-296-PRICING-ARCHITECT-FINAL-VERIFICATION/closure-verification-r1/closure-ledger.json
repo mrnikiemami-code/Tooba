@@ -1,0 +1,91 @@
+{
+  "ledger": [
+    {
+      "testId": "C03",
+      "result": "PARTIAL",
+      "facts": {
+        "adminPolicyStatus": 200,
+        "adminPolicy": {
+          "defaultReturnWindowDays": 7,
+          "sellerCanOverrideReturnPolicy": true,
+          "minReturnWindowDays": 1,
+          "maxReturnWindowDays": 30,
+          "allowNonReturnableOffers": true
+        },
+        "sellerPolicyStatus": 403,
+        "sellerPolicy": {
+          "type": "about:blank",
+          "title": "دسترسی به این فروشنده مجاز نیست.",
+          "status": 403,
+          "instance": "/v1/seller/offers/return-policy",
+          "errorCode": "seller.authorization.denied",
+          "traceId": "742eebf1875949baf74f024b97756764",
+          "correlationId": "e2b3fdd6e0ce468aa9c6805896773b33",
+          "requestId": "0HNQDMPF1E4HF:00000002"
+        },
+        "invalidStatus": 400,
+        "invalidError": "offer.return_policy.custom_window_out_of_range",
+        "invalidOffersWritten": "0",
+        "validStatus": 201,
+        "validChoice": "Custom",
+        "validDays": 5
+      }
+    },
+    {
+      "testId": "C04",
+      "result": "PASS",
+      "facts": {
+        "page1": {
+          "count": 1,
+          "total": 2,
+          "label": "پیشتاز"
+        },
+        "page2": {
+          "count": 1,
+          "id": "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        },
+        "searchCount": 1,
+        "selectedHydrated": [
+          "01a16eeb-70b3-7000-87c2-564c82835496"
+        ],
+        "malformedPageSizeStatus": 400,
+        "typeLabel": "عادی",
+        "scale100Plus": "NOT_RUN: only 2 published standard methods in DEV"
+      }
+    },
+    {
+      "testId": "C06",
+      "result": "PASS",
+      "facts": {
+        "capability": {
+          "canStagePlatformOfferedQuantity": false
+        },
+        "allocationStatus": 403,
+        "allocationError": "inventory.location.not_eligible",
+        "allocationRows": "0",
+        "positiveMarketplace": "NOT_RUN: DEV is SingleStore"
+      }
+    },
+    {
+      "testId": "C07-seller-read",
+      "result": "NOT_RUN",
+      "facts": {
+        "ownStatus": 403,
+        "ownMethodIds": [],
+        "foreignStatus": 403,
+        "foreignError": "seller.authorization.denied"
+      }
+    },
+    {
+      "testId": "CLEANUP",
+      "result": "PASS",
+      "facts": {
+        "residuals": [
+          "0|0|0",
+          "0|0|0",
+          "0|0|0"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "ledger": [
+    {
+      "testId": "SHIP-15",
+      "result": "PASS",
+      "facts": {
+        "status": 200,
+        "methods": [
+          "tipax:express"
+        ],
+        "allowed": "tipax:express"
+      }
+    },
+    {
+      "testId": "SHIP-17",
+      "result": "PASS",
+      "facts": {
+        "status": 400,
+        "errorCode": "shipping.method.unavailable",
+        "tried": "post:standard while specific tipax:express",
+        "date": "2026-12-01",
+        "window": "9-12"
+      }
+    },
+    {
+      "testId": "SHIP-15-checkout",
+      "result": "PASS",
+      "facts": {
+        "selectionStatus": 200,
+        "checkoutStatus": 200,
+        "date": "2026-12-01",
+        "window": "9-12",
+        "draft": "tipax:express|tipax:express",
+        "mode": "Specific",
+        "ids": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ]
+      }
+    },
+    {
+      "testId": "SHIP-19",
+      "result": "PASS",
+      "facts": {
+        "selectionStatus": 200,
+        "staleCheckoutStatus": 400,
+        "staleError": "shipping.method.unavailable",
+        "ordersForOffer": "0"
+      }
+    },
+    {
+      "testId": "SHIP-16",
+      "result": "PASS",
+      "facts": {
+        "status": 200,
+        "projectionMethods": [
+          "post",
+          "tipax:express"
+        ],
+        "expectedCodes": [
+          "post",
+          "tipax:express"
+        ],
+        "adminCandidates": [
+          "01a16eeb-70b3-7000-87c2-564c82835496",
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "note": "exact published bindings, including service-level post; no invented option aliases; future-publication subcase still required"
+      }
+    },
+    {
+      "testId": "SHIP-16-heavy",
+      "result": "PASS",
+      "facts": {
+        "typeSetStatus": 200,
+        "projectionMethods": [
+          "post:standard"
+        ],
+        "expectedCodes": [
+          "post:standard"
+        ]
+      }
+    },
+    {
+      "testId": "SHIP-18",
+      "result": "PASS",
+      "facts": {
+        "offerA": "015741b9-ba17-4934-aada-117a737192f2",
+        "offerB": "01a03826-9936-7000-b499-ff26a6123a8c",
+        "projectionMethods": [],
+        "selectionStatus": 400,
+        "selectionError": "shipping.method.unavailable",
+        "expected": "disjoint group unavailable, no union"
+      }
+    },
+    {
+      "testId": "C05",
+      "result": "PASS",
+      "facts": {
+        "offerA": "015741b9-ba17-4934-aada-117a737192f2",
+        "offerB": "01a03826-997f-7000-90dc-6af3fa282490",
+        "selectionStatus": 200,
+        "draftGroups": [
+          {
+            "code": "post",
+            "seller": "01a03826-97c5-7000-ad15-c9d141b1f32e"
+          },
+          {
+            "code": "tipax:express",
+            "seller": "01a03826-97c5-7000-ad15-c9d141b1f32e"
+          }
+        ],
+        "commitStatus": 200,
+        "orderGroups": [
+          {
+            "code": "post"
+          },
+          {
+            "code": "tipax:express"
+          }
+        ],
+        "linesC": [
+          {
+            "id": "01a224e4-1d77-7000-96f6-661b4ac4dfd4",
+            "offer": "015741b9-ba17-4934-aada-117a737192f2"
+          },
+          {
+            "id": "01a224e4-1db8-7000-be05-be441927ac9f",
+            "offer": "01a03826-997f-7000-90dc-6af3fa282490"
+          }
+        ],
+        "lineA": "01a224e4-1d77-7000-96f6-661b4ac4dfd4",
+        "lineB": "01a224e4-1db8-7000-be05-be441927ac9f"
+      }
+    },
+    {
+      "testId": "SHIP-25-storefront-cleanup",
+      "result": "PASS",
+      "facts": {
+        "cartsLeft": 0,
+        "checkoutsLeft": 0,
+        "userLeft": 0,
+        "residual": "NULL|0|0|2026-09-12 18:00:19.342464+00",
+        "initial": "2026-09-12T18:00:19.342464+00:00"
+      }
+    }
+  ]
+}
