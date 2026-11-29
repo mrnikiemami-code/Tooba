@@ -1,0 +1,43 @@
+{
+  "task": "TB-296-OFFER-FINAL-CLOSURE-R2",
+  "candidate": "2ee402e0a5ce963503d3929dee1412bdbab9024d",
+  "workerHead": "7a4a6edeec7e5de7ece7a8da680bb802686828ce",
+  "hostDllSha256": "A6583BF363355D33BEB9983D717ADD3E50FBB62FB0AA4080CDFE6195DBA1276A",
+  "nextBuildId": "raG94w1kxO9Amwy8yKukH",
+  "database": "tooba_alpha",
+  "results": [
+    { "id": "C01", "status": "PASS", "facts": ["real Chromium Draft create with exact preverified seller/product/variant", "Draft readback seller/variant/SKU and Created history", "real Chromium Active create with price 100000 and onHand 5", "Active readback with status=Active history"], "evidence": ["verify-c01c02-ui2.log", "c01-c02-ledger.json"] },
+    { "id": "C02", "status": "PASS", "facts": ["edit Draft -> Active after price/inventory writes with readback and status=Active history", "external revision advance then save: status stays Draft, no active history"], "evidence": ["verify-c01c02-ui2.log", "c01-c02-ledger.json"] },
+    { "id": "C03", "status": "PARTIAL", "facts": ["admin policy 200 and custom boundaries 400/no-write + valid 201 readback (R1)", "seller policy read 200 with authorized dev seller actor", "seller create 403 seller.authorization.denied (no create grant; no grant created)"], "notRun": ["positive seller creation and seller-side invalid bounds: existing grant permits read only"], "evidence": ["verify-c03-c07-seller.log", "c03-c07-seller-ledger.json"] },
+    { "id": "C04", "status": "PARTIAL", "facts": ["pageSize=1 page/totalCount", "page 2 distinct", "search tipax", "create-surface includeId off-page selected hydration", "malformed pageSize 400", "FA labels/type label"], "notRun": ["101+ published owner/type scale: only 2 standard publications exist; no authorized 101+ fixture"], "evidence": ["R1 closure-verification/verify-closure.log"] },
+    { "id": "C05", "status": "PASS_SCOPED", "facts": ["real two-line same-seller cart with independently priced post + tipax:express", "draft persisted 2 distinct groups and exact line membership (lineA->post,lineB->tipax)", "checkout 200 and order persisted 2 distinct groups/lines", "rejected replacement leaves complete to_jsonb root/groups/lines identical", "concurrent replacement one 200 one storefront.captured_selection.stale, one group"], "notRun": ["Legacy_replacement_rolls_back_after_the_first_flush: TOOBA_TB231_ORDER_POSTGRES absent and 127.0.0.1:15433 closed; never pointed at shared DEV"], "evidence": ["verify-c05-membership.log", "c05-membership-ledger.json", "verify-c05-graph.log", "c05-graph-ledger.json"] },
+    { "id": "C06", "status": "PARTIAL", "facts": ["SingleStore capability false", "Platform allocation 403 inventory.location.not_eligible", "0 allocation rows and unchanged offered quantity"], "notRun": ["authorized Marketplace+Platform positive (zero/nonzero, stock independence, activation): DEV is SingleStore; no edition toggle"], "evidence": ["remaining-preflight.log", "R1 closure-verification/verify-closure.log"] },
+    { "id": "C07", "status": "PARTIAL", "facts": ["seller own shipping read 200 exact own selected id", "cross-owner shipping/detail 404", "dirty create locale switch/reload preserved exact SKU/variant with LTR/en-US", "FA RTL, keyboard/Escape, 390x844 viewport from R1 SHIP-21/22/23"], "notRun": ["future publication Automatic vs Specific", "withdrawal fails checkout", "paid history unchanged", "post-mutation transaction rollback (same TB231 absence)"], "evidence": ["verify-c07-seller-existing.log", "c07-seller-ledger.json", "verify-c07-locale.log", "c07-locale-ledger.json"] },
+    { "id": "C08", "status": "PASS_SCOPED", "facts": ["product unchanged 2ee402e0; R1 receipts retained: SHIP-01..26 PASS, Offer 144/144, affected Order 16/16, mount 31/31, contract 24/24, admin-api 7/7, OpenSpec strict, FE architecture 27/23/9 baseline", "full Storefront 72 = 71 disposable-DB-gated + 1 pre-existing Packaging guard"], "notRun": ["new transaction regression target absent (counted as NOT_RUN, not PASS)"], "evidence": ["R1 closure-verification-r1 ledgers", "remaining-preflight.log"] }
+  ],
+  "cleanup": { "r2Offers": 0, "r2Carts": 0, "r2Users": 0, "recentHistory": 0, "preexistingUatOffer": "8eac3445-72b1-869c-fed4-638e14d51572 untouched" },
+  "overall": "BLOCKED",
+  "blockingGaps": [
+    "C03 positive seller creation: authorized dev seller has read only; create returns 403 and no grant may be created.",
+    "C04 101+ scale: only 2 published standard methods; no authorized 101+ fixture.",
+    "C05 first-flush rollback: TOOBA_TB231_ORDER_POSTGRES/127.0.0.1:15433 absent; shared DEV forbidden.",
+    "C06 Marketplace positive: DEV SingleStore capability false; no edition toggle.",
+    "C07 future publication/withdrawal/paid history: no owned publication or paid-order fixture; rollback target absent."
+  ],
+  "evidenceSha256": {
+    "c01-c02-ledger.json": "B3664BA4FE5DFBC5848FB953B7A0177234CB1A318C0BCFE7568D40EBB7E0D03F",
+    "c03-c07-seller-ledger.json": "0245B2C49FEC304829F1175E9421CF61CF2FE756D4EB3E2E466BF39C2D419AE5",
+    "c05-graph-ledger.json": "448A098500F5E38F83A88988390F8FECF6ED7333CF57EB5FF74671F3303634F7",
+    "c05-membership-ledger.json": "BBE14102A69242DF8BF991FE1379CD19790F78DF08AB97191B3F5B28ED65D4A0",
+    "c07-locale-ledger.json": "B066421841152E83749B0FFEC08B2CE5999CCBD2001D1E8E69D762BE01AE48B4",
+    "c07-seller-ledger.json": "8B73D660F5A473FB10189734F0684EA2BF83412624887A6EEB8EF28836B7CA15",
+    "remaining-preflight.log": "EB06820D76957BCADE4C04446B8FC16B1ACB404B58A7EFDDF7E9F8422DF2C63B",
+    "remaining-preflight-result.json": "705A62356784F1746FBA4D6F75BBB80FFBA81DD33C3474765BB49BE218E1E63D",
+    "verify-c01c02-ui2.log": "A4DDB20110AC3148134833347117927D1C6F2EAFCAF256D0E8A30A91906FCEF9",
+    "verify-c03-c07-seller.log": "093EB02817BA0346A6586E95D848AD1E4AF3B93CF95EBEC1F6EFAC5971291E67",
+    "verify-c05-graph.log": "6B1A4409F09AF30C0D9D3016D996F133437638B01247C6969E403667F5F623D1",
+    "verify-c05-membership.log": "B8AB009FE47F9D27D2B476D002EC12D8C302C2615320665168BA688138444333",
+    "verify-c07-locale.log": "F84F945656651BAB6D7F6762B474FF4F134A449D5A14FD31D57ED0F271D27C03",
+    "verify-c07-seller-existing.log": "5A785171891A0A05767208EA73E732FBB4D53DE5B2880BB1BE74C6006C34C85D"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "sku": "TB296-R2-LOCALE-b8f2bab7",
+  "ledger": [
+    {
+      "testId": "C07-locale-dirty",
+      "result": "PASS",
+      "facts": {
+        "before": {
+          "sku": "TB296-R2-LOCALE-b8f2bab7",
+          "variant": "رنگ (mobile): آبی · حافظه داخلی (mobile): ۱۲۸ گیگ",
+          "dirty": true
+        },
+        "after": {
+          "sku": "TB296-R2-LOCALE-b8f2bab7",
+          "variant": "رنگ (mobile): آبی · حافظه داخلی (mobile): ۱۲۸ گیگ",
+          "dir": "ltr",
+          "lang": "en-US",
+          "dirty": true
+        }
+      }
+    }
+  ]
+}

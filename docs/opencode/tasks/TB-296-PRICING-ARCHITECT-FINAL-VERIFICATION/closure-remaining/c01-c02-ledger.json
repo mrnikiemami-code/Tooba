@@ -1,0 +1,114 @@
+{
+  "ledger": [
+    {
+      "testId": "C01-draft",
+      "result": "PASS",
+      "facts": {
+        "sku": "TB296-R2-DRAFT-cbb25157",
+        "url": "http://127.0.0.1:3000/fa/admin/offers/20bbe864-0dbe-a5ad-3e08-da9567b02493",
+        "draft": {
+          "offer": "20bbe864-0dbe-a5ad-3e08-da9567b02493",
+          "sku": "TB296-R2-DRAFT-cbb25157",
+          "status": "Draft",
+          "seller": "01a030d1-40db-7000-b90c-a0705133f0eb",
+          "variant": "01a05387-fe75-7000-886e-00fa7e00bbfb",
+          "history": 1,
+          "created": "Created"
+        }
+      }
+    },
+    {
+      "testId": "C01-active",
+      "result": "PASS",
+      "facts": {
+        "sku": "TB296-R2-ACTIVE-c6a14e42",
+        "url": "http://127.0.0.1:3000/fa/admin/offers/1b92d8ec-dadd-61e3-cc3b-9c128a74f4ef",
+        "active": {
+          "offer": "1b92d8ec-dadd-61e3-cc3b-9c128a74f4ef",
+          "sku": "TB296-R2-ACTIVE-c6a14e42",
+          "status": "Active",
+          "seller": "01a030d1-40db-7000-b90c-a0705133f0eb",
+          "variant": "01a05387-fe75-7000-886e-00fa7e00bbfb",
+          "history": 2,
+          "created": "Created"
+        },
+        "facts": {
+          "price": 100000,
+          "onHand": 5,
+          "activation": 1,
+          "hist": [
+            {
+              "kind": "Created",
+              "old": null,
+              "new": "status=Draft;channel=Marketplace"
+            },
+            {
+              "kind": "CommercialChanged",
+              "old": "sku=TB296-R2-ACTIVE-c6a14e42;status=Draft;return=Default;returnDays=null;min=null;max=null",
+              "new": "sku=TB296-R2-ACTIVE-c6a14e42;status=Active;return=Default;returnDays=null;min=null;max=null"
+            }
+          ]
+        },
+        "body": "مرکز عملیات توبا\n\nپنل مدیریت · پیشنهادهای فروشندگان\n\nفارسی\nEnglish\nРусский\nدسترسی مدیر\n\nعملیات\n\nداشبورد\nسفارش‌ها و پرداخت\nارسال و تحویل\nسرویس ارسال\nمرجوعی‌ها و بازگشت وجه\nاستوری‌ها\nترکیب صفحهٔ خانه\nصفحات فروشگاه\nمنوها\n\nمحتوا\n\nمقالات\nدسته‌بندی مقالات\nنویسندگان\nراهنمای محتوا\n\nمالی\n\nدریافت‌ها\nتسویه فروشندگان\nپرداخت به فروشندگان\n\nکاتالوگ / دسته‌بندی‌ها\n\nمدیریت دسته‌بندی‌ها\nویژگی‌ها و فیلترها\nواحدهای ا"
+      }
+    },
+    {
+      "testId": "C02-edit-activation",
+      "result": "PASS",
+      "facts": {
+        "offerId": "9d21592b-a8b8-413e-839f-777f68979113",
+        "edit": {
+          "offer": "9d21592b-a8b8-413e-839f-777f68979113",
+          "sku": "TB296-R2-EDIT-958d5e82",
+          "status": "Active",
+          "seller": "01a030d1-40db-7000-b90c-a0705133f0eb",
+          "variant": "01a05387-fe75-7000-886e-00fa7e00bbfb",
+          "history": 2,
+          "created": "Created"
+        },
+        "facts": {
+          "price": 120000,
+          "onHand": 3,
+          "activation": 1,
+          "hist": [
+            {
+              "kind": "Created",
+              "old": null,
+              "new": "status=Draft;channel=Marketplace"
+            },
+            {
+              "kind": "CommercialChanged",
+              "old": "sku=TB296-R2-EDIT-958d5e82;status=Draft;return=Default;returnDays=null;min=null;max=null",
+              "new": "sku=TB296-R2-EDIT-958d5e82;status=Active;return=Default;returnDays=null;min=null;max=null"
+            }
+          ]
+        },
+        "url": "http://127.0.0.1:3000/fa/admin/offers/9d21592b-a8b8-413e-839f-777f68979113?tab=pricing"
+      }
+    },
+    {
+      "testId": "C02-reject-no-activation",
+      "result": "PASS",
+      "facts": {
+        "offerId": "89c8d3a4-b535-f18c-3a92-b409393d74de",
+        "externalPatch": 200,
+        "statusAfter": "Draft",
+        "activationRows": 0,
+        "url": "http://127.0.0.1:3000/fa/admin/offers/89c8d3a4-b535-f18c-3a92-b409393d74de?tab=pricing",
+        "body": "مرکز عملیات توبا\n\nپنل مدیریت · پیشنهادهای فروشندگان\n\nفارسی\nEnglish\nРусский\nدسترسی مدیر\n\nعملیات\n\nداشبورد\nسفارش‌ها و پرداخت\nارسال و تحویل\nسرویس ارسال\nمرجوعی‌ها و بازگشت وجه\nاستوری‌ها\nترکیب صفحهٔ خانه\nصفحات فروشگاه\nمنوها\n\nمحتوا\n\nمقالات\nدسته‌بندی مقالات\nنویسندگان\nراهنمای محتوا\n\nمالی\n\nدریافت‌ها\nتسویه فروشندگان\nپرداخت به فروشندگان\n\nکاتالوگ / دسته‌بندی‌ها\n\nمدیریت دسته‌بندی‌ها\nویژگی‌ها و فیلترها\nواحدهای اندازه‌گیری\n\nمحصولات\n\nفهرست محصولات\nافزودن محصول\nپیشنهادهای فروشندگان\n\nبازار\n\nفروشندگان\nمشتریان\n\nنظار"
+      }
+    },
+    {
+      "testId": "C01-C02-cleanup",
+      "result": "PASS",
+      "facts": {
+        "residuals": [
+          "0|0|0|0",
+          "0|0|0|0",
+          "0|0|0|0",
+          "0|0|0|0"
+        ]
+      }
+    }
+  ]
+}

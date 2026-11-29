@@ -1,0 +1,65 @@
+{
+  "generatedAt": "2026-11-29T01:46:49.929Z",
+  "productCandidate": "2ee402e0a5ce963503d3929dee1412bdbab9024d",
+  "checks": {
+    "DEV": {
+      "status": "READY",
+      "host": 200,
+      "next": 200,
+      "database": "tooba_alpha"
+    },
+    "C01-C02": {
+      "status": "CANDIDATES",
+      "candidates": [
+        {
+          "sellerPartyId": "01a030d1-40db-7000-b90c-a0705133f0eb",
+          "sellerName": "دیجی‌استایل نمونه",
+          "channel": "Marketplace",
+          "productId": "01a0967e-5da3-7000-8e66-f4e0e33891bb",
+          "variantId": "004dd892-61cc-486b-ba2f-1f245039835a",
+          "variantLabel": "رنگ: سیاه",
+          "catalogCode": "ENR-demo-prod-tools-hand-tools-screwdrivers-6"
+        },
+        {
+          "sellerPartyId": "01a030d1-40db-7000-b90c-a0705133f0eb",
+          "sellerName": "دیجی‌استایل نمونه",
+          "channel": "Marketplace",
+          "productId": "01a0967d-8699-7000-940c-d7f90c6b10e6",
+          "variantId": "00b77ede-39fc-4e9f-ab76-fbcc4f6c81a5",
+          "variantLabel": "رنگ: سیاه",
+          "catalogCode": "ENR-demo-prod-av-tv-smart-tv-6"
+        },
+        {
+          "sellerPartyId": "01a030d1-40db-7000-b90c-a0705133f0eb",
+          "sellerName": "دیجی‌استایل نمونه",
+          "channel": "Marketplace",
+          "productId": "01a05387-fdf5-7000-95a0-5d7cd42a8747",
+          "variantId": "01a05387-fe75-7000-886e-00fa7e00bbfb",
+          "variantLabel": "رنگ (mobile): آبی · حافظه داخلی (mobile): ۱۲۸ گیگ",
+          "catalogCode": "DEMO-demo-prod-mobile-tablet-phones-smartphones-2-4"
+        }
+      ],
+      "note": "Choose exact picker identities, recheck uniqueness and verify POST payload. This is not a test PASS."
+    },
+    "C03-C07-seller": {
+      "status": 200,
+      "contextCount": null,
+      "note": "Use only already authorized synthetic seller context. No grants or actor substitution."
+    },
+    "C06": {
+      "status": 200,
+      "capability": false,
+      "note": "Never toggle shared edition."
+    },
+    "C05-rollback": {
+      "status": "BLOCKED",
+      "targetPort": false,
+      "variablePresent": false,
+      "note": "Never print connection string; existing target guard must validate exact identity before test execution. Never point at shared DEV."
+    },
+    "C04-C07-publication": {
+      "status": "REQUIRES_AUTHORIZED_FIXTURES",
+      "note": "101+ exact owner/type publications, controlled future publication/withdrawal and paid-history fixture; no direct catalog/auth/edition writes."
+    }
+  }
+}

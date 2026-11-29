@@ -1,0 +1,36 @@
+{
+  "ledger": [
+    {
+      "testId": "C03-seller-policy",
+      "result": "FAIL",
+      "facts": {
+        "policyStatus": 200,
+        "policy": {
+          "defaultReturnWindowDays": 7,
+          "sellerCanOverrideReturnPolicy": true,
+          "minReturnWindowDays": 1,
+          "maxReturnWindowDays": 30,
+          "allowNonReturnableOffers": true
+        },
+        "invalidStatus": 403,
+        "invalidError": "seller.authorization.denied",
+        "invalidOffers": "0",
+        "validStatus": 403
+      }
+    },
+    {
+      "testId": "C07-seller-isolation",
+      "result": "NOT_RUN",
+      "facts": {
+        "reason": "seller offer creation failed"
+      }
+    },
+    {
+      "testId": "C03-C07-cleanup",
+      "result": "FAIL",
+      "facts": {
+        "residual": "n/a"
+      }
+    }
+  ]
+}

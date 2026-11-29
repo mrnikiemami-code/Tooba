@@ -1,0 +1,29 @@
+{
+  "offerId": "01a030d1-4111-7000-8102-450cd76a8150",
+  "ledger": [
+    {
+      "testId": "C07-seller-read",
+      "result": "PASS",
+      "facts": {
+        "offerId": "01a030d1-4111-7000-8102-450cd76a8150",
+        "setStatus": 200,
+        "ownStatus": 200,
+        "ownIds": [
+          "01a1cd43-b98d-7000-b2a9-a35ab39d8058"
+        ],
+        "ownTotal": 1,
+        "foreignStatus": 404,
+        "foreignError": "offer.not_found",
+        "ownDetail": 200,
+        "crossDetail": 404
+      }
+    },
+    {
+      "testId": "C07-seller-cleanup",
+      "result": "PASS",
+      "facts": {
+        "residual": "NULL|0|0"
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# TB-296 Offer — current architect recovery / 2026-11-28
+﻿# TB-296 Offer — current architect recovery / 2026-11-28
 Status: REPAIR_COMMITTED / BUILD_AND_OWNER_UAT_PENDING / NO_FORMAL_ACCEPTANCE.
 Product/test candidate: 466f31230a6ccbef35f014506ee41e2cf4b75d01. Last worker evidence: cf9845166e04a5ce71c1f624743366472697535c (DEFINITIVE-CLOSURE-RESULT.md). Scope: owner final UX only; do not restart earlier repair cycles or Discounts implementation automatically.
 
@@ -65,3 +65,5 @@ See CLOSURE-REGISTER.md and CLOSURE-VERIFICATION.md; raw closure-verification/cl
 
 ## Remaining-only preparation after R1
 Added closure-remaining/remaining-preflight.cjs (read-only) and RUN-REMAINING.md. Both local bridge routes unavailable; no actual DEV preparation or run claimed. No product source changes or rebuild requested. Readiness distinguishes candidate discovery from acceptance; do not waive unresolved cases.
+## Remaining-only execution R2 (HEAD 7a4a6ede; product 2ee402e0)
+Ran `remaining-preflight.cjs` (read-only): DEV ready; 3 unused seller/variant candidates; two authorized dev seller contexts; C06 capability false; C05 TB231 target absent; C04/C07 publication fixtures required. Remaining results: C01 and C02 PASS with real Chromium Draft/Active and edit activation plus revision-conflict no-activation; C05 PASS_SCOPED with real two-line/two-method persisted membership and full `to_jsonb` graph equality on rejection/concurrency, first-flush rollback NOT_RUN (target absent); C03 seller read 200 but seller create 403 (read-only grant) so positive seller create NOT_RUN; C07 seller own read 200/cross-owner 404 and dirty locale switch preserved; C04 101+ and C06 Marketplace positive and C07 publication/withdrawal/paid-history/rollback NOT_RUN with exact fixture/edition causes. C08 retains unchanged-product R1 suite receipts. Status BLOCKED for full closure; no product edit, no rebuild, no grants, no edition toggle. Evidence: closure-remaining/FINAL-REMAINING-LEDGER.json, REMAINING-REPORT.md and raw logs.

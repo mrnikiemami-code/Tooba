@@ -1,0 +1,70 @@
+{
+  "ledger": [
+    {
+      "testId": "C05-membership",
+      "result": "PASS",
+      "facts": {
+        "offerA": "015a8eec-677a-43dd-a20f-234f704c3383",
+        "offerB": "02a56bb6-3005-49de-950b-3d5edd435275",
+        "lineA": "01a22504-6f9b-7000-ae28-3ec6e301b884",
+        "lineB": "01a22504-6fc6-7000-aeb8-29cf9936f727",
+        "selectionStatus": 200,
+        "draft": {
+          "groups": [
+            {
+              "id": "01a22504-70eb-7000-a05d-3a0321e55376",
+              "code": "post"
+            },
+            {
+              "id": "01a22504-70eb-7000-85c5-51cb6d7bc79e",
+              "code": "tipax:express"
+            }
+          ],
+          "lines": [
+            {
+              "group": "01a22504-70eb-7000-a05d-3a0321e55376",
+              "line": "01a22504-6f9b-7000-ae28-3ec6e301b884"
+            },
+            {
+              "group": "01a22504-70eb-7000-85c5-51cb6d7bc79e",
+              "line": "01a22504-6fc6-7000-aeb8-29cf9936f727"
+            }
+          ]
+        },
+        "commitStatus": 200,
+        "order": {
+          "groups": [
+            {
+              "id": "01a22504-70eb-7000-a05d-3a0321e55376",
+              "code": "post"
+            },
+            {
+              "id": "01a22504-70eb-7000-85c5-51cb6d7bc79e",
+              "code": "tipax:express"
+            }
+          ],
+          "lines": [
+            {
+              "group": "01a22504-70eb-7000-a05d-3a0321e55376",
+              "line": "01a22504-7254-7000-b932-0dae943615b4"
+            },
+            {
+              "group": "01a22504-70eb-7000-85c5-51cb6d7bc79e",
+              "line": "01a22504-725b-7000-a632-1540bccf2116"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "testId": "C05-membership-cleanup",
+      "result": "PASS",
+      "facts": {
+        "cartsLeft": 0,
+        "checkoutsLeft": 0,
+        "userLeft": 0,
+        "residual": "0|0"
+      }
+    }
+  ]
+}
