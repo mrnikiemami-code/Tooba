@@ -1,0 +1,16 @@
+{
+  "task": "TB-297-DEV-DUAL-EDITION-SWITCH-FINAL-CONTINUATION",
+  "candidate": "2f2f762f616c91a3e8b134e41ce997638d037bcf",
+  "status": "BLOCKED",
+  "systemId": "7644592530349551654",
+  "marketplace": { "oid": 180368, "owner": "admin", "activeSessions": 0, "oldRelations": 74, "lineage": "all 12 max migration ids found in repo", "adopted": true, "migrationsCurrent": true, "backupSha256": "0B1687BEC31968495C638430F0AFC4B4373E73663CB03D355372A361683AC1A4" },
+  "alpha": { "backupSha256": "1F2F688A2BF0138C8CC4A90B5C47866E9B2EF490DEA82DB99998AEA4EAA97344", "modules": 33, "pending": 0 },
+  "singleStore": { "active": true, "pid": 7076, "hostDllSha256": "38E5CF13C3C19E75792248D95D5EE9599BB3351079562DC5BC664C85A859EC18", "nextBuildId": "NFIexR0swNsfJAbNUa-lx", "health": 200 },
+  "prepared": true,
+  "focusedTests": { "host": "38/38", "migrationRunner": "7/7", "parserErrors": 0 },
+  "mechanicalLauncherFixes": ["PG Host/Database parser", "readiness GET /v1/admin/offers/creation-capabilities"],
+  "marketplaceSwitch": { "result": "FAILED", "error": "Host exited before readiness", "rollback": "SingleStore", "manualServe": "Edition=Marketplace/DeploymentId=dev-marketplace served and bootstrapped users/products/transport" },
+  "s01_s12": { "S01": "PASS", "S02": "PASS", "S03": "PASS", "S04": "PARTIAL", "S05": "PARTIAL", "S06": "NOT_RUN", "S07": "NOT_RUN", "S08": "NOT_RUN", "S09": "NOT_RUN", "S10": "PARTIAL", "S11": "NOT_RUN", "S12": "PARTIAL" },
+  "blocking": ["Detached one-click Marketplace Start-Managed exits before readiness although Serve profile works; manual unmanaged Host cannot satisfy switch/round-trip acceptance"],
+  "productCodeModified": false
+}
