@@ -266,7 +266,7 @@ function Assert-Ready([string]$Name){
     $admin=Invoke-RestMethod "$Base/v1/admin/dev-context" -TimeoutSec 8
     if(-not $admin.actorUserId){throw 'Real Development admin missing.'}
     $headers=@{'X-Tooba-Dev-Actor-User-Id'=[string]$admin.actorUserId}
-    foreach($path in @('/v1/admin/languages','/v1/admin/offers?page=1&pageSize=1')){
+    foreach($path in @('/v1/admin/languages','/v1/admin/offers/creation-capabilities')){
         if((Invoke-WebRequest "$Base$path" -Headers $headers -UseBasicParsing -TimeoutSec 10).StatusCode -ne 200){throw 'Admin endpoint not ready.'}
     }
     $sellers=Invoke-RestMethod "$Base/v1/seller/dev-contexts" -TimeoutSec 10
