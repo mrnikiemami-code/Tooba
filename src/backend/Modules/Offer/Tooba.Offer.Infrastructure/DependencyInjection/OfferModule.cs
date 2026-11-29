@@ -51,6 +51,9 @@ public sealed class OfferModule : IToobaModule
             return new ReturnPolicyResolver(opts);
         });
         services.AddScoped<IOfferStore, OfferStore>();
+        services.AddScoped<OfferDeletionStore>();
+        services.AddScoped<IOfferDeletionStore>(sp => sp.GetRequiredService<OfferDeletionStore>());
+        services.AddScoped<IOfferReferenceProtection>(sp => sp.GetRequiredService<OfferDeletionStore>());
         services.AddScoped<OfferHistoryStore>();
         services.AddScoped<IOfferHistoryWriter>(sp => sp.GetRequiredService<OfferHistoryStore>());
         services.AddScoped<IOfferHistoryReader>(sp => sp.GetRequiredService<OfferHistoryStore>());

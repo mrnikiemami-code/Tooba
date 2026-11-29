@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Tooba.BuildingBlocks;
 using Tooba.ModuleContracts;
 using Tooba.Cart.Contracts;
+using Tooba.Cart.Contracts.Checkout;
 using Tooba.Cart.Application;
 using Tooba.Cart.Application.Conversion;
 using Tooba.Cart.Application.Lifetime;

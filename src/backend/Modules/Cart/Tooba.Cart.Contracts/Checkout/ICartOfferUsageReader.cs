@@ -1,4 +1,4 @@
-namespace Tooba.Cart.Contracts;
+namespace Tooba.Cart.Contracts.Checkout;
 
 /// <summary>
 /// Positive-only evidence of an Offer reference observed by Cart. False is not proof of

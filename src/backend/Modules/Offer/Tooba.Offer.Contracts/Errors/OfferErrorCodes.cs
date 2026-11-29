@@ -98,6 +98,10 @@ public static class OfferErrorCodes
 
     /// <summary>Changing the owner/type requires explicitly reconciling the existing specific selection.</summary>
     public const string ShippingReconciliationRequired = "offer.shipping.reconciliation_required";
+
+    public const string DeletionRequestInvalid = "offer.delete.request_invalid";
+    public const string DeletionHistoryUnknown = "offer.delete.history_unknown";
+    public const string DeletionProtected = "offer.delete.protected";
 }
 
 

@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Tooba.Cart.Contracts;
+using Tooba.Cart.Contracts.Checkout;
 using Tooba.Cart.Infrastructure.Persistence;
 
 namespace Tooba.Cart.Infrastructure.Directories;
