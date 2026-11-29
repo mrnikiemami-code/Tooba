@@ -128,14 +128,12 @@ public sealed class ShippingOfferMethodLookup(
 
     private async Task<Guid?> ResolveLanguageIdAsync(string? code, CancellationToken cancellationToken)
     {
-        if (languages is null || string.IsNullOrWhiteSpace(code))
-        {
-            return null;
-        }
-
-        var trimmed = code.Trim();
-        var rows = await languages.ListAsync(cancellationToken);
-        return rows.FirstOrDefault(row => string.Equals(row.Code, trimmed, StringComparison.OrdinalIgnoreCase))?.LanguageId;
+        if (languages is null) return null;
+        var trimmed = code?.Trim();
+        var rows = (await languages.ListAsync(cancellationToken)).Where(row => row.IsActive == true).ToArray();
+        return (rows.FirstOrDefault(row => string.Equals(row.Code, trimmed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(row.Culture, trimmed, StringComparison.OrdinalIgnoreCase))
+            ?? rows.FirstOrDefault(row => row.IsDefault))?.LanguageId;
     }
 
     private static string ResolveLabel(
@@ -155,12 +153,7 @@ public sealed class ShippingOfferMethodLookup(
             }
         }
 
-        var fallback = translations.FirstOrDefault(translation => !string.IsNullOrWhiteSpace(translation.Name));
-        if (fallback is not null)
-        {
-            return fallback.Name.Trim();
-        }
-
+        // A missing active-language translation falls back to the stable binding, not an arbitrary inactive language.
         return optionCode is null ? serviceCode : $"{serviceCode}:{optionCode}";
     }
 

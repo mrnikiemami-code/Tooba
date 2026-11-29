@@ -17,6 +17,7 @@ using Tooba.Offer.Application.Offers.Queries.GetOfferCurrencies;
 using Tooba.Offer.Application.Offers.Queries.GetOfferReturnPolicy;
 using Tooba.Offer.Application.Offers.Queries.GetOffer;
 using Tooba.Offer.Application.Offers.Queries.GetOfferHistory;
+using Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods;
 using Tooba.Offer.Application.Offers.Queries.ListSellerOffers;
 using Tooba.Offer.Application.Offers.Queries.QueryOffers;
 using Tooba.BuildingBlocks.Grid;
@@ -44,6 +45,7 @@ public static class OfferSellerEndpoints
         group.MapPost("/offers", CreateOfferAsync);
         group.MapGet("/offers/{offerId:guid}", GetOfferAsync);
         group.MapGet("/offers/{offerId:guid}/history", HistoryAsync);
+        group.MapGet("/offers/{offerId:guid}/shipping-methods", ShippingMethodsAsync);
         group.MapPatch("/offers/{offerId:guid}", PatchOfferAsync);
         group.MapMethods("/offers/{offerId:guid}/price", ["POST", "PUT"], WriteOfferPriceAsync);
         group.MapMethods("/offers/{offerId:guid}/inventory", ["POST", "PUT"], WriteOfferInventoryAsync);
@@ -161,6 +163,16 @@ public static class OfferSellerEndpoints
         var (_, sellerId) = await authorizer.RequireAuthorizedAsync(context, token);
         var result = await sender.Send(new GetOfferQuery(offerId, sellerId, localeResolver.ResolveRequestLocale(context).Name), token);
         return api.From(result);
+    }
+
+    private static async Task<IResult> ShippingMethodsAsync(
+        Guid offerId, ISender sender, IOfferSellerAuthorizer authorizer,
+        ApiResponseFactory api, IRequestLocaleResolver localeResolver,
+        HttpContext context, CancellationToken token)
+    {
+        var (_, sellerId) = await authorizer.RequireAuthorizedAsync(context, token);
+        return api.From(await sender.Send(new GetOfferShippingMethodsQuery(
+            offerId, localeResolver.ResolveRequestLocale(context).Name, SellerPartyId: sellerId), token));
     }
 
     private static async Task<IResult> HistoryAsync(

@@ -1,3 +1,4 @@
+import { mapShippingMethodsPage } from "../../../lib/offer-workspace/shipping-method-contract.ts";
 ﻿import { parseOfferHistory } from "../../../lib/offer-workspace/history-contract.ts";
 import { parseOfferCurrencies } from "../../../lib/offer-workspace/currency-contract.ts";
 import { parseOfferReturnPolicy } from "../../../lib/offer-workspace/return-policy-contract.ts";
@@ -490,4 +491,14 @@ export async function loadSellerOfferHistory(sellerPartyId: string, offerId: str
   const response = await fetch(`/v1/seller/offers/${offerId}/history?${params.toString()}`, { headers: sellerHeaders(sellerPartyId, currentActor()) });
   if (!response.ok) throw new Error("offer.history.load_failed");
   return parseOfferHistory(await response.json(), offerId);
+}
+
+/** Read only persisted shipping selection of the authenticated seller's own offer. */
+export async function loadSellerOfferShippingMethods(sellerPartyId: string, offerId: string, language: string) {
+  try {
+    const response = await fetch(`/v1/seller/offers/${offerId}/shipping-methods`, {
+      headers: { ...sellerHeaders(sellerPartyId, currentActor()), "Accept-Language": language },
+    });
+    return response.ok ? mapShippingMethodsPage(await readJson(response)) : null;
+  } catch { return null; }
 }

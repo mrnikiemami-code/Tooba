@@ -170,6 +170,7 @@ export interface OfferShippingMethodOptionsPage {
   pageSize?: number;
   totalCount?: number;
   selectedMethods?: OfferShippingMethodOption[];
+  shippingTypeLabel?: string;
 }
 
 export interface OfferShippingMethodPageRequest {

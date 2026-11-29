@@ -28,4 +28,5 @@ public sealed record OfferShippingMethodOptionsPage(
     int Page = 1,
     int PageSize = 100,
     int TotalCount = 0,
-    IReadOnlyList<OfferShippingMethodOption>? SelectedMethods = null);
+    IReadOnlyList<OfferShippingMethodOption>? SelectedMethods = null,
+    string? ShippingTypeLabel = null);

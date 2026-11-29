@@ -22,14 +22,14 @@ export function useOfferShippingMethods(args: {
   const { adapter, isEdit, sellerPartyId, responsibility, shippingTypeId, errorMessage } = args;
   const scope = JSON.stringify([isEdit, adapter.offerId, sellerPartyId, responsibility, shippingTypeId]);
   const selectedKey = JSON.stringify([...args.selectedIds].sort());
-  const enabled = adapter.role === "admin" && !!responsibility && !!shippingTypeId;
+  const enabled = (adapter.role === "admin" || (isEdit && !!adapter.loadShippingMethodOptions)) && !!responsibility && !!shippingTypeId;
   const [request, setRequest] = useState({ scope: "", search: "", page: 1, attempt: 0 });
   const search = request.scope === scope ? request.search : "";
   const page = request.scope === scope ? request.page : 1;
   const attempt = request.scope === scope ? request.attempt : 0;
   const [result, setResult] = useState<{
     scope: string; adapter: typeof adapter; search: string; page: number; attempt: number;
-    options: OfferShippingMethodOption[]; hasMore: boolean; error: string | null;
+    options: OfferShippingMethodOption[]; hasMore: boolean; error: string | null; typeLabel?: string;
   } | null>(null);
   const [selected, setSelected] = useState<{
     scope: string; adapter: typeof adapter; key: string; attempt: number;
@@ -39,10 +39,10 @@ export function useOfferShippingMethods(args: {
     if (!enabled) return;
     let active = true;
     const loader = adapter.loadShippingMethodOptions;
-    const finish = (rows: OfferShippingMethodOption[], hasMore: boolean, error: string | null) => {
+    const finish = (rows: OfferShippingMethodOption[], hasMore: boolean, error: string | null, typeLabel?: string) => {
       if (!active) return;
       setResult(previous => ({
-        scope, adapter, search, page, attempt, hasMore, error,
+        scope, adapter, search, page, attempt, hasMore, error, typeLabel,
         options: !error && page > 1 && previous?.scope === scope && previous.adapter === adapter && previous.search === search && previous.attempt === attempt && previous.page === page - 1
           ? [...new Map([...previous.options, ...rows].map(row => [row.methodId, row])).values()] : rows,
       }));
@@ -53,7 +53,7 @@ export function useOfferShippingMethods(args: {
         .then(response => {
           if (!response || response.responsibility !== responsibility || response.shippingTypeId !== shippingTypeId
               || (response.page !== undefined && response.page !== page)) finish([], false, errorMessage);
-          else finish(response.methods, response.page !== undefined && page * (response.pageSize ?? 100) < (response.totalCount ?? 0), null);
+          else finish(response.methods, response.page !== undefined && page * (response.pageSize ?? 100) < (response.totalCount ?? 0), null, response.shippingTypeLabel);
         }).catch(() => finish([], false, errorMessage));
     }, search ? 180 : 0);
     return () => { active = false; clearTimeout(timer); };
@@ -91,7 +91,7 @@ export function useOfferShippingMethods(args: {
   const selectedOptions = enabled ? checked?.options ?? [] : [];
   return {
     options: [...new Map([...pickerOptions, ...selectedOptions].map(row => [row.methodId, row])).values()],
-    pickerOptions, selectedOptions,
+    pickerOptions, selectedOptions, shippingTypeLabel: current?.typeLabel,
     loading: enabled && !current,
     selectionLoading: enabled && args.selectedIds.length > 0 && !checked,
     error: enabled ? current?.error ?? checked?.error ?? null : null,

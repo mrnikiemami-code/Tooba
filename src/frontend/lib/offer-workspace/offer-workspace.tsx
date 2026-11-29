@@ -754,7 +754,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             shippingTypeId={shippingTypeId}
             mode={shippingMode}
             selectedMethodIds={shippingMethodIds}
-            methodOptions={shippingMethodOptions} pickerOptions={shippingMethods.pickerOptions} selectedOptions={shippingMethods.selectedOptions} selectionLoading={shippingMethods.selectionLoading} onSearchMethods={shippingMethods.search} onMoreMethods={shippingMethods.loadMore} hasMoreMethods={shippingMethods.hasMore} onRetryMethods={shippingMethods.retry}
+            methodOptions={shippingMethodOptions} pickerOptions={shippingMethods.pickerOptions} selectedOptions={shippingMethods.selectedOptions} selectionLoading={shippingMethods.selectionLoading} shippingTypeLabel={shippingMethods.shippingTypeLabel} onSearchMethods={shippingMethods.search} onMoreMethods={shippingMethods.loadMore} hasMoreMethods={shippingMethods.hasMore} onRetryMethods={shippingMethods.retry}
             methodsLoading={shippingMethodsLoading}
             methodsError={shippingMethodsError}
             saving={shippingSaving}

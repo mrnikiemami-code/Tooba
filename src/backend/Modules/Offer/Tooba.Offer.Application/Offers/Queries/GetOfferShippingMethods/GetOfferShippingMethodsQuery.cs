@@ -2,6 +2,7 @@ using MediatR;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Fulfillment.Contracts.Shipping;
+using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Application.Offers.ReadModels;
 using Tooba.Offer.Application.Offers.Shipping;
@@ -13,7 +14,7 @@ namespace Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods;
 /// <summary>Reads the current selection and the published active eligible methods of one existing offer.</summary>
 /// <param name="OfferId">Existing offer identity.</param>
 /// <param name="LanguageCode">Active UI language code for the stored display name.</param>
-public sealed record GetOfferShippingMethodsQuery(Guid OfferId, string? LanguageCode = null, int Page = 1, int PageSize = 100, string? Search = null)
+public sealed record GetOfferShippingMethodsQuery(Guid OfferId, string? LanguageCode = null, int Page = 1, int PageSize = 100, string? Search = null, Guid? SellerPartyId = null)
     : IRequest<Result<OfferShippingMethodOptionsPage>>;
 
 /// <summary>
@@ -26,7 +27,8 @@ public sealed class GetOfferShippingMethodsHandler(
     IShippingTypeReader shippingTypes,
     IOfferShippingMethodLookup methodCatalog,
     ICurrentEdition edition,
-    ICurrentTenant tenant)
+    ICurrentTenant tenant,
+    ILanguageLookup? languages = null)
     : IRequestHandler<GetOfferShippingMethodsQuery, Result<OfferShippingMethodOptionsPage>>
 {
     /// <inheritdoc />
@@ -35,7 +37,7 @@ public sealed class GetOfferShippingMethodsHandler(
         CancellationToken cancellationToken)
     {
         var offer = await store.GetByIdAsync(request.OfferId, cancellationToken);
-        if (offer is null)
+        if (offer is null || (request.SellerPartyId is Guid sellerId && offer.SellerPartyId != sellerId))
         {
             return OfferReadModelComposer.NotFound<OfferShippingMethodOptionsPage>();
         }
@@ -53,9 +55,30 @@ public sealed class GetOfferShippingMethodsHandler(
             responsibilities, offer.FulfillmentShippingTypeId, offer.SellerPartyId,
             request.LanguageCode, cancellationToken);
 
+        // Sellers may read only their own persisted selection, never the platform candidate catalog.
+        if (request.SellerPartyId is not null)
+            methods = methods.Where(row => selected.Contains(row.MethodId)).ToArray();
+
+        string? typeLabel = null;
+        if (offer.FulfillmentShippingTypeId is Guid typeId)
+        {
+            var type = (await shippingTypes.GetByIdsAsync([typeId], cancellationToken))
+                .SingleOrDefault(row => row.ShippingTypeId == typeId);
+            if (type is not null)
+            {
+                var registry = languages is null ? [] : await languages.ListAsync(cancellationToken);
+                var active = registry.Where(row => row.IsActive == true).ToArray();
+                var language = active.FirstOrDefault(row => string.Equals(row.Code, request.LanguageCode, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(row.Culture, request.LanguageCode, StringComparison.OrdinalIgnoreCase));
+                var fallback = active.FirstOrDefault(row => row.IsDefault);
+                typeLabel = type.Translations.FirstOrDefault(row => row.LanguageId == language?.LanguageId)?.Name
+                    ?? type.Translations.FirstOrDefault(row => row.LanguageId == fallback?.LanguageId)?.Name
+                    ?? type.Code;
+            }
+        }
         return Result.Success(OfferShippingMethodOptionsReader.Page(
             responsibilities, offer.FulfillmentShippingTypeId, mode, selected, methods,
-            request.Page, request.PageSize, request.Search, selected));
+            request.Page, request.PageSize, request.Search, selected) with { ShippingTypeLabel = typeLabel });
     }
 }
 
@@ -163,6 +186,7 @@ internal static class OfferShippingMethodOptionsReader
             .Select(group => group.First())
             .OrderBy(row => row.ServiceCode, StringComparer.Ordinal)
             .ThenBy(row => row.OptionCode, StringComparer.Ordinal)
+            .ThenBy(row => row.MethodId)
             .Select(row => new OfferShippingMethodOption(
                 row.MethodId,
                 row.ServiceCode,

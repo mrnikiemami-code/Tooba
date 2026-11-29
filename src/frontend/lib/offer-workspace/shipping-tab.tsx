@@ -29,6 +29,7 @@ export interface ShippingTabProps {
   pickerOptions?: OfferShippingMethodOption[];
   selectedOptions?: OfferShippingMethodOption[];
   selectionLoading?: boolean;
+  shippingTypeLabel?: string;
   onSearchMethods?: (value: string) => void;
   onMoreMethods?: () => void;
   hasMoreMethods?: boolean;
@@ -52,7 +53,7 @@ export function ShippingTab(props: ShippingTabProps) {
       : props.responsibility === "Platform"
         ? t.shippingPlatform
         : t.shippingUnassigned;
-  const typeLabel = props.shippingTypes.find((type) => type.shippingTypeId === props.shippingTypeId)?.label;
+  const typeLabel = props.shippingTypes.find((type) => type.shippingTypeId === props.shippingTypeId)?.label ?? props.shippingTypeLabel;
   const selectedLabels = props.selectedMethodIds.map((id) => {
     const option = (props.selectedOptions ?? props.methodOptions).find((row) => row.methodId === id);
     return { id, option };
@@ -76,7 +77,7 @@ export function ShippingTab(props: ShippingTabProps) {
               <div className={styles.field}>
                 <span className={styles.fieldLabel}>{t.shippingType}</span>
                 <div className={`${styles.ctl} ${styles.ctlReadonly}`} style={{ display: "flex", alignItems: "center" }}>
-                  {typeLabel || t.shippingUnassigned}
+                  {typeLabel || (props.shippingTypeId ? (props.methodsLoading ? t.loading : t.dataUnavailable) : t.shippingUnassigned)}
                 </div>
               </div>
             </div>
@@ -86,17 +87,18 @@ export function ShippingTab(props: ShippingTabProps) {
                 {props.mode === "Specific" ? t.shippingModeSpecific : t.shippingModeAuto}
               </div>
             </div>
+            {props.methodsError ? <div className={styles.fieldErr} role="status">{props.methodsError} {props.onRetryMethods ? <button type="button" className={styles.btn} onClick={props.onRetryMethods}>{t.retry}</button> : null}</div> : null}
             {props.mode === "Specific" ? (
               <div className={styles.field} style={{ marginTop: 12 }}>
                 <span className={styles.fieldLabel}>{t.shippingMethods}</span>
                 <div className={tab.chips} data-testid="offer-shipping-selected-methods">
                   {selectedLabels.length === 0 ? <span className={styles.resultMeta}>{t.shippingNoSelection}</span> : null}
                   {selectedLabels.map(({ id, option }) => {
-                    const stale = !option && props.methodOptions.length > 0;
+                    const stale = !option && !props.selectionLoading && !props.methodsError;
                     return (
                       <span key={id} className={`${styles.chip} ${stale ? tab.chipStale : ""}`}>
                         <span className={tab.readonlyChip}>
-                          {option ? option.label : stale ? t.shippingMethodStale : `${id.slice(0, 8)}…`}
+                          {option ? option.label : props.selectionLoading ? t.loading : stale ? t.shippingMethodStale : t.dataUnavailable}
                           {option ? <span className={tab.chipCode} dir="ltr">{option.optionCode ? `${option.serviceCode}:${option.optionCode}` : option.serviceCode}</span> : null}
                         </span>
                       </span>

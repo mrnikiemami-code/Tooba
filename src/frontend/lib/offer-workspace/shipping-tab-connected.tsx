@@ -25,6 +25,7 @@ interface ShippingTabConnectedProps {
   pickerOptions?: OfferShippingMethodOption[];
   selectedOptions?: OfferShippingMethodOption[];
   selectionLoading?: boolean;
+  shippingTypeLabel?: string;
   onSearchMethods?: (value: string) => void;
   onMoreMethods?: () => void;
   hasMoreMethods?: boolean;
@@ -62,6 +63,7 @@ export function ShippingTabConnected(props: ShippingTabConnectedProps) {
       pickerOptions={props.pickerOptions}
       selectedOptions={props.selectedOptions}
       selectionLoading={props.selectionLoading}
+      shippingTypeLabel={props.shippingTypeLabel}
       onSearchMethods={props.onSearchMethods}
       onMoreMethods={props.onMoreMethods}
       hasMoreMethods={props.hasMoreMethods}
