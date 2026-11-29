@@ -782,7 +782,7 @@ export function AppDataGrid<T extends { id: string }>({
               {messages.selectedCount}: {selected.length.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}
             </span>
           ) : null}
-          <GridBulkToolbarActions actions={bulkActions} selected={selected} />
+          <GridBulkToolbarActions actions={bulkActions} selected={(loading || error) && deselectRowIds !== undefined ? [] : selected} />
         </div>
         {capabilities.savedViews && savedViewStore ? (
           <SavedViewsToolbar
@@ -971,7 +971,7 @@ export function AppDataGrid<T extends { id: string }>({
           rowHeight={rowHeight}
           headerHeight={GRID_HEADER_HEIGHT}
           popupParent={popupParent ?? undefined}
-          rowData={loading ? [] : rows}
+          rowData={loading && deselectRowIds === undefined ? [] : rows}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
           components={gridComponents}
@@ -1013,9 +1013,8 @@ export function AppDataGrid<T extends { id: string }>({
             setLayoutRevision((revision) => revision + 1);
             if (columnsOpen) refreshColumnManagerState();
           }}
-          onSelectionChanged={(event) => {
-            setSelected(event.api.getSelectedRows());
-          }}
+          onSelectionChanged={(event) => setSelected(event.api.getSelectedRows())}
+          onRowDataUpdated={(event) => { if (deselectRowIds !== undefined) setSelected(event.api.getSelectedRows()); }}
           loading={loading}
           overlayLoadingTemplate={`<span class="ag-overlay-loading-center">${messages.loading}</span>`}
           overlayNoRowsTemplate={`<span class="ag-overlay-no-rows-center">${total === 0 && !loading ? messages.empty : messages.emptyFiltered}</span>`}

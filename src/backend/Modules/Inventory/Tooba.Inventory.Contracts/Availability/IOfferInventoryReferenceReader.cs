@@ -1,4 +1,4 @@
-namespace Tooba.Inventory.Contracts.Ports;
+namespace Tooba.Inventory.Contracts.Availability;
 
 /// <summary>Inventory-owned durable reference check for an Offer identity.</summary>
 public interface IOfferInventoryReferenceReader

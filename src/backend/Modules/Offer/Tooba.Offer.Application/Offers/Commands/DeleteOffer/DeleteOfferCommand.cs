@@ -3,12 +3,12 @@ using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Cart.Contracts.Checkout;
-using Tooba.Inventory.Contracts.Ports;
+using Tooba.Inventory.Contracts.Availability;
 using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Contracts.Errors;
 using Tooba.Order.Contracts.Fulfillment;
 using Tooba.Pricing.Contracts.Ports;
-using Tooba.Promotion.Contracts.Ports;
+using Tooba.Promotion.Contracts.Checkout;
 using Tooba.Tax.Contracts.Ports;
 
 namespace Tooba.Offer.Application.Offers.Commands.DeleteOffer;

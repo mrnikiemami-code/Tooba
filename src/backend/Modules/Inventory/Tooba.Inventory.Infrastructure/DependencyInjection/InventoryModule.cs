@@ -65,7 +65,7 @@ public sealed class InventoryModule : IToobaModule
         services.AddScoped<IInventorySchemaMigrator, Adapters.InventorySchemaMigrator>();
         services.AddScoped<ICheckoutInventoryReservationPort, CheckoutInventoryReservationAdapter>();
         services.AddScoped<IOrderInventoryLifecyclePort, OrderInventoryLifecycleAdapter>();
-        services.AddScoped<Tooba.Inventory.Contracts.Ports.IOfferInventoryReferenceReader, Directories.OfferInventoryReferenceReader>();
+        services.AddScoped<Tooba.Inventory.Contracts.Availability.IOfferInventoryReferenceReader, Directories.OfferInventoryReferenceReader>();
         services.AddModuleSchemaMigrator("Inventory", ModuleSchemaMigrationOrder.Inventory, (sp, ct) => sp.GetRequiredService<IInventorySchemaMigrator>().MigrateAsync(ct));
         services.AddDbContext<InventoryDbContext>((sp, options) =>
         {

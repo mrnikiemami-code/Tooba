@@ -73,3 +73,10 @@ test("globals define explicit overlay layering tokens", () => {
   assert.match(css, /--z-drawer-backdrop:\s*80/);
   assert.match(css, /--z-drawer:\s*90/);
 });
+
+test("deletion opt-in retains stable row model and reconciles selected rows across refresh", () => {
+  const source = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
+  assert.match(source, /rowData=\{loading && deselectRowIds === undefined \? \[\] : rows\}/);
+  assert.match(source, /onRowDataUpdated=.*deselectRowIds !== undefined.*getSelectedRows\(\)/);
+  assert.match(source, /selected=\{\(loading \|\| error\) && deselectRowIds !== undefined \? \[\] : selected\}/);
+});

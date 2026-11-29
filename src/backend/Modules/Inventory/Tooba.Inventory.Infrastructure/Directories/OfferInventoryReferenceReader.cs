@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Tooba.Inventory.Contracts.Ports;
+using Tooba.Inventory.Contracts.Availability;
 using Tooba.Inventory.Infrastructure.Persistence;
 
 namespace Tooba.Inventory.Infrastructure.Directories;

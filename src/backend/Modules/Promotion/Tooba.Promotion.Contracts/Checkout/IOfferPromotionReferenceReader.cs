@@ -1,4 +1,4 @@
-namespace Tooba.Promotion.Contracts.Ports;
+namespace Tooba.Promotion.Contracts.Checkout;
 
 /// <summary>Promotion-owned durable reference check for an Offer identity.</summary>
 public interface IOfferPromotionReferenceReader
