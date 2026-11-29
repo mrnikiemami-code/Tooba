@@ -97,7 +97,7 @@ public static class OfferAdminEndpoints
         foreach (var item in items.GroupBy(x => x.OfferId).Select(group => group.First()))
         {
             var operationId = item.OperationId ?? ids.NewId();
-            if (!TryParseVersion(item.ExpectedVersion, out var version))
+            if (item.OfferId == Guid.Empty || operationId == Guid.Empty || !TryParseVersion(item.ExpectedVersion, out var version))
             {
                 results.Add(new OfferDeleteHttpResult(item.OfferId, "invalid", OfferErrorCodes.DeletionRequestInvalid, operationId.ToString()));
                 continue;
