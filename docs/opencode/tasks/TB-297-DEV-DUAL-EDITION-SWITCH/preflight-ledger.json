@@ -1,0 +1,15 @@
+{
+  "task": "TB-297-DEV-DUAL-EDITION-SWITCH",
+  "candidate": "28155a8de6bf87e2ad0e3a57bfae6678ef069fc9",
+  "status": "BLOCKED",
+  "postgresSystemId": "7644592530349551654",
+  "active": { "edition": "SingleStore", "hostPid": 27076, "nextPid": 16052, "nextBuildId": "NFIexR0swNsfJAbNUa-lx", "health": 200, "browser": 200 },
+  "alphaBackup": { "file": ".tmp-dev-dual-edition/tooba_alpha-dcefe7ba5a25465999ec2b801e52f9da.dump", "sha256": "3D72F9E8208A084A4C526E944793101B48D88FFC019614FAF71AD24FED04DB39" },
+  "alphaStatus": { "modules": 33, "pending": 0 },
+  "marketplace": { "exists": true, "relations": 74, "currentSchema": false, "missingExample": "offer.offer_history", "marker": false, "manifest": false, "prepareRefusal": "Nonempty Marketplace DB is not owned by this workflow." },
+  "tests": { "hostFocused": "36/38", "hostFailures": ["HostDevelopmentAmcGuardTests.Program_invokes_marketplace_bootstrap_only_in_Development", "MarketplaceSellableSeedBootstrapTests.Host_bootstrap_delegates_the_seed_instead_of_owning_business_data"], "migrationRunner": "7/7" },
+  "launchers": { "singleStore": "run prepare once", "marketplace": "run prepare once" },
+  "mechanicalLauncherFix": "DbConnectionStringBuilder -> Connection-Part for Host/Database (Host keyword unsupported)",
+  "s01_s12": { "S01": "PASS", "S02": "BLOCKED", "S03": "NOT_RUN", "S04": "NOT_RUN", "S05": "NOT_RUN", "S06": "NOT_RUN", "S07": "NOT_RUN", "S08": "NOT_RUN", "S09": "NOT_RUN", "S10": "NOT_RUN", "S11": "NOT_RUN", "S12": "FAIL" },
+  "productCodeModified": false
+}
