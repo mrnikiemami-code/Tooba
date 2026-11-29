@@ -55,9 +55,15 @@ function Get-SystemId {
 function Port-Owners { Get-NetTCPConnection -State Listen -LocalPort 5088 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique }
 function Process-Record([int]$ProcessId){ Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" -ErrorAction SilentlyContinue }
 function Provenance { try{Invoke-RestMethod "$Base/__platform-commerce" -TimeoutSec 5}catch{$null} }
+function Property-Value($Object,[string]$Name){
+    if($null -eq $Object){return $null}
+    $property=$Object.PSObject.Properties[$Name]
+    if($null -eq $property){return $null}
+    return $property.Value
+}
 function Assert-Provenance($Actual,[string]$Name){
     $p=$Profiles[$Name]
-    if($null -eq $Actual -or $Actual.edition -ne $Name -or $Actual.deploymentId -ne $p.Deployment -or [string]$Actual.tenantId -ne $p.Tenant -or $Actual.connectionReference -ne $p.Reference){throw "Provenance mismatch: $Name."}
+    if($null -eq $Actual -or (Property-Value $Actual 'edition') -ne $Name -or (Property-Value $Actual 'deploymentId') -ne $p.Deployment -or [string](Property-Value $Actual 'tenantId') -ne [string]$p.Tenant -or (Property-Value $Actual 'connectionReference') -ne $p.Reference){throw "Provenance mismatch: $Name."}
 }
 function File-Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
 function Connection-Part([string]$ConnectionString,[string]$Key){
