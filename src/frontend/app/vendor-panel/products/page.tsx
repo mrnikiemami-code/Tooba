@@ -196,7 +196,7 @@ export default function VendorProductsPage() {
   const editAccess = useOfferWriteAccess(sellerPartyId, "product.edit");
   const canEdit = editAccess === "allowed";
   const deletion = useOfferDeletion<SellerOfferGridRow>(sellerOfferDeletion(sellerPartyId), row => ({
-    offerId: row.offerId, expectedVersion: row.lastUpdatedAt,
+    offerId: row.offerId, expectedVersion: row.offerRevision ?? null,
   }), canEdit && !!sellerPartyId, t, format.integer);
   const columns = useMemo(() => buildColumns(t, format, localizePath, canEdit, deletion.onDelete), [t, format, localizePath, canEdit, deletion.onDelete]);
   const savedViewStore = useMemo(() => createHostSavedViewStore(SELLER_OFFER_GRID_VIEW_KEY), []);

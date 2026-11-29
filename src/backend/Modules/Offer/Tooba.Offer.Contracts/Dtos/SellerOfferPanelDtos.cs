@@ -22,7 +22,9 @@ public sealed record SellerOfferListItem(
     string? VariantLabel = null,
     int UnitQuantityDecimalPlaces = 0,
     decimal? UnitQuantityStep = null,
-    string? UnitRoundingMode = null);
+    string? UnitRoundingMode = null,
+    Guid? SellerPartyId = null,
+    string? OfferRevision = null);
 
 /// <summary>
 /// جزئیات Offer فروشنده با زمینهٔ فقط‌خواندنی Catalog.

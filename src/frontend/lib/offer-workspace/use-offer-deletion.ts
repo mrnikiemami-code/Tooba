@@ -32,8 +32,15 @@ export function useOfferDeletion<T extends Row>(client: Client, toIntent: (row: 
       return;
     }
     const unique = [...new Map(rows.map(row => [row.offerId, row])).values()];
+    const intents = unique.map(row => toIntent(row));
+    if (intents.some(intent => !intent.expectedVersion)) {
+      setFeedback(t.deleteVersionConflict);
+      setRefreshToken(value => value + 1);
+      resolve?.({ ok: false, message: t.deleteVersionConflict });
+      return;
+    }
     const next = {
-      items: unique.map(row => ({ ...toIntent(row), operationId: crypto.randomUUID() })),
+      items: intents.map(intent => ({ ...intent, operationId: crypto.randomUUID() })),
       labels: new Map(unique.map(row => [row.offerId, row.sellerSku || row.productTitle || row.offerId])),
       bulk, resolve,
     };

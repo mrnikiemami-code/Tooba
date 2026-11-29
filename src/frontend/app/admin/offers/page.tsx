@@ -193,7 +193,7 @@ export default function AdminOffersPage() {
   const format = useMemo(() => createOfferFormatters(offerLocale), [offerLocale]);
   const t = useMemo(() => offerListMessagesFor(offerLocale.language, offerListMessagesForRegistry(offerLocale.language)), [offerLocale.language]);
   const deletion = useOfferDeletion<AdminOfferGridRow>(adminOfferDeletion, row => ({
-    offerId: row.offerId, expectedVersion: row.offerRevision ?? row.lastUpdatedAt, sellerPartyId: row.sellerPartyId,
+    offerId: row.offerId, expectedVersion: row.offerRevision, sellerPartyId: row.sellerPartyId || undefined,
   }), true, t, format.integer);
   const columns = useMemo(() => buildColumns(t, format, localizePath, deletion.onDelete), [t, format, localizePath, deletion.onDelete]);
   const adapter = useMemo(

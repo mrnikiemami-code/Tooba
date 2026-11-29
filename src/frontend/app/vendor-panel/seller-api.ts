@@ -44,6 +44,7 @@ export interface SellerOfferListRow {
   currency: string;
   availableUnits: number;
   lastUpdatedAt: string | null;
+  offerRevision?: string | null;
   sellerDisplayName: string | null;
   variantCode: string | null;
   variantLabel: string | null;
@@ -424,6 +425,7 @@ export function mapSellerOfferList(payload: unknown): SellerOfferListRow[] {
         currency: asString(readProp(item, "currency", "Currency")),
         availableUnits: asNumber(readProp(item, "availableUnits", "AvailableUnits")),
         lastUpdatedAt: asNullableString(readProp(item, "lastUpdatedAt", "LastUpdatedAt")),
+        offerRevision: asNullableString(readProp(item, "offerRevision", "OfferRevision")),
         sellerDisplayName: asNullableString(readProp(item, "sellerDisplayName", "SellerDisplayName")),
         variantCode: asNullableString(readProp(item, "variantCode", "VariantCode")),
         variantLabel: asNullableString(readProp(item, "variantLabel", "VariantLabel")),
