@@ -1,0 +1,15 @@
+{
+  "task": "TB-296-OFFER-FINAL-BUILD-AND-VERIFICATION",
+  "candidate": "932d512de54c0c431a7029503746ec6c7c6c9071",
+  "status": "BLOCKED",
+  "backendBuild": { "result": "FAILED", "errors": 187, "file": "src/backend/Modules/Offer/Tooba.Offer.Infrastructure/Persistence/Migrations/20261129160000_ActivateGuardedReferenceAdmission.cs", "lines": [72,75,76,77,81] },
+  "frontendBuild": { "typecheck": "FAILED", "file": "src/frontend/features/order-carrier-execution/install-jsdom-globals.ts", "errors": [6,63,66], "nextBuild": "exit 1", "buildIdPresent": false },
+  "migrationsApplied": ["20261129120000_RecordOfferUsageFacts", "20261129130000_OfferDeletionReferenceFence", "20261129140000_ActivateNewOfferDeletionCoverage"],
+  "migrationsPending": ["20261129150000_QuarantineUncertifiedDeletionCoverage", "20261129160000_ActivateGuardedReferenceAdmission"],
+  "backup": { "path": "/tmp/tb296final2/pre.dump", "sha256": "7b734f0594f8cc684a0912f99b7dfb6e04a92cb1a9609c492bdcf81c71494242" },
+  "preflight": { "result": "PASS", "coverageEpoch0": 3327, "coverageEpoch1": 2, "log": "reference-schema-preflight.log" },
+  "host": { "port": 5088, "dllSha256": "BC8466194D2F6EEA22FCD90B08886316E824505B824C6E39F10A290EB75E34DD", "health": 200, "note": "previous binary restored for DEV health" },
+  "next": { "port": 3000, "running": false, "note": "candidate build failed and removed .next" },
+  "d01d14": { "status": "NOT_RUN", "reason": "candidate build failure; pending migrations; no new Host/Next; prepared scripts require epoch-2 binary" },
+  "productCodeModified": false
+}
