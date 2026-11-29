@@ -175,6 +175,16 @@ export interface OfferListMessages {
   actions: string;
   view: string;
   edit: string;
+  delete: string;
+  deleteSelected: string;
+  deleteConfirmTitle: string;
+  deleteConfirmText: string;
+  deleteSuccess: string;
+  deletePartial: string;
+  deleteFailed: string;
+  deleteProtected: string;
+  deleteHistoryUnknown: string;
+  cancel: string;
   unavailable: string;
   offersNoun: string;
   statusDraft: string;
@@ -210,6 +220,16 @@ const faList: OfferListMessages = {
   actions: "عملیات",
   view: "مشاهده",
   edit: "ویرایش",
+  delete: "حذف",
+  deleteSelected: "حذف انتخاب‌شده‌ها",
+  deleteConfirmTitle: "حذف آفر",
+  deleteConfirmText: "این آفر برای همیشه حذف می‌شود. ادامه می‌دهید؟",
+  deleteSuccess: "آفر حذف شد.",
+  deletePartial: "برخی آفرها حذف نشدند.",
+  deleteFailed: "حذف ناموفق بود.",
+  deleteProtected: "این آفر به دلیل وابستگی قابل حذف نیست.",
+  deleteHistoryUnknown: "سابقهٔ استفاده تأیید نشده است؛ حذف مجاز نیست.",
+  cancel: "انصراف",
   unavailable: "ناموجود",
   offersNoun: "آفر",
   statusDraft: "پیش‌نویس",
@@ -245,6 +265,16 @@ const enList: OfferListMessages = {
   actions: "Actions",
   view: "View",
   edit: "Edit",
+  delete: "Delete",
+  deleteSelected: "Delete selected",
+  deleteConfirmTitle: "Delete Offer",
+  deleteConfirmText: "This Offer will be permanently deleted. Continue?",
+  deleteSuccess: "Offer deleted.",
+  deletePartial: "Some Offers were not deleted.",
+  deleteFailed: "Deletion failed.",
+  deleteProtected: "This Offer has dependencies and cannot be deleted.",
+  deleteHistoryUnknown: "Historical absence is not proven; deletion is not allowed.",
+  cancel: "Cancel",
   unavailable: "Unavailable",
   offersNoun: "offers",
   statusDraft: "Draft",

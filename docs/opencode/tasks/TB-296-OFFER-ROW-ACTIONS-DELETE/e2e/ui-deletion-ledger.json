@@ -1,0 +1,73 @@
+{
+  "ledger": [
+    {
+      "testId": "D10",
+      "result": "PASS",
+      "facts": {
+        "viewId": "4fc53140-67c5-e6c2-d79b-46ce9f519685",
+        "actionCounts": {
+          "view": 10,
+          "edit": 10,
+          "delete": 10
+        },
+        "view": {
+          "save": 0,
+          "submit": 0,
+          "tabs": 7,
+          "viewFields": 1
+        },
+        "editSave": 1
+      }
+    },
+    {
+      "testId": "D12",
+      "result": "PASS",
+      "facts": {
+        "grid": {
+          "dir": "rtl",
+          "rowHeight": 64,
+          "headers": [
+            "عملیات",
+            "محصول",
+            "تنوع",
+            "فروشنده",
+            "کد کالا",
+            "کانال",
+            "قیمت"
+          ]
+        },
+        "enDir": "ltr",
+        "mobile": {
+          "scrollWidth": 340,
+          "clientWidth": 340
+        }
+      }
+    },
+    {
+      "testId": "D11",
+      "result": "PARTIAL",
+      "facts": {
+        "bulkCount": 1,
+        "confirmOpen": true,
+        "note": "bulk execution behavior verified via D09 HTTP; UI confirm exercised and cancelled"
+      }
+    },
+    {
+      "testId": "D10-ui-single-delete",
+      "result": "PASS",
+      "facts": {
+        "offerId": "4fc53140-67c5-e6c2-d79b-46ce9f519685",
+        "feedback": "آفر حذف شد.",
+        "exists": "0",
+        "url": "http://127.0.0.1:3000/fa/admin/offers"
+      }
+    },
+    {
+      "testId": "UI-cleanup",
+      "result": "PASS",
+      "facts": {
+        "sku": "TB296-UI-DEL-e036814e"
+      }
+    }
+  ]
+}

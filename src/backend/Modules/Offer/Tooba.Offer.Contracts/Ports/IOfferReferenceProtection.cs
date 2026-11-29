@@ -8,5 +8,9 @@ namespace Tooba.Offer.Contracts.Ports;
 /// </summary>
 public interface IOfferReferenceProtection
 {
+    /// <summary>
+    /// Admits a non-disposable reference to the Offer. Returns false when the identity is already deleted or
+    /// being deleted; the caller must then refuse its own write.
+    /// </summary>
     Task<bool> ProtectAsync(Guid offerId, CancellationToken cancellationToken);
 }

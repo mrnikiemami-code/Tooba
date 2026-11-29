@@ -49,6 +49,7 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
     private readonly CartExpiryScanner _expiry;
     private readonly ICartPersistenceHoursSource? _persistenceHours;
     private readonly ICartCommerceContextResolver? _commerceContext;
+    private readonly IOfferReferenceProtection? _offerProtection;
     private readonly IClock _clock;
     private readonly IIdGenerator _ids;
 
@@ -69,9 +70,11 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
         IOptions<CartLifetimeOptions>? lifetime = null,
         ICartPersistenceHoursSource? persistenceHours = null,
         ICampaignCartPriceAuthority? campaignPrices = null,
-        ICartCommerceContextResolver? commerceContext = null)
+        ICartCommerceContextResolver? commerceContext = null,
+        IOfferReferenceProtection? offerProtection = null)
     {
         _db = db;
+        _offerProtection = offerProtection;
         _guard = guard;
         _inventory = inventory;
         _availability = availability;
@@ -155,6 +158,11 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
         EnsureAccess(cart, access);
         cart.EnsureVersion(expectedVersion);
+        if (_offerProtection is not null && !await _offerProtection.ProtectAsync(offerId, cancellationToken))
+        {
+            // The Offer fence refused admission (already deleted or being deleted). Never persist a dangling reference.
+            throw new SemanticException(new SemanticError(CartErrorCodes.OfferUnavailable));
+        }
         var existing = cart.FindLineByOffer(offerId);
         if (existing is not null)
         {
@@ -191,6 +199,10 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
             now,
             effectiveCampaignId);
         await EnsureSellableAsync(offer.OfferId, quantity, cancellationToken);
+        if (_offerProtection is not null && !await _offerProtection.ProtectAsync(offer.OfferId, cancellationToken))
+        {
+            throw new SemanticException(new SemanticError(CartErrorCodes.OfferUnavailable));
+        }
         var ttl = await ResolvePersistenceTtlAsync(cancellationToken).ConfigureAwait(false);
         cart.RefreshExpiry(now.Add(ttl), now);
         cart.AddLine(line, now);

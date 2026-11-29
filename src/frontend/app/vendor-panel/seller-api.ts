@@ -1180,13 +1180,53 @@ export async function saveSellerSettings(
     return { ok: false, errorCode: "host-unreachable" };
   }
 }
+export interface SellerOfferDeleteItemResult {
+  offerId: string;
+  status: string;
+  errorCode: string | null;
+  operationId: string | null;
+}
 
+export async function deleteSellerOffer(sellerPartyId: string, offerId: string, expectedVersion: string | null): Promise<{ ok: true; status: string } | { ok: false; errorCode: string }> {
+  try {
+    const response = await fetch(`/v1/seller/offers/${offerId}/delete`, {
+      method: "POST",
+      headers: sellerHeaders(sellerPartyId, currentActor(), { "Content-Type": "application/json" }),
+      body: JSON.stringify({ expectedVersion, operationId: crypto.randomUUID() }),
+    });
+    const body = await response.json().catch(() => null) as { status?: unknown; errorCode?: unknown } | null;
+    if (response.ok) return { ok: true, status: typeof body?.status === "string" ? body.status : "deleted" };
+    return { ok: false, errorCode: typeof body?.errorCode === "string" ? body.errorCode : "offer.delete.failed" };
+  } catch {
+    return { ok: false, errorCode: "offer.delete.failed" };
+  }
+}
 
-
-
-
-
-
-
-
-
+export async function deleteSellerOffersBulk(sellerPartyId: string, items: Array<{ offerId: string; expectedVersion: string | null }>): Promise<{ items: SellerOfferDeleteItemResult[] }> {
+  try {
+    const response = await fetch("/v1/seller/offers/delete-bulk", {
+      method: "POST",
+      headers: sellerHeaders(sellerPartyId, currentActor(), { "Content-Type": "application/json" }),
+      body: JSON.stringify({ items: items.map((item) => ({ ...item, operationId: crypto.randomUUID() })) }),
+    });
+    const body = await response.json().catch(() => null) as { items?: unknown[]; errorCode?: unknown } | null;
+    if (!response.ok) {
+      const errorCode = typeof body?.errorCode === "string" ? body.errorCode : "offer.delete.failed";
+      return { items: items.map((item) => ({ offerId: item.offerId, status: "failed", errorCode, operationId: null })) };
+    }
+    const rows = Array.isArray(body?.items) ? body.items : [];
+    return {
+      items: items.map((item) => {
+        const raw = rows.find((row) => row && typeof row === "object" && (row as Record<string, unknown>).offerId === item.offerId) as Record<string, unknown> | undefined;
+        return {
+          offerId: item.offerId,
+          status: raw && typeof raw.status === "string" ? raw.status : "failed",
+          errorCode: raw && typeof raw.errorCode === "string" ? raw.errorCode : null,
+          operationId: raw && typeof raw.operationId === "string" ? raw.operationId : null,
+        };
+      }),
+    };
+  } catch {
+    return { items: items.map((item) => ({ offerId: item.offerId, status: "failed", errorCode: "offer.delete.failed", operationId: null })) };
+  }
+}

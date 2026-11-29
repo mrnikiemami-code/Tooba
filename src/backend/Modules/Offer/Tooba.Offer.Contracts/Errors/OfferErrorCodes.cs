@@ -99,8 +99,13 @@ public static class OfferErrorCodes
     /// <summary>Changing the owner/type requires explicitly reconciling the existing specific selection.</summary>
     public const string ShippingReconciliationRequired = "offer.shipping.reconciliation_required";
 
+    /// <summary>The deletion request is malformed (missing revision, operation or actor identity).</summary>
     public const string DeletionRequestInvalid = "offer.delete.request_invalid";
+
+    /// <summary>Historical absence of external Offer references is not proven, so deletion fails closed.</summary>
     public const string DeletionHistoryUnknown = "offer.delete.history_unknown";
+
+    /// <summary>A durable external reference still protects the Offer; physical deletion is refused.</summary>
     public const string DeletionProtected = "offer.delete.protected";
 }
 

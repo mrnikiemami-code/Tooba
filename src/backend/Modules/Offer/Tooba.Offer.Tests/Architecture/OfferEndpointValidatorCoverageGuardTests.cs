@@ -10,7 +10,7 @@ namespace Tooba.Offer.Tests.Architecture;
 
 /// <summary>
 /// TB-TMAR-OFFER-ARCH-COMPLETE-002-STRUCTURE-001 — endpoint-reachable Offer validator coverage.
-/// Exactly twenty-one Offer.Endpoints-reachable MediatR requests; eleven carry a concrete transport validator
+/// Exactly twenty-two Offer.Endpoints-reachable MediatR requests; eleven carry a concrete transport validator
 /// and ten are explicitly NO_VALIDATOR_REQUIRED_AUTH_SCOPED_QUERY (the edition-scoped allowed-channel
 /// read has no client input and derives its set from the trusted request edition).
 /// </summary>
@@ -37,6 +37,7 @@ public sealed class OfferEndpointValidatorCoverageGuardTests
         ("GetOfferQuery", "VALIDATOR_REQUIRED"),
         ("GetOfferHistoryQuery", "VALIDATOR_REQUIRED"),
         ("CreateOfferCommand", "VALIDATOR_REQUIRED"),
+        ("DeleteOfferCommand", "VALIDATOR_REQUIRED"),
         ("UpdateOfferCommand", "VALIDATOR_REQUIRED"),
         ("SetOfferPriceCommand", "VALIDATOR_REQUIRED"),
         ("SetOfferInventoryCommand", "VALIDATOR_REQUIRED"),
@@ -48,7 +49,7 @@ public sealed class OfferEndpointValidatorCoverageGuardTests
     [Fact]
     public void Exactly_twenty_one_endpoint_reachable_requests_are_manifested_once()
     {
-        Assert.Equal(21, Manifest.Length);
+        Assert.Equal(22, Manifest.Length);
         var names = Manifest.Select(x => x.RequestTypeName).ToArray();
         Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
 

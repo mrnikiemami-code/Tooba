@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
+﻿using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Tooba.Cart.Infrastructure.Persistence;
 
@@ -9,6 +9,7 @@ namespace Tooba.Cart.Infrastructure.Persistence.Migrations;
 [Migration("20261129120000_RecordOfferUsageFacts")]
 public sealed class RecordOfferUsageFacts : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         // Schema-owned SQL artifact: intentionally no EF tracked entity or relationship.
@@ -40,6 +41,7 @@ public sealed class RecordOfferUsageFacts : Migration
             """);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>
         throw new NotSupportedException("Offer usage evidence must not be destroyed by a downgrade. Restore a verified database backup instead.");
 }

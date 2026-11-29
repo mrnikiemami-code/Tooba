@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
+﻿using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Tooba.Offer.Infrastructure.Persistence;
 
@@ -9,6 +9,7 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations;
 [Migration("20261129130000_OfferDeletionReferenceFence")]
 public sealed class OfferDeletionReferenceFence : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         // SQL-owned persistence invariant, not an EF entity or cross-schema relationship.
@@ -95,6 +96,7 @@ public sealed class OfferDeletionReferenceFence : Migration
             """);
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>
         throw new NotSupportedException("Deletion identities and receipts must not be destroyed by a downgrade. Restore a verified database backup instead.");
 }

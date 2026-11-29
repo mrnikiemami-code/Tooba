@@ -48,6 +48,7 @@ public sealed class PricingModule : IToobaModule
         services.AddScoped<IPriceQueryGateway>(sp => (PriceDirectory)sp.GetRequiredService<IPriceDirectory>());
         services.AddScoped<IOfferPriceHistoryReader>(sp => (PriceDirectory)sp.GetRequiredService<IPriceDirectory>());
         services.AddScoped<IPricingSchemaMigrator, PricingSchemaMigrator>();
+        services.AddScoped<Tooba.Pricing.Contracts.Ports.IOfferPriceReferenceReader, Tooba.Pricing.Infrastructure.Adapters.OfferPriceReferenceReader>();
         services.AddModuleSchemaMigrator("Pricing", ModuleSchemaMigrationOrder.Pricing, (sp, ct) => sp.GetRequiredService<IPricingSchemaMigrator>().MigrateAsync(ct));
         services.AddDbContext<PricingDbContext>((sp, options) =>
         {

@@ -1,0 +1,32 @@
+{
+  "task": "TB-296-OFFER-ROW-ACTIONS-DELETE",
+  "candidate": "0501a5ebc62cef1b9895d5be7a14e9fc2626aeec",
+  "hostDllSha256": "BC8466194D2F6EEA22FCD90B08886316E824505B824C6E39F10A290EB75E34DD",
+  "nextBuildId": "SUtUcakVA3hjChOwmixwD",
+  "database": "tooba_alpha",
+  "results": [
+    { "id": "D01", "status": "PASS" },
+    { "id": "D02", "status": "PASS" },
+    { "id": "D03", "status": "PASS" },
+    { "id": "D04", "status": "PASS" },
+    { "id": "D05", "status": "PASS" },
+    { "id": "D06", "status": "PASS" },
+    { "id": "D07", "status": "PASS" },
+    { "id": "D08", "status": "PASS" },
+    { "id": "D09", "status": "PASS" },
+    { "id": "D10", "status": "PASS" },
+    { "id": "D11", "status": "PARTIAL", "note": "toolbar-only bulk button + MessageBox exercised; execution via D09 HTTP" },
+    { "id": "D12", "status": "PASS" },
+    { "id": "D13", "status": "NOT_RUN", "note": "pending-save Toast not executed" },
+    { "id": "D14", "status": "PARTIAL", "note": "builds, Offer 144/144, Cart 29/29, OpenSpec strict; FE architecture size 31 vs 27 baseline" }
+  ],
+  "overall": "BLOCKED",
+  "evidence": [
+    "verify-deletion.log",
+    "deletion-ledger.json",
+    "verify-ui-delete.log",
+    "ui-deletion-ledger.json",
+    "openspec-strict.log",
+    "architecture.log"
+  ]
+}

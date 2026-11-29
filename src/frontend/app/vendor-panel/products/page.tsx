@@ -4,13 +4,13 @@ import Link from "next/link";
 import { discardCreateDrafts } from "../../../lib/offer-workspace/draft-recovery";
 import { useOfferWriteAccess } from "./use-offer-write-access";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, Pencil, Plus } from "lucide-react";
-import { AppDataGrid, ErrorState, useLegacyAdminGridDirectProps } from "../../../design-system";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { AppDataGrid, Button, ErrorState, MessageBox, useLegacyAdminGridDirectProps } from "../../../design-system";
 import { AppGridRowActionsCell, type AppGridRowAction } from "../../../design-system/app-data-grid/app-grid-row-actions";
 import { SELLER_OFFER_GRID_VIEW_KEY, createHostSavedViewStore } from "../../admin/saved-view-store";
-import type { GridColumnDef, GridServerPage, GridServerQuery } from "../../../design-system/data-grid";
+import type { GridBulkAction, GridColumnDef, GridServerPage, GridServerQuery } from "../../../design-system/data-grid";
 import {
-  loadSellerOffersPage,
+  deleteSellerOffer, deleteSellerOffersBulk, loadSellerOffersPage,
   readSellerPartyId,
   type HostReadSource,
   type SellerOfferListRow,
@@ -34,7 +34,7 @@ function statusClass(status: string): string {
   return "bg-secondary text-secondary-foreground";
 }
 
-function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOfferFormatters>, localizePath: (path: string) => string, canEdit: boolean): GridColumnDef<SellerOfferGridRow>[] {
+function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOfferFormatters>, localizePath: (path: string) => string, canEdit: boolean, onDelete: (row: SellerOfferGridRow) => void): GridColumnDef<SellerOfferGridRow>[] {
   const actions: AppGridRowAction<SellerOfferGridRow>[] = [
     {
       id: "view",
@@ -50,6 +50,15 @@ function buildColumns(t: OfferListMessages, format: ReturnType<typeof createOffe
       href: (row) => localizePath(`/vendor-panel/products/${row.offerId}`),
       testId: (row) => `seller-offer-edit-${row.offerId}`,
       visible: () => canEdit,
+    },
+    {
+      id: "delete",
+      label: t.delete,
+      icon: Trash2,
+      variant: "destructive",
+      onClick: onDelete,
+      visible: () => canEdit,
+      testId: (row) => `seller-offer-delete-${row.offerId}`,
     },
   ];
   return [
@@ -183,7 +192,45 @@ export default function VendorProductsPage() {
   const [sellerPartyId, setSellerPartyId] = useState("");
   const createAccess = useOfferWriteAccess(sellerPartyId, "product.create");
   const editAccess = useOfferWriteAccess(sellerPartyId, "product.edit");
-  const columns = useMemo(() => buildColumns(t, format, localizePath, editAccess === "allowed"), [t, format, localizePath, editAccess]);
+  const [pendingDelete, setPendingDelete] = useState<SellerOfferGridRow | null>(null);
+  const [pendingBulk, setPendingBulk] = useState<{ rows: SellerOfferGridRow[]; resolve: (value: { ok: boolean; message: string }) => void } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const canEdit = editAccess === "allowed";
+  const reason = useCallback((code: string | null) => code === "offer.delete.protected" ? t.deleteProtected : code === "offer.delete.history_unknown" ? t.deleteHistoryUnknown : t.deleteFailed, [t]);
+  const onDelete = useCallback((row: SellerOfferGridRow) => setPendingDelete(row), []);
+  const columns = useMemo(() => buildColumns(t, format, localizePath, canEdit, onDelete), [t, format, localizePath, canEdit, onDelete]);
+  const bulkActions = useMemo<GridBulkAction<SellerOfferGridRow>[]>(() => canEdit ? [{
+    id: "delete",
+    label: t.deleteSelected,
+    requiresConfirmation: false,
+    isAvailable: (rows) => rows.length > 0,
+    execute: (rows) => new Promise((resolve) => setPendingBulk({ rows, resolve })),
+  }] : [], [canEdit, t]);
+  const closeConfirm = useCallback(() => { if (!busy) { setPendingDelete(null); setPendingBulk(null); } }, [busy]);
+  const runSingle = useCallback(async () => {
+    if (!pendingDelete || busy || !sellerPartyId) return;
+    setBusy(true);
+    const result = await deleteSellerOffer(sellerPartyId, pendingDelete.offerId, pendingDelete.lastUpdatedAt);
+    setBusy(false);
+    setPendingDelete(null);
+    if (result.ok) { setFeedback({ tone: "ok", text: t.deleteSuccess }); setRefreshToken((value) => value + 1); }
+    else { setFeedback({ tone: "danger", text: reason(result.errorCode) }); }
+  }, [busy, pendingDelete, reason, sellerPartyId, t.deleteSuccess]);
+  const runBulk = useCallback(async () => {
+    if (!pendingBulk || busy || !sellerPartyId) return;
+    const pending = pendingBulk;
+    setBusy(true);
+    const result = await deleteSellerOffersBulk(sellerPartyId, pending.rows.map((row) => ({ offerId: row.offerId, expectedVersion: row.lastUpdatedAt })));
+    setBusy(false);
+    const failed = result.items.filter((row) => row.status !== "deleted" && row.status !== "replayed");
+    const ok = failed.length === 0;
+    if (ok) { setFeedback({ tone: "ok", text: t.deleteSuccess }); setRefreshToken((value) => value + 1); }
+    else { setFeedback({ tone: "danger", text: `${t.deletePartial} ${failed.length}/${result.items.length} — ${reason(failed[0]?.errorCode ?? null)}` }); }
+    pending.resolve({ ok, message: ok ? t.deleteSuccess : t.deletePartial });
+    setPendingBulk(null);
+  }, [busy, pendingBulk, reason, sellerPartyId, t.deletePartial, t.deleteSuccess]);
   const savedViewStore = useMemo(() => createHostSavedViewStore(SELLER_OFFER_GRID_VIEW_KEY), []);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -255,10 +302,31 @@ export default function VendorProductsPage() {
           {source === "error" ? (
             <ErrorState title={t.hostUnavailable} detail={message} onRetry={refresh} retryLabel={t.retry} />
           ) : (
-            <AppDataGrid<SellerOfferGridRow> {...gridProps} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
+            <AppDataGrid<SellerOfferGridRow> {...gridProps} bulkActions={bulkActions} bulkActionsPlacement="toolbar" refreshToken={refreshToken} rowHeight={64} rowCountNoun={{ fa: t.offersNoun, en: t.offersNoun }} />
           )}
         </div>
       </section>
+      <MessageBox
+        open={pendingDelete !== null || pendingBulk !== null}
+        title={t.deleteConfirmTitle}
+        text={pendingBulk ? `${t.deleteSelected} (${pendingBulk.rows.length})` : t.deleteConfirmText}
+        testId="seller-offer-delete-confirm"
+        onClose={closeConfirm}
+        actions={<>
+          <Button type="button" tone="secondary" onClick={closeConfirm} disabled={busy}>{t.cancel}</Button>
+          <Button type="button" tone="danger" onClick={() => void (pendingBulk ? runBulk() : runSingle())} disabled={busy}>{t.delete}</Button>
+        </>}
+      />
+      {feedback ? (
+        <div
+          role="status"
+          data-testid="seller-offer-delete-feedback"
+          onClick={() => setFeedback(null)}
+          className={feedback.tone === "ok" ? "fixed bottom-4 end-4 z-50 rounded-ds bg-success/15 px-4 py-2 text-sm font-bold text-success" : "fixed bottom-4 end-4 z-50 rounded-ds bg-danger/15 px-4 py-2 text-sm font-bold text-danger"}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
     </main>
   );
 }

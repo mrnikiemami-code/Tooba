@@ -217,6 +217,7 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<Application.Storefront.Services.StorefrontPendingPaymentService>();
         services.AddScoped<Application.Storefront.Services.StorefrontStartPaymentComposer>();
         services.AddScoped<IIntegrationEventHandler<PaymentSucceededIntegrationEvent>, OrderPaymentSucceededHandler>();
+        services.AddScoped<Tooba.Order.Contracts.Fulfillment.IOfferOrderReferenceReader, Directories.OfferOrderReferenceReader>();
         services.AddModuleSchemaMigrator<OrderDbContext>("Order", ModuleSchemaMigrationOrder.Order);
         services.AddDbContext<OrderDbContext>((sp, options) =>
         {

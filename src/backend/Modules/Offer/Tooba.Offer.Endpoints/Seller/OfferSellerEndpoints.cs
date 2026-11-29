@@ -1,4 +1,5 @@
 ﻿using MediatR;
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -7,6 +8,7 @@ using Tooba.BuildingBlocks.Presentation;
 using Tooba.BuildingBlocks.Localization;
 using Tooba.StoreContext.Contracts.Current;
 using Tooba.Offer.Application.Offers.Commands.CreateOffer;
+using Tooba.Offer.Application.Offers.Commands.DeleteOffer;
 using Tooba.Offer.Application.Offers.Commands.SetOfferInventory;
 using Tooba.Offer.Application.Offers.Commands.SetOfferAllocation;
 using Tooba.Offer.Application.Offers.Commands.SetOfferPrice;
@@ -21,8 +23,10 @@ using Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods;
 using Tooba.Offer.Application.Offers.Queries.ListSellerOffers;
 using Tooba.Offer.Application.Offers.Queries.QueryOffers;
 using Tooba.BuildingBlocks.Grid;
+using Tooba.BuildingBlocks.Results;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Errors;
+using Tooba.Offer.Endpoints.Admin;
 using Tooba.Offer.Endpoints.Errors;
 
 namespace Tooba.Offer.Endpoints.Seller;
@@ -51,6 +55,8 @@ public static class OfferSellerEndpoints
         group.MapMethods("/offers/{offerId:guid}/inventory", ["POST", "PUT"], WriteOfferInventoryAsync);
         group.MapMethods("/offers/{offerId:guid}/allocation", ["POST", "PUT"], WriteOfferAllocationAsync);
         group.MapMethods("/offers/{offerId:guid}/offered-quantity", ["POST", "PUT"], WriteOfferAllocationAsync);
+        group.MapPost("/offers/{offerId:guid}/delete", DeleteOfferAsync);
+        group.MapPost("/offers/delete-bulk", DeleteOffersBulkAsync);
     }
 
     private static async Task<IResult> ListOffersAsync(
@@ -254,6 +260,61 @@ public static class OfferSellerEndpoints
             offerId, sellerId, body.OnHand, body.Reason, body.StockItemId, body.ExpectedVersion, actorUserId, body.OperationId ?? Guid.Empty, false), token);
         return api.From(result);
     }
+    private static async Task<IResult> DeleteOfferAsync(
+        Guid offerId,
+        OfferDeleteHttpRequest body,
+        ISender sender,
+        IOfferSellerAuthorizer authorizer,
+        ApiResponseFactory api,
+        IIdGenerator ids,
+        HttpContext context,
+        CancellationToken token)
+    {
+        var (actorUserId, sellerId) = await authorizer.RequireEditAsync(context, token);
+        if (!TryParseVersion(body.ExpectedVersion, out var version))
+            throw new SemanticException(
+                new SemanticError(OfferErrorCodes.DeletionRequestInvalid));
+        var result = await sender.Send(new DeleteOfferCommand(
+            offerId, sellerId, version, body.OperationId ?? ids.NewId(), actorUserId), token);
+        if (result.IsFailure) return api.From(result);
+        return api.From(Result.Success(new OfferDeleteHttpResult(offerId, result.Value.Replayed ? "replayed" : "deleted", null,
+            result.Value.OperationId.ToString())));
+    }
+
+    private static async Task<IResult> DeleteOffersBulkAsync(
+        OfferBulkDeleteHttpRequest body,
+        ISender sender,
+        IOfferSellerAuthorizer authorizer,
+        ApiResponseFactory api,
+        IIdGenerator ids,
+        HttpContext context,
+        CancellationToken token)
+    {
+        var (actorUserId, sellerId) = await authorizer.RequireEditAsync(context, token);
+        var items = body.Items ?? [];
+        if (items.Count == 0 || items.Count > 100)
+            throw new SemanticException(
+                new SemanticError(OfferErrorCodes.DeletionRequestInvalid));
+        var results = new List<OfferDeleteHttpResult>(items.Count);
+        foreach (var item in items.GroupBy(x => x.OfferId).Select(group => group.First()))
+        {
+            var operationId = item.OperationId ?? ids.NewId();
+            if (!TryParseVersion(item.ExpectedVersion, out var version))
+            {
+                results.Add(new OfferDeleteHttpResult(item.OfferId, "invalid", OfferErrorCodes.DeletionRequestInvalid, operationId.ToString()));
+                continue;
+            }
+            var result = await sender.Send(new DeleteOfferCommand(item.OfferId, sellerId, version, operationId, actorUserId), token);
+            results.Add(result.IsSuccess
+                ? new OfferDeleteHttpResult(item.OfferId, result.Value.Replayed ? "replayed" : "deleted", null, operationId.ToString())
+                : new OfferDeleteHttpResult(item.OfferId, "failed", result.Errors.Count > 0 ? result.Errors[0].Code : null, operationId.ToString()));
+        }
+        return api.From(Result.Success(new OfferBulkDeleteHttpResponse(results)));
+    }
+
+    private static bool TryParseVersion(string? raw, out DateTimeOffset value) =>
+        DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value)
+        && value != default;
 }
 
 

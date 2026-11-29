@@ -1,4 +1,4 @@
-import { mapShippingMethodsPage } from "../../../lib/offer-workspace/shipping-method-contract.ts";
+﻿import { mapShippingMethodsPage } from "../../../lib/offer-workspace/shipping-method-contract.ts";
 ﻿import { parseOfferHistory } from "../../../lib/offer-workspace/history-contract.ts";
 import { parseOfferCurrencies } from "../../../lib/offer-workspace/currency-contract.ts";
 import { parseOfferReturnPolicy } from "../../../lib/offer-workspace/return-policy-contract.ts";
@@ -36,6 +36,8 @@ export interface AdminOfferRow {
   currency: string;
   availableUnits: number;
   lastUpdatedAt: string | null;
+  offerRevision: string | null;
+  sellerPartyId: string;
   sellerDisplayName: string | null;
   variantCode: string | null;
   variantLabel: string | null;
@@ -67,6 +69,8 @@ export function mapAdminOfferRow(value: unknown): AdminOfferRow | null {
     currency: text(prop(item, "currency", "Currency")),
     availableUnits: number(prop(item, "availableUnits", "AvailableUnits")),
     lastUpdatedAt: prop(item, "lastUpdatedAt", "LastUpdatedAt") == null ? null : text(prop(item, "lastUpdatedAt", "LastUpdatedAt")),
+    offerRevision: prop(item, "offerRevision", "OfferRevision") == null ? null : text(prop(item, "offerRevision", "OfferRevision")),
+    sellerPartyId: text(prop(item, "sellerPartyId", "SellerPartyId")),
     sellerDisplayName: prop(item, "sellerDisplayName", "SellerDisplayName") == null ? null : text(prop(item, "sellerDisplayName", "SellerDisplayName")),
     variantCode: prop(item, "variantCode", "VariantCode") == null ? null : text(prop(item, "variantCode", "VariantCode")),
     variantLabel: prop(item, "variantLabel", "VariantLabel") == null ? null : text(prop(item, "variantLabel", "VariantLabel")),
@@ -737,4 +741,71 @@ export async function loadAdminOfferHistory(offerId: string, page = 1, pageSize 
   const response = await fetch(`/v1/admin/offers/${offerId}/history?${params.toString()}`, { headers: headers() });
   if (!response.ok) throw new Error("offer.history.load_failed");
   return parseOfferHistory(await response.json(), offerId);
+}
+export interface AdminOfferDeleteItemResult {
+  offerId: string;
+  status: string;
+  errorCode: string | null;
+  operationId: string | null;
+}
+
+export async function deleteAdminOffer(offerId: string, expectedVersion: string | null, sellerPartyId?: string): Promise<{ ok: true; status: string } | { ok: false; errorCode: string }> {
+  try {
+    await prepareAdminDevActor();
+    const seller = sellerPartyId && /^[0-9a-f-]{36}$/i.test(sellerPartyId) ? sellerPartyId : undefined;
+    const response = await fetch(`/v1/admin/offers/${offerId}/delete`, {
+      method: "POST",
+      headers: headers({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ expectedVersion, operationId: crypto.randomUUID(), sellerPartyId: seller }),
+    });
+    const body = await response.json().catch(() => null) as { status?: unknown; errorCode?: unknown } | null;
+    if (response.ok) return { ok: true, status: typeof body?.status === "string" ? body.status : "deleted" };
+    const errorCode = typeof body?.errorCode === "string" ? body.errorCode : "offer.delete.failed";
+    if (errorCode === "concurrency.conflict") {
+      const detail = await fetch(`/v1/admin/offers/${offerId}`, { headers: headers() });
+      const current = detail.ok ? await detail.json().catch(() => null) as { offerRevision?: unknown } | null : null;
+      const revision = typeof current?.offerRevision === "string" ? current.offerRevision : null;
+      if (revision) {
+        const retry = await fetch(`/v1/admin/offers/${offerId}/delete`, {
+          method: "POST",
+          headers: headers({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ expectedVersion: revision, operationId: crypto.randomUUID(), sellerPartyId: seller }),
+        });
+        const retryBody = await retry.json().catch(() => null) as { status?: unknown; errorCode?: unknown } | null;
+        if (retry.ok) return { ok: true, status: typeof retryBody?.status === "string" ? retryBody.status : "deleted" };
+        return { ok: false, errorCode: typeof retryBody?.errorCode === "string" ? retryBody.errorCode : "offer.delete.failed" };
+      }
+    }
+    return { ok: false, errorCode };
+  } catch {
+    return { ok: false, errorCode: "offer.delete.failed" };
+  }
+}
+
+export async function deleteAdminOffersBulk(items: Array<{ offerId: string; expectedVersion: string | null; sellerPartyId?: string }>): Promise<{ items: AdminOfferDeleteItemResult[] }> {
+  try {
+    await prepareAdminDevActor();
+    const response = await fetch("/v1/admin/offers/delete-bulk", {
+      method: "POST",
+      headers: headers({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ items: items.map((item) => ({ ...item, sellerPartyId: item.sellerPartyId && /^[0-9a-f-]{36}$/i.test(item.sellerPartyId) ? item.sellerPartyId : undefined, operationId: crypto.randomUUID() })) }),
+    });
+    const body = await response.json().catch(() => null) as { items?: unknown[]; errorCode?: unknown } | null;
+    if (!response.ok) {
+      const errorCode = typeof body?.errorCode === "string" ? body.errorCode : "offer.delete.failed";
+      return { items: items.map((item) => ({ offerId: item.offerId, status: "failed", errorCode, operationId: null })) };
+    }
+    const rows = Array.isArray(body?.items) ? body.items : [];
+    return {
+      items: items.map((item) => {
+        const raw = rows.find((row) => record(row) && (row as Record<string, unknown>).offerId === item.offerId) as Record<string, unknown> | undefined;
+        const status = raw && typeof raw.status === "string" ? raw.status : "failed";
+        const errorCode = raw && typeof raw.errorCode === "string" ? raw.errorCode : null;
+        const operationId = raw && typeof raw.operationId === "string" ? raw.operationId : null;
+        return { offerId: item.offerId, status, errorCode, operationId };
+      }),
+    };
+  } catch {
+    return { items: items.map((item) => ({ offerId: item.offerId, status: "failed", errorCode: "offer.delete.failed", operationId: null })) };
+  }
 }

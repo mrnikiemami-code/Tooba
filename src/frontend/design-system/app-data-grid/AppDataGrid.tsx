@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgGridReact } from "ag-grid-react";
@@ -78,6 +78,8 @@ export interface AppDataGridProps<T extends { id: string }> {
   messageOverrides?: Partial<Record<LocaleKey, string>>;
   savedViewStore?: SavedViewStore;
   bulkActions?: GridBulkAction<T>[];
+  /** TB-296: keep a single external toolbar bulk button without a duplicate footer. */
+  bulkActionsPlacement?: "both" | "toolbar";
   getExportRow?: (row: T) => string[];
   exportHeaders?: string[];
   exportFilenameBase?: string;
@@ -119,6 +121,7 @@ export function AppDataGrid<T extends { id: string }>({
   messageOverrides,
   savedViewStore,
   bulkActions = [],
+  bulkActionsPlacement = "both",
   getExportRow,
   exportHeaders = [],
   exportFilenameBase = "export",
@@ -1089,7 +1092,7 @@ export function AppDataGrid<T extends { id: string }>({
         </label>
       </div>
 
-      {bulkActions.length > 0 && selected.length > 0 ? (
+      {bulkActionsPlacement === "both" && bulkActions.length > 0 && selected.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {bulkActions
             .filter((action) => action.isAvailable(selected))

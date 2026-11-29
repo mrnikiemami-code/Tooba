@@ -1,0 +1,158 @@
+{
+  "ledger": [
+    {
+      "testId": "D01",
+      "result": "PASS",
+      "facts": {
+        "offerId": "0a7a5856-1a81-ba59-10c0-2a7323fd4847",
+        "revision": "2026-11-29T03:53:07.2392730+00:00",
+        "fence": {
+          "epoch": 1,
+          "protected": false,
+          "deleted": false,
+          "op": null
+        },
+        "deleteStatus": 200,
+        "deleteBody": {
+          "offerId": "0a7a5856-1a81-ba59-10c0-2a7323fd4847",
+          "status": "deleted",
+          "operationId": "7244466c-efdf-4310-a151-bb5919c91e97"
+        },
+        "after": "0|1|true"
+      }
+    },
+    {
+      "testId": "D02",
+      "result": "PASS",
+      "facts": {
+        "offerId": "835138b2-84e9-8ada-6f82-41081f22bc75",
+        "fence": {
+          "epoch": 1,
+          "protected": false,
+          "deleted": false,
+          "op": null
+        },
+        "deleteStatus": 200,
+        "deleteBody": {
+          "offerId": "835138b2-84e9-8ada-6f82-41081f22bc75",
+          "status": "deleted",
+          "operationId": "f750c003-9a80-4b83-a104-93c2d09f0f72"
+        }
+      }
+    },
+    {
+      "testId": "D03",
+      "result": "PASS",
+      "facts": {
+        "offerId": "8b220916-82e5-d574-0eeb-014fbad37ac4",
+        "fence": {
+          "epoch": 1,
+          "protected": true,
+          "deleted": false,
+          "op": null
+        },
+        "usageFact": "1",
+        "deleteStatus": 409,
+        "error": "offer.delete.protected",
+        "offerExists": "1"
+      }
+    },
+    {
+      "testId": "D04",
+      "result": "PASS",
+      "facts": {
+        "offerId": "8b220916-82e5-d574-0eeb-014fbad37ac4",
+        "removeStatus": 200,
+        "usageFact": "1",
+        "deleteStatus": 409,
+        "error": "offer.delete.protected"
+      }
+    },
+    {
+      "testId": "D05",
+      "result": "PASS",
+      "facts": {
+        "offerId": "6dec0970-25e5-4711-97a9-04b389e6fffb",
+        "deleteStatus": 409,
+        "error": "offer.delete.protected",
+        "orderLinesBefore": "1",
+        "orderLinesAfter": "1",
+        "histBefore": "0",
+        "histAfter": "0"
+      }
+    },
+    {
+      "testId": "D06",
+      "result": "PASS",
+      "facts": {
+        "offerId": "615f99bd-b1ef-1796-922f-9a43d97e7068",
+        "priceId": "01a2256f-72d8-7000-be1f-01d4a084d878",
+        "deleteStatus": 409,
+        "error": "offer.delete.protected"
+      }
+    },
+    {
+      "testId": "D07",
+      "result": "PASS",
+      "facts": {
+        "offerId": "12ee3373-8052-f7f7-1f54-12309011368f",
+        "addStatus": 200,
+        "deleteStatus": 409,
+        "deleteError": "offer.delete.protected",
+        "offerExists": "1",
+        "cartLines": "1"
+      }
+    },
+    {
+      "testId": "D08",
+      "result": "PASS",
+      "facts": {
+        "staleStatus": 409,
+        "staleError": "concurrency.conflict",
+        "deleteStatus": 200,
+        "replayStatus": 200,
+        "replayBody": {
+          "offerId": "d488cec8-fbbf-cc8e-beae-bb57de029366",
+          "status": "replayed",
+          "operationId": "8cf7d731-572d-4739-96c0-e96a78077b6c"
+        },
+        "unauthStatus": 401,
+        "crossStatus": 404,
+        "crossError": "offer.not_found",
+        "crossOfferExists": "1"
+      }
+    },
+    {
+      "testId": "D09",
+      "result": "PASS",
+      "facts": {
+        "bulkStatus": 200,
+        "rows": [
+          {
+            "offerId": "ff3b23ed-54e5-8109-a25e-3571002e8bea",
+            "status": "not_found",
+            "errorCode": "offer.not_found",
+            "operationId": "01a2256f-7e4e-7000-ad0d-9f458475a7b4"
+          },
+          {
+            "offerId": "b92c8640-d97b-eaaf-dd43-0d154594ee23",
+            "status": "failed",
+            "errorCode": "offer.delete.protected",
+            "operationId": "01a2256f-7e50-7000-9b28-1ff619f0e0d5"
+          },
+          {
+            "offerId": "0eb12cd0-3efc-5b9a-3dd0-3a84b681a1d4",
+            "status": "deleted",
+            "operationId": "01a2256f-7e63-7000-ae5f-f94c6ef934ab"
+          }
+        ],
+        "tooManyStatus": 400
+      }
+    },
+    {
+      "testId": "CLEANUP-D01-D06",
+      "result": "0|0",
+      "facts": {}
+    }
+  ]
+}
