@@ -29,5 +29,6 @@
     <ProjectReference Include="..\..\AccessControl\Tooba.AccessControl.Contracts\Tooba.AccessControl.Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Tooba.ModuleContracts\Tooba.ModuleContracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Tooba.Persistence\Tooba.Persistence.csproj" />
+    <ProjectReference Include="..\..\Offer\Tooba.Offer.Contracts\Tooba.Offer.Contracts.csproj" />
   </ItemGroup>
 </Project>

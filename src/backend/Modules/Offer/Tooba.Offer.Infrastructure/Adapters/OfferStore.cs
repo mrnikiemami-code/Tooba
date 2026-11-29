@@ -1,5 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Tooba.BuildingBlocks;
+using Tooba.Offer.Contracts.Errors;
 using Tooba.Offer.Application.Offers.Mappings;
 using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Contracts.Dtos;
@@ -41,6 +43,12 @@ public sealed partial class OfferStore(OfferDbContext db)
         {
             await db.SaveChangesAsync(token);
             return null;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: "23505", ConstraintName: "offer_deleted_identity" })
+        {
+            // A deterministic create replay cannot resurrect a retired identity.
+            throw new SemanticException(new SemanticError(OfferErrorCodes.CreateIntentConflict));
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
             { SqlState: "23505", ConstraintName: "pk_offers" })

@@ -229,6 +229,12 @@ public sealed class OrderModule : IToobaModule
                 connectionString,
                 OrderDbContext.Schema,
                 typeof(OrderDbContext));
+            // Admit every new Offer reference through its owning authority before local persistence.
+            // Resolve lazily: configuring this module's DbContext must not open a foreign context.
+            options.AddInterceptors(new DurableReferenceAdmissionInterceptor(
+                (id, ct) => sp.GetRequiredService<Tooba.Offer.Contracts.Ports.IOfferReferenceProtection>().ProtectAsync(id, ct),
+                () => new SemanticException(new SemanticError(Tooba.Offer.Contracts.Errors.OfferErrorCodes.NotFound)),
+                new ReferenceAdmissionField(typeof(Tooba.Order.Domain.Aggregates.OrderLine), nameof(Tooba.Order.Domain.Aggregates.OrderLine.OfferId))));
             options.AddInterceptors(sp.GetRequiredService<OutboxSaveChangesInterceptor>());
         });
     }

@@ -64,6 +64,13 @@ public sealed class PromotionModule : IToobaModule
                 connectionString,
                 PromotionDbContext.Schema,
                 typeof(PromotionDbContext));
+            // Admit every new Offer reference through its owning authority before local persistence.
+            // Resolve lazily: configuring this module's DbContext must not open a foreign context.
+            options.AddInterceptors(new DurableReferenceAdmissionInterceptor(
+                (id, ct) => sp.GetRequiredService<Tooba.Offer.Contracts.Ports.IOfferReferenceProtection>().ProtectAsync(id, ct),
+                () => new SemanticException(new SemanticError(Tooba.Offer.Contracts.Errors.OfferErrorCodes.NotFound)),
+                new ReferenceAdmissionField(typeof(Tooba.Promotion.Domain.Aggregates.PromotionDefinition), nameof(Tooba.Promotion.Domain.Aggregates.PromotionDefinition.OfferId)),
+                new ReferenceAdmissionField(typeof(Tooba.Promotion.Domain.Merchandising.MerchandisingCampaignOffer), nameof(Tooba.Promotion.Domain.Merchandising.MerchandisingCampaignOffer.SellerOfferId))));
             options.AddInterceptors(sp.GetRequiredService<OutboxSaveChangesInterceptor>());
         });
     }

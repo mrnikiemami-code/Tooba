@@ -21,5 +21,6 @@
     <ProjectReference Include="..\..\StoreContext\Tooba.StoreContext.Contracts\Tooba.StoreContext.Contracts.csproj" />
     <ProjectReference Include="..\Tooba.Offer.Domain\Tooba.Offer.Domain.csproj" />
     <ProjectReference Include="..\Tooba.Offer.Contracts\Tooba.Offer.Contracts.csproj" />
+    <ProjectReference Include="..\..\Tax\Tooba.Tax.Contracts\Tooba.Tax.Contracts.csproj" />
   </ItemGroup>
 </Project>

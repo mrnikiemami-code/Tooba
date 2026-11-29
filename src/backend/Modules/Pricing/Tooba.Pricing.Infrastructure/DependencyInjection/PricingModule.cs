@@ -60,6 +60,13 @@ public sealed class PricingModule : IToobaModule
                 connectionString,
                 PricingDbContext.Schema,
                 typeof(PricingDbContext));
+            // Admit every new Offer reference through its owning authority before local persistence.
+            // Resolve lazily: configuring this module's DbContext must not open a foreign context.
+            options.AddInterceptors(new DurableReferenceAdmissionInterceptor(
+                (id, ct) => sp.GetRequiredService<Tooba.Offer.Contracts.Ports.IOfferReferenceProtection>().ProtectAsync(id, ct),
+                () => new SemanticException(new SemanticError(Tooba.Pricing.Contracts.Errors.PricingErrorCodes.OfferMissing)),
+                new ReferenceAdmissionField(typeof(Tooba.Pricing.Domain.Aggregates.AuthoredPrice), nameof(Tooba.Pricing.Domain.Aggregates.AuthoredPrice.OfferId)),
+                new ReferenceAdmissionField(typeof(Tooba.Pricing.Domain.Aggregates.PriceChangeFact), nameof(Tooba.Pricing.Domain.Aggregates.PriceChangeFact.OfferId))));
             options.AddInterceptors(sp.GetRequiredService<OutboxSaveChangesInterceptor>());
         });
     }

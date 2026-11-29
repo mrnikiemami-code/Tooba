@@ -158,11 +158,6 @@ public sealed class CartDirectory : ICartDirectory, CartContract.ICartQueryGatew
         var cart = await LoadRequiredAsync(cartId, cancellationToken);
         EnsureAccess(cart, access);
         cart.EnsureVersion(expectedVersion);
-        if (_offerProtection is not null && !await _offerProtection.ProtectAsync(offerId, cancellationToken))
-        {
-            // The Offer fence refused admission (already deleted or being deleted). Never persist a dangling reference.
-            throw new SemanticException(new SemanticError(CartErrorCodes.OfferUnavailable));
-        }
         var existing = cart.FindLineByOffer(offerId);
         if (existing is not null)
         {

@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Tooba.BuildingBlocks;
+using Tooba.Persistence;
 using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Offer.Infrastructure.Persistence;
@@ -6,17 +9,26 @@ using Tooba.Offer.Infrastructure.Persistence;
 namespace Tooba.Offer.Infrastructure.Adapters;
 
 /// <summary>Offer-owned durable reference admission and deletion transaction. The function uses only the Offer schema.</summary>
-internal sealed class OfferDeletionStore(OfferDbContext db) : IOfferDeletionStore, IOfferReferenceProtection
+internal sealed class OfferDeletionStore(OfferDbContext db, ICurrentCommerceContext commerce,
+    IDatabaseConnectionResolver connections) : IOfferDeletionStore, IOfferReferenceProtection
 {
     public async Task<bool> ProtectAsync(Guid offerId, CancellationToken cancellationToken)
     {
         if (offerId == Guid.Empty) return false;
-        var result = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        // Independent autocommit: do not let a participant's or Offer unit-of-work rollback erase a
+        // durable admission. The same Offer-owned row is locked by the final deletion function.
+        var settings = new NpgsqlConnectionStringBuilder(ToobaNpgsql.ResolveForContext(commerce, connections))
+        { Enlist = false };
+        await using var connection = new NpgsqlConnection(settings.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
             UPDATE offer.reference_fences AS fence
             SET protected_at = COALESCE(protected_at, clock_timestamp())
-            WHERE fence.offer_id = {offerId} AND fence.deleted_at IS NULL
+            WHERE fence.offer_id = @id AND fence.deleted_at IS NULL
               AND EXISTS (SELECT 1 FROM offer.offers AS existing WHERE existing.offer_id = fence.offer_id)
-            """, cancellationToken);
+            """, connection);
+        command.Parameters.AddWithValue("id", offerId);
+        var result = await command.ExecuteNonQueryAsync(cancellationToken);
         return result == 1;
     }
 

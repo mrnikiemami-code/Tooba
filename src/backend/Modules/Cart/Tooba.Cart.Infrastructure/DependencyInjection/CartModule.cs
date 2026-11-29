@@ -62,6 +62,12 @@ public sealed class CartModule : IToobaModule
                 connectionString,
                 CartDbContext.Schema,
                 typeof(CartDbContext));
+            // Admit every new Offer reference through its owning authority before local persistence.
+            // Resolve lazily: configuring this module's DbContext must not open a foreign context.
+            options.AddInterceptors(new DurableReferenceAdmissionInterceptor(
+                (id, ct) => sp.GetRequiredService<Tooba.Offer.Contracts.Ports.IOfferReferenceProtection>().ProtectAsync(id, ct),
+                () => new SemanticException(new SemanticError(Tooba.Cart.Contracts.Errors.CartErrorCodes.OfferUnavailable)),
+                new ReferenceAdmissionField(typeof(Tooba.Cart.Domain.Entities.CartLine), nameof(Tooba.Cart.Domain.Entities.CartLine.OfferId))));
             options.AddInterceptors(sp.GetRequiredService<OutboxSaveChangesInterceptor>());
         });
     }

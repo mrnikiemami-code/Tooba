@@ -39,6 +39,7 @@ public sealed class TaxModule : IToobaModule
         services.AddSingleton<IErrorResourceSet, TaxErrorResourceSet>();
         services.AddScoped<ITaxUseCaseGuard, OpenTaxUseCaseGuard>();
         services.AddScoped<ITaxDirectory, TaxDirectory>();
+        services.AddScoped<IOfferTaxReferenceReader, OfferTaxReferenceReader>();
         services.AddScoped<ITaxCalculator>(sp => sp.GetRequiredService<ITaxDirectory>());
         services.AddScoped<ITaxQueryGateway>(sp => (TaxDirectory)sp.GetRequiredService<ITaxDirectory>());
         services.AddScoped<ITaxDevelopmentSeedGateway, TaxDevelopmentSeedGateway>();
@@ -54,6 +55,12 @@ public sealed class TaxModule : IToobaModule
                 connectionString,
                 TaxDbContext.Schema,
                 typeof(TaxDbContext));
+            // Admit every new Offer reference through its owning authority before local persistence.
+            // Resolve lazily: configuring this module's DbContext must not open a foreign context.
+            options.AddInterceptors(new DurableReferenceAdmissionInterceptor(
+                (id, ct) => sp.GetRequiredService<Tooba.Offer.Contracts.Ports.IOfferReferenceProtection>().ProtectAsync(id, ct),
+                () => new SemanticException(new SemanticError(Tooba.Offer.Contracts.Errors.OfferErrorCodes.NotFound)),
+                new ReferenceAdmissionField(typeof(Tooba.Tax.Domain.Aggregates.TaxOfferClassification), nameof(Tooba.Tax.Domain.Aggregates.TaxOfferClassification.OfferId))));
             options.AddInterceptors(sp.GetRequiredService<OutboxSaveChangesInterceptor>());
         });
     }

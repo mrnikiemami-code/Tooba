@@ -77,6 +77,14 @@ public sealed class InventoryModule : IToobaModule
                 connectionString,
                 InventoryDbContext.Schema,
                 typeof(InventoryDbContext));
+            // Admit every new Offer reference through its owning authority before local persistence.
+            // Resolve lazily: configuring this module's DbContext must not open a foreign context.
+            options.AddInterceptors(new DurableReferenceAdmissionInterceptor(
+                (id, ct) => sp.GetRequiredService<Tooba.Offer.Contracts.Ports.IOfferReferenceProtection>().ProtectAsync(id, ct),
+                () => new SemanticException(new SemanticError(Tooba.Inventory.Contracts.Errors.InventoryErrorCodes.PositionIdUnknown)),
+                new ReferenceAdmissionField(typeof(Tooba.Inventory.Domain.Aggregates.StockPosition), nameof(Tooba.Inventory.Domain.Aggregates.StockPosition.OfferId)),
+                new ReferenceAdmissionField(typeof(Tooba.Inventory.Domain.Aggregates.OfferAllocation), nameof(Tooba.Inventory.Domain.Aggregates.OfferAllocation.OfferId)),
+                new ReferenceAdmissionField(typeof(Tooba.Inventory.Domain.Aggregates.InventoryChangeFact), nameof(Tooba.Inventory.Domain.Aggregates.InventoryChangeFact.OfferId))));
             options.AddInterceptors(sp.GetRequiredService<OutboxSaveChangesInterceptor>());
         });
     }
