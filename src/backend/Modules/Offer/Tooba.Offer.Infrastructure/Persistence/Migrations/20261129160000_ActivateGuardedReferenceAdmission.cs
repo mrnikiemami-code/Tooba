@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
+﻿using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Tooba.Offer.Infrastructure.Persistence;
 
@@ -10,6 +10,7 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations;
 [Migration("20261129160000_ActivateGuardedReferenceAdmission")]
 public sealed class ActivateGuardedReferenceAdmission : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("""
             -- Reject an unexpected physical direct Offer reference before activating the new epoch.
@@ -53,6 +54,7 @@ public sealed class ActivateGuardedReferenceAdmission : Migration
             $$;
             """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>
         throw new NotSupportedException("Do not restore an uncertified deletion epoch.");
 }

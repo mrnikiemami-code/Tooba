@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
+﻿using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Tooba.Offer.Infrastructure.Persistence;
 
@@ -9,6 +9,7 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations;
 [Migration("20261129150000_QuarantineUncertifiedDeletionCoverage")]
 public sealed class QuarantineUncertifiedDeletionCoverage : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("""
             CREATE OR REPLACE FUNCTION offer.register_reference_fence() RETURNS trigger
@@ -75,6 +76,7 @@ public sealed class QuarantineUncertifiedDeletionCoverage : Migration
 
             """);
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder) =>
         throw new NotSupportedException("Do not restore an uncertified deletion epoch.");
 }
