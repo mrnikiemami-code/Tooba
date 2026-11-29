@@ -10,6 +10,6 @@ Base: 2fe8fb869ecd97d4000bb59d59a8261b91ef1cac. Scope: Offer closure only, no Di
 | C05 | Actual group semantics | corrected per existing SHIPPING-METHOD-GROUPING-UI-CONTRACT: shorthand retains group intersection; additive authoritative line choices for explicit separate seller+method groups, exact membership at selection/checkout; captured unchanged | pending |
 | C06 | Offered allocation initial save | corrected: trusted Marketplace+Platform capability, no seller authority expansion, stage separate allocation after physical stock and verify before activation; focused test added | pending |
 | C07 | Seller/locale/history/rollback/future publication evidence | seller scoped read-only selection and registry-backed labels corrected; other connected scenarios still pending | pending |
-| C08 | Formal architecture and immutable gates | open | pending |
+| C08 | Formal architecture and immutable gates | endpoint request manifest now includes all new queries including qualified names, input-bearing shipping queries have transport validators; focused selection conflict test added; formal execution pending | pending |
 
 No claim of runtime PASS. Previous DEV 5088/3000/tooba_alpha only. No screenshots, no new DB, no weakened gates. No worker dispatched during source closure.

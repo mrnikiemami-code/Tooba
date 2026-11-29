@@ -417,6 +417,8 @@ export function detailVersionChanged(current: OfferWorkspaceDetail, latest: Offe
     || current.reserved !== latest.reserved
     || current.fulfillmentResponsibility !== latest.fulfillmentResponsibility
     || current.fulfillmentShippingTypeId !== latest.fulfillmentShippingTypeId
+    || (current.fulfillmentShippingMode ?? "Automatic") !== (latest.fulfillmentShippingMode ?? "Automatic")
+    || JSON.stringify([...(current.fulfillmentShippingMethodIds ?? [])].sort()) !== JSON.stringify([...(latest.fulfillmentShippingMethodIds ?? [])].sort())
     || current.inventoryLocations.length !== latest.inventoryLocations.length
     || current.inventoryLocations.some((row) => {
       const next = latest.inventoryLocations.find((item) => item.stockItemId === row.stockItemId);

@@ -1,3 +1,4 @@
+import { parseGroupLineMethods } from "./storefront-shipping-line-method-contract.ts";
 import { cartHeaders, persistCommittedCheckoutAndDetachActiveCart, readCartSession, StorefrontCartApiError, toCustomerCartMessage } from "./storefront-cart-api.ts";
 import { customerAuthHeaders } from "../customer-panel/customer-api.ts";
 import { readStoredCouponCode, toCustomerCheckoutMessage } from "./storefront-checkout-api.ts";
@@ -497,22 +498,6 @@ function mapGroupHorizon(value: unknown): StorefrontShippingGroupHorizonView | n
   };
 }
 
-function parseGroupLineMethods(value: unknown): NonNullable<StorefrontShippingProjection["groupLineMethods"]> {
-  if (!Array.isArray(value)) throw new StorefrontCartApiError(500, "Invalid shipping line methods.");
-  const seen = new Set<string>();
-  return value.map(raw => {
-    const row = asRecord(raw);
-    const cartLineId = row ? asString(prop(row, "cartLineId", "CartLineId")) : "";
-    const rawMethods = row ? prop(row, "methods", "Methods") : null;
-    if (!cartLineId || seen.has(cartLineId) || !Array.isArray(rawMethods)) throw new StorefrontCartApiError(500, "Invalid shipping line methods.");
-    seen.add(cartLineId);
-    const methods = rawMethods.map(mapMethod);
-    if (methods.some(method => method === null) || new Set(methods.map(method => method?.methodCode)).size !== methods.length)
-      throw new StorefrontCartApiError(500, "Invalid shipping line methods.");
-    return { cartLineId, methods: methods.filter((method): method is StorefrontShippingMethod => method !== null) };
-  });
-}
-
 export function mapShippingProjection(value: unknown): StorefrontShippingProjection {
   const item = asRecord(value);
   if (!item) {
@@ -525,7 +510,7 @@ export function mapShippingProjection(value: unknown): StorefrontShippingProject
   const provincesRaw = prop(item, "provinces", "Provinces");
   const horizonsRaw = prop(item, "shippingGroupHorizons", "ShippingGroupHorizons");
   const lineMethodsRaw = prop(item, "groupLineMethods", "GroupLineMethods");
-  const groupLineMethods = lineMethodsRaw == null ? null : parseGroupLineMethods(lineMethodsRaw);
+  const groupLineMethods = lineMethodsRaw == null ? null : parseGroupLineMethods(lineMethodsRaw, mapMethod);
   return {
     cartId: asString(prop(item, "cartId", "CartId")),
     cartVersion: asNumber(prop(item, "cartVersion", "CartVersion")),

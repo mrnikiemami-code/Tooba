@@ -377,7 +377,15 @@ export function createOfferActions(ctx: OfferActionsContext) {
         }
         if (activateLast) {
           // Never activate using a fresh revision borrowed from another writer.
-          if (detailVersionChanged(current, verification.detail))
+          const baseline = ctx.detail;
+          const actual = verification.detail;
+          if (detailVersionChanged(current, actual)
+            || actual.status !== baseline.status || actual.sellerSku !== baseline.sellerSku
+            || actual.returnPolicyChoice !== baseline.returnPolicyChoice
+            || actual.customReturnWindowDays !== baseline.customReturnWindowDays
+            || actual.minimumOrderQuantity !== baseline.minimumOrderQuantity
+            || actual.maximumOrderQuantity !== baseline.maximumOrderQuantity
+            || (!ctx.shippingChanged && (actual.revisions?.offer ?? actual.offerRevision) !== (baseline.revisions?.offer ?? baseline.offerRevision)))
             return finishSaveFailure("conditions", { errorCode: "concurrency.conflict" }, savedAny);
           const revision = verification.detail.revisions?.offer ?? verification.detail.offerRevision;
           if (!revision) return finishSaveFailure("conditions", { errorCode: "concurrency.conflict" }, savedAny);

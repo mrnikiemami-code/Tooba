@@ -275,3 +275,11 @@ test("authoring revision and status remain distinct from the effective store quo
   assert.equal(priceRevisionFor(base, "IRR"), "retired-r");
   assert.equal(deriveBuyability(base).buyable, false);
 });
+
+
+test("shipping selection conflict checks mode and exact unordered identity set", () => {
+  const before = detail({ fulfillmentShippingMode: "Specific", fulfillmentShippingMethodIds: ["a", "b"] });
+  assert.equal(detailVersionChanged(before, { ...before, fulfillmentShippingMethodIds: ["b", "a"] }), false);
+  assert.equal(detailVersionChanged(before, { ...before, fulfillmentShippingMethodIds: ["a", "c"] }), true);
+  assert.equal(detailVersionChanged(before, { ...before, fulfillmentShippingMode: "Automatic" }), true);
+});

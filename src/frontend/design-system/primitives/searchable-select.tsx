@@ -85,7 +85,12 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
           data-testid={testId ? testId + "-popup" : undefined}
           onKeyDown={event => {
             if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setActive(Math.max(0, Math.min(filtered.length - 1, current + (event.key === "ArrowDown" ? 1 : -1)))); }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const next = Math.max(0, Math.min(filtered.length - 1, current + (event.key === "ArrowDown" ? 1 : -1)));
+              setActive(next);
+              document.getElementById(id + "-" + next)?.scrollIntoView?.({ block: "nearest" });
+            }
             if (event.key === "Enter" && event.target === input.current && filtered[current]) { event.preventDefault(); choose(filtered[current].value); }
           }}>
           <div className="relative mb-2 shrink-0">
@@ -93,7 +98,7 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
             <input ref={input} type="search" role="combobox" aria-expanded="true" aria-controls={id}
               aria-activedescendant={filtered[current] ? id + "-" + current : undefined} aria-label={searchLabel} placeholder={searchLabel}
               className="min-h-11 w-full rounded-ds border border-border bg-surface ps-9 pe-2 text-sm"
-              value={query} onChange={event => { setQuery(event.target.value); onSearchChange?.(event.target.value); setActive(0); }} data-testid={testId ? testId + "-search" : undefined} />
+              value={query} maxLength={onSearchChange ? 200 : undefined} onChange={event => { setQuery(event.target.value); onSearchChange?.(event.target.value); setActive(0); }} data-testid={testId ? testId + "-search" : undefined} />
           </div>
           <div id={id} role="listbox" aria-label={label} className={cn("max-h-60 overflow-y-auto", fitViewport && "min-h-0 flex-1")}>
             {filtered.map((row, i) => <button type="button" role="option" aria-selected={row.value === value} id={id + "-" + i} key={row.value}

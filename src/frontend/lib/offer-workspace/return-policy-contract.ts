@@ -19,5 +19,5 @@ export function allowsOfferReturnChoice(policy: OfferReturnPolicyReference | nul
   if (!policy?.sellerCanOverrideReturnPolicy) return false;
   if (choice === "NonReturnable") return policy.allowNonReturnableOffers;
   return choice === "Custom" && days !== null && Number.isSafeInteger(days)
-    && days >= policy.minReturnWindowDays && days <= policy.maxReturnWindowDays;
+    && days >= Math.max(1, policy.minReturnWindowDays) && days <= policy.maxReturnWindowDays;
 }
