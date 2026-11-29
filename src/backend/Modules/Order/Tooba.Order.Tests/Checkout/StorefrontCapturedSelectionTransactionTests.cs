@@ -426,6 +426,51 @@ public sealed class StorefrontCapturedSelectionTransactionTests
         return draft;
     }
 
+    /// <summary>Legacy replacement shares the real transaction and cannot persist a partial group on failure.</summary>
+    [Fact]
+    public async Task Legacy_replacement_rolls_back_after_the_first_flush()
+    {
+        var target = OrderEvidenceRelationalTestTarget.FromEnvironment();
+        var probe = new TransactionProbe();
+        await using var db = CreateContext(target.ConnectionString, probe);
+        await db.Database.MigrateAsync();
+        await ResetAsync(db);
+
+        var store = new StorefrontShippingDraftStore(db);
+        var initial = NewDraft();
+        initial.AddShippingGroups(Groups(AreaGroupA, RateRowA, freight: 15_000m, captured: false), Now);
+        await store.SaveAsync(initial, isNew: true, CancellationToken.None);
+        var groupId = Assert.Single(initial.ShippingGroups).ShippingGroupId;
+
+        var attempted = NewDraft();
+        var replacement = Groups(AreaGroupB, RateRowB, freight: 90_000m, captured: false);
+        using var cancellation = new CancellationTokenSource();
+        probe.CancelOnSaveNumber = 2;
+        probe.Cancellation = cancellation;
+        probe.ResetCounters();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.ReplaceLegacySelectionAsync(attempted, replacement, 0, cancellation.Token));
+
+        Assert.True(probe.CancelledAtSaveBoundary);
+        Assert.Equal(1, probe.RollbackAttempts);
+        Assert.Null(db.Database.CurrentTransaction);
+        Assert.False(db.ChangeTracker.HasChanges());
+        Assert.Equal(0, await db.SaveChangesAsync());
+
+        await using var verify = CreateContext(target.ConnectionString);
+        var stored = await verify.ShippingDrafts
+            .Include(x => x.ShippingGroups)
+            .ThenInclude(x => x.Lines)
+            .SingleAsync(x => x.CartId == CartId);
+        Assert.Equal(0, stored.SelectionRevision);
+        Assert.Equal(17_000m, stored.ShippingAmount);
+        var group = Assert.Single(stored.ShippingGroups);
+        Assert.Equal(groupId, group.ShippingGroupId);
+        Assert.Equal([LineA], group.Lines.Select(line => line.CartLineId).ToArray());
+        Assert.Null(group.AcceptedEvidence);
+    }
+
     private static CartShippingDraft NewDraft() =>
         CartShippingDraft.Create(
             CartId,
@@ -453,7 +498,8 @@ public sealed class StorefrontCapturedSelectionTransactionTests
         decimal freight,
         IReadOnlyList<Guid>? lineIds = null,
         decimal packaging = 2_000m,
-        Guid? seller = null)
+        Guid? seller = null,
+        bool captured = true)
     {
         var lines = lineIds ?? [LineA];
         var sellerId = seller ?? SellerPartyId;
@@ -486,6 +532,11 @@ public sealed class StorefrontCapturedSelectionTransactionTests
             selectedDeliveryTimeWindow: null,
             Now,
             () => Guid.NewGuid());
+
+        if (!captured)
+        {
+            return groups;
+        }
 
         groups[0].ReplaceAcceptedEvidence(
             ShippingGroupAcceptedEvidence.Create(

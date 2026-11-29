@@ -9,6 +9,15 @@ public interface IStorefrontShippingDraftStore
     Task<CartShippingDraft?> GetByCartIdAsync(Guid cartId, CancellationToken cancellationToken);
     Task SaveAsync(CartShippingDraft draft, bool isNew, CancellationToken cancellationToken);
 
+    /// <summary>Atomically replaces a legacy selection, preserving its previous durable state on rejection.</summary>
+    /// <remarks>The production adapter must implement the operation; unsupported adapters fail closed.</remarks>
+    Task<CartShippingDraft> ReplaceLegacySelectionAsync(
+        CartShippingDraft draft,
+        IReadOnlyList<CartShippingDraftGroup> groups,
+        long expectedSelectionRevision,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Atomic legacy shipping selection replacement is required.");
+
     /// <summary>
     /// TB-232-R1: خواندن <b>تازه و جدا</b> از ردیف ذخیره‌شده برای نوشتن انتخاب capture‌شده.
     /// </summary>

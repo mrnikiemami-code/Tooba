@@ -53,11 +53,45 @@ public sealed class StorefrontShippingDraftStore(OrderDbContext db) : IStorefron
     }
 
     /// <inheritdoc />
-    public async Task<CartShippingDraft> ReplaceCapturedSelectionAsync(
+    public Task<CartShippingDraft> ReplaceCapturedSelectionAsync(
         CartShippingDraft draft,
         IReadOnlyList<CartShippingDraftGroup> groups,
         bool isNew,
         long expectedSelectionRevision,
+        CancellationToken cancellationToken) =>
+        ReplaceSelectionAsync(draft, groups, isNew, expectedSelectionRevision, captured: true, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CartShippingDraft> ReplaceLegacySelectionAsync(
+        CartShippingDraft draft,
+        IReadOnlyList<CartShippingDraftGroup> groups,
+        long expectedSelectionRevision,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        EnsureNoForeignPendingWork();
+        EnsureNoAmbientTransaction();
+
+        // The application read the previous graph for ownership and group continuity.
+        // Discard only that unchanged tracked graph before the authoritative CAS read.
+        foreach (var previous in db.ChangeTracker.Entries<CartShippingDraft>()
+                     .Where(entry => entry.Entity.CartId == draft.CartId)
+                     .Select(entry => entry.Entity)
+                     .ToArray())
+        {
+            DetachDraftGraph(previous);
+        }
+
+        return ReplaceSelectionAsync(draft, groups, isNew: false, expectedSelectionRevision,
+            captured: false, cancellationToken);
+    }
+
+    private async Task<CartShippingDraft> ReplaceSelectionAsync(
+        CartShippingDraft draft,
+        IReadOnlyList<CartShippingDraftGroup> groups,
+        bool isNew,
+        long expectedSelectionRevision,
+        bool captured,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -86,6 +120,12 @@ public sealed class StorefrontShippingDraftStore(OrderDbContext db) : IStorefron
         if (persisted.SelectionRevision != expectedSelectionRevision)
         {
             throw Conflict();
+        }
+
+        if (!captured && (persisted.ShippingGroups.Any(group => group.AcceptedEvidence is not null)
+            || groups.Any(group => group.AcceptedEvidence is not null)))
+        {
+            throw new StorefrontOrderException(StorefrontCapturedSelectionReasons.EvidencePresent);
         }
 
         var root = db.Entry(persisted);
@@ -123,13 +163,16 @@ public sealed class StorefrontShippingDraftStore(OrderDbContext db) : IStorefron
                 draft.UpdatedAt);
             persisted.ApplyRecipientNames(draft.FirstName, draft.LastName);
             // TB-236: توکن قصد کوپن همین انتخاب، در همان مرز اتمیک و با همان ریشه.
-            persisted.SetSelectionCoupon(draft.SelectionCouponCode, draft.UpdatedAt);
-            persisted.SetDestinationIdentity(
-                draft.DestinationCountryId ?? Guid.Empty,
-                draft.DestinationAdministrativeAreaId,
-                draft.DestinationCityId,
-                draft.DestinationServiceAreaId,
-                draft.UpdatedAt);
+            if (captured)
+            {
+                persisted.SetSelectionCoupon(draft.SelectionCouponCode, draft.UpdatedAt);
+                persisted.SetDestinationIdentity(
+                    draft.DestinationCountryId ?? Guid.Empty,
+                    draft.DestinationAdministrativeAreaId,
+                    draft.DestinationCityId,
+                    draft.DestinationServiceAreaId,
+                    draft.UpdatedAt);
+            }
             persisted.BumpSelectionRevision(draft.UpdatedAt);
             root.Property(x => x.SelectionRevision).IsModified = true;
 

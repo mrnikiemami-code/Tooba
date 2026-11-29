@@ -628,72 +628,48 @@ public sealed class StorefrontShippingService
         // سراسریِ authoritative وجود ندارد و این ستون‌ها خالی می‌مانند (گروه‌ها صاحب زمان‌بندی‌اند).
         var scalarDeliveryDate = multiGroupWrite ? null : primary.SelectedDeliveryDate;
         var scalarDeliveryWindow = multiGroupWrite ? null : primary.SelectedDeliveryTimeWindow;
-        if (existing is null)
-        {
-            existing = CartShippingDraft.Create(
-                cart.CartId,
-                hash,
-                cart.Version,
-                prepared.Shipping.RecipientName,
-                prepared.Shipping.ContactMobile,
-                prepared.Shipping.ProvinceName,
-                prepared.Shipping.CityName,
-                prepared.Shipping.PostalAddress,
-                prepared.Shipping.PostalCode,
-                prepared.Shipping.SavedAddressId ?? request.SavedAddressId,
-                primary.MethodCode,
-                primary.MethodLabel,
-                primary.ShippingAmount,
-                primary.MinimumDeliveryDate,
-                scalarDeliveryDate,
-                scalarDeliveryWindow,
-                request.CustomerNote,
-                now);
-            existing.ApplyRecipientNames(names.First, names.Last);
-            if (_actor.IsAuthenticated)
-            {
-                existing.ClearGuestSecret();
-            }
-
-            existing.AddShippingGroups(groups, now);
-            await _drafts.SaveAsync(existing, isNew: true, cancellationToken);
-        }
-        else
+        if (existing is not null)
         {
             EnsureDraftOwnership(existing, guestSecret);
-            existing.Replace(
-                hash,
-                cart.Version,
-                prepared.Shipping.RecipientName,
-                prepared.Shipping.ContactMobile,
-                prepared.Shipping.ProvinceName,
-                prepared.Shipping.CityName,
-                prepared.Shipping.PostalAddress,
-                prepared.Shipping.PostalCode,
-                prepared.Shipping.SavedAddressId ?? request.SavedAddressId,
-                primary.MethodCode,
-                primary.MethodLabel,
-                primary.ShippingAmount,
-                primary.MinimumDeliveryDate,
-                scalarDeliveryDate,
-                scalarDeliveryWindow,
-                request.CustomerNote,
-                now);
-            existing.ApplyRecipientNames(names.First, names.Last);
-            if (_actor.IsAuthenticated)
-            {
-                existing.ClearGuestSecret();
-            }
-
-            // جایگزینی دومرحله‌ای: حذف گروه‌های قبلی پیش از درج مجدد خطوطی که همان cart_line_id را
-            // دارند، تا ایندکس یگانهٔ خط در یک batch واحد نقض نشود.
-            existing.ClearShippingGroups(now);
-            await _drafts.SaveAsync(existing, isNew: false, cancellationToken);
-            existing.AddShippingGroups(groups, now);
-            await _drafts.SaveAsync(existing, isNew: false, cancellationToken);
         }
 
-        return MapDraft(existing);
+        // Prepare a detached intent. Never mutate the tracked previous selection before
+        // the storage boundary owns a transaction and has checked its revision.
+        var intent = CartShippingDraft.Create(
+            cart.CartId,
+            hash,
+            cart.Version,
+            prepared.Shipping.RecipientName,
+            prepared.Shipping.ContactMobile,
+            prepared.Shipping.ProvinceName,
+            prepared.Shipping.CityName,
+            prepared.Shipping.PostalAddress,
+            prepared.Shipping.PostalCode,
+            prepared.Shipping.SavedAddressId ?? request.SavedAddressId,
+            primary.MethodCode,
+            primary.MethodLabel,
+            primary.ShippingAmount,
+            primary.MinimumDeliveryDate,
+            scalarDeliveryDate,
+            scalarDeliveryWindow,
+            request.CustomerNote,
+            now);
+        intent.ApplyRecipientNames(names.First, names.Last);
+        if (_actor.IsAuthenticated)
+        {
+            intent.ClearGuestSecret();
+        }
+
+        if (existing is null)
+        {
+            intent.AddShippingGroups(groups, now);
+            await _drafts.SaveAsync(intent, isNew: true, cancellationToken);
+            return MapDraft(intent);
+        }
+
+        var stored = await _drafts.ReplaceLegacySelectionAsync(
+            intent, groups, existing.SelectionRevision, cancellationToken);
+        return MapDraft(stored);
     }
 
     /// <summary>

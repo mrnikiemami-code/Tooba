@@ -52,3 +52,6 @@ Read-only scoped architect source/evidence audit at a02cf4a1472d1d9e79d441654158
 
 ## Consolidated source closure — 2026-11-29
 Owner requested all identified Offer corrections before one worker build. Direct architect source work completed through the closure register; see [CLOSURE-REGISTER.md](CLOSURE-REGISTER.md) and [CLOSURE-VERIFICATION.md](CLOSURE-VERIFICATION.md). Exact current remote tip is the candidate to build, not the old 04f4a12 worker receipt. Status SOURCE_REPAIRS_COMMITTED / BUILD_AND_CONNECTED_ACCEPTANCE_PENDING. No worker build or runtime test in this session. Keep all outstanding verification truthful and do not start Discounts automatically.
+
+## Latest closure follow-up (after 088a7b91)
+See CLOSURE-REGISTER.md and CLOSURE-VERIFICATION.md; raw closure-verification/closure-ledger.json and shipping-ledger-storefront.json retain historical findings. Legacy selection atomic replacement source repair is pending connected regression. Do not repeat prior source repairs or enter Discount before architect closure.

@@ -500,6 +500,23 @@ public sealed class ShippingGroupIdentityContinuityTests
             return Task.CompletedTask;
         }
 
+        public Task<CartShippingDraft> ReplaceLegacySelectionAsync(
+            CartShippingDraft value,
+            IReadOnlyList<CartShippingDraftGroup> groups,
+            long expectedSelectionRevision,
+            CancellationToken cancellationToken)
+        {
+            Assert.Equal(expectedSelectionRevision, _draft!.SelectionRevision);
+            for (var revision = 0L; revision <= expectedSelectionRevision; revision++)
+            {
+                value.BumpSelectionRevision(value.UpdatedAt);
+            }
+            value.AddShippingGroups(groups, value.UpdatedAt);
+            _draft = value;
+            SaveCalls++;
+            return Task.FromResult(value);
+        }
+
         public Task<CartShippingDraft?> GetForCapturedSelectionAsync(Guid cartId, CancellationToken cancellationToken) =>
             GetByCartIdAsync(cartId, cancellationToken);
 
