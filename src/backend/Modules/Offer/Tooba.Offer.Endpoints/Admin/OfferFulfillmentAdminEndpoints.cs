@@ -318,7 +318,8 @@ public static class OfferFulfillmentAdminEndpoints
         await authorizer.RequireManageAsync(context, cancellationToken);
         var result = await sender.Send(
             new Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods.GetOfferShippingMethodsQuery(
-                offerId, RequestLanguage(context)),
+                offerId, RequestLanguage(context), ReadPage(context, "page", 1, 100_000),
+                ReadPage(context, "pageSize", 100, 100), ReadSearch(context)),
             cancellationToken);
         return api.From(result);
     }
@@ -350,9 +351,35 @@ public static class OfferFulfillmentAdminEndpoints
 
         var result = await sender.Send(
             new Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods.ListOfferShippingMethodOptionsQuery(
-                responsibility, shippingTypeId, sellerPartyId, RequestLanguage(context)),
+                responsibility, shippingTypeId, sellerPartyId, RequestLanguage(context),
+                ReadPage(context, "page", 1, 100_000), ReadPage(context, "pageSize", 100, 100),
+                ReadSearch(context), ReadIncludeIds(context)),
             cancellationToken);
         return api.From(result);
+    }
+
+    private static int ReadPage(HttpContext context, string key, int fallback, int maximum)
+    {
+        var raw = context.Request.Query[key].ToString();
+        if (string.IsNullOrEmpty(raw)) return fallback;
+        if (!int.TryParse(raw, out var value) || value < 1 || value > maximum)
+            throw new SemanticException(new SemanticError(OfferErrorCodes.FulfillmentBodyMalformed));
+        return value;
+    }
+
+    private static string? ReadSearch(HttpContext context)
+    {
+        var search = context.Request.Query["search"].ToString().Trim();
+        if (search.Length > 200) throw new SemanticException(new SemanticError(OfferErrorCodes.FulfillmentBodyMalformed));
+        return search.Length == 0 ? null : search;
+    }
+
+    private static IReadOnlyList<Guid> ReadIncludeIds(HttpContext context)
+    {
+        var values = context.Request.Query["includeId"];
+        if (values.Count > 100) throw new SemanticException(new SemanticError(OfferErrorCodes.FulfillmentBodyMalformed));
+        return values.Select(value => ParseOptionalGuid(value)
+            ?? throw new SemanticException(new SemanticError(OfferErrorCodes.FulfillmentBodyMalformed))).Distinct().ToArray();
     }
 
     private static string? RequestLanguage(HttpContext context)

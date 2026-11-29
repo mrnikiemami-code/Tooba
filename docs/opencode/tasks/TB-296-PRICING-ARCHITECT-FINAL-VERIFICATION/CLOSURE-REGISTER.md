@@ -6,7 +6,7 @@ Base: 2fe8fb869ecd97d4000bb59d59a8261b91ef1cac. Scope: Offer closure only, no Di
 | C01 | First save Active/Draft | corrected 5dd0b3c | pending |
 | C02 | Edit activation before owner writes | corrected in this commit: activation deferred until other intended writes and independent readback; use current revision, not a fresh conflicting one | pending |
 | C03 | Return policy precreate authority | corrected: authenticated CQRS reference, shared strict parser/hook; new form no invented policy; fail-closed save; focused tests added | pending |
-| C04 | Shipping options scale/paging | open | pending |
+| C04 | Shipping options scale/paging | corrected bounded API page/search and selected-ID hydration, server-authoritative picker with more/retry; underlying owner publication enumeration still needs performance hardening | pending |
 | C05 | Actual group semantics | open; preserve existing independent group behavior; no invented grouping policy | pending |
 | C06 | Offered allocation initial save | open | pending |
 | C07 | Seller/locale/history/rollback/future publication evidence | pending connected verification | pending |

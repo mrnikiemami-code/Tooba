@@ -518,6 +518,10 @@ export interface AdminShippingMethodOptionsPage {
   mode: "Automatic" | "Specific";
   selectedMethodIds: string[];
   methods: AdminShippingMethodOptionRow[];
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+  selectedMethods?: AdminShippingMethodOptionRow[];
 }
 
 export function mapShippingMethodsPage(value: unknown): AdminShippingMethodOptionsPage | null {
@@ -534,8 +538,9 @@ export function mapShippingMethodsPage(value: unknown): AdminShippingMethodOptio
       || !Array.isArray(rawMethods) || !Array.isArray(rawSelected)
       || !rawSelected.every((id): id is string => typeof id === "string" && id.length > 0)
       || new Set(rawSelected).size !== rawSelected.length) return null;
-  const methods: AdminShippingMethodOptionRow[] = [];
-  for (const raw of rawMethods) {
+  function parseRows(values: unknown[]): AdminShippingMethodOptionRow[] | null {
+    const methods: AdminShippingMethodOptionRow[] = [];
+    for (const raw of values) {
     const row = record(raw);
     if (!row || Array.isArray(raw)) return null;
     const methodId = prop(row, "methodId", "MethodId");
@@ -546,8 +551,20 @@ export function mapShippingMethodsPage(value: unknown): AdminShippingMethodOptio
         || typeof label !== "string" || !label || (optionCode !== null && typeof optionCode !== "string")) return null;
     methods.push({ methodId, serviceCode, optionCode, label });
   }
-  if (new Set(methods.map(row => row.methodId)).size !== methods.length) return null;
-  return { responsibility, shippingTypeId: typeId, mode, selectedMethodIds: rawSelected, methods };
+    return new Set(methods.map(row => row.methodId)).size === methods.length ? methods : null;
+  }
+  const methods = parseRows(rawMethods);
+  const rawIncluded = prop(item, "selectedMethods", "SelectedMethods");
+  const selectedMethods = rawIncluded == null ? undefined : Array.isArray(rawIncluded) ? parseRows(rawIncluded) : null;
+  const page = prop(item, "page", "Page"), pageSize = prop(item, "pageSize", "PageSize"), totalCount = prop(item, "totalCount", "TotalCount");
+  if (!methods || selectedMethods === null) return null;
+  if (page === undefined && pageSize === undefined && totalCount === undefined)
+    return { responsibility, shippingTypeId: typeId, mode, selectedMethodIds: rawSelected, methods, selectedMethods };
+  if (typeof page !== "number" || !Number.isSafeInteger(page) || page < 1
+      || typeof pageSize !== "number" || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100
+      || typeof totalCount !== "number" || !Number.isSafeInteger(totalCount) || totalCount < 0
+      || methods.length > pageSize || methods.length > totalCount || !selectedMethods) return null;
+  return { responsibility, shippingTypeId: typeId, mode, selectedMethodIds: rawSelected, methods, selectedMethods, page, pageSize, totalCount };
 }
 
 export async function loadAdminOfferShippingMethods(offerId: string): Promise<AdminShippingMethodOptionsPage | null> {
@@ -566,6 +583,7 @@ export async function loadAdminShippingMethodOptions(
   responsibility: "Seller" | "Platform" | null,
   shippingTypeId: string | null,
   languageCode: string,
+  request: import("../../../lib/offer-workspace/types").OfferShippingMethodPageRequest = {},
 ): Promise<AdminShippingMethodOptionsPage | null> {
   try {
     await prepareAdminDevActor();
@@ -574,6 +592,10 @@ export async function loadAdminShippingMethodOptions(
     if (shippingTypeId) params.set("shippingTypeId", shippingTypeId);
     if (sellerPartyId) params.set("sellerPartyId", sellerPartyId);
     params.set("language", languageCode);
+    params.set("page", String(request.page ?? 1));
+    params.set("pageSize", String(request.pageSize ?? 100));
+    if (request.search?.trim()) params.set("search", request.search.trim());
+    for (const id of request.includeIds ?? []) params.append("includeId", id);
     const response = await fetch(`/v1/admin/offers/shipping-methods?${params.toString()}`, { headers: headers() });
     if (!response.ok) return null;
     return mapShippingMethodsPage(await response.json());

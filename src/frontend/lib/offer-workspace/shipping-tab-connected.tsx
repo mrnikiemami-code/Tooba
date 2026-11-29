@@ -22,6 +22,13 @@ interface ShippingTabConnectedProps {
   mode: OfferShippingSelectionMode;
   selectedMethodIds: string[];
   methodOptions: OfferShippingMethodOption[];
+  pickerOptions?: OfferShippingMethodOption[];
+  selectedOptions?: OfferShippingMethodOption[];
+  selectionLoading?: boolean;
+  onSearchMethods?: (value: string) => void;
+  onMoreMethods?: () => void;
+  hasMoreMethods?: boolean;
+  onRetryMethods?: () => void;
   methodsLoading: boolean;
   methodsError: string | null;
   saving: boolean;
@@ -52,6 +59,13 @@ export function ShippingTabConnected(props: ShippingTabConnectedProps) {
       mode={props.mode}
       selectedMethodIds={props.selectedMethodIds}
       methodOptions={props.methodOptions}
+      pickerOptions={props.pickerOptions}
+      selectedOptions={props.selectedOptions}
+      selectionLoading={props.selectionLoading}
+      onSearchMethods={props.onSearchMethods}
+      onMoreMethods={props.onMoreMethods}
+      hasMoreMethods={props.hasMoreMethods}
+      onRetryMethods={props.onRetryMethods}
       methodsLoading={props.methodsLoading}
       methodsError={props.methodsError}
       saving={props.saving}

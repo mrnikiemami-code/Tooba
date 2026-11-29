@@ -11,7 +11,7 @@ export interface SearchableSelectOption {
 }
 
 /** Local searchable selection for an already authorized bounded option list. */
-export function SearchableSelect({ options, value, onChange, label, placeholder, searchLabel, emptyLabel, disabled, testId, fitViewport = false }: {
+export function SearchableSelect({ options, value, onChange, label, placeholder, searchLabel, emptyLabel, disabled, testId, fitViewport = false, onSearchChange, onLoadMore, loadMoreLabel, loading, loadingLabel }: {
   options: SearchableSelectOption[];
   value: string;
   onChange: (value: string) => void;
@@ -22,6 +22,11 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
   disabled?: boolean;
   testId?: string;
   fitViewport?: boolean;
+  onSearchChange?: (value: string) => void;
+  onLoadMore?: () => void;
+  loadMoreLabel?: string;
+  loading?: boolean;
+  loadingLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -30,10 +35,10 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
-  const filtered = options.filter(row => (row.searchText ?? row.label).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const filtered = onSearchChange ? options : options.filter(row => (row.searchText ?? row.label).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selected = options.find(row => row.value === value);
   const current = Math.min(active, Math.max(0, filtered.length - 1));
-  function close(focus = false) { setOpen(false); setQuery(""); setActive(0); setPlacement(null); if (focus) trigger.current?.focus(); }
+  function close(focus = false) { setOpen(false); if (query) onSearchChange?.(""); setQuery(""); setActive(0); setPlacement(null); if (focus) trigger.current?.focus(); }
   function measurePlacement() {
     if (!fitViewport || !trigger.current) return;
     const rect = trigger.current.getBoundingClientRect();
@@ -88,15 +93,17 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
             <input ref={input} type="search" role="combobox" aria-expanded="true" aria-controls={id}
               aria-activedescendant={filtered[current] ? id + "-" + current : undefined} aria-label={searchLabel} placeholder={searchLabel}
               className="min-h-11 w-full rounded-ds border border-border bg-surface ps-9 pe-2 text-sm"
-              value={query} onChange={event => { setQuery(event.target.value); setActive(0); }} data-testid={testId ? testId + "-search" : undefined} />
+              value={query} onChange={event => { setQuery(event.target.value); onSearchChange?.(event.target.value); setActive(0); }} data-testid={testId ? testId + "-search" : undefined} />
           </div>
           <div id={id} role="listbox" aria-label={label} className={cn("max-h-60 overflow-y-auto", fitViewport && "min-h-0 flex-1")}>
             {filtered.map((row, i) => <button type="button" role="option" aria-selected={row.value === value} id={id + "-" + i} key={row.value}
               data-testid={testId ? testId + "-option" : undefined} data-value={row.value}
               className={cn("block w-full min-h-11 rounded-ds px-3 py-2 text-start text-sm break-words", i === current && "bg-secondary", row.value === value && "font-semibold")}
               onMouseEnter={() => setActive(i)} onClick={() => choose(row.value)}>{row.label}</button>)}
-            {!filtered.length ? <div className="px-3 py-2 text-sm text-muted" role="status">{emptyLabel}</div> : null}
+            {!filtered.length && !loading ? <div className="px-3 py-2 text-sm text-muted" role="status">{emptyLabel}</div> : null}
+            {loading ? <div className="px-3 py-2 text-sm text-muted" role="status">{loadingLabel}</div> : null}
           </div>
+          {onLoadMore && !loading ? <button type="button" className="min-h-11 shrink-0 text-sm" onClick={onLoadMore}>{loadMoreLabel}</button> : null}
         </div>
       ) : null}
     </div>

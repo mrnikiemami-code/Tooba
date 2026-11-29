@@ -68,7 +68,7 @@ export default function AdminOfferDetailPage() {
       saveOfferedQuantity: (quantity, version, operationId) => writeAdminOfferedQuantity(offerId, quantity, version, operationId),
       loadShippingTypes: () => loadAdminShippingTypes(),
       loadShippingMethodOptions: (input) =>
-        loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code),
+        loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code, input),
       onCreated: () => undefined,
       onCancel: () => router.push(localizePath("/admin/offers")),
     }),

@@ -166,6 +166,17 @@ export interface OfferShippingMethodOptionsPage {
   mode: OfferShippingSelectionMode;
   selectedMethodIds: string[];
   methods: OfferShippingMethodOption[];
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+  selectedMethods?: OfferShippingMethodOption[];
+}
+
+export interface OfferShippingMethodPageRequest {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  includeIds?: string[];
 }
 
 export interface OfferInventoryLocationOption {
@@ -301,7 +312,7 @@ export interface OfferWorkspaceAdapter {
     sellerPartyId?: string | null;
     responsibility: OfferFulfillmentResponsibility | null;
     shippingTypeId: string | null;
-  }) => Promise<OfferShippingMethodOptionsPage | null>;
+  } & OfferShippingMethodPageRequest) => Promise<OfferShippingMethodOptionsPage | null>;
   onCreated: (offerId: string) => void;
   onCancel: () => void;
 }

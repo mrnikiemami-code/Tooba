@@ -89,7 +89,7 @@ export default function AdminCreateOfferPage() {
         findAdminActiveOffer(sellerPartyId, catalogVariantId, channel),
       loadShippingTypes: () => loadAdminShippingTypes(),
       loadShippingMethodOptions: (input) =>
-        loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code),
+        loadAdminShippingMethodOptions(input.sellerPartyId ?? null, input.responsibility, input.shippingTypeId, offerLocale.code, input),
       loadReturnPolicy: loadAdminOfferReturnPolicy,
       loadChannels: () => loadAdminAllowedOfferChannels(),
       loadCurrencies: () => loadAdminOfferCurrencies(),

@@ -24,4 +24,8 @@ public sealed record OfferShippingMethodOptionsPage(
     Guid? ShippingTypeId,
     OfferShippingSelectionMode Mode,
     IReadOnlyList<Guid> SelectedMethodIds,
-    IReadOnlyList<OfferShippingMethodOption> Methods);
+    IReadOnlyList<OfferShippingMethodOption> Methods,
+    int Page = 1,
+    int PageSize = 100,
+    int TotalCount = 0,
+    IReadOnlyList<OfferShippingMethodOption>? SelectedMethods = null);

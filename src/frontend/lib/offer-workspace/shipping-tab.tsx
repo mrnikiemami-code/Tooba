@@ -26,6 +26,13 @@ export interface ShippingTabProps {
   mode: OfferShippingSelectionMode;
   selectedMethodIds: string[];
   methodOptions: OfferShippingMethodOption[];
+  pickerOptions?: OfferShippingMethodOption[];
+  selectedOptions?: OfferShippingMethodOption[];
+  selectionLoading?: boolean;
+  onSearchMethods?: (value: string) => void;
+  onMoreMethods?: () => void;
+  hasMoreMethods?: boolean;
+  onRetryMethods?: () => void;
   methodsLoading: boolean;
   methodsError: string | null;
   saving: boolean;
@@ -47,7 +54,7 @@ export function ShippingTab(props: ShippingTabProps) {
         : t.shippingUnassigned;
   const typeLabel = props.shippingTypes.find((type) => type.shippingTypeId === props.shippingTypeId)?.label;
   const selectedLabels = props.selectedMethodIds.map((id) => {
-    const option = props.methodOptions.find((row) => row.methodId === id);
+    const option = (props.selectedOptions ?? props.methodOptions).find((row) => row.methodId === id);
     return { id, option };
   });
 
@@ -105,7 +112,7 @@ export function ShippingTab(props: ShippingTabProps) {
   }
 
   const ready = Boolean(props.responsibility && props.shippingTypeId);
-  const addOptions: SearchableSelectOption[] = props.methodOptions
+  const addOptions: SearchableSelectOption[] = (props.pickerOptions ?? props.methodOptions)
     .filter((method) => !props.selectedMethodIds.includes(method.methodId))
     .map((method) => ({
       value: method.methodId,
@@ -198,7 +205,7 @@ export function ShippingTab(props: ShippingTabProps) {
                 {selectedLabels.map(({ id, option }) => (
                   <span key={id} className={`${styles.chip} ${option ? "" : tab.chipStale}`}>
                     <span className={tab.readonlyChip}>
-                      {option ? option.label : t.shippingMethodStale}
+                      {option ? option.label : props.selectionLoading ? t.loading : t.shippingMethodStale}
                       {option ? <span className={tab.chipCode} dir="ltr">{option.optionCode ? `${option.serviceCode}:${option.optionCode}` : option.serviceCode}</span> : null}
                     </span>
                     <button
@@ -225,13 +232,18 @@ export function ShippingTab(props: ShippingTabProps) {
                   placeholder={t.shippingAddMethod}
                   searchLabel={t.shippingSearchMethod}
                   emptyLabel={t.shippingNoMethodResults}
-                  disabled={!addOptions.length || props.methodsLoading}
+                  disabled={!props.onSearchMethods && (!addOptions.length || props.methodsLoading)}
+                  onSearchChange={props.onSearchMethods}
+                  onLoadMore={props.hasMoreMethods ? props.onMoreMethods : undefined}
+                  loadMoreLabel={t.nextPage}
+                  loading={props.methodsLoading}
+                  loadingLabel={t.loading}
                   fitViewport
                   testId="offer-shipping-method-picker"
                 />
               </div>
               {props.methodsLoading ? <p className={styles.resultMeta} role="status">{t.loading}</p> : null}
-              {props.methodsError ? <p className={styles.fieldErr} role="status" data-testid="offer-shipping-methods-error">{props.methodsError}</p> : null}
+              {props.methodsError ? <div className={styles.fieldErr} role="status" data-testid="offer-shipping-methods-error">{props.methodsError} {props.onRetryMethods ? <button type="button" className={styles.btn} onClick={props.onRetryMethods}>{t.retry}</button> : null}</div> : null}
               {!props.methodsLoading && !props.methodsError && !props.methodOptions.length ? (
                 <p className={styles.fieldHint} role="status">{t.shippingNoMethods}</p>
               ) : emptySelected ? (

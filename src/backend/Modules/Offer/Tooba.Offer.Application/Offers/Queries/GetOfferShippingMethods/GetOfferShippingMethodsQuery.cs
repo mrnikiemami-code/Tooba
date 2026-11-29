@@ -13,7 +13,7 @@ namespace Tooba.Offer.Application.Offers.Queries.GetOfferShippingMethods;
 /// <summary>Reads the current selection and the published active eligible methods of one existing offer.</summary>
 /// <param name="OfferId">Existing offer identity.</param>
 /// <param name="LanguageCode">Active UI language code for the stored display name.</param>
-public sealed record GetOfferShippingMethodsQuery(Guid OfferId, string? LanguageCode = null)
+public sealed record GetOfferShippingMethodsQuery(Guid OfferId, string? LanguageCode = null, int Page = 1, int PageSize = 100, string? Search = null)
     : IRequest<Result<OfferShippingMethodOptionsPage>>;
 
 /// <summary>
@@ -53,12 +53,9 @@ public sealed class GetOfferShippingMethodsHandler(
             responsibilities, offer.FulfillmentShippingTypeId, offer.SellerPartyId,
             request.LanguageCode, cancellationToken);
 
-        return Result.Success(new OfferShippingMethodOptionsPage(
-            responsibilities,
-            offer.FulfillmentShippingTypeId,
-            mode,
-            selected,
-            methods));
+        return Result.Success(OfferShippingMethodOptionsReader.Page(
+            responsibilities, offer.FulfillmentShippingTypeId, mode, selected, methods,
+            request.Page, request.PageSize, request.Search, selected));
     }
 }
 
@@ -75,7 +72,9 @@ public sealed record ListOfferShippingMethodOptionsQuery(
     OfferFulfillmentResponsibility? Responsibility,
     Guid? ShippingTypeId,
     Guid? SellerPartyId,
-    string? LanguageCode = null) : IRequest<Result<OfferShippingMethodOptionsPage>>;
+    string? LanguageCode = null,
+    int Page = 1, int PageSize = 100, string? Search = null,
+    IReadOnlyList<Guid>? IncludeIds = null) : IRequest<Result<OfferShippingMethodOptionsPage>>;
 
 /// <summary>Admin-only create-surface read of eligible methods; no persistence.</summary>
 public sealed class ListOfferShippingMethodOptionsHandler(
@@ -95,12 +94,9 @@ public sealed class ListOfferShippingMethodOptionsHandler(
             request.Responsibility, request.ShippingTypeId, request.SellerPartyId ?? Guid.Empty,
             request.LanguageCode, cancellationToken);
 
-        return Result.Success(new OfferShippingMethodOptionsPage(
-            request.Responsibility,
-            request.ShippingTypeId,
-            OfferShippingSelectionMode.Automatic,
-            [],
-            methods));
+        return Result.Success(OfferShippingMethodOptionsReader.Page(
+            request.Responsibility, request.ShippingTypeId, OfferShippingSelectionMode.Automatic, [],
+            methods, request.Page, request.PageSize, request.Search, request.IncludeIds ?? []));
     }
 }
 
@@ -109,6 +105,25 @@ public sealed class ListOfferShippingMethodOptionsHandler(
 /// </summary>
 internal static class OfferShippingMethodOptionsReader
 {
+    internal static OfferShippingMethodOptionsPage Page(
+        OfferFulfillmentResponsibility? responsibility, Guid? typeId, OfferShippingSelectionMode mode,
+        IReadOnlyList<Guid> selected, IReadOnlyList<OfferShippingMethodOption> methods,
+        int page, int pageSize, string? search, IReadOnlyList<Guid> includeIds)
+    {
+        page = Math.Clamp(page, 1, 100_000);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var term = search?.Trim();
+        var filtered = string.IsNullOrEmpty(term) ? methods : methods.Where(row =>
+            row.Label.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || row.ServiceCode.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || (row.OptionCode?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (row.OptionCode is not null && $"{row.ServiceCode}:{row.OptionCode}".Contains(term, StringComparison.OrdinalIgnoreCase))).ToArray();
+        var included = includeIds.ToHashSet();
+        return new OfferShippingMethodOptionsPage(responsibility, typeId, mode, selected,
+            filtered.Skip((page - 1) * pageSize).Take(pageSize).ToArray(), page, pageSize, filtered.Count,
+            methods.Where(row => included.Contains(row.MethodId)).ToArray());
+    }
+
     internal static async Task<IReadOnlyList<OfferShippingMethodOption>> ListAsync(
         IOfferShippingMethodLookup methodCatalog,
         IShippingTypeReader shippingTypes,

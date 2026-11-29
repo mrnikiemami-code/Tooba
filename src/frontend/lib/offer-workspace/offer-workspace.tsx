@@ -352,7 +352,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
     isEdit,
     sellerPartyId: isEdit ? detail?.sellerPartyId ?? null : selectedSeller?.sellerPartyId ?? adapter.fixedSeller?.sellerPartyId ?? null,
     responsibility,
-    shippingTypeId,
+    shippingTypeId, selectedIds: shippingMethodIds,
     errorMessage: t.shippingMethodsError,
   });
   const shippingMethodOptions = shippingMethods.options;
@@ -389,7 +389,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
   const actions = createOfferActions({
     adapter, t, isEdit, detail, draft, selectedSeller, selectedProduct, selectedVariant, selectedChannel, localInventory, currencies, currencyReferenceUnavailable: currencyReference.status === "loading" || currencyReference.status === "unavailable",
     returnPolicy: returnReference.policy, createReady: createReady && !createCommitted.current, identityReady, activeConflict, saving, saveRef, saveNeedsReload, saveReloading,
-    priceChanged, commercialChanged, stockChanged, offeredChanged, shippingChanged, responsibility, shippingTypeId, shippingMode, shippingMethodIds, shippingReferenceBlocked: shippingMode === "Specific" && (!responsibility || !shippingTypeId || shippingMethodsLoading || !!shippingMethodsError || shippingMethodIds.length === 0 || shippingMethodIds.some(id => !shippingMethodOptions.some(option => option.methodId === id))),
+    priceChanged, commercialChanged, stockChanged, offeredChanged, shippingChanged, responsibility, shippingTypeId, shippingMode, shippingMethodIds, shippingReferenceBlocked: shippingMode === "Specific" && (!responsibility || !shippingTypeId || shippingMethods.selectionLoading || !!shippingMethods.selectionError || shippingMethodIds.length === 0 || shippingMethodIds.some(id => !shippingMethods.selectedOptions.some(option => option.methodId === id))),
     setDraft, setDetail, setSaving, setSaveError, setSaveNotice, setSaveNeedsReload, setSaveRetryable,
     setSaveReloading, setTabError, setActiveTab, setActiveConflict, setShippingSaving, setShippingError,
     setShippingNotice, setShowCreateErrors, showBlocking, applyLoadedDetail,
@@ -754,7 +754,7 @@ export function OfferWorkspace({ adapter, renderExtras, localeDefinition, messag
             shippingTypeId={shippingTypeId}
             mode={shippingMode}
             selectedMethodIds={shippingMethodIds}
-            methodOptions={shippingMethodOptions}
+            methodOptions={shippingMethodOptions} pickerOptions={shippingMethods.pickerOptions} selectedOptions={shippingMethods.selectedOptions} selectionLoading={shippingMethods.selectionLoading} onSearchMethods={shippingMethods.search} onMoreMethods={shippingMethods.loadMore} hasMoreMethods={shippingMethods.hasMore} onRetryMethods={shippingMethods.retry}
             methodsLoading={shippingMethodsLoading}
             methodsError={shippingMethodsError}
             saving={shippingSaving}
