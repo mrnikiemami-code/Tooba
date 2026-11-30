@@ -1,0 +1,6 @@
+# Architect R3A source receipt — not runtime acceptance
+- Source correction commit 30f83a6a727bd17b5e594ed37dc9d5f7fb82578d: four route-local preview files (canonical AppDataGrid, separate local draft workspace, standard searchable selection, read-only usage). Actual GitHub HEAD read back; no Host/DB/product source change.
+- Follow-up: custom blank draft uses custom sentinel, local hypothetical simulator explicitly labels assumption, context reset, focused browser smoke script on existing port 3000. Script not executed. It does not cover every case.
+- Design boundary: bounded in-memory fixtures, no real persistence or server paging proof; grid adapter uses existing bounded query contract. Complete multi-rule, scope/filter/exclusions, typed tri-state, multiple rewards per tier, funding duplication, full view, complete simulator, 35 pattern semantics, scale design and R2 documentation reconciliation still pending.
+- Existing Windows workspace and running browser are inaccessible from architect's GitHub connector. No tsc/build/Playwright executed here; all matrix cases remain NOT_RUN until actual local verification. R2 evidence is historical and not proof for R3A.
+- Use only existing :3000 and :5088 and existing DBs; do not launch any new process or port. No external agents dispatched.

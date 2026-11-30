@@ -35,14 +35,14 @@ export function PromotionDesignPreviewScreen() {
   const open = useCallback((row:PreviewCampaign, nextMode:"edit"|"view")=>{
     const copy=previewCloneCampaign(row);
     initial.current=JSON.stringify(copy);
-    setDraft(copy);setMode(nextMode);setScreen("basic");setNotice("");
+    setDraft(copy);setMode(nextMode);setScreen("basic");setNotice("");setCartId("cart-basket");setCouponCode("");
   },[]);
   const patch=(p:Partial<PreviewCampaign>)=>{if(mode==="edit")setDraft(current=>current?{...current,...p}:current);};
   const edit = (id:string)=>{const row=campaigns.find(x=>x.id===id);if(row?.status==="draft")open(row,"edit");};
   const view = (id:string)=>{const row=campaigns.find(x=>x.id===id);if(row)open(row,"view");};
   const duplicate = (id:string)=>{const row=campaigns.find(x=>x.id===id);if(!row)return;const copy=previewCloneCampaign(row);open({...copy,id:"campaign-copy-"+serial.current++,version:1,status:"draft",limits:{...copy.limits,usedTotal:0,usedByCustomer:0,consumedMinor:0}},"edit");};
   const makeNew = ()=>{
-    const row=previewCampaignFromTemplate("campaign-new-"+serial.current++,{"lang-fa":"","lang-en":""},"P35",{condition:previewNewGroup("g-1"),rewards:[],stacking:"stackable",priority:100,exclusiveGroup:null,limits:previewEmptyLimits(),claimPolicy:"auto",couponCode:null});
+    const row=previewCampaignFromTemplate("campaign-new-"+serial.current++,{"lang-fa":"","lang-en":""},"custom",{condition:previewNewGroup("g-1"),rewards:[],stacking:"stackable",priority:100,exclusiveGroup:null,limits:previewEmptyLimits(),claimPolicy:"auto",couponCode:null});
     open({...row,validFrom:"",validTo:""},"edit");
   };
   const back=()=>{
@@ -102,7 +102,7 @@ export function PromotionDesignPreviewScreen() {
         {screen==="rewards"?<PreviewRewardEditor campaign={draft} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/>:null}
         {screen==="tiers"?<PreviewTierEditor campaign={draft} cart={previewCart(cartId)} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/>:null}
         {screen==="funding"?<PreviewFunding campaign={draft} locale={locale} messages={m} onChangeLimits={limits=>patch({limits})} onChangeStacking={patch} onChangeRewards={rewards=>patch({rewards})}/>:null}
-        {screen==="simulator"?<><p role="note" className="text-xs text-muted">{fa?"شبیه‌ساز فعلی نمونه محدود است؛ هنوز بازه چندپاداش و وضعیت نامشخص را اثبات نمی‌کند.":"Existing sample simulator does not yet prove multi-benefit ranges or unknown facts."}</p><PreviewSimulator campaigns={[draft]} locale={locale} messages={m} cartId={cartId} couponCode={couponCode} onCartChange={setCartId} onCouponChange={setCouponCode}/></>:null}
+        {screen==="simulator"?<><p role="note" className="text-xs text-muted">{fa?"شبیه‌سازی فرضی در صورت فعال شدن پیش‌نویس؛ داده نمونه محدود است و بازه چندپاداش یا وضعیت نامشخص هنوز اثبات نشده است.":"Hypothetical simulation if the draft were active; sample data does not yet prove multi-benefit ranges or unknown facts."}</p><PreviewSimulator campaigns={[{...draft,status:"active"}]} locale={locale} messages={m} cartId={cartId} couponCode={couponCode} onCartChange={setCartId} onCouponChange={setCouponCode}/></>:null}
       </>}
     </section>:null}
   </div>;
