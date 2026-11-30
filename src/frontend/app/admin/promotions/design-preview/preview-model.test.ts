@@ -322,7 +322,7 @@ test("TEMPLATES: all 35 pattern ids are present, unique and carry a start config
   assert.equal(PREVIEW_PATTERNS.length, 35);
   assert.equal(new Set(PREVIEW_PATTERNS.map((pattern) => pattern.id)).size, 35);
   for (let index = 1; index <= 35; index += 1) {
-    const id = `P0-${String(index).padStart(2, "0")}`;
+    const id = `P${String(index).padStart(2, "0")}`;
     const pattern = PREVIEW_PATTERNS.find((row) => row.id === id);
     assert.ok(pattern, `${id} must be in the catalog`);
     assert.ok(pattern.titles["lang-fa"]?.trim() && pattern.titles["lang-en"]?.trim(), `${id} needs both titles`);
@@ -335,12 +335,12 @@ test("TEMPLATES: all 35 pattern ids are present, unique and carry a start config
 });
 
 test("TEMPLATES: seeding a campaign keeps the pattern id and isolates it from the fixture", () => {
-  const seeded = previewTemplateSeed("P0-32", "campaign-from-template");
+  const seeded = previewTemplateSeed("P32", "campaign-from-template");
   assert.ok(seeded);
-  assert.equal(seeded.patternId, "P0-32");
+  assert.equal(seeded.patternId, "P32");
   assert.equal(seeded.status, "draft");
   (seeded.names as Record<string, string>)["lang-fa"] = "changed";
-  assert.notEqual(PREVIEW_PATTERNS.find((row) => row.id === "P0-32")!.titles["lang-fa"], "changed");
+  assert.notEqual(PREVIEW_PATTERNS.find((row) => row.id === "P32")!.titles["lang-fa"], "changed");
 });
 
 test("FIXTURES: carts and campaigns reference real offers and patterns", () => {

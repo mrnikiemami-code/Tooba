@@ -347,7 +347,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-offer-20",
     version: 3,
     names: { "lang-fa": "۲۰٪ روی کفش ورزشی آرمان", "lang-en": "20% off Arman sport shoes" },
-    patternId: "P0-01",
+    patternId: "P01",
     status: "active",
     validFrom: "2026-11-01T00:00:00Z",
     validTo: "2026-12-31T23:59:59Z",
@@ -373,7 +373,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-digital-10",
     version: 2,
     names: { "lang-fa": "۱۰٪ روی کالای دیجیتال (تأمین فروشنده)", "lang-en": "10% off digital goods (seller funded)" },
-    patternId: "P0-04",
+    patternId: "P04",
     status: "active",
     validFrom: "2026-11-10T00:00:00Z",
     validTo: "2026-12-20T23:59:59Z",
@@ -402,7 +402,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-spend-tier",
     version: 1,
     names: { "lang-fa": "پلهٔ مبلغ خرید ۵ و ۱۰ میلیون", "lang-en": "Spend tiers at 5M and 10M" },
-    patternId: "P0-10",
+    patternId: "P10",
     status: "active",
     validFrom: "2026-11-15T00:00:00Z",
     validTo: "2026-12-15T23:59:59Z",
@@ -429,7 +429,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-free-shipping",
     version: 4,
     names: { "lang-fa": "ارسال رایگان بالای ۳ میلیون", "lang-en": "Free shipping above 3M" },
-    patternId: "P0-16",
+    patternId: "P16",
     status: "active",
     validFrom: "2026-11-01T00:00:00Z",
     validTo: "2026-12-31T23:59:59Z",
@@ -456,7 +456,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-coupon-15",
     version: 5,
     names: { "lang-fa": "کوپن TOOBA15 — ۱۵٪ با سقف", "lang-en": "Coupon TOOBA15 — 15% capped" },
-    patternId: "P0-21",
+    patternId: "P21",
     status: "active",
     validFrom: "2026-11-20T00:00:00Z",
     validTo: "2026-12-05T23:59:59Z",
@@ -493,7 +493,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-flash-bogo",
     version: 1,
     names: { "lang-fa": "خرید ۳ هدیه ۱ — زمان‌دار", "lang-en": "Buy 3 get 1 — scheduled flash" },
-    patternId: "P0-12",
+    patternId: "P12",
     status: "scheduled",
     validFrom: "2026-12-01T00:00:00Z",
     validTo: "2026-12-03T23:59:59Z",
@@ -522,7 +522,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-draft-bundle",
     version: 1,
     names: { "lang-fa": "پیش‌نویس بستهٔ هدفون + کتاب", "lang-en": "Draft bundle: headphones + book" },
-    patternId: "P0-14",
+    patternId: "P14",
     status: "draft",
     validFrom: "2026-12-01T00:00:00Z",
     validTo: "2027-01-31T23:59:59Z",
@@ -551,7 +551,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
     id: "campaign-summer-expired",
     version: 9,
     names: { "lang-fa": "تخفیف تابستانهٔ ۱۴۰۵", "lang-en": "Summer 2026 sale" },
-    patternId: "P0-02",
+    patternId: "P02",
     status: "expired",
     validFrom: "2026-06-01T00:00:00Z",
     validTo: "2026-09-30T23:59:59Z",
@@ -603,31 +603,31 @@ function config(
 }
 
 export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateConfig>> = {
-  "P0-01": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-1"]))]), [
+  "P01": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-1"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 2000, capMinor: null, target: { kind: "offer", ids: ["offer-1"] }, funding: platform }),
   ]),
-  "P0-02": config(allOf("g-1", [predicate("p-1", "categoryId", "in", setValue(["cat-fashion"]))]), [
+  "P02": config(allOf("g-1", [predicate("p-1", "categoryId", "in", setValue(["cat-fashion"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 1500, capMinor: null, target: { kind: "category", ids: ["cat-fashion"] }, funding: platform }),
   ]),
-  "P0-03": config(allOf("g-1", [predicate("p-1", "brandId", "in", setValue(["brand-b"]))]), [
+  "P03": config(allOf("g-1", [predicate("p-1", "brandId", "in", setValue(["brand-b"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 1000, capMinor: null, target: { kind: "brand", ids: ["brand-b"] }, funding: platform }),
   ]),
-  "P0-04": config(allOf("g-1", [predicate("p-1", "sellerPartyId", "in", setValue(["seller-1"]))]), [
+  "P04": config(allOf("g-1", [predicate("p-1", "sellerPartyId", "in", setValue(["seller-1"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 1200, capMinor: null, target: { kind: "seller", ids: ["seller-1"] }, funding: seller }),
   ]),
-  "P0-05": config(anyCart(), [
+  "P05": config(anyCart(), [
     reward({ id: "r-1", kind: "line-fixed", amountMinor: 200_000, target: { kind: "all" }, funding: platform }),
   ]),
-  "P0-06": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(10_000_000))]), [
+  "P06": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(10_000_000))]), [
     reward({ id: "r-1", kind: "cart-fixed", amountMinor: 1_000_000, minSubtotalMinor: 10_000_000, funding: platform }),
   ]),
-  "P0-07": config(anyCart(), [
+  "P07": config(anyCart(), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 3000, capMinor: 1_500_000, target: { kind: "all" }, funding: platform }),
   ]),
-  "P0-08": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-3"]))]), [
+  "P08": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-3"]))]), [
     reward({ id: "r-1", kind: "line-target-price", priceMinor: 1_900_000, target: { kind: "offer", ids: ["offer-3"] }, funding: seller }),
   ]),
-  "P0-09": config(allOf("g-1", [predicate("p-1", "quantity", "gte", numberValue(3))]), [
+  "P09": config(allOf("g-1", [predicate("p-1", "quantity", "gte", numberValue(3))]), [
     reward({
       id: "r-1",
       kind: "quantity-tier",
@@ -639,7 +639,7 @@ export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateCo
       funding: seller,
     }),
   ]),
-  "P0-10": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(5_000_000))]), [
+  "P10": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(5_000_000))]), [
     reward({
       id: "r-1",
       kind: "spend-tier",
@@ -650,86 +650,86 @@ export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateCo
       funding: shared,
     }),
   ]),
-  "P0-11": config(allOf("g-1", [predicate("p-1", "itemCount", "gte", numberValue(3))]), [
+  "P11": config(allOf("g-1", [predicate("p-1", "itemCount", "gte", numberValue(3))]), [
     reward({ id: "r-1", kind: "nth-item", n: 2, selector: "cheapest", percentageBps: 10000, target: { kind: "all" }, funding: platform }),
   ]),
-  "P0-12": config(allOf("g-1", [predicate("p-1", "quantity", "gte", numberValue(3))]), [
+  "P12": config(allOf("g-1", [predicate("p-1", "quantity", "gte", numberValue(3))]), [
     reward({ id: "r-1", kind: "gift-line", triggerQty: 3, giftVariantId: "variant-gift-sample", giftQty: 1, giftUnitPriceMinor: 350_000, inventoryPolicy: "reserve", target: { kind: "all" }, funding: seller }),
   ]),
-  "P0-13": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-2"]))]), [
+  "P13": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-2"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 5000, capMinor: null, target: { kind: "offer", ids: ["offer-4"] }, funding: seller }),
   ]),
-  "P0-14": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-2", "offer-4"]))]), [
+  "P14": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-2", "offer-4"]))]), [
     reward({ id: "r-1", kind: "bundle-price", bundleOfferIds: ["offer-2", "offer-4"], priceMinor: 3_000_000, completeness: "all-of", chooseCount: null, funding: shared }),
   ]),
-  "P0-15": config(allOf("g-1", [predicate("p-1", "itemCount", "gte", numberValue(2))]), [
+  "P15": config(allOf("g-1", [predicate("p-1", "itemCount", "gte", numberValue(2))]), [
     reward({ id: "r-1", kind: "bundle-price", bundleOfferIds: ["offer-1", "offer-2", "offer-4"], priceMinor: 5_500_000, completeness: "choose-n", chooseCount: 2, funding: shared }),
   ]),
-  "P0-16": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(3_000_000))]), [
+  "P16": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(3_000_000))]), [
     reward({ id: "r-1", kind: "shipping", mode: "free", percentageBps: null, amountMinor: null, targetMethods: [], funding: platform }),
   ]),
-  "P0-17": config(allOf("g-1", [predicate("p-1", "categoryId", "in", setValue(["cat-digital"]))]), [
+  "P17": config(allOf("g-1", [predicate("p-1", "categoryId", "in", setValue(["cat-digital"]))]), [
     reward({ id: "r-1", kind: "shipping", mode: "free", percentageBps: null, amountMinor: null, targetMethods: ["standard"], funding: seller }),
   ]),
-  "P0-18": config(anyCart(), [
+  "P18": config(anyCart(), [
     reward({ id: "r-1", kind: "shipping", mode: "percentage", percentageBps: 5000, amountMinor: null, targetMethods: [], funding: shared }),
   ]),
-  "P0-19": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["FREESHIP"]))]), [
+  "P19": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["FREESHIP"]))]), [
     reward({ id: "r-1", kind: "shipping", mode: "free", percentageBps: null, amountMinor: null, targetMethods: [], funding: platform }),
   ], { claimPolicy: "code", couponCode: "FREESHIP", limits: { ...previewEmptyLimits(), totalRedemptionsCap: 1_000, usedTotal: 0 } }),
-  "P0-20": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["TOOBA10"]))]), [
+  "P20": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["TOOBA10"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 1000, capMinor: null, target: { kind: "all" }, funding: platform }),
   ], { claimPolicy: "code", couponCode: "TOOBA10", limits: { ...previewEmptyLimits(), totalRedemptionsCap: 1, usedTotal: 0 } }),
-  "P0-21": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["TOOBA15"]))]), [
+  "P21": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["TOOBA15"]))]), [
     reward({ id: "r-1", kind: "cart-percentage", percentageBps: 1500, capMinor: 1_000_000, minSubtotalMinor: null, funding: platform }),
   ], { claimPolicy: "code", couponCode: "TOOBA15", limits: { ...previewEmptyLimits(), totalRedemptionsCap: 500, usedTotal: 0, budgetMinor: 50_000_000, consumedMinor: 0 } }),
-  "P0-22": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["TOOBA15"]))]), [
+  "P22": config(allOf("g-1", [predicate("p-1", "couponCode", "in", setValue(["TOOBA15"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 1000, capMinor: null, target: { kind: "all" }, funding: platform }),
   ], { claimPolicy: "code", couponCode: "TOOBA15", limits: { ...previewEmptyLimits(), perCustomerCap: 2, usedByCustomer: 0 } }),
-  "P0-23": config(allOf("g-1", [predicate("p-1", "firstPurchase", "isTrue", { kind: "boolean", value: true })]), [
+  "P23": config(allOf("g-1", [predicate("p-1", "firstPurchase", "isTrue", { kind: "boolean", value: true })]), [
     reward({ id: "r-1", kind: "cart-fixed", amountMinor: 300_000, minSubtotalMinor: null, funding: platform }),
   ], { claimPolicy: "code", couponCode: "WELCOME", limits: { ...previewEmptyLimits(), perCustomerCap: 1, usedByCustomer: 0 } }),
-  "P0-24": config(allOf("g-1", [
+  "P24": config(allOf("g-1", [
     predicate("p-1", "couponCode", "in", setValue(["TOOBA15"])),
     predicate("p-2", "cartSubtotal", "gte", numberValue(5_000_000)),
   ]), [
     reward({ id: "r-1", kind: "cart-percentage", percentageBps: 1000, capMinor: 800_000, minSubtotalMinor: 5_000_000, funding: shared }),
   ], { claimPolicy: "code", couponCode: "TOOBA15", stacking: "stackable" }),
-  "P0-25": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(8_000_000))]), [
+  "P25": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(8_000_000))]), [
     reward({ id: "r-1", kind: "gift-line", triggerQty: 1, giftVariantId: "variant-gift-sample", giftQty: 1, giftUnitPriceMinor: 350_000, inventoryPolicy: "skip-if-unavailable", target: { kind: "all" }, funding: platform }),
   ]),
-  "P0-26": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(5_000_000))]), [
+  "P26": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(5_000_000))]), [
     reward({ id: "r-1", kind: "deferred-credit", mode: "amount", amountMinor: 200_000, percentageBps: null, destination: "wallet", funding: platform }),
   ]),
-  "P0-27": config(allOf("g-1", [predicate("p-1", "membershipTier", "eq", enumValue("gold"))]), [
+  "P27": config(allOf("g-1", [predicate("p-1", "membershipTier", "eq", enumValue("gold"))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 800, capMinor: null, target: { kind: "all" }, funding: platform }),
     reward({ id: "r-2", kind: "loyalty-points", mode: "multiplier", multiplier: 2, fixedPoints: 0, funding: platform }),
   ]),
-  "P0-28": config(allOf("g-1", [predicate("p-1", "firstPurchase", "isTrue", { kind: "boolean", value: true })]), [
+  "P28": config(allOf("g-1", [predicate("p-1", "firstPurchase", "isTrue", { kind: "boolean", value: true })]), [
     reward({ id: "r-1", kind: "referral", referrerAmountMinor: 100_000, refereeAmountMinor: 150_000, funding: platform }),
   ], { claimPolicy: "code", couponCode: "WELCOME" }),
-  "P0-29": config(allOf("g-1", [predicate("p-1", "sellerPartyId", "in", setValue(["seller-1"]))]), [
+  "P29": config(allOf("g-1", [predicate("p-1", "sellerPartyId", "in", setValue(["seller-1"]))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 1200, capMinor: null, target: { kind: "seller", ids: ["seller-1"] }, funding: shared }),
   ]),
-  "P0-30": config(anyCart(), [
+  "P30": config(anyCart(), [
     reward({ id: "r-1", kind: "cart-percentage", percentageBps: 800, capMinor: 2_000_000, minSubtotalMinor: null, funding: platform }),
   ]),
-  "P0-31": config(anyCart(), [
+  "P31": config(anyCart(), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 2500, capMinor: null, target: { kind: "all" }, funding: platform }),
   ], { stacking: "best-of" }),
-  "P0-32": config(anyCart(), [
+  "P32": config(anyCart(), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 2000, capMinor: 750_000, target: { kind: "all" }, funding: shared }),
   ], { limits: { ...previewEmptyLimits(), totalRedemptionsCap: 2_000, usedTotal: 1_870, budgetMinor: 50_000_000, consumedMinor: 41_000_000 } }),
-  "P0-33": config(allOf("g-1", [predicate("p-1", "dayOfWeek", "in", setValue(["thu", "fri"]))]), [
+  "P33": config(allOf("g-1", [predicate("p-1", "dayOfWeek", "in", setValue(["thu", "fri"]))]), [
     reward({ id: "r-1", kind: "cart-percentage", percentageBps: 1200, capMinor: 1_200_000, minSubtotalMinor: null, funding: platform }),
   ]),
-  "P0-34": config(allOf("g-1", [
+  "P34": config(allOf("g-1", [
     predicate("p-1", "organizationPartyId", "in", setValue(["org-1"])),
     predicate("p-2", "customerSegment", "eq", enumValue("b2b")),
   ]), [
     reward({ id: "r-1", kind: "cart-percentage", percentageBps: 1000, capMinor: 3_000_000, minSubtotalMinor: null, funding: shared }),
   ]),
-  "P0-35": config(allOf("g-1", [predicate("p-1", "paymentMethod", "eq", enumValue("wallet"))]), [
+  "P35": config(allOf("g-1", [predicate("p-1", "paymentMethod", "eq", enumValue("wallet"))]), [
     reward({ id: "r-1", kind: "line-percentage", percentageBps: 500, capMinor: null, target: { kind: "all" }, funding: platform }),
   ]),
 };

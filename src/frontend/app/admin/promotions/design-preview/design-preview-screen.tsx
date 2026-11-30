@@ -164,7 +164,7 @@ export function PromotionDesignPreviewScreen() {
           "lang-fa": `${messages.offerNewDiscount} — ${offerId}`,
           "lang-en": `${messages.offerNewDiscount} — ${offerId}`,
         },
-        "P0-01",
+        "P01",
         {
           condition: {
             kind: "group",

@@ -1071,3 +1071,26 @@ checked against the schema rather than asserted.
 | 6 | Published-version column immutability is not DB-enforced (no triggers, §6); it relies on a single INSERT-only write path plus `payload_hash` detectability | accepted risk, recorded |
 | 7 | The backfill translation in §11.4 is a design, not a measured equivalence; step 7's shadow comparison is the evidence gate and has not been run | **unverified by execution** |
 | 8 | `numeric(19,4)` headroom is arithmetic (`15` integer digits), not a load test against the largest real IRR campaign budget | unverified against production data |
+
+
+---
+
+## 16. Amendment R2 — campaign layer, funding ownership, seller scope
+
+Added after the independent review so this document agrees with `05A-schema-reference.sql`. The DDL is
+authoritative; this section names what changed and why.
+
+| Change | Table | Reason |
+| --- | --- | --- |
+| `owner_kind ∈ {platform,seller,partner}` + `owner_party_id` | `promotion.campaign_budgets` | Closes SEC-01: a pool with no owner makes "may this seller spend this pool?" unexpressible. `CHECK ck_campaign_budgets_owner_shape` requires an owner identity for seller/partner pools and forbids one for platform pools |
+| New table `promotion.commercial_campaigns` | — | Fix 3: the owner model is campaign → rule(s) → revision(s). A campaign carries its own owner, purpose, validity, budget and approval requirement |
+| `campaign_id` (nullable, FK → `commercial_campaigns`) | `promotion.promotion_versions` | A rule may belong to a campaign or stand alone, per §2 of the owner document |
+| `scope_seller_party_id` (nullable) | `promotion.promotion_versions` | Closes SEC-02 structurally: seller scope is a revision boundary, not merely an authorable predicate leaf. `NULL` means platform-wide |
+| `seller_party_id` (nullable) | `promotion.promotion_redemptions` | Records which seller's line a claim was made against, so cross-seller leakage is detectable after the fact and in settlement |
+
+Nothing in this amendment alters an existing column, so the additive-migration strategy in §11 is
+unchanged: create the new table, add nullable columns (no backfill required), add the CHECKs `NOT VALID`
+then `VALIDATE`, and leave existing rows default-open on `rule_schema_version = 0`.
+
+Existing `promotion.promotions` rows become standalone draft rules with `campaign_id IS NULL` and
+`scope_seller_party_id IS NULL`; that is exactly their current meaning.

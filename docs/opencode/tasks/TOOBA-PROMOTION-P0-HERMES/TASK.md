@@ -22,6 +22,15 @@ promotion patterns as configuration of seven axes (T/C/R/S/F/L/X), with machine-
 > design inputs and must be confirmed or amended by the owner at design approval. Confirmation or amendment changes
 > `ACCEPTANCE-MATRIX.json`; until then the matrix is a proposal of the acceptance obligation, not an accepted one.
 
+## Status of the identifiers (fix 1)
+
+- **`R1` (withdrawn).** The first matrix used `P0-01-AC01 … P0-35-AC05`, derived from a **constructed**
+  catalog. Those ids do not correspond to the owner's `P01`–`P35` and **must not be executed**.
+- **`R2` (current).** `ACCEPTANCE-MATRIX.json` is reissued with `P01-AC01 … P35-AC05`, plus `XC-*`
+  cross-cutting cases and `SEC-01-AC01 … SEC-18-AC01` security cases. `REQUIREMENTS.json` is reissued with
+  authored `proven_by` mappings.
+- No case in either revision has been executed. Every status is `not-implemented`.
+
 ## 1. Authority and precedence
 
 1. `docs/architecture/22-promotion-discount.md` (§A–§BF, 786 lines) — the binding Promotion architecture.
@@ -53,8 +62,11 @@ Out of scope, permanently for this task:
 
 - Production code, tests, fixtures, migrations, seeds, database connections, `dotnet build`/`dotnet test`, Host start,
   Playwright runs, or any runtime invocation.
-- Any change under `src/**`, `openspec/**` (creation of the change is a later design step, not this issue),
-  `docs/architecture/**`, or another task's evidence directory.
+- Any change under `src/**` other than the route-local design-preview directory, any change to
+  `docs/architecture/**` other than nothing at all (the owner documents are read, never edited by this
+  task), or another task's evidence directory. The `openspec/changes/promotion-composable-engine-p0/`
+  change IS in scope and is produced by this issue; an earlier revision of this contract wrongly
+  excluded it while listing it as a deliverable.
 - P1, merchandising redesign, settlement/commission redesign, pricing refactor, manual admin price overrides.
 
 ## 3. Non-goals and forbidden actions
@@ -142,8 +154,12 @@ integration (4), legacy-compat (3), ux (3). Each entry names a source clause and
 
 Pre-issue coverage check (per §1A.6) performed on these artefacts:
 
-- every requirement is served by at least one case (`reqIds` on the case, derived from `patterns` on the requirement);
-- every case cites at least one `reqId`;
+- **coverage is authored, not derived**: each requirement in `REQUIREMENTS.json` names the specific cases
+  that prove it in `proven_by`, chosen by hand. It is deliberately *not* computed from case ids, because a
+  derived mapping only proves that ids resolve, not that a case actually tests the requirement. A
+  requirement with no honest case is left without one and is called out, rather than pointed at a
+  convenient neighbour;
+- every `proven_by` id resolves to an existing case;
 - every pattern has exactly five family cases and every family is populated;
 - every case's oracle is non-empty and names an external computation;
 - IDs are unique and stable; no case exists without a pattern or cross-cutting family.

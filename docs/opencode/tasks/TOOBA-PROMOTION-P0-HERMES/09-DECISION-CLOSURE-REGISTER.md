@@ -49,7 +49,15 @@ owner-policy.** This matches the independent count in `03-ARCHITECTURE-AUDIT.md`
 
 ## D. What is *not* closed
 
-Nothing in section A is closed by assertion. Rows 3, 5, 6, 7, 9, 10 and 11 require an owner decision
-before implementation can be complete, and rows 12 and 14 require confirmation at design approval.
-An implementation that guesses these values would produce a system that reconciles arithmetically but
-settles the wrong money — which is why they are listed rather than defaulted silently.
+Nothing in section A is closed by assertion.
+
+- Rows **3, 5, 6, 7, 9, 10 and 11** require an owner decision before implementation can be complete.
+- Row **1** is superseded by the owner's nine-benefit set, not closed by engineering.
+- Row **2** is partially closed: the mechanism is specified, the commercial winner rules are not, and
+  `08` records the remaining owner-policy rows and the one real conflict with `07` §5.
+- Rows **12 and 14** are resolved in section B as recorded above (the catalog already exists; the
+  Discounts tab already exists as an empty placeholder). Neither needs confirmation.
+
+An implementation that guesses an owner-policy value would produce a system that reconciles
+arithmetically but settles the wrong money — which is why these are listed rather than defaulted
+silently.

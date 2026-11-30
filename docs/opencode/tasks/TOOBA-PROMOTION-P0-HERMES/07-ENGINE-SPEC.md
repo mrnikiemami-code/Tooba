@@ -48,6 +48,35 @@ benefit types) is this file's §4, its `07 §4` (combinability) is §5, its `07 
 
 ---
 
+## R2 amendment — reconciliation with the owner's 9-benefit model
+
+This specification was written against a constructed set of 14 reward variants. The owner-registered
+model (`COMPOSABLE-PROMOTION-ENGINE.md` §2, and `02B-DESIGN-KERNEL.md` as rebuilt) has **nine benefits**.
+The allocation mathematics in §4 is sound and is retained; what follows is the mapping, so no reader
+mistakes §4's vocabulary for the contract vocabulary.
+
+| §4 subsection (retained maths) | Owner benefit | Note |
+| --- | --- | --- |
+| `LinePercentageOff`, `CartPercentageOff` | `PercentageOff` | one benefit; line vs cart is the `RewardSelector`, not a separate type |
+| `LineFixedAmountOff`, `CartFixedAmountOff` | `FixedAmountOff` | one benefit; same selector rule |
+| `LineTargetPrice` | `SetPrice` | conditional adjustment only; must not mutate or raise the Pricing base |
+| `GiftLine` | `GiftProduct` | gift must resolve to a supplyable Offer |
+| `BundlePrice` | `SetPrice` over a bundle `RewardSelector` | not a benefit |
+| `QuantityTier`, `SpendTier` | `TierSchedule` on a benefit | `AllUnits` vs `Marginal` is explicit and they are different money |
+| `NthItemDiscount` | `RewardSelector` over eligible units | not a benefit |
+| `ShippingDiscount` | `ShippingDiscount` | up to 100%; never mutates the carrier raw rate |
+| `DeferredCredit` | `Cashback` | deferred Wallet obligation, never a current-payable reduction |
+| `LoyaltyPoints` | `LoyaltyPoints` | deferred owner obligation, same rule |
+| `ReferralReward` | **deleted** | referral is eligibility plus an ordinary benefit; it is not a multi-recipient benefit |
+
+Two consequences the implementer must honour, both already reflected in §4.0.4 and §6:
+
+1. Non-cart-reducing benefits (`Cashback`, `LoyaltyPoints`) are reported as `PostOrderBenefit` and never
+   added to the cart total.
+2. A gift's notional value is never converted to money for a `BestDeal` comparison.
+
+§4's per-variant subsections remain the authoritative allocation maths for the mapped benefit.
+
 ## 0. Normative vocabulary
 
 ### 0.1 The two fact surfaces
@@ -371,7 +400,24 @@ partially-loaded tree would evaluate a rule the author never wrote.
 
 ### 3.2 Leaf semantics
 
-A leaf is `(family, fact, comparison, operand…)` compared against **one** observed value.
+**Every leaf declares an evaluation scope (fix 8).** Scope is part of the predicate, is validated at
+publish, and is not inferable from the family:
+
+| Scope | How the leaf is evaluated | Used by |
+| --- | --- | --- |
+| `line` | per line; yields the multiset of per-line verdicts | ordinary line targeting |
+| `line.Any` | existential over that multiset: eligible if at least one line satisfies | "cart contains a category" |
+| `line.All` | universal: eligible only if every line in the qualifying set satisfies | `P13` distinct qualifying groups, `P17` bundle completeness |
+| `cart` | once, against cart-level aggregates | cart subtotal, item count |
+| `shippingGroup` | per shipping group | shipping promotions |
+| `giftSet` | over the selected gift candidates | `GiftChoice` limits |
+
+Kleene semantics are preserved under quantification: `line.Any` over `{FALSE, UNKNOWN}` is `UNKNOWN`
+(not `TRUE`), and `line.All` over `{TRUE, UNKNOWN}` is `UNKNOWN` (not `FALSE`). A leaf with no declared
+scope is not publishable, which is what makes `P13` expressible rather than ambiguous.
+
+A leaf is `(family, fact, comparison, operand…, scope)` compared against **one** observed value per
+evaluation scope.
 
 | Outcome | Condition |
 | --- | --- |
@@ -508,9 +554,10 @@ silent zero.
 lines are processed in ascending `LineNumber` for computation, but the **result** is never
 order-sensitive because every distribution is by largest remainder with an explicit tie-break (§6.1).
 
-**4.0.4 Cart-reducing vs post-order.** Twelve variants reduce what the customer pays. `DeferredCredit`,
-`LoyaltyPoints` and the referrer half of `ReferralReward` do not: they are instructions to Wallet /
-Loyalty / Party executed after the order, and they are reported separately as
+**4.0.4 Cart-reducing vs post-order.** Seven of the owner's nine benefits reduce what the customer pays
+(`PercentageOff`, `FixedAmountOff`, `SetPrice`, `GiftProduct`, `GiftBundle`, `GiftChoice`,
+`ShippingDiscount`). `Cashback` and `LoyaltyPoints` do not: they are instructions to Wallet / Loyalty
+executed after the order, and they are reported separately as
 `PostOrderBenefit`. `TotalCustomerBenefit` counts only cart-reducing money; a result that added a
 wallet credit to the cart total would over-state the discount and break `Order`'s existing
 `GrandTotalSnapshot` arithmetic (`SellerOrder.cs:144-146`).
@@ -757,6 +804,22 @@ S7 funding, in the request currency. Post-order rewards are excluded (`POL-T02.1
 comparable with a discount: 5,000 IRR off now and 5,000 points later are not the same thing to the
 customer or to settlement.
 
+### 5.1b `Priority` is fully defined (fix 7)
+
+`Priority` is a **total order**, not a winner-picker, and it is stated once:
+
+```text
+key(r) = (r.stacking_group_code asc, r.priority desc, r.ruleId asc, r.revision asc)
+```
+
+- It orders *application* among mutually compatible candidates.
+- It never selects a winner on its own; winner selection is `best_of` (§5.4) inside a group.
+- Every member of the evaluated group appears in `Ranked`, including losers and riders — a ranking that
+  omits members cannot be audited.
+- The last key component (`revision`) is unique, so the order is total and no tie is possible at this
+  level. A commercial tie (equal benefit under `best_of`) is a *different* failure and takes the
+  fail-closed path (`ConflictPolicyFailClosed`).
+
 ### 5.2 Algorithm
 
 ```text
@@ -926,7 +989,7 @@ Three facts that make this safe rather than merely plausible:
 
 | Fact | Why |
 | --- | --- |
-| `R < n` always | each truncation loses strictly less than one minor unit, so `D − Σ floor < n·q`, hence `R ≤ n−1`. One pass suffices; there is no loop-until-exhausted. |
+| `R ≤ |{i : rem_i > 0}|` always | each truncation loses strictly less than one minor unit, so `R ≤ n−1`; more tightly, a line whose remainder is exactly zero is never owed a spare minor unit, so `R` can never exceed the number of lines with a non-zero remainder. One pass suffices; there is no loop-until-exhausted. |
 | `alloc_i <= base_i` always | `exact_i <= base_i`, and `floor(base_i/q)*q = base_i` because `base_i` is a whole number of minor units. So `floor_i <= base_i` and `floor_i + q <= ceil(exact_i) <= base_i`. INV-1 is not "checked", it is impossible to violate. |
 | Order-independence of the *sum* | `Σ floor_i` and `rem_i` are set functions of the inputs; the sort is total (three keys, the last unique). INV-2 holds for any line order, so a caller that reorders lines gets the same allocations. |
 
@@ -1234,7 +1297,10 @@ Reserve(request):
     # 2. counters, ascending (scope_kind, scope_id), one statement per row
     for c in sorted(scopes):
         SELECT ... FROM promotion_usage_counters WHERE (...) FOR UPDATE   -- 0 rows: INSERT ON CONFLICT DO NOTHING, re-SELECT
-        if c.reserved_count + c.committed_count + 1 > c.limit:
+        # the LIMIT lives on the revision, the COUNTER supplies the counts (fix 7)
+        lim = revision_limit_for(scope.kind)   # max_total_redemptions | max_per_customer
+                                              # | max_per_organization | max_per_coupon
+        if lim is not null and c.reserved_count + c.committed_count + 1 > lim:
             ROLLBACK; return ClaimRejected.LimitReached(scope)
     # 3. the claim row
     INSERT promotion_redemptions (state='reserved', expires_at = now + ttl, ...) ON CONFLICT DO NOTHING

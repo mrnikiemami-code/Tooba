@@ -106,10 +106,53 @@ CREATE INDEX IF NOT EXISTS ix_promotions_active_window
 -- 2. PromotionVersion — immutable published rule document.
 -- -------------------------------------------------------------------------------------------------–
 
+-- -------------------------------------------------------------------------------------------------–
+-- 8b. CommercialCampaign — economic campaign owning 1..n rules (fix 3). A rule may also stand alone.
+-- -------------------------------------------------------------------------------------------------–
+
+CREATE TABLE IF NOT EXISTS promotion.commercial_campaigns
+(
+    campaign_id      uuid            NOT NULL,
+    code             character varying(64) NOT NULL,
+    owner_kind       character varying(8) NOT NULL,
+    owner_party_id   uuid            NULL,
+    purpose          character varying(32) NOT NULL,
+    state            character varying(16) NOT NULL,
+    valid_from       timestamp with time zone NOT NULL,
+    valid_to         timestamp with time zone NULL,
+    campaign_budget_id uuid          NULL,
+    requires_approval boolean         NOT NULL DEFAULT false,
+    created_at       timestamp with time zone NOT NULL,
+    updated_at       timestamp with time zone NOT NULL,
+    CONSTRAINT pk_commercial_campaigns PRIMARY KEY (campaign_id),
+    CONSTRAINT fk_commercial_campaigns_campaign_budgets_campaign_budget_id
+        FOREIGN KEY (campaign_budget_id) REFERENCES promotion.campaign_budgets (budget_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT ck_commercial_campaigns_code_not_empty CHECK (length(code) > 0),
+    CONSTRAINT ck_commercial_campaigns_owner_kind
+        CHECK (owner_kind IN ('platform','seller','partner')),
+    CONSTRAINT ck_commercial_campaigns_owner_shape
+        CHECK ((owner_kind = 'platform' AND owner_party_id IS NULL)
+            OR (owner_kind IN ('seller','partner') AND owner_party_id IS NOT NULL)),
+    CONSTRAINT ck_commercial_campaigns_purpose
+        CHECK (purpose IN ('economic','membership')),
+    CONSTRAINT ck_commercial_campaigns_state
+        CHECK (state IN ('draft','published','scheduled','paused','expired','archived')),
+    CONSTRAINT ck_commercial_campaigns_window
+        CHECK (valid_to IS NULL OR valid_to > valid_from)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_commercial_campaigns_code
+    ON promotion.commercial_campaigns (code);
+
 CREATE TABLE IF NOT EXISTS promotion.promotion_versions
 (
     promotion_version_id       uuid            NOT NULL,
     promotion_id               uuid            NOT NULL,
+    -- fix 3: the campaign a rule belongs to; NULL means the rule stands alone
+    campaign_id                uuid            NULL,
+    -- fix 4 / SEC-02: the seller whose scope this revision may touch; NULL = platform-wide
+    scope_seller_party_id      uuid            NULL,
     version_number             integer         NOT NULL,
     state                      character varying(16) NOT NULL,
     is_current                 boolean         NOT NULL DEFAULT false,
@@ -143,6 +186,9 @@ CREATE TABLE IF NOT EXISTS promotion.promotion_versions
     CONSTRAINT pk_promotion_versions PRIMARY KEY (promotion_version_id),
     CONSTRAINT fk_promotion_versions_promotions_promotion_id
         FOREIGN KEY (promotion_id) REFERENCES promotion.promotions (promotion_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_promotion_versions_commercial_campaigns_campaign_id
+        FOREIGN KEY (campaign_id) REFERENCES promotion.commercial_campaigns (campaign_id)
         ON DELETE RESTRICT,
     CONSTRAINT ck_promotion_versions_number
         CHECK (version_number >= 1),
@@ -704,6 +750,9 @@ CREATE TABLE IF NOT EXISTS promotion.promotion_redemptions
 (
     redemption_id       uuid            NOT NULL,
     promotion_version_id uuid           NOT NULL,
+    -- fix 4 / SEC-02: which seller's line this redemption was claimed against.
+    -- NULL means the claim was platform-wide (no seller dimension on the line).
+    seller_party_id     uuid            NULL,
     coupon_id           uuid            NULL,
     state               character varying(16) NOT NULL,
     idempotency_key     character varying(160) NOT NULL,
@@ -879,6 +928,10 @@ COMMENT ON TABLE promotion.promotion_usage_counters IS
 CREATE TABLE IF NOT EXISTS promotion.campaign_budgets
 (
     budget_id        uuid            NOT NULL,
+    -- fix 4 / SEC-01: a pool is never free-floating. It has an owner, and attaching
+    -- it is an authorised act, so "may this seller spend this pool?" is expressible.
+    owner_kind       character varying(8) NOT NULL,
+    owner_party_id   uuid            NULL,
     code             character varying(64) NOT NULL,
     period_kind      character varying(16) NOT NULL,
     period_start     timestamp with time zone NOT NULL,
@@ -897,6 +950,12 @@ CREATE TABLE IF NOT EXISTS promotion.campaign_budgets
     CONSTRAINT pk_campaign_budgets PRIMARY KEY (budget_id),
     CONSTRAINT ck_campaign_budgets_code_not_empty
         CHECK (length(code) > 0),
+    CONSTRAINT ck_campaign_budgets_owner_kind
+        CHECK (owner_kind IN ('platform','seller','partner')),
+    -- a seller- or partner-owned pool must name its owner; a platform pool may not name one
+    CONSTRAINT ck_campaign_budgets_owner_shape
+        CHECK ((owner_kind = 'platform' AND owner_party_id IS NULL)
+            OR (owner_kind IN ('seller','partner') AND owner_party_id IS NOT NULL)),
     CONSTRAINT ck_campaign_budgets_period_kind
         CHECK (period_kind IN ('lifetime','window','daily','monthly')),
     CONSTRAINT ck_campaign_budgets_period

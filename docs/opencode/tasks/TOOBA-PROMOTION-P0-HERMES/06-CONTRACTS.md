@@ -57,8 +57,8 @@ public interface IPromotionEvaluationPort
 `EvaluationMode.Preview` never claims, never reserves, never decrements budget; it is what Cart and
 Admin simulation use. `EvaluationMode.Authoritative` requires a claim and is what Checkout uses.
 
-`Money` is `PromotionMoney(decimal Amount, string CurrencyCode)` declared in
-`Tooba.Promotion.Contracts.Evaluation.V2`, with the same rounding law as Pricing:
+`Money` is declared once in `Tooba.Promotion.Contracts` as
+`readonly record struct PromotionMoney(decimal Amount, string CurrencyCode)` (single money type; no second name), with the same rounding law as Pricing:
 `decimal.Round(amount, Scale(currency), MidpointRounding.AwayFromZero)`.
 
 **Why not reuse Pricing's `Money`.** Verified in source: `Money` is
@@ -165,7 +165,7 @@ Existing `Get/List` queries keep their shapes. Additive additions for the new su
 
 | Contract | Adds |
 | --- | --- |
-| `IPromotionVersionAdminContract` | get working version, publish version (immutable snapshot), list versions |
+| `IPromotionVersionAdminContract` | get working draft/revision, publish revision (immutable snapshot), list revisions |
 | `IPromotionSimulationContract` | run `EvaluationMode.Preview` against a supplied cart fixture, return the same `PromotionEvaluationResult` shape as production so the simulator cannot drift from real evaluation |
 | `IPromotionTemplateContract` | list the 35 pattern templates and instantiate a draft from one |
 | `ICampaignBudgetAdminContract` | read budget/quota state, set a limit, read consumption |
@@ -204,6 +204,100 @@ claiming because it has no claim port reference.
 
 Any future adapter that maps v1 to `Authoritative` is a defect: it would mint a claim per product card
 on a listing page.
+
+## C9 — Publish authority (fix 4: closes SEC-01 at the contract, not in prose)
+
+Publishing is the moment a funding split becomes economically binding, so it is an authorised act with a
+named actor, not an unauthenticated write.
+
+```csharp
+public interface IPromotionVersionAdminContract
+{
+    Task<Guid> CreateDraftAsync(CreateDraftRequest request, ActorContext actor, CancellationToken ct);
+    Task<RevisionSnapshot> GetRevisionAsync(Guid revisionId, CancellationToken ct);
+    Task<IReadOnlyList<RevisionSnapshot>> ListRevisionsAsync(Guid ruleId, CancellationToken ct);
+    Task<Guid> PublishAsync(Guid revisionId, ActorContext actor, CancellationToken ct);   // actor is required
+    Task PauseAsync(Guid revisionId, string reason, ActorContext actor, CancellationToken ct);
+    Task ArchiveAsync(Guid revisionId, ActorContext actor, CancellationToken ct);
+}
+
+public readonly record struct ActorContext(Guid ActorId, Guid? TenantId, Guid? SellerPartyId, bool IsPlatformAdmin);
+```
+
+`PublishAsync` performs, in order and all-or-nothing:
+
+1. **Authorisation.** `IAuthorizationGuard.EnsureCanAsync(ActorContext, PromotionPermission.PublishRevision, revisionId)`.
+   The implied relation is `promotion:revision#publisher` and `promotion#owner`. A seller-scoped actor is
+   rejected unless `revision.scope_seller_party_id == actor.SellerPartyId`.
+2. **Funding-owner check.** Every attached `campaign_budget` must satisfy
+   `budget.owner_kind = 'platform' ? actor.IsPlatformAdmin : budget.owner_party_id == actor.SellerPartyId`.
+   A funding share naming the platform or a partner requires `actor.IsPlatformAdmin`.
+3. **Validation.** Tree bounds, benefit set, tier bounds, funding shares summing to 1, limit sanity.
+4. **Optimistic concurrency** on the rule's revision number, then the immutable freeze.
+
+A permission that is only checked in the UI is not a permission. `OpenPromotionUseCaseGuard` — today a
+`Task.CompletedTask` stub — is the seam this replaces; until it is implemented, publish must fail closed.
+
+## C10 — Contract type definitions (fix 13)
+
+These types are referenced by the contracts above and were previously undeclared. One money type, one
+name: `Money`, declared once in `Tooba.Promotion.Contracts` (§C1), identical in rounding law to Pricing's
+type and converted at the composition boundary.
+
+```csharp
+public readonly record struct PromotionMoney(decimal Amount, string CurrencyCode);   // the ONE money type
+
+public enum EvaluationMode { Preview, Authoritative }
+
+public sealed record PromotionShippingFacts(
+    Guid QuoteRef, int MethodCode, string ZoneCode, PromotionMoney CustomerShippingCharge);
+
+public sealed record GiftCandidates(IReadOnlyList<GiftCandidate> Items, int MaxSelection);
+public sealed record GiftCandidate(Guid OfferId, Guid VariantId, PromotionMoney? ReferencePrice);
+
+public sealed record AppliedBenefit(
+    Guid RuleId, Guid RevisionId, BenefitKind Kind, string ApplicationOrder,
+    PromotionMoney BenefitAmount, IReadOnlyList<BenefitAllocation> Allocations);
+
+public sealed record BenefitAllocation(
+    int LineNumber, Guid OfferId, Guid SellerPartyId, decimal Quantity,
+    PromotionMoney PreBenefitAmount, PromotionMoney BenefitAmount,
+    IReadOnlyList<BeneficiaryAllocation> Funding);
+
+public sealed record BeneficiaryAllocation(FundingParty Party, decimal Ratio, PromotionMoney Amount);
+public enum FundingPartyKind { Seller, Platform, Partner }
+public sealed record FundingParty(FundingPartyKind Kind, Guid? PartyId);
+
+public sealed record GrantedGiftLine(Guid OfferId, Guid VariantId, decimal Quantity, GiftGrantState State);
+public enum GiftGrantState { Granted, PendingSelection, Unavailable }
+
+public sealed record RejectedRule(Guid RuleId, Guid RevisionId, string ReasonCode, string FailedAxis);
+
+public sealed record ConflictResolutionRecord(
+    IReadOnlyList<RankedCandidate> Ranking, Guid? WinnerRuleId, string PolicyOutcome);
+public sealed record RankedCandidate(Guid RuleId, Guid RevisionId, int Priority, PromotionMoney? Benefit);
+
+public sealed record PromotionEvaluationEvidence(
+    string EvaluationHash, string SnapshotHash, DateTimeOffset EvaluatedAtUtc,
+    IReadOnlyList<AppliedBenefit> Benefits,
+    IReadOnlyList<RejectedRule> Rejected,
+    IReadOnlyList<ConflictResolutionRecord> Conflicts,
+    IReadOnlyList<UnknownFact> Unknowns);
+public sealed record UnknownFact(string PredicateFamily, string PredicateFact, string Reason);
+
+public sealed record PromotionClaim(Guid ClaimId, ClaimState State, string IdempotencyKey, DateTimeOffset ExpiresAtUtc);
+public sealed record PromotionClaimRequest(
+    Guid TenantId, Guid RevisionId, string IdempotencyKey,
+    Guid? CustomerPartyId, Guid? OrganizationPartyId, Guid? SellerPartyId,
+    string Market, string SalesChannel, string Currency, PromotionMoney AuthorizedBenefit);
+
+public sealed record ClaimRejected(string ReasonCode, string ScopeKind, Guid? ScopeId);
+
+public sealed record PromotionClaimOutcome(bool Succeeded, PromotionClaim? Claim, ClaimRejected? Rejected);
+```
+
+`PromotionClaimRequest.AuthorizedBenefit` is the intent fingerprint: a repeated key with a **different**
+amount is a conflict, not a replay. `EvaluationMode.Preview` never produces a claim.
 
 ## Error contract
 

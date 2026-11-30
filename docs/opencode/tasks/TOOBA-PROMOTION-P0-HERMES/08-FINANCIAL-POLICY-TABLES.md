@@ -7,8 +7,21 @@ row marked `ENGINEERING-DEFAULT` is derivable from the kernel, the schema or obs
 and engineering may implement it without further approval.
 
 Read with [`07-ENGINE-SPEC.md`](07-ENGINE-SPEC.md): the spec says *how* the engine computes, these
-tables say *which commercial answer* it computes. Where a table cell and a spec section could be read
-as disagreeing, the table wins — it is the commercial record.
+tables say *which commercial answer* it computes. **Neither document outranks the other.** A table
+cannot override the computation spec, and the spec cannot silently choose a commercial answer: where the
+two could be read as disagreeing it is a defect in one of them, and it is resolved by changing the
+document that is wrong. The three known conflicts are listed in §Conflicts below and are resolved there,
+not by precedence.
+
+## Conflicts with the computation spec, and their resolution
+
+Recorded rather than left implicit, because a silent precedence rule hides bugs.
+
+| Conflict | Resolution | Owner action |
+| --- | --- | --- |
+| `POL-T01.6` says the coupon applies **last** regardless of priority; `07` §5 orders application by `(group, priority desc, ruleId, revision)` | **`07` §5 wins on mechanism, `POL-T01.6` wins on commercial intent.** The coupon is ordered last by giving it a priority and group assignment that place it last, not by a special case in the ordering algorithm. The authoring UI must apply that placement automatically when a coupon is bound | confirm the resulting value ordering |
+| `POL-T01.1` (coupon + stackable automatic both apply) vs `07` §5 step 2a, which lets stackables ride along with an exclusive winner | **No conflict on re-reading**: `07` §5 handles the exclusive case, `POL-T01.1` the stackable case. Recorded here because the original review read them as contradicting | none |
+| `POL-T02.x` best-of metric uses customer benefit; `07` §5.4 compares money only | **`07` §5.4 wins**: a gift's or a point's notional value is never converted to money for comparison | none |
 
 Cell legend used in the matrices:
 
