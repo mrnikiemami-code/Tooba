@@ -115,7 +115,7 @@ function selectorFromRows(rows: readonly FilterRow[]): PreviewScopeDefinition["s
   return { kind: "condition", tree: { kind: "group", id: "scope-filter", operator: "all", children } };
 }
 
-function estimateOf(definition: PreviewScopeDefinition): number {
+function estimateOf(definition: PreviewScopeDefinition): number | null {
   if (definition.selector.kind === "all") return PREVIEW_SCALE.distinctProducts;
   if (definition.selector.kind === "condition") return null;
   const count = definition.selector.ids.length;

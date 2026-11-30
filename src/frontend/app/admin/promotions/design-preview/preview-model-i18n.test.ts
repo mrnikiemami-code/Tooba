@@ -140,7 +140,7 @@ test("I18N: every model union has a label key and both locales resolve it", () =
   assert.equal(previewFactLabel("cartSubtotal", "fa"), "مبلغ سبد");
   assert.equal(previewFactLabel("cartSubtotal", "en"), "Cart subtotal");
   assert.equal(previewOperatorLabel("between", "en"), "is between");
-  assert.equal(previewRewardKindLabel("gift-line", "fa"), "خط هدیه");
+  assert.equal(previewRewardKindLabel("gift-line", "fa"), "کالای هدیه");
   assert.equal(previewRejectionLabel("conflict-fail-closed", "en"), "Unresolved conflict — failed closed");
   assert.equal(previewStackingLabel("group-exclusive", "fa"), "انحصاری در گروه");
 });
@@ -185,4 +185,14 @@ test("BOUNDARY: preview code performs no network, storage or business write", ()
     }
   }
   assert.deepEqual(violations, []);
+});
+
+
+test("I18N: owner-facing scope and reward labels are not internal implementation instructions", () => {
+ for (const locale of ["fa","en"] as const) {
+   const m=previewMessages(locale);
+   assert.doesNotMatch([m.scopeSellerIds,m.scopeExcluded,m.leafValuesHint,m.targetIds].join(" "),/ویرگول|comma separated|seller ids|شناسهٔ فروشندگان/i);
+ }
+ assert.equal(previewRewardKindLabel("line-percentage","fa"),"تخفیف درصدی کالا");
+ assert.equal(previewRewardKindLabel("gift-line","fa"),"کالای هدیه");
 });
