@@ -233,7 +233,7 @@ test("TREE/FD09: line scope quantifies per line and an empty cart fails closed",
   cat.scope = "lineAny";
   const anyRes = previewEvaluateTree({ kind: "group", id: "g1", operator: "all", children: [cat] }, withLines);
   const allRes = previewEvaluateTree({ kind: "group", id: "g2", operator: "all", children: [{ ...cat, scope: "lineAll" }] }, withLines);
-  const emptyRes = previewEvaluateTree({ kind: "group", id: "g3", operator: "all", children: [{ ...cat, scope: "lineAll" }] }, facts);
+  const emptyRes = previewEvaluateTree({ kind: "group", id: "g3", operator: "all", children: [{ ...cat, scope: "lineAll" }] }, { ...facts, lines: [] });
 
   assert.ok(lineAny.evidence.length >= 1);
   assert.equal(anyRes.truth, "true");

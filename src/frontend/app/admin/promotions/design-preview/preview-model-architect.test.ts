@@ -35,3 +35,10 @@ test("architect: stacked line benefits cannot exceed paid base",()=>{
  const r=previewSimulate({campaigns:[c],cart:cart(),couponCode:null});
  assert.equal(r.order.lineDiscountMinor,r.order.subtotalMinor);assert.equal(r.funding.benefitMinor,r.order.subtotalMinor);assert.ok(previewSimulationIsConsistent(r));
 });
+
+test("architect: overlapping tiers fail closed",()=>{
+ const c=active();const input=cart();input.lines=[{...input.lines[0]!,quantity:35,unitPriceMinor:100000}];
+ const row={minQuantity:10,maxQuantity:40,minSubtotalMinor:null,maxSubtotalMinor:null,includeMax:true,percentageBps:1000,fixedAmountMinor:null};
+ c.rewards=[{id:"tier",kind:"quantity-tier",target:{kind:"all"},funding:PREVIEW_FULL_PLATFORM_FUNDING,tiers:[{...row,id:"a"},{...row,id:"b",minQuantity:30}]}];
+ assert.equal(previewSimulate({campaigns:[c],cart:input,couponCode:null}).order.lineDiscountMinor,0);
+});

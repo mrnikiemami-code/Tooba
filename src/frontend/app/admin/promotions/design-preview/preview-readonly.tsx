@@ -66,6 +66,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
           <p><span className="text-muted">{messages.activationLabel}: </span>{campaign.claimPolicy === "code" ? campaign.couponCode ?? messages.activationCoupon : messages.activationAuto}</p>
           <p><span className="text-muted">{messages.ownerLabel}: </span>{sellerLabels(campaign, locale) || messages.listOwnerAll}</p>
           <p><span className="text-muted">{messages.rulesTitle}: </span>{rules.length}</p>
+          {campaign.description ? <p className="sm:col-span-3"><span className="text-muted">{messages.descriptionLabel}: </span>{campaign.description}</p> : null}
         </div>
       </Card>
 

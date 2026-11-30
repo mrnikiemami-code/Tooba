@@ -361,6 +361,7 @@ export function PreviewFunding({
                   <p className="mt-2 text-foreground">{messages.limitsSavedNote}</p>
                 </div>
               </div>
+              <div className="mt-2 rounded-ds border border-border p-2" data-testid="promotion-preview-scope-protection"><Checkbox label={locale === "fa" ? "جلوگیری از اعمال تخفیف‌های دیگر (نیازمند تعیین سیاست)" : "Exclude other discounts (policy approval required)"} checked={campaign.scope?.protectedFromOtherDiscounts ?? false} disabled onChange={() => undefined} /><p className="text-[11px] text-muted">{messages.gatedBadge}</p></div>
               <p className="mt-2 text-[11px] text-muted">{messages.stackingSeparateNote}</p>
             </Card>
           </div>

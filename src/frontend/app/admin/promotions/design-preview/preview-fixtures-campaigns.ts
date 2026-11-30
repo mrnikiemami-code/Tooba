@@ -87,7 +87,7 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
         id: "r-1",
         kind: "spend-tier",
         tiers: [
-          { id: "t-1", minQuantity: null, minSubtotalMinor: 5_000_000, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 500, fixedAmountMinor: null },
+          { id: "t-1", minQuantity: null, minSubtotalMinor: 5_000_000, maxQuantity: null, maxSubtotalMinor: 10_000_000, includeMax: false, percentageBps: 500, fixedAmountMinor: null },
           { id: "t-2", minQuantity: null, minSubtotalMinor: 10_000_000, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 800, fixedAmountMinor: null },
         ],
         funding: PREVIEW_SHARED_FUNDING,

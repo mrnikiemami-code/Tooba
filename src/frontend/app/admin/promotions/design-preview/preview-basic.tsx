@@ -99,7 +99,7 @@ export function PreviewBasic({
             />
             <p className="mt-1 text-[11px] text-muted">{messages.ownerHint}</p>
           </div>
-          <Field id="preview-currency" label={messages.currencyLabel} hint={messages.currencyReadonly}>
+          <Field id="preview-currency" label={messages.currencyLabel} hint={fa ? "فقط ارز داده نمونه: ریال؛ ارزهای دیگر پس از اتصال به مرجع واقعی ارز." : "Sample data in IRR only; other currencies require the real currency authority."}>
             <Input value={PREVIEW_STORE_CURRENCY} readOnly dir="ltr" />
           </Field>
           <div className="grid gap-2 sm:grid-cols-2">

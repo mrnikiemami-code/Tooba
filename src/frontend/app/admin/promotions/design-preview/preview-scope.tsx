@@ -12,10 +12,11 @@
  * محدود می‌آیند و برچسب «نمونه» دارند. انتخاب مستقیم snapshot منجمد است و همه/فیلتر پویا.
  */
 
-import { Badge, Button, Card, Checkbox, Field, Select } from "../../../../design-system";
+import { Badge, Button, Card, Field, Select } from "../../../../design-system";
 import {
   PREVIEW_SCALE,
   previewFieldMeta,
+  previewCloneScopeDefinition,
   previewOperatorsFor,
   previewScopeFromSelector,
   previewScopeIsDynamic,
@@ -115,7 +116,8 @@ function selectorFromRows(rows: readonly FilterRow[]): PreviewScopeDefinition["s
 }
 
 function estimateOf(definition: PreviewScopeDefinition): number {
-  if (definition.selector.kind === "all" || definition.selector.kind === "condition") return PREVIEW_SCALE.distinctProducts;
+  if (definition.selector.kind === "all") return PREVIEW_SCALE.distinctProducts;
+  if (definition.selector.kind === "condition") return null;
   const count = definition.selector.ids.length;
   return count;
 }
@@ -336,7 +338,7 @@ function ScopeBlock({
         <div className="text-[11px] sm:text-end">
           <p className="font-bold text-muted">{messages.scopeEstimateLabel}</p>
           <p className="mt-1 tabular-nums text-foreground">
-            {messages.scopeEstimateMock.replace("{count}", new Intl.NumberFormat(fa ? "fa-IR" : "en-US").format(estimateOf({ mode, selector, exclusions, dynamic })))}
+            {selector.kind === "all" ? (fa ? "۵۰۰٬۰۰۰ محصول — ظرفیت هدف طراحی، نه شمارش" : "500,000 products — design target, not a count") : selector.kind === "offer" ? (fa ? `${new Intl.NumberFormat("fa-IR").format(estimateOf({ mode, selector, exclusions, dynamic }) ?? 0)} پیشنهاد انتخاب‌شده` : `${estimateOf({ mode, selector, exclusions, dynamic }) ?? 0} selected offers`) : (fa ? "شمارش واقعی پس از اتصال به کاتالوگ" : "Live count requires catalog integration")}
           </p>
         </div>
       </div>
@@ -366,11 +368,7 @@ export function PreviewScope({
   const sellerValues = campaignScope?.sellerIds ?? [];
   const copyQualifying = () => {
     if (!campaign.qualifyingScope) return;
-    onChangeBenefit({
-      ...campaign.qualifyingScope,
-      selector: { ...campaign.qualifyingScope.selector } as PreviewScopeDefinition["selector"],
-      exclusions: [...campaign.qualifyingScope.exclusions],
-    });
+    onChangeBenefit(previewCloneScopeDefinition(campaign.qualifyingScope));
   };
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-scope">
@@ -396,22 +394,7 @@ export function PreviewScope({
               testId="promotion-preview-scope-sellers"
             />
           </div>
-          <div className="space-y-2">
-            <Checkbox
-              label={messages.scopeProtection}
-              checked={campaignScope?.protectedFromOtherDiscounts ?? false}
-              onChange={(event) =>
-                onChangeScope({
-                  sellerScoped: (campaignScope?.sellerIds.length ?? 0) > 0,
-                  sellerIds: campaignScope?.sellerIds ?? [],
-                  protectedFromOtherDiscounts: event.target.checked,
-                  excludedOfferIds: campaignScope?.excludedOfferIds ?? [],
-                })
-              }
-              data-testid="promotion-preview-scope-protection"
-            />
-            <p className="text-[11px] text-muted">{messages.scopeNote}</p>
-          </div>
+
         </div>
       </Card>
 

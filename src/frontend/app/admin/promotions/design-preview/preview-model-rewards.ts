@@ -15,6 +15,7 @@ import {
   previewTierForSpend,
   previewTierMoneyMinor,
   previewTierBenefits,
+  previewTierOverlaps,
 } from "./preview-model-tiers.ts";
 
 /* ————————————————————— Reward set ————————————————————— */
@@ -189,9 +190,9 @@ export function previewNewReward(kind: PreviewRewardKind, id: string): PreviewRe
     case "cart-percentage":
       return { kind, id, funding, percentageBps: 1000, capMinor: null, minSubtotalMinor: null };
     case "quantity-tier":
-      return { kind, id, funding, target, tiers: [previewNewTierRow(`${id}-t1`, 3, null), previewNewTierRow(`${id}-t2`, 6, null)] };
+      return { kind, id, funding, target, tiers: [{ ...previewNewTierRow(`${id}-t1`, 3, null), maxQuantity: 6 }, previewNewTierRow(`${id}-t2`, 6, null)] };
     case "spend-tier":
-      return { kind, id, funding, tiers: [previewNewTierRow(`${id}-t1`, null, 5000000), previewNewTierRow(`${id}-t2`, null, 10000000)] };
+      return { kind, id, funding, tiers: [{ ...previewNewTierRow(`${id}-t1`, null, 5000000), maxSubtotalMinor: 10000000 }, previewNewTierRow(`${id}-t2`, null, 10000000)] };
     case "nth-item":
       return { kind, id, funding, n: 2, selector: "cheapest", percentageBps: 10000, target };
     case "gift-line":
@@ -339,6 +340,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "quantity-tier": {
+      if (reward.tiers.some((tier,index) => reward.tiers.slice(index+1).some(other => previewTierOverlaps(tier, other, "quantity")))) { evidence.push("tier-overlap"); break; }
       const lines = previewSelectLines(reward.target, context.lines, context.facts);
       const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
       const tier = previewTierForQuantity(reward.tiers, quantity);
@@ -363,6 +365,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "spend-tier": {
+      if (reward.tiers.some((tier,index) => reward.tiers.slice(index+1).some(other => previewTierOverlaps(tier, other, "subtotal")))) { evidence.push("tier-overlap"); break; }
       const tier = previewTierForSpend(reward.tiers, context.cartSubtotalMinor);
       if (!tier) {
         evidence.push("no-tier");
