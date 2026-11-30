@@ -76,7 +76,7 @@ export function PromotionDesignPreviewScreen() {
     {notice?<p role="status" className="text-sm text-foreground" data-testid="promotion-preview-notice">{notice}</p>:null}
     {!workspace&&screen==="campaigns"? <>
       <PreviewCampaignList campaigns={campaigns} locale={locale} messages={m} onView={view} onEdit={edit} onDuplicate={duplicate} onNew={makeNew} onTemplates={()=>setScreen("templates")}/>
-      <div className="flex flex-wrap gap-2"><Button type="button" tone="ghost" onClick={()=>setScreen("offer-discounts")}>{m.navOfferDiscounts}</Button><Button type="button" tone="ghost" onClick={()=>{setCampaigns(PREVIEW_CAMPAIGNS.map(previewCloneCampaign));setNotice(m.resetDone);}}}>{m.resetPreview}</Button></div>
+      <div className="flex flex-wrap gap-2"><Button type="button" tone="ghost" onClick={()=>setScreen("offer-discounts")}>{m.navOfferDiscounts}</Button><Button type="button" tone="ghost" onClick={()=>{setCampaigns(PREVIEW_CAMPAIGNS.map(previewCloneCampaign));setNotice(m.resetDone);}}>{m.resetPreview}</Button></div>
     </>:null}
     {!workspace&&screen==="templates"?<><Button type="button" tone="ghost" onClick={back}>{fa?"بازگشت":"Back"}</Button><PreviewTemplates patterns={PREVIEW_PATTERNS} locale={locale} messages={m} onApply={template}/></>:null}
     {!workspace&&screen==="offer-discounts"?<><Button type="button" tone="ghost" onClick={back}>{fa?"بازگشت":"Back"}</Button><PreviewOfferDiscountsTab campaigns={campaigns} locale={locale} messages={m} offerId="offer-1" onNewDiscount={newOffer}/></>:null}

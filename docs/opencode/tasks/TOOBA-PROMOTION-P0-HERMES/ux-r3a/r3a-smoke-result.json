@@ -1,0 +1,38 @@
+{
+  "sha": "7df8639b44c6944c47a6ae3eebc63e3eb7497e01",
+  "base": "http://localhost:3000/admin/promotions/design-preview",
+  "results": [
+    {
+      "id": "UX01-A-grid",
+      "status": "PASS"
+    },
+    {
+      "id": "UX02-A-view",
+      "status": "PASS"
+    },
+    {
+      "id": "UX02-A-new",
+      "status": "PASS"
+    },
+    {
+      "id": "UX06-A-readonly-usage",
+      "status": "PASS"
+    },
+    {
+      "id": "UX10-A-en-mobile",
+      "status": "PASS"
+    },
+    {
+      "id": "UX11-A-console",
+      "status": "PASS",
+      "errors": []
+    }
+  ],
+  "uncovered": [
+    "UX01-A full query/pager/filters",
+    "UX03-A search/add/remove/keyboard",
+    "UX04-A tri-state limitation",
+    "UX10-A full viewport matrix",
+    "UX11-A full tsc/model/OpenSpec/served build identity"
+  ]
+}

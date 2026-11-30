@@ -1,0 +1,136 @@
+{
+  "sha": "7df8639b44c6944c47a6ae3eebc63e3eb7497e01",
+  "base": "http://localhost:3000/admin/promotions/design-preview",
+  "generatedAt": "2026-11-30T08:57:22.210Z",
+  "results": [
+    {
+      "id": "UX01-A",
+      "status": "FAIL",
+      "message": "search does not filter: 9 rows before, 9 after a non-matching term"
+    },
+    {
+      "id": "UX03-A",
+      "status": "PASS",
+      "detail": {
+        "pickerLabels": [
+          "فیلد",
+          "مقادیر",
+          "فیلد شرط تازه"
+        ],
+        "optionCount": 5,
+        "beforeSearch": 5,
+        "afterSearch": 0,
+        "added": true,
+        "removed": true,
+        "escaped": true
+      }
+    },
+    {
+      "id": "UX04-A",
+      "status": "PASS",
+      "detail": {
+        "hasAssumption": true,
+        "hasUnknownLimit": true,
+        "sourceOffenders": 0
+      }
+    },
+    {
+      "id": "UX10-A",
+      "status": "PASS",
+      "detail": {
+        "combos": 6,
+        "matrix": [
+          {
+            "w": 1440,
+            "h": 900,
+            "loc": "fa",
+            "dir": "rtl",
+            "scroll": 1440,
+            "client": 1440
+          },
+          {
+            "w": 1440,
+            "h": 900,
+            "loc": "en",
+            "dir": "ltr",
+            "scroll": 1440,
+            "client": 1440
+          },
+          {
+            "w": 1024,
+            "h": 768,
+            "loc": "fa",
+            "dir": "rtl",
+            "scroll": 1024,
+            "client": 1024
+          },
+          {
+            "w": 1024,
+            "h": 768,
+            "loc": "en",
+            "dir": "ltr",
+            "scroll": 1024,
+            "client": 1024
+          },
+          {
+            "w": 390,
+            "h": 844,
+            "loc": "fa",
+            "dir": "rtl",
+            "scroll": 390,
+            "client": 390
+          },
+          {
+            "w": 390,
+            "h": 844,
+            "loc": "en",
+            "dir": "ltr",
+            "scroll": 390,
+            "client": 390
+          }
+        ]
+      }
+    },
+    {
+      "id": "UX06-A",
+      "status": "PASS",
+      "detail": {
+        "usage": [
+          {
+            "id": "limit-consumed",
+            "inputs": 0
+          },
+          {
+            "id": "limit-used",
+            "inputs": 0
+          },
+          {
+            "id": "limit-customer-used",
+            "inputs": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "UX11-A",
+      "status": "PASS",
+      "detail": {
+        "sha": "7df8639b44c6944c47a6ae3eebc63e3eb7497e01",
+        "status": 200,
+        "title": "Tooba Admin Product Workspace",
+        "buildId": "kcR5PQrhN_EWuZgLS24ne",
+        "servesBuild": true
+      }
+    },
+    {
+      "id": "CONSOLE",
+      "status": "PASS",
+      "errors": []
+    }
+  ],
+  "summary": {
+    "PASS": 6,
+    "FAIL": 1,
+    "NOT_RUN": 0
+  }
+}
