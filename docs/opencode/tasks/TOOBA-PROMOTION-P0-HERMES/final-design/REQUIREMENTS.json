@@ -1,0 +1,157 @@
+{
+  "version": "FINAL-DESIGN-1",
+  "requirements": [
+    {
+      "id": "REQ-FD01",
+      "category": "Architecture",
+      "statement": "AQ-01 through AQ-08 complete design trace, each with actual owner paths, symbols, negative boundaries, applicability, future implementation oracles. Resolve all binding architect corrections.",
+      "proven_by": [
+        "FD01"
+      ]
+    },
+    {
+      "id": "REQ-FD02",
+      "category": "Architecture",
+      "statement": "Full use-case CQRS map; all relevant commands/queries/handlers/validators/Result/endpoint or contract adapter, auth, transaction and idempotency.",
+      "proven_by": [
+        "FD02"
+      ]
+    },
+    {
+      "id": "REQ-FD03",
+      "category": "Architecture",
+      "statement": "Trusted CommerceContext, existing Checkout/V2 root, preserved legacy status/IDs/semantics, central precision and language, no new guard or foreign DB references.",
+      "proven_by": [
+        "FD03"
+      ]
+    },
+    {
+      "id": "REQ-FD04",
+      "category": "Architecture",
+      "statement": "One resolved design of Campaign -> multiple Rules -> immutable Revisions, typed facts/Unknown, nine benefits, ranges, funding, claim and compensation.",
+      "proven_by": [
+        "FD04"
+      ]
+    },
+    {
+      "id": "REQ-FD05",
+      "category": "Scale",
+      "statement": "Complete SCALE-AC10 design and verification protocol against SCALE-AC01..09; 1000 distinct sellers, 500000 distinct products, broad campaign and concurrent campaigns.",
+      "proven_by": [
+        "FD05"
+      ]
+    },
+    {
+      "id": "REQ-FD06",
+      "category": "Preview",
+      "statement": "Existing AppDataGrid list + new/template/standalone, fresh draft, read-only view, lifecycle affordance, compact list and standard row actions.",
+      "proven_by": [
+        "FD06"
+      ]
+    },
+    {
+      "id": "REQ-FD07",
+      "category": "Preview",
+      "statement": "Seven-tab workflow as owner agreed; meaningful basic fields (name/owner/currency/start/end/automatic or coupon), rule selection and multiple rules, persistent draft state across tabs, clean New.",
+      "proven_by": [
+        "FD07"
+      ]
+    },
+    {
+      "id": "REQ-FD08",
+      "category": "Preview",
+      "statement": "Qualifying versus benefit scopes, all/filter/direct, exclusions, bounded searchable choices (mock explicitly), dynamic/frozen distinction.",
+      "proven_by": [
+        "FD08"
+      ]
+    },
+    {
+      "id": "REQ-FD09",
+      "category": "Preview",
+      "statement": "Compact human-readable typed condition builder with AND/OR/NOT, add/remove/nest groups, NOT unary, typed operator/value, bounded AST, Unknown fail-closed.",
+      "proven_by": [
+        "FD09"
+      ]
+    },
+    {
+      "id": "REQ-FD10",
+      "category": "Preview",
+      "statement": "Nine benefits with plain-language labels, compact reward list, searchable shared picker, multiple rewards per rule, same/different gift/pack/choice, duplicate actual values.",
+      "proven_by": [
+        "FD10"
+      ]
+    },
+    {
+      "id": "REQ-FD11",
+      "category": "Preview",
+      "statement": "Quantity/spend tiers explicit lower/upper inclusion, AllUnits/Marginal, multiple benefits per tier, repeat cap, decimal quantities and overlap rejection.",
+      "proven_by": [
+        "FD11"
+      ]
+    },
+    {
+      "id": "REQ-FD12",
+      "category": "Preview",
+      "statement": "Funding choice seller/platform/authorized partner/shared; only shared opens allocation details; each benefit may have distinct authorized funding; funding edited once; budget/usage separate.",
+      "proven_by": [
+        "FD12"
+      ]
+    },
+    {
+      "id": "REQ-FD13",
+      "category": "Preview",
+      "statement": "Plain-language limits and stacking/coupon policy, separate budget/consumption and settings; gated unresolved commercial decisions.",
+      "proven_by": [
+        "FD13"
+      ]
+    },
+    {
+      "id": "REQ-FD14",
+      "category": "Preview",
+      "statement": "Editable cart simulator with custom items/qty/customer/shipping/coupon/time/unknown, exact benefit allocations and clear hypothetical label.",
+      "proven_by": [
+        "FD14"
+      ]
+    },
+    {
+      "id": "REQ-FD15",
+      "category": "Preview",
+      "statement": "All 35 canonical template semantic seeds, searchable picker and actual usable draft; phase/ownership dependency states visible.",
+      "proven_by": [
+        "FD15"
+      ]
+    },
+    {
+      "id": "REQ-FD16",
+      "category": "Preview",
+      "statement": "Existing seven-tab Offer workspace parity, relevant rule/status summary and central authoring navigation concept with permission/read-only guards.",
+      "proven_by": [
+        "FD16"
+      ]
+    },
+    {
+      "id": "REQ-FD17",
+      "category": "Preview",
+      "statement": "Professional density: shared controls, RTL action alignment, FA/EN mock only, responsive 1440/1024/390, no native giant list, no repeated warning/raw IDs/dual vertical scroll.",
+      "proven_by": [
+        "FD17"
+      ]
+    },
+    {
+      "id": "REQ-FD18",
+      "category": "Verification",
+      "statement": "Existing typecheck/build, model tests, architecture guards, real Playwright and strict OpenSpec (changed design spec). Preserve original matrices; report exact SHA/build/commands/results.",
+      "proven_by": [
+        "FD18"
+      ]
+    },
+    {
+      "id": "REQ-FD19",
+      "category": "Governance",
+      "statement": "Scope protected; no production backend/API/migration/DB write, main/Cursor/OpenCode rules/agents/config/guards untouched; no new env; independent gate.",
+      "proven_by": [
+        "FD19"
+      ]
+    }
+  ]
+}

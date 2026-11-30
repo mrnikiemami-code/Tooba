@@ -1,0 +1,145 @@
+{
+  "version": "FINAL-DESIGN-1",
+  "base_commit": "dbdea7722aafd868a844a1d9bfbe7c678790061b",
+  "extends": [
+    "R2 immutable 199 cases",
+    "R3A immutable 7 cases",
+    "R3B immutable 12 cases",
+    "scale-addendum immutable 10 cases"
+  ],
+  "cases": [
+    {
+      "id": "FD01",
+      "category": "Architecture",
+      "requirement": "AQ-01 through AQ-08 complete design trace, each with actual owner paths, symbols, negative boundaries, applicability, future implementation oracles. Resolve all binding architect corrections.",
+      "oracle": "Source-grounded independent design evidence; actual FE guard results separately; backend runtime NOT_RUN.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD02",
+      "category": "Architecture",
+      "requirement": "Full use-case CQRS map; all relevant commands/queries/handlers/validators/Result/endpoint or contract adapter, auth, transaction and idempotency.",
+      "oracle": "Per-operation coverage checked against screens and P01–P35; no write from evaluation; existing MediatR 12.5.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD03",
+      "category": "Architecture",
+      "requirement": "Trusted CommerceContext, existing Checkout/V2 root, preserved legacy status/IDs/semantics, central precision and language, no new guard or foreign DB references.",
+      "oracle": "Compare against actual CommerceContext, existing guard, legacy contracts and source; reconcile schema and OpenSpec design.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD04",
+      "category": "Architecture",
+      "requirement": "One resolved design of Campaign -> multiple Rules -> immutable Revisions, typed facts/Unknown, nine benefits, ranges, funding, claim and compensation.",
+      "oracle": "Corrected domain/schema/contract/engine design; no new production code; explicitly mark outstanding owner policies and gate dependent paths.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD05",
+      "category": "Scale",
+      "requirement": "Complete SCALE-AC10 design and verification protocol against SCALE-AC01..09; 1000 distinct sellers, 500000 distinct products, broad campaign and concurrent campaigns.",
+      "oracle": "Explicit workload/fixture/resource assumptions and provisional SLOs; batch 40, query budget, indexes, bounded candidates, publish/cache/fairness/claims and independent oracles. No measured capacity claim.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD06",
+      "category": "Preview",
+      "requirement": "Existing AppDataGrid list + new/template/standalone, fresh draft, read-only view, lifecycle affordance, compact list and standard row actions.",
+      "oracle": "Real browser: search Enter/clear/Escape, sort, filter and actual page change with sufficient bounded fixture data, preserve R3A historical result.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD07",
+      "category": "Preview",
+      "requirement": "Seven-tab workflow as owner agreed; meaningful basic fields (name/owner/currency/start/end/automatic or coupon), rule selection and multiple rules, persistent draft state across tabs, clean New.",
+      "oracle": "Real browser creates/edits two independent rules, validates required fields, local save/read-only view, discard/reset; no real write.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD08",
+      "category": "Preview",
+      "requirement": "Qualifying versus benefit scopes, all/filter/direct, exclusions, bounded searchable choices (mock explicitly), dynamic/frozen distinction.",
+      "oracle": "Browser tests selection, exclusion and add/remove; 500k logical scope represented without materializing IDs; no remote proof claim.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD09",
+      "category": "Preview",
+      "requirement": "Compact human-readable typed condition builder with AND/OR/NOT, add/remove/nest groups, NOT unary, typed operator/value, bounded AST, Unknown fail-closed.",
+      "oracle": "Model tests truth tables incl NOT Unknown and quantified mixed facts, malformed/empty groups rejected; browser nested group authoring and summary.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD10",
+      "category": "Preview",
+      "requirement": "Nine benefits with plain-language labels, compact reward list, searchable shared picker, multiple rewards per rule, same/different gift/pack/choice, duplicate actual values.",
+      "oracle": "Browser add/edit/duplicate/remove several benefits; distinct goods/shipping/deferred amounts; no raw technical ids or duplicate engine.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD11",
+      "category": "Preview",
+      "requirement": "Quantity/spend tiers explicit lower/upper inclusion, AllUnits/Marginal, multiple benefits per tier, repeat cap, decimal quantities and overlap rejection.",
+      "oracle": "Independent model and real browser example 29/30/35/40/41 units, 30–40 gives 20% + pack; marginal and spend boundary fixtures.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD12",
+      "category": "Preview",
+      "requirement": "Funding choice seller/platform/authorized partner/shared; only shared opens allocation details; each benefit may have distinct authorized funding; funding edited once; budget/usage separate.",
+      "oracle": "Example base 3500000 IRR, 20%=700000, shares 75/25=525000/175000, payable 2800000 before tax/shipping; usage read-only, blank != zero; no unauthorized agreement claim.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD13",
+      "category": "Preview",
+      "requirement": "Plain-language limits and stacking/coupon policy, separate budget/consumption and settings; gated unresolved commercial decisions.",
+      "oracle": "Real browser tests cap/limit modes, read-only usage, validation and visible unresolved-policy state; no invented final policy.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD14",
+      "category": "Preview",
+      "requirement": "Editable cart simulator with custom items/qty/customer/shipping/coupon/time/unknown, exact benefit allocations and clear hypothetical label.",
+      "oracle": "Independent expected outcomes, no real server policy/writes, no fabricated stock/tax; real browser changes cart and observes result.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD15",
+      "category": "Preview",
+      "requirement": "All 35 canonical template semantic seeds, searchable picker and actual usable draft; phase/ownership dependency states visible.",
+      "oracle": "One independent positive and applicable negative/boundary expected outcome for each P01..35; model + browser evidence of authoring/seeds. Gated features explicitly NOT_RUN for operational semantics; not 35 renamed cards.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD16",
+      "category": "Preview",
+      "requirement": "Existing seven-tab Offer workspace parity, relevant rule/status summary and central authoring navigation concept with permission/read-only guards.",
+      "oracle": "Preview-only representation tied to actual Offer source, no production Offer change; proposed authoring gated pending owner confirmation.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD17",
+      "category": "Preview",
+      "requirement": "Professional density: shared controls, RTL action alignment, FA/EN mock only, responsive 1440/1024/390, no native giant list, no repeated warning/raw IDs/dual vertical scroll.",
+      "oracle": "Real Playwright viewport matrix and DOM bounds, labels, popup keyboard behavior; no screenshot required. Owner visually reviews later.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD18",
+      "category": "Verification",
+      "requirement": "Existing typecheck/build, model tests, architecture guards, real Playwright and strict OpenSpec (changed design spec). Preserve original matrices; report exact SHA/build/commands/results.",
+      "oracle": "No skipped applicable case hidden; no baseline/guard weakening; served :3000 build matches candidate. Run affected existing regressions.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "FD19",
+      "category": "Governance",
+      "requirement": "Scope protected; no production backend/API/migration/DB write, main/Cursor/OpenCode rules/agents/config/guards untouched; no new env; independent gate.",
+      "oracle": "Exact diff and machine-readable evidence index; design vs preview vs production NOT_RUN; STOP_FOR_ARCHITECT, no self acceptance.",
+      "status": "NOT_RUN"
+    }
+  ]
+}
