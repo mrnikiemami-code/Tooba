@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "taskId": "TB-297-RECOVERY-AUDIT",
+  "kind": "ARCHITECT_RECOVERY_SCOPE_RECONCILIATION_NOT_ACCEPT",
+  "originalTask": {
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/TASK.md",
+    "blob": "53ad8e2d253b5b07379529b897808461d3f89b95"
+  },
+  "recoveryMatrix": {
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/RECOVERY-AUDIT-MATRIX.json",
+    "blob": "6f54dfd1c444e5ae12985760e66fe119bf2c1c98"
+  },
+  "historicalLedger": {
+    "ref": "2509f9b4734c6495d8fdaaf1d93d4a70de200f81",
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-LEDGER.json",
+    "blob": "eca45ca73eba9cbd1b80ba629075ba14f5ee570c"
+  },
+  "checks": {
+    "originalOrderedIds": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12"
+    ],
+    "prospectiveOrderedIds": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12"
+    ],
+    "idsMatch": true,
+    "historicalPassCount": 12
+  },
+  "tests": [
+    {
+      "testId": "S01",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S02",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S03",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S04",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S05",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S06",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S07",
+      "historicalStatus": "PASS"
+    },
+    {
+      "testId": "S08",
+      "historicalStatus": "PASS"
+    },
+    {
+      "testId": "S09",
+      "historicalStatus": "PASS"
+    },
+    {
+      "testId": "S10",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S11",
+      "historicalStatus": "PASS_PRESERVED"
+    },
+    {
+      "testId": "S12",
+      "historicalStatus": "PASS"
+    }
+  ],
+  "formalReceipt": "BLOCKED",
+  "remaining": [
+    "original pre-issued JSON missing; distinct recovery receipt only",
+    "applicable AQ source/raw guard evidence and actual receipt validation",
+    "OpenSpec N/A is not actual PASS; no waiver",
+    "inactive-axis DEV test not executed",
+    "integrated candidate Host not active"
+  ],
+  "runtimeReexecution": "NONE"
+}

@@ -7,12 +7,21 @@
     "REQ-03"
   ],
   "scope": "Catalog workspace create validation only",
-  "status": "SOURCE_CORRECTED_PENDING_VALIDATION",
-  "runtime": "NOT_RUN",
+  "status": "INTEGRATED_SCOPED_VERIFIED_RESIDUAL_PENDING",
+  "runtime": "PARTIAL",
   "automaticNextImplementationTask": "NONE",
   "regression": "ProductVariantMatrixTests.Empty_axes_message_and_no_fake_singleton",
   "productionLines": {
     "before": 1246,
     "after": 1238
-  }
+  },
+  "integratedEvidence": {
+    "ref": "fc70becfcd43ca6a055fe2dc4f195871be50f120",
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-CLOSURE-EVIDENCE.md",
+    "hostDllSha256": "6BCED6EFEC27047ACA8B9E81825C75C567DD9549A152862D45835AB1FFF09363",
+    "selectedAxisAndOption": "PASS",
+    "inactiveAxis": "NOT_RUN",
+    "activeDeployment": "OLD_PREPARED_HOST_RESTORED"
+  },
+  "residualRegression": "CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted"
 }
