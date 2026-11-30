@@ -64,9 +64,9 @@ it its own pattern.
 | P0-24 stackable coupon / P0-29 | P35 ترکیبی | partial |
 | P0-02 category, P0-03 brand, P0-04 seller-funded, P0-06 cart fixed, P0-07 capped %, P0-17 shipping scope, P0-30 platform cross-seller, P0-31 best-of | *no distinct counterpart* | These are **selector × benefit combinations** in the owner model, or belong to `Combinability`/`Funding`, not to the pattern list |
 
-Tally: about **12 clean matches, 13 partial, and 10 owner patterns with no counterpart in the
-constructed catalog** — plus roughly 8 constructed patterns that are not separate patterns under the
-owner model. The constructed catalog is therefore not a re-labelling of the owner's; it is a different
+Tally (recounted after independent review): **9 clean matches, 12 partial, and 10 owner patterns with
+no counterpart in the constructed catalog** — plus 8 constructed patterns that are not separate
+patterns under the owner model. The constructed catalog is therefore not a re-labelling of the owner's; it is a different
 decomposition, and the acceptance matrix built on it does not cover the owner's `P01`–`P35`.
 
 ## Benefit-type divergence

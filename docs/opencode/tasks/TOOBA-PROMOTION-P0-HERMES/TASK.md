@@ -207,12 +207,23 @@ Base status is at `4d020cb`. Paths are relative to `docs/opencode/tasks/TOOBA-PR
 | — | `TASK.md` | **this issue** | architect |
 | — | `REQUIREMENTS.json` | **this issue** | architect |
 | — | `ACCEPTANCE-MATRIX.json` | **this issue** | architect |
-| 07 | `07-UX-DESIGN-PREVIEW.md` | required by this contract; **NOT present** | design |
-| 08 | `../../../../openspec/changes/composable-promotion-engine-p0/` with `proposal.md`, `design.md`, `tasks.md`, `specs/promotion-engine/spec.md`, `specs/promotion-claims/spec.md` | required; **NOT present** | design |
-| 09 | `09-DECISION-CLOSURE-REGISTER.md` | required and already referenced by `01`/`06`; **NOT present** | architect |
-| 10 | `10-DESIGN-REVIEW.md` | required before the approval gate; **NOT present** | independent reviewer |
+| 07 | `07-ENGINE-SPEC.md` | PRESENT (1723 lines) | engineering |
+| 08 | `08-FINANCIAL-POLICY-TABLES.md` | PRESENT (301 lines) | engineering |
+| 09 | `09-DECISION-CLOSURE-REGISTER.md` | PRESENT | architect |
+| 10 | `10-UX-DESIGN.md` + `src/frontend/app/admin/promotions/design-preview/` | PRESENT (preview verified in Chromium) | design |
+| 11 | `11-SECURITY-REVIEW.md` | PRESENT (515 lines) | security |
+| 12 | `12-INDEPENDENT-REVIEW.md` | PRESENT — verdict NOT_READY | independent reviewer |
+| 13 | `13-RECONCILIATION-WITH-OWNER-TARGET.md` | PRESENT — read this first | architect |
+| — | `openspec/changes/promotion-composable-engine-p0/` | PRESENT, `openspec validate --strict` passes | design |
 
-`07`–`10` are named here so the campaign has one list; none of them exists yet and none may be reported as done.
+**This table was originally written before those artifacts existed and incorrectly reported them as
+absent; it also named a non-existent directory (`composable-promotion-engine-p0`) and a non-existent
+spec (`specs/promotion-claims/`). Corrected after independent review. The correct change directory is
+`openspec/changes/promotion-composable-engine-p0/` with a single capability, `promotion-engine`.**
+
+**STATUS: this contract is NOT ISSUED and must not be dispatched.** Its requirement and acceptance ids
+derive from a constructed pattern catalog that contradicts the owner-registered `P01`–`P35` taxonomy.
+See `13-RECONCILIATION-WITH-OWNER-TARGET.md` and `12-INDEPENDENT-REVIEW.md` (verdict: NOT_READY).
 
 ## 12. Stop conditions
 
