@@ -39,3 +39,6 @@ The owner explicitly requires enterprise Marketplace scale: at least 1,000 selle
 
 ## P0 UX correction recovery (2026-11-30)
 Owner reviewed the Hermes R2 preview and requested architect-owned cost-controlled planning. UX is NOT approved. Read docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/15-ARCHITECT-UX-CORRECTION-PLAN.md before issuing any correction; preserve R2 evidence and PROMO-SCALE-001. No worker dispatch or implementation authorized by this plan. No P1 until independent design review and owner approval.
+
+## Detailed Promotion screen design (2026-11-30)
+Architect-owned screen/field/interaction design: docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/16-ARCHITECT-SCREEN-SPEC.md. Read after 15-ARCHITECT-UX-CORRECTION-PLAN.md. Status ARCHITECT_PROPOSED / OWNER_DESIGN_REVIEW_PENDING, not approved, not implementation authorization. Preserve PROMO-SCALE-001. New preview model gaps (boolean-only facts and min-only tiers) must not be treated as engine proof. No dispatch before scoped acceptance is frozen.
