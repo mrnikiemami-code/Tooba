@@ -90,7 +90,6 @@ function rowsFromSelector(selector: PreviewScopeDefinition["selector"]): FilterR
     if (node.kind !== "predicate") return;
     const values =
       node.value.kind === "set" ? node.value.values : node.value.kind === "enum" ? [node.value.value].filter(Boolean) : [];
-    if (values.length === 0) return;
     rows.push({
       id: node.id,
       field: node.field,
@@ -118,7 +117,7 @@ function selectorFromRows(rows: readonly FilterRow[]): PreviewScopeDefinition["s
 function estimateOf(definition: PreviewScopeDefinition): number {
   if (definition.selector.kind === "all" || definition.selector.kind === "condition") return PREVIEW_SCALE.distinctProducts;
   const count = definition.selector.ids.length;
-  return count > 0 ? count : PREVIEW_SCALE.distinctProducts;
+  return count;
 }
 
 function ScopeBlock({

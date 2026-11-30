@@ -38,7 +38,7 @@ export type PreviewCartFixture = {
 };
 
 export function previewLineTotal(line: PreviewCartLine): number {
-  return line.unitPriceMinor * line.quantity;
+  return Math.round(line.unitPriceMinor * line.quantity); // IRR fixture: integer minor units.
 }
 
 export function previewCartSubtotal(cart: PreviewCartFixture): number {
@@ -74,6 +74,7 @@ export function previewCartFacts(cart: PreviewCartFixture, couponCode: string | 
     shippingMethod: cart.shippingMethod,
     paymentMethod: cart.paymentMethod,
     dayOfWeek: cart.dayOfWeek,
+    lines: cart.lines.map(previewLineFactsOf),
   };
 }
 

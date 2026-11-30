@@ -129,6 +129,7 @@ export type PreviewCampaign = {
   version: number;
   names: PreviewLocalizedText;
   patternId: string;
+  description?: string;
   status: PreviewCampaignStatus;
   validFrom: string;
   validTo: string;
@@ -218,30 +219,37 @@ export function previewCloneTier(tier: PreviewTierRow, id = tier.id): PreviewTie
   };
 }
 
+function previewCloneLineSelector(selector: PreviewLineSelector): PreviewLineSelector {
+  const excludeIds = selector.excludeIds ? [...selector.excludeIds] : undefined;
+  if (selector.kind === "all") return { ...selector, excludeIds };
+  if (selector.kind === "condition") return { ...selector, excludeIds, tree: previewCloneCondition(selector.tree) };
+  return { ...selector, excludeIds, ids: [...selector.ids] };
+}
+
 export function previewCloneReward(reward: PreviewReward): PreviewReward {
   const funding = previewCloneFunding(reward.funding);
   switch (reward.kind) {
     case "line-percentage":
-      return { ...reward, funding, target: { ...reward.target } };
+      return { ...reward, funding, target: previewCloneLineSelector(reward.target) };
     case "line-fixed":
-      return { ...reward, funding, target: { ...reward.target } };
+      return { ...reward, funding, target: previewCloneLineSelector(reward.target) };
     case "line-target-price":
-      return { ...reward, funding, target: { ...reward.target } };
+      return { ...reward, funding, target: previewCloneLineSelector(reward.target) };
     case "cart-fixed":
       return { ...reward, funding };
     case "cart-percentage":
       return { ...reward, funding };
     case "quantity-tier":
-      return { ...reward, funding, target: { ...reward.target }, tiers: reward.tiers.map((tier) => previewCloneTier(tier)) };
+      return { ...reward, funding, target: previewCloneLineSelector(reward.target), tiers: reward.tiers.map((tier) => previewCloneTier(tier)) };
     case "spend-tier":
       return { ...reward, funding, tiers: reward.tiers.map((tier) => previewCloneTier(tier)) };
     case "nth-item":
-      return { ...reward, funding, target: { ...reward.target } };
+      return { ...reward, funding, target: previewCloneLineSelector(reward.target) };
     case "gift-line":
       return {
         ...reward,
         funding,
-        target: { ...reward.target },
+        target: previewCloneLineSelector(reward.target),
         choices: reward.choices ? [...reward.choices] : undefined,
         components: reward.components ? reward.components.map((component) => ({ ...component })) : undefined,
       };
@@ -273,10 +281,10 @@ export function previewCloneCondition(node: PreviewConditionNode): PreviewCondit
   return { ...node, children: node.children.map((child) => previewCloneCondition(child)) };
 }
 
-function previewCloneScopeDefinition(definition: PreviewScopeDefinition): PreviewScopeDefinition {
+export function previewCloneScopeDefinition(definition: PreviewScopeDefinition): PreviewScopeDefinition {
   return {
     mode: definition.mode,
-    selector: { ...definition.selector } as PreviewLineSelector,
+    selector: previewCloneLineSelector(definition.selector),
     exclusions: [...definition.exclusions],
     dynamic: definition.dynamic,
   };

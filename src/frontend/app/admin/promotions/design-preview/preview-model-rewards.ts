@@ -5,7 +5,7 @@ import type { PreviewCartLine, PreviewLineSelector } from "./preview-model-cart.
 import { previewLineTotal, previewSelectLines } from "./preview-model-cart.ts";
 import type { PreviewFacts } from "./preview-model-eval.ts";
 import type { PreviewFundedAmounts, PreviewFundingSplit } from "./preview-model-money.ts";
-import { previewAllocate, previewApplyRate, previewSplitFunding } from "./preview-model-money.ts";
+import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate, previewApplyRate, previewFundingIsValid, previewSplitFunding } from "./preview-model-money.ts";
 import type { PreviewTierMode, PreviewTierRow } from "./preview-model-tiers.ts";
 import {
   previewMarginalMoneyMinor,
@@ -14,6 +14,7 @@ import {
   previewTierForQuantity,
   previewTierForSpend,
   previewTierMoneyMinor,
+  previewTierBenefits,
 } from "./preview-model-tiers.ts";
 
 /* ————————————————————— Reward set ————————————————————— */
@@ -261,10 +262,27 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
   };
   let benefitMinor = 0;
   let allocations: PreviewLineAllocation[] = [];
+  let tierFunding: PreviewFundedAmounts | undefined;
+  if (!previewFundingIsValid(reward.funding)) return { ...base, benefitMinor: 0, lineAllocations: [], funding: { ...PREVIEW_ZERO_FUNDING }, evidence: ["invalid-funding"] };
+  const fundTiers = (tiers: readonly PreviewTierRow[], basis: "quantity" | "subtotal", value: number, unit: number, selected: PreviewTierRow, subtotal: number, repeats: number) => {
+    const parts: { amount: number; funding: PreviewFundingSplit }[] = [];
+    for (const tier of reward.kind === "quantity-tier" || reward.kind === "spend-tier" ? (reward.mode === "marginal" ? tiers : [selected]) : []) {
+      for (const benefit of previewTierBenefits(tier)) {
+        if (benefit.kind !== "percentage" && benefit.kind !== "fixed") continue;
+        const row = { ...tier, benefits: [benefit] };
+        const amount = reward.kind === "quantity-tier" || reward.kind === "spend-tier" ? (reward.mode === "marginal" ? previewMarginalMoneyMinor([row], basis, value, unit) : previewTierMoneyMinor(row, subtotal) * repeats) : 0;
+        const funding = benefit.funding ?? reward.funding;
+        if (!previewFundingIsValid(funding)) return undefined;
+        parts.push({ amount, funding });
+      }
+    }
+    const amounts = previewAllocate(benefitMinor, parts.map(part => part.amount));
+    return parts.reduce((total, part, index) => previewAddFunding(total, previewSplitFunding(amounts[index] ?? 0, part.funding)), { ...PREVIEW_ZERO_FUNDING });
+  };
 
   switch (reward.kind) {
     case "line-percentage": {
-      const lines = previewSelectLines(reward.target, context.lines);
+      const lines = previewSelectLines(reward.target, context.lines, context.facts);
       allocations = lines.map((line) => ({ lineId: line.id, amountMinor: previewApplyRate(previewLineTotal(line), reward.percentageBps) }));
       benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
       if (reward.capMinor !== null && benefitMinor > reward.capMinor) {
@@ -276,7 +294,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "line-fixed": {
-      const lines = previewSelectLines(reward.target, context.lines);
+      const lines = previewSelectLines(reward.target, context.lines, context.facts);
       allocations = lines.map((line) => ({ lineId: line.id, amountMinor: Math.min(reward.amountMinor, previewLineTotal(line)) }));
       benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
       if (reward.capMinor !== null && reward.capMinor !== undefined && benefitMinor > reward.capMinor) {
@@ -288,7 +306,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "line-target-price": {
-      const lines = previewSelectLines(reward.target, context.lines);
+      const lines = previewSelectLines(reward.target, context.lines, context.facts);
       allocations = lines.map((line) => ({
         lineId: line.id,
         amountMinor: Math.min(previewLineTotal(line), Math.max(0, line.unitPriceMinor - reward.priceMinor) * line.quantity),
@@ -321,7 +339,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "quantity-tier": {
-      const lines = previewSelectLines(reward.target, context.lines);
+      const lines = previewSelectLines(reward.target, context.lines, context.facts);
       const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
       const tier = previewTierForQuantity(reward.tiers, quantity);
       if (!tier) {
@@ -338,6 +356,8 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         if (repeats > 1) evidence.push(`tier-repeat:${repeats}`);
       }
       benefitMinor = Math.min(benefitMinor, subtotal);
+      tierFunding = fundTiers(reward.tiers, "quantity", quantity, subtotal / Math.max(1e-9, quantity), tier, subtotal, previewRepeatMultiplier(reward.repeatEvery, reward.repeatCap, quantity));
+      if (!tierFunding) { benefitMinor = 0; evidence.push("invalid-funding"); }
       allocations = previewAllocateOverLines(benefitMinor, lines);
       evidence.push(`tier:${tier.id}`);
       break;
@@ -357,12 +377,14 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         if (repeats > 1) evidence.push(`tier-repeat:${repeats}`);
       }
       benefitMinor = Math.min(benefitMinor, context.cartSubtotalMinor);
+      tierFunding = fundTiers(reward.tiers, "subtotal", context.cartSubtotalMinor, 0, tier, context.cartSubtotalMinor, previewRepeatMultiplier(reward.repeatEvery, reward.repeatCap, context.cartSubtotalMinor));
+      if (!tierFunding) { benefitMinor = 0; evidence.push("invalid-funding"); }
       allocations = previewAllocateOverLines(benefitMinor, context.lines);
       evidence.push(`tier:${tier.id}`);
       break;
     }
     case "nth-item": {
-      const lines = previewSelectLines(reward.target, context.lines);
+      const lines = previewSelectLines(reward.target, context.lines, context.facts);
       const sorted = [...lines].sort((a, b) =>
         reward.selector === "cheapest" ? a.unitPriceMinor - b.unitPriceMinor : b.unitPriceMinor - a.unitPriceMinor,
       );
@@ -378,7 +400,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "gift-line": {
-      const lines = previewSelectLines(reward.target, context.lines);
+      const lines = previewSelectLines(reward.target, context.lines, context.facts);
       const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
       if (quantity < reward.triggerQty) {
         evidence.push("trigger-quantity-not-met");
@@ -471,7 +493,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     ...base,
     benefitMinor,
     lineAllocations: allocations.filter((item) => item.amountMinor > 0),
-    funding: previewSplitFunding(benefitMinor, reward.funding),
+    funding: tierFunding ?? previewSplitFunding(benefitMinor, reward.funding),
     evidence,
   };
 }

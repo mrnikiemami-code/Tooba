@@ -3,13 +3,13 @@
  */
 import { PREVIEW_NOW_ISO, PREVIEW_STORE_CURRENCY } from "./preview-model-base.ts";
 import type { PreviewCampaign, PreviewRule } from "./preview-model-campaign.ts";
-import { previewCampaignRules, previewLimitState } from "./preview-model-campaign.ts";
+import { previewCampaignRules, previewLimitState, previewScopeLines } from "./preview-model-campaign.ts";
 import type { PreviewCartFixture } from "./preview-model-cart.ts";
 import { previewCartFacts, previewLineTotal } from "./preview-model-cart.ts";
 import type { PreviewFactField } from "./preview-model-conditions.ts";
 import { previewEvaluateTree } from "./preview-model-eval.ts";
 import type { PreviewFundedAmounts } from "./preview-model-money.ts";
-import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewSplitFunding } from "./preview-model-money.ts";
+import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate } from "./preview-model-money.ts";
 import type { PreviewLineAllocation, PreviewRewardContext, PreviewRewardKind, PreviewRewardOutcome } from "./preview-model-rewards.ts";
 import { previewComputeReward, previewScaleAllocations } from "./preview-model-rewards.ts";
 
@@ -61,6 +61,7 @@ export type PreviewSimulationInput = {
   cart: PreviewCartFixture;
   couponCode: string | null;
   nowIso?: string;
+  unknownFields?: readonly PreviewFactField[];
 };
 
 export type PreviewSimulationResult = {
@@ -86,6 +87,7 @@ type PreviewCandidate = {
   outcome: PreviewRewardOutcome;
   /** قوانینی که شرطشان درست شد؛ پاداش فقط از همین‌ها اعمال می‌شود. */
   matchedRules: PreviewRule[];
+  context: PreviewRewardContext;
 };
 
 function previewInValidity(campaign: PreviewCampaign, nowIso: string): boolean {
@@ -108,13 +110,11 @@ function previewRulesBenefit(rules: readonly PreviewRule[], context: PreviewRewa
  * (۳) BestOf داخل گروه؛ (۴) ترتیب priority desc و سپس id asc؛ (۵) اعمال با سقف/budget/floor.
  * هر تساوی حل‌نشده «fail closed» و بدون تخفیف ثبت می‌شود.
  */
-export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO }: PreviewSimulationInput): PreviewSimulationResult {
-  const facts = previewCartFacts(cart, couponCode);
-  const context: PreviewRewardContext = {
-    lines: cart.lines,
-    cartSubtotalMinor: facts.cartSubtotalMinor,
-    shippingCostMinor: cart.shippingCostMinor,
-    facts,
+export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO, unknownFields = [] }: PreviewSimulationInput): PreviewSimulationResult {
+  const facts = { ...previewCartFacts(cart, couponCode), unknownFields };
+  const contextFor = (lines: PreviewCartFixture['lines']): PreviewRewardContext => {
+    const scopedFacts = { ...previewCartFacts({ ...cart, lines }, couponCode), unknownFields };
+    return { lines, cartSubtotalMinor: scopedFacts.cartSubtotalMinor, shippingCostMinor: cart.shippingCostMinor, facts: scopedFacts };
   };
   const rejected: PreviewRejection[] = [];
   const evidence: PreviewSimulationResult["evidence"] = [];
@@ -141,10 +141,25 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: null });
       continue;
     }
+    if (campaign.claimPolicy === "code" && (unknownFields.includes("couponCode") || !campaign.couponCode?.trim() || campaign.couponCode.trim().toUpperCase() !== couponCode?.trim().toUpperCase())) {
+      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "coupon-required-or-unknown" });
+      continue;
+    }
+    const scope = campaign.scope;
+    const excluded = new Set(scope?.excludedOfferIds ?? []);
+    const ownedLines = cart.lines.filter(line => !excluded.has(line.offerId) && (!scope?.sellerScoped || scope.sellerIds.includes(line.sellerPartyId)));
+    const qualifying = campaign.qualifyingScope ? previewScopeLines(campaign.qualifyingScope, ownedLines, facts) : ownedLines;
+    const benefitLines = campaign.benefitScope ? previewScopeLines(campaign.benefitScope, ownedLines, facts) : ownedLines;
+    if (qualifying.length === 0 || benefitLines.length === 0) {
+      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "empty-scope" });
+      continue;
+    }
+    const qualifyingFacts = contextFor(qualifying).facts;
+    const context = contextFor(benefitLines);
     const rules = previewCampaignRules(campaign);
     const matchedRules: PreviewRule[] = [];
     for (const rule of rules) {
-      const evaluation = previewEvaluateTree(rule.condition, facts);
+      const evaluation = previewEvaluateTree(rule.condition, qualifyingFacts);
       for (const item of evaluation.evidence) {
         evidence.push({ campaignId: campaign.id, nodeId: item.nodeId, field: item.field, matched: item.matched });
       }
@@ -160,11 +175,11 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       continue;
     }
     const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0).sort((a, b) => b.benefitMinor - a.benefitMinor)[0]!;
-    candidates.push({ campaign: campaign, outcome: primary, matchedRules });
+    candidates.push({ campaign: campaign, outcome: primary, matchedRules, context });
   }
 
   const benefitOf = (candidate: PreviewCandidate): number =>
-    previewRulesBenefit(candidate.matchedRules, context).benefitMinor;
+    previewRulesBenefit(candidate.matchedRules, candidate.context).benefitMinor;
 
   const winners: PreviewCandidate[] = [];
   const exclusive = candidates.filter((candidate) => candidate.campaign.stacking === "exclusive");
@@ -249,7 +264,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
     const matchedRewards = candidate.matchedRules.flatMap((rule) => rule.rewards);
     for (const reward of matchedRewards) {
-      const outcome = previewComputeReward(reward, context);
+      const outcome = previewComputeReward(reward, candidate.context);
       if (outcome.benefitMinor <= 0) continue;
       let benefit = outcome.benefitMinor;
       const notes = [...outcome.evidence];
@@ -267,10 +282,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         const scaled = previewScaleAllocations(allocations, benefit);
         const floor = campaign.limits.minPriceFloorMinor;
         allocations = scaled.map((allocation) => {
-          if (floor === null) return allocation;
           const line = cart.lines.find((item) => item.id === allocation.lineId);
           if (!line) return allocation;
-          const allowed = Math.max(0, previewLineTotal(line) - floor * line.quantity - (lineDiscounts.get(line.id) ?? 0));
+          const allowed = Math.max(0, previewLineTotal(line) - Math.round((floor ?? 0) * line.quantity) - (lineDiscounts.get(line.id) ?? 0));
           if (allocation.amountMinor <= allowed) return allocation;
           notes.push("floor-applied");
           return { lineId: allocation.lineId, amountMinor: allowed };
@@ -278,6 +292,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         benefit = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
       }
 
+      if (reward.kind === "shipping") benefit = Math.min(benefit, Math.max(0, cart.shippingCostMinor - shippingDiscount));
       if (benefit <= 0) {
         rejected.push({ campaignId: campaign.id, reason: benefit === 0 ? "min-price-floor" : "no-benefit", detail: reward.id });
         continue;
@@ -287,7 +302,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         lineDiscounts.set(allocation.lineId, (lineDiscounts.get(allocation.lineId) ?? 0) + allocation.amountMinor);
       }
       if (reward.kind === "shipping") shippingDiscount += benefit;
-      const funding = previewSplitFunding(benefit, reward.funding);
+      const [platformMinor, sellerMinor, partnerMinor] = previewAllocate(benefit, [outcome.funding.platformMinor, outcome.funding.sellerMinor, outcome.funding.partnerMinor]);
+      const funding = { platformMinor: platformMinor ?? 0, sellerMinor: sellerMinor ?? 0, partnerMinor: partnerMinor ?? 0 };
       fundingTotal = previewAddFunding(fundingTotal, funding);
       benefitTotal += benefit;
       if (remainingBudget !== null) remainingBudget = Math.max(0, remainingBudget - benefit);

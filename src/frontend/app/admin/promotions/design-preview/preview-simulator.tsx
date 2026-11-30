@@ -9,7 +9,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, Checkbox, Field, Input, MoneyDisplay, Select } from "../../../../design-system";
+import { Badge, Button, Card, Checkbox, Field, Input, MoneyDisplay, SearchableSelect, Select } from "../../../../design-system";
 import {
   PREVIEW_NOW_ISO,
   PREVIEW_STORE_CURRENCY,
@@ -146,7 +146,7 @@ export function PreviewSimulator({
   const languageId = previewLocaleLanguageId(locale);
   const fa = locale === "fa";
   const [nowIso, setNowIso] = useState(PREVIEW_NOW_ISO);
-  const result = useMemo(() => previewSimulate({ campaigns, cart, couponCode: couponCode.trim() || null, nowIso }), [campaigns, cart, couponCode, nowIso]);
+  const result = useMemo(() => previewSimulate({ campaigns, cart, couponCode: couponCode.trim() || null, nowIso, unknownFields }), [campaigns, cart, couponCode, nowIso, unknownFields]);
   const consistent = previewSimulationIsConsistent(result);
   const facts = useMemo(() => previewCartFacts(cart, couponCode.trim() || null), [cart, couponCode]);
   const factsWithUnknown = useMemo(() => ({ ...facts, unknownFields }), [facts, unknownFields]);
@@ -166,7 +166,8 @@ export function PreviewSimulator({
   const addLine = (offerId: string) => {
     const offer = PREVIEW_OFFERS.find((row) => row.id === offerId);
     if (!offer || cart.lines.some((line) => line.offerId === offerId)) return;
-    const nextIndex = cart.lines.length + 1;
+    let nextIndex = cart.lines.length + 1;
+    while (cart.lines.some(line => line.id === `line-${nextIndex}`)) nextIndex++;
     const line: PreviewCartLine = {
       id: `line-${nextIndex}`,
       offerId: offer.id,
@@ -208,14 +209,7 @@ export function PreviewSimulator({
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
               <p className="mb-1 text-[11px] font-bold text-muted">{messages.simItemsTitle}</p>
-              <Select value="" onChange={(event) => addLine(event.target.value)} aria-label={messages.simAddItem}>
-                <option value="">{messages.simAddItem}</option>
-                {previewChoiceOptions(PREVIEW_OFFERS, locale).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              <SearchableSelect label={messages.simAddItem} placeholder={messages.simAddItem} searchLabel={messages.choiceSearch} emptyLabel={messages.choiceEmpty} fitViewport value="" options={previewChoiceOptions(PREVIEW_OFFERS.filter(offer => !cart.lines.some(line => line.offerId === offer.id)), locale)} onChange={addLine} testId="promotion-preview-sim-offer" />
             </div>
           </div>
           {cart.lines.length === 0 ? <p className="text-[11px] text-muted">{messages.simNoItems}</p> : null}

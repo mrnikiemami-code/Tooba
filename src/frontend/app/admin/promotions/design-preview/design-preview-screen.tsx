@@ -97,7 +97,7 @@ export function PromotionDesignPreviewScreen() {
     setSelectedRuleId(rules[0]?.id ?? null);
     setMode(nextMode);
     setScreen("basic");
-    setDescription("");
+    setDescription(copy.description ?? "");
     setNotice("");
     setSimCart(previewCart("cart-basket"));
     setSimCoupon("");
@@ -207,7 +207,7 @@ export function PromotionDesignPreviewScreen() {
     setNotice(fa ? "قانون مستقل بدون کمپین مادر؛ پیش‌نویس تازه." : "Standalone rule without a parent campaign; fresh draft.");
   };
   const back = () => {
-    if (mode === "edit" && draft && JSON.stringify(draft) !== initial.current && !window.confirm(m.discardConfirm)) return;
+    if (mode === "edit" && draft && (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? "")) && !window.confirm(m.discardConfirm)) return;
     setDraft(null);
     setSelectedRuleId(null);
     setScreen("campaigns");
@@ -226,7 +226,7 @@ export function PromotionDesignPreviewScreen() {
   const errors = draft && mode === "edit" ? validation() : [];
   const save = () => {
     if (!draft || mode !== "edit" || validation().length > 0) return;
-    setCampaigns((rows) => (rows.some((row) => row.id === draft.id) ? rows.map((row) => (row.id === draft.id ? previewCloneCampaign(draft) : row)) : [...rows, previewCloneCampaign(draft)]));
+    setCampaigns((rows) => (rows.some((row) => row.id === draft.id) ? rows.map((row) => (row.id === draft.id ? previewCloneCampaign({ ...draft, description }) : row)) : [...rows, previewCloneCampaign({ ...draft, description })]));
     setDraft(null);
     setSelectedRuleId(null);
     setScreen("campaigns");

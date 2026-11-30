@@ -4,7 +4,7 @@ import type {
   PreviewFactField,
   PreviewPredicate,
 } from "./preview-model-conditions.ts";
-import { previewFieldMeta } from "./preview-model-conditions.ts";
+import { previewFieldMeta, previewTreeIssues } from "./preview-model-conditions.ts";
 
 /* ————————————————————— واقعیت‌های ارزیابی ————————————————————— */
 
@@ -204,6 +204,12 @@ export function previewEvaluateScopedPredicate(predicate: PreviewPredicate, fact
  * Not(unknown) = unknown و فقط «درست» صلاحیت می‌آورد.
  */
 export function previewEvaluateTree(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
+  // Invalid descendants cannot become eligible through NOT or OR.
+  if (previewTreeIssues(node).length > 0) return { matched: false, truth: "false", evidence: [] };
+  return evaluateValidTree(node, facts);
+}
+
+function evaluateValidTree(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
   if (node.kind === "predicate") {
     const truth = previewEvaluateScopedPredicate(node, facts);
     const matched = truth === "true";
@@ -212,11 +218,11 @@ export function previewEvaluateTree(node: PreviewConditionNode, facts: PreviewFa
   if (node.children.length === 0) return { matched: false, truth: "false", evidence: [] };
   if (node.operator === "not") {
     if (node.children.length !== 1) return { matched: false, truth: "false", evidence: [] };
-    const inner = previewEvaluateTree(node.children[0]!, facts);
+    const inner = evaluateValidTree(node.children[0]!, facts);
     const truth = previewNegate(inner.truth);
     return { matched: truth === "true", truth, evidence: inner.evidence };
   }
-  const parts = node.children.map((child) => previewEvaluateTree(child, facts));
+  const parts = node.children.map((child) => evaluateValidTree(child, facts));
   const evidence = parts.flatMap((part) => part.evidence);
   const truth = node.operator === "all"
     ? previewAll(parts.map((part) => part.truth))
