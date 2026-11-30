@@ -1,0 +1,133 @@
+{
+  "matrix_version": "SCALE-ADDENDUM-1",
+  "extends": "../ACCEPTANCE-MATRIX.json (R2, preserved)",
+  "status": "REQUIRED_PENDING_DESIGN_REVIEW_NO_RUNTIME_PROOF",
+  "base_commit": "3d4db0bb62230cd258adbecb7af154a53e405093",
+  "branch": "opencode/iso-agents-002",
+  "requirement_id": "PROMO-SCALE-001",
+  "counts": {
+    "total": 10
+  },
+  "cases": [
+    {
+      "id": "SCALE-AC01",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Representative catalog and seller baseline",
+      "given": "1,000 distinct sellers; 500,000 distinct products; realistic variant/Offer counts, skew and concurrent seller promotions",
+      "when": "Generate controlled synthetic fixtures in an authorized test environment and inspect distribution",
+      "then": "Verified counts, skew, rules, overlap, configuration and resource manifest; no product/Offer conflation",
+      "oracle": "Independent SQL counts/distributions plus fixture seed and manifest",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC02",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Broad campaign publication",
+      "given": "A single rule targets 500,000 products via a scope with exclusions",
+      "when": "Publish/revise/withdraw while other traffic runs",
+      "then": "No mandatory rule-per-product duplication; bounded batches/storage/write amplification, resumable progress; correct inclusion/exclusion and revision visibility",
+      "oracle": "SQL counts, queue traces and predetermined sampled eligibility plus full-set aggregate parity",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC03",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Batch storefront",
+      "given": "40 cards with overlapping narrow/broad rules in baseline workload",
+      "when": "Evaluate cold and warm page batches and inspect query plans",
+      "then": "One batch boundary; no per-card port call/N+1 or full active-rule scan per item; exact discount parity",
+      "oracle": "HTTP/contract traces, query count and EXPLAIN ANALYZE BUFFERS; independent expected price fixtures",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC04",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Cart/checkout performance",
+      "given": "Representative multi-seller carts with mixed 35-pattern coverage and hot/cold traffic",
+      "when": "Run controlled sustained, burst and soak profiles",
+      "then": "Report single/40-card/cart/checkout promotion p95 against provisional 10/50/100/150ms targets plus p99, throughput, failures, resources and lock waits; apply ratified SLOs only",
+      "oracle": "Raw latency distributions, load generator config, DB metrics and independent exact-money fixtures",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC05",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Version and cache coherence",
+      "given": "Active broad campaign in multiple cached contexts",
+      "when": "Publish, withdraw, interrupt/restart invalidation and submit stale quote",
+      "then": "No cross-owner/edition leakage or stale checkout charge; bounded measured lag and replay; authoritative checkout rejects/requotes stale input",
+      "oracle": "Versioned HTTP responses, persisted revisions and order snapshots plus failure injection",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC06",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Quota/budget/gift contention",
+      "given": "Hot campaign with finite budget/quota/gift stock and distinct concurrent carts",
+      "when": "Race final claims; inject rollback; retry same and altered intent",
+      "then": "No excess claims/stock/financial allocations, one valid winner where limit=1, exact reconciliation and idempotency",
+      "oracle": "Independent PostgreSQL ledger, inventory/order reads and fixed expected outcomes",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC07",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Seller fairness and isolation",
+      "given": "One seller submits bulk work and adversarial expensive rules while others transact",
+      "when": "Apply backpressure, restart jobs, exercise tenant/edition boundary",
+      "then": "Bounded queues and complexity; no silent eligibility truncation; other sellers remain within ratified SLO; no unauthorized data",
+      "oracle": "Per-seller metrics, queue recovery logs, independent eligibility and authorization fixtures",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC08",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Large-scope administration",
+      "given": "Admin/seller accesses 500,000-product scope with exclusions",
+      "when": "Search, select by scope, preview and publish/retry/cancel with real UI",
+      "then": "Paginated/server-side search; no mass browser load; correct selected scope, permission and status, no fake persistence",
+      "oracle": "Real Playwright plus network/persistence traces and owner-scope SQL readback",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC09",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "applicable implementation acceptance",
+      "title": "Stretch and edition compatibility",
+      "given": "Proposed 10k sellers/1M products/5M Offers/100k active rules/5k eval rps/1k concurrent checkout plus SingleStore",
+      "when": "Model capacity and run approved stretch profile separately; verify SingleStore compatibility",
+      "then": "Report measured limits and bottlenecks, never assert stretch capacity without proof; no regression or cross-edition leakage",
+      "oracle": "Reproducible workload manifest, raw metrics, independent regression fixtures",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-AC10",
+      "requirement_id": "PROMO-SCALE-001",
+      "phase": "P0 design",
+      "title": "P0 design gate",
+      "given": "Existing R2 artifacts and owner minimum workload",
+      "when": "Independent design review of data/index/contract/cache/publish/UI/load plan and traceability",
+      "then": "All SCALE cases mapped to design and future proof; explicit infrastructure/workload/SLO decisions; no P1 before approval; implementation tests remain NOT_RUN",
+      "oracle": "Review receipt with source paths, versioned addendum, workload plan and unresolved decisions",
+      "forbidden_effects": "No fabricated evidence, unauthorized DB mutation, silent scope truncation, financial error or false PASS.",
+      "status": "NOT_RUN"
+    }
+  ]
+}

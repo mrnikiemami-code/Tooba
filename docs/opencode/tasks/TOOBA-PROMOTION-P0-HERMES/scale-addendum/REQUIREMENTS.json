@@ -1,0 +1,25 @@
+{
+  "requirements_version": "SCALE-ADDENDUM-1",
+  "extends": "../REQUIREMENTS.json (R2, preserved)",
+  "status": "OWNER_REQUIREMENT_PENDING_DESIGN_REVIEW",
+  "requirements": [
+    {
+      "id": "PROMO-SCALE-001",
+      "priority": "P0_CRITICAL_MUST",
+      "source": "docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §11",
+      "statement": "Design for at least 1,000 sellers and 500,000 distinct products with concurrent seller promotions and a campaign targeting 500,000 products; require indexed batch evaluation, bounded publication, cache/version safety, contention correctness, fair isolation, scalable UX and measured acceptance before release.",
+      "proven_by": [
+        "SCALE-AC01",
+        "SCALE-AC02",
+        "SCALE-AC03",
+        "SCALE-AC04",
+        "SCALE-AC05",
+        "SCALE-AC06",
+        "SCALE-AC07",
+        "SCALE-AC08",
+        "SCALE-AC09",
+        "SCALE-AC10"
+      ]
+    }
+  ]
+}
