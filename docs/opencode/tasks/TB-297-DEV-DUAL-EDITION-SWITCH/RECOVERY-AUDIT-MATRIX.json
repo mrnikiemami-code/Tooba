@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "TB-297-RECOVERY-AUDIT",
+  "status": "PROSPECTIVE_RECOVERY_ONLY_NOT_ORIGINAL_NOT_AUTHORIZED_FOR_ACCEPT",
+  "originalTask": {
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/TASK.md",
+    "ref": "4306cbdf98c04c8ecc267af31405b24e9c12cf58",
+    "blob": "53ad8e2d253b5b07379529b897808461d3f89b95"
+  },
+  "tests": [
+    {
+      "testId": "S01",
+      "requirement": "alpha preserved",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S02",
+      "requirement": "MP provisioned once + verified backup",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S03",
+      "requirement": "both schema heads",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S04",
+      "requirement": "same binary/one Host and Next",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S05",
+      "requirement": "physical DB/edition",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S06",
+      "requirement": "real admin/seller auth",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S07",
+      "requirement": "reference/catalog/shipping/inventory & positive allocation",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S08",
+      "requirement": "transport/outbox/cache/media/keyring isolation",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S09",
+      "requirement": "persisted round-trip and cross-DB denial",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S10",
+      "requirement": "same-mode/refusal/rollback",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S11",
+      "requirement": "real browser FA/EN/no stale data",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    },
+    {
+      "testId": "S12",
+      "requirement": "architecture and final health",
+      "scope": "All original TASK.md clauses apply; existing independent evidence allowed; no requirement removed."
+    }
+  ]
+}
