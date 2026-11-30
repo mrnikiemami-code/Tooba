@@ -1,0 +1,164 @@
+{
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "consoleErrors": [],
+  "failures": [],
+  "results": [
+    {
+      "check": "desktop-load",
+      "dir": "rtl",
+      "lang": "fa",
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogsAtLoad": 0,
+      "pass": true
+    },
+    {
+      "check": "screen:campaigns",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:rule-builder",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:rewards",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:tiers",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:simulator",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:funding",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:templates",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "screen:offer-discounts",
+      "pass": true,
+      "scrollW": 1280,
+      "clientW": 1280,
+      "dialogs": 0,
+      "heading": "مدیریت کمپین تخفیف — پیش‌نمایش طراحی"
+    },
+    {
+      "check": "templates:35-ids",
+      "pass": true,
+      "found": 35,
+      "missing": []
+    },
+    {
+      "check": "template-dialog:open-close",
+      "pass": true,
+      "opened": 1,
+      "closed": 0
+    },
+    {
+      "check": "locale:en",
+      "pass": true,
+      "dir": "ltr",
+      "lang": "en",
+      "scrollW": 1280,
+      "clientW": 1280
+    },
+    {
+      "check": "locale:fa-back",
+      "pass": true,
+      "dir": "rtl",
+      "lang": "fa",
+      "scrollW": 1280,
+      "clientW": 1280
+    },
+    {
+      "check": "rule-builder:add-condition",
+      "pass": true,
+      "before": 1,
+      "after": 2,
+      "scrollW": 1280
+    },
+    {
+      "check": "simulator:recomputes-per-cart",
+      "pass": true,
+      "carts": 3,
+      "changed": 3,
+      "hasDiscountText": true
+    },
+    {
+      "check": "mobile390:campaigns",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:rule-builder",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:rewards",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:tiers",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:simulator",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:funding",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:templates",
+      "pass": true,
+      "scrollW": 390
+    },
+    {
+      "check": "mobile390:offer-discounts",
+      "pass": true,
+      "scrollW": 390
+    }
+  ]
+}

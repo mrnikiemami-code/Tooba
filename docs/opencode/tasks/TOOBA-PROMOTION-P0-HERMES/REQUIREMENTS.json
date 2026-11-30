@@ -1,0 +1,977 @@
+{
+  "taskId": "TOOBA-PROMOTION-P0-HERMES",
+  "base": "4d020cbfbaf85b1035c843ea609b7ddf51456008",
+  "branch": "opencode/iso-agents-002",
+  "status": "ISSUED_FOR_DESIGN_APPROVAL",
+  "protocol": "TOOBA-OPENCODE-DELIVERY-V1@1.5.3",
+  "mode": "DESIGN_ONLY",
+  "requirementIdPattern": "REQ-P0-NNN",
+  "note": "Every requirement is a design obligation stated testably. It is not implementation and not proof. Requirement IDs are stable for the life of this task; renumbering is forbidden, supersession uses a new ID.",
+  "groups": [
+    {
+      "axis": "targeting",
+      "requirementIds": [
+        "REQ-P0-001",
+        "REQ-P0-002",
+        "REQ-P0-003"
+      ]
+    },
+    {
+      "axis": "conditions",
+      "requirementIds": [
+        "REQ-P0-004",
+        "REQ-P0-005",
+        "REQ-P0-006",
+        "REQ-P0-007",
+        "REQ-P0-008"
+      ]
+    },
+    {
+      "axis": "rewards",
+      "requirementIds": [
+        "REQ-P0-009",
+        "REQ-P0-010",
+        "REQ-P0-011",
+        "REQ-P0-012",
+        "REQ-P0-013"
+      ]
+    },
+    {
+      "axis": "stacking",
+      "requirementIds": [
+        "REQ-P0-014",
+        "REQ-P0-015",
+        "REQ-P0-016"
+      ]
+    },
+    {
+      "axis": "funding",
+      "requirementIds": [
+        "REQ-P0-017",
+        "REQ-P0-018",
+        "REQ-P0-019"
+      ]
+    },
+    {
+      "axis": "limits",
+      "requirementIds": [
+        "REQ-P0-020",
+        "REQ-P0-021",
+        "REQ-P0-022",
+        "REQ-P0-023"
+      ]
+    },
+    {
+      "axis": "execution",
+      "requirementIds": [
+        "REQ-P0-024",
+        "REQ-P0-025",
+        "REQ-P0-026"
+      ]
+    },
+    {
+      "axis": "contracts",
+      "requirementIds": [
+        "REQ-P0-027",
+        "REQ-P0-028",
+        "REQ-P0-029",
+        "REQ-P0-030"
+      ]
+    },
+    {
+      "axis": "schema",
+      "requirementIds": [
+        "REQ-P0-031",
+        "REQ-P0-032",
+        "REQ-P0-033",
+        "REQ-P0-034"
+      ]
+    },
+    {
+      "axis": "money",
+      "requirementIds": [
+        "REQ-P0-035",
+        "REQ-P0-036",
+        "REQ-P0-037",
+        "REQ-P0-038"
+      ]
+    },
+    {
+      "axis": "integration",
+      "requirementIds": [
+        "REQ-P0-039",
+        "REQ-P0-040",
+        "REQ-P0-041",
+        "REQ-P0-042"
+      ]
+    },
+    {
+      "axis": "legacy-compat",
+      "requirementIds": [
+        "REQ-P0-043",
+        "REQ-P0-044",
+        "REQ-P0-045"
+      ]
+    },
+    {
+      "axis": "ux",
+      "requirementIds": [
+        "REQ-P0-046",
+        "REQ-P0-047",
+        "REQ-P0-048"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-P0-001",
+      "axis": "targeting",
+      "title": "Scope and target selectors are typed sets",
+      "statement": "A promotion version declares a scope set (tenant, market, sales channel, currency) and target selectors (offer, variant, category, brand, seller, customer, organization) as typed identifier sets; no target is expressed as a string match, wildcard or ad-hoc predicate.",
+      "source": "02B-DESIGN-KERNEL §Condition tree (Target/Context/Party families); 02-PATTERN-CATALOG engine thesis T axis",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-17",
+        "P0-30",
+        "P0-34"
+      ]
+    },
+    {
+      "id": "REQ-P0-002",
+      "axis": "targeting",
+      "title": "Checkout supplies the facts that targeting needs",
+      "statement": "The evaluation request carries CategoryId, BrandId and SellerPartyId per line; no caller may pass null for a fact that a published predicate requires, and a missing required fact makes the predicate fail rather than match.",
+      "source": "03-ARCHITECTURE-AUDIT §3 path (b), defect D6 (null category at CheckoutDirectory.Reservations.cs:229)",
+      "priority": "MUST",
+      "patterns": [
+        "P0-02",
+        "P0-03",
+        "P0-04"
+      ]
+    },
+    {
+      "id": "REQ-P0-003",
+      "axis": "targeting",
+      "title": "Seller-scoped configuration cannot cross sellers",
+      "statement": "A seller-scoped promotion applies only to lines whose SellerPartyId equals the scoped seller; a request that asserts a seller fact inconsistent with the cart line cannot make the promotion apply.",
+      "source": "02-PATTERN-CATALOG P0-04 source §R; 02B-DESIGN-KERNEL §Ownership boundary",
+      "priority": "MUST",
+      "patterns": [
+        "P0-04",
+        "P0-17",
+        "P0-30"
+      ]
+    },
+    {
+      "id": "REQ-P0-004",
+      "axis": "conditions",
+      "title": "Eligibility is a typed All/Any/Not tree",
+      "statement": "Eligibility is a ConditionGroup tree (All, Any, Not) over closed-set typed predicate leaves; the design admits no expression string, script, formula or executable configuration.",
+      "source": "02B-DESIGN-KERNEL §Condition tree; 05-DOMAIN-MODEL-AND-SCHEMA §7.2",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-06",
+        "P0-09",
+        "P0-10",
+        "P0-12",
+        "P0-14",
+        "P0-15",
+        "P0-19",
+        "P0-23",
+        "P0-27",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-005",
+      "axis": "conditions",
+      "title": "Tree cardinality is validated at publish, not at evaluation",
+      "statement": "Publish rejects a tree with depth > 8, more than 256 nodes, an empty group, or a Not node with other than exactly one child, with ConditionTreeTooDeep, ConditionTreeTooLarge or ConditionGroupEmpty; evaluation never encounters an invalid tree.",
+      "source": "02B-DESIGN-KERNEL §Condition tree (cardinality bound); 05 §6 validated at publish",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-06",
+        "P0-09",
+        "P0-10",
+        "P0-12",
+        "P0-14",
+        "P0-15",
+        "P0-19",
+        "P0-23",
+        "P0-27",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-006",
+      "axis": "conditions",
+      "title": "Numeric thresholds use decimal comparisons with documented inclusivity",
+      "statement": "Quantity, line subtotal and cart subtotal predicates compare decimals with inclusive lower bounds (>=), have no floating-point path, and state their inclusivity in the published rule so boundary behaviour is reviewable.",
+      "source": "02B-DESIGN-KERNEL §Condition tree (Money family); 02-PATTERN-CATALOG acceptance family AC03",
+      "priority": "MUST",
+      "patterns": [
+        "P0-06",
+        "P0-09",
+        "P0-10",
+        "P0-12",
+        "P0-16",
+        "P0-25"
+      ]
+    },
+    {
+      "id": "REQ-P0-007",
+      "axis": "conditions",
+      "title": "Party and history facts arrive only through the read-only contract",
+      "statement": "First-purchase, lifetime order count, lifetime spend, membership tier and prior-use predicates resolve through ICustomerHistoryFactsReader; in Authoritative mode an unavailable reader fails closed with PromotionUnavailable and never assumes a new customer.",
+      "source": "06-CONTRACTS §C3",
+      "priority": "MUST",
+      "patterns": [
+        "P0-23",
+        "P0-27"
+      ]
+    },
+    {
+      "id": "REQ-P0-008",
+      "axis": "conditions",
+      "title": "Absent facts are default-open only for legacy rows",
+      "statement": "A rule_schema_version 0 row is evaluated by the legacy flat path with today's semantics and is never skipped for lacking a version; a rule_schema_version 1 row with no current version fails closed with InvalidRuleConfig.",
+      "source": "05-DOMAIN-MODEL-AND-SCHEMA §11.3",
+      "priority": "MUST",
+      "patterns": [
+        "P0-23",
+        "P0-27",
+        "XC-LEGACY"
+      ]
+    },
+    {
+      "id": "REQ-P0-009",
+      "axis": "rewards",
+      "title": "A version carries 1..n typed rewards",
+      "statement": "Each published version carries between 1 and 32 rewards; every reward is one of the closed typed variants in the kernel reward set; a pattern that needs a new economic shape adds a variant and a translation, never a new evaluator branch.",
+      "source": "02B-DESIGN-KERNEL §Reward set; 02-PATTERN-CATALOG invariant 1",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08",
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-19",
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28",
+        "P0-29",
+        "P0-30",
+        "P0-31",
+        "P0-32",
+        "P0-33",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-010",
+      "axis": "rewards",
+      "title": "Percentage and fixed-amount rewards are currency-bound and capped after rounding",
+      "statement": "Line/cart percentage rewards accept an optional cap; the benefit is computed, rounded once at the currency scale, then clamped to the cap; fixed-amount rewards carry an explicit currency and never apply across a mismatched cart currency.",
+      "source": "02B-DESIGN-KERNEL §Money; 22-promotion-discount §P (max benefit)",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-05",
+        "P0-06",
+        "P0-07"
+      ]
+    },
+    {
+      "id": "REQ-P0-011",
+      "axis": "rewards",
+      "title": "Tier, selection, bundle, gift, shipping, credit, points and referral variants exist",
+      "statement": "The engine exposes QuantityTier, SpendTier, NthItemDiscount, BundlePrice (AllOf and ChooseN), GiftLine, ShippingDiscount, DeferredCredit, LoyaltyPoints and ReferralReward as typed reward variants with explicit selectors and tier data.",
+      "source": "02B-DESIGN-KERNEL §Reward set; 05 §8.1",
+      "priority": "MUST",
+      "patterns": [
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-18",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28"
+      ]
+    },
+    {
+      "id": "REQ-P0-012",
+      "axis": "rewards",
+      "title": "Target price is a benefit, never a price rewrite",
+      "statement": "A fixed-target-price reward yields benefit = current payable − target, floored at zero, and never writes to Pricing; a target above the current price produces zero benefit and no applied reward row.",
+      "source": "02-PATTERN-CATALOG P0-08 source §C and §G; 02B §Ownership boundary",
+      "priority": "MUST",
+      "patterns": [
+        "P0-08",
+        "P0-27"
+      ]
+    },
+    {
+      "id": "REQ-P0-013",
+      "axis": "rewards",
+      "title": "A reward never drives a line or order negative",
+      "statement": "Cumulative discounts applied to a line never exceed its tax-exclusive amount; an order discount never exceeds the order's discountable amount; the design produces zero, not a credit, when the base is exhausted.",
+      "source": "03-ARCHITECTURE-AUDIT §2 invariant I7 (PromotionDefinition.cs:475-477,496)",
+      "priority": "MUST",
+      "patterns": [
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08"
+      ]
+    },
+    {
+      "id": "REQ-P0-014",
+      "axis": "stacking",
+      "title": "Stacking policies are explicit and ordering is deterministic",
+      "statement": "A version carries one of Stackable, Exclusive, BestOf, GroupExclusive or Priority; resolution drops ineligible, partitions by exclusive group, compares benefit inside a group, and orders survivors by priority descending then promotion id ascending — never by database row order.",
+      "source": "02B-DESIGN-KERNEL §Stacking & conflict resolution",
+      "priority": "MUST",
+      "patterns": [
+        "P0-24",
+        "P0-31"
+      ]
+    },
+    {
+      "id": "REQ-P0-015",
+      "axis": "stacking",
+      "title": "Unresolved ties fail closed",
+      "statement": "When a best-of comparison cannot pick a winner (equal customer benefit), the evaluation applies none of the tied promotions and records ConflictPolicyFailClosed; a silent tie-break is a defect.",
+      "source": "02B-DESIGN-KERNEL §Stacking (fail closed); 22-promotion-discount §O",
+      "priority": "MUST",
+      "patterns": [
+        "P0-31"
+      ]
+    },
+    {
+      "id": "REQ-P0-016",
+      "axis": "stacking",
+      "title": "Coupon plus automatic combination is configuration",
+      "statement": "Whether a coupon stacks with an automatic promotion is an explicit property of both versions, not an emergent behaviour of load order; the design defines and tests the combination and the conflict outcome.",
+      "source": "02-PATTERN-CATALOG P0-24 source §N; 02B §Stacking",
+      "priority": "MUST",
+      "patterns": [
+        "P0-24",
+        "P0-19"
+      ]
+    },
+    {
+      "id": "REQ-P0-017",
+      "axis": "funding",
+      "title": "Funding split is declared per reward and validated at publish",
+      "statement": "Each reward declares FundingSplit {PlatformShare, SellerShare, PartnerShare} with non-negative decimal ratios summing to exactly 1 at scale 8; publish rejects FundingSplitInvalid otherwise (per line values are derived, not stored independently).",
+      "source": "02B-DESIGN-KERNEL §Funding; 05 §4.1 (numeric(9,8), exact-sum CHECK)",
+      "priority": "MUST",
+      "patterns": [
+        "P0-04",
+        "P0-29",
+        "P0-30"
+      ]
+    },
+    {
+      "id": "REQ-P0-018",
+      "axis": "funding",
+      "title": "Funding reconciles to the customer benefit",
+      "statement": "For every committed redemption, the sum of funding across lines and rewards equals the customer benefit recorded on the order; no funding row exists without a matching allocation and vice versa.",
+      "source": "02B-DESIGN-KERNEL §Funding (Σ funding over lines == customer benefit)",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08",
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-19",
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28",
+        "P0-29",
+        "P0-30",
+        "P0-31",
+        "P0-32",
+        "P0-33",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-019",
+      "axis": "funding",
+      "title": "Funding attribution respects the owner who pays",
+      "statement": "A seller-funded promotion attributes 100% to the seller and never to the platform; a partner share requires a partner identity in the split; a platform-funded campaign attributes 0 to sellers.",
+      "source": "02-PATTERN-CATALOG P0-04, P0-29, P0-30 sources §Q/§R",
+      "priority": "MUST",
+      "patterns": [
+        "P0-04",
+        "P0-29",
+        "P0-30"
+      ]
+    },
+    {
+      "id": "REQ-P0-020",
+      "axis": "limits",
+      "title": "Redemption counters exist per version, customer, organization and coupon",
+      "statement": "Each limit has a defined scope key — (PromotionVersionId), (PromotionVersionId, CustomerPartyId), (PromotionVersionId, OrganizationPartyId), (CouponId) — enforced by a lockable counter row, not by an in-memory or deferred check.",
+      "source": "02B-DESIGN-KERNEL §Limits & concurrency table",
+      "priority": "MUST",
+      "patterns": [
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-32",
+        "P0-34"
+      ]
+    },
+    {
+      "id": "REQ-P0-021",
+      "axis": "limits",
+      "title": "Budget is reserved, consumed and released transactionally",
+      "statement": "CampaignBudget supports reserve, consume and release inside the claim transaction with the documented lock order (budget, counter, redemption); reserved + committed never exceeds budget_amount, enforced by lock and by constraint.",
+      "source": "02B-DESIGN-KERNEL §Limits; 05 §10.2–§10.3",
+      "priority": "MUST",
+      "patterns": [
+        "P0-32"
+      ]
+    },
+    {
+      "id": "REQ-P0-022",
+      "axis": "limits",
+      "title": "Claim idempotency is unique-constrained and replay-safe",
+      "statement": "The caller supplies IdempotencyKey; (PromotionVersionId, IdempotencyKey) is unique; a replay returns the existing claim with the same id, state and amounts, including after release, and never creates a second benefit.",
+      "source": "06-CONTRACTS §C2; 05 §10.5",
+      "priority": "MUST",
+      "patterns": [
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-26",
+        "P0-32"
+      ]
+    },
+    {
+      "id": "REQ-P0-023",
+      "axis": "limits",
+      "title": "Release-on-failure and expiry sweep are defined",
+      "statement": "Reservations are released on cancellation, payment failure, expiry or supersession with a typed ReleaseReason, and an expiry sweeper transitions stale reservations using SKIP LOCKED; a released reservation is never resurrected under its old key.",
+      "source": "02B-DESIGN-KERNEL §Limits (claim protocol); 05 §10.4",
+      "priority": "MUST",
+      "patterns": [
+        "P0-26",
+        "P0-32",
+        "P0-33"
+      ]
+    },
+    {
+      "id": "REQ-P0-024",
+      "axis": "execution",
+      "title": "The claim protocol is reserve-commit-release, not check-only",
+      "statement": "Checkout reserves at commit, Order consumes on placement, and any failure path releases; a pre-check without reservation is rejected as a design because it loses the race.",
+      "source": "02B-DESIGN-KERNEL §Limits (claim protocol, AD rejection)",
+      "priority": "MUST",
+      "patterns": [
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-32",
+        "P0-33"
+      ]
+    },
+    {
+      "id": "REQ-P0-025",
+      "axis": "execution",
+      "title": "Preview has no side effects",
+      "statement": "EvaluationMode.Preview never writes a redemption, reserves a budget, decrements a counter or mutates inventory; it returns the same result shape as Authoritative evaluation so a simulator cannot drift.",
+      "source": "06-CONTRACTS §C1 (EvaluationMode), §C7",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08",
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-19",
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28",
+        "P0-29",
+        "P0-30",
+        "P0-31",
+        "P0-32",
+        "P0-33",
+        "P0-34",
+        "P0-35",
+        "XC-ARCH"
+      ]
+    },
+    {
+      "id": "REQ-P0-026",
+      "axis": "execution",
+      "title": "Authoritative evaluation re-evaluates at claim time",
+      "statement": "Authoritative mode requires a claim and re-evaluates against the facts current at claim time (payment method, price, coupon state); a stale Preview value is never claimed and a changed material fact produces a typed rejection or a re-priced result.",
+      "source": "06-CONTRACTS §C1 (Authoritative), §C2",
+      "priority": "MUST",
+      "patterns": [
+        "P0-35",
+        "P0-08",
+        "P0-33"
+      ]
+    },
+    {
+      "id": "REQ-P0-027",
+      "axis": "contracts",
+      "title": "The evaluation contract is additive v2 with version identity",
+      "statement": "Tooba.Promotion.Contracts.Evaluation.V2 exposes a multi-line request (tenant, market, channel, currency, instant, party ids, coupon, lines, shipping, payment method, idempotency key, mode) and a result carrying Money with currency, applied and rejected sets, gifts, post-discount shipping and evidence.",
+      "source": "06-CONTRACTS §C1",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08",
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-19",
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28",
+        "P0-29",
+        "P0-30",
+        "P0-31",
+        "P0-32",
+        "P0-33",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-028",
+      "axis": "contracts",
+      "title": "v1 ICheckoutPromotionPort stays working and behaviourally identical",
+      "statement": "The v1 port and its record types are unedited; an adapter projects v1 into a one-line V2 Authoritative request and back; existing v1 behaviour is byte-identical for the recorded golden set.",
+      "source": "06-CONTRACTS §C8; 02B §Contracts",
+      "priority": "MUST",
+      "patterns": [
+        "XC-LEGACY"
+      ]
+    },
+    {
+      "id": "REQ-P0-029",
+      "axis": "contracts",
+      "title": "Foreign modules see Contracts only",
+      "statement": "No project outside Modules/Promotion references Tooba.Promotion.Domain or Tooba.Promotion.Infrastructure; all consumers use Contracts, and the architecture guard test proves the absence of forbidden references.",
+      "source": "06-CONTRACTS preamble; 04-MODULE-OWNERSHIP-DEPENDENCY-MAP §5",
+      "priority": "MUST",
+      "patterns": [
+        "XC-ARCH"
+      ]
+    },
+    {
+      "id": "REQ-P0-030",
+      "axis": "contracts",
+      "title": "Rejections are machine-readable and carry the failed axis",
+      "statement": "Every rejection and claim failure returns a stable machine code plus the axis that failed; existing PromotionErrorCodes values never change; new codes follow the documented groups.",
+      "source": "06-CONTRACTS §Error contract",
+      "priority": "MUST",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08",
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-19",
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28",
+        "P0-29",
+        "P0-30",
+        "P0-31",
+        "P0-32",
+        "P0-33",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-031",
+      "axis": "schema",
+      "title": "One additive, revertible migration carries the whole engine",
+      "statement": "A single AddComposablePromotionEngine migration creates the new tables and adds only nullable or constant-default columns; it performs no DROP COLUMN, no type narrowing, no destructive rewrite, and has a defined reverse order gated on empty tables.",
+      "source": "05-DOMAIN-MODEL-AND-SCHEMA §11.1–§11.2",
+      "priority": "MUST",
+      "patterns": [
+        "XC-LEGACY"
+      ]
+    },
+    {
+      "id": "REQ-P0-032",
+      "axis": "schema",
+      "title": "Money, rate and share columns use exact decimal types",
+      "statement": "Every money column is numeric(19,4), every rate numeric(19,8), every share numeric(9,8); no real, double precision or money column exists in schema promotion.",
+      "source": "05 §4.1–§4.2; 02B §Money",
+      "priority": "MUST",
+      "patterns": [
+        "XC-MONEY"
+      ]
+    },
+    {
+      "id": "REQ-P0-033",
+      "axis": "schema",
+      "title": "Uniqueness and singleton constraints exist where identity requires them",
+      "statement": "The schema enforces one draft version per promotion, one current version per promotion, one condition root per version, unique sibling order, unique (version, idempotency key) and unique order-per-version linkage.",
+      "source": "05 §6 natural keys, §12.3 indexes",
+      "priority": "MUST",
+      "patterns": [
+        "P0-20",
+        "P0-21",
+        "P0-32"
+      ]
+    },
+    {
+      "id": "REQ-P0-034",
+      "axis": "schema",
+      "title": "Tenant isolation remains database selection",
+      "statement": "The design adds no tenant_id column and no row-level security; isolation is the existing per-tenant connection resolution, and no code path opens a second database or joins across tenants.",
+      "source": "05 §2, §13; 03 §7 defect D11",
+      "priority": "MUST",
+      "patterns": [
+        "XC-TENANT"
+      ]
+    },
+    {
+      "id": "REQ-P0-035",
+      "axis": "money",
+      "title": "Rounding is one central policy applied once per step",
+      "statement": "All money is decimal; rounding is decimal.Round(amount, Scale(currency), MidpointRounding.AwayFromZero) applied once per allocation step, never per intermediate multiplication.",
+      "source": "02B-DESIGN-KERNEL §Money; 06 §C1 money law",
+      "priority": "MUST",
+      "patterns": [
+        "XC-MONEY"
+      ]
+    },
+    {
+      "id": "REQ-P0-036",
+      "axis": "money",
+      "title": "Line allocation sums to the order discount exactly",
+      "statement": "Cart-level and order-level discounts are allocated by largest remainder to the largest lines so that Σ line allocations equals the order discount with no residual cent.",
+      "source": "02B-DESIGN-KERNEL §Money",
+      "priority": "MUST",
+      "patterns": [
+        "P0-06",
+        "P0-14",
+        "P0-29",
+        "XC-MONEY"
+      ]
+    },
+    {
+      "id": "REQ-P0-037",
+      "axis": "money",
+      "title": "Currency scale table matches Pricing exactly",
+      "statement": "Promotion uses IRR/JPY/KRW scale 0 and every other currency scale 2, rejecting TMN, IRT and TOMAN; no toman display unit or thousand-rial scaling is introduced.",
+      "source": "06-CONTRACTS §C1 verified scale rule; AuthoredCurrency.cs",
+      "priority": "MUST",
+      "patterns": [
+        "XC-MONEY"
+      ]
+    },
+    {
+      "id": "REQ-P0-038",
+      "axis": "money",
+      "title": "No silent conversion on currency mismatch",
+      "statement": "A reward, cap or budget whose currency differs from the cart currency fails closed for that benefit with CurrencyMismatch; the engine never converts and never partially converts.",
+      "source": "22-promotion-discount §AU; 03 §2 invariant I6",
+      "priority": "MUST",
+      "patterns": [
+        "P0-05",
+        "XC-MONEY"
+      ]
+    },
+    {
+      "id": "REQ-P0-039",
+      "axis": "integration",
+      "title": "Checkout composes one multi-line evaluation",
+      "statement": "Checkout calls the evaluation port once per cart (or per seller group) with all lines and cart-level facts, not once per line; the result drives tax on a post-discount base as today.",
+      "source": "03-ARCHITECTURE-AUDIT §3 path (b), §7 D6; 06 §C1",
+      "priority": "MUST",
+      "patterns": [
+        "P0-02",
+        "P0-06",
+        "P0-11",
+        "P0-30"
+      ]
+    },
+    {
+      "id": "REQ-P0-040",
+      "axis": "integration",
+      "title": "Order snapshots every applied promotion with its version",
+      "statement": "The order snapshot stores, per applied promotion, promotion id, version number, reward kind, amount, funding split and evidence; stacked promotions are all stored; historical orders are never re-evaluated.",
+      "source": "02B-DESIGN-KERNEL §Aggregates (Order snapshots); 03 §7 D7/D8",
+      "priority": "MUST",
+      "patterns": [
+        "XC-SNAPSHOT"
+      ]
+    },
+    {
+      "id": "REQ-P0-041",
+      "axis": "integration",
+      "title": "The admin simulator uses the production evaluation path",
+      "statement": "IPromotionSimulationContract runs EvaluationMode.Preview through the same evaluator as checkout; a separate simulation calculator is forbidden.",
+      "source": "06-CONTRACTS §C7",
+      "priority": "MUST",
+      "patterns": [
+        "XC-ARCH"
+      ]
+    },
+    {
+      "id": "REQ-P0-042",
+      "axis": "integration",
+      "title": "External facts are probed, never assumed",
+      "statement": "Gift rewards probe IGiftAvailabilityProbe before granting and drop the reward with GiftUnavailable when unavailable; shipping rewards reduce the customer shipping charge and never mutate the carrier raw rate.",
+      "source": "06-CONTRACTS §C5",
+      "priority": "MUST",
+      "patterns": [
+        "P0-12",
+        "P0-13",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-25"
+      ]
+    },
+    {
+      "id": "REQ-P0-043",
+      "axis": "legacy-compat",
+      "title": "Legacy rows are never disabled by the migration",
+      "statement": "Every pre-existing promotion row keeps its exact meaning and is evaluated by the legacy path while rule_schema_version is 0; the migration cannot turn off a live promotion.",
+      "source": "05 §11.2–§11.3",
+      "priority": "MUST",
+      "patterns": [
+        "XC-LEGACY"
+      ]
+    },
+    {
+      "id": "REQ-P0-044",
+      "axis": "legacy-compat",
+      "title": "Backfill is a faithful translation proven by shadow comparison",
+      "statement": "The backfilled version 1 reproduces the legacy semantics (equality leaves plus >= thresholds, one reward) and a shadow comparison over a recorded fixture set must show identical eligibility and identical benefit before any flag flip.",
+      "source": "05 §11.1 step 5, §11.4",
+      "priority": "SHOULD",
+      "patterns": [
+        "XC-LEGACY"
+      ]
+    },
+    {
+      "id": "REQ-P0-045",
+      "axis": "legacy-compat",
+      "title": "Contract versioning law preserves compiled consumers",
+      "statement": "Contract versions are major-numbered types; additive-only inside a major; enum members are never renumbered; removing or narrowing requires a new major with a deprecation window.",
+      "source": "06-CONTRACTS §Versioning law",
+      "priority": "MUST",
+      "patterns": [
+        "XC-LEGACY",
+        "P0-24"
+      ]
+    },
+    {
+      "id": "REQ-P0-046",
+      "axis": "ux",
+      "title": "Operators see per-reward evidence and precise reasons",
+      "statement": "The admin/seller surface shows which condition fired per reward and renders rejection reasons from the DB-driven language registry in Persian and English with correct RTL, never a hardcoded string or raw error code.",
+      "source": "06-CONTRACTS §Error contract; ARCHITECT-QUALITY-GATE AQ-01",
+      "priority": "SHOULD",
+      "patterns": [
+        "XC-MONEY",
+        "P0-31"
+      ]
+    },
+    {
+      "id": "REQ-P0-047",
+      "axis": "ux",
+      "title": "Pattern templates instantiate configuration, not code",
+      "statement": "IPromotionTemplateContract lists the confirmed patterns and instantiates a draft configuration; a template adds data only and cannot introduce a code path.",
+      "source": "06-CONTRACTS §C7; 02-PATTERN-CATALOG invariant 1",
+      "priority": "SHOULD",
+      "patterns": [
+        "P0-01",
+        "P0-02",
+        "P0-03",
+        "P0-04",
+        "P0-05",
+        "P0-06",
+        "P0-07",
+        "P0-08",
+        "P0-09",
+        "P0-10",
+        "P0-11",
+        "P0-12",
+        "P0-13",
+        "P0-14",
+        "P0-15",
+        "P0-16",
+        "P0-17",
+        "P0-18",
+        "P0-19",
+        "P0-20",
+        "P0-21",
+        "P0-22",
+        "P0-23",
+        "P0-24",
+        "P0-25",
+        "P0-26",
+        "P0-27",
+        "P0-28",
+        "P0-29",
+        "P0-30",
+        "P0-31",
+        "P0-32",
+        "P0-33",
+        "P0-34",
+        "P0-35"
+      ]
+    },
+    {
+      "id": "REQ-P0-048",
+      "axis": "ux",
+      "title": "Budget and usage state are visible and derived",
+      "statement": "Admin can read budget, quota and per-scope usage; displayed counters are derived from committed redemptions and reconcile with the counter rows, so an operator can explain a rejection.",
+      "source": "06-CONTRACTS §C7 ICampaignBudgetAdminContract; 05 §10.6",
+      "priority": "SHOULD",
+      "patterns": [
+        "P0-32",
+        "P0-21"
+      ]
+    }
+  ],
+  "houseFormatMapping": {
+    "requirementField": "'statement' carries the testable obligation, as this campaign mandates; the house field name is 'requirement' with the same meaning",
+    "addedFields": [
+      "axis",
+      "source",
+      "priority",
+      "patterns"
+    ],
+    "idPattern": "REQ-P0-NNN (house examples use <TASK>-NN); stable for the life of the task"
+  }
+}
