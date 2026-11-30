@@ -14,7 +14,7 @@
                   "S06":  "PASS_PRESERVED",
                   "S07":  "PASS",
                   "S08":  "PASS",
-                  "S09":  "PARTIAL",
+                  "S09":  "PASS",
                   "S10":  "PASS_PRESERVED",
                   "S11":  "PASS_PRESERVED",
                   "S12":  "PASS"
@@ -52,8 +52,8 @@
                 "productId":  "01a229ea-308d-7000-90a7-53c7481a8167",
                 "variantId":  "01a229eb-1832-7000-820f-21fe560d7f94",
                 "variantStatus":  "Published",
-                "productStatus":  "Draft",
-                "productPublish":  "REJECTED workspace.product.publish.rejected missing=variants",
+                "productStatus":  "Published",
+                "productPublish":  "PASS 200",
                 "mpDraft":  "8f7f9e75-7dc2-e46b-a616-ec7b693f1684 (SKU TB297-MP-1210fcdb) created/verified/cleanup 0",
                 "ssDraft":  "b79da703-bb82-389f-a450-fc23f402a11f (TB297-SS-14e188a6) preserved/cleanup 0",
                 "roundTrip":  "MP-\u003eSS-\u003eMP-\u003eSS; cross API 404 and PG absence; same DLL/Next",
@@ -62,16 +62,22 @@
                 "editorAxes":  "[]",
                 "previewError":  "catalog.variant.effective_axes.missing",
                 "variantAxesError":  "catalog.variant.axis.schema_not_enabled",
-                "defaultVariantAttemptLog":  "s09-default-variant-attempt.log"
+                "defaultVariantAttemptLog":  "s09-default-variant-attempt.log",
+                "categoryId":  "01a22a8a-c91f-7000-8ed8-7313bac90ffa",
+                "colorVariantAxis":  true,
+                "isDefault":  true,
+                "readiness":  true,
+                "noDefaultVariant":  false,
+                "schemaRepairLog":  "s09-schema-repair.log"
             },
     "s12":  {
                 "finalActive":  "SingleStore",
-                "finalPid":  13692,
+                "finalPid":  31728,
                 "health":  200,
                 "hostFocused":  "38/38 preserved",
                 "migrationRunner":  "7/7 preserved",
                 "openspec":  "not_applicable_no_TB297_change"
             },
-    "blocker":  "S09 default variant cannot be set via canonical APIs: readiness NoDefaultVariant=true, editor effective axes empty; preview 400 catalog.variant.effective_axes.missing; variant-axes 400 catalog.variant.axis.schema_not_enabled for the existing category. Product publish remains rejected; category-schema/product-domain decision required; no new product/domain change authorized.",
-    "overall":  "BLOCKED"
+    "blocker":  "none",
+    "overall":  "PASS"
 }
