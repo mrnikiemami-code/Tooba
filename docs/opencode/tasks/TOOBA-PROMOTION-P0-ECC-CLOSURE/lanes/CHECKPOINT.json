@@ -1,0 +1,31 @@
+{
+  "task": "TOOBA-PROMOTION-P0-ECC-CLOSURE",
+  "baseHead": "3db5f9359a73ccc09f6ab6609d3dd0c8e1c7647e",
+  "status": "BLOCKED_EVIDENCE",
+  "eccAgents": [
+    { "lane": "A", "agent": "architect", "session": "ses_dd3fcad73ffeV20D0M5o7N8fRY", "result": "AQ/OpenSpec evidence doc written; runtime NOT_RUN; no ACCEPT" },
+    { "lane": "B", "agent": "general", "session": "ses_dd3fc9e24ffeGFCnm197W1H9h3", "result": "model/fixtures/tests implemented; 50/50" },
+    { "lane": "C", "agent": "general", "session": "ses_dd3ee8e68ffesEmaNYQyN84TkP", "result": "seven-tab UI implemented; typecheck 0" },
+    { "lane": "B2", "agent": "general", "session": "ses_dd3dacad8ffeqpuk67XMC9XNlb", "result": "preview model/fixtures/test split; all <800; size violations removed" }
+  ],
+  "elapsed": "session not instrumented (this turn approx 45m)",
+  "measuredCost": "unavailable",
+  "verification": {
+    "typecheck": "PASS (tsc --noEmit)",
+    "modelTests": "50/50 PASS across six design-preview test files",
+    "frontendBuild": "PASS (next build; BUILD_ID in src/frontend/.next/BUILD_ID)",
+    "architectureGuard": "PASS for preview scope: actual 26 == expected 26 pre-existing; 0 design-preview size violations; full guard remains 3 pre-existing unrelated failures",
+    "playwright": "PASS smoke: root, FA RTL/EN LTR, 7 tabs with all sections, searchable picker popup, add-rule, no raw GUID/comma, hypothetical simulator label, no horizontal overflow at 1024/390; read-only view 8/8 actions and readonly component"
+  },
+  "acceptance": {
+    "modelAndUiEvidence": "implemented",
+    "AQ01": "design trace present", "AQ02": "design trace present", "AQ03": "N/A (no production FE diff)", "AQ04": "design trace present", "AQ05": "N/A", "AQ06": "partial/OpenSpec semantic reconciliation open", "AQ07": "preview size resolved; 26 pre-existing unrelated", "AQ08": "design trace present",
+    "matrix119": "NOT fully executed; no PASS claimed beyond the explicit checks above"
+  },
+  "remainingBlockers": [
+    "119-case matrix not fully executed/evidenced; no fabricated PASS",
+    "OpenSpec semantic reconciliation (06-CONTRACTS Evaluation.V2/Guid TenantId) architect-owned",
+    "Owner commercial policies remain gated (history window, payment-method, wallet/settlement, loyalty/referral, partner agreement)",
+    "No production implementation/runtime by design"
+  ]
+}

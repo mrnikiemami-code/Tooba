@@ -33,6 +33,7 @@ import {
   type PreviewConditionGroup,
   type PreviewConditionNode,
   type PreviewConditionOperator,
+  type PreviewEvalScope,
   type PreviewFactField,
   type PreviewLocale,
   type PreviewPredicate,
@@ -57,6 +58,17 @@ const ISSUE_LABEL_KEYS = {
   "missing-value": "issueMissingValue",
   "invalid-range": "issueInvalidRange",
 } as const satisfies Record<PreviewTreeIssueCode, keyof PreviewMessages>;
+
+const EVAL_SCOPE_KEYS = {
+  cart: "scopeCart",
+  line: "scopeLine",
+  lineAny: "scopeLineAny",
+  lineAll: "scopeLineAll",
+  shippingGroup: "scopeShippingGroup",
+  giftSet: "scopeGiftSet",
+} as const satisfies Record<PreviewEvalScope, keyof PreviewMessages>;
+
+const EVAL_SCOPES: readonly PreviewEvalScope[] = ["cart", "line", "lineAny", "lineAll", "shippingGroup", "giftSet"];
 
 /** فهرست فیلدها به‌ترتیب خانواده؛ `optgroup` بومی و قابل‌استفاده در هر عرض. */
 const FACT_FAMILIES_LABEL_KEYS = {
@@ -114,24 +126,7 @@ export function PreviewOptionChecks({
 }) {
   const options = previewFieldOptions(field);
   if (options.length === 0) {
-    return (
-      <div>
-        <Input
-          value={values.join(", ")}
-          placeholder={messages.leafValuesHint}
-          aria-label={messages.leafValues}
-          onChange={(event) =>
-            onChange(
-              event.target.value
-                .split(",")
-                .map((item) => item.trim())
-                .filter(Boolean),
-            )
-          }
-        />
-        <p className="mt-1 text-[11px] text-muted">{messages.leafValuesHint}</p>
-      </div>
-    );
+    return <p className="text-[11px] text-muted">{messages.leafNoValues}</p>;
   }
   const fa=locale==="fa";
   return <div className="min-w-0 space-y-2">
@@ -248,6 +243,22 @@ function PredicateEditor({
         </label>
       </div>
 
+      <label className="block text-[11px]">
+        <span className="font-bold text-muted">{messages.scopeEvalLabel}</span>
+        <Select
+          className="mt-1 w-full"
+          aria-label={messages.scopeEvalLabel}
+          value={predicate.scope ?? "cart"}
+          onChange={(event) => onChange({ ...predicate, scope: event.target.value as PreviewEvalScope })}
+        >
+          {EVAL_SCOPES.map((scope) => (
+            <option key={scope} value={scope}>
+              {messages[EVAL_SCOPE_KEYS[scope]]}
+            </option>
+          ))}
+        </Select>
+      </label>
+
       {meta.valueType === "set" ? (
         <div className="grid gap-1">
           <span className="text-[11px] font-bold text-muted">{messages.leafValues}</span>
@@ -362,9 +373,6 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
       <div className="min-w-0 rounded-xl border border-border bg-surface p-2" data-testid={`promotion-preview-leaf-${node.id}`}>
         <div className="mb-1 flex flex-wrap items-center gap-1">
           <Badge tone="neutral">{messages.predicateLabel}</Badge>
-          <span className="font-mono text-[10px] text-muted" dir="ltr">
-            {node.id}
-          </span>
           <span className="ms-auto text-[10px] text-muted">{previewFactLabel(node.field, locale)}</span>
         </div>
         <PredicateEditor
@@ -407,9 +415,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
             </Button>
           ))}
         </div>
-        <span className="ms-auto font-mono text-[10px] text-muted" dir="ltr">
-          {node.id} · {depth}
-        </span>
+        <span className="ms-auto text-[10px] text-muted">{messages.groupLabel} · {depth}</span>
       </div>
 
       {issues.length > 0 ? (
@@ -479,6 +485,32 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
   );
 }
 
+/** خلاصهٔ خوانا و بازگشتی از درخت؛ پرانتزها دقیقاً ساختار را حفظ می‌کنند. */
+function describeCondition(node: PreviewConditionNode, locale: PreviewLocale, messages: PreviewMessages): string {
+  if (node.kind === "predicate") {
+    const field = previewFactLabel(node.field, locale);
+    const operator = previewOperatorLabel(node.operator, locale);
+    const value = node.value;
+    if (value.kind === "set") {
+      const labels = value.values.map((item) => {
+        const option = previewFieldOptions(node.field).find((row) => row.id === item);
+        return option ? previewOptionLabel(option.labels, locale) : item;
+      });
+      return `${field} ${operator} ${labels.length > 0 ? labels.join("، ") : messages.dash}`;
+    }
+    if (value.kind === "number") {
+      return `${field} ${operator} ${value.from ?? messages.dash}${value.to === null ? "" : ` … ${value.to}`}`;
+    }
+    if (value.kind === "boolean") return `${field} ${operator} ${value.value ? messages.yes : messages.no}`;
+    const option = previewFieldOptions(node.field).find((row) => row.id === value.value);
+    return `${field} ${operator} ${option ? previewOptionLabel(option.labels, locale) : value.value || messages.dash}`;
+  }
+  if (node.children.length === 0) return `${messages[OPERATOR_LABEL_KEYS[node.operator]]} (${messages.dash})`;
+  const parts = node.children.map((child) => describeCondition(child, locale, messages));
+  if (node.operator === "not") return `${messages.opNot} (${parts[0]})`;
+  return `${messages[OPERATOR_LABEL_KEYS[node.operator]]} (${parts.join(node.operator === "all" ? " ∧ " : " ∨ ")})`;
+}
+
 export function PreviewRuleBuilder({
   campaign,
   locale,
@@ -514,6 +546,10 @@ export function PreviewRuleBuilder({
       </div>
 
       <p className="rounded-lg border border-border bg-secondary/40 px-2 py-1.5 text-[11px] text-muted">
+        <span className="font-bold text-foreground">{messages.condition}: </span>
+        {describeCondition(campaign.condition, locale, messages)}
+      </p>
+      <p className="rounded-lg border border-border bg-secondary/40 px-2 py-1.5 text-[11px] text-muted">
         {messages.conditionSummary
           .replace("{groups}", String(stats.groupCount))
           .replace("{leaves}", String(stats.predicateCount))}
@@ -533,11 +569,9 @@ export function PreviewRuleBuilder({
 
       {issues.length > 0 ? (
         <ul className="space-y-1 rounded-lg border border-danger/40 bg-danger/5 p-2">
-          {issues.map((issue) => (
+          {issues.map((issue, index) => (
             <li key={`${issue.nodeId}-${issue.code}`} className="text-[11px] text-danger">
-              <span className="font-mono" dir="ltr">
-                {issue.nodeId}
-              </span>
+              <span className="font-bold">#{index + 1}</span>
               {" — "}
               {messages[ISSUE_LABEL_KEYS[issue.code]]}
             </li>

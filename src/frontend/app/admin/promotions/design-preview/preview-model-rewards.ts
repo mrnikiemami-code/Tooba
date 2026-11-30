@@ -1,0 +1,477 @@
+/**
+ * TOOBA-PROMOTION-P0 — مجموعهٔ reward، خانوادهٔ سود، شکل هدیه و محاسبهٔ ناب reward.
+ */
+import type { PreviewCartLine, PreviewLineSelector } from "./preview-model-cart.ts";
+import { previewLineTotal, previewSelectLines } from "./preview-model-cart.ts";
+import type { PreviewFacts } from "./preview-model-eval.ts";
+import type { PreviewFundedAmounts, PreviewFundingSplit } from "./preview-model-money.ts";
+import { previewAllocate, previewApplyRate, previewSplitFunding } from "./preview-model-money.ts";
+import type { PreviewTierMode, PreviewTierRow } from "./preview-model-tiers.ts";
+import {
+  previewMarginalMoneyMinor,
+  previewNewTierRow,
+  previewRepeatMultiplier,
+  previewTierForQuantity,
+  previewTierForSpend,
+  previewTierMoneyMinor,
+} from "./preview-model-tiers.ts";
+
+/* ————————————————————— Reward set ————————————————————— */
+
+export type PreviewRewardKind =
+  | "line-percentage"
+  | "line-fixed"
+  | "line-target-price"
+  | "cart-fixed"
+  | "cart-percentage"
+  | "quantity-tier"
+  | "spend-tier"
+  | "nth-item"
+  | "gift-line"
+  | "bundle-price"
+  | "shipping"
+  | "deferred-credit"
+  | "loyalty-points"
+  | "referral";
+
+export const PREVIEW_REWARD_KINDS: readonly PreviewRewardKind[] = [
+  "line-percentage",
+  "line-fixed",
+  "line-target-price",
+  "cart-fixed",
+  "cart-percentage",
+  "quantity-tier",
+  "spend-tier",
+  "nth-item",
+  "gift-line",
+  "bundle-price",
+  "shipping",
+  "deferred-credit",
+  "loyalty-points",
+  "referral",
+];
+
+type PreviewRewardBase = { id: string; funding: PreviewFundingSplit };
+
+/**
+ * شکل هدیه، نه موتور دوم: «مشابه» و «متفاوت» فقط انتخاب‌گر GiftProduct هستند،
+ * «پک» مجموعه‌ای از اجزای Offer است و «انتخاب» مجموعه‌ای محدود با تعداد انتخاب.
+ * اتحاد `PreviewRewardKind` اینجا گسترش نمی‌یابد تا واژه‌نامه/ویرایشگر پایدار بماند؛
+ * حالت هدیه از دادهٔ همان `gift-line` استنتاج می‌شود.
+ */
+export type PreviewGiftMode = "same" | "different" | "pack" | "choice";
+
+export type PreviewGiftComponent = { offerId: string; quantity: number; unitPriceMinor: number };
+
+export type PreviewReward =
+  | (PreviewRewardBase & { kind: "line-percentage"; percentageBps: number; capMinor: number | null; target: PreviewLineSelector })
+  | (PreviewRewardBase & { kind: "line-fixed"; amountMinor: number; capMinor?: number | null; target: PreviewLineSelector })
+  | (PreviewRewardBase & { kind: "line-target-price"; priceMinor: number; target: PreviewLineSelector })
+  | (PreviewRewardBase & { kind: "cart-fixed"; amountMinor: number; minSubtotalMinor: number | null })
+  | (PreviewRewardBase & { kind: "cart-percentage"; percentageBps: number; capMinor: number | null; minSubtotalMinor: number | null })
+  | (PreviewRewardBase & { kind: "quantity-tier"; tiers: PreviewTierRow[]; target: PreviewLineSelector; mode?: PreviewTierMode; repeatEvery?: number | null; repeatCap?: number | null })
+  | (PreviewRewardBase & { kind: "spend-tier"; tiers: PreviewTierRow[]; mode?: PreviewTierMode; repeatEvery?: number | null; repeatCap?: number | null })
+  | (PreviewRewardBase & { kind: "nth-item"; n: number; selector: "cheapest" | "most-expensive"; percentageBps: number; target: PreviewLineSelector })
+  | (PreviewRewardBase & {
+      kind: "gift-line";
+      giftMode?: PreviewGiftMode;
+      triggerQty: number;
+      giftVariantId: string;
+      giftQty: number;
+      giftUnitPriceMinor: number;
+      inventoryPolicy: "reserve" | "skip-if-unavailable";
+      target: PreviewLineSelector;
+      /** انتخاب هدیه: فهرست محدود Offers مجاز و تعداد انتخاب. */
+      choices?: string[];
+      chooseCount?: number | null;
+      /** پک هدیه: اجزای Offer با مقدار و مبلغ واحد صریح. */
+      components?: PreviewGiftComponent[];
+    })
+  | (PreviewRewardBase & { kind: "bundle-price"; bundleOfferIds: string[]; priceMinor: number; completeness: "all-of" | "choose-n"; chooseCount: number | null })
+  | (PreviewRewardBase & { kind: "shipping"; mode: "free" | "percentage" | "fixed"; percentageBps: number | null; amountMinor: number | null; targetMethods: string[] })
+  | (PreviewRewardBase & { kind: "deferred-credit"; mode: "amount" | "percentage"; amountMinor: number | null; percentageBps: number | null; destination: "wallet" | "gift-card" })
+  | (PreviewRewardBase & { kind: "loyalty-points"; mode: "multiplier" | "fixed"; multiplier: number; fixedPoints: number })
+  | (PreviewRewardBase & { kind: "referral"; referrerAmountMinor: number; refereeAmountMinor: number });
+
+export const PREVIEW_FULL_PLATFORM_FUNDING: PreviewFundingSplit = { platformBps: 10000, sellerBps: 0, partnerBps: 0 };
+export const PREVIEW_FULL_SELLER_FUNDING: PreviewFundingSplit = { platformBps: 0, sellerBps: 10000, partnerBps: 0 };
+export const PREVIEW_SHARED_FUNDING: PreviewFundingSplit = { platformBps: 6000, sellerBps: 4000, partnerBps: 0 };
+
+/**
+ * نُه سودِ مالک (P0). تنوع هدف، موتور دوم نیست: تخفیف درصدی روی کالا و سبد
+ * یک خانواده‌اند و فقط انتخاب‌گرشان تفاوت دارد. `referral` سود نیست و در P1 حذف می‌شود.
+ */
+export const PREVIEW_BENEFIT_FAMILIES = [
+  "percentage",
+  "fixed-amount",
+  "set-price",
+  "gift-product",
+  "gift-bundle",
+  "gift-choice",
+  "shipping",
+  "cashback",
+  "loyalty-points",
+] as const;
+
+export type PreviewBenefitFamily = (typeof PREVIEW_BENEFIT_FAMILIES)[number];
+
+/** نگاشت هر نوع پاداش به خانوادهٔ سود؛ `null` یعنی این نوع سود نیست. */
+export function previewBenefitFamily(kind: PreviewRewardKind): PreviewBenefitFamily | null {
+  switch (kind) {
+    case "line-percentage":
+    case "cart-percentage":
+      return "percentage";
+    case "line-fixed":
+    case "cart-fixed":
+      return "fixed-amount";
+    case "line-target-price":
+      return "set-price";
+    case "gift-line":
+      return "gift-product";
+    case "bundle-price":
+      return "gift-bundle";
+    case "shipping":
+      return "shipping";
+    case "deferred-credit":
+      return "cashback";
+    case "loyalty-points":
+      return "loyalty-points";
+    // پله‌ها و nth-item شکلِ پاداش‌اند، نه سود تازه؛ سودشان از خانوادهٔ تخفیف می‌آید.
+    case "quantity-tier":
+    case "spend-tier":
+    case "nth-item":
+      return "percentage";
+    case "referral":
+      return null;
+  }
+}
+
+/**
+ * حالت واقعی یک هدیه از دادهٔ خودش. `gift-line` بدون نشانه صریح «متفاوت» است؛
+ * فقط پک/انتخاب/مشابه وقتی اعلام شوند معنا پیدا می‌کنند.
+ */
+export function previewGiftMode(reward: PreviewReward): PreviewGiftMode | null {
+  if (reward.kind !== "gift-line") return reward.kind === "bundle-price" ? "pack" : null;
+  if (reward.giftMode) return reward.giftMode;
+  if ((reward.choices?.length ?? 0) > 0) return "choice";
+  if ((reward.components?.length ?? 0) > 0) return "pack";
+  return "different";
+}
+
+/**
+ * خانوادهٔ سود یک reward با توجه به شکل واقعی آن (نه فقط نوع). این تابع
+ * `previewBenefitFamily` را برای نُه سود کامل می‌کند: پک و انتخاب هدیه
+ * خانوادهٔ جداگانه دارند هرچند نوع reward همان `gift-line` است.
+ */
+export function previewRewardBenefit(reward: PreviewReward): PreviewBenefitFamily | null {
+  if (reward.kind === "gift-line") {
+    const mode = previewGiftMode(reward);
+    if (mode === "pack") return "gift-bundle";
+    if (mode === "choice") return "gift-choice";
+    return "gift-product";
+  }
+  if (reward.kind === "bundle-price") return "gift-bundle";
+  return previewBenefitFamily(reward.kind);
+}
+
+/** Reward تازه با مقادیر نمونهٔ صریح؛ هیچ مقدار کسب‌وکار استنتاج نمی‌شود. */
+export function previewNewReward(kind: PreviewRewardKind, id: string): PreviewReward {
+  const funding = { ...PREVIEW_FULL_PLATFORM_FUNDING };
+  const target: PreviewLineSelector = { kind: "all" };
+  switch (kind) {
+    case "line-fixed":
+      return { kind, id, funding, amountMinor: 100000, target };
+    case "line-target-price":
+      return { kind, id, funding, priceMinor: 1000000, target };
+    case "cart-fixed":
+      return { kind, id, funding, amountMinor: 200000, minSubtotalMinor: null };
+    case "cart-percentage":
+      return { kind, id, funding, percentageBps: 1000, capMinor: null, minSubtotalMinor: null };
+    case "quantity-tier":
+      return { kind, id, funding, target, tiers: [previewNewTierRow(`${id}-t1`, 3, null), previewNewTierRow(`${id}-t2`, 6, null)] };
+    case "spend-tier":
+      return { kind, id, funding, tiers: [previewNewTierRow(`${id}-t1`, null, 5000000), previewNewTierRow(`${id}-t2`, null, 10000000)] };
+    case "nth-item":
+      return { kind, id, funding, n: 2, selector: "cheapest", percentageBps: 10000, target };
+    case "gift-line":
+      return { kind, id, funding, triggerQty: 3, giftVariantId: "variant-gift-sample", giftQty: 1, giftUnitPriceMinor: 350000, inventoryPolicy: "reserve", target };
+    case "bundle-price":
+      return { kind, id, funding, bundleOfferIds: [], priceMinor: 2000000, completeness: "all-of", chooseCount: null };
+    case "shipping":
+      return { kind, id, funding, mode: "free", percentageBps: null, amountMinor: null, targetMethods: [] };
+    case "deferred-credit":
+      return { kind, id, funding, mode: "amount", amountMinor: 100000, percentageBps: null, destination: "wallet" };
+    case "loyalty-points":
+      return { kind, id, funding, mode: "multiplier", multiplier: 2, fixedPoints: 0 };
+    case "referral":
+      return { kind, id, funding, referrerAmountMinor: 100000, refereeAmountMinor: 150000 };
+    default:
+      return { kind: "line-percentage", id, funding, percentageBps: 1000, capMinor: null, target };
+  }
+}
+
+export function previewRewardAffectsPayable(kind: PreviewRewardKind): boolean {
+  return kind !== "gift-line" && kind !== "deferred-credit" && kind !== "loyalty-points" && kind !== "referral";
+}
+
+export type PreviewLineAllocation = { lineId: string; amountMinor: number };
+
+export type PreviewRewardOutcome = {
+  rewardId: string;
+  kind: PreviewRewardKind;
+  benefitMinor: number;
+  /** فقط benefitهایی که به مبلغ قابل‌پرداخت اثر می‌گذارند در سبد اعمال می‌شوند. */
+  affectsPayable: boolean;
+  lineAllocations: PreviewLineAllocation[];
+  funding: PreviewFundedAmounts;
+  points: number | null;
+  evidence: string[];
+};
+
+export type PreviewRewardContext = {
+  lines: readonly PreviewCartLine[];
+  cartSubtotalMinor: number;
+  shippingCostMinor: number;
+  facts: PreviewFacts;
+};
+
+export function previewScaleAllocations(allocations: PreviewLineAllocation[], targetMinor: number): PreviewLineAllocation[] {
+  const total = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
+  if (total === targetMinor) return allocations;
+  const parts = previewAllocate(targetMinor, allocations.map((item) => item.amountMinor));
+  return allocations.map((item, index) => ({ lineId: item.lineId, amountMinor: parts[index] ?? 0 }));
+}
+
+function previewAllocateOverLines(amountMinor: number, lines: readonly PreviewCartLine[]): PreviewLineAllocation[] {
+  const parts = previewAllocate(amountMinor, lines.map((line) => previewLineTotal(line)));
+  return lines.map((line, index) => ({ lineId: line.id, amountMinor: parts[index] ?? 0 }));
+}
+
+/**
+ * محاسبهٔ ناب یک reward روی سبد نمونه. این موتور «شبیه‌سازی» است، نه موتور تولیدی:
+ * هیچ side effect، هیچ ذخیره و هیچ فراخوانی قیمت‌گذاری/انبار ندارد.
+ */
+export function previewComputeReward(reward: PreviewReward, context: PreviewRewardContext): PreviewRewardOutcome {
+  const evidence: string[] = [];
+  const base = {
+    rewardId: reward.id,
+    kind: reward.kind,
+    affectsPayable: previewRewardAffectsPayable(reward.kind),
+    points: null as number | null,
+  };
+  let benefitMinor = 0;
+  let allocations: PreviewLineAllocation[] = [];
+
+  switch (reward.kind) {
+    case "line-percentage": {
+      const lines = previewSelectLines(reward.target, context.lines);
+      allocations = lines.map((line) => ({ lineId: line.id, amountMinor: previewApplyRate(previewLineTotal(line), reward.percentageBps) }));
+      benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
+      if (reward.capMinor !== null && benefitMinor > reward.capMinor) {
+        benefitMinor = reward.capMinor;
+        allocations = previewScaleAllocations(allocations, benefitMinor);
+        evidence.push("cap-applied");
+      }
+      if (lines.length === 0) evidence.push("no-target-lines");
+      break;
+    }
+    case "line-fixed": {
+      const lines = previewSelectLines(reward.target, context.lines);
+      allocations = lines.map((line) => ({ lineId: line.id, amountMinor: Math.min(reward.amountMinor, previewLineTotal(line)) }));
+      benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
+      if (reward.capMinor !== null && reward.capMinor !== undefined && benefitMinor > reward.capMinor) {
+        benefitMinor = reward.capMinor;
+        allocations = previewScaleAllocations(allocations, benefitMinor);
+        evidence.push("cap-applied");
+      }
+      if (lines.length === 0) evidence.push("no-target-lines");
+      break;
+    }
+    case "line-target-price": {
+      const lines = previewSelectLines(reward.target, context.lines);
+      allocations = lines.map((line) => ({
+        lineId: line.id,
+        amountMinor: Math.min(previewLineTotal(line), Math.max(0, line.unitPriceMinor - reward.priceMinor) * line.quantity),
+      }));
+      benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
+      if (benefitMinor === 0) evidence.push("target-price-not-lower");
+      break;
+    }
+    case "cart-fixed": {
+      if (reward.minSubtotalMinor !== null && context.cartSubtotalMinor < reward.minSubtotalMinor) {
+        evidence.push("min-subtotal-not-met");
+        break;
+      }
+      benefitMinor = Math.min(reward.amountMinor, context.cartSubtotalMinor);
+      allocations = previewAllocateOverLines(benefitMinor, context.lines);
+      evidence.push("min-subtotal-met");
+      break;
+    }
+    case "cart-percentage": {
+      if (reward.minSubtotalMinor !== null && context.cartSubtotalMinor < reward.minSubtotalMinor) {
+        evidence.push("min-subtotal-not-met");
+        break;
+      }
+      benefitMinor = previewApplyRate(context.cartSubtotalMinor, reward.percentageBps);
+      if (reward.capMinor !== null && benefitMinor > reward.capMinor) {
+        benefitMinor = reward.capMinor;
+        evidence.push("cap-applied");
+      }
+      allocations = previewAllocateOverLines(benefitMinor, context.lines);
+      break;
+    }
+    case "quantity-tier": {
+      const lines = previewSelectLines(reward.target, context.lines);
+      const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+      const tier = previewTierForQuantity(reward.tiers, quantity);
+      if (!tier) {
+        evidence.push("no-tier");
+        break;
+      }
+      const subtotal = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
+      if (reward.mode === "marginal") {
+        benefitMinor = previewMarginalMoneyMinor(reward.tiers, "quantity", quantity, lines.length > 0 ? subtotal / Math.max(1e-9, quantity) : 0);
+        evidence.push("tier-mode:marginal");
+      } else {
+        const repeats = previewRepeatMultiplier(reward.repeatEvery, reward.repeatCap, quantity);
+        benefitMinor = previewTierMoneyMinor(tier, subtotal) * repeats;
+        if (repeats > 1) evidence.push(`tier-repeat:${repeats}`);
+      }
+      benefitMinor = Math.min(benefitMinor, subtotal);
+      allocations = previewAllocateOverLines(benefitMinor, lines);
+      evidence.push(`tier:${tier.id}`);
+      break;
+    }
+    case "spend-tier": {
+      const tier = previewTierForSpend(reward.tiers, context.cartSubtotalMinor);
+      if (!tier) {
+        evidence.push("no-tier");
+        break;
+      }
+      if (reward.mode === "marginal") {
+        benefitMinor = previewMarginalMoneyMinor(reward.tiers, "subtotal", context.cartSubtotalMinor, 0);
+        evidence.push("tier-mode:marginal");
+      } else {
+        const repeats = previewRepeatMultiplier(reward.repeatEvery, reward.repeatCap, context.cartSubtotalMinor);
+        benefitMinor = previewTierMoneyMinor(tier, context.cartSubtotalMinor) * repeats;
+        if (repeats > 1) evidence.push(`tier-repeat:${repeats}`);
+      }
+      benefitMinor = Math.min(benefitMinor, context.cartSubtotalMinor);
+      allocations = previewAllocateOverLines(benefitMinor, context.lines);
+      evidence.push(`tier:${tier.id}`);
+      break;
+    }
+    case "nth-item": {
+      const lines = previewSelectLines(reward.target, context.lines);
+      const sorted = [...lines].sort((a, b) =>
+        reward.selector === "cheapest" ? a.unitPriceMinor - b.unitPriceMinor : b.unitPriceMinor - a.unitPriceMinor,
+      );
+      const index = Math.max(0, reward.n - 1);
+      const line = sorted[index];
+      if (!line) {
+        evidence.push("not-enough-items");
+        break;
+      }
+      benefitMinor = previewApplyRate(line.unitPriceMinor, reward.percentageBps);
+      allocations = [{ lineId: line.id, amountMinor: benefitMinor }];
+      evidence.push(`nth-line:${line.id}`);
+      break;
+    }
+    case "gift-line": {
+      const lines = previewSelectLines(reward.target, context.lines);
+      const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+      if (quantity < reward.triggerQty) {
+        evidence.push("trigger-quantity-not-met");
+        break;
+      }
+      const mode = previewGiftMode(reward) ?? "different";
+      if (mode === "choice") {
+        const choices = (reward.choices ?? []).filter(Boolean);
+        const chooseCount = reward.chooseCount ?? 1;
+        if (choices.length === 0 || !Number.isInteger(chooseCount) || chooseCount < 1 || chooseCount > choices.length) {
+          evidence.push("invalid-choice-count");
+          break;
+        }
+        benefitMinor = reward.giftUnitPriceMinor * reward.giftQty * chooseCount;
+        evidence.push("gift-choice", `choices:${choices.length}`, `choose:${chooseCount}`);
+      } else if (mode === "pack") {
+        const components = reward.components ?? [];
+        if (components.length === 0) {
+          evidence.push("empty-gift-pack");
+          break;
+        }
+        benefitMinor = components.reduce((sum, component) => sum + Math.max(0, component.unitPriceMinor) * Math.max(0, component.quantity), 0);
+        evidence.push("gift-pack", `components:${components.length}`);
+      } else {
+        benefitMinor = reward.giftUnitPriceMinor * reward.giftQty;
+        evidence.push(mode === "same" ? "gift-same-offer" : "gift-different-offer");
+      }
+      evidence.push("gift-line", `inventory:${reward.inventoryPolicy}`);
+      break;
+    }
+    case "bundle-price": {
+      const wanted = reward.bundleOfferIds.filter(Boolean);
+      const matched = context.lines.filter((line) => wanted.includes(line.offerId));
+      const distinct = new Set(matched.map((line) => line.offerId));
+      const complete =
+        reward.completeness === "all-of"
+          ? wanted.length > 0 && wanted.every((id) => distinct.has(id))
+          : wanted.length > 0 && (reward.chooseCount ?? 0) > 0 && distinct.size >= (reward.chooseCount ?? 0);
+      if (!complete) {
+        evidence.push("bundle-incomplete");
+        break;
+      }
+      const subtotal = matched.reduce((sum, line) => sum + previewLineTotal(line), 0);
+      benefitMinor = Math.max(0, subtotal - reward.priceMinor);
+      allocations = previewAllocateOverLines(benefitMinor, matched);
+      if (benefitMinor === 0) evidence.push("bundle-not-cheaper");
+      else evidence.push("bundle-complete");
+      break;
+    }
+    case "shipping": {
+      const methods = reward.targetMethods.filter(Boolean);
+      if (methods.length > 0 && !methods.includes(context.facts.shippingMethod)) {
+        evidence.push("shipping-method-not-targeted");
+        break;
+      }
+      if (reward.mode === "free") benefitMinor = context.shippingCostMinor;
+      else if (reward.mode === "percentage") benefitMinor = previewApplyRate(context.shippingCostMinor, reward.percentageBps ?? 0);
+      else benefitMinor = Math.min(reward.amountMinor ?? 0, context.shippingCostMinor);
+      evidence.push(`shipping:${reward.mode}`);
+      break;
+    }
+    case "deferred-credit": {
+      benefitMinor =
+        reward.mode === "amount"
+          ? Math.max(0, reward.amountMinor ?? 0)
+          : previewApplyRate(context.cartSubtotalMinor, reward.percentageBps ?? 0);
+      evidence.push(`deferred:${reward.destination}`, "post-order");
+      break;
+    }
+    case "loyalty-points": {
+      if (reward.mode === "multiplier") {
+        base.points = Math.round((context.cartSubtotalMinor / 10000) * reward.multiplier);
+      } else {
+        base.points = reward.fixedPoints;
+      }
+      evidence.push(`points:${reward.mode}`);
+      break;
+    }
+    case "referral": {
+      benefitMinor = reward.referrerAmountMinor + reward.refereeAmountMinor;
+      evidence.push("referral:two-recipients", "post-order");
+      break;
+    }
+  }
+
+  if (benefitMinor < 0) benefitMinor = 0;
+  if (benefitMinor === 0) evidence.push("zero-benefit");
+
+  return {
+    ...base,
+    benefitMinor,
+    lineAllocations: allocations.filter((item) => item.amountMinor > 0),
+    funding: previewSplitFunding(benefitMinor, reward.funding),
+    evidence,
+  };
+}

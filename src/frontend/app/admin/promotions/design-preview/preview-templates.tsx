@@ -18,7 +18,7 @@ import {
   type PreviewPatternFamily,
   type PreviewRewardKind,
 } from "./preview-model.ts";
-import { PREVIEW_TEMPLATE_CONFIGS, previewTemplateSeed } from "./preview-fixtures.ts";
+import { PREVIEW_TEMPLATE_CONFIGS, previewPatternDependency, previewTemplateSeed } from "./preview-fixtures.ts";
 import { previewConditionLeafCount } from "./preview-rule-builder.tsx";
 import {
   previewFamilyLabel,
@@ -28,6 +28,17 @@ import {
 } from "./preview-i18n.ts";
 
 const REWARD_CHIP_LIMIT = 3;
+
+/** فاز نمایشی الگو (UI-local): P2 فقط برای مالکیت‌های معوق؛ سایر موارد P1. */
+const PHASE_KEYS: Readonly<Record<string, keyof PreviewMessages>> = {
+  P32: "templatePhaseP2",
+  P33: "templatePhaseP2",
+  P34: "templatePhaseP2",
+};
+
+function templatePhase(patternId: string): keyof PreviewMessages {
+  return PHASE_KEYS[patternId] ?? "templatePhaseP1";
+}
 
 export function PreviewTemplates({
   patterns,
@@ -145,15 +156,21 @@ export function PreviewTemplates({
               {group.rows.map((pattern) => {
                 const config = PREVIEW_TEMPLATE_CONFIGS[pattern.id];
                 const rewardKinds = config ? [...new Set(config.rewards.map((reward) => reward.kind))] : [];
+                const dependency = previewPatternDependency(pattern.id);
                 return (
                   <li key={pattern.id}>
                     <Card className="flex h-full flex-col !p-3">
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="font-mono text-[11px] text-muted" dir="ltr">
                           {pattern.id}
                         </span>
-                        <Badge tone="neutral">{previewFamilyLabel(pattern.family, locale)}</Badge>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge tone="neutral">{previewFamilyLabel(pattern.family, locale)}</Badge>
+                          <Badge tone={dependency ? "warning" : "success"}>{dependency ? messages.templateGated : messages.templateReady}</Badge>
+                          <Badge tone="info">{messages[templatePhase(pattern.id)]}</Badge>
+                        </div>
                       </div>
+                      {dependency ? <p className="mt-1 line-clamp-2 text-[11px] text-warning">{previewTextFor(dependency.labels, languageId)}</p> : null}
                       <h4 className="mt-1 text-sm font-bold text-foreground">{previewTextFor(pattern.titles, languageId)}</h4>
                       <p className="mt-0.5 line-clamp-2 text-[11px] text-muted" dir="ltr">
                         {pattern.axes}
@@ -196,9 +213,15 @@ export function PreviewTemplates({
             <div className="flex flex-wrap gap-1">
               <Badge tone="neutral">{previewFamilyLabel(detail.family, locale)}</Badge>
               <Badge tone="info">{messages.templateAxes}</Badge>
-              <span className="self-center font-mono text-[11px] text-muted" dir="ltr">
+              <Badge tone="info">{messages[templatePhase(detail.id)]}</Badge>
+              <Badge tone={previewPatternDependency(detail.id) ? "warning" : "success"}>{previewPatternDependency(detail.id) ? messages.templateGated : messages.templateReady}</Badge>
+              <span className="self-center text-[11px] text-muted" dir="ltr">
                 {detail.axes}
               </span>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-muted">{messages.templateDependency}</p>
+              <p className="mt-1 text-[11px]">{previewPatternDependency(detail.id) ? previewTextFor(previewPatternDependency(detail.id)!.labels, languageId) : messages.templateDependencyNone}</p>
             </div>
             <div className="grid gap-2 sm:grid-cols-3">
               <p className="rounded-lg bg-secondary/50 p-2 text-[11px]">
