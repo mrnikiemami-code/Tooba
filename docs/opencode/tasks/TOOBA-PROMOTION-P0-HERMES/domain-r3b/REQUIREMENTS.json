@@ -1,0 +1,101 @@
+{
+  "version": "R3B-1",
+  "requirements": [
+    {
+      "id": "REQ-D01",
+      "gate": "AQ-01",
+      "statement": "Trace real DB language registry, provider/resource/error locale and currency/date authorities; mock not runtime proof.",
+      "proven_by": [
+        "D01"
+      ]
+    },
+    {
+      "id": "REQ-D02",
+      "gate": "AQ-02",
+      "statement": "Define aggregate invariants, application orchestration, infrastructure persistence, state transitions/transactions and permission boundaries; preserve legacy and merchandising.",
+      "proven_by": [
+        "D02"
+      ]
+    },
+    {
+      "id": "REQ-D03",
+      "gate": "AQ-03",
+      "statement": "Map actual feature/route/client/view structure to approved screen spec; no browser-owned final policy.",
+      "proven_by": [
+        "D03"
+      ]
+    },
+    {
+      "id": "REQ-D04",
+      "gate": "AQ-04",
+      "statement": "One command/query per use case, MediatR 12.5, Result/SemanticError, validators and ISender/ApiResponseFactory; pure evaluate versus reserve/commit/release writes.",
+      "proven_by": [
+        "D04"
+      ]
+    },
+    {
+      "id": "REQ-D05",
+      "gate": "AQ-05",
+      "statement": "Reuse actual shared components and established UX; no parallel grid/localization/notification.",
+      "proven_by": [
+        "D05"
+      ]
+    },
+    {
+      "id": "REQ-D06",
+      "gate": "AQ-06",
+      "statement": "Capability-first physical folder/namespace/project map against current Promotion guard, especially Contracts.Evaluation.V2.",
+      "proven_by": [
+        "D06"
+      ]
+    },
+    {
+      "id": "REQ-D07",
+      "gate": "AQ-07",
+      "statement": "Cohesive file responsibilities and guard/test plan; identify actual baseline/guard paths.",
+      "proven_by": [
+        "D07"
+      ]
+    },
+    {
+      "id": "REQ-D08",
+      "gate": "AQ-08",
+      "statement": "Contracts-only external dependencies, no foreign DbContexts or Host business, both editions and module-owned schema.",
+      "proven_by": [
+        "D08"
+      ]
+    },
+    {
+      "id": "REQ-D09",
+      "gate": "DOMAIN",
+      "statement": "Resolve R2 inconsistencies: Marketplace nullable tenant vs required Guid TenantId, undefined Money vs PromotionMoney, read-only evaluation vs authoritative claims, changed-intent idempotency conflict, typed errors, stacking precedence, Unknown under NOT, nine benefits and multi-benefit ranges incl gift pack.",
+      "proven_by": [
+        "D09"
+      ]
+    },
+    {
+      "id": "REQ-D10",
+      "gate": "SCALE",
+      "statement": "PROMO-SCALE-001: 1k sellers, 500k distinct products, broad campaign and concurrent seller campaigns; bounded scope/index/batch facts/cache/publish/contention/fairness.",
+      "proven_by": [
+        "D10"
+      ]
+    },
+    {
+      "id": "REQ-D11",
+      "gate": "CANONICAL",
+      "statement": "Preserve P01..35 and 199 R2 cases; versioned correction of stale TASK/README; resolve semantic coverage and retain seven owner-policy gates, unresolved winner and Offer authoring decisions.",
+      "proven_by": [
+        "D11"
+      ]
+    },
+    {
+      "id": "REQ-D12",
+      "gate": "HANDOFF",
+      "statement": "One concise self-review with eight design statuses, source refs, missing evidence, actual git diff and OpenSpec strict check if available.",
+      "proven_by": [
+        "D12"
+      ]
+    }
+  ]
+}

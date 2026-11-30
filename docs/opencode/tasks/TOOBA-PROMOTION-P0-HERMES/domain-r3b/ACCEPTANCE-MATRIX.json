@@ -1,0 +1,91 @@
+{
+  "version": "R3B-1",
+  "base_commit": "bf0e2adabb7ff2e36b3dd0bb17eca946cf012ce1",
+  "scope": "source-grounded domain design correction only",
+  "cases": [
+    {
+      "id": "D01",
+      "gate": "AQ-01",
+      "requirement": "Trace real DB language registry, provider/resource/error locale and currency/date authorities; mock not runtime proof.",
+      "oracle": "Actual paths/symbols plus future implementation acceptance IDs.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D02",
+      "gate": "AQ-02",
+      "requirement": "Define aggregate invariants, application orchestration, infrastructure persistence, state transitions/transactions and permission boundaries; preserve legacy and merchandising.",
+      "oracle": "Map actual existing paths and proposed responsibilities; identify no-op guard and redemption ledger; no implementation.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D03",
+      "gate": "AQ-03",
+      "requirement": "Map actual feature/route/client/view structure to approved screen spec; no browser-owned final policy.",
+      "oracle": "Source-grounded ownership map; no preview redesign this task.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D04",
+      "gate": "AQ-04",
+      "requirement": "One command/query per use case, MediatR 12.5, Result/SemanticError, validators and ISender/ApiResponseFactory; pure evaluate versus reserve/commit/release writes.",
+      "oracle": "Per-operation table with exact proposed request/handler/validator/endpoint/permission/transaction/error mapping and existing reference symbols.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D05",
+      "gate": "AQ-05",
+      "requirement": "Reuse actual shared components and established UX; no parallel grid/localization/notification.",
+      "oracle": "Identify current AppDataGrid, SearchableSelect and Offer workspace; R3A evidence remains historical.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D06",
+      "gate": "AQ-06",
+      "requirement": "Capability-first physical folder/namespace/project map against current Promotion guard, especially Contracts.Evaluation.V2.",
+      "oracle": "Show exact existing allowed roots, proposed compliant location or explicit justified future guard change; no silent weakening.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D07",
+      "gate": "AQ-07",
+      "requirement": "Cohesive file responsibilities and guard/test plan; identify actual baseline/guard paths.",
+      "oracle": "Projected file responsibility map, existing size/import/structure rules and exact later verification commands; no runtime PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D08",
+      "gate": "AQ-08",
+      "requirement": "Contracts-only external dependencies, no foreign DbContexts or Host business, both editions and module-owned schema.",
+      "oracle": "Actual consumer and project ref trace, proposed ports/owner and existing transaction boundaries; preserve v1 behavior.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D09",
+      "gate": "DOMAIN",
+      "requirement": "Resolve R2 inconsistencies: Marketplace nullable tenant vs required Guid TenantId, undefined Money vs PromotionMoney, read-only evaluation vs authoritative claims, changed-intent idempotency conflict, typed errors, stacking precedence, Unknown under NOT, nine benefits and multi-benefit ranges incl gift pack.",
+      "oracle": "Explicit reconciliation table with old/new source refs and design oracles; no owner policy guessed.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D10",
+      "gate": "SCALE",
+      "requirement": "PROMO-SCALE-001: 1k sellers, 500k distinct products, broad campaign and concurrent seller campaigns; bounded scope/index/batch facts/cache/publish/contention/fairness.",
+      "oracle": "Map SCALE-AC01..10 and exact design proof/load protocol, no mock performance PASS.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D11",
+      "gate": "CANONICAL",
+      "requirement": "Preserve P01..35 and 199 R2 cases; versioned correction of stale TASK/README; resolve semantic coverage and retain seven owner-policy gates, unresolved winner and Offer authoring decisions.",
+      "oracle": "Trace each canonical pattern and preserve original manifests/evidence; list each open policy and release gate.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "D12",
+      "gate": "HANDOFF",
+      "requirement": "One concise self-review with eight design statuses, source refs, missing evidence, actual git diff and OpenSpec strict check if available.",
+      "oracle": "No production file changed; no modifications to OpenCode configuration/agents/rules/guards/main; no false PASS. Stop for architect.",
+      "status": "NOT_RUN"
+    }
+  ]
+}
