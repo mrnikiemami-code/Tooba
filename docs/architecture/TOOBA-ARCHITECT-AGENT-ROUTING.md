@@ -48,3 +48,6 @@ For Promotion P0 preview and verification use only existing Next :3000, Host :50
 
 ## Promotion P0 mandatory AQ recovery lock (2026-11-30)
 Owner explicitly requires all AQ-01..08 before design acceptance. Read docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/17-ARCHITECT-AQ-PRELIMINARY-REVIEW.md as preliminary source review, not final receipt. Finish actual design/ownership/CQRS/physical structure review and map to immutable acceptance before P1. No worker functional PASS, UI preview or OpenSpec result substitutes for AQ. Existing environment only; no new task automatically issued.
+
+## Promotion R3B architect decision (2026-11-30)
+Read docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/domain-r3b/ARCHITECT-DESIGN-DECISIONS.md after R3B. Preserve trusted CommerceContext (Marketplace null tenant; SingleStore active string TenantId), existing Checkout Contracts root, legacy behavior and all existing OpenCode guards. P0 not accepted; incomplete CQRS and scale design remain. No new worker task automatically issued.
