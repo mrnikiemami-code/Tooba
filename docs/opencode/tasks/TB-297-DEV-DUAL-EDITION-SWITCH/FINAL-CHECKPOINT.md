@@ -1,4 +1,4 @@
-# TB-297 residual final execution checkpoint
+﻿# TB-297 residual final execution checkpoint
 
 Candidate `4710312df7b4c25e3e6048845c79e18508115068`; system `7644592530349551654`; MP OID `180368`; prepared DLL `38E5CF…`; Next `NFIex…`.
 Preserved: S01–S06, S10, S11 PASS; Host 38/38, MigrationRunner 7/7; three MP shipping types; both DBs and seed Active offers.

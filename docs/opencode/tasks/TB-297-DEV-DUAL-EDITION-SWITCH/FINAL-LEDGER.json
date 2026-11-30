@@ -1,64 +1,77 @@
 {
-  "task": "TB-297-RESIDUAL-FINAL-EXECUTION",
-  "candidate": "4710312df7b4c25e3e6048845c79e18508115068",
-  "systemId": "7644592530349551654",
-  "marketplaceOid": 180368,
-  "hostDllSha256": "38E5CF13C3C19E75792248D95D5EE9599BB3351079562DC5BC664C85A859EC18",
-  "nextBuildId": "NFIexR0swNsfJAbNUa-lx",
-  "gates": {
-    "S01": "PASS_PRESERVED", "S02": "PASS_PRESERVED", "S03": "PASS_PRESERVED",
-    "S04": "PASS_PRESERVED", "S05": "PASS_PRESERVED", "S06": "PASS_PRESERVED",
-    "S07": "PASS", "S08": "PASS", "S09": "PARTIAL", "S10": "PASS_PRESERVED",
-    "S11": "PASS_PRESERVED", "S12": "PASS"
-  },
-  "s07": {
-    "shippingTypes": {
-      "standard": "01a229ab-ac4c-7000-9da8-7834b3735537",
-      "heavy": "01a229ab-af75-7000-9e04-bbe9b6ec5e7e",
-      "extra_heavy": "01a229ab-b15a-7000-b7fd-2408898af23c"
-    },
-    "methodDraftId": "01a229e6-085d-7000-aafc-c39b7e74fd12",
-    "selectedSnapshotId": "01a229e6-9402-7000-9eca-bfd28868b982",
-    "owner": "Marketplace",
-    "binding": "post:standard",
-    "type": "standard",
-    "offerPicker": "standard=1, heavy=0, owner Marketplace",
-    "labels": "fa-IR/en-US from active registry",
-    "warehouses": 3,
-    "positiveAllocation": "ARM-LN-01 Platform offeredQuantity=2"
-  },
-  "s08": {
-    "ssPath": "src/backend/Host/Tooba.Host/App_Data/dataprotection-keys",
-    "mpPath": "src/backend/Host/Tooba.Host/App_Data/marketplace/dataprotection-keys",
-    "ssApplication": "Tooba",
-    "mpApplication": "Tooba.Dev.Marketplace",
-    "sameRingDecrypt": true,
-    "crossRingCryptographicException": true,
-    "distinctKeyFiles": true,
-    "noReparsePoints": true,
-    "outbox": "Marketplace/dev-marketplace/null",
-    "transport": "Marketplace transport in tooba_marketplace",
-    "media": "separate marketplace media root"
-  },
-  "s09": {
-    "productId": "01a229ea-308d-7000-90a7-53c7481a8167",
-    "variantId": "01a229eb-1832-7000-820f-21fe560d7f94",
-    "variantStatus": "Published",
-    "productStatus": "Draft",
-    "productPublish": "REJECTED workspace.product.publish.rejected missing=variants",
-    "mpDraft": "8f7f9e75-7dc2-e46b-a616-ec7b693f1684 (SKU TB297-MP-1210fcdb) created/verified/cleanup 0",
-    "ssDraft": "b79da703-bb82-389f-a450-fc23f402a11f (TB297-SS-14e188a6) preserved/cleanup 0",
-    "roundTrip": "MP->SS->MP->SS; cross API 404 and PG absence; same DLL/Next",
-    "seedActiveOffersKept": 2
-  },
-  "s12": {
-    "finalActive": "SingleStore",
-    "finalPid": 8252,
-    "health": 200,
-    "hostFocused": "38/38 preserved",
-    "migrationRunner": "7/7 preserved",
-    "openspec": "not_applicable_no_TB297_change"
-  },
-  "blocker": "S09 product publish rejected: readiness reports missing 'variants' although the only variant is Published and unused; variant/Offer acceptance and round-trip passed. Product/domain fix required by architect.",
-  "overall": "BLOCKED"
+    "task":  "TB-297-RESIDUAL-FINAL-EXECUTION",
+    "candidate":  "4710312df7b4c25e3e6048845c79e18508115068",
+    "systemId":  "7644592530349551654",
+    "marketplaceOid":  180368,
+    "hostDllSha256":  "38E5CF13C3C19E75792248D95D5EE9599BB3351079562DC5BC664C85A859EC18",
+    "nextBuildId":  "NFIexR0swNsfJAbNUa-lx",
+    "gates":  {
+                  "S01":  "PASS_PRESERVED",
+                  "S02":  "PASS_PRESERVED",
+                  "S03":  "PASS_PRESERVED",
+                  "S04":  "PASS_PRESERVED",
+                  "S05":  "PASS_PRESERVED",
+                  "S06":  "PASS_PRESERVED",
+                  "S07":  "PASS",
+                  "S08":  "PASS",
+                  "S09":  "PARTIAL",
+                  "S10":  "PASS_PRESERVED",
+                  "S11":  "PASS_PRESERVED",
+                  "S12":  "PASS"
+              },
+    "s07":  {
+                "shippingTypes":  {
+                                      "standard":  "01a229ab-ac4c-7000-9da8-7834b3735537",
+                                      "heavy":  "01a229ab-af75-7000-9e04-bbe9b6ec5e7e",
+                                      "extra_heavy":  "01a229ab-b15a-7000-b7fd-2408898af23c"
+                                  },
+                "methodDraftId":  "01a229e6-085d-7000-aafc-c39b7e74fd12",
+                "selectedSnapshotId":  "01a229e6-9402-7000-9eca-bfd28868b982",
+                "owner":  "Marketplace",
+                "binding":  "post:standard",
+                "type":  "standard",
+                "offerPicker":  "standard=1, heavy=0, owner Marketplace",
+                "labels":  "fa-IR/en-US from active registry",
+                "warehouses":  3,
+                "positiveAllocation":  "ARM-LN-01 Platform offeredQuantity=2"
+            },
+    "s08":  {
+                "ssPath":  "src/backend/Host/Tooba.Host/App_Data/dataprotection-keys",
+                "mpPath":  "src/backend/Host/Tooba.Host/App_Data/marketplace/dataprotection-keys",
+                "ssApplication":  "Tooba",
+                "mpApplication":  "Tooba.Dev.Marketplace",
+                "sameRingDecrypt":  true,
+                "crossRingCryptographicException":  true,
+                "distinctKeyFiles":  true,
+                "noReparsePoints":  true,
+                "outbox":  "Marketplace/dev-marketplace/null",
+                "transport":  "Marketplace transport in tooba_marketplace",
+                "media":  "separate marketplace media root"
+            },
+    "s09":  {
+                "productId":  "01a229ea-308d-7000-90a7-53c7481a8167",
+                "variantId":  "01a229eb-1832-7000-820f-21fe560d7f94",
+                "variantStatus":  "Published",
+                "productStatus":  "Draft",
+                "productPublish":  "REJECTED workspace.product.publish.rejected missing=variants",
+                "mpDraft":  "8f7f9e75-7dc2-e46b-a616-ec7b693f1684 (SKU TB297-MP-1210fcdb) created/verified/cleanup 0",
+                "ssDraft":  "b79da703-bb82-389f-a450-fc23f402a11f (TB297-SS-14e188a6) preserved/cleanup 0",
+                "roundTrip":  "MP-\u003eSS-\u003eMP-\u003eSS; cross API 404 and PG absence; same DLL/Next",
+                "seedActiveOffersKept":  2,
+                "readinessNoDefaultVariant":  true,
+                "editorAxes":  "[]",
+                "previewError":  "catalog.variant.effective_axes.missing",
+                "variantAxesError":  "catalog.variant.axis.schema_not_enabled",
+                "defaultVariantAttemptLog":  "s09-default-variant-attempt.log"
+            },
+    "s12":  {
+                "finalActive":  "SingleStore",
+                "finalPid":  13692,
+                "health":  200,
+                "hostFocused":  "38/38 preserved",
+                "migrationRunner":  "7/7 preserved",
+                "openspec":  "not_applicable_no_TB297_change"
+            },
+    "blocker":  "S09 default variant cannot be set via canonical APIs: readiness NoDefaultVariant=true, editor effective axes empty; preview 400 catalog.variant.effective_axes.missing; variant-axes 400 catalog.variant.axis.schema_not_enabled for the existing category. Product publish remains rejected; category-schema/product-domain decision required; no new product/domain change authorized.",
+    "overall":  "BLOCKED"
 }
