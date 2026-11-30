@@ -9,6 +9,20 @@ This section supersedes any earlier instruction requiring one indivisible execut
 ### Latest reported recovery state (not independently runtime-verified)
 The previous runner reported Marketplace active, prepared=true, three commissioned types `standard`, `heavy`, `extra_heavy`, and seven legacy methods with zero authoring drafts. It reported a local harness DTO correction (`active` / `urlPrefix` versus `isActive` / `code`). Reconcile these observations against live state and preserve the local harness correction; do not assume it was committed. No new S07/S08/S09/S12 PASS is claimed. Next execute missing S07 method authoring, S09 catalog/offer fixtures, then combine S08 and S09 checks in the necessary round-trip switches, and finish S12. If another runner is active, coordinate a safe checkpoint before taking ownership; no concurrent writers. The current branch HEAD is the continuation authority; the prior 98d5e275 commit remains provenance, not a requirement to reset or discard newer work.
 
+## Token-efficient reporting — mandatory for TB-297
+This supersedes verbose final-report templates in earlier TB-297 instructions. Spend the execution budget on real operations and tests, not narrating them. Keep the full immutable ledger, minimal reproducible evidence, fixture identities/cleanup, architecture/OpenSpec results, timing and recovery checkpoints in repository evidence files (redacted; no secrets, screenshots, dumps, duplicated logs or large generated artifacts). Reuse evidence references rather than rewriting previous evidence. Keep tool output focused on the fields needed for the next operation; retain necessary raw evidence locally or in appropriate redacted evidence files, and inspect targeted excerpts. Do not repeat successful gates or generate separate verbose summaries for every phase. Intermediate updates only when useful: one short line with the newly completed operation or the concrete blocker; no stop for reporting.
+
+Final chat handoff: at most 6 short lines, normally <=100 words, using exactly the following compact format:
+```
+TB-297: PASS|BLOCKED
+GATES: PASS n/12; FAIL n; PARTIAL n; NOT_RUN n; non-PASS IDs only (if any)
+ACTIVE: SingleStore|Marketplace; health; architecture/OpenSpec PASS|FAIL|NOT_RUN
+BLOCKER: none | exact failing operation, reason and required decision
+COMMIT: <sha>; EVIDENCE: <ledger/report path>; DURATION: <actual>
+STOP_FOR_ARCHITECT
+```
+Do not paste the complete 12-row ledger, raw logs, source snippets, fixture tables, step-by-step narrative, hashes already recorded in evidence, or prior 38+7 results into chat. If a real blocker needs more detail, reference the exact evidence file and provide only the decisive error excerpt. The architect reads the committed evidence directly and requests extra detail only when needed. No reduction in acceptance requirements, evidence quality, safe recovery or mandatory final SingleStore restoration. This reporting-only change does not require stopping/restarting an active runner, rebuilding, or repeating any operations.
+
 ## Preserve commissioning and prior acceptance
 Retain previous evidence and prepared DLL 38E5CF13C3C19E75792248D95D5EE9599BB3351079562DC5BC664C85A859EC18 / Next NFIexR0swNsfJAbNUa-lx, system 7644592530349551654 / MP OID 180368. No Prepare, Host/Next build, migrations, DB recreation/reset, seed reset, or repeated launcher/38+7 test loops. Verify the current managed edition (Marketplace may be active from the checkpoint), hashes, previous backups and both schema heads; do not switch solely to repeat an already verified preflight. Read original S07/S08/S09/S12 gates. Do not substitute source inspection for runtime proof.
 
