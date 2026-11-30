@@ -1,0 +1,50 @@
+[
+    {
+        "sortOrder":  10,
+        "code":  "standard",
+        "translations":  [
+                             {
+                                 "code":  "fa",
+                                 "name":  "عادی",
+                                 "description":  "ارسال عادی"
+                             },
+                             {
+                                 "code":  "en",
+                                 "name":  "Standard",
+                                 "description":  null
+                             }
+                         ]
+    },
+    {
+        "sortOrder":  20,
+        "code":  "heavy",
+        "translations":  [
+                             {
+                                 "code":  "fa",
+                                 "name":  "سنگین",
+                                 "description":  null
+                             },
+                             {
+                                 "code":  "en",
+                                 "name":  "Heavy",
+                                 "description":  null
+                             }
+                         ]
+    },
+    {
+        "sortOrder":  30,
+        "code":  "extra_heavy",
+        "translations":  [
+                             {
+                                 "code":  "fa",
+                                 "name":  "فوق‌سنگین",
+                                 "description":  null
+                             },
+                             {
+                                 "code":  "en",
+                                 "name":  "Extra heavy",
+                                 "description":  null
+                             }
+                         ]
+    }
+]

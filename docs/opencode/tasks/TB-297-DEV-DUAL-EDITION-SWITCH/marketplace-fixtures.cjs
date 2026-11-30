@@ -1,4 +1,4 @@
-// TB-297 bounded DEV commissioning; real module APIs, no business SQL writes.
+﻿// TB-297 bounded DEV commissioning; real module APIs, no business SQL writes.
 // Usage: node marketplace-fixtures.cjs types <private reference JSON>
 //        node marketplace-fixtures.cjs draft <sellerPartyId> <freePublishedVariantId>
 // Reference JSON: [{code,sortOrder,translations:[{code:"fa",name,description},{code:"en",name,description}]}]
@@ -34,10 +34,10 @@ async function types(path) {
   assert.ok(Array.isArray(wanted)&&wanted.length>0&&wanted.length<=10);
   const languages=await call("/v1/admin/languages");
   assert.ok(Array.isArray(languages));
-  const active=languages.filter(x=>x.isActive);
+  const active=languages.filter(x=>x.active===true||x.isActive===true);
   const defaults=active.filter(x=>x.isDefault);
   assert.equal(defaults.length,1);
-  const registry=new Map(active.map(x=>[x.code,uuid(x.languageId)]));
+  const registry=new Map(active.map(x=>[x.urlPrefix??String(x.code).split("-")[0],uuid(x.languageId)]));
   assert.ok(registry.has("fa")&&registry.has("en"));
   const codes=new Set();
   const plans=wanted.map(row=>{
