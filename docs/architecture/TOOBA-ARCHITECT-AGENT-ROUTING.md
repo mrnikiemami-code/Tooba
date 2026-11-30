@@ -45,3 +45,6 @@ Architect-owned screen/field/interaction design: docs/opencode/tasks/TOOBA-PROMO
 
 ## Owner environment lock — 2026-11-30
 For Promotion P0 preview and verification use only existing Next :3000, Host :5088, existing tooba_alpha and tooba_marketplace, canonical branch/worktree. No new port (including :3010), host, database, workspace or provisioning. Preview is the existing /admin/promotions/design-preview on :3000; route-local mock only, no DB writes. Do not kill unrelated processes. No repeated environment preparation. First bounded architect correction acceptance: docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/ux-r3a/ACCEPTANCE-MATRIX.json; no P1 release or claim of completed P0.
+
+## Promotion P0 mandatory AQ recovery lock (2026-11-30)
+Owner explicitly requires all AQ-01..08 before design acceptance. Read docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/17-ARCHITECT-AQ-PRELIMINARY-REVIEW.md as preliminary source review, not final receipt. Finish actual design/ownership/CQRS/physical structure review and map to immutable acceptance before P1. No worker functional PASS, UI preview or OpenSpec result substitutes for AQ. Existing environment only; no new task automatically issued.
