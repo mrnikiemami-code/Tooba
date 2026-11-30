@@ -659,29 +659,21 @@ public sealed class ProductVariantDirectory : IProductVariantDirectory
                 .OrderBy(x => x.DisplayOrder)
                 .Select(x => x.DefinitionId)
                 .ToListAsync(cancellationToken);
-            if (selectedAxes.Count > 0)
+            var axisDefs = axes.Select(a => a.DefinitionId).ToHashSet();
+            var categoryId = await ResolvePrimaryCategoryIdAsync(productId, cancellationToken);
+            if (axisDefs.Count != axes.Count || categoryId is not Guid cid
+                || (selectedAxes.Count > 0 && !axisDefs.SetEquals(selectedAxes)))
             {
-                var selectedSet = selectedAxes.ToHashSet();
-                var axisDefs = axes.Select(a => a.DefinitionId).ToHashSet();
-                if (!axisDefs.SetEquals(selectedSet))
-                {
-                    return Result.Failure<VariantReference>(
-                        new SemanticError(CatalogErrorCodes.WorkspaceVariantCreateRejected));
-                }
+                return Result.Failure<VariantReference>(
+                    new SemanticError(CatalogErrorCodes.WorkspaceVariantCreateRejected));
             }
 
+            var schema = await ResolveEffectiveBindingsAsync(cid, cancellationToken);
             var normalized = new List<(Guid DefinitionId, string Canonical)>();
             foreach (var axis in axes)
             {
-                var definition = await _db.AttributeDefinitions
-                    .SingleOrDefaultAsync(x => x.DefinitionId == axis.DefinitionId, cancellationToken);
-                if (definition is null)
-                {
-                    return Result.Failure<VariantReference>(
-                        new SemanticError(CatalogErrorCodes.WorkspaceVariantCreateRejected));
-                }
-
-                if (!definition.IsVariantAxis)
+                var definition = schema.FirstOrDefault(x => x.DefinitionId == axis.DefinitionId && x.IsVariantAxis)?.Definition;
+                if (definition is null || !definition.IsActive || !definition.IsVariantAxis)
                 {
                     return Result.Failure<VariantReference>(
                         new SemanticError(CatalogErrorCodes.WorkspaceVariantCreateRejected));

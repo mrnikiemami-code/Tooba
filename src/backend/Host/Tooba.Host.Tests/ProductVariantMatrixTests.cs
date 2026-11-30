@@ -4,6 +4,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Catalog.Application;
 using Tooba.Catalog.Domain;
 using Tooba.Catalog.Infrastructure;
+using Tooba.Catalog.Infrastructure.Directories;
 using Tooba.Catalog.Infrastructure.Persistence;
 using Tooba.Persistence;
 using Xunit;
@@ -323,6 +324,38 @@ public sealed class ProductVariantMatrixTests : IAsyncLifetime
         Assert.Empty(editor.Axes);
         Assert.Equal("برای این دسته‌بندی ویژگی تنوع تعریف نشده است.", editor.MessageFa);
         Assert.Empty(editor.Variants);
+
+        // TB-CATALOG-VARIANT-SCHEMA-GUARD: a globally enabled axis is not a category-enabled axis.
+        var colorId = await dir.CreateAttributeDefinitionAsync(
+            "guard-color", CatalogAttributeValueKind.Enumeration, true,
+            new Dictionary<string, string> { ["fa-IR"] = "رنگ" }, CancellationToken.None);
+        var black = await dir.AddAttributeOptionAsync(
+            colorId, "black", new Dictionary<string, string> { ["fa-IR"] = "مشکی" }, CancellationToken.None);
+        var variants = new ProductVariantDirectory(db, new OpenCatalogUseCaseGuard());
+        var axis = (colorId, "ignored", (Guid?)black);
+        var rejected = await variants.CreateWorkspaceVariantAsync(
+            product.ProductId, "guard-unbound", [axis], CancellationToken.None);
+        Assert.True(rejected.IsFailure);
+        Assert.False(await db.Variants.AsNoTracking().AnyAsync(x => x.ProductId == product.ProductId));
+
+        await dir.BindCategoryAttributeAsync(
+            category.CategoryId, colorId, 10,
+            new CategoryAttributeAssignmentFlags(false, true, true, false), CancellationToken.None);
+        var duplicate = await variants.CreateWorkspaceVariantAsync(
+            product.ProductId, "guard-duplicate", [axis, axis], CancellationToken.None);
+        Assert.True(duplicate.IsFailure);
+        Assert.False(await db.Variants.AsNoTracking().AnyAsync(x => x.ProductId == product.ProductId));
+
+        var accepted = await variants.CreateWorkspaceVariantAsync(
+            product.ProductId, "guard-valid", [axis], CancellationToken.None);
+        Assert.True(accepted.IsSuccess);
+        db.ChangeTracker.Clear();
+        var persisted = await db.Variants.AsNoTracking().Include(x => x.AttributeValues)
+            .SingleAsync(x => x.ProductId == product.ProductId);
+        Assert.Equal("guard-valid", persisted.CatalogCodeSeam);
+        Assert.Equal(CatalogPublicationStatus.Draft, persisted.Status);
+        Assert.Equal(colorId, Assert.Single(persisted.AttributeValues).DefinitionId);
+        Assert.False(persisted.IsDefault);
     }
 
     private static CatalogDbContext CreateCatalogDb(string connectionString, ICurrentCommerceContext commerce)

@@ -1,0 +1,18 @@
+{
+  "task": "TB-CATALOG-VARIANT-SCHEMA-GUARD",
+  "base": "7abd7bf6f76e9e9eef296e584e408e5dda33bbf4",
+  "requirements": [
+    "REQ-01",
+    "REQ-02",
+    "REQ-03"
+  ],
+  "scope": "Catalog workspace create validation only",
+  "status": "SOURCE_CORRECTED_PENDING_VALIDATION",
+  "runtime": "NOT_RUN",
+  "automaticNextImplementationTask": "NONE",
+  "regression": "ProductVariantMatrixTests.Empty_axes_message_and_no_fake_singleton",
+  "productionLines": {
+    "before": 1246,
+    "after": 1238
+  }
+}
