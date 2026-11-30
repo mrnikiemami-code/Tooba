@@ -1,7 +1,7 @@
 # FINAL DESIGN — VERIFICATION RECORD (FD06–FD19)
 
 **Architect candidate:** `19af3c6e68930cd544032e2ad7ea5510882d18ca` · **Branch:** `opencode/iso-agents-002`
-**Served build:** `BUILD_ID 6IT8MXr5XEKNzDDFjUWlp` · **Ports:** `:3000` (this worktree) and `:5088` only.
+**Served build:** `BUILD_ID m8iD2T-w1SEx7qWshknyW` (see §7 — Next assigns a random id per build) · **Ports:** `:3000` (this worktree) and `:5088` only.
 **No screenshots. No new port, branch, worktree, database or Host.** Every result below is a real command
 output from this session; anything not executed is marked **NOT_RUN** and nothing is inferred from it.
 
@@ -13,7 +13,7 @@ output from this session; anything not executed is marked **NOT_RUN** and nothin
 | --- | --- | --- |
 | Typecheck | `npx tsc --noEmit` | **exit 0**, no diagnostics |
 | Model tests | `npx tsx …/preview-model.test.ts` | **34/34 pass, 0 fail** |
-| Production build | `env -u NODE_ENV npx next build` | **BUILD_EXIT=0**, `BUILD_ID 6IT8MXr5XEKNzDDFjUWlp` |
+| Production build | `env -u NODE_ENV npx next build` | **BUILD_EXIT=0**, `BUILD_ID m8iD2T-w1SEx7qWshknyW` |
 | Architecture guards | `npm run test:architecture` | **FAIL — 28 violations, all pre-existing** (see §2) |
 | OpenSpec strict | `npx openspec validate promotion-composable-engine-p0 --strict` | `Change 'promotion-composable-engine-p0' is valid`, exit 0 |
 | Preview (real Chromium) | `node final-design/playwright-final-design.cjs` | **13/13 PASS, 0 console errors** |
@@ -135,5 +135,26 @@ Engineering is blocked on 1, 5, 8 and 9 for any implementation of dependent beha
 **OpenSpec reconciliation is NOT done:** the change validates strictly, but its `design.md` still reflects
 the pre-correction tenant/contract wording. The architect's decision 9 requires reconciling it before
 design approval; I did not silently rewrite a spec whose content the architect has not yet ratified.
+
+## 7. Build identity — correction, not a silent fix
+
+The first evidence run recorded `BUILD_ID 6IT8MXr5XEKNzDDFjUWlp`. That build **and** the committed evidence
+were valid, but two incidents make the id fragile as a reference:
+
+1. **A concurrent-build race.** At one point two `next build` processes overlapped, and one of them died with
+   `MODULE_NOT_FOUND` on `next/dist/export/index.js` (`BUILD_EXIT=1`). That is a toolchain artifact of two
+   builds sharing `.next`, not a source error: `node_modules/next` verifies intact and an immediate
+   sequential rebuild succeeded.
+2. **`BUILD_ID` is not a content hash.** Next generates a random id per build (no `generateBuildId`
+   override in this repo), so two successful builds of identical source produce different ids.
+
+**What I did about it:** stopped the server, ran one clean sequential build (`BUILD_EXIT=0`,
+`m8iD2T-w1SEx7qWshknyW`), restarted `:3000` on it, and re-ran the full Playwright suite: **13/13 PASS, 0
+console errors, 35/35 patterns**. The committed evidence JSON now carries the clean-build id and the same
+13/13 result. The earlier id remains in git history in the commit message — corrected here rather than
+rewritten, because rewriting pushed history would require a force-push.
+
+**Operational note for the architect:** never run two `next build` processes against the same `.next`
+concurrently; it produces a spurious `MODULE_NOT_FOUND` and can leave stale route fragments.
 
 **STOP_FOR_ARCHITECT.**
