@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "kind": "OWNER_REQUESTED_RECOVERY_OPERATIONAL_DISPOSITION",
+  "taskId": "TB-297",
+  "decision": "OPERATIONAL_CLOSURE_ACCEPTED_SCOPED",
+  "formalArchitectGate": "BLOCKED_ORIGINAL_IMMUTABLE_MATRIX_ABSENT_AND_VALIDATION_GAPS",
+  "originalTask": {
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/TASK.md",
+    "blob": "53ad8e2d253b5b07379529b897808461d3f89b95"
+  },
+  "historicalEvidenceCommit": "2509f9b4734c6495d8fdaaf1d93d4a70de200f81",
+  "integratedEvidenceCommit": "4d020cbfbaf85b1035c843ea609b7ddf51456008",
+  "reviewedEvidenceBlobCount": 18,
+  "tests": [
+    {
+      "testId": "S01",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Alpha preservation and verified backup reported.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/continuation-ledger.json",
+          "blob": "2ba37baa54ef48df38e2597c331e5279a95676ca",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S02",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Marketplace adopted by verified OID and backup.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/continuation-ledger.json",
+          "blob": "2ba37baa54ef48df38e2597c331e5279a95676ca",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S03",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Alpha 33 modules pending zero; MP current.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/continuation-ledger.json",
+          "blob": "2ba37baa54ef48df38e2597c331e5279a95676ca",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S04",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Same prepared binary and one managed Host/Next.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/LAUNCHER-CLOSURE-EVIDENCE.md",
+          "blob": "e38b7d704baf8903d30f61d5ed462839ea5d63f3",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S05",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Actual MP database and edition, null tenant.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/LAUNCHER-CLOSURE-EVIDENCE.md",
+          "blob": "e38b7d704baf8903d30f61d5ed462839ea5d63f3",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S06",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Real admin and two linked seller actors reported.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/LAUNCHER-CLOSURE-EVIDENCE.md",
+          "blob": "e38b7d704baf8903d30f61d5ed462839ea5d63f3",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S07",
+      "historicalStatus": "PASS",
+      "observation": "Three types, picker, warehouse and allocation reported.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-LEDGER.json",
+          "blob": "eca45ca73eba9cbd1b80ba629075ba14f5ee570c",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/s07-types.log",
+          "blob": "a5eb3179182256f93d94bc35fb9f867f0cca3d89",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S08",
+      "historicalStatus": "PASS",
+      "observation": "Distinct keyrings, cross decrypt denial, transport/media separation.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-LEDGER.json",
+          "blob": "eca45ca73eba9cbd1b80ba629075ba14f5ee570c",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/s08-keytest.log",
+          "blob": "d4b31e3f3e0434fdf176770faa408eef315ec40a",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S09",
+      "historicalStatus": "PASS",
+      "observation": "Roundtrip and cross-DB denial reported, published product/variant preserved, cleanup.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-LEDGER.json",
+          "blob": "eca45ca73eba9cbd1b80ba629075ba14f5ee570c",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/s09-schema-repair.log",
+          "blob": "4b4c400ca133a9cb424bcf8d1db8057e71c329ae",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/s09-mp-draft.log",
+          "blob": "a061c42e8d59aa4ed96a108daf2839acb03221a7",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S10",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "Same-mode PID, unknown-owner refusal and bounded rollback.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/LAUNCHER-CLOSURE-EVIDENCE.md",
+          "blob": "e38b7d704baf8903d30f61d5ed462839ea5d63f3",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/same-mode-marketplace.log",
+          "blob": "68565edd139a16a2b199af6fb3ff7eba1604c0d2",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/unknown-owner-refusal.log",
+          "blob": "9535477b10d7ccca574d8a3e410b9f98b8348ba3",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S11",
+      "historicalStatus": "PASS_PRESERVED",
+      "observation": "FA RTL/EN LTR, own SKU and no MP data in SS.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/marketplace-browser.log",
+          "blob": "44b0d8cea6c9cb443f8b87e890b3e1229e28e515",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/singlestore-browser.log",
+          "blob": "2daa148c4c2d9843286dd67f7c0aad0badce6350",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    },
+    {
+      "testId": "S12",
+      "historicalStatus": "PASS",
+      "observation": "One listener, prepared SS, reported health; 38+7 focused passes, not full AQ receipt.",
+      "evidence": [
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-LEDGER.json",
+          "blob": "eca45ca73eba9cbd1b80ba629075ba14f5ee570c",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/status-s09-schema-final.log",
+          "blob": "d5217683a6acec26f634c355b258a727338fd0c2",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/host-focused-tests-r2.log",
+          "blob": "20d29496c01e302e618a4000e5426195c90c2174",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        },
+        {
+          "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/migration-runner-tests-r2.log",
+          "blob": "24c61f8eb92d4a3cc922077f521a5897c79c8f95",
+          "ref": "5129729d4fd9a7e7b62421e02db7ddc7c5501741"
+        }
+      ]
+    }
+  ],
+  "residualEvidence": [
+    {
+      "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-RESIDUAL-DEPLOYMENT-EVIDENCE.md",
+      "blob": "cd4cf7d8fc5ad9a162328546939e7dccc83f7879",
+      "ref": "4d020cbfbaf85b1035c843ea609b7ddf51456008"
+    },
+    {
+      "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/inactive-axis-devtest.log",
+      "blob": "52afbcbebd38d801b1d8387efacbdb20e9a273fe",
+      "ref": "4d020cbfbaf85b1035c843ea609b7ddf51456008"
+    },
+    {
+      "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/deploy-integrated-marketplace.log",
+      "blob": "e575364719066139264f604a969aee437a0fdb66",
+      "ref": "4d020cbfbaf85b1035c843ea609b7ddf51456008"
+    },
+    {
+      "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/deploy-integrated-singlestore.log",
+      "blob": "5e84a48ec4adeac2557b4aa5a2a1420546988993",
+      "ref": "4d020cbfbaf85b1035c843ea609b7ddf51456008"
+    }
+  ],
+  "scopeLimits": [
+    "Historical 12/12 results preserved on actual original candidates, not recertified on deployed DLL.",
+    "Repository evidence read; actual residual test output 1 passed 0 failed 0 skipped and both launcher outputs checked; local PID/hash reported not live-rechecked.",
+    "Formal gate not run or passed; pre-issued JSON absent, OpenSpec N/A and full independent AQ/acceptance verifier receipt missing.",
+    "No gate alteration, new branch, product changes, test replay or runtime/DB mutation."
+  ],
+  "next": {
+    "discount": "INDEPENDENT_DESIGN_AND_SOURCE_AUDIT_ONLY",
+    "offer": "OPEN_RESIDUAL_C03_C04_C05_C06_C07_C08_D10_D06",
+    "dependentImplementation": "NOT_RELEASED_BY_THIS_RECEIPT"
+  }
+}
