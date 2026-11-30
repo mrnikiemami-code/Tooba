@@ -196,12 +196,7 @@ export function PreviewFunding({
               value={limits.budgetMinor}
               onChange={(value) => patch({ budgetMinor: value })}
             />
-            <NumericField
-              id="limit-consumed"
-              label={messages.budgetConsumed}
-              value={limits.consumedMinor}
-              onChange={(value) => patch({ consumedMinor: value ?? 0 })}
-            />
+            <div data-testid="limit-consumed"><p className="text-xs text-muted">{messages.budgetConsumed}</p><p className="mt-2 tabular-nums text-sm">{formatPreviewMoney(limits.consumedMinor, locale)}</p></div>
             <div className="text-[11px]">
               <p className="font-bold text-muted">{messages.budgetRemaining}</p>
               <p className="mt-2 tabular-nums text-foreground">
@@ -234,24 +229,14 @@ export function PreviewFunding({
               value={limits.totalRedemptionsCap}
               onChange={(value) => patch({ totalRedemptionsCap: value })}
             />
-            <NumericField
-              id="limit-used"
-              label={messages.quotaUsed}
-              value={limits.usedTotal}
-              onChange={(value) => patch({ usedTotal: value ?? 0 })}
-            />
+            <div data-testid="limit-used"><p className="text-xs text-muted">{messages.quotaUsed}</p><p className="mt-2 tabular-nums text-sm">{formatPreviewNumber(limits.usedTotal, locale)}</p></div>
             <NumericField
               id="limit-per-customer"
               label={messages.quotaPerCustomer}
               value={limits.perCustomerCap}
               onChange={(value) => patch({ perCustomerCap: value })}
             />
-            <NumericField
-              id="limit-customer-used"
-              label={messages.quotaCustomerUsed}
-              value={limits.usedByCustomer}
-              onChange={(value) => patch({ usedByCustomer: value ?? 0 })}
-            />
+            <div data-testid="limit-customer-used"><p className="text-xs text-muted">{messages.quotaCustomerUsed}</p><p className="mt-2 tabular-nums text-sm">{formatPreviewNumber(limits.usedByCustomer, locale)}</p></div>
           </div>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <NumericField

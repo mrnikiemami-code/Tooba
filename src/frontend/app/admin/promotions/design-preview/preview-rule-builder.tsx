@@ -11,7 +11,7 @@
  */
 
 import { useState } from "react";
-import { Badge, Button, Checkbox, Input, Select } from "../../../../design-system";
+import { Badge, Button, Input, Select, SearchableSelect } from "../../../../design-system";
 import {
   PREVIEW_FACT_FIELDS,
   PREVIEW_TREE_MAX_DEPTH,
@@ -85,26 +85,16 @@ function FactSelect({
   onChange: (field: PreviewFactField) => void;
 }) {
   return (
-    <Select
-      aria-label={label}
-      className="w-full"
+    <SearchableSelect
+      label={label}
+      placeholder={label}
+      searchLabel={locale==="fa"?"جستجو":"Search"}
+      emptyLabel={locale==="fa"?"موردی یافت نشد":"No results"}
+      fitViewport
       value={value}
-      onChange={(event) => onChange(event.target.value as PreviewFactField)}
-    >
-      {Object.entries(FACT_FAMILIES_LABEL_KEYS).map(([family, key]) => {
-        const fields = PREVIEW_FACT_FIELDS.filter((meta) => meta.family === family);
-        if (fields.length === 0) return null;
-        return (
-          <optgroup key={family} label={messages[key]}>
-            {fields.map((meta) => (
-              <option key={meta.id} value={meta.id}>
-                {previewFactLabel(meta.id, locale)}
-              </option>
-            ))}
-          </optgroup>
-        );
-      })}
-    </Select>
+      options={PREVIEW_FACT_FIELDS.map(meta=>({value:meta.id,label:previewFactLabel(meta.id,locale),searchText:messages[FACT_FAMILIES_LABEL_KEYS[meta.family]]+" "+previewFactLabel(meta.id,locale)+" "+meta.id}))}
+      onChange={next=>onChange(next as PreviewFactField)}
+    />
   );
 }
 
@@ -143,36 +133,13 @@ export function PreviewOptionChecks({
       </div>
     );
   }
-  const toggle = (id: string) => {
-    onChange(values.includes(id) ? values.filter((value) => value !== id) : [...values, id]);
-  };
-  return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap gap-1">
-        <Button
-          type="button"
-          tone="ghost"
-          className="px-2 text-[11px]"
-          onClick={() => onChange(options.map((option) => option.id))}
-        >
-          {messages.leafSelectAll}
-        </Button>
-        <Button type="button" tone="ghost" className="px-2 text-[11px]" onClick={() => onChange([])}>
-          {messages.leafClear}
-        </Button>
-      </div>
-      <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border bg-surface p-1.5">
-        {options.map((option) => (
-          <Checkbox
-            key={option.id}
-            label={previewOptionLabel(option.labels, locale)}
-            checked={values.includes(option.id)}
-            onChange={() => toggle(option.id)}
-          />
-        ))}
-      </div>
-    </div>
-  );
+  const fa=locale==="fa";
+  return <div className="min-w-0 space-y-2">
+    <SearchableSelect label={messages.leafValues} placeholder={fa?"جستجو و افزودن":"Search and add"} searchLabel={fa?"جستجوی نام یا کد":"Search name or code"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value="" options={options.filter(o=>!values.includes(o.id)).map(o=>({value:o.id,label:previewOptionLabel(o.labels,locale),searchText:previewOptionLabel(o.labels,locale)+" "+o.id}))} onChange={id=>{if(id&&!values.includes(id))onChange([...values,id]);}}/>
+    <div className="flex flex-wrap gap-1">{values.map(id=><Button key={id} type="button" tone="secondary" className="px-2 text-xs" onClick={()=>onChange(values.filter(v=>v!==id))}>{options.find(o=>o.id===id)?previewOptionLabel(options.find(o=>o.id===id)!.labels,locale):id} ×</Button>)}</div>
+    {values.length>0?<Button type="button" tone="ghost" className="px-2 text-xs" onClick={()=>onChange([])}>{messages.leafClear}</Button>:null}
+    <p className="text-xs text-muted">{fa?"گزینه‌های نمونه محدود؛ انتخاب انبوه سمت سرور هنوز متصل نیست.":"Bounded sample options; server bulk selection is not connected."}</p>
+  </div>;
 }
 
 function NumberBounds({

@@ -1,37 +1,10 @@
 "use client";
 
-/**
- * TOOBA-PROMOTION-P0 — پوستهٔ پیش‌نمایش «مدیریت کمپین تخفیف».
- *
- * مرز پیش‌نمایش (Hard boundary):
- * - تنها منبع داده، fixture درون‌حافظه است؛ هیچ API client، هیچ POST/PUT/PATCH/DELETE،
- *   هیچ localStorage/sessionStorage/cookie و هیچ تغییر مسیر/کامپوننت تولیدی در این مسیر نیست.
- * - state فقط draft محلی است؛ پیام «اعمال در پیش‌نمایش» صریحاً می‌گوید چیزی ذخیره نشده است.
- * - زبان رابط (fa/en) مستقل از زبان محتواست؛ جهت از ردیف رجیستری زبان DB می‌آید.
- * - هشت صفحه از همین پوسته در دسترس‌اند: کمپین‌ها، سازندهٔ قاعده، پاداش‌ها، پله‌ها، شبیه‌ساز،
- *   تأمین و سقف‌ها، ۳۵ الگو و زبانهٔ تخفیف پیشنهاد.
- */
-
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Badge, Button, Select } from "../../../../design-system";
-import {
-  PREVIEW_PATTERNS,
-  previewCampaignFromTemplate,
-  previewDirection,
-  previewCloneCampaign,
-  previewEmptyLimits,
-  previewLocaleLanguageId,
-  previewNewReward,
-  previewTextFor,
-  type PreviewCampaign,
-  type PreviewCampaignStatus,
-  type PreviewConditionNode,
-  type PreviewLimits,
-  type PreviewLocale,
-  type PreviewReward,
-} from "./preview-model.ts";
+import { useCallback, useRef, useState } from "react";
+import { Badge, Button, Field, Input } from "../../../../design-system";
+import { PREVIEW_PATTERNS, previewCampaignFromTemplate, previewDirection, previewCloneCampaign, previewEmptyLimits, previewLocaleLanguageId, previewNewGroup, previewNewReward, previewTextFor, type PreviewCampaign, type PreviewLocale, type PreviewReward } from "./preview-model.ts";
 import { PREVIEW_CAMPAIGNS, previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
-import { previewMessages, previewStatusLabel, type PreviewMessages } from "./preview-i18n.ts";
+import { previewMessages, previewStatusLabel, formatPreviewDateRange, type PreviewMessages } from "./preview-i18n.ts";
 import { PreviewCampaignList } from "./preview-campaign-list.tsx";
 import { PreviewRuleBuilder } from "./preview-rule-builder.tsx";
 import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
@@ -41,332 +14,96 @@ import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 
-type PreviewScreenId =
-  | "campaigns"
-  | "rule-builder"
-  | "rewards"
-  | "tiers"
-  | "simulator"
-  | "funding"
-  | "templates"
-  | "offer-discounts";
-
-const SCREEN_KEYS = {
-  campaigns: "navCampaigns",
-  "rule-builder": "navRuleBuilder",
-  rewards: "navRewards",
-  tiers: "navTiers",
-  simulator: "navSimulator",
-  funding: "navFunding",
-  templates: "navTemplates",
-  "offer-discounts": "navOfferDiscounts",
-} as const satisfies Record<PreviewScreenId, keyof PreviewMessages>;
-
-const SCREENS: readonly PreviewScreenId[] = [
-  "campaigns",
-  "rule-builder",
-  "rewards",
-  "tiers",
-  "simulator",
-  "funding",
-  "templates",
-  "offer-discounts",
-];
+type Screen = "campaigns" | "basic" | "rule-builder" | "rewards" | "tiers" | "funding" | "simulator" | "templates" | "offer-discounts";
+const tabs = ["basic","rule-builder","rewards","tiers","funding","simulator"] as const;
+const keys = { "rule-builder":"navRuleBuilder", rewards:"navRewards", tiers:"navTiers", funding:"navFunding", simulator:"navSimulator" } as const satisfies Record<Exclude<typeof tabs[number],"basic">,keyof PreviewMessages>;
 
 export function PromotionDesignPreviewScreen() {
-  const [locale, setLocale] = useState<PreviewLocale>("fa");
-  const [screen, setScreen] = useState<PreviewScreenId>("campaigns");
-  const [campaigns, setCampaigns] = useState<PreviewCampaign[]>(() => PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
-  const [selectedId, setSelectedId] = useState<string>(PREVIEW_CAMPAIGNS[0]!.id);
-  const [cartId, setCartId] = useState<string>("cart-basket");
-  const [couponCode, setCouponCode] = useState<string>("");
-  const [notice, setNotice] = useState<string | undefined>(undefined);
-  const seedCounter = useRef(1);
-
-  const messages = useMemo(() => previewMessages(locale), [locale]);
-  const direction = previewDirection(locale);
-  const contentLanguageId = previewLocaleLanguageId(locale);
-  const selected = campaigns.find((campaign) => campaign.id === selectedId) ?? campaigns[0];
-
-  const replaceCampaign = useCallback((next: PreviewCampaign) => {
-    setCampaigns((current) => current.map((campaign) => (campaign.id === next.id ? next : campaign)));
-  }, []);
-
-  const patchSelected = useCallback(
-    (patch: Partial<PreviewCampaign>) => {
-      if (!selected) return;
-      replaceCampaign({ ...selected, ...patch });
-    },
-    [replaceCampaign, selected],
-  );
-
-  const onChangeCondition = useCallback(
-    (condition: PreviewConditionNode) => patchSelected({ condition }),
-    [patchSelected],
-  );
-  const onChangeRewards = useCallback(
-    (rewards: PreviewReward[]) => patchSelected({ rewards }),
-    [patchSelected],
-  );
-  const onChangeLimits = useCallback(
-    (limits: PreviewLimits) => patchSelected({ limits }),
-    [patchSelected],
-  );
-
-  const onChangeStatus = useCallback(
-    (campaignId: string, status: PreviewCampaignStatus) => {
-      setCampaigns((current) =>
-        current.map((campaign) => (campaign.id === campaignId ? { ...campaign, status } : campaign)),
-      );
-      setNotice(messages.appliedToPreview);
-    },
-    [messages.appliedToPreview],
-  );
-
-  const resetAll = useCallback(() => {
-    setCampaigns(PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
-    setSelectedId(PREVIEW_CAMPAIGNS[0]!.id);
-    setNotice(messages.resetDone);
-  }, [messages.resetDone]);
-
-  /** ساخت پیش‌نویس از الگو؛ شناسه قطعی و نام الگو از فهرست ۳۵گانه. */
-  const applyTemplate = useCallback(
-    (patternId: string): string | null => {
-      const id = `campaign-seed-${seedCounter.current}`;
-      const seeded = previewTemplateSeed(patternId, id);
-      if (!seeded) return null;
-      seedCounter.current += 1;
-      setCampaigns((current) => [...current, seeded]);
-      setSelectedId(id);
-      setScreen("rule-builder");
-      const note = messages.templateApplied
-        .replace("{name}", previewTextFor(seeded.names, contentLanguageId))
-        .replace("{pattern}", patternId);
-      setNotice(note);
-      return note;
-    },
-    [contentLanguageId, messages.templateApplied],
-  );
-
-  /** پیش‌نویس تخفیف برای همان پیشنهاد؛ فقط در حافظه و با شرط هدفِ خودِ پیشنهاد. */
-  const newOfferDiscount = useCallback(
-    (offerId: string) => {
-      const id = `campaign-offer-draft-${seedCounter.current}`;
-      seedCounter.current += 1;
-      const reward = previewNewReward("line-percentage", "r-1");
-      const targeted: PreviewReward = {
-        ...reward,
-        target: { kind: "offer", ids: [offerId] },
-      } as PreviewReward;
-      const draft = previewCampaignFromTemplate(
-        id,
-        {
-          "lang-fa": `${messages.offerNewDiscount} — ${offerId}`,
-          "lang-en": `${messages.offerNewDiscount} — ${offerId}`,
-        },
-        "P01",
-        {
-          condition: {
-            kind: "group",
-            id: "g-1",
-            operator: "all",
-            children: [
-              { kind: "predicate", id: "p-1", field: "offerId", operator: "in", value: { kind: "set", values: [offerId] } },
-            ],
-          },
-          rewards: [targeted],
-          stacking: "stackable",
-          priority: 100,
-          exclusiveGroup: null,
-          limits: previewEmptyLimits(),
-          claimPolicy: "auto",
-          couponCode: null,
-        },
-      );
-      setCampaigns((current) => [...current, draft]);
-      setSelectedId(id);
-      setScreen("rule-builder");
-      setNotice(messages.appliedToPreview);
-    },
-    [messages.appliedToPreview, messages.offerNewDiscount],
-  );
-
-  const needsCampaign: PreviewScreenId[] = ["rule-builder", "rewards", "tiers", "funding"];
-
-  return (
-    <div dir={direction} lang={locale} className="space-y-4" data-testid="promotion-design-preview">
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-black text-foreground">{messages.pageTitle}</h1>
-            <Badge tone="info">{messages.previewBadge}</Badge>
-            <Badge tone="neutral">{messages.sampleBadge}</Badge>
-          </div>
-          <div className="flex items-center gap-2" data-testid="promotion-preview-interface-language">
-            <span className="text-[11px] font-bold text-muted">{messages.interfaceLanguage}</span>
-            <div role="group" aria-label={messages.interfaceLanguage} className="inline-flex overflow-hidden rounded-lg border border-border">
-              {(["fa", "en"] as PreviewLocale[]).map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  tone={locale === option ? "primary" : "ghost"}
-                  aria-pressed={locale === option}
-                  className="rounded-none px-3 text-xs"
-                  data-testid={`promotion-preview-iface-${option}`}
-                  onClick={() => setLocale(option)}
-                >
-                  {option === "fa" ? "فارسی" : "EN"}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" data-testid="promotion-preview-banner">
-          {messages.previewBanner}
-        </p>
-        <p className="text-[11px] text-muted" data-testid="promotion-preview-boundary">
-          {messages.boundaryNote}
-        </p>
-
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3 py-2 sm:flex-row sm:items-end sm:justify-between">
-          <label className="w-full text-xs sm:max-w-sm">
-            <span className="block font-bold text-foreground">{messages.workingCampaign}</span>
-            <Select
-              className="mt-1"
-              value={selected?.id ?? ""}
-              aria-label={messages.workingCampaign}
-              data-testid="promotion-preview-campaign-picker"
-              onChange={(event) => {
-                setSelectedId(event.target.value);
-                setNotice(undefined);
-              }}
-            >
-              {campaigns.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {previewTextFor(campaign.names, contentLanguageId) || campaign.id} · {campaign.patternId} ·{" "}
-                  {previewStatusLabel(campaign.status, locale)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1 text-[11px] text-muted sm:justify-end">
-            <span className="whitespace-nowrap">{messages.contentLanguage}: {locale === "fa" ? "فارسی" : "English"}</span>
-            <Button type="button" tone="ghost" className="px-2 text-[11px]" onClick={resetAll} data-testid="promotion-preview-reset-all">
-              {messages.resetPreview}
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      {notice ? (
-        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800" data-testid="promotion-preview-notice">
-          {notice}
-        </p>
-      ) : null}
-
-      <nav aria-label={messages.screenNavLabel}>
-        <div role="tablist" aria-label={messages.screenNavLabel} className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-          {SCREENS.map((id) => (
-            <Button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={screen === id}
-              tone={screen === id ? "primary" : "secondary"}
-              className="justify-center px-1.5 text-center text-[11px] leading-tight sm:text-xs"
-              data-testid={`promotion-preview-nav-${id}`}
-              onClick={() => setScreen(id)}
-            >
-              {messages[SCREEN_KEYS[id]]}
-            </Button>
-          ))}
-        </div>
-      </nav>
-
-      <div role="tabpanel" aria-label={messages[SCREEN_KEYS[screen]]}>
-        {screen === "campaigns" ? (
-          <PreviewCampaignList
-            campaigns={campaigns}
-            locale={locale}
-            messages={messages}
-            selectedId={selected?.id ?? ""}
-            onSelect={(campaignId) => {
-              setSelectedId(campaignId);
-              setScreen("rule-builder");
-            }}
-            onOpen={(campaignId, target) => {
-              setSelectedId(campaignId);
-              setScreen(target);
-            }}
-            onChangeStatus={onChangeStatus}
-          />
-        ) : null}
-
-        {screen === "simulator" ? (
-          <PreviewSimulator
-            campaigns={campaigns}
-            locale={locale}
-            messages={messages}
-            cartId={cartId}
-            couponCode={couponCode}
-            onCartChange={setCartId}
-            onCouponChange={setCouponCode}
-          />
-        ) : null}
-
-        {screen === "templates" ? (
-          <PreviewTemplates patterns={PREVIEW_PATTERNS} locale={locale} messages={messages} onApply={applyTemplate} />
-        ) : null}
-
-        {screen === "offer-discounts" ? (
-          <PreviewOfferDiscountsTab
-            campaigns={campaigns}
-            locale={locale}
-            messages={messages}
-            offerId="offer-1"
-            onNewDiscount={newOfferDiscount}
-          />
-        ) : null}
-
-        {needsCampaign.includes(screen) && !selected ? (
-          <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">{messages.noCampaignSelected}</p>
-        ) : null}
-
-        {screen === "rule-builder" && selected ? (
-          <PreviewRuleBuilder campaign={selected} locale={locale} messages={messages} onChange={onChangeCondition} />
-        ) : null}
-
-        {screen === "rewards" && selected ? (
-          <PreviewRewardEditor campaign={selected} locale={locale} messages={messages} onChange={onChangeRewards} />
-        ) : null}
-
-        {screen === "tiers" && selected ? (
-          <PreviewTierEditor
-            campaign={selected}
-            cart={previewCart(cartId)}
-            locale={locale}
-            messages={messages}
-            onChange={onChangeRewards}
-          />
-        ) : null}
-
-        {screen === "funding" && selected ? (
-          <PreviewFunding
-            campaign={selected}
-            locale={locale}
-            messages={messages}
-            onChangeLimits={onChangeLimits}
-            onChangeStacking={(patch) => patchSelected(patch)}
-            onChangeRewards={onChangeRewards}
-          />
-        ) : null}
+  const [locale,setLocale] = useState<PreviewLocale>("fa");
+  const [screen,setScreen] = useState<Screen>("campaigns");
+  const [campaigns,setCampaigns] = useState<PreviewCampaign[]>(()=>PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
+  const [draft,setDraft] = useState<PreviewCampaign|null>(null);
+  const [mode,setMode] = useState<"edit"|"view">("edit");
+  const [cartId,setCartId] = useState("cart-basket");
+  const [couponCode,setCouponCode] = useState("");
+  const [notice,setNotice] = useState("");
+  const serial = useRef(1);
+  const initial = useRef("");
+  const fa = locale==="fa";
+  const m=previewMessages(locale);
+  const lang=previewLocaleLanguageId(locale);
+  const open = useCallback((row:PreviewCampaign, nextMode:"edit"|"view")=>{
+    const copy=previewCloneCampaign(row);
+    initial.current=JSON.stringify(copy);
+    setDraft(copy);setMode(nextMode);setScreen("basic");setNotice("");
+  },[]);
+  const patch=(p:Partial<PreviewCampaign>)=>{if(mode==="edit")setDraft(current=>current?{...current,...p}:current);};
+  const edit = (id:string)=>{const row=campaigns.find(x=>x.id===id);if(row?.status==="draft")open(row,"edit");};
+  const view = (id:string)=>{const row=campaigns.find(x=>x.id===id);if(row)open(row,"view");};
+  const duplicate = (id:string)=>{const row=campaigns.find(x=>x.id===id);if(!row)return;const copy=previewCloneCampaign(row);open({...copy,id:"campaign-copy-"+serial.current++,version:1,status:"draft",limits:{...copy.limits,usedTotal:0,usedByCustomer:0,consumedMinor:0}},"edit");};
+  const makeNew = ()=>{
+    const row=previewCampaignFromTemplate("campaign-new-"+serial.current++,{"lang-fa":"","lang-en":""},"P35",{condition:previewNewGroup("g-1"),rewards:[],stacking:"stackable",priority:100,exclusiveGroup:null,limits:previewEmptyLimits(),claimPolicy:"auto",couponCode:null});
+    open({...row,validFrom:"",validTo:""},"edit");
+  };
+  const back=()=>{
+    if(mode==="edit"&&draft&&JSON.stringify(draft)!==initial.current&&!window.confirm(fa?"تغییرات پیش‌نمایش کنار گذاشته شود؟":"Discard preview changes?"))return;
+    setDraft(null);setScreen("campaigns");setNotice("");
+  };
+  const save=()=>{
+    if(!draft||mode!=="edit"||!previewTextFor(draft.names,lang).trim())return;
+    setCampaigns(rows=>rows.some(x=>x.id===draft.id)?rows.map(x=>x.id===draft.id?previewCloneCampaign(draft):x):[...rows,previewCloneCampaign(draft)]);
+    setDraft(null);setScreen("campaigns");setNotice(fa?"پیش‌نویس فقط در حافظه پیش‌نمایش ثبت شد.":"Draft saved in preview memory only.");
+  };
+  const template=(id:string)=>{
+    const row=previewTemplateSeed(id,"campaign-template-"+serial.current++);
+    if(!row)return null;
+    open(row,"edit");return fa?"الگو در پیش‌نویس باز شد.":"Template opened in draft.";
+  };
+  const newOffer=(id:string)=>{
+    const row=previewCampaignFromTemplate("campaign-offer-"+serial.current++,{"lang-fa":"تخفیف پیشنهاد","lang-en":"Offer promotion"},"P01",{condition:{kind:"group",id:"g-1",operator:"all",children:[{kind:"predicate",id:"p-1",field:"offerId",operator:"in",value:{kind:"set",values:[id]}}]},rewards:[{...previewNewReward("line-percentage","r-1"),target:{kind:"offer",ids:[id]}} as PreviewReward],stacking:"stackable",priority:100,exclusiveGroup:null,limits:previewEmptyLimits(),claimPolicy:"auto",couponCode:null});
+    open(row,"edit");
+  };
+  const workspace=draft!==null;
+  const tabLabel=(id:typeof tabs[number])=>id==="basic"?(fa?"اطلاعات پایه":"General"):m[keys[id]];
+  return <div dir={previewDirection(locale)} lang={locale} className="min-w-0 space-y-3" data-testid="promotion-design-preview">
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h1 className="text-lg font-semibold">{m.pageTitle}</h1>
+      <div className="flex gap-1" data-testid="promotion-preview-interface-language">
+        {(["fa","en"] as const).map(option=><Button key={option} type="button" tone={locale===option?"primary":"ghost"} aria-pressed={locale===option} onClick={()=>setLocale(option)} data-testid={"promotion-preview-iface-"+option}>{option==="fa"?"فارسی":"EN"}</Button>)}
       </div>
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted">
-        <span>{messages.nothingSaved}</span>
-        <span>{messages.inMemoryBadge}</span>
-      </footer>
-    </div>
-  );
+    </header>
+    <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted" data-testid="promotion-preview-banner">{fa?"پیش‌نمایش طراحی با داده نمونه؛ هیچ تغییری در فروشگاه ذخیره نمی‌شود.":"Design preview with sample data; no store changes are saved."}</p>
+    {notice?<p role="status" className="text-sm text-foreground" data-testid="promotion-preview-notice">{notice}</p>:null}
+    {!workspace&&screen==="campaigns"? <>
+      <PreviewCampaignList campaigns={campaigns} locale={locale} messages={m} onView={view} onEdit={edit} onDuplicate={duplicate} onNew={makeNew} onTemplates={()=>setScreen("templates")}/>
+      <div className="flex flex-wrap gap-2"><Button type="button" tone="ghost" onClick={()=>setScreen("offer-discounts")}>{m.navOfferDiscounts}</Button><Button type="button" tone="ghost" onClick={()=>{setCampaigns(PREVIEW_CAMPAIGNS.map(previewCloneCampaign));setNotice(m.resetDone);}}}>{m.resetPreview}</Button></div>
+    </>:null}
+    {!workspace&&screen==="templates"?<><Button type="button" tone="ghost" onClick={back}>{fa?"بازگشت":"Back"}</Button><PreviewTemplates patterns={PREVIEW_PATTERNS} locale={locale} messages={m} onApply={template}/></>:null}
+    {!workspace&&screen==="offer-discounts"?<><Button type="button" tone="ghost" onClick={back}>{fa?"بازگشت":"Back"}</Button><PreviewOfferDiscountsTab campaigns={campaigns} locale={locale} messages={m} offerId="offer-1" onNewDiscount={newOffer}/></>:null}
+    {draft?<section className="min-w-0 space-y-3" data-testid="promotion-preview-workspace">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{previewTextFor(draft.names,lang)|| (fa?"کمپین جدید":"New campaign")}</h2><Badge tone="neutral">{previewStatusLabel(draft.status,locale)}</Badge></div>
+        <div className="flex flex-wrap gap-2"><Button type="button" tone="secondary" onClick={back}>{fa?"بازگشت":"Back"}</Button>{mode==="edit"?<Button type="button" disabled={!previewTextFor(draft.names,lang).trim()} onClick={save} data-testid="promotion-preview-save-draft">{fa?"ذخیره در پیش‌نمایش":"Save preview draft"}</Button>:null}</div>
+      </div>
+      {mode==="view"?<div className="grid gap-3 rounded-ds border border-border p-3 sm:grid-cols-2" data-testid="promotion-preview-readonly">
+        <div><span className="text-xs text-muted">{fa?"نام":"Name"}</span><p>{previewTextFor(draft.names,lang)}</p></div>
+        <div><span className="text-xs text-muted">{m.validity}</span><p>{draft.validFrom&&draft.validTo?formatPreviewDateRange(draft.validFrom,draft.validTo,locale):"—"}</p></div>
+        <div><span className="text-xs text-muted">{m.status}</span><p>{previewStatusLabel(draft.status,locale)}</p></div>
+        <div><span className="text-xs text-muted">{fa?"تعداد پاداش‌ها":"Rewards"}</span><p>{draft.rewards.length}</p></div>
+        <p className="text-xs text-muted sm:col-span-2">{fa?"حالت مشاهده؛ تغییرات مجاز نیست. جزئیات کامل مشاهده در اصلاح بعدی تکمیل می‌شود.":"Read-only; full view details are pending."}</p>
+      </div>:<>
+        <div role="tablist" className="flex max-w-full flex-wrap gap-1" aria-label={m.screenNavLabel}>{tabs.map(id=><Button key={id} type="button" role="tab" aria-selected={screen===id} tone={screen===id?"primary":"ghost"} className="px-2 text-xs" onClick={()=>setScreen(id)} data-testid={"promotion-preview-nav-"+id}>{tabLabel(id)}</Button>)}</div>
+        {screen==="basic"?<div className="grid gap-3 rounded-ds border border-border p-3 sm:grid-cols-2">
+          <Field id="preview-name" label={fa?"نام کمپین":"Campaign name"}><Input value={draft.names[lang]??""} onChange={e=>patch({names:{...draft.names,[lang]:e.target.value}})}/></Field>
+          <div><p className="text-xs text-muted">{fa?"اعتبار":"Validity"}</p><p className="mt-2 text-sm">{draft.validFrom&&draft.validTo?formatPreviewDateRange(draft.validFrom,draft.validTo,locale):"—"}</p></div>
+          <p className="text-xs text-muted sm:col-span-2">{fa?"فیلدهای مالک، ارز، زمان‌بندی و چند قانون در مرحله تکمیل فرم اضافه می‌شوند.":"Owner, currency, schedule and multiple rules remain pending."}</p>
+        </div>:null}
+        {screen==="rule-builder"?<PreviewRuleBuilder campaign={draft} locale={locale} messages={m} onChange={condition=>patch({condition})}/>:null}
+        {screen==="rewards"?<PreviewRewardEditor campaign={draft} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/>:null}
+        {screen==="tiers"?<PreviewTierEditor campaign={draft} cart={previewCart(cartId)} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/>:null}
+        {screen==="funding"?<PreviewFunding campaign={draft} locale={locale} messages={m} onChangeLimits={limits=>patch({limits})} onChangeStacking={patch} onChangeRewards={rewards=>patch({rewards})}/>:null}
+        {screen==="simulator"?<><p role="note" className="text-xs text-muted">{fa?"شبیه‌ساز فعلی نمونه محدود است؛ هنوز بازه چندپاداش و وضعیت نامشخص را اثبات نمی‌کند.":"Existing sample simulator does not yet prove multi-benefit ranges or unknown facts."}</p><PreviewSimulator campaigns={[draft]} locale={locale} messages={m} cartId={cartId} couponCode={couponCode} onCartChange={setCartId} onCouponChange={setCouponCode}/></>:null}
+      </>}
+    </section>:null}
+  </div>;
 }
