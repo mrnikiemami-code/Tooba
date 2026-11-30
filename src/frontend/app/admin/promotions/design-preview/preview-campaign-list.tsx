@@ -43,7 +43,7 @@ export function PreviewCampaignList({ campaigns, locale, messages, onView, onEdi
         <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{fa?"+ کمپین جدید":"+ New campaign"}</Button>
       </div>
     </div>
-    <p className="text-xs text-muted">{fa?"داده نمونه محدود؛ این گرید به سرور فروشگاه متصل نیست.":"Bounded sample data; no live store connection."}</p>
+    <p className="text-xs text-muted">{fa?"داده نمونه محدود؛ برای اعمال جستجو Enter را بزنید.":"Bounded sample data; press Enter to apply search."}</p>
     <AppDataGrid<PreviewCampaign> {...props} pageSelectionOnly rowCountNoun={{fa:"کمپین",en:"campaigns"}}/>
   </section>;
 }

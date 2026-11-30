@@ -12,6 +12,7 @@ import { Badge, Button, Card, Checkbox, Field, Input, Select } from "../../../..
 import {
   PREVIEW_REWARD_KINDS,
   previewNewReward,
+  previewCloneReward,
   previewRewardAffectsPayable,
   type PreviewCampaign,
   type PreviewLineSelector,
@@ -20,8 +21,7 @@ import {
   type PreviewRewardKind,
 } from "./preview-model.ts";
 import { PREVIEW_OFFERS, previewFieldOptions } from "./preview-fixtures.ts";
-import { previewOptionLabel, previewRewardKindLabel, type PreviewMessages } from "./preview-i18n.ts";
-import { PreviewFundingSplitEditor } from "./preview-funding.tsx";
+import { formatPreviewFundingSplit, previewOptionLabel, previewRewardKindLabel, type PreviewMessages } from "./preview-i18n.ts";
 import { PreviewOptionChecks } from "./preview-rule-builder.tsx";
 
 type TargetKind = PreviewLineSelector["kind"];
@@ -449,6 +449,7 @@ export function PreviewRewardEditor({
   onChange: (rewards: PreviewReward[]) => void;
 }) {
   const [newKind, setNewKind] = useState<PreviewRewardKind>("line-percentage");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const replace = (reward: PreviewReward) =>
     onChange(campaign.rewards.map((item) => (item.id === reward.id ? reward : item)));
@@ -491,11 +492,34 @@ export function PreviewRewardEditor({
                     {previewRewardAffectsPayable(reward.kind) ? messages.rewardPayable : messages.rewardPostOrder}
                   </Badge>
                 </div>
-                <p className="mt-0.5 font-mono text-[10px] text-muted" dir="ltr">
-                  {reward.id}
-                </p>
+                <p className="mt-1 text-xs text-muted">{messages.fundingSplit}: {formatPreviewFundingSplit(reward.funding, locale)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-1">
+                <Button type="button" tone="ghost" className="px-2 text-xs" aria-expanded={expandedId === reward.id} onClick={() => setExpandedId(current => current === reward.id ? null : reward.id)} data-testid={`promotion-preview-reward-toggle-${reward.id}`}>
+                  {expandedId === reward.id ? (locale === "fa" ? "بستن جزئیات" : "Close details") : messages.edit}
+                </Button>
+                <Button
+                  type="button"
+                  tone="ghost"
+                  className="px-2 text-[11px]"
+                  onClick={() => { const id = nextId(); onChange([...campaign.rewards, { ...previewCloneReward(reward), id }]); setExpandedId(id); }}
+                >
+                  {messages.duplicateReward}
+                </Button>
+                <Button
+                  type="button"
+                  tone="ghost"
+                  className="px-2 text-[11px] text-danger"
+                  onClick={() => onChange(campaign.rewards.filter((item) => item.id !== reward.id))}
+                >
+                  {messages.removeReward}
+                </Button>
+              </div>
+            </div>
+
+            {expandedId === reward.id ? (
+              <div className="mt-2 space-y-2 border-t border-border pt-2">
+                <Field id={`reward-kind-${reward.id}`} label={messages.rewardKind}>
                 <Select
                   aria-label={`${messages.rewardKind}: ${reward.id}`}
                   className="w-40"
@@ -511,39 +535,11 @@ export function PreviewRewardEditor({
                     </option>
                   ))}
                 </Select>
-                <Button
-                  type="button"
-                  tone="ghost"
-                  className="px-2 text-[11px]"
-                  onClick={() => onChange([...campaign.rewards, { ...previewNewReward(reward.kind, `${reward.id}-copy-${campaign.rewards.length + 1}`), funding: reward.funding }])}
-                >
-                  {messages.duplicateReward}
-                </Button>
-                <Button
-                  type="button"
-                  tone="ghost"
-                  className="px-2 text-[11px] text-danger"
-                  onClick={() => onChange(campaign.rewards.filter((item) => item.id !== reward.id))}
-                >
-                  {messages.removeReward}
-                </Button>
+                </Field>
+                <RewardFields reward={reward} locale={locale} messages={messages} onChange={replace} />
+                <p className="text-xs text-muted">{locale === "fa" ? "ویرایش سهم تأمین فقط در زبانه تأمین و سقف‌ها انجام می‌شود." : "Edit funding shares only in the funding and limits tab."}</p>
               </div>
-            </div>
-
-            <div className="mt-2 space-y-2">
-              <RewardFields reward={reward} locale={locale} messages={messages} onChange={replace} />
-              <div className="rounded-lg border border-border bg-secondary/40 p-2">
-                <p className="mb-1 text-[11px] font-black text-foreground">{messages.fundingSplit}</p>
-                <PreviewFundingSplitEditor
-                  split={reward.funding}
-                  index={index}
-                  locale={locale}
-                  messages={messages}
-                  onChange={(funding) => replace({ ...reward, funding })}
-                />
-              </div>
-              <p className="text-[11px] text-muted">{messages.fundingHint}</p>
-            </div>
+            ) : null}
           </Card>
         ))}
       </div>
@@ -558,7 +554,7 @@ export function PreviewRewardEditor({
             ))}
           </Select>
         </Field>
-        <Button type="button" onClick={() => onChange([...campaign.rewards, previewNewReward(newKind, nextId())])} data-testid="promotion-preview-add-reward">
+        <Button type="button" onClick={() => { const id = nextId(); onChange([...campaign.rewards, previewNewReward(newKind, id)]); setExpandedId(id); }} data-testid="promotion-preview-add-reward">
           {messages.addReward}
         </Button>
         <span className="pb-2 text-[11px] text-muted">{messages.nothingSaved}</span>
