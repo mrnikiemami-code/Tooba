@@ -7,8 +7,8 @@
     "REQ-03"
   ],
   "scope": "Catalog workspace create validation only",
-  "status": "INTEGRATED_SCOPED_VERIFIED_RESIDUAL_PENDING",
-  "runtime": "PARTIAL",
+  "status": "INTEGRATED_DEPLOYED_SCOPED_RUNTIME_PASS",
+  "runtime": "PASS_SCOPED",
   "automaticNextImplementationTask": "NONE",
   "regression": "ProductVariantMatrixTests.Empty_axes_message_and_no_fake_singleton",
   "productionLines": {
@@ -23,5 +23,15 @@
     "inactiveAxis": "NOT_RUN",
     "activeDeployment": "OLD_PREPARED_HOST_RESTORED"
   },
-  "residualRegression": "CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted"
+  "residualRegression": "CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted",
+  "finalResidualEvidence": {
+    "ref": "4d020cbfbaf85b1035c843ea609b7ddf51456008",
+    "path": "docs/opencode/tasks/TB-297-DEV-DUAL-EDITION-SWITCH/FINAL-RESIDUAL-DEPLOYMENT-EVIDENCE.md",
+    "hostDllSha256": "E420F309C8FEF237D6D23DD104EC7840CEBD9E73D203EDC917895B9667DAE757",
+    "inactiveAxis": "PASS",
+    "rollback": "PASS",
+    "bothSwitches": "PASS",
+    "activeDeployment": "SINGLESTORE_REPORTED_HEALTHY",
+    "formalArchitectReceipt": "BLOCKED_TB297_ORIGINAL_MATRIX_ABSENT"
+  }
 }
