@@ -1,0 +1,62 @@
+{
+  "version": "R3A-1",
+  "scope": "first bounded correction: grid, workspace, condition picker, read-only usage; not full P0 approval",
+  "requirements": [
+    {
+      "id": "REQ-UX01-A",
+      "title": "Campaign list uses canonical AppDataGrid",
+      "statement": "GridQuery adapter operates on bounded mock campaign fixtures only; standard row actions, no cards",
+      "proven_by": [
+        "UX01-A"
+      ]
+    },
+    {
+      "id": "REQ-UX02-A",
+      "title": "Separate list and workspace",
+      "statement": "View read-only; non-draft edit denied; fresh blank draft; no automatic old selection; list distinct from workspace",
+      "proven_by": [
+        "UX02-A"
+      ]
+    },
+    {
+      "id": "REQ-UX03-A",
+      "title": "Searchable condition selection",
+      "statement": "Search in standard dropdown, chips, keyboard escape; no full-list checkbox or claim of remote persistence",
+      "proven_by": [
+        "UX03-A"
+      ]
+    },
+    {
+      "id": "REQ-UX04-A",
+      "title": "Condition safety",
+      "statement": "Existing boolean-only simulator must be explicitly limited until tri-state fixed; no claim of correctness",
+      "proven_by": [
+        "UX04-A"
+      ]
+    },
+    {
+      "id": "REQ-UX06-A",
+      "title": "Usage read-only",
+      "statement": "Consumed/used totals not editable; configured limits editable only in draft",
+      "proven_by": [
+        "UX06-A"
+      ]
+    },
+    {
+      "id": "REQ-UX10-A",
+      "title": "Responsive locale",
+      "statement": "Correct direction, no page-level overflow; left actions in RTL",
+      "proven_by": [
+        "UX10-A"
+      ]
+    },
+    {
+      "id": "REQ-UX11-A",
+      "title": "Build and environment",
+      "statement": "No new host/port/DB/worktree, tsc and focused real browser tests; preserve R2 historical evidence",
+      "proven_by": [
+        "UX11-A"
+      ]
+    }
+  ]
+}

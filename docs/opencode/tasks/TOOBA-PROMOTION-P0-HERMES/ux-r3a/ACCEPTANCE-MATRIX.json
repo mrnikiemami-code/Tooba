@@ -1,0 +1,83 @@
+{
+  "version": "R3A-1",
+  "status": "FROZEN_BEFORE_CODE",
+  "base_commit": "ee4b9491735c80e5ff616f7dc4a91a612466df36",
+  "scope": "first bounded correction: grid, workspace, condition picker, read-only usage; not full P0 approval",
+  "environment": {
+    "frontend": 3000,
+    "host": 5088,
+    "databases": [
+      "tooba_alpha",
+      "tooba_marketplace"
+    ],
+    "new_ports": 0,
+    "new_hosts": 0,
+    "new_databases": 0,
+    "new_worktrees": 0
+  },
+  "cases": [
+    {
+      "id": "UX01-A",
+      "title": "Campaign list uses canonical AppDataGrid",
+      "when": "Open existing route, search/sort/filter and change page",
+      "expected": "GridQuery adapter operates on bounded mock campaign fixtures only; standard row actions, no cards",
+      "oracle": "DOM and query adapter fixture results",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "UX02-A",
+      "title": "Separate list and workspace",
+      "when": "Open view/edit/new and navigate back",
+      "expected": "View read-only; non-draft edit denied; fresh blank draft; no automatic old selection; list distinct from workspace",
+      "oracle": "Playwright control and draft state assertions",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "UX03-A",
+      "title": "Searchable condition selection",
+      "when": "Open a field/option picker, type code/name, add/remove selection",
+      "expected": "Search in standard dropdown, chips, keyboard escape; no full-list checkbox or claim of remote persistence",
+      "oracle": "Playwright DOM; inspect source bounded fixture options",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "UX04-A",
+      "title": "Condition safety",
+      "when": "Review invalid or unknown facts under NOT",
+      "expected": "Existing boolean-only simulator must be explicitly limited until tri-state fixed; no claim of correctness",
+      "oracle": "Source and visible limitation; future tri-state gate remains open",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "UX06-A",
+      "title": "Usage read-only",
+      "when": "Inspect funding and quota usage fields",
+      "expected": "Consumed/used totals not editable; configured limits editable only in draft",
+      "oracle": "Playwright and independent state read",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "UX10-A",
+      "title": "Responsive locale",
+      "when": "Switch preview fixture FA/EN; viewport 1440x900 and 390x844",
+      "expected": "Correct direction, no page-level overflow; left actions in RTL",
+      "oracle": "Real Chromium bounding and layout checks",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "UX11-A",
+      "title": "Build and environment",
+      "when": "Use existing Next :3000 and existing Host :5088; verify served candidate",
+      "expected": "No new host/port/DB/worktree, tsc and focused real browser tests; preserve R2 historical evidence",
+      "oracle": "Git SHA, process identity, output and actual test artifacts",
+      "status": "NOT_RUN"
+    }
+  ],
+  "remaining": [
+    "Full scope/reward selector with remote paging and exclusions",
+    "Full typed tri-state and tier multi-benefit model",
+    "All 35 semantic templates, custom simulator, offer tab",
+    "R2 docs and stacking reconciliation; scale design review SCALE-AC10",
+    "Owner design approval"
+  ]
+}

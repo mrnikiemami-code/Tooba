@@ -42,3 +42,6 @@ Owner reviewed the Hermes R2 preview and requested architect-owned cost-controll
 
 ## Detailed Promotion screen design (2026-11-30)
 Architect-owned screen/field/interaction design: docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/16-ARCHITECT-SCREEN-SPEC.md. Read after 15-ARCHITECT-UX-CORRECTION-PLAN.md. Status ARCHITECT_PROPOSED / OWNER_DESIGN_REVIEW_PENDING, not approved, not implementation authorization. Preserve PROMO-SCALE-001. New preview model gaps (boolean-only facts and min-only tiers) must not be treated as engine proof. No dispatch before scoped acceptance is frozen.
+
+## Owner environment lock — 2026-11-30
+For Promotion P0 preview and verification use only existing Next :3000, Host :5088, existing tooba_alpha and tooba_marketplace, canonical branch/worktree. No new port (including :3010), host, database, workspace or provisioning. Preview is the existing /admin/promotions/design-preview on :3000; route-local mock only, no DB writes. Do not kill unrelated processes. No repeated environment preparation. First bounded architect correction acceptance: docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/ux-r3a/ACCEPTANCE-MATRIX.json; no P1 release or claim of completed P0.
