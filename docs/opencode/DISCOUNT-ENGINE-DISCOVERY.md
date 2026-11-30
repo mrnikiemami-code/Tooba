@@ -14,3 +14,7 @@ Percentage, fixed amount, tiered/progressive, range (30–40 => 20% + gift), qua
 3. First purchase/loyalty, funding, atomic redemption reservation/commit/release, refunds/snapshots, approved existing admin/seller UI and Offer integration; connected tests, both DEV editions; migrations on both applicable databases.
 ## Remaining dependencies
 TB297 operational closed in RECOVERY-OPERATIONAL-DISPOSITION.json; formal historical gate still blocked. TB296 residual ledger C03/C04/C05/C06/C07/C08 scoped and D10/D06 remain open absent exact evidence. Both editions now remove prior environment limitations for relevant seller/Marketplace cases. Finish only those residuals, no broad replay; do not claim TB297 evidence automatically passes TB296. Design discovery independent; dependent implementation requires applicable gates. No new branches.
+
+
+## Superseding design planning checkpoint — 2026-11-30
+Owner expanded target to all 35 composable templates. Read docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md, docs/opencode/DISCOUNT-ENGINE-SOURCE-AUDIT.md and docs/opencode/DISCOUNT-ENGINE-PLAN.md as current design recovery pointers. Preserve historical discovery above; no implementation dispatch or acceptance waiver.

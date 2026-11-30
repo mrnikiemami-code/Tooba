@@ -784,3 +784,7 @@ Architect-review input only. This subsection does **not** design these capabilit
 | Returns / RMA | `DEFER_POST_P00` | T022 already treats full Returns/RMA as a separate future capability. Promotion refund **allocation** is later P00 money detail, not a substitute for RMA. Reclassify to dedicated task if USER requires returns in first sellable release. |
 | Tax | `DEDICATED_TASK_REQUIRED` | Quote/Order payable money is incomplete without tax policy. T009 and this document leave tax engine and discount-vs-tax ordering unresolved. Guessing jurisdiction in Promotion would be incorrect. |
 | Fraud / Risk | `BOUNDARY_SUFFICIENT_FOR_P00` | Coupon brute-force, enumeration, rate-limit, tenant isolation, and checkout fail-closed are covered here; Payment already bounds PSP/risk at the payment edge. A dedicated fraud-scoring/risk platform is not required to close Promotion architecture; treat full Fraud/Risk as `DEFER_POST_P00` unless USER requires it before first sellable. |
+
+
+## Owner-requested composable target — 2026-11-30
+The target extension is [COMPOSABLE-PROMOTION-ENGINE.md](COMPOSABLE-PROMOTION-ENGINE.md), with 35 templates mapped to typed conditions, benefits, limits, funding and stacking, not parallel engines. Source audit and bounded plan are under docs/opencode/DISCOUNT-ENGINE-SOURCE-AUDIT.md and DISCOUNT-ENGINE-PLAN.md. This extends the architecture goal, not the historical foundation acceptance or authority to change product. Pending design and policy approval.
