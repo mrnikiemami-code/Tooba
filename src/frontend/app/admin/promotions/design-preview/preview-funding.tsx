@@ -160,6 +160,7 @@ export function PreviewFunding({
   locale,
   messages,
   onChangeLimits,
+  section = "funding",
   onChangeStacking,
   onChangeRewards,
 }: {
@@ -167,6 +168,8 @@ export function PreviewFunding({
   locale: PreviewLocale;
   messages: PreviewMessages;
   onChangeLimits: (limits: PreviewLimits) => void;
+  /** «funding» فقط تأمین مالی، «limits» فقط سقف و انباشت. */
+  section?: "funding" | "limits";
   onChangeRewards: (rewards: PreviewReward[]) => void;
   onChangeStacking: (patch: Partial<Pick<PreviewCampaign, "stacking" | "priority" | "exclusiveGroup" | "claimPolicy" | "couponCode">>) => void;
 }) {
@@ -182,7 +185,7 @@ export function PreviewFunding({
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Card className="!p-3">
+        {section !== "limits" ? <Card className="!p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-foreground">{messages.budget}</h3>
             <Badge tone={(state.budgetRatio ?? 0) >= 0.95 ? "danger" : (state.budgetRatio ?? 0) >= 0.8 ? "warning" : "success"}>
@@ -218,9 +221,9 @@ export function PreviewFunding({
             </p>
           </div>
           <p className="mt-2 text-[11px] text-muted">{messages.budgetNote}</p>
-        </Card>
+        </Card> : null}
 
-        <Card className="!p-3">
+        {section !== "funding" ? <Card className="!p-3">
           <h3 className="text-sm font-black text-foreground">{messages.quota}</h3>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <NumericField
@@ -255,10 +258,10 @@ export function PreviewFunding({
             </div>
           </div>
           <p className="mt-2 text-[11px] text-muted">{messages.limitsHint}</p>
-        </Card>
+        </Card> : null}
       </div>
 
-      <Card className="!p-3">
+      {section !== "funding" ? <Card className="!p-3">
         <h3 className="text-sm font-black text-foreground">{messages.stackingTitle}</h3>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <Field id="stacking-policy" label={messages.stacking} hint={messages.stackingHint}>
@@ -309,9 +312,9 @@ export function PreviewFunding({
             <p className="mt-2 text-foreground">{messages.limitsSavedNote}</p>
           </div>
         </div>
-      </Card>
+      </Card> : null}
 
-      <Card className="!p-3">
+      {section !== "limits" ? <Card className="!p-3">
         <h3 className="text-sm font-black text-foreground">{messages.fundingPerReward}</h3>
         <p className="mt-1 text-[11px] text-muted">{messages.fundingHint}</p>
         <div className="mt-2 space-y-3">
@@ -346,7 +349,7 @@ export function PreviewFunding({
           )}
         </div>
         <p className="mt-2 text-[11px] text-muted">{messages.nothingSaved}</p>
-      </Card>
+      </Card> : null}
     </section>
   );
 }

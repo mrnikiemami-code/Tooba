@@ -412,8 +412,8 @@ export const PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = [
         id: "r-1",
         kind: "spend-tier",
         tiers: [
-          { id: "t-1", minQuantity: null, minSubtotalMinor: 5_000_000, percentageBps: 500, fixedAmountMinor: null },
-          { id: "t-2", minQuantity: null, minSubtotalMinor: 10_000_000, percentageBps: 800, fixedAmountMinor: null },
+          { id: "t-1", minQuantity: null, minSubtotalMinor: 5_000_000, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 500, fixedAmountMinor: null },
+          { id: "t-2", minQuantity: null, minSubtotalMinor: 10_000_000, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 800, fixedAmountMinor: null },
         ],
         funding: PREVIEW_SHARED_FUNDING,
       }),
@@ -633,8 +633,8 @@ export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateCo
       kind: "quantity-tier",
       target: { kind: "all" },
       tiers: [
-        { id: "t-1", minQuantity: 3, minSubtotalMinor: null, percentageBps: 1000, fixedAmountMinor: null },
-        { id: "t-2", minQuantity: 6, minSubtotalMinor: null, percentageBps: 1500, fixedAmountMinor: null },
+        { id: "t-1", minQuantity: 3, minSubtotalMinor: null, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 1000, fixedAmountMinor: null },
+        { id: "t-2", minQuantity: 6, minSubtotalMinor: null, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 1500, fixedAmountMinor: null },
       ],
       funding: seller,
     }),
@@ -644,8 +644,8 @@ export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateCo
       id: "r-1",
       kind: "spend-tier",
       tiers: [
-        { id: "t-1", minQuantity: null, minSubtotalMinor: 5_000_000, percentageBps: 500, fixedAmountMinor: null },
-        { id: "t-2", minQuantity: null, minSubtotalMinor: 10_000_000, percentageBps: 800, fixedAmountMinor: null },
+        { id: "t-1", minQuantity: null, minSubtotalMinor: 5_000_000, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 500, fixedAmountMinor: null },
+        { id: "t-2", minQuantity: null, minSubtotalMinor: 10_000_000, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: 800, fixedAmountMinor: null },
       ],
       funding: shared,
     }),

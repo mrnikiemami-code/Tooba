@@ -13,10 +13,11 @@ import { PreviewSimulator } from "./preview-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
+import { PreviewScope } from "./preview-scope.tsx";
 
-type Screen = "campaigns" | "basic" | "rule-builder" | "rewards" | "tiers" | "funding" | "simulator" | "templates" | "offer-discounts";
-const tabs = ["basic","rule-builder","rewards","tiers","funding","simulator"] as const;
-const keys = { "rule-builder":"navRuleBuilder", rewards:"navRewards", tiers:"navTiers", funding:"navFunding", simulator:"navSimulator" } as const satisfies Record<Exclude<typeof tabs[number],"basic">,keyof PreviewMessages>;
+type Screen = "campaigns" | "basic" | "scope" | "rule-builder" | "rewards" | "funding" | "limits" | "simulator" | "templates" | "offer-discounts";
+const tabs = ["basic","scope","rule-builder","rewards","funding","limits","simulator"] as const;
+const keys = { scope:"navScope", "rule-builder":"navRuleBuilder", rewards:"navRewards", funding:"navFunding", limits:"navLimits", simulator:"navSimulator" } as const satisfies Record<Exclude<typeof tabs[number],"basic">,keyof PreviewMessages>;
 
 export function PromotionDesignPreviewScreen() {
   const [locale,setLocale] = useState<PreviewLocale>("fa");
@@ -98,10 +99,11 @@ export function PromotionDesignPreviewScreen() {
           <div><p className="text-xs text-muted">{fa?"اعتبار":"Validity"}</p><p className="mt-2 text-sm">{draft.validFrom&&draft.validTo?formatPreviewDateRange(draft.validFrom,draft.validTo,locale):"—"}</p></div>
           <p className="text-xs text-muted sm:col-span-2">{fa?"فیلدهای مالک، ارز، زمان‌بندی و چند قانون در مرحله تکمیل فرم اضافه می‌شوند.":"Owner, currency, schedule and multiple rules remain pending."}</p>
         </div>:null}
+        {screen==="scope"?<PreviewScope campaign={draft} locale={locale} messages={m} onChange={scope=>patch({scope})}/>:null}
         {screen==="rule-builder"?<PreviewRuleBuilder campaign={draft} locale={locale} messages={m} onChange={condition=>patch({condition})}/>:null}
-        {screen==="rewards"?<PreviewRewardEditor campaign={draft} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/>:null}
-        {screen==="tiers"?<PreviewTierEditor campaign={draft} cart={previewCart(cartId)} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/>:null}
-        {screen==="funding"?<PreviewFunding campaign={draft} locale={locale} messages={m} onChangeLimits={limits=>patch({limits})} onChangeStacking={patch} onChangeRewards={rewards=>patch({rewards})}/>:null}
+        {screen==="rewards"?<><PreviewRewardEditor campaign={draft} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/><PreviewTierEditor campaign={draft} cart={previewCart(cartId)} locale={locale} messages={m} onChange={rewards=>patch({rewards})}/></>:null}
+        {screen==="funding"?<PreviewFunding section="funding" campaign={draft} locale={locale} messages={m} onChangeLimits={limits=>patch({limits})} onChangeStacking={patch} onChangeRewards={rewards=>patch({rewards})}/>:null}
+        {screen==="limits"?<PreviewFunding section="limits" campaign={draft} locale={locale} messages={m} onChangeLimits={limits=>patch({limits})} onChangeStacking={patch} onChangeRewards={rewards=>patch({rewards})}/>:null}
         {screen==="simulator"?<><p role="note" className="text-xs text-muted">{fa?"شبیه‌سازی فرضی در صورت فعال شدن پیش‌نویس؛ داده نمونه محدود است و بازه چندپاداش یا وضعیت نامشخص هنوز اثبات نشده است.":"Hypothetical simulation if the draft were active; sample data does not yet prove multi-benefit ranges or unknown facts."}</p><PreviewSimulator campaigns={[{...draft,status:"active"}]} locale={locale} messages={m} cartId={cartId} couponCode={couponCode} onCartChange={setCartId} onCouponChange={setCouponCode}/></>:null}
       </>}
     </section>:null}

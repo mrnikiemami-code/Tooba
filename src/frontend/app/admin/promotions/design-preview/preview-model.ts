@@ -320,12 +320,17 @@ export type PreviewPredicateValue =
   | { kind: "boolean"; value: boolean }
   | { kind: "enum"; value: string };
 
+/** دامنهٔ ارزیابی برگ؛ بدون اعلام صریح منتشرشدنی نیست. */
+export type PreviewEvalScope = "cart" | "line" | "lineAny" | "lineAll" | "shippingGroup" | "giftSet";
+
 export type PreviewPredicate = {
   kind: "predicate";
   id: string;
   field: PreviewFactField;
   operator: PreviewPredicateOperator;
   value: PreviewPredicateValue;
+  /** پیش‌فرض cart؛ برای شرط‌های سطری باید صریح باشد. */
+  scope?: PreviewEvalScope;
 };
 
 export type PreviewConditionOperator = "all" | "any" | "not";
@@ -526,11 +531,63 @@ export type PreviewFacts = {
   shippingMethod: string;
   paymentMethod: string;
   dayOfWeek: string;
+  /** واقعیت‌هایی که در شبیه‌سازی نامعلوم اعلام شده‌اند؛ نتیجهشان هرگز «درست» نیست. */
+  unknownFields?: readonly PreviewFactField[];
+  /** نمای سطری برای دامنه‌های line/lineAny/lineAll. */
+  lines?: readonly PreviewLineFacts[];
 };
 
-export type PreviewPredicateEvidence = { nodeId: string; field: PreviewFactField; matched: boolean };
+export type PreviewLineFacts = {
+  offerId: string;
+  variantId: string;
+  categoryId: string;
+  brandId: string;
+  sellerPartyId: string;
+  quantity: number;
+  lineSubtotalMinor: number;
+};
 
-export type PreviewTreeEvaluation = { matched: boolean; evidence: PreviewPredicateEvidence[] };
+function previewFactsForLine(facts: PreviewFacts, line: PreviewLineFacts): PreviewFacts {
+  return {
+    ...facts,
+    offerIds: [line.offerId],
+    variantIds: [line.variantId],
+    categoryIds: line.categoryId ? [line.categoryId] : [],
+    brandIds: line.brandId ? [line.brandId] : [],
+    sellerPartyIds: line.sellerPartyId ? [line.sellerPartyId] : [],
+    quantity: line.quantity,
+    cartSubtotalMinor: line.lineSubtotalMinor,
+  };
+}
+
+export type PreviewTruth = "true" | "false" | "unknown";
+
+export type PreviewPredicateEvidence = { nodeId: string; field: PreviewFactField; matched: boolean; truth: PreviewTruth };
+
+export type PreviewTreeEvaluation = { matched: boolean; truth: PreviewTruth; evidence: PreviewPredicateEvidence[] };
+
+/** هر واقعیت می‌تواند نامعلوم باشد؛ نامعلوم هرگز مجوز تخفیف نیست. */
+function previewFactIsUnknown(facts: PreviewFacts, field: PreviewFactField): boolean {
+  return (facts.unknownFields ?? []).includes(field);
+}
+
+/** نیتمان Kleene: خروجی نامعلوم تا وقتی تصمیم قطعی نشده باقی می‌ماند. */
+export function previewNegate(truth: PreviewTruth): PreviewTruth {
+  if (truth === "unknown") return "unknown";
+  return truth === "true" ? "false" : "true";
+}
+
+function previewAll(truths: readonly PreviewTruth[]): PreviewTruth {
+  if (truths.some((t) => t === "false")) return "false";
+  if (truths.some((t) => t === "unknown")) return "unknown";
+  return "true";
+}
+
+function previewAny(truths: readonly PreviewTruth[]): PreviewTruth {
+  if (truths.some((t) => t === "true")) return "true";
+  if (truths.some((t) => t === "unknown")) return "unknown";
+  return "false";
+}
 
 function previewNumericFact(facts: PreviewFacts, field: PreviewFactField): number {
   switch (field) {
@@ -593,58 +650,79 @@ function previewEnumFact(facts: PreviewFacts, field: PreviewFactField): string {
   }
 }
 
-export function previewEvaluatePredicate(predicate: PreviewPredicate, facts: PreviewFacts): boolean {
+export function previewEvaluatePredicate(predicate: PreviewPredicate, facts: PreviewFacts): PreviewTruth {
+  if (previewFactIsUnknown(facts, predicate.field)) return "unknown";
   const type = previewFieldMeta(predicate.field).valueType;
   if (type === "set") {
     const fact = previewSetFact(facts, predicate.field);
-    if (predicate.value.kind !== "set") return false;
+    if (predicate.value.kind !== "set") return "false";
     const wanted = predicate.value.values.map((value) => value.trim()).filter(Boolean);
-    if (wanted.length === 0) return false;
+    if (wanted.length === 0) return "false";
     const hit = wanted.some((value) => fact.includes(value));
-    return predicate.operator === "notIn" ? !hit : hit;
+    return (predicate.operator === "notIn" ? !hit : hit) ? "true" : "false";
   }
   if (type === "boolean") {
     const fact = predicate.field === "firstPurchase" ? facts.firstPurchase : false;
     const wanted = predicate.operator === "isFalse" ? false : true;
-    return fact === wanted;
+    return fact === wanted ? "true" : "false";
   }
   if (type === "enum") {
-    if (predicate.value.kind !== "enum") return false;
+    if (predicate.value.kind !== "enum") return "false";
     const hit = previewEnumFact(facts, predicate.field) === predicate.value.value;
-    return predicate.operator === "notEq" ? !hit : hit;
+    return (predicate.operator === "notEq" ? !hit : hit) ? "true" : "false";
   }
-  if (predicate.value.kind !== "number") return false;
+  if (predicate.value.kind !== "number") return "false";
   const fact = previewNumericFact(facts, predicate.field);
   const { from, to } = predicate.value;
-  if (predicate.operator === "gte") return from !== null && fact >= from;
-  if (predicate.operator === "lte") return to !== null && fact <= to;
+  if (predicate.operator === "gte") return from !== null && fact >= from ? "true" : "false";
+  if (predicate.operator === "lte") return to !== null && fact <= to ? "true" : "false";
   if (predicate.operator === "between") {
-    if (from !== null && fact < from) return false;
-    if (to !== null && fact > to) return false;
-    return from !== null || to !== null;
+    if (from !== null && fact < from) return "false";
+    if (to !== null && fact > to) return "false";
+    return from !== null || to !== null ? "true" : "false";
   }
-  return false;
+  return "false";
+}
+
+const PREVIEW_LINE_SCOPES: readonly PreviewEvalScope[] = ["line", "lineAny", "lineAll"];
+
+/**
+ * برگ را در دامنهٔ اعلام‌شده‌اش می‌سنجد. دامنهٔ سطری روی هر خط جدا ارزیابی می‌شود و
+ * با همان سه‌مقداری ترکیب می‌گردد؛ سبد بدون خط هرگز «درست» نمی‌شود (نه حتی به‌طور خلأیی).
+ */
+export function previewEvaluateScopedPredicate(predicate: PreviewPredicate, facts: PreviewFacts): PreviewTruth {
+  const scope = predicate.scope ?? "cart";
+  if (!PREVIEW_LINE_SCOPES.includes(scope)) return previewEvaluatePredicate(predicate, facts);
+  const lines = facts.lines ?? [];
+  if (lines.length === 0) return "false";
+  const truths = lines.map((line) => previewEvaluatePredicate(predicate, previewFactsForLine(facts, line)));
+  return scope === "lineAll" ? previewAll(truths) : previewAny(truths);
 }
 
 /**
- * ارزیابی قطعی درخت: All = همه، Any = حداقل یکی، Not = نقیض تنها فرزند.
+ * ارزیابی سه‌مقداری درخت: All = همه، Any = حداقل یکی، Not = نقیض تنها فرزند.
  * گروه خالی یا Not با arity نامعتبر «نامطابق» است تا هرگز به‌طور تصادفی تخفیف ندهد.
+ * Not(unknown) = unknown و فقط «درست» صلاحیت می‌آورد.
  */
 export function previewEvaluateTree(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
   if (node.kind === "predicate") {
-    const matched = previewEvaluatePredicate(node, facts);
-    return { matched, evidence: [{ nodeId: node.id, field: node.field, matched }] };
+    const truth = previewEvaluateScopedPredicate(node, facts);
+    const matched = truth === "true";
+    return { matched, truth, evidence: [{ nodeId: node.id, field: node.field, matched, truth }] };
   }
-  if (node.children.length === 0) return { matched: false, evidence: [] };
+  if (node.children.length === 0) return { matched: false, truth: "false", evidence: [] };
   if (node.operator === "not") {
-    if (node.children.length !== 1) return { matched: false, evidence: [] };
+    if (node.children.length !== 1) return { matched: false, truth: "false", evidence: [] };
     const inner = previewEvaluateTree(node.children[0]!, facts);
-    return { matched: !inner.matched, evidence: inner.evidence };
+    const truth = previewNegate(inner.truth);
+    return { matched: truth === "true", truth, evidence: inner.evidence };
   }
   const parts = node.children.map((child) => previewEvaluateTree(child, facts));
   const evidence = parts.flatMap((part) => part.evidence);
-  const matched = node.operator === "all" ? parts.every((part) => part.matched) : parts.some((part) => part.matched);
-  return { matched, evidence };
+  const truth = node.operator === "all"
+    ? previewAll(parts.map((part) => part.truth))
+    : previewAny(parts.map((part) => part.truth));
+  return { matched: truth === "true", truth, evidence };
 }
 
 /* ————————————————————— سبد نمونه و انتخاب‌گر خط ————————————————————— */
@@ -720,23 +798,82 @@ export function previewCartFacts(cart: PreviewCartFixture, couponCode: string | 
   };
 }
 
-export type PreviewLineSelector =
-  | { kind: "all" }
-  | { kind: "offer"; ids: string[] }
-  | { kind: "category"; ids: string[] }
-  | { kind: "brand"; ids: string[] }
-  | { kind: "seller"; ids: string[] };
+export type PreviewSelectionMode = "all" | "include" | "exclude";
 
-export function previewSelectLines(selector: PreviewLineSelector, lines: readonly PreviewCartLine[]): PreviewCartLine[] {
-  if (selector.kind === "all") return [...lines];
+/**
+ * انتخاب خط: یا همه، یا فهرست مستقیم، یا فیلتر شرطی، یا استثنا از یک مبنا.
+ * `excludeIds` روی هر مبنا اعمال می‌شود و مقدم بر آن است (حذف همیشه می‌برد).
+ */
+export type PreviewLineSelector =
+  | { kind: "all"; excludeIds?: string[] }
+  | { kind: "offer"; ids: string[]; excludeIds?: string[] }
+  | { kind: "category"; ids: string[]; excludeIds?: string[] }
+  | { kind: "brand"; ids: string[]; excludeIds?: string[] }
+  | { kind: "seller"; ids: string[]; excludeIds?: string[] }
+  | { kind: "condition"; tree: PreviewConditionNode; excludeIds?: string[] };
+
+export function previewSelectLines(
+  selector: PreviewLineSelector,
+  lines: readonly PreviewCartLine[],
+  facts?: PreviewFacts,
+): PreviewCartLine[] {
+  const excluded = new Set((selector.excludeIds ?? []).map((id) => id.trim()).filter(Boolean));
+  const base = lines.filter((line) => !excluded.has(line.offerId) && !excluded.has(line.variantId));
+  if (selector.kind === "all") return base;
+  if (selector.kind === "condition") {
+    return base.filter((line) => {
+      const lineFacts = previewFactsForLine(facts ?? previewNeutralFacts(), previewLineFactsOf(line));
+      return previewEvaluateTree(selector.tree, lineFacts).truth === "true";
+    });
+  }
   const ids = selector.ids.map((id) => id.trim()).filter(Boolean);
   if (ids.length === 0) return [];
-  return lines.filter((line) => {
+  return base.filter((line) => {
     if (selector.kind === "offer") return ids.includes(line.offerId);
     if (selector.kind === "category") return ids.includes(line.categoryId);
     if (selector.kind === "brand") return ids.includes(line.brandId);
     return ids.includes(line.sellerPartyId);
   });
+}
+
+/** نمای سطری یک خط سبد. */
+export function previewLineFactsOf(line: PreviewCartLine): PreviewLineFacts {
+  return {
+    offerId: line.offerId,
+    variantId: line.variantId,
+    categoryId: line.categoryId,
+    brandId: line.brandId,
+    sellerPartyId: line.sellerPartyId,
+    quantity: line.quantity,
+    lineSubtotalMinor: previewLineTotal(line),
+  };
+}
+
+/** واقعیت‌های خنثی برای ارزیابی مستقل یک خط؛ هیچ مقدار کسب‌وکاری فرض نمی‌شود. */
+export function previewNeutralFacts(): PreviewFacts {
+  return {
+    offerIds: [],
+    variantIds: [],
+    categoryIds: [],
+    brandIds: [],
+    sellerPartyIds: [],
+    market: "",
+    salesChannel: "",
+    currency: "IRR",
+    customerSegment: "",
+    membershipTier: "",
+    organizationPartyIds: [],
+    firstPurchase: false,
+    lifetimeOrderCount: 0,
+    lifetimeSpendMinor: 0,
+    cartSubtotalMinor: 0,
+    itemCount: 0,
+    quantity: 0,
+    shippingMethod: "",
+    paymentMethod: "",
+    dayOfWeek: "",
+    couponCodes: [],
+  };
 }
 
 /* ————————————————————— Reward set ————————————————————— */
@@ -774,14 +911,70 @@ export const PREVIEW_REWARD_KINDS: readonly PreviewRewardKind[] = [
   "referral",
 ];
 
+export type PreviewTierBenefit = {
+  kind: "percentage" | "fixed" | "gift-pack";
+  percentageBps: number | null;
+  amountMinor: number | null;
+  giftOfferId: string | null;
+  giftQty: number | null;
+};
+
+export type PreviewTierMode = "all-units" | "marginal";
+
+/**
+ * یک پله با کران صریح و چند پاداش.
+ * قواعد یکتا: اگر `benefits` پر باشد همان منبع حقیقت است؛ دو مقدار تکی
+ * `percentageBps`/`fixedAmountMinor` فقط شکرِ سازگاری برای seedها هستند و
+ * هنگام ارزیابی به یک benefit گسترده می‌شوند. کران بالا با `includeMax` صریح است
+ * (پیش‌فرض `[from, to)`).
+ */
 export type PreviewTierRow = {
   id: string;
-  /** آستانهٔ پله؛ فقط یکی از این دو در هر reward معنا دارد. */
   minQuantity: number | null;
+  maxQuantity: number | null;
   minSubtotalMinor: number | null;
+  maxSubtotalMinor: number | null;
+  includeMax: boolean;
+  benefits?: PreviewTierBenefit[];
   percentageBps: number | null;
   fixedAmountMinor: number | null;
 };
+
+/** پاداش‌های مؤثر یک پله؛ `benefits` بر دو مقدار تکی مقدم است. */
+export function previewTierBenefits(tier: PreviewTierRow): PreviewTierBenefit[] {
+  if (tier.benefits && tier.benefits.length > 0) return tier.benefits;
+  if (tier.percentageBps !== null) {
+    return [{ kind: "percentage", percentageBps: tier.percentageBps, amountMinor: null, giftOfferId: null, giftQty: null }];
+  }
+  if (tier.fixedAmountMinor !== null) {
+    return [{ kind: "fixed", percentageBps: null, amountMinor: tier.fixedAmountMinor, giftOfferId: null, giftQty: null }];
+  }
+  return [];
+}
+
+/** آیا مقدار در بازهٔ پله می‌افتد؛ کران‌ها صریح و NaN-safe هستند. */
+export function previewTierContains(tier: PreviewTierRow, basis: "quantity" | "subtotal", value: number): boolean {
+  const from = basis === "quantity" ? tier.minQuantity : tier.minSubtotalMinor;
+  const to = basis === "quantity" ? tier.maxQuantity : tier.maxSubtotalMinor;
+  if (from === null) return false;
+  if (value < from) return false;
+  if (to === null) return true;
+  return tier.includeMax ? value <= to : value < to;
+}
+
+/** دو پلهٔ هم‌مبنا نباید هم‌پوشانی داشته باشند؛ مقایسهٔ کران‌ها دقیق و بدون اپسیلون است. */
+export function previewTierOverlaps(a: PreviewTierRow, b: PreviewTierRow, basis: "quantity" | "subtotal"): boolean {
+  const aFrom = basis === "quantity" ? a.minQuantity : a.minSubtotalMinor;
+  const bFrom = basis === "quantity" ? b.minQuantity : b.minSubtotalMinor;
+  const aTo = basis === "quantity" ? a.maxQuantity : a.maxSubtotalMinor;
+  const bTo = basis === "quantity" ? b.maxQuantity : b.maxSubtotalMinor;
+  if (aFrom === null || bFrom === null) return false;
+
+  // آیا پلهٔ a کاملاً زیر شروع b تمام می‌شود؟
+  const aEndsBelowB = aTo !== null && (a.includeMax ? aTo < bFrom : aTo <= bFrom);
+  const bEndsBelowA = bTo !== null && (b.includeMax ? bTo < aFrom : bTo <= aFrom);
+  return !aEndsBelowB && !bEndsBelowA;
+}
 
 type PreviewRewardBase = { id: string; funding: PreviewFundingSplit };
 
@@ -791,8 +984,8 @@ export type PreviewReward =
   | (PreviewRewardBase & { kind: "line-target-price"; priceMinor: number; target: PreviewLineSelector })
   | (PreviewRewardBase & { kind: "cart-fixed"; amountMinor: number; minSubtotalMinor: number | null })
   | (PreviewRewardBase & { kind: "cart-percentage"; percentageBps: number; capMinor: number | null; minSubtotalMinor: number | null })
-  | (PreviewRewardBase & { kind: "quantity-tier"; tiers: PreviewTierRow[]; target: PreviewLineSelector })
-  | (PreviewRewardBase & { kind: "spend-tier"; tiers: PreviewTierRow[] })
+  | (PreviewRewardBase & { kind: "quantity-tier"; tiers: PreviewTierRow[]; target: PreviewLineSelector; mode?: PreviewTierMode })
+  | (PreviewRewardBase & { kind: "spend-tier"; tiers: PreviewTierRow[]; mode?: PreviewTierMode })
   | (PreviewRewardBase & { kind: "nth-item"; n: number; selector: "cheapest" | "most-expensive"; percentageBps: number; target: PreviewLineSelector })
   | (PreviewRewardBase & { kind: "gift-line"; triggerQty: number; giftVariantId: string; giftQty: number; giftUnitPriceMinor: number; inventoryPolicy: "reserve" | "skip-if-unavailable"; target: PreviewLineSelector })
   | (PreviewRewardBase & { kind: "bundle-price"; bundleOfferIds: string[]; priceMinor: number; completeness: "all-of" | "choose-n"; chooseCount: number | null })
@@ -805,8 +998,66 @@ export const PREVIEW_FULL_PLATFORM_FUNDING: PreviewFundingSplit = { platformBps:
 export const PREVIEW_FULL_SELLER_FUNDING: PreviewFundingSplit = { platformBps: 0, sellerBps: 10000, partnerBps: 0 };
 export const PREVIEW_SHARED_FUNDING: PreviewFundingSplit = { platformBps: 6000, sellerBps: 4000, partnerBps: 0 };
 
+/**
+ * نُه سودِ مالک (P0). تنوع هدف، موتور دوم نیست: تخفیف درصدی روی کالا و سبد
+ * یک خانواده‌اند و فقط انتخاب‌گرشان تفاوت دارد. `referral` سود نیست و در P1 حذف می‌شود.
+ */
+export const PREVIEW_BENEFIT_FAMILIES = [
+  "percentage",
+  "fixed-amount",
+  "set-price",
+  "gift-product",
+  "gift-bundle",
+  "gift-choice",
+  "shipping",
+  "cashback",
+  "loyalty-points",
+] as const;
+
+export type PreviewBenefitFamily = (typeof PREVIEW_BENEFIT_FAMILIES)[number];
+
+/** نگاشت هر نوع پاداش به خانوادهٔ سود؛ `null` یعنی این نوع سود نیست. */
+export function previewBenefitFamily(kind: PreviewRewardKind): PreviewBenefitFamily | null {
+  switch (kind) {
+    case "line-percentage":
+    case "cart-percentage":
+      return "percentage";
+    case "line-fixed":
+    case "cart-fixed":
+      return "fixed-amount";
+    case "line-target-price":
+      return "set-price";
+    case "gift-line":
+      return "gift-product";
+    case "bundle-price":
+      return "gift-bundle";
+    case "shipping":
+      return "shipping";
+    case "deferred-credit":
+      return "cashback";
+    case "loyalty-points":
+      return "loyalty-points";
+    // پله‌ها و nth-item شکلِ پاداش‌اند، نه سود تازه؛ سودشان از خانوادهٔ تخفیف می‌آید.
+    case "quantity-tier":
+    case "spend-tier":
+    case "nth-item":
+      return "percentage";
+    case "referral":
+      return null;
+  }
+}
+
 export function previewNewTierRow(id: string, minQuantity: number | null, minSubtotalMinor: number | null): PreviewTierRow {
-  return { id, minQuantity, minSubtotalMinor, percentageBps: 500, fixedAmountMinor: null };
+  return {
+    id,
+    minQuantity,
+    maxQuantity: null,
+    minSubtotalMinor,
+    maxSubtotalMinor: null,
+    includeMax: false,
+    percentageBps: 500,
+    fixedAmountMinor: null,
+  };
 }
 
 /** Reward تازه با مقادیر نمونهٔ صریح؛ هیچ مقدار کسب‌وکار استنتاج نمی‌شود. */
@@ -850,17 +1101,45 @@ export function previewRewardAffectsPayable(kind: PreviewRewardKind): boolean {
 }
 
 export function previewTierForQuantity(tiers: readonly PreviewTierRow[], quantity: number): PreviewTierRow | null {
-  const sorted = [...tiers].filter((tier) => tier.minQuantity !== null).sort((a, b) => (a.minQuantity ?? 0) - (b.minQuantity ?? 0));
-  let match: PreviewTierRow | null = null;
-  for (const tier of sorted) if (quantity >= (tier.minQuantity ?? 0)) match = tier;
-  return match;
+  const matches = tiers
+    .filter((tier) => previewTierContains(tier, "quantity", quantity))
+    .sort((a, b) => (b.minQuantity ?? 0) - (a.minQuantity ?? 0));
+  return matches[0] ?? null;
+}
+
+/** مجموع پاداش‌های پولی یک پله (هدیه جدا شمرده می‌شود و پول نیست). */
+export function previewTierMoneyMinor(tier: PreviewTierRow, basisMinor: number): number {
+  return previewTierBenefits(tier).reduce((sum, benefit) => {
+    if (benefit.kind === "percentage") return sum + (benefit.percentageBps === null ? 0 : previewApplyRate(basisMinor, benefit.percentageBps));
+    if (benefit.kind === "fixed") return sum + Math.min(benefit.amountMinor ?? 0, basisMinor);
+    return sum;
+  }, 0);
+}
+
+/** حالت تجمعی: فقط بخش هر پله، نه کل مبنا؛ مبنا باید پیوسته باشد. */
+export function previewMarginalMoneyMinor(tiers: readonly PreviewTierRow[], basis: "quantity" | "subtotal", value: number, unitMinor: number): number {
+  let total = 0;
+  for (const tier of [...tiers].sort((a, b) => (a.minQuantity ?? a.minSubtotalMinor ?? 0) - (b.minQuantity ?? b.minSubtotalMinor ?? 0))) {
+    const from = basis === "quantity" ? tier.minQuantity : tier.minSubtotalMinor;
+    const to = basis === "quantity" ? tier.maxQuantity : tier.maxSubtotalMinor;
+    if (from === null || value <= from) continue;
+    const upper = to === null ? value : Math.min(value, tier.includeMax ? to : to - (basis === "quantity" ? 1 : 1));
+    const span = Math.max(0, upper - from);
+    if (span <= 0) continue;
+    const spanMinor = basis === "quantity" ? span * unitMinor : span;
+    for (const benefit of previewTierBenefits(tier)) {
+      if (benefit.kind === "percentage" && benefit.percentageBps !== null) total += previewApplyRate(spanMinor, benefit.percentageBps);
+      else if (benefit.kind === "fixed") total += Math.min(benefit.amountMinor ?? 0, spanMinor);
+    }
+  }
+  return total;
 }
 
 export function previewTierForSpend(tiers: readonly PreviewTierRow[], subtotalMinor: number): PreviewTierRow | null {
-  const sorted = [...tiers].filter((tier) => tier.minSubtotalMinor !== null).sort((a, b) => (a.minSubtotalMinor ?? 0) - (b.minSubtotalMinor ?? 0));
-  let match: PreviewTierRow | null = null;
-  for (const tier of sorted) if (subtotalMinor >= (tier.minSubtotalMinor ?? 0)) match = tier;
-  return match;
+  const matches = tiers
+    .filter((tier) => previewTierContains(tier, "subtotal", subtotalMinor))
+    .sort((a, b) => (b.minSubtotalMinor ?? 0) - (a.minSubtotalMinor ?? 0));
+  return matches[0] ?? null;
 }
 
 export type PreviewLineAllocation = { lineId: string; amountMinor: number };
@@ -973,10 +1252,12 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         break;
       }
       const subtotal = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
-      const rate = tier.percentageBps;
-      benefitMinor = rate !== null ? previewApplyRate(subtotal, rate) : Math.min(tier.fixedAmountMinor ?? 0, subtotal);
+      benefitMinor = reward.mode === "marginal"
+        ? previewMarginalMoneyMinor(reward.tiers, "quantity", quantity, lines.length > 0 ? Math.round(subtotal / Math.max(1, quantity)) : 0)
+        : previewTierMoneyMinor(tier, subtotal);
       allocations = previewAllocateOverLines(benefitMinor, lines);
       evidence.push(`tier:${tier.id}`);
+      if (reward.mode === "marginal") evidence.push("tier-mode:marginal");
       break;
     }
     case "spend-tier": {
@@ -985,10 +1266,12 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         evidence.push("no-tier");
         break;
       }
-      const rate = tier.percentageBps;
-      benefitMinor = rate !== null ? previewApplyRate(context.cartSubtotalMinor, rate) : Math.min(tier.fixedAmountMinor ?? 0, context.cartSubtotalMinor);
+      benefitMinor = reward.mode === "marginal"
+        ? previewMarginalMoneyMinor(reward.tiers, "subtotal", context.cartSubtotalMinor, 0)
+        : previewTierMoneyMinor(tier, context.cartSubtotalMinor);
       allocations = previewAllocateOverLines(benefitMinor, context.lines);
       evidence.push(`tier:${tier.id}`);
+      if (reward.mode === "marginal") evidence.push("tier-mode:marginal");
       break;
     }
     case "nth-item": {
@@ -1119,6 +1402,18 @@ export type PreviewLimits = {
 
 export type PreviewClaimPolicy = "auto" | "code";
 
+/** دامنهٔ کمپین: مالک فروشنده، محافظت و استثناهای سبد. */
+export type PreviewCampaignScope = {
+  sellerScoped: boolean;
+  sellerIds: string[];
+  protectedFromOtherDiscounts: boolean;
+  excludedOfferIds: string[];
+};
+
+export function previewEmptyScope(): PreviewCampaignScope {
+  return { sellerScoped: false, sellerIds: [], protectedFromOtherDiscounts: false, excludedOfferIds: [] };
+}
+
 export type PreviewCampaign = {
   id: string;
   version: number;
@@ -1135,6 +1430,8 @@ export type PreviewCampaign = {
   limits: PreviewLimits;
   claimPolicy: PreviewClaimPolicy;
   couponCode: string | null;
+  /** اختیاری در پیش‌نمایش؛ نبودش یعنی دامنهٔ پیش‌فرض (همهٔ فروشندگان، بدون استثنا). */
+  scope?: PreviewCampaignScope;
 };
 
 export function previewCloneFunding(split: PreviewFundingSplit): PreviewFundingSplit {
@@ -1142,7 +1439,7 @@ export function previewCloneFunding(split: PreviewFundingSplit): PreviewFundingS
 }
 
 export function previewCloneTier(tier: PreviewTierRow, id = tier.id): PreviewTierRow {
-  return { id, minQuantity: tier.minQuantity, minSubtotalMinor: tier.minSubtotalMinor, percentageBps: tier.percentageBps, fixedAmountMinor: tier.fixedAmountMinor };
+  return { id, minQuantity: tier.minQuantity, minSubtotalMinor: tier.minSubtotalMinor, maxQuantity: null, maxSubtotalMinor: null, includeMax: false, percentageBps: tier.percentageBps, fixedAmountMinor: tier.fixedAmountMinor };
 }
 
 export function previewCloneReward(reward: PreviewReward): PreviewReward {

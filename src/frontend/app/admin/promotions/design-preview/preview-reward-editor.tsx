@@ -34,6 +34,7 @@ const TARGET_LABEL_KEYS = {
   category: "targetCategory",
   brand: "targetBrand",
   seller: "targetSeller",
+  condition: "targetCondition",
 } as const satisfies Record<TargetKind, keyof PreviewMessages>;
 
 const TARGET_FIELD = {
@@ -63,7 +64,13 @@ function TargetEditor({
             value={target.kind}
             onChange={(event) => {
               const kind = event.target.value as TargetKind;
-              onChange(kind === "all" ? { kind: "all" } : { kind, ids: [] });
+              onChange(
+                kind === "all"
+                  ? { kind: "all" }
+                  : kind === "condition"
+                    ? { kind: "condition", tree: { kind: "group", id: `target-${target.kind}`, operator: "all", children: [] } }
+                    : { kind, ids: [] },
+              );
             }}
           >
             {TARGET_KINDS.map((kind) => (
@@ -75,7 +82,7 @@ function TargetEditor({
         </Field>
         <p className="self-end pb-2 text-[11px] text-muted">{messages.targetIds}</p>
       </div>
-      {target.kind !== "all" ? (
+      {target.kind !== "all" && target.kind !== "condition" ? (
         <PreviewOptionChecks
           field={TARGET_FIELD[target.kind]}
           values={target.ids}

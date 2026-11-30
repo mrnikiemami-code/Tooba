@@ -1,0 +1,76 @@
+{
+  "base": "http://localhost:3000/admin/promotions/design-preview",
+  "buildId": "6IT8MXr5XEKNzDDFjUWlp",
+  "viewport": "1440x900",
+  "dir": "rtl",
+  "results": [
+    {
+      "id": "FD06-RTL",
+      "status": "PASS",
+      "detail": "preview dir=rtl"
+    },
+    {
+      "id": "FD07-SEVEN-TABS",
+      "status": "PASS",
+      "detail": "tabs=[\"promotion-preview-nav-basic\",\"promotion-preview-nav-scope\",\"promotion-preview-nav-rule-builder\",\"promotion-preview-nav-rewards\",\"promotion-preview-nav-funding\",\"promotion-preview-nav-limits\",\"promotion-preview-nav-simulator\"]"
+    },
+    {
+      "id": "FD07-LABELS",
+      "status": "PASS",
+      "detail": "labels=[\"اطلاعات پایه\",\"دامنه\",\"سازندهٔ قاعده\",\"پاداش‌ها\",\"تأمین مالی\",\"سقف‌ها\",\"شبیه‌ساز\"]"
+    },
+    {
+      "id": "FD13-SCOPE",
+      "status": "PASS",
+      "detail": "excluded=\"offer-2, offer-3\""
+    },
+    {
+      "id": "FD13-PROTECTION",
+      "status": "PASS",
+      "detail": "protection control present=1"
+    },
+    {
+      "id": "FD10-BENEFITS",
+      "status": "PASS",
+      "detail": "add-reward controls=1"
+    },
+    {
+      "id": "FD11-TIERS",
+      "status": "PASS",
+      "detail": "tier editor rendered with rewards=1"
+    },
+    {
+      "id": "FD12-LIMITS-SECTION",
+      "status": "PASS",
+      "detail": "limits: total=1 budget=0"
+    },
+    {
+      "id": "FD12-FUNDING-SECTION",
+      "status": "PASS",
+      "detail": "funding: budget=1 total=0"
+    },
+    {
+      "id": "FD16-SIMULATOR",
+      "status": "PASS",
+      "detail": "simulator text length=1160"
+    },
+    {
+      "id": "FD09-CONDITIONS",
+      "status": "PASS",
+      "detail": "rule builder text length=530"
+    },
+    {
+      "id": "FD07-35-PATTERNS",
+      "status": "PASS",
+      "detail": "pattern ids visible=35/35"
+    },
+    {
+      "id": "FD18-CONSOLE",
+      "status": "PASS",
+      "detail": "console errors=0"
+    }
+  ],
+  "pass": 13,
+  "fail": 0,
+  "consoleErrors": []
+}

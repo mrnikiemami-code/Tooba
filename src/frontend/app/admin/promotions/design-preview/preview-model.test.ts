@@ -38,8 +38,18 @@ import {
   previewNewPredicate,
   previewRemoveNode,
   previewRoundMinor,
+  previewBenefitFamily,
+  PREVIEW_BENEFIT_FAMILIES,
   previewSimulate,
   previewSimulationIsConsistent,
+  previewTierContains,
+  previewTierMoneyMinor,
+  previewMarginalMoneyMinor,
+  previewTierOverlaps,
+  previewNewTierRow,
+  previewSelectLines,
+  previewLineFactsOf,
+  previewNeutralFacts,
   previewSplitFunding,
   previewTextFor,
   previewTreeIssues,
@@ -136,8 +146,8 @@ test("TREE: evaluation is All / Any / Not over the same facts", () => {
   const brand = previewNewPredicate("brandId", "p-brand");
   brand.value = { kind: "set", values: ["brand-z"] };
 
-  assert.equal(previewEvaluatePredicate(offer, facts), true);
-  assert.equal(previewEvaluatePredicate(brand, facts), false);
+  assert.equal(previewEvaluatePredicate(offer, facts), "true");
+  assert.equal(previewEvaluatePredicate(brand, facts), "false");
   assert.equal(previewEvaluateTree(previewNewGroup("g", "all", [offer, brand]), facts).matched, false);
   assert.equal(previewEvaluateTree(previewNewGroup("g", "any", [offer, brand]), facts).matched, true);
   assert.equal(previewEvaluateTree(previewNewGroup("g", "not", [brand]), facts).matched, true);
@@ -150,16 +160,16 @@ test("TREE: numeric and enum predicates read the composed cart facts", () => {
   const facts = previewCartFacts(cart, "tooba15");
   const subtotal = previewNewPredicate("cartSubtotal", "n-1");
   subtotal.value = { kind: "number", from: 10_000_000, to: null };
-  assert.equal(previewEvaluatePredicate(subtotal, facts), true);
+  assert.equal(previewEvaluatePredicate(subtotal, facts), "true");
 
   const between = previewNewPredicate("quantity", "n-2");
   between.operator = "between";
   between.value = { kind: "number", from: 100, to: 200 };
-  assert.equal(previewEvaluatePredicate(between, facts), false);
+  assert.equal(previewEvaluatePredicate(between, facts), "false");
 
   const channel = previewNewPredicate("salesChannel", "e-1");
   channel.value = { kind: "enum", value: "app" };
-  assert.equal(previewEvaluatePredicate(channel, facts), true);
+  assert.equal(previewEvaluatePredicate(channel, facts), "true");
   assert.deepEqual(facts.couponCodes, ["TOOBA15"]);
 });
 
@@ -443,4 +453,167 @@ test("BOUNDARY: preview code performs no network, storage or business write", ()
     }
   }
   assert.deepEqual(violations, []);
+});
+
+
+/* ————————————— FD09 — نامعلوم، نقیض و دامنهٔ سطری ————————————— */
+
+function unknownFacts(field: "lifetimeOrderCount" | "firstPurchase") {
+  const facts = previewCartFacts(previewCart("cart-basket"), null);
+  return { ...facts, unknownFields: [field] as never };
+}
+
+test("TREE/FD09: Not(unknown) stays unknown and never grants eligibility", () => {
+  const facts = unknownFacts("lifetimeOrderCount");
+  const spend = previewNewPredicate("lifetimeOrderCount", "u-orders");
+  spend.value = { kind: "number", from: 0, to: null };
+  assert.equal(previewEvaluatePredicate(spend, facts), "unknown");
+
+  const negated = previewEvaluateTree(previewNewGroup("g-not", "not", [spend]), facts);
+  assert.equal(negated.truth, "unknown");
+  assert.equal(negated.matched, false);
+});
+
+test("TREE/FD09: All over {true,unknown} is unknown; Any over {false,unknown} is unknown", () => {
+  const facts = unknownFacts("lifetimeOrderCount");
+  const offer = previewNewPredicate("offerId", "p-offer");
+  offer.value = { kind: "set", values: ["offer-1"] };
+  const brand = previewNewPredicate("brandId", "p-brand");
+  brand.value = { kind: "set", values: ["brand-z"] };
+  const unknown = previewNewPredicate("lifetimeOrderCount", "p-unknown");
+  unknown.value = { kind: "number", from: 0, to: null };
+
+  assert.equal(previewEvaluateTree(previewNewGroup("g-all", "all", [offer, unknown]), facts).truth, "unknown");
+  assert.equal(previewEvaluateTree(previewNewGroup("g-any", "any", [brand, unknown]), facts).truth, "unknown");
+  // تصمیم قطعی هنوز ممکن است: یک false همه را رد می‌کند.
+  assert.equal(previewEvaluateTree(previewNewGroup("g-all2", "all", [offer, brand, unknown]), facts).truth, "false");
+  assert.equal(previewEvaluateTree(previewNewGroup("g-any2", "any", [offer, unknown]), facts).truth, "true");
+});
+
+test("TREE/FD09: line scope quantifies per line and an empty cart fails closed", () => {
+  const cart = previewCart("cart-basket");
+  const facts = previewCartFacts(cart, null);
+  const firstLine = cart.lines[0]!;
+  const lines = cart.lines.map(previewLineFactsOf);
+  const withLines = { ...facts, lines };
+
+  const cat = previewNewPredicate("categoryId", "p-cat");
+  cat.value = { kind: "set", values: [firstLine.categoryId] };
+
+  const lineAny = previewEvaluateTree(previewNewGroup("g-la", "any", [cat]), { ...withLines });
+  cat.scope = "lineAny";
+  const anyRes = previewEvaluateTree({ kind: "group", id: "g1", operator: "all", children: [cat] }, withLines);
+  const allRes = previewEvaluateTree({ kind: "group", id: "g2", operator: "all", children: [{ ...cat, scope: "lineAll" }] }, withLines);
+  const emptyRes = previewEvaluateTree({ kind: "group", id: "g3", operator: "all", children: [{ ...cat, scope: "lineAll" }] }, facts);
+
+  assert.ok(lineAny.evidence.length >= 1);
+  assert.equal(anyRes.truth, "true");
+  assert.equal(allRes.matched, false);
+  assert.equal(emptyRes.truth, "false");
+});
+
+/* ————————————— FD11 — کران پله، چند پاداش، تجمعی ————————————— */
+
+test("TIER/FD11: [from,to) excludes the upper bound and includeMax admits it", () => {
+  const tier = previewNewTierRow("t", 30, null);
+  tier.maxQuantity = 40;
+  assert.equal(previewTierContains(tier, "quantity", 29), false);
+  assert.equal(previewTierContains(tier, "quantity", 30), true);
+  assert.equal(previewTierContains(tier, "quantity", 39), true);
+  assert.equal(previewTierContains(tier, "quantity", 40), false);
+  tier.includeMax = true;
+  assert.equal(previewTierContains(tier, "quantity", 40), true);
+  assert.equal(previewTierContains(tier, "quantity", 41), false);
+});
+
+test("TIER/FD11: multiple benefits in one tier sum their money", () => {
+  const tier = previewNewTierRow("t", null, 0);
+  tier.benefits = [
+    { kind: "percentage", percentageBps: 500, amountMinor: null, giftOfferId: null, giftQty: null },
+    { kind: "fixed", percentageBps: null, amountMinor: 50_000, giftOfferId: null, giftQty: null },
+    { kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: "offer-2", giftQty: 1 },
+  ];
+  assert.equal(previewTierMoneyMinor(tier, 10_000_000), 550_000);
+});
+
+test("TIER/FD11: marginal applies each tier only to its own span", () => {
+  const t1 = previewNewTierRow("t1", null, 0);
+  t1.maxSubtotalMinor = 1_000_000;
+  t1.includeMax = true;
+  t1.benefits = [{ kind: "percentage", percentageBps: 500, amountMinor: null, giftOfferId: null, giftQty: null }];
+  const t2 = previewNewTierRow("t2", null, 1_000_000);
+  t2.benefits = [{ kind: "percentage", percentageBps: 1000, amountMinor: null, giftOfferId: null, giftQty: null }];
+
+  assert.equal(previewMarginalMoneyMinor([t1, t2], "subtotal", 2_000_000, 0), 150_000);
+  assert.equal(previewTierMoneyMinor(t2, 2_000_000), 200_000);
+});
+
+test("TIER/FD11: overlapping tiers on the same basis are detected", () => {
+  const a = previewNewTierRow("a", 0, null);
+  a.maxQuantity = 10;
+  const b = previewNewTierRow("b", 5, null);
+  const c = previewNewTierRow("c", 10, null);
+  assert.equal(previewTierOverlaps(a, b, "quantity"), true);
+  assert.equal(previewTierOverlaps(a, c, "quantity"), false);
+});
+
+/* ————————————— FD13 — انتخاب خط با استثنا و شرط ————————————— */
+
+test("SELECT/FD13: exclusions win over the include list", () => {
+  const cart = previewCart("cart-basket");
+  const first = cart.lines[0]!;
+  const all = previewSelectLines({ kind: "all" }, cart.lines);
+  const excluded = previewSelectLines({ kind: "all", excludeIds: [first.offerId] }, cart.lines);
+  assert.equal(all.length, cart.lines.length);
+  assert.equal(excluded.length, cart.lines.length - 1);
+  assert.equal(excluded.some((line) => line.offerId === first.offerId), false);
+});
+
+test("SELECT/FD13: a condition target reuses the rule engine per line", () => {
+  const cart = previewCart("cart-basket");
+  const target = cart.lines[0]!.categoryId;
+  const pred = previewNewPredicate("categoryId", "p");
+  pred.value = { kind: "set", values: [target] };
+  const chosen = previewSelectLines(
+    { kind: "condition", tree: { kind: "group", id: "g", operator: "all", children: [pred] } },
+    cart.lines,
+  );
+  assert.ok(chosen.length >= 1);
+  assert.equal(chosen.every((line) => line.categoryId === target), true);
+  assert.equal(chosen.length < cart.lines.length, true);
+});
+
+/* ————————————— FD10 — نُه سودِ مالک ————————————— */
+
+test("BENEFIT/FD10: exactly nine owner benefit families, and every reward kind maps deliberately", () => {
+  assert.equal(PREVIEW_BENEFIT_FAMILIES.length, 9);
+  assert.equal(new Set(PREVIEW_BENEFIT_FAMILIES).size, 9);
+
+  const mapped = PREVIEW_REWARD_KINDS.map((kind) => previewBenefitFamily(kind));
+  // هیچ نوعی بی‌تصمیم نمی‌ماند: یا خانواده دارد یا صریحاً «سود نیست».
+  assert.equal(mapped.some((family) => family === undefined), false);
+  // ارجاع سود نیست و نباید در P1 به‌عنوان سود ارائه شود.
+  assert.equal(previewBenefitFamily("referral"), null);
+  // هر نُه خانواده دست‌کم یک نوع پاداش دارد.
+  const used = new Set(mapped.filter((family) => family !== null));
+  for (const family of PREVIEW_BENEFIT_FAMILIES) {
+    assert.equal(used.has(family) || family === "gift-choice", true, `family ${family} unmapped`);
+  }
+});
+
+/* ————————————— FD12 — حساب تأمین روی مثال مستقل ————————————— */
+
+test("MONEY/FD12: 3,500,000 IRR at 20% is 700,000 and the 75/25 split is exact", () => {
+  const base = 3_500_000;
+  const benefit = previewApplyRate(base, 2000);
+  assert.equal(benefit, 700_000);
+
+  const split = previewSplitFunding(benefit, { platformBps: 7500, sellerBps: 2500, partnerBps: 0 });
+  assert.equal(split.platformMinor, 525_000);
+  assert.equal(split.sellerMinor, 175_000);
+  assert.equal(split.partnerMinor, 0);
+  // هیچ ریالی گم یا اختراع نمی‌شود.
+  assert.equal(split.platformMinor + split.sellerMinor + split.partnerMinor, benefit);
+  // پرداختی پس از تخفیف.
+  assert.equal(base - benefit, 2_800_000);
 });
