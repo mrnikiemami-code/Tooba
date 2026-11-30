@@ -1,10 +1,9 @@
 # Tasks
 
-## Design (complete in this change)
+## Historical design work (not final acceptance)
 
 - [x] Verify Git remote, branch, HEAD and working-tree state; record it.
-- [x] Establish that three recovery documents named by the goal do not exist in any git history.
-- [x] Construct the 35-pattern P0 catalog with per-pattern architecture provenance and a five-family acceptance obligation.
+- [x] Recover canonical P01–P35; earlier claims of missing documents and a constructed catalog are superseded.
 - [x] Write the binding design kernel: aggregates, condition-tree shape, reward variants, stacking, funding, limits, money, contracts.
 - [x] Produce the source-grounded architecture audit with a seven-axis capability matrix and a 35-row gap table.
 - [x] Produce the module ownership and dependency map, including edition isolation.
@@ -18,7 +17,7 @@
 
 ## Implementation (NOT authorised — requires explicit owner design approval)
 
-- [ ] Owner confirms or amends the constructed 35-pattern catalog.
+- [ ] Independent P0 design acceptance and SCALE-AC10, then owner visual approval.
 - [ ] Owner decides the commercial-policy rows marked owner-policy in the financial policy tables.
 - [ ] Owner approves the design preview appearance.
 - [ ] Implement the versioned aggregate and publish transition.
@@ -39,3 +38,8 @@
 - Any change to Pricing, Payment, Fulfillment, Inventory, Order or Party behaviour.
 - Any new branch, worktree, database reset or destructive migration.
 - Any production implementation before owner design approval.
+
+## Current ECC closure (not accepted)
+- [ ] Validate reconciled OpenSpec strictly on exact candidate.
+- [ ] Complete applicable immutable FD01–FD19 and 119 acceptance cases; distinguish design, preview and future production proof.
+- [ ] Resolve or explicitly gate owner-policy dependencies. No P1 before independent architect and owner approval.

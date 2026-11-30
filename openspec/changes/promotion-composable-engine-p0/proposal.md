@@ -34,8 +34,7 @@ the acceptance obligations that a later, separately-authorised implementation mu
 - Replace the no-op redemption ledger with a reserve → commit → release claim lifecycle backed by
   idempotency keys and unique constraints, so concurrency is decided in the database rather than
   assumed.
-- Add a coupon aggregate, a budget/quota aggregate, and preview-versus-authoritative evaluation
-  modes, with admin simulation running through the same evaluation path as checkout.
+- Add a coupon aggregate, a budget/quota aggregate, and pure preview and checkout evaluation queries, with separate claim commands; admin simulation uses the same future server evaluation path as checkout.
 - Define money rules: no floating point, per-currency scale, one rounding step per allocation, and a
   largest-remainder distribution that makes the sum of line allocations exactly equal the order
   discount.
@@ -54,3 +53,5 @@ Pricing, Checkout, Order, Payment, Fulfillment, Inventory, Party or the merchand
 aggregate. No migration is applied and no database is touched by this change. Outstanding
 commercial-policy rows remain owner decisions and are recorded in
 `08-FINANCIAL-POLICY-TABLES.md`.
+
+Canonical P01–P35 and binding edition, contract, scale and UX corrections are specified in design.md and the current normative spec. No production implementation or owner-policy approval is claimed.

@@ -7,7 +7,7 @@ authoritative documents rather than restating them.
 
 | Topic | Document |
 | --- | --- |
-| Pattern catalog (35 patterns, 5 acceptance families each) | `docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/02-PATTERN-CATALOG.md` |
+| Canonical P01–P35 catalog (owner requirement) | `docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md` §4 |
 | Binding engine kernel (aggregates, types, money, limits, contracts) | `docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/02B-DESIGN-KERNEL.md` |
 | Source-grounded audit of the current module | `docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/03-ARCHITECTURE-AUDIT.md` |
 | Module ownership and dependency map | `docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/04-MODULE-OWNERSHIP-DEPENDENCY-MAP.md` |
@@ -31,22 +31,20 @@ authoritative documents rather than restating them.
    preview mode degrades explicitly and authoritative mode fails closed rather than granting a
    discount on missing facts.
 5. **Determinism.** Identical inputs and identical version produce an identical reward set, an
-   identical funding allocation and byte-identical evidence. Ordering is by explicit priority then
-   identity, never by database row order.
-6. **Concurrency is a database decision.** Reserve, commit and release are transactional statements
+   identical funding allocation and byte-identical evidence. Application order is (group, priority descending, rule ID, revision), separate from approved commercial winner selection; unresolved policy or tie fails closed. Never use row order.
+6. **Concurrency is a database decision.** Evaluate and simulate are pure queries; reserve, commit and release are separate commands and transactional statements
    over uniquely-constrained rows with a fixed lock order. A check-then-write is not accepted as a
    limit.
 7. **Money is exact.** No floating point anywhere. One rounding step per allocation at the currency's
    scale, with a largest-remainder distribution so the parts sum to the whole.
 8. **Additive migration.** Legacy rows route to the legacy evaluator by a schema-version discriminator,
-   and equivalence is proven by a shadow comparison before the flag flips. No destructive step.
+   and equivalence is proven by a shadow comparison before the flag flips. Preserve existing IDs, lifecycle state, effective windows and V1 behavior; no automatic draft conversion or destructive step.
 9. **One engine.** Merchandising campaigns reference promotions; they do not carry discount arithmetic.
    A second engine is an architecture violation, and there is an acceptance case for it.
 
 ## Risks
 
-- The pattern catalog is **constructed**, not recovered from prior documentation; it is the unit of
-  acceptance, so owner amendment changes the acceptance matrix.
+- P01–P35 are the existing canonical catalog, not a constructed catalog. Historical matrices and evidence remain unchanged.
 - Seven of the eleven `NEEDS_LATER_P00_DETAIL` items are commercial-policy decisions that engineering
   cannot close alone; the design states a P0 default and marks ownership.
 - No implementation has been verified: nothing in this change has been built, migrated or executed
@@ -62,3 +60,11 @@ authoritative documents rather than restating them.
 | Per-family predicate tables | More tables, same discriminator need, no integrity gain given in-memory evaluation |
 | Check-then-write redemption | Loses the race on the last unit; the acceptance matrix has a concurrency case that fails it |
 | Reuse Pricing's `Money` | It is a Pricing-domain type wrapping a Pricing-domain currency; crossing that boundary breaks module isolation |
+
+## Binding architect reconciliation — ECC closure
+This section and the current normative spec supersede conflicting historical R2 contract/schema/engine examples, without rewriting immutable evidence. Read `docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/domain-r3b/ARCHITECT-DESIGN-DECISIONS.md` and `docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md` §§4,11. FINAL-DOMAIN-DESIGN.md is subordinate to these binding corrections.
+- Trusted resolved CommerceContext: Marketplace has null Tenant; SingleStore has an active string-backed TenantId. Use existing deployment/connection namespace for isolation, cache, jobs and idempotency. No invented Guid tenant, client tenant header or tenant column in Promotion business tables. Preserve existing databases and architecture.
+- Public V2 evaluation and claim contracts under existing Tooba.Promotion.Contracts.Checkout.V2, not Contracts.Evaluation.V2; no guard change. Preserve V1 behavior and read-only evaluation. Internal admin requests in Application. MediatR 12.5, one Command/Query per use case, Result/SemanticError, validators, ISender/ApiResponseFactory; explicit permission, transaction and idempotency boundaries. PromotionOperation.ExecuteAsync maps errors, not transactions. Contracts-only foreign access, Host composition only; cross-module compensation, no invented distributed transaction.
+- Campaign → multiple independent rules → immutable revisions; nine canonical benefit families, typed selectors, explicit quantity/spend range inclusivity, AllUnits/Marginal, multiple rewards per tier. NOT unary; Unknown stays Unknown under NOT; only True eligible. Independent qualifying/reward scope and exclusions. Central currency precision, IRR integral, no implicit FX; unsupported precision gated. Production simulator is a pure server query; route-local mock never constitutes production authority.
+- Scale: 1000 distinct sellers, 500000 distinct products, separate variant/Offer counts, concurrent campaigns and single broad campaign. One 40-card batch boundary, indexed candidate selection, bulk facts, bounded candidate/stacking search, no per-card call/N+1/full scan. Bounded resumable publication, atomic effective version switch, cache isolation, stale quote rejection, noisy seller backpressure, independent claim/ledger reconciliation. Preserve SCALE-AC01–10, workload and provisional SLO plan; no measured capacity claim.
+- Seven owner tabs: اطلاعات پایه | کالاها و مشتریان | شرایط دریافت | مزایای تخفیف | تأمین مالی | محدودیت‌ها | آزمایش تخفیف. Shared searchable multi-select with names/codes and internal IDs; no comma-separated identifier entry. Existing language authority; FA/EN fixtures are preview only. Owner policy and P2 dependencies remain gated. No P1 authorization or acceptance by this reconciliation.

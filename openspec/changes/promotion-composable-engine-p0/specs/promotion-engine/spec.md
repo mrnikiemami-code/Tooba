@@ -57,7 +57,7 @@ Combinability SHALL be explicit and versioned, resolution SHALL be deterministic
 
 #### Scenario: exclusive group with two candidates
 - **WHEN** two exclusive promotions in the same group are eligible
-- **THEN** exactly one SHALL apply, selected by the declared comparison then explicit priority then identity, and the result SHALL NOT depend on database row order.
+- **THEN** exactly one SHALL apply, selected by an approved explicit commercial comparison policy, and the result SHALL NOT depend on database row order. Stable application ordering is distinct from commercial winner selection; unresolved ties or policy SHALL fail closed.
 
 #### Scenario: exact tie
 - **WHEN** two exclusive candidates are exactly equal under the declared comparison
@@ -131,7 +131,7 @@ Evaluation SHALL never produce a negative line total and SHALL respect declared 
 - **THEN** the applied benefit SHALL be bounded so the line total does not become negative, and the bounding SHALL be reported.
 
 ### Requirement: Preview and authoritative evaluation modes
-The engine SHALL support a preview mode that never consumes capacity and an authoritative mode that requires a claim.
+The engine SHALL expose pure read-only preview and checkout evaluation queries. Capacity reservation SHALL occur only through a separate authorized claim command. Checkout SHALL revalidate exact intent and revision before reservation or commitment.
 
 #### Scenario: cart preview
 - **WHEN** a cart requests an estimated benefit
@@ -184,3 +184,36 @@ The promotion administration surface SHALL support Persian and English, RTL and 
 #### Scenario: parallel design system
 - **WHEN** the surface needs a component
 - **THEN** it SHALL reuse the existing design system rather than introducing a parallel one.
+
+### Requirement: Existing edition and module ownership
+Promotion SHALL use trusted resolved CommerceContext and existing Checkout/V2 Contracts ownership; no guard weakening, foreign database or fabricated tenant. Existing legacy identities, lifecycle state and V1 behavior SHALL be preserved.
+
+#### Scenario: Marketplace and SingleStore
+- **WHEN** the engine receives a resolved Marketplace context with null Tenant or a SingleStore context with active string-backed TenantId
+- **THEN** it SHALL use the existing database/commerce namespace and SHALL NOT require an invented Guid tenant or add tenant columns to business tables.
+
+#### Scenario: Read-only evaluation
+- **WHEN** storefront, checkout or simulation calls evaluation
+- **THEN** no reservation, claim, budget or quota write SHALL occur; the existing V1 contract remains behaviorally compatible.
+
+### Requirement: Composable campaigns and authoring
+A campaign SHALL support multiple independent rules, nine canonical benefits, independent qualifying and reward scopes and multi-benefit range tiers. The preview SHALL expose the agreed seven tabs and existing searchable multi-select; identifiers SHALL remain internal. No comma-separated ID input or parallel production engine.
+
+#### Scenario: Combined quantity range
+- **WHEN** an approved illustrative rule for 30–40 eligible units grants 20 percent and one gift pack and a fixture buys 35 units at 100000 IRR
+- **THEN** its preview SHALL show 700000 IRR goods discount, 2800000 IRR before tax/shipping and one separate gift pack; no production write or assumed tax/stock.
+
+#### Scenario: Unknown under negation
+- **WHEN** a required fact is unknown inside a NOT group
+- **THEN** eligibility SHALL remain unknown and SHALL NOT grant a benefit.
+
+### Requirement: Enterprise scale design
+P0 SHALL specify the indexed, bounded and batch-based design and verification plan for 1000 distinct sellers and 500000 distinct products under concurrent campaigns, including a broad campaign, separate variant/Offer counts and SCALE-AC01–10. P0 SHALL NOT claim measured capacity.
+
+#### Scenario: Forty-card batch
+- **WHEN** a future storefront renders forty products with applicable campaigns
+- **THEN** evaluation SHALL use a bounded batch contract and bulk facts without per-card calls or N+1, with independent parity/query-count evidence at implementation acceptance.
+
+#### Scenario: Broad campaign and noisy seller
+- **WHEN** a broad campaign is published or a seller submits expensive work
+- **THEN** publication SHALL be resumable and bounded with atomic effective-version visibility, and work SHALL be subject to seller isolation and backpressure without stale authoritative checkout or silently truncated eligibility.
