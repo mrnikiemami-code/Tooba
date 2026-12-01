@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { PromotionDesignPreviewScreen } from "./design-preview-screen.tsx";
+import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
+import type { PreviewOwnerContext } from "./preview-basic.tsx";
 
 /**
  * TOOBA-PROMOTION-P0 — مسیر اختصاصی پیش‌نمایش طراحی «مدیریت کمپین تخفیف».
@@ -12,11 +14,23 @@ import { PromotionDesignPreviewScreen } from "./design-preview-screen.tsx";
  * - رفتار `/admin/promotions` و صفحهٔ جزئیات آفر را تغییر نمی‌دهد و تا تأیید ظاهری کاربر
  *   جایگزین هیچ مسیر زنده‌ای نمی‌شود.
  */
-export default function AdminPromotionDesignPreviewPage() {
+export default async function AdminPromotionDesignPreviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ previewOwner?: string }>;
+}) {
+  const { previewOwner } = await searchParams;
+  const ownerContext: PreviewOwnerContext =
+    previewOwner === "single-store"
+      ? { kind: "single-store" }
+      : previewOwner === "marketplace-seller"
+        ? { kind: "marketplace-seller", sellerId: PREVIEW_SELLERS[0].id }
+        : { kind: "marketplace-admin" };
+
   return (
     <Suspense fallback={null}>
       <div className="p-4 lg:p-6">
-        <PromotionDesignPreviewScreen />
+        <PromotionDesignPreviewScreen ownerContext={ownerContext} />
       </div>
     </Suspense>
   );

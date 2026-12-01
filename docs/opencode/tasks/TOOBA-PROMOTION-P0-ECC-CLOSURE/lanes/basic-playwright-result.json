@@ -1,0 +1,228 @@
+{
+  "candidate": "79f34260a545481c26ed57412e425c9204002c2f",
+  "localBuildId": "tAt4Box-YRyf8ClMtRaJ_",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "fa-direction",
+      "observed": "rtl",
+      "expected": "rtl"
+    },
+    {
+      "id": "basic-visible",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "name-field",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "status-v1",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "currency-picker",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "currency-ready",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "currency-options>0",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "currency-irr",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "owner-visible-admin",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "owner-hint-independent",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-rules-basic",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "no-add-rule-basic",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "no-coupon-basic",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "jalali-no-native-datetime",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "date-start",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "date-end",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "activation",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "description",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "scope-mode-all",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "rules-present-condition",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "coupon-present-condition",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "two-rules",
+      "observed": 2,
+      "expected": 2
+    },
+    {
+      "id": "rules-absent-basic",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "coupon-absent-basic",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "rules-preserved",
+      "observed": 2,
+      "expected": 2
+    },
+    {
+      "id": "draft-version-v1-before-save",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "publish-gated-notice",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "review-keeps-v1",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "en-direction",
+      "observed": "ltr",
+      "expected": "ltr"
+    },
+    {
+      "id": "en-datetime-native",
+      "observed": 2,
+      "expected": 2
+    },
+    {
+      "id": "fa-jalali-no-native",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "date-roundtrip-start",
+      "observed": "2026-12-10T10:30",
+      "expected": "2026-12-10T10:30"
+    },
+    {
+      "id": "no-overflow-1024",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-overflow-390",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "mobile-single-column",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "save-list",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "save-notice",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "saved-name",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "view-action",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "readonly-view",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "owner-hidden-single-store",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "currency-single-store",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "owner-hidden-marketplace-seller",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "currency-marketplace-seller",
+      "observed": 1,
+      "expected": 1
+    }
+  ],
+  "url": "http://127.0.0.1:3000/fa/admin/promotions/design-preview"
+}
