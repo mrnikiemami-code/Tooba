@@ -16,6 +16,18 @@ export const PREVIEW_SELLERS: readonly PreviewCatalogEntry[] = [
   { id: "seller-2", labels: { "lang-fa": "فروشگاه آفتاب", "lang-en": "Aftab Store" } },
 ];
 
+export const PREVIEW_MEMBERSHIP_LEVELS: readonly PreviewCatalogEntry[] = [
+  { id: "bronze", labels: { "lang-fa": "برنز", "lang-en": "Bronze" } },
+  { id: "silver", labels: { "lang-fa": "نقره‌ای", "lang-en": "Silver" } },
+  { id: "gold", labels: { "lang-fa": "طلایی", "lang-en": "Gold" } },
+];
+
+export const PREVIEW_CUSTOMER_GROUPS: readonly PreviewCatalogEntry[] = [
+  { id: "retail", labels: { "lang-fa": "خرده‌فروشی", "lang-en": "Retail" } },
+  { id: "wholesale", labels: { "lang-fa": "عمده‌فروشی", "lang-en": "Wholesale" } },
+  { id: "vip", labels: { "lang-fa": "مشتریان ویژه", "lang-en": "VIP customers" } },
+];
+
 export const PREVIEW_CATEGORIES: readonly PreviewCatalogEntry[] = [
   { id: "cat-fashion", labels: { "lang-fa": "مد و پوشاک", "lang-en": "Fashion" } },
   { id: "cat-digital", labels: { "lang-fa": "کالای دیجیتال", "lang-en": "Digital goods" } },

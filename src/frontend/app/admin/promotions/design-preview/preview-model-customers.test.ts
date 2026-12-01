@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  previewCloneCustomerTarget,
+  previewCustomerTargetIssue,
+  previewCustomerTargetMatches,
+  previewEmptyCustomerTarget,
+  type PreviewCustomerCondition,
+  type PreviewCustomerTarget,
+} from "./preview-model-customers.ts";
+
+function rule(field: string, operator: string, value: unknown) {
+  return { field, operator, value, id: `${field}-${operator}` };
+}
+
+function condition(rules: PreviewCustomerCondition["rules"], combinator: "and" | "or" = "and", not = false): PreviewCustomerCondition {
+  return { id: "test", combinator, not, rules } as PreviewCustomerCondition;
+}
+
+function target(include: PreviewCustomerCondition, exclude: PreviewCustomerCondition, mode: "all" | "selected" = "selected"): PreviewCustomerTarget {
+  return { mode, include, exclude };
+}
+
+const empty = condition([]);
+const facts = { customerPartyId: "customer-1", membershipTier: "gold", customerGroups: ["wholesale"] };
+
+test("selected target with no conditions is not implicitly all customers", () => {
+  const selected = target(empty, empty);
+  assert.equal(previewCustomerTargetMatches(selected, facts), false);
+  assert.equal(previewCustomerTargetIssue(selected), "customer-target-requires-selection");
+  assert.equal(previewCustomerTargetMatches({ ...selected, mode: "all" }, facts), true);
+});
+
+test("membership levels and customer groups combine with AND/OR/NOT and multiple values", () => {
+  const include = condition([
+    rule("membershipTier", "in", ["silver", "gold"]),
+    condition([rule("customerSegment", "in", ["retail"]), rule("customerSegment", "in", ["wholesale"])], "or"),
+    condition([rule("customerSegment", "in", ["blocked"])], "and", true),
+  ]);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), facts), true);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), { ...facts, membershipTier: "bronze" }), false);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), { ...facts, customerGroups: ["retail", "blocked"] }), false);
+});
+
+test("direct customer selection accepts stable objects and explicit exclusions win", () => {
+  const include = condition([rule("customerPartyId", "in", [{ id: "customer-1", label: "مشتری یک" }, { id: "customer-2", label: "مشتری دو" }])]);
+  const exclude = condition([rule("customerPartyId", "in", [{ id: "customer-1", label: "مشتری یک" }])]);
+  assert.equal(previewCustomerTargetMatches(target(include, exclude), facts), false);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), { ...facts, customerPartyId: "customer-2" }), true);
+});
+
+test("exclusions take precedence even in all-customers mode", () => {
+  const exclude = condition([rule("customerSegment", "in", ["vip"])]);
+  assert.equal(previewCustomerTargetMatches(target(empty, exclude, "all"), { ...facts, customerGroups: ["vip"] }), false);
+  assert.equal(previewCustomerTargetMatches(target(empty, exclude, "all"), facts), true);
+});
+
+test("not-in never grants an empty selection and clone is independent", () => {
+  const include = condition([rule("customerSegment", "notIn", ["vip"])]);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), facts), true);
+  const original = target(include, empty);
+  const copy = previewCloneCustomerTarget(original);
+  assert.notEqual(copy, original);
+  assert.notEqual(copy.include, original.include);
+  assert.deepEqual(copy, original);
+  assert.equal(previewCustomerTargetMatches(previewEmptyCustomerTarget(), facts), true);
+});

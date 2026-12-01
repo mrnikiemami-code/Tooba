@@ -11,6 +11,7 @@ import { Badge, Card, formatJalaliDateTime } from "../../../../design-system";
 import {
   PREVIEW_STORE_CURRENCY,
   previewCampaignRules,
+  previewEmptyCustomerTarget,
   previewLocaleLanguageId,
   previewTextFor,
   previewTreeStats,
@@ -93,6 +94,21 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card className="!p-3">
+        <h3 className="text-sm font-black text-foreground">{messages.customerTargetTitle}</h3>
+        {(() => {
+          const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
+          const count = (condition: typeof target.include): number => condition.rules.reduce((total, rule) => total + ("rules" in rule ? count(rule as typeof target.include) : 1), 0);
+          return (
+            <div className="mt-2 space-y-1 text-xs">
+              <p>{target.mode === "all" ? messages.customerReadOnlyAll : messages.customerReadOnlySelected}</p>
+              {target.mode === "selected" ? <p className="text-muted">{messages.customerTargetIncludeTitle}: {count(target.include)} · {messages.customerTargetExcludeTitle}: {count(target.exclude)}</p> : null}
+              <p className="text-[11px] text-muted">{messages.customerTargetPrecedence}</p>
+            </div>
+          );
+        })()}
       </Card>
 
       <Card className="!p-3">

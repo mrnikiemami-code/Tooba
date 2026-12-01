@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { GridColumnDef, GridServerQuery } from "../data-grid/types.ts";
+import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
+import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
+import { Button } from "../primitives/core.tsx";
+import { Dialog } from "../primitives/overlays.tsx";
+
+export type AppGridSelectionDialogProps<T extends { id: string }> = {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: (rows: readonly T[]) => void;
+  title: string;
+  description?: string;
+  columns: GridColumnDef<T>[];
+  queryAdapter: (query: GridServerQuery) => Promise<{ rows: T[]; total: number }>;
+  initialSelected?: readonly T[];
+  locale?: "fa" | "en";
+  gridId: string;
+  testId: string;
+  allLabel: string;
+  selectedLabel: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  emptyLabel: string;
+  rowNoun?: { fa: string; en: string };
+};
+
+/** Reusable AppDataGrid selection dialog; no parallel grid or data adapter. */
+export function AppGridSelectionDialog<T extends { id: string }>({
+  open,
+  onClose,
+  onConfirm,
+  title,
+  description,
+  columns,
+  queryAdapter,
+  initialSelected = [],
+  locale = "fa",
+  gridId,
+  testId,
+  allLabel,
+  selectedLabel,
+  confirmLabel,
+  cancelLabel,
+  emptyLabel,
+  rowNoun,
+}: AppGridSelectionDialogProps<T>) {
+  const [tab, setTab] = useState<"all" | "selected">("all");
+  const [checked, setChecked] = useState<Map<string, T>>(() => new Map(initialSelected.map((row) => [row.id, row])));
+  const pageIds = useRef<Set<string>>(new Set());
+  const wasOpen = useRef(false);
+  const userSelection = useRef(false);
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      setTab("all");
+      setChecked(new Map(initialSelected.map((row) => [row.id, row])));
+      pageIds.current = new Set();
+    }
+    wasOpen.current = open;
+  }, [open, initialSelected]);
+
+  const allAdapter = useMemo(
+    () => async (query: GridServerQuery) => queryAdapter(query),
+    [queryAdapter],
+  );
+  const selectedRows = useMemo(() => [...checked.values()], [checked]);
+  const selectedAdapter = useMemo(
+    () => async (query: GridServerQuery) => createClientGridQueryAdapter(selectedRows, columns)(query),
+    [columns, selectedRows],
+  );
+  const allGrid = useLegacyAdminGridDirectProps({
+    gridId: `${gridId}.all`,
+    columns,
+    queryAdapter: allAdapter,
+    locale,
+    direction: locale === "fa" ? "rtl" : "ltr",
+    statusFilterOptions: [],
+  });
+  const selectedGrid = useLegacyAdminGridDirectProps({
+    gridId: `${gridId}.selected`,
+    columns,
+    queryAdapter: selectedAdapter,
+    locale,
+    direction: locale === "fa" ? "rtl" : "ltr",
+    statusFilterOptions: [],
+  });
+
+  const onSelectionChanged = (rows: T[]) => {
+    if (!userSelection.current) return;
+    userSelection.current = false;
+    const selected = new Map(checked);
+    for (const id of pageIds.current) selected.delete(id);
+    for (const row of rows) selected.set(row.id, row);
+    setChecked(selected);
+  };
+
+  const onRowsChanged = (rows: T[]) => {
+    pageIds.current = new Set(rows.map((row) => row.id));
+  };
+
+  const count = checked.size;
+
+  return (
+    <Dialog open={open} onClose={onClose} title={title} showCloseButton={false} size="2xl">
+      <div className="min-w-0 space-y-3" data-testid={testId}>
+        {description ? <p className="text-xs text-muted">{description}</p> : null}
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
+          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => { setTab("all"); userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
+            {allLabel}
+          </Button>
+          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => { setTab("selected"); userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
+            {selectedLabel} ({count})
+          </Button>
+        </div>
+        <div
+          className="max-h-[62vh] min-h-[18rem] overflow-auto"
+          data-testid={`${testId}-grid`}
+          onPointerDown={(event) => {
+            if ((event.target as Element).closest(".ag-selection-checkbox")) userSelection.current = true;
+          }}
+        >
+          {tab === "all" ? (
+            <AppDataGrid
+              {...allGrid}
+              rowCountNoun={rowNoun}
+              selectedRowIds={[...checked.keys()]}
+              onSelectionChanged={onSelectionChanged}
+              onRowsChanged={onRowsChanged}
+            />
+          ) : selectedRows.length === 0 ? (
+            <p className="rounded-ds border border-border p-4 text-sm text-muted">{emptyLabel}</p>
+          ) : (
+            <AppDataGrid
+              {...selectedGrid}
+              rowCountNoun={rowNoun}
+              selectedRowIds={[...checked.keys()]}
+              onSelectionChanged={onSelectionChanged}
+              onRowsChanged={onRowsChanged}
+            />
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <span className="text-xs text-muted" data-testid={`${testId}-count`}>{selectedLabel}: {count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</span>
+          <div className="flex gap-2">
+            <Button type="button" tone="secondary" onClick={onClose} data-testid={`${testId}-cancel`}>{cancelLabel}</Button>
+            <Button type="button" onClick={() => onConfirm(selectedRows)} data-testid={`${testId}-confirm`}>{confirmLabel}</Button>
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

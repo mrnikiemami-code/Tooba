@@ -70,6 +70,10 @@ const EVAL_SCOPE_KEYS = {
 
 const EVAL_SCOPES: readonly PreviewEvalScope[] = ["cart", "line", "lineAny", "lineAll", "shippingGroup", "giftSet"];
 
+/** Customer targeting lives in the campaign-level Target Customers tab; it is not a Condition. */
+const CUSTOMER_TARGETING_FIELDS = new Set<PreviewFactField>(["customerSegment", "membershipTier", "organizationPartyId"]);
+const CONDITION_FACT_FIELDS = PREVIEW_FACT_FIELDS.filter((meta) => !CUSTOMER_TARGETING_FIELDS.has(meta.id));
+
 /** فهرست فیلدها به‌ترتیب خانواده؛ `optgroup` بومی و قابل‌استفاده در هر عرض. */
 const FACT_FAMILIES_LABEL_KEYS = {
   target: "factFamilyTarget",
@@ -104,7 +108,7 @@ function FactSelect({
       emptyLabel={locale==="fa"?"موردی یافت نشد":"No results"}
       fitViewport
       value={value}
-      options={PREVIEW_FACT_FIELDS.map(meta=>({value:meta.id,label:previewFactLabel(meta.id,locale),searchText:messages[FACT_FAMILIES_LABEL_KEYS[meta.family]]+" "+previewFactLabel(meta.id,locale)+" "+meta.id}))}
+      options={CONDITION_FACT_FIELDS.map(meta=>({value:meta.id,label:previewFactLabel(meta.id,locale),searchText:messages[FACT_FAMILIES_LABEL_KEYS[meta.family]]+" "+previewFactLabel(meta.id,locale)+" "+meta.id}))}
       onChange={next=>onChange(next as PreviewFactField)}
     />
   );

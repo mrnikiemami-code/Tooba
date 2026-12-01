@@ -56,8 +56,6 @@ const FILTER_FIELDS: readonly FilterField[] = [
   "sellerPartyId",
   "market",
   "salesChannel",
-  "customerSegment",
-  "membershipTier",
   "paymentMethod",
   "couponCode",
 ];

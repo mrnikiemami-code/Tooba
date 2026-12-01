@@ -31,6 +31,7 @@ import type {
 } from "../data-grid/types";
 import { isFilterActive } from "../data-grid/serialize";
 import { DEFAULT_GRID_QUERY } from "./grid-query-mapper";
+import { AppGridPaginationFooter } from "./AppGridPaginationFooter.tsx";
 import { filterChipLabel, fromAgFilterModel } from "./ag-filter-mapper";
 import {
   activeAdvancedConditions,
@@ -95,6 +96,10 @@ export interface AppDataGridProps<T extends { id: string }> {
   statusFilterOptions?: StatusFilterOption[];
   /** برچسب صادقانه: انتخاب فقط صفحهٔ جاری */
   pageSelectionOnly?: boolean;
+  /** Optional controlled selection retention for reusable selection dialogs. */
+  selectedRowIds?: readonly string[];
+  onSelectionChanged?: (rows: T[]) => void;
+  onRowsChanged?: (rows: T[]) => void;
   refreshToken?: number;
   /**
    * TB-266: ارتفاع ردیف برای گریدهایی که سلولشان بیش از یک عنصر تک‌خطی دارد. پیش‌فرض ۵۶ (و ۵۲ در موبایل) برای
@@ -104,7 +109,6 @@ export interface AppDataGridProps<T extends { id: string }> {
   rowHeight?: number;
 }
 
-const PAGE_SIZES = [10, 20, 25, 50, 100, 1000];
 const GRID_ROW_HEIGHT = 56;
 const GRID_HEADER_HEIGHT = 48;
 
@@ -130,6 +134,9 @@ export function AppDataGrid<T extends { id: string }>({
   exportFilenameBase = "export",
   advancedFilterColumns = [],
   pageSelectionOnly = true,
+  selectedRowIds,
+  onSelectionChanged,
+  onRowsChanged,
   refreshToken,
   defaultQuery = DEFAULT_GRID_QUERY,
   externalFilterFields = [],
@@ -345,6 +352,10 @@ export function AppDataGrid<T extends { id: string }>({
   useEffect(() => {
     setPopupParent(document.body);
   }, []);
+
+  useEffect(() => {
+    onRowsChanged?.(rows);
+  }, [rows, onRowsChanged]);
 
   useEffect(() => {
     void load(defaultQuery, { force: true });
@@ -1013,70 +1024,35 @@ export function AppDataGrid<T extends { id: string }>({
             setLayoutRevision((revision) => revision + 1);
             if (columnsOpen) refreshColumnManagerState();
           }}
-          onSelectionChanged={(event) => setSelected(event.api.getSelectedRows())}
-          onRowDataUpdated={(event) => { if (deselectRowIds !== undefined) setSelected(event.api.getSelectedRows()); }}
+          onSelectionChanged={(event) => {
+            const next = event.api.getSelectedRows();
+            setSelected(next);
+            onSelectionChanged?.(next);
+          }}
+          onRowDataUpdated={(event) => { if (deselectRowIds !== undefined) setSelected(event.api.getSelectedRows()); if (selectedRowIds !== undefined) {
+            event.api.forEachNode((node) => {
+              if (node.data?.id) node.setSelected(selectedRowIds.includes(node.data.id));
+            });
+          } }}
           loading={loading}
           overlayLoadingTemplate={`<span class="ag-overlay-loading-center">${messages.loading}</span>`}
           overlayNoRowsTemplate={`<span class="ag-overlay-no-rows-center">${total === 0 && !loading ? messages.empty : messages.emptyFiltered}</span>`}
         />
       </div>
 
-      <div data-app-grid-pagination>
-        <span className="text-muted tabular-nums">
-          {messages.showingRows}{" "}
-          {rowFrom.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")} {locale === "fa" ? "تا" : "to"}{" "}
-          {rowTo.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")} {locale === "fa" ? "از" : "of"}{" "}
-          {total.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}{" "}
-          {rowCountNoun ? (locale === "fa" ? rowCountNoun.fa : rowCountNoun.en) : locale === "fa" ? "ردیف" : "rows"}
-        </span>
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            data-app-grid-page-btn
-            disabled={query.page <= 1 || loading}
-            onClick={() => void load({ ...query, page: query.page - 1 })}
-          >
-            {messages.previous}
-          </button>
-          {pageNumbers.map((page) => (
-            <button
-              key={page}
-              type="button"
-              data-app-grid-page-btn
-              data-active={page === query.page ? "true" : undefined}
-              disabled={loading}
-              onClick={() => void load({ ...query, page })}
-            >
-              {page.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}
-            </button>
-          ))}
-          <button
-            type="button"
-            data-app-grid-page-btn
-            disabled={query.page >= totalPages || loading}
-            onClick={() => void load({ ...query, page: query.page + 1 })}
-          >
-            {messages.next}
-          </button>
-        </div>
-        <label className="flex items-center gap-2">
-          {messages.pageSize}
-          <select
-            value={PAGE_SIZES.includes(query.pageSize) ? query.pageSize : PAGE_SIZES[0]}
-            className="min-h-9 rounded-ds border border-border bg-surface px-2"
-            onChange={(e) => void load({ ...query, page: 1, pageSize: Number(e.target.value) })}
-          >
-            {(PAGE_SIZES.includes(query.pageSize) ? PAGE_SIZES : [query.pageSize, ...PAGE_SIZES])
-              .filter((size, index, all) => all.indexOf(size) === index)
-              .sort((a, b) => a - b)
-              .map((size) => (
-              <option key={size} value={size}>
-                {size.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <AppGridPaginationFooter
+        loading={loading}
+        query={query}
+        totalPages={totalPages}
+        pageNumbers={pageNumbers}
+        rowFrom={rowFrom}
+        rowTo={rowTo}
+        total={total}
+        rowCountNoun={rowCountNoun}
+        locale={locale}
+        messages={messages}
+        load={(next) => void load(next)}
+      />
 
       {bulkActionsPlacement === "both" ? <GridBulkFooterActions actions={bulkActions} selected={selected} /> : null}
     </div>

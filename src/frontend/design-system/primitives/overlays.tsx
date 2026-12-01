@@ -131,7 +131,7 @@ export function Dialog({
   children: ReactNode;
   /** وقتی دکمه‌های صریح در children هست، دکمهٔ پیش‌فرض «بستن» را پنهان کنید. */
   showCloseButton?: boolean;
-  size?: "md" | "lg" | "xl";
+  size?: "md" | "lg" | "xl" | "2xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -143,7 +143,9 @@ export function Dialog({
   // Native <dialog> defaults to width:fit-content, so long fa copy stays one line and clips.
   // Cap with max-w + w-full and min-w-0 so paragraphs wrap to the next line inside the box.
   const widthClass =
-    size === "xl"
+    size === "2xl"
+      ? "w-full max-w-[min(72rem,calc(100vw-2rem))]"
+      : size === "xl"
       ? "w-full max-w-[min(52rem,calc(100vw-2rem))]"
       : size === "lg"
         ? "w-full max-w-[min(42rem,calc(100vw-2rem))]"

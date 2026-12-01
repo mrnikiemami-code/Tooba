@@ -1,0 +1,41 @@
+# Shared Condition Builder + Target Customers — design-preview evidence
+
+Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Target Customers only. Design preview; no production Domain/Host/DB/port/branch/configuration change. Base `a26c641744a2125840e7661fb3cf61f1cbb1a29d`.
+
+## Approved architecture decisions recorded here
+- `campaign.targetCustomers` is the one campaign-level customer-targeting source: mode `all | selected`, an inclusion tree, and an exclusion tree. Customer targeting is not stored in rule conditions.
+- Exclusions are evaluated first and always win. `selected` with no include conditions never matches all customers; it fails closed (`customer-target-requires-selection`). `all` is an explicit radio choice.
+- Conditions keeps product eligibility, purchase history, first purchase and transactional facts. Customer-specific membership/group/organization fields are removed from the Conditions field picker. The product Scope tab no longer offers customer targeting fields either; its product-scope layout was not redesigned.
+- Reward targets remain independent; Target Customers does not change reward target selectors.
+- The shared condition builder is an App-owned design-system component backed by React Query Builder. The shared selection dialog is built on the existing `AppDataGrid` and existing customer columns/API; no parallel grid was built. Category assignment code and behavior were not modified.
+
+## React Query Builder installation
+- `react-querybuilder@8.29.0`, license MIT, peer dependency `react >=18`; verified against React 19 / Next 15.1.6 with `npm run build` PASS.
+- Package lock updated. No separate query engine, SQL, script or arbitrary evaluator was added.
+
+## Implemented surfaces
+- `AppConditionBuilder`: AND/OR/NOT, nested groups, typed field/operator selection, multi-value editors, custom customer editor, FA/EN labels, RTL/LTR, DS tokens, responsive stack.
+- `AppGridSelectionDialog`: existing AppDataGrid, all/selected tabs, multiple checkbox selection, count, confirm/cancel, stable IDs, optional initial selection, de-duplicated selection across tab switches and page data updates.
+- Target Customers tab: mandatory `مشتریان مشمول کمپین` layout, all/selected radio, inclusion and exclusion builders with only membership level, customer group and direct customer selection.
+- Read-only summary shows the customer target mode and include/exclude counts without editable controls.
+- Customer picker uses the existing authorized customer columns and `queryAdminCustomersGrid`; because the DEV Host POST `/v1/admin/customers/query` currently returns 500 `BadHttpRequestException`, the preview falls back to the existing authorized GET `/v1/admin/customers` plus the bounded client query adapter. This is labeled here as a preview fallback, not a production claim.
+
+## Verification results
+- `npm run typecheck`: PASS.
+- Focused promotion model tests (includes new customer-target tests): **65/65 PASS**.
+- Category regression: `category-products-panel.test.ts` 9/9 PASS; `npm run test:category-tree` 78/78 PASS. Category panel source was not changed.
+- `openspec validate promotion-composable-engine-p0 --strict`: valid.
+- `npm run test:architecture`: 26 pre-existing actual / 0 expected; no new oversized-growth entry from this change (AppDataGrid pagination extracted to keep the shared file at its baseline; new files <800). No architecture guard was weakened.
+- `npm run build` (Next): PASS.
+- `customers-playwright.cjs`: **31/31 PASS**, FA/EN, desktop 1024 and mobile 390, no horizontal overflow; tested AND/OR/NOT, nested group, multiple membership values, explicit exclusion, selected/all tabs, multi-selection retained across tab switches, count, confirm, chips, read-only target summary, and Conditions source excluding customer fields. Evidence: `lanes/customers-playwright-result.json`.
+- `basic-playwright.cjs`: **43/43 PASS** after the new tab/removal of Basic activation. Evidence: `lanes/basic-playwright-result.json`.
+
+## Remaining blockers
+- The authorized Host customer **server GridQuery** endpoint returns 500 in the current DEV Host; server-side search/filter/sort/pagination could not be proven through it. The preview uses the existing authorized GET adapter as fallback. No Host change was made (forbidden).
+- Only 8 authorized customer rows are available, so real cross-page selection retention is not exercised in Playwright; retention across page data updates/tab switches is implemented and verified with the available rows.
+- Production customer facts, backend ownership authorization, publication and audit persistence remain out of P0 design-preview scope.
+- The full original 119-case matrix is not claimed by this lane; original acceptance files are preserved and other tabs were not redesigned.
+
+## Preview
+- URL: `http://127.0.0.1:3000/fa/admin/promotions/design-preview` (EN: `/en/...`).
+- Served build restarted on port 3000; Host 5088 unchanged.

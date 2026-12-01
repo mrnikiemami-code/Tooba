@@ -16,3 +16,4 @@ export * from "./preview-model-rewards.ts";
 export * from "./preview-model-campaign.ts";
 export * from "./preview-model-simulation.ts";
 export * from "./preview-model-templates.ts";
+export * from "./preview-model-customers.ts";

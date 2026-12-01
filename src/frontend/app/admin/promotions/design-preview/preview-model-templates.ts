@@ -6,6 +6,7 @@ import type { PreviewCampaign, PreviewClaimPolicy, PreviewLimits, PreviewStackin
 import { previewCloneCondition, previewCloneReward } from "./preview-model-campaign.ts";
 import type { PreviewConditionNode } from "./preview-model-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import { previewEmptyCustomerTarget } from "./preview-model-customers.ts";
 
 /* ————————————————————— قالب‌های شروع ————————————————————— */
 
@@ -43,6 +44,7 @@ export function previewCampaignFromTemplate(
     limits: { ...config.limits },
     claimPolicy: config.claimPolicy,
     couponCode: config.couponCode,
+    targetCustomers: previewEmptyCustomerTarget(),
   };
 }
 

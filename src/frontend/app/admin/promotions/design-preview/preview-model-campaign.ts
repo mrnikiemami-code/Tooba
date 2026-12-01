@@ -10,6 +10,8 @@ import type { PreviewFacts } from "./preview-model-eval.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewTierRow } from "./preview-model-tiers.ts";
+import type { PreviewCustomerTarget } from "./preview-model-customers.ts";
+import { previewCloneCustomerTarget, previewEmptyCustomerTarget } from "./preview-model-customers.ts";
 
 /* ————————————————————— کمپین، سقف‌ها و stacking ————————————————————— */
 
@@ -154,6 +156,8 @@ export type PreviewCampaign = {
   qualifyingScope?: PreviewScopeDefinition;
   /** دامنهٔ دریافت‌کنندهٔ سود؛ فقط با ارجاع صریح می‌تواند همان دامنهٔ شرط باشد. */
   benefitScope?: PreviewScopeDefinition;
+  /** منبع واحد هدف‌گیری مشتری در سطح کمپین؛ در پپیش‌نمایش صریح مقداردهی می‌شود. */
+  targetCustomers?: PreviewCustomerTarget;
 };
 
 /** قوانین مؤثر کمپین: اگر `rules` داده شده باشد همان، وگرنه یک قانون از شرط/پاداش سطح کمپین. */
@@ -316,6 +320,7 @@ export function previewCloneCampaign(campaign: PreviewCampaign): PreviewCampaign
       : undefined,
     qualifyingScope: campaign.qualifyingScope ? previewCloneScopeDefinition(campaign.qualifyingScope) : undefined,
     benefitScope: campaign.benefitScope ? previewCloneScopeDefinition(campaign.benefitScope) : undefined,
+    targetCustomers: previewCloneCustomerTarget(campaign.targetCustomers ?? previewEmptyCustomerTarget()),
   };
 }
 

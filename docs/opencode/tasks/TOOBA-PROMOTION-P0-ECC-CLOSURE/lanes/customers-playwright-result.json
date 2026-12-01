@@ -1,0 +1,163 @@
+{
+  "candidate": "a26c641744a2125840e7661fb3cf61f1cbb1a29d",
+  "localBuildId": "9g-UOvp1NZAbhEp2IOw1v",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "fa-target-tab",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "all-explicit",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-implicit-builder-in-all",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "include-builder",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "exclude-builder",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "builder-empty",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "only-customer-fields",
+      "observed": 3,
+      "expected": 3
+    },
+    {
+      "id": "has-membership",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "has-group",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "has-direct",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-product-field",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "picker-open",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "picker-rows",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "picker-count-2",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-tab-retains",
+      "observed": 2,
+      "expected": 2
+    },
+    {
+      "id": "picker-count-3",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-tab-retains-3",
+      "observed": 3,
+      "expected": 3
+    },
+    {
+      "id": "chips-3",
+      "observed": 3,
+      "expected": 3
+    },
+    {
+      "id": "nested-group",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "not-readable",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "explicit-exclusion",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "en-direction",
+      "observed": "ltr",
+      "expected": "ltr"
+    },
+    {
+      "id": "en-target",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-overflow-1024",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-overflow-390",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "condition-builder-present",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "condition-source-customer-filter",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "condition-source-keeps-history",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "readonly-action",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "readonly-target",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "readonly-no-builder",
+      "observed": 0,
+      "expected": 0
+    }
+  ],
+  "url": "http://127.0.0.1:3000/fa/admin/promotions/design-preview"
+}

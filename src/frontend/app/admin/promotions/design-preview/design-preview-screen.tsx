@@ -31,6 +31,7 @@ import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
 import { PreviewRuleManagement } from "./preview-rule-management.tsx";
 import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
 import { PreviewScope } from "./preview-scope.tsx";
+import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
 import { PreviewRuleBuilder } from "./preview-rule-builder.tsx";
 import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
 import { PreviewTierEditor } from "./preview-tier-editor.tsx";
@@ -40,13 +41,14 @@ import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
 
-type Tab = "basic" | "scope" | "rule-builder" | "rewards" | "funding" | "limits" | "simulator";
+type Tab = "basic" | "scope" | "customers" | "rule-builder" | "rewards" | "funding" | "limits" | "simulator";
 type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
 
-const TABS: readonly Tab[] = ["basic", "scope", "rule-builder", "rewards", "funding", "limits", "simulator"];
+const TABS: readonly Tab[] = ["basic", "scope", "customers", "rule-builder", "rewards", "funding", "limits", "simulator"];
 const TAB_KEYS = {
   basic: "navBasic",
   scope: "navScope",
+  customers: "navCustomers",
   "rule-builder": "navRuleBuilder",
   rewards: "navRewards",
   funding: "navFunding",
@@ -376,6 +378,15 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   currencies={currencies}
                   currencyStatus={currencyStatus}
                   onRetryCurrencies={()=>setCurrencyAttempt(value=>value+1)}
+                />
+              ) : null}
+
+              {screen === "customers" ? (
+                <PreviewTargetCustomers
+                  campaign={draft}
+                  locale={locale}
+                  messages={m}
+                  onChange={(targetCustomers) => patch({ targetCustomers })}
                 />
               ) : null}
 
