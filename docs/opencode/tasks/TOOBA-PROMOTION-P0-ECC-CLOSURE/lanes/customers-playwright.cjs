@@ -77,8 +77,12 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     await page.waitForTimeout(400);
     verify("no-customer-tags", (await inc.innerText()).includes("۳ مشتری انتخاب‌شده"), true);
     verify("no-tag-names", (await inc.innerText()).includes("آزمون چندفروشنده"), false);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const chooseWidth = await page.evaluate(() => document.body.getBoundingClientRect().width);
     await page.getByTestId("promotion-target-pane-selected").click();
     await page.waitForTimeout(800);
+    const selectedWidth = await page.evaluate(() => document.body.getBoundingClientRect().width);
+    verify("pane-width-stable", Math.abs(chooseWidth - selectedWidth) < 1, true);
     verify("selected-table-rows", await page.getByTestId("promotion-target-selected-table").locator(".ag-row").count(), 3);
     const tableText = await page.getByTestId("promotion-target-selected-table").innerText();
     verify("selected-table-header", tableText.includes("مشتری"), true);
@@ -180,6 +184,7 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
 
 
 

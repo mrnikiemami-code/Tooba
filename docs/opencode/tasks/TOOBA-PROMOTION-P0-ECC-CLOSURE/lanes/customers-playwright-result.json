@@ -1,6 +1,6 @@
 {
-  "candidate": "c078a34894c6a7c4d23bfd5ade63a63848463d0d",
-  "localBuildId": "cHLM2wmDL3l-9ET-LYCul",
+  "candidate": "5a93c751605afc56707ef6bc2e9fb301824f1208",
+  "localBuildId": "1A7xu3zf9SD4oui1zB0mr",
   "status": "PASS",
   "checks": [
     {
@@ -127,6 +127,11 @@
       "id": "no-tag-names",
       "observed": false,
       "expected": false
+    },
+    {
+      "id": "pane-width-stable",
+      "observed": true,
+      "expected": true
     },
     {
       "id": "selected-table-rows",

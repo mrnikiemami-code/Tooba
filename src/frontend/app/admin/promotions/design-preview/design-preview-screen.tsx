@@ -76,6 +76,7 @@ function blankCampaign(id: string, nameFa: string, nameEn: string, patternId: st
 }
 
 export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-admin"}}: {ownerContext?:PreviewOwnerContext} = {}) {
+  useEffect(()=>{const root=document.documentElement;const previous=root.style.scrollbarGutter;root.style.scrollbarGutter="stable";return()=>{root.style.scrollbarGutter=previous;};},[]);
   const [currencies,setCurrencies]=useState<AdminOfferCurrencyOption[]>([]);
   const [currencyStatus,setCurrencyStatus]=useState<"loading"|"ready"|"unavailable">("loading");
   const [currencyAttempt,setCurrencyAttempt]=useState(0);
