@@ -6,9 +6,10 @@ Scope: Basic Information tab only. Base/architect commit `79f34260a545481c26ed57
 - Owner/scope separation: owner edits only `ownerSellerId`; scope seller selection is untouched (`scope-mode-all` after owner change). Preview-only context seam `?previewOwner=single-store|marketplace-seller|marketplace-admin` exercises the three owner presentations without production auth/edition wiring.
 - Currency lookup: Basic reads the existing admin offers currency reference via `loadAdminOfferCurrencies`; picker ready with real options (IRR present), no free-text code or fabricated link; non-IRR simulation still fails closed for the IRR sample cart.
 - Dates: FA uses the shared Jalali control; EN uses native `datetime-local`; setting EN 2026-12-10 10:30 survives the FA↔EN switch (`date-roundtrip-start` = same value); canonical ISO state retained.
-- Layout: name + adjacent status/version row; currency/owner row; matched dates; activation; full-width description; no clipping; no horizontal overflow at 1024/390; one column at 390.
+- Layout: name + adjacent status/version row; currency/owner row; matched dates; full-width description; no clipping; no horizontal overflow at 1024/390; one column at 390.
+- Activation method is removed from Basic per owner instruction; relocation to another tab is pending and not implemented in this Basic-only change.
 - Draft/version/publication design: new draft v1; review action only shows the publication gate and keeps v1; save-draft adds the named campaign to preview memory; no publication or version increment occurs in P0.
-- Coupon and rules: absent from Basic (`no-rules-basic`, `no-add-rule-basic`, `no-coupon-basic`); present in the condition context (rule-builder) with add/rename, two rules retained, coupon retained for code activation; returning to Basic does not show them and does not lose them.
+- Coupon and rules: absent from Basic (`no-rules-basic`, `no-add-rule-basic`, `no-coupon-basic`); rules remain functional in the condition context (add/rename, two rules retained); returning to Basic does not show them and does not lose them. Coupon code remains model/condition data; its activation-method entry point is removed from Basic pending the owner's relocation design.
 
 ## Commands and results
 - `npm run typecheck`: PASS (exit 0).

@@ -1,6 +1,6 @@
 {
-  "candidate": "ea46c11f77232f8240484574733e92e281d9731b",
-  "localBuildId": "tAt4Box-YRyf8ClMtRaJ_",
+  "candidate": "01cd1bdfef56a8cabcf60459c2fb3e5b9c7ce571",
+  "localBuildId": "Wtf8Je611eAjz-MBQL4i5",
   "status": "PASS",
   "checks": [
     {
@@ -84,9 +84,9 @@
       "expected": 1
     },
     {
-      "id": "activation",
-      "observed": 1,
-      "expected": 1
+      "id": "activation-absent-basic",
+      "observed": 0,
+      "expected": 0
     },
     {
       "id": "description",
@@ -100,11 +100,6 @@
     },
     {
       "id": "rules-present-condition",
-      "observed": 1,
-      "expected": 1
-    },
-    {
-      "id": "coupon-present-condition",
       "observed": 1,
       "expected": 1
     },

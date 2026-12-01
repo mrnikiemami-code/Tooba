@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, Field, Input, SearchableSelect, Select, Textarea } from "../../../../design-system";
+import { Badge, Button, Card, Field, Input, SearchableSelect, Textarea } from "../../../../design-system";
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
 import dayjs from "dayjs";
 import { previewLocaleLanguageId, PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
@@ -64,7 +64,6 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
         </div>:null}
         <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} locale={locale} onChange={validFrom=>onPatch({validFrom})}/>
         <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} locale={locale} onChange={validTo=>onPatch({validTo})}/>
-        <Field id="preview-activation" label={messages.activationLabel}><Select value={campaign.claimPolicy} onChange={e=>onPatch({claimPolicy:e.target.value as PreviewCampaign["claimPolicy"]})}><option value="auto">{messages.activationAuto}</option><option value="code">{messages.activationCoupon}</option></Select></Field>
         <div className="sm:col-span-2"><Field id="preview-description" label={messages.descriptionLabel}><Textarea value={description} onChange={e=>onDescriptionChange(e.target.value)}/></Field></div>
       </div>
       {errors.length>0?<ul className="mt-3 space-y-1" role="alert">{errors.map(error=><li key={error} className="text-xs text-danger">{error}</li>)}</ul>:null}

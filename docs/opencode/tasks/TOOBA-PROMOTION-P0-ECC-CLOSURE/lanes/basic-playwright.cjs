@@ -53,7 +53,7 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     verify("jalali-no-native-datetime", await basic.locator('input[type="datetime-local"]').count(), 0);
     verify("date-start", await page.getByTestId("preview-start").count(), 1);
     verify("date-end", await page.getByTestId("preview-end").count(), 1);
-    verify("activation", await page.locator("#preview-activation").count(), 1);
+    verify("activation-absent-basic", await page.locator("#preview-activation").count(), 0);
     verify("description", await page.locator("#preview-description").count(), 1);
     await page.getByTestId("promotion-preview-owner").click();
     await page.waitForTimeout(250);
@@ -62,11 +62,9 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     await page.waitForTimeout(250);
     verify("scope-mode-all", await page.getByTestId("promotion-preview-scope-qualifying-mode-all").count(), 1);
     await page.getByTestId("promotion-preview-nav-basic").click();
-    await page.selectOption("#preview-activation", "code");
     await page.getByTestId("promotion-preview-nav-rule-builder").click();
     await page.waitForTimeout(300);
     verify("rules-present-condition", await page.locator('input[id^="rule-name-"]').count(), 1);
-    verify("coupon-present-condition", await page.locator("#preview-coupon").count(), 1);
     await page.getByTestId("promotion-preview-add-rule").click();
     verify("two-rules", await page.locator('input[id^="rule-name-"]').count(), 2);
     const names = page.locator('input[id^="rule-name-"]');
