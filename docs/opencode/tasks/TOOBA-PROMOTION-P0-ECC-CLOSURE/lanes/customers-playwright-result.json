@@ -1,6 +1,6 @@
 {
-  "candidate": "03b1457e74b5aef469c96bc8d3198b37aaac8930",
-  "localBuildId": "iNoFdHqFRatlqnEdoWO9Q",
+  "candidate": "e6969e79542cc7ebaea8eeb090b47202728456ab",
+  "localBuildId": "cHLM2wmDL3l-9ET-LYCul",
   "status": "PASS",
   "checks": [
     {
@@ -157,6 +157,11 @@
       "id": "selected-table-rtl-first-name",
       "observed": "نام مشتری",
       "expected": "نام مشتری"
+    },
+    {
+      "id": "name-header-right-of-code",
+      "observed": true,
+      "expected": true
     },
     {
       "id": "selected-table-code-value",

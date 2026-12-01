@@ -87,6 +87,11 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     verify("selected-table-tier-column", tableText.includes("سطح عضویت"), true);
     const tableHeaders = await page.getByTestId("promotion-target-selected-table").getByRole("columnheader").allTextContents();
     verify("selected-table-rtl-first-name", tableHeaders[0], "نام مشتری");
+    const nameHeader = page.getByTestId("promotion-target-selected-table").getByRole("columnheader").filter({ hasText: "نام مشتری" }).first();
+    const codeHeader = page.getByTestId("promotion-target-selected-table").getByRole("columnheader").filter({ hasText: "کد مشتری" }).first();
+    const nameBox = await nameHeader.boundingBox();
+    const codeBox = await codeHeader.boundingBox();
+    verify("name-header-right-of-code", Boolean(nameBox && codeBox && nameBox.x > codeBox.x), true);
     verify("selected-table-code-value", /C-\d{6}/.test(tableText), true);
     verify("selected-table-group-value", ["خرده‌فروشی", "عمده‌فروشی", "مشتریان ویژه"].some((label) => tableText.includes(label)), true);
     verify("selected-table-tier-value", ["برنز", "نقره‌ای", "طلایی"].some((label) => tableText.includes(label)), true);
@@ -175,6 +180,7 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
 
 
 

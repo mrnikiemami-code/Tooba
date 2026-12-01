@@ -59,7 +59,7 @@ function enrichCustomer(row: AdminCustomerRow): CustomerTableRow {
 }
 
 const customerColumns: GridColumnDef<AdminCustomerRow>[] = [
-  { id: "name", header: "مشتری", accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 220, minWidth: 150, maxWidth: 300, sticky: "start", filterKind: "text", sortable: true },
+  { id: "name", header: "مشتری", accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 230, minWidth: 180, filterKind: "text", sortable: true, resizable: true },
   { id: "contact", header: "راه ارتباطی", accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text" },
   { id: "orders", header: "تعداد سفارش", accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString("fa-IR"), width: 120, minWidth: 95, maxWidth: 150, sortable: true },
   { id: "activity", header: "آخرین فعالیت", accessor: (row) => row.lastActivityAt ?? "", cell: (row) => (row.lastActivityAt ? formatJalaliDate(row.lastActivityAt, "fa") : "—"), width: 130, minWidth: 105, maxWidth: 170, sortable: true },
@@ -146,10 +146,10 @@ export function PreviewTargetCustomers({
     [target.include],
   );
   const selectedTableColumns = useMemo((): GridColumnDef<CustomerTableRow>[] => [
-    { id: "name", header: messages.customerTableName, accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 200, minWidth: 140, maxWidth: 280, sticky: "start", filterKind: "text", sortable: true },
-    { id: "customerCode", header: messages.customerTableCode, accessor: (row) => row.customerCode, width: 130, minWidth: 100, maxWidth: 170, filterKind: "text", sortable: true },
-    { id: "customerGroup", header: messages.customerTableGroup, accessor: (row) => customerGroupLabel(row.customerGroup, locale), width: 150, minWidth: 110, maxWidth: 200, filterKind: "text", sortable: true },
-    { id: "membershipTier", header: messages.customerTableTier, accessor: (row) => membershipTierLabel(row.membershipTier, locale), width: 140, minWidth: 110, maxWidth: 190, filterKind: "text", sortable: true },
+    { id: "name", header: messages.customerTableName, accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 240, minWidth: 180, filterKind: "text", sortable: true, resizable: true },
+    { id: "customerCode", header: messages.customerTableCode, accessor: (row) => row.customerCode, width: 170, minWidth: 130, filterKind: "text", sortable: true, resizable: true },
+    { id: "customerGroup", header: messages.customerTableGroup, accessor: (row) => customerGroupLabel(row.customerGroup, locale), width: 190, minWidth: 140, filterKind: "text", sortable: true, resizable: true },
+    { id: "membershipTier", header: messages.customerTableTier, accessor: (row) => membershipTierLabel(row.membershipTier, locale), width: 180, minWidth: 130, filterKind: "text", sortable: true, resizable: true },
   ], [locale, messages]);
   const selectedTableAdvancedFilters = useMemo((): AppGridFilterColumnDef[] => [
     { id: "name", header: messages.customerTableName, filterKind: "text" },
@@ -294,5 +294,6 @@ export function PreviewTargetCustomers({
     </section>
   );
 }
+
 
 

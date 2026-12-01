@@ -1,4 +1,4 @@
-# Shared Condition Builder + Target Customers — design-preview evidence
+﻿# Shared Condition Builder + Target Customers — design-preview evidence
 
 Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Target Customers only. Design preview; no production Domain/Host/DB/port/branch/configuration change. Base `a26c641744a2125840e7661fb3cf61f1cbb1a29d`.
 
@@ -18,7 +18,7 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 - `AppGridSelectionDialog`: existing AppDataGrid, all/selected tabs, multiple checkbox selection, count, confirm/cancel, stable IDs, optional initial selection, de-duplicated selection across tab switches and page data updates.
 - Target Customers tab: professional segmented header with two explicit panes.
   - `انتخاب مشتری`: all/selected radio, inclusion and exclusion builders with only membership level, customer group and direct customer selection. The old `مشتریان مشمول کمپین` heading/hint was removed. The direct-customer editor shows only a selected count and action, not removable chips or a "no customer selected" sentence.
-  - `انتخاب شده ها`: an AppDataGrid table (Orders-style) in RTL/LTR derived from the direct-customer values in the campaign-level include tree. Columns are `نام مشتری` (first, sticky start), `کد مشتری`, `گروه مشتری`, `سطح عضویت`; no parallel grid and no removable tags. Advanced filter is enabled for all four columns.
+  - `انتخاب شده ها`: an AppDataGrid table (Orders-style) in RTL/LTR derived from the direct-customer values in the campaign-level include tree. Columns are `نام مشتری` (first, unpinned so RTL places it at the right), `کد مشتری`, `گروه مشتری`, `سطح عضویت`; widths are readable/resizable with no max-width clipping. No parallel grid and no removable tags. Advanced filter is enabled for all four columns.
   - Customer code is stable and display-safe (`C-######`); group and membership level use the preview sample profile and are explicitly labeled as preview sample data.
 - `AppMultiSelect` is now a public Design System component with an in-popup search input, selected labels/count and stable string[] value, reusable outside promotions; condition value editors use it.
 - Condition value editors are compact aligned multi-select combos; remove actions are red trash icons; nested groups use alternating info/warning side tint; the condition rule grid aligns field/operator/value controls at the same top line.
@@ -45,3 +45,4 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 ## Preview
 - URL: `http://127.0.0.1:3000/fa/admin/promotions/design-preview` (EN: `/en/...`).
 - Served build restarted on port 3000; Host 5088 unchanged.
+
