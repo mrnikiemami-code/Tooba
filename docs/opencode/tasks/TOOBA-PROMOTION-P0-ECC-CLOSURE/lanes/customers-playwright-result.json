@@ -1,6 +1,6 @@
 {
-  "candidate": "6b3ba071e02d60dec6db925d4652322bfdeed30a",
-  "localBuildId": "hXFEEQ5kggCk0ILpCQaXJ",
+  "candidate": "5f9599dd701870138e02058120737ae9680b564f",
+  "localBuildId": "MeQA2bBbpmefYrP9TKzpU",
   "status": "PASS",
   "checks": [
     {
@@ -27,6 +27,11 @@
       "id": "selected-pane",
       "observed": 1,
       "expected": 1
+    },
+    {
+      "id": "selected-pane-label",
+      "observed": true,
+      "expected": true
     },
     {
       "id": "all-explicit",
@@ -127,6 +132,56 @@
       "id": "selected-table-header",
       "observed": true,
       "expected": true
+    },
+    {
+      "id": "selected-table-code-column",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-table-group-column",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-table-tier-column",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-table-rtl-first-name",
+      "observed": "نام مشتری",
+      "expected": "نام مشتری"
+    },
+    {
+      "id": "selected-table-code-value",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-table-group-value",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-table-tier-value",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "selected-table-advanced-filter",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "multi-select-search",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "multi-select-filtered",
+      "observed": 1,
+      "expected": 1
     },
     {
       "id": "membership-multi-values",

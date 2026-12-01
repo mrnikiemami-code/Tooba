@@ -32,6 +32,7 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     verify("removed-hint", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("هدف‌گیری مشتری فقط از همین‌جاست"), false);
     verify("customer-panes", await page.getByTestId("promotion-target-pane-choose").count(), 1);
     verify("selected-pane", await page.getByTestId("promotion-target-pane-selected").count(), 1);
+    verify("selected-pane-label", (await page.getByTestId("promotion-target-pane-selected").innerText()).includes("انتخاب شده ها"), true);
     verify("all-explicit", await page.getByTestId("promotion-target-mode-all").isChecked(), true);
     verify("no-implicit-builder-in-all", await page.getByTestId("promotion-target-include-builder").count(), 0);
     await page.getByTestId("promotion-target-mode-selected").check();
@@ -78,7 +79,21 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     await page.getByTestId("promotion-target-pane-selected").click();
     await page.waitForTimeout(800);
     verify("selected-table-rows", await page.getByTestId("promotion-target-selected-table").locator(".ag-row").count(), 3);
-    verify("selected-table-header", (await page.getByTestId("promotion-target-selected-table").innerText()).includes("مشتری"), true);
+    const tableText = await page.getByTestId("promotion-target-selected-table").innerText();
+    verify("selected-table-header", tableText.includes("مشتری"), true);
+    verify("selected-table-code-column", tableText.includes("کد مشتری"), true);
+    verify("selected-table-group-column", tableText.includes("گروه مشتری"), true);
+    verify("selected-table-tier-column", tableText.includes("سطح عضویت"), true);
+    const tableHeaders = await page.getByTestId("promotion-target-selected-table").getByRole("columnheader").allTextContents();
+    verify("selected-table-rtl-first-name", tableHeaders[0], "نام مشتری");
+    verify("selected-table-code-value", /C-\d{6}/.test(tableText), true);
+    verify("selected-table-group-value", ["خرده‌فروشی", "عمده‌فروشی", "مشتریان ویژه"].some((label) => tableText.includes(label)), true);
+    verify("selected-table-tier-value", ["برنز", "نقره‌ای", "طلایی"].some((label) => tableText.includes(label)), true);
+    const advancedFilter = page.getByTestId("promotion-target-selected-table").getByRole("button", { name: "فیلتر پیشرفته" });
+    verify("selected-table-advanced-filter", await advancedFilter.count(), 1);
+    await advancedFilter.click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
     await page.getByTestId("promotion-target-pane-choose").click();
     await page.waitForTimeout(300);
     await inc.getByRole("button", { name: "افزودن شرط" }).first().click();
@@ -86,9 +101,15 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     await field2.selectOption("membershipTier");
     const membershipValue = inc.getByRole("button", { name: "سطح عضویت" });
     await membershipValue.click();
+    const multiSearch = page.getByTestId("promotion-target-include-builder-membershipTier-search");
+    verify("multi-select-search", await multiSearch.count(), 1);
+    await multiSearch.fill("طلایی");
+    verify("multi-select-filtered", await inc.getByRole("checkbox", { name: "طلایی" }).count(), 1);
     await inc.getByRole("checkbox", { name: "طلایی" }).click();
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(150);
     if (!(await inc.getByRole("checkbox", { name: "نقره‌ای" }).isVisible())) await membershipValue.click();
+    const membershipSearchAgain = page.getByTestId("promotion-target-include-builder-membershipTier-search");
+    if (await membershipSearchAgain.count()) await membershipSearchAgain.fill("");
     await inc.getByRole("checkbox", { name: "نقره‌ای" }).click();
     await page.waitForTimeout(200);
     verify("membership-multi-values", (await membershipValue.innerText()).includes("طلایی") && (await membershipValue.innerText()).includes("نقره‌ای"), true);
@@ -153,5 +174,9 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
+
+
+
 
 

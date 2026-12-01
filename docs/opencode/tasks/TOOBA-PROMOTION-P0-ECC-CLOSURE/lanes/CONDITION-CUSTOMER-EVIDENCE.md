@@ -16,9 +16,11 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 ## Implemented surfaces
 - `AppConditionBuilder`: AND/OR/NOT, nested groups, typed field/operator selection, multi-value editors, custom customer editor, FA/EN labels, RTL/LTR, DS tokens, responsive stack.
 - `AppGridSelectionDialog`: existing AppDataGrid, all/selected tabs, multiple checkbox selection, count, confirm/cancel, stable IDs, optional initial selection, de-duplicated selection across tab switches and page data updates.
-- Target Customers tab: two explicit panes.
+- Target Customers tab: professional segmented header with two explicit panes.
   - `انتخاب مشتری`: all/selected radio, inclusion and exclusion builders with only membership level, customer group and direct customer selection. The old `مشتریان مشمول کمپین` heading/hint was removed. The direct-customer editor shows only a selected count and action, not removable chips or a "no customer selected" sentence.
-  - `مشتریان انتخاب شده`: an AppDataGrid table (Orders-style) derived from the direct-customer values in the campaign-level include tree. It has customer name/contact/orders/activity/status columns, no parallel grid and no removable tags.
+  - `انتخاب شده ها`: an AppDataGrid table (Orders-style) in RTL/LTR derived from the direct-customer values in the campaign-level include tree. Columns are `نام مشتری` (first, sticky start), `کد مشتری`, `گروه مشتری`, `سطح عضویت`; no parallel grid and no removable tags. Advanced filter is enabled for all four columns.
+  - Customer code is stable and display-safe (`C-######`); group and membership level use the preview sample profile and are explicitly labeled as preview sample data.
+- `AppMultiSelect` is now a public Design System component with an in-popup search input, selected labels/count and stable string[] value, reusable outside promotions; condition value editors use it.
 - Condition value editors are compact aligned multi-select combos; remove actions are red trash icons; nested groups use alternating info/warning side tint; the condition rule grid aligns field/operator/value controls at the same top line.
 - Read-only summary shows the customer target mode and include/exclude counts without editable controls.
 - Customer picker uses the existing authorized customer columns and `queryAdminCustomersGrid`; because the DEV Host POST `/v1/admin/customers/query` currently returns 500 `BadHttpRequestException`, the preview falls back to the existing authorized GET `/v1/admin/customers` plus the bounded client query adapter. This is labeled here as a preview fallback, not a production claim.
@@ -30,12 +32,13 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 - `openspec validate promotion-composable-engine-p0 --strict`: valid.
 - `npm run test:architecture`: 26 pre-existing actual / 0 expected; no new oversized-growth entry from this change (AppDataGrid pagination extracted to keep the shared file at its baseline; new files <800). No architecture guard was weakened.
 - `npm run build` (Next): PASS.
-- `customers-playwright.cjs`: **43/43 PASS**, FA/EN, desktop 1024 and mobile 390, no horizontal overflow; tested the removed heading/hint, both Target Customers panes, Orders-style selected-customer table, no removable customer tags, no direct-editor empty sentence, AND/OR/NOT, nested group, colored group tint, red remove icon, aligned field/operator/value controls, multiple membership values, explicit exclusion, picker all/selected tabs, multi-selection retained across tab switches, count/confirm, read-only target summary, and Conditions source excluding customer fields. Evidence: `lanes/customers-playwright-result.json`.
+- `customers-playwright.cjs`: **54/54 PASS**, FA/EN, desktop 1024 and mobile 390, no horizontal overflow; tested the removed heading/hint, professional segmented header, both Target Customers panes (`انتخاب مشتری` / `انتخاب شده ها`), RTL first column `نام مشتری`, `کد مشتری`/`گروه مشتری`/`سطح عضویت` values, advanced filter on the selected table, Orders-style selected-customer table, public multi-select search/filtering, no removable customer tags, no direct-editor empty sentence, AND/OR/NOT, nested group, colored group tint, red remove icon, aligned field/operator/value controls, multiple membership values, explicit exclusion, picker all/selected tabs, multi-selection retained across tab switches, count/confirm, read-only target summary, and Conditions source excluding customer fields. Evidence: `lanes/customers-playwright-result.json`.
 - `basic-playwright.cjs`: **43/43 PASS** after the new tab/removal of Basic activation. Evidence: `lanes/basic-playwright-result.json`.
 
 ## Remaining blockers
 - The authorized Host customer **server GridQuery** endpoint returns 500 in the current DEV Host; server-side search/filter/sort/pagination could not be proven through it. The preview uses the existing authorized GET adapter as fallback. No Host change was made (forbidden).
 - Only 8 authorized customer rows are available, so real cross-page selection retention is not exercised in Playwright; retention across page data updates/tab switches is implemented and verified with the available rows.
+- The current authorized customer payload has no group or membership-level fields; the selected table's group/tier values are deterministic preview sample enrichment and must be replaced by the owning backend contract before production.
 - Production customer facts, backend ownership authorization, publication and audit persistence remain out of P0 design-preview scope.
 - The full original 119-case matrix is not claimed by this lane; original acceptance files are preserved and other tabs were not redesigned.
 

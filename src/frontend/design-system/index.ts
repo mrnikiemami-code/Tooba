@@ -49,6 +49,8 @@ export type { AppConditionField, AppConditionGroup, AppConditionOption, AppCondi
 export { appConditionIsEmpty, appConditionRuleCount, appEmptyCondition } from "./app-condition-builder/condition-types.ts";
 export { AppGridSelectionDialog } from "./app-grid-selection/AppGridSelectionDialog.tsx";
 export type { AppGridSelectionDialogProps } from "./app-grid-selection/AppGridSelectionDialog.tsx";
+export { AppMultiSelect } from "./app-multi-select/AppMultiSelect.tsx";
+export type { AppMultiSelectOption, AppMultiSelectProps } from "./app-multi-select/AppMultiSelect.tsx";
 export {
   AppCategoryTree,
   buildCategoryForest,

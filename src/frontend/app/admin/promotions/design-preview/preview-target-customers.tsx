@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState, type ComponentType } from "react";
+import { ListChecks, Users } from "lucide-react";
 import {
   AppConditionBuilder,
   AppDataGrid,
@@ -15,6 +16,7 @@ import {
   type AppConditionValueEditorProps,
 } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
+import type { AppGridFilterColumnDef } from "../../../../design-system/app-data-grid/filter-column-def";
 import { loadAdminCustomers, queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
 import {
   PREVIEW_CUSTOMER_GROUPS,
@@ -29,6 +31,32 @@ import {
 } from "./preview-model.ts";
 import { previewTextFor, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
+
+type CustomerTableRow = AdminCustomerRow & { customerCode: string; customerGroup: string; membershipTier: string };
+
+function stableSeed(id: string): number {
+  return [...id].reduce((seed, char) => (seed * 31 + char.charCodeAt(0)) >>> 0, 7);
+}
+
+function customerGroupLabel(id: string, locale: "fa" | "en"): string {
+  const entry = PREVIEW_CUSTOMER_GROUPS.find((row) => row.id === id);
+  return entry ? previewTextFor(entry.labels, locale === "fa" ? "lang-fa" : "lang-en") : id;
+}
+
+function membershipTierLabel(id: string, locale: "fa" | "en"): string {
+  const entry = PREVIEW_MEMBERSHIP_LEVELS.find((row) => row.id === id);
+  return entry ? previewTextFor(entry.labels, locale === "fa" ? "lang-fa" : "lang-en") : id;
+}
+
+function enrichCustomer(row: AdminCustomerRow): CustomerTableRow {
+  const seed = stableSeed(row.id);
+  return {
+    ...row,
+    customerCode: (row as Partial<CustomerTableRow>).customerCode ?? `C-${(seed % 900000 + 100000).toString()}`,
+    customerGroup: (row as Partial<CustomerTableRow>).customerGroup ?? PREVIEW_CUSTOMER_GROUPS[seed % PREVIEW_CUSTOMER_GROUPS.length]!.id,
+    membershipTier: (row as Partial<CustomerTableRow>).membershipTier ?? PREVIEW_MEMBERSHIP_LEVELS[(seed >> 3) % PREVIEW_MEMBERSHIP_LEVELS.length]!.id,
+  };
+}
 
 const customerColumns: GridColumnDef<AdminCustomerRow>[] = [
   { id: "name", header: "مشتری", accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 220, minWidth: 150, maxWidth: 300, sticky: "start", filterKind: "text", sortable: true },
@@ -47,13 +75,13 @@ async function customerQuery(query: Parameters<typeof queryAdminCustomersGrid>[0
   return page;
 }
 
-function selectedRows(value: unknown): AdminCustomerRow[] {
+function selectedRows(value: unknown): CustomerTableRow[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
     const row = item as Partial<AdminCustomerRow>;
     if (!row.id) return [];
-    return [{ id: row.id, actorUserId: row.actorUserId ?? row.id, displayName: row.displayName ?? row.id, contact: row.contact ?? "—", orderCount: row.orderCount ?? 0, lastActivityAt: row.lastActivityAt ?? null, status: row.status ?? "Active" }];
+    return [enrichCustomer({ id: row.id, actorUserId: row.actorUserId ?? row.id, displayName: row.displayName ?? row.id, contact: row.contact ?? "—", orderCount: row.orderCount ?? 0, lastActivityAt: row.lastActivityAt ?? null, status: row.status ?? "Active" })];
   });
 }
 
@@ -113,15 +141,30 @@ export function PreviewTargetCustomers({
   const [pane, setPane] = useState<"choose" | "selected">("choose");
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
-  const selectedCustomerRows = useMemo(() => previewSelectedCustomers(target), [target.include]);
+  const selectedCustomerRows = useMemo(
+    () => previewSelectedCustomers(target).map((row) => enrichCustomer(row as AdminCustomerRow)),
+    [target.include],
+  );
+  const selectedTableColumns = useMemo((): GridColumnDef<CustomerTableRow>[] => [
+    { id: "name", header: messages.customerTableName, accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 200, minWidth: 140, maxWidth: 280, sticky: "start", filterKind: "text", sortable: true },
+    { id: "customerCode", header: messages.customerTableCode, accessor: (row) => row.customerCode, width: 130, minWidth: 100, maxWidth: 170, filterKind: "text", sortable: true },
+    { id: "customerGroup", header: messages.customerTableGroup, accessor: (row) => customerGroupLabel(row.customerGroup, locale), width: 150, minWidth: 110, maxWidth: 200, filterKind: "text", sortable: true },
+    { id: "membershipTier", header: messages.customerTableTier, accessor: (row) => membershipTierLabel(row.membershipTier, locale), width: 140, minWidth: 110, maxWidth: 190, filterKind: "text", sortable: true },
+  ], [locale, messages]);
+  const selectedTableAdvancedFilters = useMemo((): AppGridFilterColumnDef[] => [
+    { id: "name", header: messages.customerTableName, filterKind: "text" },
+    { id: "customerCode", header: messages.customerTableCode, filterKind: "text" },
+    { id: "customerGroup", header: messages.customerTableGroup, filterKind: "text" },
+    { id: "membershipTier", header: messages.customerTableTier, filterKind: "text" },
+  ], [messages]);
   const selectedCustomerAdapter = useMemo(
     () => async (query: GridServerQuery) =>
-      createClientGridQueryAdapter(selectedCustomerRows, customerColumns)(query),
-    [selectedCustomerRows],
+      createClientGridQueryAdapter(selectedCustomerRows, selectedTableColumns)(query),
+    [selectedCustomerRows, selectedTableColumns],
   );
   const selectedCustomersGrid = useLegacyAdminGridDirectProps({
     gridId: "grid.promotion.target.customers.selected",
-    columns: customerColumns,
+    columns: selectedTableColumns,
     queryAdapter: selectedCustomerAdapter,
     locale,
     direction: fa ? "rtl" : "ltr",
@@ -157,13 +200,21 @@ export function PreviewTargetCustomers({
 
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-target-customers">
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label={messages.navCustomers}>
-        <Button type="button" role="tab" aria-selected={pane === "choose"} tone={pane === "choose" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => setPane("choose")} data-testid="promotion-target-pane-choose">
-          {messages.customerPaneChoose}
-        </Button>
-        <Button type="button" role="tab" aria-selected={pane === "selected"} tone={pane === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => setPane("selected")} data-testid="promotion-target-pane-selected">
-          {messages.customerPaneSelected}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-secondary/30 p-2">
+        <div className="flex items-center gap-2 text-foreground">
+          <Users size={16} aria-hidden />
+          <span className="text-xs font-black">{messages.navCustomers}</span>
+        </div>
+        <div className="flex rounded-full border border-border bg-surface p-0.5" role="tablist" aria-label={messages.navCustomers}>
+          <Button type="button" role="tab" aria-selected={pane === "choose"} tone={pane === "choose" ? "primary" : "ghost"} className="min-h-8 rounded-full px-3 text-xs" onClick={() => setPane("choose")} data-testid="promotion-target-pane-choose">
+            {messages.customerPaneChoose}
+          </Button>
+          <Button type="button" role="tab" aria-selected={pane === "selected"} tone={pane === "selected" ? "primary" : "ghost"} className="min-h-8 rounded-full px-3 text-xs" onClick={() => setPane("selected")} data-testid="promotion-target-pane-selected">
+            <ListChecks size={14} aria-hidden />
+            {messages.customerPaneSelected}
+            {selectedCustomerRows.length > 0 ? <span className="rounded-full bg-secondary px-1.5 text-[10px] text-foreground">{selectedCustomerRows.length}</span> : null}
+          </Button>
+        </div>
       </div>
       {pane === "choose" ? (<>
       <Card className="!p-3">
@@ -233,11 +284,13 @@ export function PreviewTargetCustomers({
       <p className="text-[11px] text-muted">{fa ? "پاداش‌ها هدف مستقل خود را حفظ می‌کنند؛ این تب فقط مخاطب کمپین را تعیین می‌کند." : "Rewards keep their independent targets; this tab only decides the campaign audience."}</p>
       </>) : (
         <Card className="min-w-0 !p-3">
+          <p className="mb-2 text-[11px] text-muted">{messages.customerTableNote}</p>
           <div data-testid="promotion-target-selected-table">
-            <AppDataGrid<AdminCustomerRow>
+            <AppDataGrid<CustomerTableRow>
               {...selectedCustomersGrid}
+              advancedFilterColumns={selectedTableAdvancedFilters}
               rowCountNoun={{ fa: "مشتری", en: "customers" }}
-              capabilities={{ search: true, advancedFilter: false, savedViews: false, columnManager: false, csvExport: false, excelExport: false, rowSelection: false }}
+              capabilities={{ search: true, advancedFilter: true, savedViews: false, columnManager: false, csvExport: false, excelExport: false, rowSelection: false }}
             />
           </div>
         </Card>
@@ -245,3 +298,5 @@ export function PreviewTargetCustomers({
     </section>
   );
 }
+
+
