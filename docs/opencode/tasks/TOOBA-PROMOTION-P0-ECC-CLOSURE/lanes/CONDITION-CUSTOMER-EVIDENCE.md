@@ -5,7 +5,7 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 ## Approved architecture decisions recorded here
 - `campaign.targetCustomers` is the one campaign-level customer-targeting source: mode `all | selected`, an inclusion tree, and an exclusion tree. Customer targeting is not stored in rule conditions.
 - Exclusions are evaluated first and always win. `selected` with no include conditions never matches all customers; it fails closed (`customer-target-requires-selection`). `all` is an explicit radio choice.
-- Conditions keeps product eligibility, purchase history, first purchase and transactional facts. Customer-specific membership/group/organization fields are removed from the Conditions field picker. The product Scope tab no longer offers customer targeting fields either; its product-scope layout was not redesigned.
+- Conditions keeps product eligibility, purchase history, first purchase and transactional facts. Customer-specific membership/group/organization fields are removed from the Conditions field picker. The old `کالاها و مشتریان` (product Scope) tab was removed from the preview workspace per owner instruction; product eligibility remains in Conditions and no production scope migration was performed.
 - Reward targets remain independent; Target Customers does not change reward target selectors.
 - The shared condition builder is an App-owned design-system component backed by React Query Builder. The shared selection dialog is built on the existing `AppDataGrid` and existing customer columns/API; no parallel grid was built. Category assignment code and behavior were not modified.
 
@@ -33,7 +33,7 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 - `npm run test:architecture`: 26 pre-existing actual / 0 expected; no new oversized-growth entry from this change (AppDataGrid pagination extracted to keep the shared file at its baseline; new files <800). No architecture guard was weakened.
 - `npm run build` (Next): PASS.
 - `customers-playwright.cjs`: **57/57 PASS**, FA/EN, desktop 1024 and mobile 390, no horizontal overflow; tested the removed heading/hint, professional segmented header, both Target Customers panes (`انتخاب مشتری` / `انتخاب شده ها`), RTL first column `نام مشتری`, `کد مشتری`/`گروه مشتری`/`سطح عضویت` values, advanced filter on the selected table, stable page width between panes, Orders-style selected-customer table, public multi-select search/filtering, no removable customer tags, no direct-editor empty sentence, AND/OR/NOT, nested group, colored group tint, red remove icon, aligned field/operator/value controls, multiple membership values, explicit exclusion, picker all/selected tabs, multi-selection retained across tab switches, count/confirm, read-only target summary, and Conditions source excluding customer fields. Evidence: `lanes/customers-playwright-result.json`.
-- `basic-playwright.cjs`: **43/43 PASS** after the new tab/removal of Basic activation. Evidence: `lanes/basic-playwright-result.json`.
+- `basic-playwright.cjs`: **43/43 PASS** after the new customer tab, removal of the `کالاها و مشتریان` tab, and removal of Basic activation. Evidence: `lanes/basic-playwright-result.json`.
 
 ## Remaining blockers
 - The authorized Host customer **server GridQuery** endpoint returns 500 in the current DEV Host; server-side search/filter/sort/pagination could not be proven through it. The preview uses the existing authorized GET adapter as fallback. No Host change was made (forbidden).
@@ -45,5 +45,6 @@ Task: `TOOBA-PROMOTION-P0-ECC-CLOSURE`, scope Shared Condition Builder and Targe
 ## Preview
 - URL: `http://127.0.0.1:3000/fa/admin/promotions/design-preview` (EN: `/en/...`).
 - Served build restarted on port 3000; Host 5088 unchanged.
+
 
 

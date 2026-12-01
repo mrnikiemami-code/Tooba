@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Card, Field, Input } from "../../../../design-system";
@@ -30,7 +30,6 @@ import { PreviewCampaignList } from "./preview-campaign-list.tsx";
 import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
 import { PreviewRuleManagement } from "./preview-rule-management.tsx";
 import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
-import { PreviewScope } from "./preview-scope.tsx";
 import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
 import { PreviewRuleBuilder } from "./preview-rule-builder.tsx";
 import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
@@ -41,13 +40,12 @@ import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
 
-type Tab = "basic" | "scope" | "customers" | "rule-builder" | "rewards" | "funding" | "limits" | "simulator";
+type Tab = "basic" | "customers" | "rule-builder" | "rewards" | "funding" | "limits" | "simulator";
 type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
 
-const TABS: readonly Tab[] = ["basic", "scope", "customers", "rule-builder", "rewards", "funding", "limits", "simulator"];
+const TABS: readonly Tab[] = ["basic", "customers", "rule-builder", "rewards", "funding", "limits", "simulator"];
 const TAB_KEYS = {
   basic: "navBasic",
-  scope: "navScope",
   customers: "navCustomers",
   "rule-builder": "navRuleBuilder",
   rewards: "navRewards",
@@ -391,16 +389,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 />
               ) : null}
 
-              {screen === "scope" ? (
-                <PreviewScope
-                  campaign={draft}
-                  locale={locale}
-                  messages={m}
-                  onChangeScope={(scope) => patch({ scope })}
-                  onChangeQualifying={(qualifyingScope) => patch({ qualifyingScope })}
-                  onChangeBenefit={(benefitScope) => patch({ benefitScope })}
-                />
-              ) : null}
+
 
               {["rule-builder","rewards","funding","limits"].includes(screen) ? (
                 <PreviewRuleManagement campaign={draft} selectedRuleId={activeRule?.id??null} locale={locale} messages={m} onSelectRule={setSelectedRuleId} onAddRule={addRule} onRemoveRule={removeRule} onDuplicateRule={duplicateRule} onRenameRule={renameRule}/>
@@ -447,3 +436,4 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     </div>
   );
 }
+

@@ -1,6 +1,6 @@
 {
-  "candidate": "03b1457e74b5aef469c96bc8d3198b37aaac8930",
-  "localBuildId": "iNoFdHqFRatlqnEdoWO9Q",
+  "candidate": "7254dc084060fd64aa71c1840cf95750a194fbe4",
+  "localBuildId": "5ZfWZVlt59kfqsIKzxooo",
   "status": "PASS",
   "checks": [
     {
@@ -94,9 +94,9 @@
       "expected": 1
     },
     {
-      "id": "scope-mode-all",
-      "observed": 1,
-      "expected": 1
+      "id": "removed-scope-tab",
+      "observed": 0,
+      "expected": 0
     },
     {
       "id": "rules-present-condition",

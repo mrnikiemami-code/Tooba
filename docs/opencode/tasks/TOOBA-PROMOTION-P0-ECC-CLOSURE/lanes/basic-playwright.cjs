@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -58,10 +58,8 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     await page.getByTestId("promotion-preview-owner").click();
     await page.waitForTimeout(250);
     await page.locator('[data-testid="promotion-preview-owner-option"]').filter({ hasText: "دیجی‌کالای نمونه" }).first().click();
-    await page.getByTestId("promotion-preview-nav-scope").click();
     await page.waitForTimeout(250);
-    verify("scope-mode-all", await page.getByTestId("promotion-preview-scope-qualifying-mode-all").count(), 1);
-    await page.getByTestId("promotion-preview-nav-basic").click();
+    verify("removed-scope-tab", await page.getByTestId("promotion-preview-nav-scope").count(), 0);
     await page.getByTestId("promotion-preview-nav-rule-builder").click();
     await page.waitForTimeout(300);
     verify("rules-present-condition", await page.locator('input[id^="rule-name-"]').count(), 1);
@@ -130,3 +128,4 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
