@@ -42,3 +42,10 @@ test("architect: overlapping tiers fail closed",()=>{
  c.rewards=[{id:"tier",kind:"quantity-tier",target:{kind:"all"},funding:PREVIEW_FULL_PLATFORM_FUNDING,tiers:[{...row,id:"a"},{...row,id:"b",minQuantity:30}]}];
  assert.equal(previewSimulate({campaigns:[c],cart:input,couponCode:null}).order.lineDiscountMinor,0);
 });
+
+test("basic: non-matching campaign currency cannot grant a discount on IRR fixtures",()=>{
+ const c=active();c.currencyCode="USD";const r=previewSimulate({campaigns:[c],cart:cart(),couponCode:null});assert.equal(r.order.lineDiscountMinor,0);assert.equal(r.fired.length,0);
+});
+test("basic: owner authority intersects scope without rewriting it",()=>{
+ const c=active();c.ownerSellerId="seller-2";const before=JSON.stringify(c.scope);const r=previewSimulate({campaigns:[c],cart:cart(),couponCode:null});assert.equal(r.order.lineDiscountMinor,0);assert.equal(JSON.stringify(c.scope),before);
+});

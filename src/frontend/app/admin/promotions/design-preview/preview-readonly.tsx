@@ -7,7 +7,7 @@
  * به‌صورت خلاصه نشان می‌دهد تا «مشاهده» با ویرایش قاطی نشود.
  */
 
-import { Badge, Card } from "../../../../design-system";
+import { Badge, Card, formatJalaliDateTime } from "../../../../design-system";
 import {
   PREVIEW_STORE_CURRENCY,
   previewCampaignRules,
@@ -35,7 +35,7 @@ function selectorLabels(target: PreviewLineSelector, locale: PreviewLocale): str
 }
 
 function sellerLabels(campaign: PreviewCampaign, locale: PreviewLocale): string {
-  const ids = campaign.scope?.sellerIds ?? [];
+  const ids = campaign.ownerSellerId ? [campaign.ownerSellerId] : [];
   const labels = ids
     .map((id) => {
       const entry = PREVIEW_SELLERS.find((row) => row.id === id);
@@ -60,9 +60,9 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
           <span className="text-[11px] text-muted">v{campaign.version}</span>
         </div>
         <div className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
-          <p><span className="text-muted">{messages.currencyLabel}: </span>{PREVIEW_STORE_CURRENCY}</p>
-          <p><span className="text-muted">{messages.startLabel}: </span>{campaign.validFrom || messages.dash}</p>
-          <p><span className="text-muted">{messages.endLabel}: </span>{campaign.validTo || messages.dash}</p>
+          <p><span className="text-muted">{messages.currencyLabel}: </span>{(campaign.currencyCode ?? PREVIEW_STORE_CURRENCY) || messages.dash}</p>
+          <p><span className="text-muted">{messages.startLabel}: </span>{formatJalaliDateTime(campaign.validFrom,locale)}</p>
+          <p><span className="text-muted">{messages.endLabel}: </span>{formatJalaliDateTime(campaign.validTo,locale)}</p>
           <p><span className="text-muted">{messages.activationLabel}: </span>{campaign.claimPolicy === "code" ? campaign.couponCode ?? messages.activationCoupon : messages.activationAuto}</p>
           <p><span className="text-muted">{messages.ownerLabel}: </span>{sellerLabels(campaign, locale) || messages.listOwnerAll}</p>
           <p><span className="text-muted">{messages.rulesTitle}: </span>{rules.length}</p>

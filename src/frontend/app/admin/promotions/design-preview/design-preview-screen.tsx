@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { Badge, Button } from "../../../../design-system";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Badge, Button, Card, Field, Input } from "../../../../design-system";
 import {
   PREVIEW_PATTERNS,
   previewCampaignFromTemplate,
@@ -27,7 +27,9 @@ import {
 import { PREVIEW_CAMPAIGNS, previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
 import { previewMessages, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 import { PreviewCampaignList } from "./preview-campaign-list.tsx";
-import { PreviewBasic } from "./preview-basic.tsx";
+import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
+import { PreviewRuleManagement } from "./preview-rule-management.tsx";
+import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
 import { PreviewScope } from "./preview-scope.tsx";
 import { PreviewRuleBuilder } from "./preview-rule-builder.tsx";
 import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
@@ -68,10 +70,14 @@ function blankCampaign(id: string, nameFa: string, nameEn: string, patternId: st
     claimPolicy: "auto",
     couponCode: null,
   });
-  return { ...row, validFrom: "", validTo: "", rules: [rule] };
+  return { ...row, currencyCode: "", validFrom: "", validTo: "", rules: [rule] };
 }
 
-export function PromotionDesignPreviewScreen() {
+export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-admin"}}: {ownerContext?:PreviewOwnerContext} = {}) {
+  const [currencies,setCurrencies]=useState<AdminOfferCurrencyOption[]>([]);
+  const [currencyStatus,setCurrencyStatus]=useState<"loading"|"ready"|"unavailable">("loading");
+  const [currencyAttempt,setCurrencyAttempt]=useState(0);
+  useEffect(()=>{let current=true;setCurrencyStatus("loading");void loadAdminOfferCurrencies().then(rows=>{if(current){setCurrencies(rows);setCurrencyStatus(rows.length?"ready":"unavailable");}}).catch(()=>{if(current){setCurrencies([]);setCurrencyStatus("unavailable");}});return()=>{current=false;};},[currencyAttempt]);
   const [locale, setLocale] = useState<PreviewLocale>("fa");
   const [screen, setScreen] = useState<Screen>("campaigns");
   const [campaigns, setCampaigns] = useState<PreviewCampaign[]>(() => PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
@@ -91,6 +97,7 @@ export function PromotionDesignPreviewScreen() {
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     const copy = previewCloneCampaign(row);
+    if (ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
     const rules = previewCampaignRules(copy);
     initial.current = JSON.stringify(copy);
     setDraft(copy);
@@ -102,7 +109,7 @@ export function PromotionDesignPreviewScreen() {
     setSimCart(previewCart("cart-basket"));
     setSimCoupon("");
     setSimUnknown([]);
-  }, []);
+  }, [ownerContext]);
 
   const mutate = (fn: (current: PreviewCampaign) => PreviewCampaign) => {
     if (mode !== "edit") return;
@@ -220,12 +227,13 @@ export function PromotionDesignPreviewScreen() {
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
-    if (draft.claimPolicy === "code" && !(draft.couponCode ?? "").trim()) errors.push(m.basicValidationCoupon);
+    const currency = draft.currencyCode ?? "IRR";
+    if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(fa?"ارز معتبر انتخاب کنید.":"Select a valid currency.");
     return errors;
   };
   const errors = draft && mode === "edit" ? validation() : [];
   const save = () => {
-    if (!draft || mode !== "edit" || validation().length > 0) return;
+    if (!draft || mode !== "edit") return;
     setCampaigns((rows) => (rows.some((row) => row.id === draft.id) ? rows.map((row) => (row.id === draft.id ? previewCloneCampaign({ ...draft, description }) : row)) : [...rows, previewCloneCampaign({ ...draft, description })]));
     setDraft(null);
     setSelectedRuleId(null);
@@ -336,7 +344,7 @@ export function PromotionDesignPreviewScreen() {
               <Button type="button" tone="secondary" onClick={back}>{fa ? "بازگشت" : "Back"}</Button>
               {mode === "edit" ? (
                 <>
-                  <Button type="button" disabled={errors.length > 0} onClick={save} data-testid="promotion-preview-save-draft">{fa ? "ذخیره در پیش‌نمایش" : "Save preview draft"}</Button>
+                  <Button type="button" onClick={save} data-testid="promotion-preview-save-draft">{fa ? "ذخیره در پیش‌نمایش" : "Save preview draft"}</Button>
                   <Button type="button" tone="secondary" onClick={() => setNotice(m.reviewGate)} data-testid="promotion-preview-review">{m.reviewPublish}</Button>
                 </>
               ) : null}
@@ -358,18 +366,16 @@ export function PromotionDesignPreviewScreen() {
               {screen === "basic" ? (
                 <PreviewBasic
                   campaign={draft}
-                  selectedRuleId={activeRule?.id ?? null}
                   description={description}
                   locale={locale}
                   messages={m}
                   errors={errors}
                   onPatch={patch}
                   onDescriptionChange={setDescription}
-                  onSelectRule={setSelectedRuleId}
-                  onAddRule={addRule}
-                  onRemoveRule={removeRule}
-                  onDuplicateRule={duplicateRule}
-                  onRenameRule={renameRule}
+                  ownerContext={ownerContext}
+                  currencies={currencies}
+                  currencyStatus={currencyStatus}
+                  onRetryCurrencies={()=>setCurrencyAttempt(value=>value+1)}
                 />
               ) : null}
 
@@ -384,8 +390,14 @@ export function PromotionDesignPreviewScreen() {
                 />
               ) : null}
 
+              {["rule-builder","rewards","funding","limits"].includes(screen) ? (
+                <PreviewRuleManagement campaign={draft} selectedRuleId={activeRule?.id??null} locale={locale} messages={m} onSelectRule={setSelectedRuleId} onAddRule={addRule} onRemoveRule={removeRule} onDuplicateRule={duplicateRule} onRenameRule={renameRule}/>
+              ):null}
               {screen === "rule-builder" && activeRule ? (
-                <PreviewRuleBuilder campaign={{ ...draft, condition: activeRule.condition }} locale={locale} messages={m} onChange={setActiveCondition} />
+                <>
+                  {draft.claimPolicy==="code"?<Card className="!p-3"><Field id="preview-coupon" label={m.couponBinding} hint={m.couponNormalized}><Input value={draft.couponCode??""} dir="ltr" placeholder={m.couponBindingPlaceholder} onChange={event=>patch({couponCode:event.target.value.trim().toUpperCase()||null})}/></Field></Card>:null}
+                  <PreviewRuleBuilder campaign={{ ...draft, condition: activeRule.condition }} locale={locale} messages={m} onChange={setActiveCondition} />
+                </>
               ) : null}
 
               {screen === "rewards" && activeRule ? (

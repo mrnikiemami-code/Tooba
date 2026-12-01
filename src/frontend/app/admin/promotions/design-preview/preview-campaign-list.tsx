@@ -28,7 +28,7 @@ import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import { formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
 function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages): string {
-  const sellerId = campaign.scope?.sellerIds[0];
+  const sellerId = campaign.ownerSellerId;
   if (!sellerId) return messages.listOwnerAll;
   const seller = PREVIEW_SELLERS.find((row) => row.id === sellerId);
   return seller ? previewOptionLabel(seller.labels, locale) : messages.listOwnerAll;

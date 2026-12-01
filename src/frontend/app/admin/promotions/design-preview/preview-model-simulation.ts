@@ -125,6 +125,10 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       rejected.push({ campaignId: campaign.id, reason: "not-active", detail: campaign.status });
       continue;
     }
+    if ((campaign.currencyCode ?? PREVIEW_STORE_CURRENCY) !== PREVIEW_STORE_CURRENCY || unknownFields.includes("currency")) {
+      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "currency-mismatch-or-unknown" });
+      continue;
+    }
     if (!previewInValidity(campaign, nowIso)) {
       rejected.push({ campaignId: campaign.id, reason: "outside-validity", detail: null });
       continue;
@@ -147,7 +151,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     }
     const scope = campaign.scope;
     const excluded = new Set(scope?.excludedOfferIds ?? []);
-    const ownedLines = cart.lines.filter(line => !excluded.has(line.offerId) && (!scope?.sellerScoped || scope.sellerIds.includes(line.sellerPartyId)));
+    const ownedLines = cart.lines.filter(line => !excluded.has(line.offerId) && (!campaign.ownerSellerId || campaign.ownerSellerId === line.sellerPartyId) && (!scope?.sellerScoped || scope.sellerIds.includes(line.sellerPartyId)));
     const qualifying = campaign.qualifyingScope ? previewScopeLines(campaign.qualifyingScope, ownedLines, facts) : ownedLines;
     const benefitLines = campaign.benefitScope ? previewScopeLines(campaign.benefitScope, ownedLines, facts) : ownedLines;
     if (qualifying.length === 0 || benefitLines.length === 0) {

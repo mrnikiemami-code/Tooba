@@ -130,6 +130,10 @@ export type PreviewCampaign = {
   names: PreviewLocalizedText;
   patternId: string;
   description?: string;
+  /** Stable Pricing reference code; absent on legacy IRR fixtures. */
+  currencyCode?: string;
+  /** Preview ownership is separate from eligibility; null denotes platform. */
+  ownerSellerId?: string | null;
   status: PreviewCampaignStatus;
   validFrom: string;
   validTo: string;
