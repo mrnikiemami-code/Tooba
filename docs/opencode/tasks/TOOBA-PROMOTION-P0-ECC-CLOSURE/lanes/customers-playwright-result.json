@@ -1,6 +1,6 @@
 {
-  "candidate": "443a700909ac252ea87e8704fb57174ec0993f63",
-  "localBuildId": "MeQA2bBbpmefYrP9TKzpU",
+  "candidate": "7264f949b908b37d5bc959d6f0713a123a413999",
+  "localBuildId": "iNoFdHqFRatlqnEdoWO9Q",
   "status": "PASS",
   "checks": [
     {
@@ -15,6 +15,11 @@
     },
     {
       "id": "removed-hint",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "removed-header-label",
       "observed": false,
       "expected": false
     },

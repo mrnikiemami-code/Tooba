@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useMemo, useState, type ComponentType } from "react";
-import { ListChecks, Users } from "lucide-react";
+import { ListChecks } from "lucide-react";
 import {
   AppConditionBuilder,
   AppDataGrid,
@@ -200,11 +200,7 @@ export function PreviewTargetCustomers({
 
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-target-customers">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-secondary/30 p-2">
-        <div className="flex items-center gap-2 text-foreground">
-          <Users size={16} aria-hidden />
-          <span className="text-xs font-black">{messages.navCustomers}</span>
-        </div>
+      <div className="flex flex-wrap items-center justify-start gap-2 rounded-ds border border-border bg-secondary/30 p-2" dir={fa ? "rtl" : "ltr"}>
         <div className="flex rounded-full border border-border bg-surface p-0.5" role="tablist" aria-label={messages.navCustomers}>
           <Button type="button" role="tab" aria-selected={pane === "choose"} tone={pane === "choose" ? "primary" : "ghost"} className="min-h-8 rounded-full px-3 text-xs" onClick={() => setPane("choose")} data-testid="promotion-target-pane-choose">
             {messages.customerPaneChoose}

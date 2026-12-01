@@ -30,6 +30,7 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     verify("fa-target-tab", await page.getByTestId("promotion-preview-target-customers").count(), 1);
     verify("removed-header", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("مشتریان مشمول کمپین"), false);
     verify("removed-hint", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("هدف‌گیری مشتری فقط از همین‌جاست"), false);
+    verify("removed-header-label", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("مشتریان هدف"), false);
     verify("customer-panes", await page.getByTestId("promotion-target-pane-choose").count(), 1);
     verify("selected-pane", await page.getByTestId("promotion-target-pane-selected").count(), 1);
     verify("selected-pane-label", (await page.getByTestId("promotion-target-pane-selected").innerText()).includes("انتخاب شده ها"), true);
@@ -174,6 +175,7 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
 
 
 
