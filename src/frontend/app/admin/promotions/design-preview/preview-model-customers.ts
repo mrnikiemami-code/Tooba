@@ -95,3 +95,44 @@ export function previewCustomerTargetIssue(target: PreviewCustomerTarget): strin
   if (target.mode === "selected" && target.include.rules.length === 0) return "customer-target-requires-selection";
   return null;
 }
+
+export type PreviewSelectedCustomer = {
+  id: string;
+  actorUserId: string;
+  displayName: string;
+  contact: string;
+  orderCount: number;
+  lastActivityAt: string | null;
+  status: string;
+};
+
+/** Directly selected customers are derived from the campaign-level include tree. */
+export function previewSelectedCustomers(target: PreviewCustomerTarget): PreviewSelectedCustomer[] {
+  const found = new Map<string, PreviewSelectedCustomer>();
+  const walk = (condition: PreviewCustomerCondition) => {
+    for (const rule of condition.rules) {
+      if ("rules" in rule) {
+        walk(rule as PreviewCustomerCondition);
+        continue;
+      }
+      const item = rule as RuleType<string, string, unknown>;
+      if (item.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId || !Array.isArray(item.value)) continue;
+      for (const raw of item.value) {
+        if (!raw || typeof raw !== "object") continue;
+        const row = raw as Partial<PreviewSelectedCustomer>;
+        if (!row.id) continue;
+        found.set(row.id, {
+          id: row.id,
+          actorUserId: row.actorUserId ?? row.id,
+          displayName: row.displayName ?? row.id,
+          contact: row.contact ?? "—",
+          orderCount: row.orderCount ?? 0,
+          lastActivityAt: row.lastActivityAt ?? null,
+          status: row.status ?? "Active",
+        });
+      }
+    }
+  };
+  walk(target.include);
+  return [...found.values()];
+}

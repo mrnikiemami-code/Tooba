@@ -3,17 +3,18 @@
 import { useMemo, useState, type ComponentType } from "react";
 import {
   AppConditionBuilder,
+  AppDataGrid,
   AppGridSelectionDialog,
-  Badge,
   Button,
   Card,
   Radio,
   createClientGridQueryAdapter,
   formatJalaliDate,
+  useLegacyAdminGridDirectProps,
   type AppConditionField,
   type AppConditionValueEditorProps,
 } from "../../../../design-system";
-import type { GridColumnDef } from "../../../../design-system/data-grid";
+import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
 import { loadAdminCustomers, queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
 import {
   PREVIEW_CUSTOMER_GROUPS,
@@ -21,9 +22,9 @@ import {
 } from "./preview-fixtures.ts";
 import {
   PREVIEW_CUSTOMER_FIELD_NAMES,
-  previewEmptyCustomerCondition,
   previewEmptyCustomerTarget,
   previewCustomerTargetIssue,
+  previewSelectedCustomers,
   type PreviewCustomerTarget,
 } from "./preview-model.ts";
 import { previewTextFor, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
@@ -65,19 +66,10 @@ function CustomerValueEditor({
 }: AppConditionValueEditorProps & { messages: PreviewMessages }) {
   const [open, setOpen] = useState(false);
   const rows = selectedRows(value);
-  const fa = locale === "fa";
   return (
     <div className="min-w-0 space-y-1">
-      <div className="flex min-w-0 flex-wrap gap-1">
-        {rows.map((row) => (
-          <span key={row.id} className="inline-flex items-center gap-1 rounded-ds border border-border bg-secondary/40 px-2 py-0.5 text-[11px]">
-            {row.displayName}
-            <button type="button" aria-label={fa ? `حذف ${row.displayName}` : `Remove ${row.displayName}`} onClick={() => onChange(rows.filter((item) => item.id !== row.id))}>×</button>
-          </span>
-        ))}
-        {rows.length === 0 ? <span className="text-[11px] text-muted">{messages.customerPickerEmpty}</span> : null}
-      </div>
-      <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" onClick={() => setOpen(true)}>
+      {rows.length > 0 ? <p className="text-[11px] text-muted">{rows.length.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")} {messages.customerPicked}</p> : null}
+      <Button type="button" tone="secondary" className="min-h-9 w-full px-2 text-xs" onClick={() => setOpen(true)}>
         {messages.customerPick}
       </Button>
       <AppGridSelectionDialog<AdminCustomerRow>
@@ -118,8 +110,23 @@ export function PreviewTargetCustomers({
   onChange: (target: PreviewCustomerTarget) => void;
 }) {
   const fa = locale === "fa";
+  const [pane, setPane] = useState<"choose" | "selected">("choose");
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
+  const selectedCustomerRows = useMemo(() => previewSelectedCustomers(target), [target.include]);
+  const selectedCustomerAdapter = useMemo(
+    () => async (query: GridServerQuery) =>
+      createClientGridQueryAdapter(selectedCustomerRows, customerColumns)(query),
+    [selectedCustomerRows],
+  );
+  const selectedCustomersGrid = useLegacyAdminGridDirectProps({
+    gridId: "grid.promotion.target.customers.selected",
+    columns: customerColumns,
+    queryAdapter: selectedCustomerAdapter,
+    locale,
+    direction: fa ? "rtl" : "ltr",
+    statusFilterOptions: [],
+  });
   const fields = useMemo((): AppConditionField[] => [
     {
       name: PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier,
@@ -150,13 +157,15 @@ export function PreviewTargetCustomers({
 
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-target-customers">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-black text-foreground">{messages.customerTargetTitle}</h3>
-          <p className="mt-1 text-[11px] text-muted">{messages.customerTargetHint}</p>
-        </div>
-        <Badge tone="info">{fa ? "منبع واحد در سطح کمپین" : "Single campaign-level source"}</Badge>
+      <div className="flex flex-wrap gap-1" role="tablist" aria-label={messages.navCustomers}>
+        <Button type="button" role="tab" aria-selected={pane === "choose"} tone={pane === "choose" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => setPane("choose")} data-testid="promotion-target-pane-choose">
+          {messages.customerPaneChoose}
+        </Button>
+        <Button type="button" role="tab" aria-selected={pane === "selected"} tone={pane === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => setPane("selected")} data-testid="promotion-target-pane-selected">
+          {messages.customerPaneSelected}
+        </Button>
       </div>
+      {pane === "choose" ? (<>
       <Card className="!p-3">
         <div className="flex flex-wrap gap-3" role="radiogroup" aria-label={messages.customerTargetTitle}>
           <Radio name="customer-target-mode" label={messages.customerTargetAll} value="all" checked={target.mode === "all"} onChange={() => patch({ mode: "all" })} data-testid="promotion-target-mode-all" />
@@ -222,6 +231,17 @@ export function PreviewTargetCustomers({
         </Card>
       )}
       <p className="text-[11px] text-muted">{fa ? "پاداش‌ها هدف مستقل خود را حفظ می‌کنند؛ این تب فقط مخاطب کمپین را تعیین می‌کند." : "Rewards keep their independent targets; this tab only decides the campaign audience."}</p>
+      </>) : (
+        <Card className="min-w-0 !p-3">
+          <div data-testid="promotion-target-selected-table">
+            <AppDataGrid<AdminCustomerRow>
+              {...selectedCustomersGrid}
+              rowCountNoun={{ fa: "مشتری", en: "customers" }}
+              capabilities={{ search: true, advancedFilter: false, savedViews: false, columnManager: false, csvExport: false, excelExport: false, rowSelection: false }}
+            />
+          </div>
+        </Card>
+      )}
     </section>
   );
 }

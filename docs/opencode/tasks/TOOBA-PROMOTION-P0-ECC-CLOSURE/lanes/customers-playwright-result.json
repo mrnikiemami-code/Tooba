@@ -1,10 +1,30 @@
 {
-  "candidate": "3d1d22727021f28dd5ab39282354d128f4901398",
-  "localBuildId": "9g-UOvp1NZAbhEp2IOw1v",
+  "candidate": "8a4e13a90a82c3ba1cdc90ac25b157d0a3cd411e",
+  "localBuildId": "hXFEEQ5kggCk0ILpCQaXJ",
   "status": "PASS",
   "checks": [
     {
       "id": "fa-target-tab",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "removed-header",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "removed-hint",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "customer-panes",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "selected-pane",
       "observed": 1,
       "expected": 1
     },
@@ -89,12 +109,52 @@
       "expected": 3
     },
     {
-      "id": "chips-3",
+      "id": "no-customer-tags",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-tag-names",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "selected-table-rows",
       "observed": 3,
       "expected": 3
     },
     {
+      "id": "selected-table-header",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "membership-multi-values",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "aligned-controls",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "red-remove-icon",
+      "observed": true,
+      "expected": true
+    },
+    {
       "id": "nested-group",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "group-color",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "group-tint",
       "observed": true,
       "expected": true
     },

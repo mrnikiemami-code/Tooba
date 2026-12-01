@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -28,6 +28,10 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
   try {
     await open();
     verify("fa-target-tab", await page.getByTestId("promotion-preview-target-customers").count(), 1);
+    verify("removed-header", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("مشتریان مشمول کمپین"), false);
+    verify("removed-hint", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("هدف‌گیری مشتری فقط از همین‌جاست"), false);
+    verify("customer-panes", await page.getByTestId("promotion-target-pane-choose").count(), 1);
+    verify("selected-pane", await page.getByTestId("promotion-target-pane-selected").count(), 1);
     verify("all-explicit", await page.getByTestId("promotion-target-mode-all").isChecked(), true);
     verify("no-implicit-builder-in-all", await page.getByTestId("promotion-target-include-builder").count(), 0);
     await page.getByTestId("promotion-target-mode-selected").check();
@@ -69,27 +73,50 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     verify("selected-tab-retains-3", await picker.locator(".ag-row").count(), 3);
     await picker.getByTestId("promotion-customer-picker-confirm").click();
     await page.waitForTimeout(400);
-    verify("chips-3", await inc.locator("span.rounded-ds").count(), 3);
+    verify("no-customer-tags", (await inc.innerText()).includes("۳ مشتری انتخاب‌شده"), true);
+    verify("no-tag-names", (await inc.innerText()).includes("آزمون چندفروشنده"), false);
+    await page.getByTestId("promotion-target-pane-selected").click();
+    await page.waitForTimeout(800);
+    verify("selected-table-rows", await page.getByTestId("promotion-target-selected-table").locator(".ag-row").count(), 3);
+    verify("selected-table-header", (await page.getByTestId("promotion-target-selected-table").innerText()).includes("مشتری"), true);
+    await page.getByTestId("promotion-target-pane-choose").click();
+    await page.waitForTimeout(300);
     await inc.getByRole("button", { name: "افزودن شرط" }).first().click();
     const field2 = inc.locator("select").filter({ has: page.locator('option[value="membershipTier"]') }).last();
     await field2.selectOption("membershipTier");
-    await inc.getByRole("checkbox", { name: "طلایی" }).check();
-    await inc.getByRole("checkbox", { name: "نقره‌ای" }).check();
+    const membershipValue = inc.getByRole("button", { name: "سطح عضویت" });
+    await membershipValue.click();
+    await inc.getByRole("checkbox", { name: "طلایی" }).click();
+    await page.waitForTimeout(200);
+    if (!(await inc.getByRole("checkbox", { name: "نقره‌ای" }).isVisible())) await membershipValue.click();
+    await inc.getByRole("checkbox", { name: "نقره‌ای" }).click();
+    await page.waitForTimeout(200);
+    verify("membership-multi-values", (await membershipValue.innerText()).includes("طلایی") && (await membershipValue.innerText()).includes("نقره‌ای"), true);
+    const ruleRow = inc.locator(".rule").last();
+    const fieldBox = await ruleRow.locator("select").first().boundingBox();
+    const operatorBox = await ruleRow.locator("select").nth(1).boundingBox();
+    const valueBox = await inc.getByRole("button", { name: "سطح عضویت" }).last().boundingBox();
+    verify("aligned-controls", Boolean(fieldBox && operatorBox && valueBox && Math.abs(fieldBox.y - operatorBox.y) <= 2 && Math.abs(fieldBox.y - valueBox.y) <= 2), true);
+    verify("red-remove-icon", await inc.getByRole("button", { name: "حذف" }).first().evaluate(el => el.className.includes("text-danger")), true);
     await inc.getByRole("button", { name: "افزودن گروه" }).first().click();
     await page.waitForTimeout(300);
     verify("nested-group", (await inc.getByRole("button", { name: "افزودن شرط" }).count()) >= 2, true);
+    verify("group-color", await inc.locator('[data-condition-depth="1"]').count(), 1);
+    verify("group-tint", await inc.locator('[data-condition-depth="1"]').first().evaluate(el => el.className.includes("border-s-info") || el.className.includes("border-s-warning")), true);
     await inc.getByRole("checkbox", { name: "نقیض (NOT)" }).first().check();
     verify("not-readable", await inc.getByRole("checkbox", { name: "نقیض (NOT)" }).first().isChecked(), true);
     await ex.getByRole("button", { name: "افزودن شرط" }).first().click();
     const exField = ex.locator("select").nth(1);
     await exField.selectOption("customerSegment");
-    await ex.getByRole("checkbox", { name: "عمده‌فروشی" }).check();
-    verify("explicit-exclusion", (await ex.innerText()).includes("عمده‌فروشی"), true);
+    await ex.getByRole("button", { name: "گروه مشتریان" }).click();
+    await ex.getByRole("checkbox", { name: "عمده‌فروشی" }).click();
+    await page.waitForTimeout(200);
+    verify("explicit-exclusion", (await ex.getByRole("button", { name: "گروه مشتریان" }).innerText()).includes("عمده‌فروشی"), true);
     // EN + responsive
     await page.getByTestId("promotion-preview-iface-en").click();
     await page.waitForTimeout(300);
     verify("en-direction", await page.getByTestId("promotion-design-preview").getAttribute("dir"), "ltr");
-    verify("en-target", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("Customers covered by the campaign"), true);
+    verify("en-target", (await page.getByTestId("promotion-preview-target-customers").innerText()).includes("Select customers"), true);
     for (const vp of [{ width: 1024, height: 800 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(vp);
       verify("no-overflow-" + vp.width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
@@ -126,3 +153,5 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
+

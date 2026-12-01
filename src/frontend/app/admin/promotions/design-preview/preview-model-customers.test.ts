@@ -5,6 +5,7 @@ import {
   previewCustomerTargetIssue,
   previewCustomerTargetMatches,
   previewEmptyCustomerTarget,
+  previewSelectedCustomers,
   type PreviewCustomerCondition,
   type PreviewCustomerTarget,
 } from "./preview-model-customers.ts";
@@ -53,6 +54,19 @@ test("exclusions take precedence even in all-customers mode", () => {
   const exclude = condition([rule("customerSegment", "in", ["vip"])]);
   assert.equal(previewCustomerTargetMatches(target(empty, exclude, "all"), { ...facts, customerGroups: ["vip"] }), false);
   assert.equal(previewCustomerTargetMatches(target(empty, exclude, "all"), facts), true);
+});
+
+test("selected customer rows derive from direct selection without duplicate tags", () => {
+  const rowA = { id: "customer-1", displayName: "مشتری یک", contact: "0912", orderCount: 2, lastActivityAt: null, status: "Active" };
+  const rowB = { id: "customer-2", displayName: "مشتری دو", contact: "0913", orderCount: 1, lastActivityAt: null, status: "Active" };
+  const include = condition([
+    rule("customerPartyId", "in", [rowA, rowB]),
+    condition([rule("customerPartyId", "in", [rowA])]),
+  ]);
+  const rows = previewSelectedCustomers(target(include, empty));
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((row) => row.displayName), ["مشتری یک", "مشتری دو"]);
+  assert.deepEqual(rows.map((row) => row.id), ["customer-1", "customer-2"]);
 });
 
 test("not-in never grants an empty selection and clone is independent", () => {
