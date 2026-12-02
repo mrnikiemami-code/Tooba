@@ -4,6 +4,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { mapProductWorkspaceView } from "./host-client.ts";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const listPath = path.join(root, "app/admin/product-list.tsx");
 const workspacePath = path.join(root, "app/admin/product-workspace-screen.tsx");
@@ -148,10 +150,19 @@ test("host-client maps core/category helpers and new workspace fields", () => {
   const host = fs.readFileSync(hostPath, "utf8");
   assert.match(host, /updateAdminProductCore/);
   assert.match(host, /assignAdminProductCategory/);
-  assert.match(host, /primaryCategoryId/);
-  assert.match(host, /categoryPath/);
-  assert.match(host, /shortDescription/);
-  assert.match(host, /translations/);
+  // Exercise the public Host client contract after the projection extraction.
+  for (const dto of [
+    { productId: "p", primaryCategoryId: "c", categoryPath: "A > B", shortDescription: "short", translations: [{ locale: "fa-IR", name: "کالا", shortDescription: "شرح" }] },
+    { ProductId: "p", PrimaryCategoryId: "c", CategoryPath: "A > B", ShortDescription: "short", Translations: [{ Locale: "fa-IR", Name: "کالا", ShortDescription: "شرح" }] },
+  ]) {
+    const view = mapProductWorkspaceView(dto);
+    assert.equal(view?.primaryCategoryId, "c");
+    assert.equal(view?.categoryPath, "A > B");
+    assert.equal(view?.shortDescription, "short");
+    assert.equal(view?.translations?.[0]?.locale, "fa-IR");
+    assert.equal(view?.translations?.[0]?.name, "کالا");
+    assert.equal(view?.translations?.[0]?.shortDescription, "شرح");
+  }
   const model = fs.readFileSync(modelPath, "utf8");
   assert.match(model, /ProductTranslationView/);
   assert.match(model, /primaryCategoryId\?/);
