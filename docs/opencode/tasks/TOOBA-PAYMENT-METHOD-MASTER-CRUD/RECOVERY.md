@@ -55,3 +55,17 @@ After `12e9fcffa06c3cd23b8cd0a5a338991883887f90`: central admin registry prefix 
 - AQ: 01 PASS, 02 FAIL, 03 PASS, 04 PASS, 05 PASS, 06 PASS, 07 FAIL (pre-existing), 08 PARTIAL/NOT_RUN. Official architect gate not run.
 - Evidence: `FINAL-CLOSURE-EVIDENCE.md`, `payment-final-*.json|log|txt`, `next-build-final-closure.log`, `payment-tests-final-closure.log`.
 - Remaining blockers: concurrent dependency deletion atomicity; view-only authorization projection; pre-existing frontend architecture failures; independent AQ/architect receipt.
+
+## 2026-12-02 TOOBA-PAYMENT-FINAL-VALIDATION (candidate 0128056482e4)
+
+- Exact branch/worktree/candidate verified; pre-existing unrelated dirty files preserved.
+- Preflight read-only passed on both DBs; canonical `Prepare` applied `20261202110000_EnforcePaymentMethodReferences` to both; post-check 3 validated restrictive FKs, 0 null reference columns, 3 triggers, zero pending.
+- Backend tests 179/179; frontend typecheck/build PASS; strict OpenSpec PASS.
+- Payment v2 integrity 71/71 on both editions, including sealed insert/delete ordering and foreign-key rejection of concurrent orphan creation.
+- Localization 39/39 on SingleStore; Marketplace UI 26/26; admin/anonymous/seller auth 200/401/403 in both editions.
+- View-only v2 NOT_RUN: independent real viewer did not obtain tenant membership in the running projection; no system-role edit/bypass.
+- Restored frontend refactors: fulfillment/returns/stories/composition pass; admin 4 failures and critical storefront 1 failure remain.
+- Frontend architecture command FAIL: exact debt 23 flat-path/9 export/13 size identities; no Payment identity; no baseline change.
+- AQ: 01 PASS, 02 NOT_RUN, 03 FAIL, 04 PASS, 05 PASS, 06 PASS, 07 FAIL, 08 NOT_RUN. Official gate not run.
+- Evidence: `FINAL-VALIDATION-EVIDENCE.md`, `payment-integrity-v2-*.json`, `payment-final-localization-tooba_alpha.json`, `payment-ui-final-validation-marketplace-result.json`, `frontend-*-regression.log`, `frontend-architecture-current.log`, `migration-final-validation.log`, `preflight-*.log`.
+- Final state: SingleStore preview restored on 3000/5088; no new branch/port/Host/DB; backups retained.

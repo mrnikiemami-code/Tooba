@@ -1,0 +1,22 @@
+{
+  "candidate": "0128056482e4b3f29e5b48613e66e546e74eddc7",
+  "edition": "SingleStore",
+  "db": "tooba_alpha",
+  "status": "FAIL",
+  "checks": [
+    {
+      "id": "admin-list",
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "id": "viewer-list",
+      "actual": 403,
+      "expected": 200
+    },
+    {
+      "id": "failure",
+      "reason": "AssertionError [ERR_ASSERTION]: viewer-list\n\n403 !== 200\n"
+    }
+  ]
+}

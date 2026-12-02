@@ -1,0 +1,363 @@
+{
+  "candidate": "0128056482e4b3f29e5b48613e66e546e74eddc7",
+  "edition": "Marketplace",
+  "db": "tooba_marketplace",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "db-name",
+      "actual": "tooba_marketplace",
+      "expected": "tooba_marketplace"
+    },
+    {
+      "id": "restrictive-fks",
+      "actual": 3,
+      "expected": 3
+    },
+    {
+      "id": "dev-context",
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "id": "dependencies-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "dependencies-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "hold-fk-identity",
+      "actual": "01a23683-8db6-7000-95cf-2f4458227c83",
+      "expected": "01a23683-8db6-7000-95cf-2f4458227c83"
+    },
+    {
+      "id": "hold-can-delete",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "id": "hold-delete-status",
+      "actual": 409,
+      "expected": 409
+    },
+    {
+      "id": "hold-delete-code",
+      "actual": "payment.method.has_dependencies",
+      "expected": "payment.method.has_dependencies"
+    },
+    {
+      "id": "attempt-inherits-method",
+      "actual": "01a23683-8db6-7000-95cf-2f4458227c83",
+      "expected": "01a23683-8db6-7000-95cf-2f4458227c83"
+    },
+    {
+      "id": "payment-can-delete",
+      "actual": false,
+      "expected": false
+    },
+    {
+      "id": "payment-delete-status",
+      "actual": 409,
+      "expected": 409
+    },
+    {
+      "id": "payment-delete-code",
+      "actual": "payment.method.has_dependencies",
+      "expected": "payment.method.has_dependencies"
+    },
+    {
+      "id": "dependency-payment-preserved",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "dependency-method-preserved",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "insert-commit-first-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "insert-commit-first-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "insert-commit-first-block-observed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "insert-commit-first-transaction-exit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "insert-commit-first-http",
+      "actual": 409,
+      "expected": 409
+    },
+    {
+      "id": "insert-commit-first-semantic",
+      "actual": "payment.method.has_dependencies",
+      "expected": "payment.method.has_dependencies"
+    },
+    {
+      "id": "insert-commit-first-payment",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "insert-commit-first-method",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "insert-commit-first-fk-identity",
+      "actual": "01a23683-94a8-7000-98fb-6ce5f6baba53",
+      "expected": "01a23683-94a8-7000-98fb-6ce5f6baba53"
+    },
+    {
+      "id": "insert-rollback-first-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "insert-rollback-first-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "insert-rollback-first-block-observed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "insert-rollback-first-transaction-exit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "insert-rollback-first-http",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "insert-rollback-first-payment",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "insert-rollback-first-method",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-commit-first-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "delete-commit-first-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "delete-commit-first-block-observed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "delete-commit-first-transaction-exit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-commit-first-insert-rejected",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "delete-commit-first-sqlstate",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "delete-commit-first-payment",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-commit-first-method",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-rollback-first-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "delete-rollback-first-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "delete-rollback-first-block-observed",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "delete-rollback-first-transaction-exit",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-rollback-first-insert-committed",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-rollback-first-payment",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "delete-rollback-first-method",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "bad-identity-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "bad-identity-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "other-identity-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "other-identity-fixture",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "wrong-id-rejected",
+      "actual": true,
+      "expected": true
+    },
+    {
+      "id": "wrong-id-no-payment",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-delete-aq-dependencies-5a200952-a9df-4722-b0fd-20a6f297d96a",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "cleanup-method-aq-dependencies-5a200952-a9df-4722-b0fd-20a6f297d96a",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-dependencies-5a200952-a9df-4722-b0fd-20a6f297d96a",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-delete-aq-insert-commit-first-0e1ebe29-882a-4987-ab4d-3f5eb6eaa269",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "cleanup-method-aq-insert-commit-first-0e1ebe29-882a-4987-ab4d-3f5eb6eaa269",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-insert-commit-first-0e1ebe29-882a-4987-ab4d-3f5eb6eaa269",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-method-aq-insert-rollback-first-1f5939c9-ae0f-4981-ad9a-3bb240af0515",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-insert-rollback-first-1f5939c9-ae0f-4981-ad9a-3bb240af0515",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-method-aq-delete-commit-first-db939855-e32d-41c9-af2e-9c70e3baf8f9",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-delete-commit-first-db939855-e32d-41c9-af2e-9c70e3baf8f9",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-delete-aq-delete-rollback-first-c273db53-2e75-4eca-9025-36b749a75504",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "cleanup-method-aq-delete-rollback-first-c273db53-2e75-4eca-9025-36b749a75504",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-delete-rollback-first-c273db53-2e75-4eca-9025-36b749a75504",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-delete-aq-bad-identity-e7ea59d9-8f56-48c0-b5f8-8d87e33403fa",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "cleanup-method-aq-bad-identity-e7ea59d9-8f56-48c0-b5f8-8d87e33403fa",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-bad-identity-e7ea59d9-8f56-48c0-b5f8-8d87e33403fa",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-delete-aq-other-identity-231af84e-1a3a-46e9-9823-64a2fc097de2",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "cleanup-method-aq-other-identity-231af84e-1a3a-46e9-9823-64a2fc097de2",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-payment-aq-other-identity-231af84e-1a3a-46e9-9823-64a2fc097de2",
+      "actual": 0,
+      "expected": 0
+    }
+  ]
+}
