@@ -6,6 +6,7 @@
  * SEO/تنظیمات/تاریخچه فعلاً از ناوبری تب پنهان‌اند (SEO در ترجمه‌ها موجود است).
  */
 
+import { toTreeNodes, workspaceStatusLabel, statusBadgeClass, collectDescendantIds } from "./catalog/category-tree-presentation.ts";
 import Link from "next/link";
 import { PanelLeftOpen } from "lucide-react";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -45,7 +46,6 @@ import {
   upsertCategoryTranslation,
   type CategoryPublicationStatus,
   type CategoryTranslationDto,
-  type CategoryTreeNodeDto,
   type CategoryWorkspaceSummary,
 } from "./catalog-category-api.ts";
 import { CategoryAttributesPanel } from "./category-attributes-panel.tsx";
@@ -125,51 +125,6 @@ interface TranslationDraft {
 
 function isTabId(value: string | undefined): value is TabId {
   return Boolean(value && TABS.some((t) => t.id === value));
-}
-
-function toTreeNodes(rows: CategoryTreeNodeDto[]): AppCategoryTreeNode[] {
-  return rows.map((r) => ({
-    id: r.id,
-    parentId: r.parentId,
-    name: r.name,
-    slug: r.slug,
-    status: r.status,
-    sortOrder: r.sortOrder,
-    isVisible: r.isVisible,
-    hasChildren: r.hasChildren,
-    productCount: r.productCount,
-  }));
-}
-
-/** برچسب وضعیت فقط برای workspace — درخت را تغییر نمی‌دهد. */
-function workspaceStatusLabel(status: CategoryPublicationStatus): string {
-  if (status === "Draft") return "پیش‌نویس";
-  if (status === "Published") return "منتشرشده";
-  return "بایگانی‌شده";
-}
-
-function statusBadgeClass(status: CategoryPublicationStatus): string {
-  if (status === "Published") return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (status === "Archived") return "bg-slate-50 text-slate-600 border-slate-200";
-  return "bg-amber-50 text-amber-800 border-amber-200";
-}
-
-function collectDescendantIds(nodes: AppCategoryTreeNode[], rootId: string): Set<string> {
-  const byParent = new Map<string | null, string[]>();
-  for (const n of nodes) {
-    const list = byParent.get(n.parentId) ?? [];
-    list.push(n.id);
-    byParent.set(n.parentId, list);
-  }
-  const out = new Set<string>();
-  const stack = [...(byParent.get(rootId) ?? [])];
-  while (stack.length) {
-    const id = stack.pop()!;
-    if (out.has(id)) continue;
-    out.add(id);
-    for (const child of byParent.get(id) ?? []) stack.push(child);
-  }
-  return out;
 }
 
 function localeUiSegment(locale: string): string {

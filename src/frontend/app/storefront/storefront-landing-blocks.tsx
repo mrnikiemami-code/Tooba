@@ -1,5 +1,6 @@
 "use client";
 
+import { slideImageSrc, slideHref, hasConfiguredSlides, shellForVariant } from "./storefront-hero-presentation.ts";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { LocalizedLink as Link } from "../../lib/i18n/LocalizedLink.tsx";
 import { ProductRailSection } from "./storefront-home-blocks.tsx";
@@ -22,7 +23,6 @@ import {
   heroSplitPanelPercent,
   heroVariantToSwiperEffect,
   readHeroSliderFields,
-  resolveHeroSlideHref,
   type HeroSlideConfig,
   type HeroSliderVariantId,
 } from "../../lib/storefront-composition/hero-slider-config.ts";
@@ -54,35 +54,6 @@ export function asIds(config: Record<string, unknown>, ...keys: string[]): strin
 
 export function titleOf(config: Record<string, unknown>, fallback: string): string {
   return typeof config.title === "string" && config.title.trim() ? config.title.trim() : fallback;
-}
-
-function slideImageSrc(slide: HeroSlideConfig): string {
-  if (slide.mediaAssetId.trim()) return storefrontMediaUrl(slide.mediaAssetId.trim());
-  if (slide.imageUrl.trim()) return slide.imageUrl.trim();
-  return "";
-}
-
-function slideHref(slide: HeroSlideConfig): string {
-  return resolveHeroSlideHref(slide) || slide.href.trim();
-}
-
-function hasConfiguredSlides(config: Record<string, unknown>): boolean {
-  return Array.isArray(config.slides) && config.slides.length > 0;
-}
-
-function shellForVariant(variant: HeroSliderVariantId): { shellClass: string; rounded: string } {
-  switch (variant) {
-    case "shapes":
-      return { shellClass: "px-2 sm:px-4 max-w-6xl mx-auto", rounded: "rounded-3xl" };
-    case "split":
-    case "diagonal":
-      return { shellClass: "px-2 sm:px-4", rounded: "rounded-3xl" };
-    case "editorial":
-    case "cinematic":
-    case "fullscreen":
-    default:
-      return { shellClass: "px-2 sm:px-4", rounded: "rounded-none md:rounded-3xl" };
-  }
 }
 
 const DIAMOND_CROSSFADE_MS = 700;
