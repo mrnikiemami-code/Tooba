@@ -141,7 +141,16 @@ describe("TB-P10-T022-R13 Final Builder Hardening", () => {
 
   it("keeps every implemented Variant human-named", () => {
     for (const v of VARIANTS.filter((row) => row.implemented)) {
-      assert.match(v.nameFa, /طرح/);
+      // LOCK-SF-375 explicitly fixes the names of the five additive Product Showcase variants.
+      const lockedNames: Record<string, string> = {
+        "product.sunny": "سانی", "product.money": "مانی", "product.cinematic": "سینمایی",
+        "product.cinematic-plus": "سینمایی پلاس", "product.explorer": "کاشف",
+      };
+      if (Object.hasOwn(lockedNames, v.key)) {
+        assert.equal(v.nameFa, lockedNames[v.key], v.key);
+      } else {
+        assert.match(v.nameFa, /طرح/, v.key);
+      }
       assert.ok((v.descriptionFa ?? "").trim().length > 0, v.key);
     }
   });

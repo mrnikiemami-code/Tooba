@@ -23,11 +23,11 @@ const sharedRenderer = readFileSync(join(root, "src/frontend/lib/storefront-comp
 const landingSections = readFileSync(join(root, "src/frontend/app/storefront/storefront-landing-sections.tsx"), "utf8");
 const locks = readFileSync(join(root, "docs/architecture/TOOBA-LOCKS.md"), "utf8");
 const catalogDomain = readFileSync(
-  join(root, "src/backend/Modules/Catalog/Tooba.Catalog.Domain/TemplateCatalog.cs"),
+  join(root, "src/backend/Modules/Catalog/Tooba.Catalog.Domain/TemplateCatalog/TemplateCatalog.cs"),
   "utf8",
 );
 const productEntity = readFileSync(
-  join(root, "src/backend/Modules/Catalog/Tooba.Catalog.Domain/CatalogDomain.cs"),
+  join(root, "src/backend/Modules/Catalog/Tooba.Catalog.Domain/Aggregates/CatalogProduct.cs"),
   "utf8",
 );
 

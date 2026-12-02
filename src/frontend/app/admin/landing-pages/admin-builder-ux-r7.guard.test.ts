@@ -20,7 +20,7 @@ const sharedRenderer = readFileSync(join(root, "src/frontend/lib/storefront-comp
 const bannerGrid = readFileSync(join(root, "src/frontend/app/storefront/storefront-home-blocks.tsx"), "utf8");
 const workspace = readFileSync(join(dir, "admin-template-selection-workspace.tsx"), "utf8");
 const fashionView = readFileSync(join(root, "src/frontend/app/template-preview/fashion/fashion-template-preview-view.tsx"), "utf8");
-const mediaAsset = readFileSync(join(root, "src/backend/Modules/Media/Tooba.Media.Domain/MediaAsset.cs"), "utf8");
+const mediaAsset = readFileSync(join(root, "src/backend/Modules/Media/Tooba.Media.Domain/Aggregates/MediaAsset.cs"), "utf8");
 const locks = readFileSync(join(root, "docs/architecture/TOOBA-LOCKS.md"), "utf8");
 const landingSections = readFileSync(join(root, "src/frontend/app/storefront/storefront-landing-sections.tsx"), "utf8");
 

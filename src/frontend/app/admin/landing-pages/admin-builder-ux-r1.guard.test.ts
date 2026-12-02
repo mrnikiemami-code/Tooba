@@ -12,6 +12,7 @@ const forms = fs.readFileSync(path.join(dir, "admin-landing-section-forms.tsx"),
 const wizard = fs.readFileSync(path.join(dir, "admin-section-wizard.tsx"), "utf8");
 const selector = fs.readFileSync(path.join(dir, "admin-resource-selector.tsx"), "utf8");
 const previews = fs.readFileSync(path.join(dir, "layout-aware-previews.tsx"), "utf8");
+const livePreview = fs.readFileSync(path.join(dir, "../../../lib/storefront-composition/variant-live-preview.tsx"), "utf8");
 
 test("section wizard replaces modal+drawer fragmentation", () => {
   assert.match(composer, /AdminSectionWizard/);
@@ -70,10 +71,15 @@ test("template/variant previews: banner slots stay layout-aware; picker uses liv
   assert.match(previews, /layoutAwareVariantPreview/);
   assert.match(previews, /banner\.two-equal/);
   assert.match(previews, /rounded-full/);
-  assert.match(previews, /data-layout-aware/);
-  // R10 removed geometric composition miniature from editor; R11 variant picker is live.
+  // LOCK-SF-360 supersedes the removed geometric DOM marker; verify the production renderer seam.
+  assert.match(livePreview, /data-variant-live-preview=\{key\}/);
+  assert.match(livePreview, /data-preview-fingerprint=\{key\}/);
+  assert.match(livePreview, /renderSharedLandingSection\(/);
+  assert.match(livePreview, /data-preview-content="production"/);
   assert.doesNotMatch(composer, /VariantPreviewCanvas/);
-  assert.match(wizard, /VariantLivePreview|data-variant-picker-v2/);
+  assert.doesNotMatch(wizard, /VariantPreviewCanvas/);
+  assert.match(wizard, /VariantLivePreview/);
+  assert.match(wizard, /data-variant-picker-v2/);
 });
 
 test("operations column metadata remains icon-only tooltip pattern", () => {

@@ -11,8 +11,8 @@ const root = join(dir, "../../../../../");
 const composer = readFileSync(join(dir, "admin-landing-page-composer.tsx"), "utf8");
 const api = readFileSync(join(dir, "admin-landing-pages-api.ts"), "utf8");
 const catalog = readFileSync(join(dir, "landing-section-catalog.ts"), "utf8");
-const hostComposer = readFileSync(join(root, "src/backend/Host/Tooba.Host/Admin/StoreLandingPageComposer.cs"), "utf8");
-const hostEndpoints = readFileSync(join(root, "src/backend/Host/Tooba.Host/Admin/StoreLandingPageEndpoints.cs"), "utf8");
+const catalogWorkspace = readFileSync(join(root, "src/backend/Modules/Catalog/Tooba.Catalog.Infrastructure/Directories/StoreLandingPageWorkspace.cs"), "utf8");
+const catalogEndpoints = readFileSync(join(root, "src/backend/Modules/Catalog/Tooba.Catalog.Endpoints/Admin/StoreLandingPages/CatalogStoreLandingPageAdminEndpoints.cs"), "utf8");
 const locks = readFileSync(join(root, "docs/architecture/TOOBA-LOCKS.md"), "utf8");
 
 test("Template Apply materializes full Fashion composition via replace API", () => {
@@ -24,8 +24,8 @@ test("Template Apply materializes full Fashion composition via replace API", () 
   assert.match(composer, /applyTemplateToDraft|replaceAdminLandingComposition|buildTemplateSectionPayloads/);
   assert.match(composer, /onConfirmTemplate|applyTemplateToDraft/);
   assert.match(api, /sections\/composition|replaceAdminLandingComposition/);
-  assert.match(hostComposer, /ReplaceCompositionAsync/);
-  assert.match(hostEndpoints, /sections\/composition/);
+  assert.match(catalogWorkspace, /ReplaceCompositionAsync/);
+  assert.match(catalogEndpoints, /sections\/composition/);
 });
 
 test("exact template order preserved in payloads", () => {
@@ -70,7 +70,7 @@ test("insert below section from in-row add action", () => {
   assert.match(composer, /openAddSectionWizard/);
   assert.match(composer, /insertAt/);
   assert.match(api, /insertAt/);
-  assert.match(hostComposer, /InsertAt/);
+  assert.match(catalogWorkspace, /InsertAt/);
   assert.doesNotMatch(composer, /insert-before-first/);
   assert.doesNotMatch(composer, /پیش‌نمایش هندسی جدا حذف شده است/);
 });
@@ -78,7 +78,7 @@ test("insert below section from in-row add action", () => {
 test("delete and disable preserve catalog / exclude published", () => {
   assert.match(composer, /delete-section-confirm|section-delete/);
   assert.match(composer, /section-toggle-enabled|section-disabled-badge/);
-  assert.match(hostComposer, /publicOnly[\s\S]*IsEnabled|Where\(x => x\.IsEnabled\)/);
+  assert.match(catalogWorkspace, /publicOnly[\s\S]*IsEnabled|Where\(x => x\.IsEnabled\)/);
   assert.match(composer, /دادهٔ کالا، دسته، برند/);
 });
 

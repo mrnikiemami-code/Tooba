@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { bannerSlotCountForVariant } from "../../../lib/storefront-composition/industry-templates.ts";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const list = readFileSync(join(dir, "admin-landing-pages-screen.tsx"), "utf8");
 const composer = readFileSync(join(dir, "admin-landing-page-composer.tsx"), "utf8");
 const wizard = readFileSync(join(dir, "admin-section-wizard.tsx"), "utf8");
 const forms = readFileSync(join(dir, "admin-landing-section-forms.tsx"), "utf8");
+const bannerSettings = readFileSync(join(dir, "admin-banner-slider-settings.tsx"), "utf8");
 const previews = readFileSync(join(dir, "layout-aware-previews.tsx"), "utf8");
 const workspace = readFileSync(join(dir, "admin-template-selection-workspace.tsx"), "utf8");
 const locks = readFileSync(join(dir, "../../../../../docs/architecture/TOOBA-LOCKS.md"), "utf8");
@@ -64,7 +66,21 @@ test("Banner editor geometry matches variant metadata", () => {
   assert.match(previews, /bannerSlotLayoutClass/);
   assert.match(previews, /banner\.two-equal/);
   assert.match(previews, /banner\.mosaic-2x2/);
-  assert.match(forms, /banner-slot-editor/);
+  // The canonical tabbed banner editor delegates slot count to the selected variant.
+  assert.match(forms, /bannerSlotCountForVariant\(variantKey \|\| "banner.single"\)/);
+  assert.match(forms, /<AdminBannerSliderSettings[\s\S]*?slotCount=\{slots\}/);
+  assert.match(bannerSettings, /readBannerItems\(value, slots\)/);
+  assert.match(bannerSettings, /data-testid="banner-item-tabs"/);
+  assert.match(bannerSettings, /items\.map\(/);
+  assert.match(bannerSettings, /onClick=\{\(\) => setActive\(index\)\}/);
+  for (const [key, count] of Object.entries({
+    "banner.single": 1, "banner.two-equal": 2, "banner.two-asymmetric": 2,
+    "banner.three": 3, "banner.one-large-two-small": 3,
+    "banner.four-grid": 4, "banner.mosaic-2x2": 4,
+    "banner.one-large-four-small": 5, "banner.eight-compact": 8,
+  })) {
+    assert.equal(bannerSlotCountForVariant(key), count, key);
+  }
 });
 
 test("Brand Manual uses canonical Resource Selector", () => {
