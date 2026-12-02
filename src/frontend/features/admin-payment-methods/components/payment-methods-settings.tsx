@@ -11,6 +11,7 @@ import {
   Input,
   MessageBox,
   ToastRegion,
+  Tabs,
   Select,
   useLegacyAdminGridDirectProps,
   createClientGridQueryAdapter,
@@ -19,12 +20,12 @@ import type { GridColumnDef, GridServerQuery } from "../../../design-system/data
 import { useLocale, useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { paymentMethodMessagesFor } from "../../../lib/i18n/messages";
 import { loadAdminLanguages } from "../../admin-languages";
+import { activePaymentMethodLanguages, type PaymentMethodLanguage } from "../model/payment-method-languages.ts";
 import {
   createPaymentMethod,
   deletePaymentMethod,
   loadPaymentMethods,
   updatePaymentMethod,
-  type PaymentMethodLanguageRow,
   type PaymentMethodRow,
   type PaymentMethodType,
   type PaymentMethodWrite,
@@ -89,7 +90,7 @@ export function AdminPaymentMethodsSettings() {
   const [languagesReady, setLanguagesReady] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PaymentMethodRow | null>(null);
   const [rows, setRows] = useState<PaymentMethodRow[]>([]);
-  const [languages, setLanguages] = useState<PaymentMethodLanguageRow[]>([]);
+  const [languages, setLanguages] = useState<PaymentMethodLanguage[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -109,9 +110,9 @@ export function AdminPaymentMethodsSettings() {
       setRows(methods.data);
     }
     if (languagesResult.state === "ok" && languagesResult.data) {
-      const known = languagesResult.data.filter(language => Boolean(language.languageId));
-      setLanguages(known.filter(language => language.active).map(language => ({...language, languageId: language.languageId!})).sort((a, b) => a.sortOrder - b.sortOrder));
-      setLanguagesReady(known.some(language => language.active));
+      const active = activePaymentMethodLanguages(languagesResult.data);
+      setLanguages(active);
+      setLanguagesReady(active.length > 0);
     } else {
       setLanguages([]);
     }
@@ -276,18 +277,29 @@ export function AdminPaymentMethodsSettings() {
           <div className="mt-3 border-t border-gray-100 pt-3">
             <p className="mb-2 text-xs font-bold text-gray-700">{m.translationHint}</p>
             {languages.length === 0 ? <p className="text-xs text-gray-500">{m.registryUnavailable}</p> : null}
-            <div className="grid gap-2 sm:grid-cols-2">
-              {languages.map((language) => (
-                <Field key={language.languageId} id={`payment-method-name-${language.code}`} label={`${language.nativeName} (${language.code})`}>
-                  <Input
-                    value={draft.translations[language.languageId] ?? ""}
-                    onChange={(event) => setDraft((current) => ({ ...current, translations: { ...current.translations, [language.languageId]: event.target.value } }))}
-                    disabled={busy}
-                    data-testid={`payment-method-translation-${language.code}`}
-                  />
-                </Field>
-              ))}
-            </div>
+            {languagesReady ? (
+              <div className="min-w-0 [&_[role=tablist]]:flex-wrap" data-testid="payment-method-language-tabs">
+                <Tabs
+                  key={languages.map(language => language.languageId).join(":")}
+                  tabs={languages.map(language => ({
+                    id: language.languageId,
+                    label: `${language.nativeName} (${language.code})`,
+                    panel: (
+                      <Field id={`payment-method-name-${language.code}`} label={`${m.nameLabel} — ${language.nativeName}`}>
+                        <Input
+                          dir={language.direction}
+                          lang={language.culture}
+                          value={draft.translations[language.languageId] ?? ""}
+                          onChange={(event) => setDraft((current) => ({ ...current, translations: { ...current.translations, [language.languageId]: event.target.value } }))}
+                          disabled={busy}
+                          data-testid={`payment-method-translation-${language.code}`}
+                        />
+                      </Field>
+                    ),
+                  }))}
+                />
+              </div>
+            ) : null}
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <Button type="button" tone="secondary" onClick={() => setEditingId(null)} disabled={busy}>{m.cancel}</Button>
