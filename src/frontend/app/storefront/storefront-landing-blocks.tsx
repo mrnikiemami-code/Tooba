@@ -254,7 +254,7 @@ function HeroDiamondSequential({
               aria-selected={i === active}
               aria-label={`اسلاید ${i + 1}`}
               className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                i === active ? "bg-sky-500" : "bg-white/70"
+                i === active ? "bg-primary" : "bg-surface/70"
               }`}
               onClick={() => goTo(i)}
             />
