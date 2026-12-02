@@ -53,6 +53,8 @@ public sealed class PaymentMethod
 
     /// <summary>Localized names owned by this method.</summary>
     private readonly List<PaymentMethodTranslation> _translations = [];
+
+    /// <summary>Read-only localized names owned by this method.</summary>
     public IReadOnlyList<PaymentMethodTranslation> Translations => _translations.AsReadOnly();
 
     /// <summary>True for the built-in gateway/manual/wallet identities that must remain resolvable.</summary>
@@ -209,6 +211,7 @@ public sealed class PaymentMethod
             ? sortOrder
             : throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTranslationInvalid));
 }
+
 
 
 
