@@ -1,6 +1,5 @@
 "use client";
 
-import { heroLayoutFromVariant, homeHeroLayoutFromVariant, storyLayoutFromVariant } from "./hero-story-layout.ts";
 import type { ReactNode } from "react";
 import type { SectionDisplayConfig } from "../../app/composition/composition-api.ts";
 import type {
@@ -53,6 +52,7 @@ import { resolveObjectPosition } from "./template-preview-context.ts";
 import type { CompositionSectionInstance, CompositionSurfaceRole } from "./types.ts";
 import { getVariant } from "./registry.ts";
 import { canonicalizeVariantKey, resolveSharedVariant } from "./resolve-variant.ts";
+import { heroVariantIdFromKey, type HeroSliderVariantId } from "./hero-slider-config.ts";
 import { surfaceRoleClass } from "../storefront-appearance/surface-role.ts";
 import {
   createFakeArticle,
@@ -93,6 +93,37 @@ export type SharedLandingRenderInput = {
   previewSource?: "sample" | "store";
   previewLocale?: string;
 };
+
+function heroLayoutFromVariant(variantKey: string): HeroSliderVariantId {
+  return heroVariantIdFromKey(variantKey);
+}
+
+function homeHeroLayoutFromVariant(
+  variantKey: string,
+): "full-width" | "contained" | "split" | "side-promos" | "editorial" {
+  const id = heroVariantIdFromKey(variantKey);
+  switch (id) {
+    case "shapes":
+      return "contained";
+    case "diagonal":
+      return "side-promos";
+    case "split":
+      return "split";
+    case "editorial":
+    case "cinematic":
+      return "editorial";
+    case "fullscreen":
+    default:
+      return "full-width";
+  }
+}
+
+function storyLayoutFromVariant(variantKey: string): "circle" | "image-circles" | "rounded-cards" | "icon-shortcuts" {
+  if (variantKey === "story.image-circles") return "image-circles";
+  if (variantKey === "story.rounded-cards") return "rounded-cards";
+  if (variantKey === "story.icon-shortcuts") return "icon-shortcuts";
+  return "circle";
+}
 
 function categoryLayoutFromVariant(variantKey: string): CategoryLayout {
   if (variantKey === "category.compact-tiles") return "compact-tiles";

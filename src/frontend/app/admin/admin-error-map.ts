@@ -3,11 +3,6 @@
  * متن خام HTTP / Bad Request / stack هرگز به UI برنمی‌گردد.
  */
 
-import { FULFILLMENT_OPERATION_ERROR_MESSAGES } from "../../lib/i18n/admin-fulfillment-error-messages.ts";
-import { RETURN_OPERATION_ERROR_MESSAGES } from "../../lib/i18n/admin-returns-error-messages.ts";
-import { CONTENT_MEDIA_ERROR_MESSAGES, CONTENT_EDITOR_ERROR_MESSAGES } from "../../lib/i18n/admin-content-error-messages.ts";
-import { LANDING_ERROR_MESSAGES } from "../../lib/i18n/admin-landing-error-messages.ts";
-
 export type AdminErrorLocale = "fa" | "en";
 
 const UNKNOWN_FA = "خطایی رخ داد. لطفاً دوباره تلاش کنید.";
@@ -412,7 +407,233 @@ const ADMIN_ERROR_MESSAGES: Record<string, { fa: string; en: string }> = {
     fa: "بازگردانی سفارش در این وضعیت مجاز نیست.",
     en: "Order restore is not allowed in the current state.",
   },
-  ...FULFILLMENT_OPERATION_ERROR_MESSAGES,
+  "fulfillment.tracking.locked_after_dispatch": {
+    fa: "پس از ارسال نمی‌توان کد رهگیری را اصلاح کرد.",
+    en: "Tracking cannot be corrected after dispatch.",
+  },
+  "fulfillment.tracking.nothing_to_correct": {
+    fa: "ابتدا کد رهگیری را ثبت کنید.",
+    en: "Assign tracking before correcting it.",
+  },
+  "fulfillment.tracking.invalid_state": {
+    fa: "اصلاح کد رهگیری در این وضعیت مرسوله مجاز نیست.",
+    en: "Tracking correction is not allowed in the current shipment state.",
+  },
+  "fulfillment.work_queue.cross_seller": {
+    fa: "انتخاب چندفروشنده برای عملیات گروهی مجاز نیست.",
+    en: "Cross-seller bulk selection is not allowed.",
+  },
+  "fulfillment.work_queue.incompatible": {
+    fa: "انتخاب ناسازگار است؛ همهٔ ردیف‌ها باید همان عملیات مجاز را داشته باشند.",
+    en: "Incompatible selection; all rows must share the same allowed action.",
+  },
+  "fulfillment.work_queue.bulk_unsupported": {
+    fa: "این عملیات گروهی پشتیبانی نمی‌شود.",
+    en: "This bulk action is not supported.",
+  },
+  "fulfillment.work_queue.bulk_empty": {
+    fa: "هیچ ردیفی برای عملیات گروهی انتخاب نشده است.",
+    en: "No rows were selected for the bulk action.",
+  },
+  "fulfillment.work_queue.bulk_failed": {
+    fa: "عملیات گروهی ارسال ناموفق بود.",
+    en: "The fulfillment bulk operation failed.",
+  },
+  "fulfillment.work_queue.shipment_missing": {
+    fa: "مرسولهٔ معتبر برای این عملیات یافت نشد.",
+    en: "No valid shipment was found for this operation.",
+  },
+  "fulfillment.work_queue.row_mismatch": {
+    fa: "ردیف انتخاب‌شده با دادهٔ سرور هم‌خوان نیست.",
+    en: "The selected row does not match server data.",
+  },
+  "fulfillment.missing": {
+    fa: "ارسال یافت نشد.",
+    en: "Fulfillment was not found.",
+  },
+  "fulfillment.order.not_found": {
+    fa: "سفارش مرتبط با این ارسال یافت نشد.",
+    en: "The seller order behind this fulfillment was not found.",
+  },
+  "fulfillment.order.payment_not_authorized": {
+    fa: "این سفارش هنوز پرداخت/تأمین تأییدشده ندارد؛ آماده‌سازی و ارسال فیزیکی پس از تأیید پرداخت ممکن است.",
+    en: "This order has no confirmed payment/supply authorization yet; physical preparation and dispatch require payment confirmation.",
+  },
+  "fulfillment.dispatch.invalid_state": {
+    fa: "ارسال در وضعیت فعلی مرسوله مجاز نیست.",
+    en: "Dispatch is not allowed in the current shipment state.",
+  },
+  "fulfillment.dispatch.tracking_required": {
+    fa: "بدون کد رهگیری نمی‌توان ارسال کرد.",
+    en: "A tracking reference is required before dispatch.",
+  },
+  "fulfillment.tracking.duplicate": {
+    fa: "این کد رهگیری قبلاً ثبت شده است.",
+    en: "This tracking code is already registered.",
+  },
+  "fulfillment.dispatch.already_dispatched": {
+    fa: "این مرسوله قبلاً ارسال شده است.",
+    en: "This shipment has already been dispatched.",
+  },
+  "fulfillment.shipment.void_after_dispatch": {
+    fa: "پس از ارسال نمی‌توان مرسوله را ابطال کرد.",
+    en: "A shipment cannot be voided after dispatch.",
+  },
+  "fulfillment.shipment.void_invalid_state": {
+    fa: "ابطال مرسوله در این وضعیت مجاز نیست.",
+    en: "The shipment cannot be voided in the current state.",
+  },
+  "fulfillment.nondelivery.reason_required": {
+    fa: "دلیل عدم تحویل را انتخاب کنید.",
+    en: "Select a non-delivery reason.",
+  },
+  "fulfillment.nondelivery.reason_invalid": {
+    fa: "دلیل عدم تحویل معتبر نیست.",
+    en: "The non-delivery reason is not valid.",
+  },
+  "fulfillment.nondelivery.note_invalid": {
+    fa: "توضیح عدم تحویل بیش از حد مجاز است.",
+    en: "The non-delivery note is too long.",
+  },
+  "fulfillment.nondelivery.after_delivered": {
+    fa: "برای مرسولهٔ تحویل‌شده عدم تحویل ثبت نمی‌شود.",
+    en: "A delivered parcel cannot be marked non-delivered.",
+  },
+  "fulfillment.nondelivery.invalid_status": {
+    fa: "ثبت عدم تحویل در وضعیت فعلی مرسوله مجاز نیست.",
+    en: "Non-delivery is not allowed in the current parcel state.",
+  },
+  "fulfillment.nondelivery.already_returning": {
+    fa: "این مرسوله در مسیر برگشت به مبدأ است.",
+    en: "This parcel is already returning to origin.",
+  },
+  "fulfillment.nondelivery.conflict": {
+    fa: "این مرسوله پیش‌تر به‌عنوان عدم تحویل ثبت شده است.",
+    en: "This parcel is already recorded as non-delivered.",
+  },
+  "fulfillment.return.invalid_status": {
+    fa: "شروع برگشت در وضعیت فعلی مرسوله مجاز نیست.",
+    en: "Starting the return is not allowed in the current parcel state.",
+  },
+  "fulfillment.return.already_received": {
+    fa: "دریافت این مرسوله در مبدأ قبلاً تأیید شده است.",
+    en: "The origin receipt of this parcel is already confirmed.",
+  },
+  "fulfillment.return.receipt_invalid_status": {
+    fa: "تأیید دریافت در مبدأ در وضعیت فعلی مرسوله مجاز نیست.",
+    en: "The origin receipt is not allowed in the current parcel state.",
+  },
+  "fulfillment.return.receipt_already_recorded": {
+    fa: "رسید دریافت این مرسوله قبلاً ثبت شده است.",
+    en: "A receipt is already recorded for this parcel.",
+  },
+  "fulfillment.return.receipt_conflict": {
+    fa: "رسید ثبت‌شده با اطلاعات ارسالی هم‌خوان نیست.",
+    en: "The recorded receipt does not match the submitted lines.",
+  },
+  "fulfillment.resend.original_required": {
+    fa: "مرسولهٔ مرجوعی برای ارسال مجدد مشخص نیست.",
+    en: "The returned original parcel is missing.",
+  },
+  "fulfillment.resend.original_not_returned": {
+    fa: "ارسال مجدد فقط پس از تأیید دریافت در مبدأ ممکن است.",
+    en: "A resend requires a confirmed origin receipt.",
+  },
+  "fulfillment.resend.method_mismatch": {
+    fa: "روش ارسال مجدد با روش پذیرفته‌شدهٔ اولیه هم‌خوان نیست.",
+    en: "The resend method does not match the original accepted method.",
+  },
+  "fulfillment.resend.line_foreign": {
+    fa: "این قلم در مرسولهٔ مرجوعی وجود ندارد.",
+    en: "This line does not belong to the returned parcel.",
+  },
+  "fulfillment.resend.exceeds_returned": {
+    fa: "تعداد ارسال مجدد از مقدار سالم دریافتی بیشتر است.",
+    en: "The resend quantity exceeds the usable received quantity.",
+  },
+  "fulfillment.resend.concurrency_conflict": {
+    fa: "ظرفیت برگشتی هم‌زمان تغییر کرد؛ فهرست را تازه‌سازی کنید و دوباره تلاش کنید.",
+    en: "The returned capacity changed concurrently; refresh and try again.",
+  },
+  // TB-263: the damaged-goods decision family. Every code the owning aggregate can answer with must have a
+  // concise operator sentence, so a known refusal is never presented as an unknown result.
+  "fulfillment.damage.replacement_unavailable": {
+    fa: "موجودی سالم این کالا برای جایگزینی کافی نیست؛ تصمیم ثبت شد و با رسیدن موجودی سالم همان تصمیم ادامه می‌یابد.",
+    en: "No healthy stock for the replacement right now; the decision is recorded and continues when stock arrives.",
+  },
+  "fulfillment.damage.original_reservation_missing": {
+    fa: "رزرو فروش اصلی این کالا قابل اثبات نیست؛ جایگزینی بدون آن انجام نمی‌شود.",
+    en: "The original sale reservation cannot be proven; the replacement does not proceed without it.",
+  },
+  "fulfillment.damage.reservation_conflict": {
+    fa: "رزرو دیگری به این جایگزینی متصل شده است؛ وضعیت مرسوله را تازه‌سازی کنید.",
+    en: "Another reservation is already attached to this replacement; refresh the parcel state.",
+  },
+  "fulfillment.damage.replacement_conflict": {
+    fa: "مرسولهٔ جایگزین دیگری به این تصمیم متصل شده است؛ وضعیت مرسوله را تازه‌سازی کنید.",
+    en: "Another replacement parcel is already attached to this decision; refresh the parcel state.",
+  },
+  "fulfillment.damage.resolution_intent_conflict": {
+    fa: "این درخواست با تصمیم ثبت‌شدهٔ کالای آسیب‌دیده یکسان نیست؛ همان تصمیم ثبت‌شده را ادامه دهید.",
+    en: "This request differs from the recorded damaged-goods decision; continue that recorded decision.",
+  },
+  "fulfillment.damage.exceeds_outstanding": {
+    fa: "مقدار واردشده از مقدار آسیب‌دیدهٔ تعیین‌تکلیف‌نشدهٔ همین مرسوله بیشتر است.",
+    en: "The quantity exceeds this parcel line's outstanding damaged quantity.",
+  },
+  "fulfillment.damage.no_damaged_quantity": {
+    fa: "این قلم مرسوله مقدار آسیب‌دیده ندارد.",
+    en: "This parcel line carries no damaged quantity.",
+  },
+  "fulfillment.damage.obligation_already_settled": {
+    fa: "این اقلام به مشتری تحویل شده‌اند؛ جایگزینی برای آن‌ها قابل تأمین نیست.",
+    en: "These units were delivered to the customer; no replacement can be provided for them.",
+  },
+  "fulfillment.damage.source_not_returned": {
+    fa: "این مرسوله هنوز در مبدأ دریافت فیزیکی نشده است.",
+    en: "This parcel has not been physically received back at origin yet.",
+  },
+  "fulfillment.damage.receipt_missing": {
+    fa: "برای این مرسوله رسید دریافت در مبدأ ثبت نشده است.",
+    en: "No origin receipt is recorded for this parcel.",
+  },
+  "fulfillment.damage.line_foreign": {
+    fa: "این قلم سفارش به مرسولهٔ انتخاب‌شده تعلق ندارد.",
+    en: "This order line does not belong to the selected parcel.",
+  },
+  "fulfillment.damage.resolution_cancelled": {
+    fa: "این تصمیم کالای آسیب‌دیده پیش از ارسال لغو شده است.",
+    en: "This damaged-goods decision was cancelled before dispatch.",
+  },
+  "fulfillment.damage.resolution_not_open": {
+    fa: "این تصمیم کالای آسیب‌دیده دیگر باز نیست؛ وضعیت مرسوله را تازه‌سازی کنید.",
+    en: "This damaged-goods decision is no longer open; refresh the parcel state.",
+  },
+  "fulfillment.damage.resolution_not_replacement": {
+    fa: "این تصمیم از نوع جایگزینی نیست.",
+    en: "This decision is not a replacement.",
+  },
+  "fulfillment.damage.resolution_not_found": {
+    fa: "تصمیم کالای آسیب‌دیده پیدا نشد؛ صفحه را تازه‌سازی کنید.",
+    en: "The damaged-goods decision was not found; refresh the page.",
+  },
+  "fulfillment.damage.replacement_missing": {
+    fa: "مرسولهٔ جایگزین متصل به این تصمیم پیدا نشد؛ صفحه را تازه‌سازی کنید.",
+    en: "The replacement parcel linked to this decision was not found; refresh the page.",
+  },
+  "fulfillment.damage.reservation_required": {
+    fa: "جایگزینی به رزرو اختصاصی موجودی سالم نیاز دارد.",
+    en: "The replacement needs its own healthy-stock reservation.",
+  },
+  "fulfillment.damage.replacement_source_required": {
+    fa: "جایگزینی به مرسولهٔ آسیب‌دیدهٔ مبدأ نیاز دارد.",
+    en: "The replacement needs the damaged source parcel.",
+  },
+  // TB-270-R2: a resend/replacement parcel leaves the warehouse only with its OWN confirmed dispatch plan.
+  "fulfillment.dispatch.plan_required": {
+    fa: "ابتدا زمان‌بندی این مرسوله را تأیید کنید؛ تا آن زمان ارسال مجاز نیست و موجودی مصرف نمی‌شود.",
+    en: "Confirm this parcel's dispatch plan first; until then dispatch is not authorized and no stock is consumed.",
+  },
   "order.shipment_plan.not_created": {
     fa: "فقط مرسولهٔ ساخته‌شده و ارسال‌نشده قابل زمان‌بندی است.",
     en: "Only a created, not-yet-dispatched parcel can be planned.",
@@ -713,7 +934,290 @@ const ADMIN_ERROR_MESSAGES: Record<string, { fa: string; en: string }> = {
     fa: "مقصد بازگشت وجه نامعتبر است.",
     en: "The refund destination is not valid.",
   },
-  ...RETURN_OPERATION_ERROR_MESSAGES,
+  "return.receipt.state_invalid": {
+    fa: "وثوق فیزیکی این مرجوعی بسته شده است؛ ثبت رسید تازه مجاز نیست.",
+    en: "Receiving for this return is closed; a new receipt is not allowed.",
+  },
+  "return.receipt.line_invalid": {
+    fa: "مقدار یا وضعیت یکی از اقلام رسید معتبر نیست.",
+    en: "A receipt line quantity or inspection value is not valid.",
+  },
+  "return.receipt.unit_quantity_invalid": {
+    fa: "مقدار ثبت‌شده با واحد همین قلم هم‌خوان نیست؛ برای واحدهای شمارشی فقط عدد صحیح و برای واحدهای وزنی حداکثر همان رقم اعشارِ واحد مجاز است.",
+    en: "The quantity does not match this line's unit: whole pieces accept only whole numbers, and weighed units accept only their own decimal places.",
+  },
+  "return.receipt.actor_required": {
+    fa: "ثبت‌کننده رسید مشخص نشده است. دوباره وارد شوید.",
+    en: "The receiving operator is not identified. Sign in again.",
+  },
+  "return.recovery.receiving_required": {
+    fa: "تا تکمیل دریافت و بازرسی کالا، این مرحله قابل انجام نیست.",
+    en: "This step needs the customer's goods received and inspected first.",
+  },
+  "return.recovery.evidence_conflict": {
+    fa: "اطلاعات ثبت‌شده با درخواست هم‌خوان نیست؛ نیاز به بررسی دارد.",
+    en: "The stored evidence contradicts the request and needs review.",
+  },
+  "return.recovery.stock_binding_required": {
+    fa: "برای برگشت این کالا به موجودی، اتصال انبار ثبت نشده است.",
+    en: "This line has no owning stock binding, so it cannot be restocked.",
+  },
+  "return.recovery.physical_resolution_required": {
+    fa: "کالای دریافت‌شده در این پرونده باید تعیین تکلیف شود.",
+    en: "The goods received on this case still owe a physical resolution.",
+  },
+  "return.recovery.attempt_unbound": {
+    fa: "تلاش بازگشت وجه معتبر و یکتا برای این پرونده پیدا نشد.",
+    en: "No single coherent refund attempt is bound to this case.",
+  },
+  "return.recovery.attempt_mismatch": {
+    fa: "تلاش بازگشت وجه انتخاب‌شده با پرونده هم‌خوان نیست.",
+    en: "The reviewed refund attempt does not match this case.",
+  },
+  "return.recovery.reason_required": {
+    fa: "برای رد مرجوعی، دلیل آن را بنویسید.",
+    en: "A rejection requires a reason.",
+  },
+  "return.recovery.reason_conflict": {
+    fa: "دلیل ثبت‌شده با این تصمیم هم‌خوان نیست.",
+    en: "The recorded reason does not match this decision.",
+  },
+  // TB-276: every code the connected reviewed workflow can answer with is localized, so a refusal reaches the
+  // operator as a Persian sentence instead of a generic failure or a raw machine token.
+  "return.not_owner": {
+    fa: "این مرجوعی به سفارش شما تعلق ندارد.",
+    en: "This return does not belong to your order.",
+  },
+  "return.line_missing": {
+    fa: "قلم انتخاب‌شده در این مرجوعی پیدا نشد.",
+    en: "The selected line is not part of this return.",
+  },
+  "return.quantity_precision": {
+    fa: "تعداد باید بزرگ‌تر از صفر و حداکثر با ۶ رقم اعشار باشد.",
+    en: "The quantity must be positive with at most 6 decimal places.",
+  },
+  "return.duplicate_line": {
+    fa: "هر قلم سفارش فقط یک بار در یک مرجوعی ثبت می‌شود.",
+    en: "Each order line can appear only once in a return.",
+  },
+  "return.idempotency_required": {
+    fa: "شناسهٔ یکتای این اقدام مشخص نشده است.",
+    en: "The unique occurrence key of this action is missing.",
+  },
+  "return.idempotency_conflict": {
+    fa: "این شناسهٔ اقدام قبلاً برای درخواست دیگری استفاده شده است.",
+    en: "This occurrence key was already used for a different request.",
+  },
+  "return.rejection_reason_required": {
+    fa: "برای رد مرجوعی، دلیل آن را بنویسید.",
+    en: "A rejection requires a reason.",
+  },
+  "return.decision.reason_conflict": {
+    fa: "دلیل ثبت‌شده با تصمیم قبلی این پرونده هم‌خوان نیست.",
+    en: "The recorded reason differs from this case's existing decision.",
+  },
+  "return.reject.invalid_state": {
+    fa: "در وضعیت فعلی این پرونده، رد مرجوعی مجاز نیست.",
+    en: "Rejecting is not allowed in the current state of this case.",
+  },
+  "return.receipt.occurrence_required": {
+    fa: "شناسهٔ این دریافت مشخص نشده است.",
+    en: "The occurrence key of this receipt is missing.",
+  },
+  "return.receipt.origin_invalid": {
+    fa: "ثبت دریافت برای این نوع مرجوعی مجاز نیست.",
+    en: "Receiving is not allowed for this kind of return.",
+  },
+  "return.receipt.over_received": {
+    fa: "مقدار ثبت‌شده از مقدار درخواستی این قلم بیشتر است.",
+    en: "The recorded quantity exceeds the quantity requested for this line.",
+  },
+  "return.receipt.conflict": {
+    fa: "این دریافت قبلاً با اطلاعات دیگری ثبت شده است.",
+    en: "This receipt was already recorded with different details.",
+  },
+  "return.receiving.incomplete": {
+    fa: "دریافت و بازرسی همهٔ اقلام این مرجوعی کامل نشده است.",
+    en: "Receiving and inspection of every line on this return is not complete.",
+  },
+  "return.recovery.kind_invalid": {
+    fa: "نوع اقدام پیگیری مشخص یا معتبر نیست.",
+    en: "The recovery action kind is missing or not valid.",
+  },
+  "return.recovery.state_mismatch": {
+    fa: "وضعیت این پرونده با اقدام انتخاب‌شده هم‌خوان نیست.",
+    en: "The case state does not match the selected action.",
+  },
+  "return.recovery.transaction_owned": {
+    fa: "این اقدام در وضعیت تراکنشی ناایمن اجرا شد و ثبت نشد.",
+    en: "The action ran inside an unsafe transaction and was not applied.",
+  },
+  // TB-279 / TB-279-R2: the operator correction, per-portion resolution, custody, allocation and budget refusals.
+  // TB-280: the same refusals said in shop language — no "plan", "version" or implementation nouns.
+  "return.resolution.required": {
+    fa: "برای این پرونده هنوز بررسی کالاها ثبت نشده است.",
+    en: "No reviewed item resolution has been published for this case yet.",
+  },
+  "return.resolution.incomplete": {
+    fa: "بررسی هنوز همهٔ اقلام را پوشش نمی‌دهد.",
+    en: "The reviewed resolution does not cover every line yet.",
+  },
+  "return.resolution.invalid": {
+    fa: "بررسی کالاها معتبر نیست؛ مقدار پذیرفته‌شده و رد‌شده را بازبینی کنید.",
+    en: "The item resolution is not valid; review the accepted and rejected portions.",
+  },
+  "return.resolution.received_exceeded": {
+    fa: "مقدار پذیرفته‌شده از مقدار دریافت‌شدهٔ همان وضعیت بیشتر است.",
+    en: "The accepted quantity exceeds the received quantity of that condition.",
+  },
+  "return.resolution.state_invalid": {
+    fa: "وضعیت این پرونده اجازهٔ ثبت یا تغییر بررسی را نمی‌دهد.",
+    en: "The case state does not allow publishing or changing a resolution.",
+  },
+  "return.resolution.version_stale": {
+    fa: "بررسی پس از بازبینی شما تغییر کرده است؛ صفحه را تازه کنید.",
+    en: "The resolution changed after you reviewed it; refresh the page.",
+  },
+  "return.resolution.actor_required": {
+    fa: "برای ثبت بررسی، هویت کاربر اپراتور لازم است.",
+    en: "An operator identity is required to publish a resolution.",
+  },
+  "return.resolution.item_invalid": {
+    fa: "یکی از اقلام بررسی به این پرونده تعلق ندارد یا نامعتبر است.",
+    en: "A resolution line does not belong to this case or is not valid.",
+  },
+  "return.resolution.portion_required": {
+    fa: "برای هر قلم باید مقدار پذیرفته‌شده و رد‌شدهٔ هر وضعیت مشخص شود.",
+    en: "Every line must declare its accepted and rejected portions per condition.",
+  },
+  "return.resolution.portion_invalid": {
+    fa: "یکی از بخش‌های اعلام‌شده با مقدار دریافت‌شدهٔ همان وضعیت هم‌خوان نیست.",
+    en: "A declared portion does not match the received quantity of that condition.",
+  },
+  "return.resolution.review_version_required": {
+    fa: "اطلاعات بازبینی‌شده همراه درخواست نبود؛ اقدامی انجام نشد.",
+    en: "The reviewed resolution version was missing from the request; nothing was applied.",
+  },
+  "return.correction.not_applicable": {
+    fa: "برای این پرونده بازگشایی برای بررسی دوباره مجاز نیست.",
+    en: "Reopening for review is not applicable to this case.",
+  },
+  "return.correction.state_invalid": {
+    fa: "وضعیت فعلی پرونده اجازهٔ بازگشایی برای بررسی دوباره را نمی‌دهد.",
+    en: "The current case state does not allow reopening for review.",
+  },
+  "return.correction.financial_effect_recorded": {
+    fa: "برای این پرونده اثر مالی ثبت شده است و بازگشایی تصمیم مجاز نیست.",
+    en: "A financial effect is recorded on this case, so the decision cannot be reopened.",
+  },
+  "return.correction.custody_recorded": {
+    fa: "برای این پرونده تحویل کالای رد‌شده ثبت شده است و بازگشایی مجاز نیست.",
+    en: "A rejected-goods handback is recorded, so reopening is not allowed.",
+  },
+  "return.correction.physical_effect_recorded": {
+    fa: "اثر فیزیکی (تعیین تکلیف کالا) ثبت شده است و بازگشایی مجاز نیست.",
+    en: "A physical effect is recorded, so reopening is not allowed.",
+  },
+  "return.correction.source_effect_recorded": {
+    fa: "اثر منبع (مرجوعی از سمت شرکت حمل) ثبت شده است و بازگشایی مجاز نیست.",
+    en: "A source-side effect is recorded, so reopening is not allowed.",
+  },
+  "return.correction.source_unsupported": {
+    fa: "بازگشایی برای مرجوعی‌های سمت شرکت حمل پشتیبانی نمی‌شود.",
+    en: "Reopening is not supported for courier-origin returns.",
+  },
+  "return.correction.capacity_conflict": {
+    fa: "ظرفیت مرجوعی این اقلام پیش از این توسط پروندهٔ دیگری مصرف شده است.",
+    en: "The return capacity of these lines was already consumed by another case.",
+  },
+  "return.correction.actor_required": {
+    fa: "برای بازگشایی تصمیم، هویت کاربر اپراتور لازم است.",
+    en: "An operator identity is required to reopen a decision.",
+  },
+  "return.correction.reason_required": {
+    fa: "دلیل بازبینی دوباره باید نوشته شود.",
+    en: "A reviewed reason is required.",
+  },
+  "return.correction.version_stale": {
+    fa: "تصمیم این پرونده پس از بازبینی شما تغییر کرده است؛ صفحه را تازه کنید.",
+    en: "The decision changed after you reviewed it; refresh the page.",
+  },
+  "return.correction.occurrence_conflict": {
+    fa: "این رخداد قبلاً با دلیل دیگری ثبت شده است.",
+    en: "This occurrence was already recorded with a different reason.",
+  },
+  "return.custody.item_invalid": {
+    fa: "قلم انتخاب‌شده برای تحویل به این پرونده تعلق ندارد.",
+    en: "The selected item does not belong to this case.",
+  },
+  "return.custody.quantity_invalid": {
+    fa: "مقدار تحویل با دقت واحد قلم یا باقی‌ماندهٔ رد‌شدهٔ همان وضعیت هم‌خوان نیست.",
+    en: "The handback quantity does not match the unit precision or the rejected remainder of that condition.",
+  },
+  "return.custody.proof_required": {
+    fa: "شاهد تحویل (شمارهٔ رسید یا صورت‌جلسه) لازم است.",
+    en: "A handback proof reference is required.",
+  },
+  "return.custody.recipient_invalid": {
+    fa: "تحویل‌گیرندهٔ ثبت‌شده معتبر نیست.",
+    en: "The recorded recipient is not valid.",
+  },
+  "return.custody.over_handed": {
+    fa: "مقدار تحویل از باقی‌ماندهٔ رد‌شدهٔ همان وضعیت بیشتر است.",
+    en: "The handback exceeds the rejected remainder of that condition.",
+  },
+  "return.custody.state_invalid": {
+    fa: "وضعیت این پرونده اجازهٔ ثبت تحویل کالای رد‌شده را نمی‌دهد.",
+    en: "The case state does not allow recording a rejected-goods handback.",
+  },
+  "return.custody.occurrence_conflict": {
+    fa: "این رخداد تحویل قبلاً با اطلاعات دیگری ثبت شده است.",
+    en: "This handback occurrence was already recorded with different details.",
+  },
+  "return.custody.actor_required": {
+    fa: "برای ثبت تحویل، هویت کاربر اپراتور لازم است.",
+    en: "An operator identity is required to record a handback.",
+  },
+  "return.custody.proof_kind_required": {
+    fa: "نوع شاهد تحویل مشخص نشده است.",
+    en: "The handback proof kind is missing.",
+  },
+  "return.custody.proof_kind_unavailable": {
+    fa: "شاهد «تحویل توسط شرکت حمل» در دسترس نیست؛ فقط تأیید اپراتور پذیرفته می‌شود.",
+    en: "The carrier delivered-back proof is not available; only an operator attestation is accepted.",
+  },
+  "return.allocation.required": {
+    fa: "این مرجوعی به سهم تحویل مشخصی متصل نشده است.",
+    en: "This return is not bound to a concrete delivery slice.",
+  },
+  "return.allocation.exceeded": {
+    fa: "مقدار این مرجوعی از ظرفیت باقی‌ماندهٔ سهم تحویل بیشتر است.",
+    en: "This return exceeds the remaining capacity of the delivery slice.",
+  },
+  "return.allocation.stale": {
+    fa: "سهم تحویل این مرجوعی منقضی یا تغییر کرده است.",
+    en: "The delivery slice of this return expired or changed.",
+  },
+  "return.allocation.legacy_ambiguous": {
+    fa: "سهم تحویل این پروندهٔ قدیمی به‌طور قطعی قابل تشخیص نیست؛ برای جلوگیری از تخصیص حدسی اقدامی انجام نشد.",
+    en: "The delivery slice of this legacy case cannot be proven; nothing was allocated rather than guessed.",
+  },
+  "return.refund.budget_exceeded": {
+    fa: "مجموع بازگشت وجه‌های این پرداخت از مبلغ پرداخت‌شده بیشتر می‌شود.",
+    en: "The refunds on this payment would exceed the amount that was paid.",
+  },
+  "return.refund.budget_binding_invalid": {
+    fa: "اتصال این بازگشت وجه به پرداخت صاحب پرونده معتبر نیست.",
+    en: "This refund is not lawfully bound to the case's owning payment.",
+  },
+  "return.refund.review_version_required": {
+    fa: "اطلاعات بازبینی‌شدهٔ تصمیم همراه درخواست نبود؛ اقدامی انجام نشد.",
+    en: "The reviewed decision version was missing from the request; nothing was applied.",
+  },
+  "return.approved_amount.conflict": {
+    fa: "مبلغ تأییدشدهٔ ثبت‌شده با بررسی بازبینی‌شده هم‌خوان نیست.",
+    en: "The stored approved amount does not match the reviewed resolution.",
+  },
   "order.note.invalid": {
     fa: "متن یادداشت معتبر نیست.",
     en: "The note text is not valid.",
@@ -762,13 +1266,250 @@ const ADMIN_ERROR_MESSAGES: Record<string, { fa: string; en: string }> = {
     fa: "ذخیره‌سازی رسانه در دسترس نیست. لطفاً بعداً دوباره تلاش کنید.",
     en: "Media storage is unavailable. Please try again later.",
   },
-  ...CONTENT_MEDIA_ERROR_MESSAGES,
+  "content.article.locale_locked": {
+    fa: "زبان این مقاله به‌دلیل وجود محتوا یا وابستگی‌های ثبت‌شده قابل تغییر نیست.",
+    en: "This article's language cannot be changed because content or dependencies are already set.",
+  },
+  "content.article.create_failed": {
+    fa: "ایجاد پیش‌نویس مقاله ناموفق بود.",
+    en: "Could not create the article draft.",
+  },
+  "content.author.not_found": {
+    fa: "نویسنده یافت نشد.",
+    en: "Author was not found.",
+  },
+  "content.author.inactive": {
+    fa: "نویسندهٔ غیرفعال برای انتساب جدید مجاز نیست.",
+    en: "An inactive author cannot be newly assigned.",
+  },
+  "content.author.required_for_publish": {
+    fa: "برای انتشار مقاله باید یک نویسنده انتخاب شود.",
+    en: "An author is required before publishing the article.",
+  },
+  "content.publish.not_ready": {
+    fa: "مقاله هنوز برای انتشار آماده نیست. موارد الزامی را تکمیل کنید.",
+    en: "The article is not ready to publish. Complete the required items.",
+  },
+  "content.publish.invalid_schedule": {
+    fa: "زمان انتشار معتبر نیست.",
+    en: "The publish schedule is invalid.",
+  },
+  "content.publish.forbidden": {
+    fa: "انتشار برای این وضعیت مجاز نیست.",
+    en: "Publishing is not allowed for this article state.",
+  },
+  "content.unpublish.invalid_state": {
+    fa: "لغو انتشار فقط برای مقالهٔ منتشرشده مجاز است.",
+    en: "Unpublish is only allowed for a published article.",
+  },
+  "content.preview.unavailable": {
+    fa: "پیش‌نمایش در دسترس نیست.",
+    en: "Preview is unavailable.",
+  },
+  "content.article.missing": {
+    fa: "مقاله یافت نشد.",
+    en: "Article was not found.",
+  },
+  "content.comment.not_found": {
+    fa: "نظر یافت نشد.",
+    en: "Comment was not found.",
+  },
+  "content.comment.article_not_found": {
+    fa: "مقالهٔ این نظر در دسترس نیست.",
+    en: "The article for this comment is unavailable.",
+  },
+  "content.comment.invalid_transition": {
+    fa: "این تغییر وضعیت برای نظر مجاز نیست.",
+    en: "That comment status change is not allowed.",
+  },
+  "content.comment.invalid_payload": {
+    fa: "اطلاعات نظر معتبر نیست.",
+    en: "The comment details are not valid.",
+  },
+  "content.comment.forbidden": {
+    fa: "اجازهٔ تعدیل این نظر را ندارید.",
+    en: "You are not allowed to moderate this comment.",
+  },
+  "content.comment.rejected": {
+    fa: "درخواست تعدیل نظر انجام نشد.",
+    en: "The comment moderation request could not be completed.",
+  },
+  "content.help.unavailable": {
+    fa: "راهنما در دسترس نیست.",
+    en: "Help content is temporarily unavailable.",
+  },
+  "content.article.already_archived": {
+    fa: "مقاله قبلاً بایگانی شده است.",
+    en: "The article is already archived.",
+  },
+  "content.article.archive_not_allowed": {
+    fa: "بایگانی برای این مقاله مجاز نیست.",
+    en: "Archive is not allowed for this article.",
+  },
   "localization.language.inactive": {
     fa: "زبان انتخاب‌شده فعال نیست.",
     en: "The selected language is not active.",
   },
-  ...CONTENT_EDITOR_ERROR_MESSAGES,
-  ...LANDING_ERROR_MESSAGES,
+  "content.update.rejected": {
+    fa: "ذخیرهٔ مقاله انجام نشد. لطفاً ورودی‌ها را بررسی کنید.",
+    en: "The article could not be saved. Please review the fields and try again.",
+  },
+  "content.category.language_mismatch": {
+    fa: "زبان دسته‌بندی باید با زبان مقاله یکسان باشد.",
+    en: "The category language must match the article language.",
+  },
+  "content.category.not_found": {
+    fa: "دستهٔ مقاله یافت نشد.",
+    en: "The article category was not found.",
+  },
+  "content.category.invalid_language": {
+    fa: "زبان دسته نامعتبر است.",
+    en: "The category language is not valid.",
+  },
+  "content.category.max_depth_exceeded": {
+    fa: "دسته‌بندی مقاله حداکثر می‌تواند دو سطح داشته باشد.",
+    en: "Article categories can have at most two levels.",
+  },
+  "content.category.invalid_parent": {
+    fa: "والد انتخاب‌شده برای دسته معتبر نیست.",
+    en: "The selected parent category is not valid.",
+  },
+  "content.category.inactive": {
+    fa: "دستهٔ بایگانی‌شده برای انتساب جدید مجاز نیست.",
+    en: "An archived category cannot be newly assigned.",
+  },
+  "content.category.cross_language_parent": {
+    fa: "والد باید همان زبان دسته باشد.",
+    en: "The parent category must use the same language.",
+  },
+  "content.category.slug_duplicate": {
+    fa: "این نامک برای یک دستهٔ دیگر در همین زبان استفاده شده است.",
+    en: "This slug is already used by another category in the same language.",
+  },
+  "content.tag.duplicate_name": {
+    fa: "این برچسب قبلاً ثبت شده است.",
+    en: "This tag already exists.",
+  },
+  "content.tag.language_mismatch": {
+    fa: "زبان برچسب باید با زبان مقاله یکسان باشد.",
+    en: "The tag language must match the article language.",
+  },
+  "content.tag.inactive": {
+    fa: "برچسب غیرفعال برای انتساب جدید مجاز نیست.",
+    en: "An inactive tag cannot be newly assigned.",
+  },
+  "content.tag.not_found": {
+    fa: "برچسب یافت نشد.",
+    en: "The tag was not found.",
+  },
+  "content.tag.invalid_name": {
+    fa: "نام برچسب معتبر نیست.",
+    en: "The tag name is not valid.",
+  },
+  "content.tag.invalid_language": {
+    fa: "زبان برچسب نامعتبر است.",
+    en: "The tag language is not valid.",
+  },
+  "content.tag.article_not_found": {
+    fa: "مقاله برای انتساب برچسب یافت نشد.",
+    en: "The article for tag assignment was not found.",
+  },
+  "content.article.media_not_found": {
+    fa: "رسانهٔ انتخاب‌شده در دسترس نیست یا یافت نشد.",
+    en: "The selected media asset is unavailable or was not found.",
+  },
+  "content.article.media.rejected": {
+    fa: "اختصاص رسانه به مقاله ناموفق بود.",
+    en: "Could not assign media to the article.",
+  },
+  "content.article.unsafe_body_media": {
+    fa: "بدنه شامل رسانهٔ ناامن است. فقط تصاویر کتابخانه مجازند.",
+    en: "The body contains unsafe media. Only library images are allowed.",
+  },
+  "landing.slug.invalid": {
+    fa: "آدرس صفحه معتبر نیست. فقط حروف، عدد و خط تیره استفاده کنید.",
+    en: "The page address is not valid.",
+  },
+  "landing.slug.reserved": {
+    fa: "این آدرس برای مسیرهای سامانه رزرو شده است. آدرس دیگری انتخاب کنید.",
+    en: "This address is reserved. Choose another page address.",
+  },
+  "landing.slug.duplicate": {
+    fa: "این آدرس در همین زبان قبلاً ثبت شده است.",
+    en: "This page address is already used in this language.",
+  },
+  "landing.title.required": {
+    fa: "عنوان صفحه لازم است.",
+    en: "A page title is required.",
+  },
+  "landing.status.invalid": {
+    fa: "وضعیت انتشار معتبر نیست.",
+    en: "The publication status is not valid.",
+  },
+  "landing.home.ineligible": {
+    fa: "فقط صفحهٔ منتشرشده را می‌توان خانه کرد.",
+    en: "Only a published page can be selected as Home.",
+  },
+  "landing.page.missing": {
+    fa: "صفحه یافت نشد.",
+    en: "The page was not found.",
+  },
+  "landing.section.limit": {
+    fa: "تعداد بخش‌های صفحه به سقف رسیده است.",
+    en: "This page has reached the section limit.",
+  },
+  "landing.section.type.invalid": {
+    fa: "این نوع بخش پشتیبانی نمی‌شود.",
+    en: "This section type is not supported.",
+  },
+  "landing.section.config.invalid": {
+    fa: "تنظیمات بخش معتبر نیست.",
+    en: "The section settings are not valid.",
+  },
+  "landing.section.config.forbidden": {
+    fa: "تنظیم اجرایی یا پرس‌وجوی آزاد مجاز نیست.",
+    en: "Executable or free-form query settings are not allowed.",
+  },
+  "landing.section.source.unsupported": {
+    fa: "این منبع هنوز پشتیبانی نمی‌شود.",
+    en: "This source is not supported yet.",
+  },
+  "landing.section.source.invalid": {
+    fa: "منبع انتخاب‌شده معتبر نیست.",
+    en: "The selected source is not valid.",
+  },
+  "landing.section.source.missing": {
+    fa: "منبع بخش را کامل کنید.",
+    en: "Complete the section source.",
+  },
+  "landing.section.ref.missing": {
+    fa: "مورد انتخاب‌شده در این فروشگاه نیست.",
+    en: "The selected item is not in this store.",
+  },
+  "landing.section.title.required": {
+    fa: "عنوان بخش لازم است.",
+    en: "A section title is required.",
+  },
+  "landing.section.text.required": {
+    fa: "متن بخش لازم است.",
+    en: "Section text is required.",
+  },
+  "landing.section.text.html": {
+    fa: "HTML در متن مجاز نیست.",
+    en: "HTML is not allowed in this text.",
+  },
+  "landing.section.take.invalid": {
+    fa: "تعداد نمایش باید بین ۱ تا ۲۴ باشد.",
+    en: "Display count must be between 1 and 24.",
+  },
+  "landing.section.reorder.invalid": {
+    fa: "ترتیب بخش‌ها کامل نیست.",
+    en: "The section order is incomplete.",
+  },
+  "landing.section.missing": {
+    fa: "بخش یافت نشد.",
+    en: "The section was not found.",
+  },
   "menu.title.required": { fa: "عنوان منو لازم است.", en: "Menu title is required." },
   "menu.key.duplicate": { fa: "کلید منو تکراری است.", en: "Menu key already exists." },
   "menu.missing": { fa: "منو یافت نشد.", en: "The menu was not found." },
