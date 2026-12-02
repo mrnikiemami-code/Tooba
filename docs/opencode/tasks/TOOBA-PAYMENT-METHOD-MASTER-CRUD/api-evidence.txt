@@ -1,0 +1,13 @@
+=== admin list ===
+[{"id":"01a234fb-75ef-7000-924b-38ad41de0fb3","code":"gateway","name":"درگاه بانکی","methodType":"Gateway","isActive":true,"sortOrder":10,"translations":[],"createdAt":"2026-12-02T04:20:24.687977+00:00","updatedAt":"2026-12-02T04:20:37.514967+00:00"},{"id":"01900000-0000-7000-8000-000000000002","code":"manual","name":"کارت به کارت","methodType":"Manual","isActive":true,"sortOrder":20,"translations":[],"createdAt":"2026-12-02T00:00:00+00:00","updatedAt":"2026-12-02T04:29:29.308465+00:00"},{"id":"01900000-0000-7000-8000-000000000003","code":"wallet","name":"کیف پول","methodType":"Wallet","isActive":true,"sortOrder":30,"translations":[],"createdAt":"2026-12-02T00:00:00+00:00","updatedAt":"2026-12-02T00:00:00+00:00"}]
+
+=== storefront ===
+{"methods":[{"code":"gateway","labelFa":"درگاه بانکی","descriptionFa":"پرداخت آنلاین از طریق درگاه"},{"code":"manual","labelFa":"کارت به کارت","descriptionFa":"پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود"}],"manualCardToCardEnabled":true,"manualProofRequirement":"Optional","manualPaymentInstructions":"مبلغ را به حساب اعلام‌شده فروشگاه واریز کنید و شماره پیگیری پرداخت را ثبت کنید."}
+
+=== system delete status ===
+409
+
+=== create/update/delete ev-pm-42d897bd ===
+{"id":"01a2350a-0101-7000-bff5-a2dd90879d8b","code":"ev-pm-42d897bd","name":"Evidence method","methodType":"Manual","isActive":true,"sortOrder":300,"translations":[],"createdAt":"2026-12-02T04:36:17.7934761+00:00","updatedAt":"2026-12-02T04:36:17.7934761+00:00"}
+{"id":"01a2350a-0101-7000-bff5-a2dd90879d8b","code":"ev-pm-42d897bd","name":"Evidence method updated","methodType":"Manual","isActive":false,"sortOrder":301,"translations":[],"createdAt":"2026-12-02T04:36:17.793476+00:00","updatedAt":"2026-12-02T04:36:17.8296069+00:00"}
+delete=204

@@ -1,0 +1,13 @@
+﻿      "module": "Payment",
+      "currentMigration": "20261202090000_AddPaymentMethodReference",
+      "module": "Payment",
+      "currentMigration": "20261202090000_AddPaymentMethodReference",
+  "edition": "Marketplace",
+  "database": "tooba_marketplace",
+      "module": "Payment",
+      "currentMigration": "20261202090000_AddPaymentMethodReference",
+  "edition": "Marketplace",
+  "database": "tooba_marketplace",
+      "module": "Payment",
+      "currentMigration": "20261202090000_AddPaymentMethodReference",
+PREPARED: build/database only; runtime acceptance still required.

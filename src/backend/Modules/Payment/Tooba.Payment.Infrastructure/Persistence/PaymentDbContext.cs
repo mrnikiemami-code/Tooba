@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Tooba.Persistence;
 using Tooba.Payment.Domain.Aggregates;
 using Tooba.Payment.Domain.ValueObjects;
@@ -47,6 +48,12 @@ public sealed class PaymentDbContext : DbContext
     /// <summary>override مهلت به‌ازای روش پرداخت.</summary>
     public DbSet<PaymentMethodHoldOverride> MethodHoldOverrides => Set<PaymentMethodHoldOverride>();
 
+    /// <summary>مرجع مرکزی روش‌های پرداخت.</summary>
+    public DbSet<PaymentMethod> Methods => Set<PaymentMethod>();
+
+    /// <summary>نام‌های محلی‌شدهٔ روش‌های پرداخت.</summary>
+    public DbSet<PaymentMethodTranslation> MethodTranslations => Set<PaymentMethodTranslation>();
+
     /// <summary>
     /// Outbox همین ماژول.
     /// </summary>
@@ -78,6 +85,32 @@ public sealed class PaymentDbContext : DbContext
             entity.HasIndex(x => new { x.Status, x.UnpaidTimeoutAt });
             entity.HasMany<PaymentAttempt>().WithOne().HasForeignKey(x => x.PaymentId);
             entity.HasMany<PaymentAllocation>().WithOne().HasForeignKey(x => x.PaymentId);
+        });
+        modelBuilder.Entity<PaymentMethod>(entity =>
+        {
+            entity.ToTable("payment_methods");
+            entity.HasKey(x => x.PaymentMethodId);
+            entity.Property(x => x.PaymentMethodId).ValueGeneratedNever();
+            entity.Property(x => x.Code).HasMaxLength(PaymentMethod.CodeMaxLength).IsRequired();
+            entity.Property(x => x.Name).HasMaxLength(PaymentMethod.NameMaxLength).IsRequired();
+            entity.Property(x => x.AccountingCode).HasMaxLength(PaymentMethod.AccountingCodeMaxLength);
+            entity.Property(x => x.MethodType).HasConversion<string>().HasMaxLength(32);
+            entity.HasIndex(x => x.Code).IsUnique();
+            entity.HasIndex(x => new { x.IsActive, x.SortOrder });
+            entity.UseXminAsConcurrencyToken();
+            entity.HasMany(x => x.Translations)
+                .WithOne()
+                .HasForeignKey(x => x.PaymentMethodId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+        });
+        modelBuilder.Entity<PaymentMethodTranslation>(entity =>
+        {
+            entity.ToTable("payment_method_translations");
+            entity.HasKey(x => x.TranslationId);
+            entity.Property(x => x.TranslationId).ValueGeneratedNever();
+            entity.Property(x => x.Name).HasMaxLength(PaymentMethodTranslation.NameMaxLength).IsRequired();
+            entity.HasIndex(x => new { x.PaymentMethodId, x.LanguageId }).IsUnique();
         });
         modelBuilder.Entity<PaymentMethodHoldOverride>(entity =>
         {
@@ -142,3 +175,5 @@ public sealed class PaymentDbContextFactory : IDesignTimeDbContextFactory<Paymen
         return new PaymentDbContext(options);
     }
 }
+
+

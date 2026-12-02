@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -90,4 +90,32 @@
   <data name="payment.reject.invalid_state" xml:space="preserve">
     <value>در وضعیت فعلی پرداخت، رد واریز امکان‌پذیر نیست.</value>
   </data>
-</root>
+  <data name="payment.method.not_found" xml:space="preserve">
+    <value>روش پرداخت پیدا نشد.</value>
+  </data>
+  <data name="payment.method.code_duplicate" xml:space="preserve">
+    <value>روش پرداختی با این کد از قبل وجود دارد.</value>
+  </data>
+  <data name="payment.method.code_invalid" xml:space="preserve">
+    <value>کد روش پرداخت معتبر نیست.</value>
+  </data>
+  <data name="payment.method.name_required" xml:space="preserve">
+    <value>نام روش پرداخت الزامی است.</value>
+  </data>
+  <data name="payment.method.translation_invalid" xml:space="preserve">
+    <value>ترجمهٔ روش پرداخت معتبر نیست.</value>
+  </data>
+  <data name="payment.method.has_dependencies" xml:space="preserve">
+    <value>این روش پرداخت سابقهٔ پرداخت مرتبط دارد و قابل حذف نیست؛ آن را غیرفعال کنید.</value>
+  </data>
+  <data name="payment.method.system_protected" xml:space="preserve">
+    <value>هویت روش‌های سیستمی درگاه، کارت‌به‌کارت و کیف‌پول قابل حذف نیست؛ آن‌ها را غیرفعال کنید.</value>
+  </data>
+  <data name="payment.method.concurrency_conflict" xml:space="preserve">
+    <value>این روش پرداخت توسط اپراتور دیگری تغییر کرده است؛ صفحه را دوباره بارگذاری کنید.</value>
+  </data>
+  <data name="payment.method.type_invalid" xml:space="preserve">
+    <value>نوع اجرای روش پرداخت معتبر نیست.</value>
+  </data></root>
+
+

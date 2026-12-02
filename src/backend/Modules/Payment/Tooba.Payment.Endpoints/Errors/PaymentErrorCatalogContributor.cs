@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.Payment.Contracts.Errors;
 
@@ -40,6 +40,15 @@ public sealed class PaymentErrorCatalogContributor : IErrorCatalogContributor
         D(PaymentErrorCodes.WebhookProviderMismatch, ErrorClassification.Conflict, StatusCodes.Status409Conflict, "Conflict"),
         D(PaymentErrorCodes.GatewayUnconfigured, ErrorClassification.Forbidden, StatusCodes.Status401Unauthorized, "Unauthorized"),
         D(PaymentErrorCodes.MethodNotManual, ErrorClassification.Business, StatusCodes.Status400BadRequest, "Bad Request"),
+        D(PaymentErrorCodes.MethodNotFound, ErrorClassification.NotFound, StatusCodes.Status404NotFound, "Not Found"),
+        D(PaymentErrorCodes.MethodCodeDuplicate, ErrorClassification.Conflict, StatusCodes.Status409Conflict, "Conflict"),
+        D(PaymentErrorCodes.MethodCodeInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest, "Bad Request"),
+        D(PaymentErrorCodes.MethodNameRequired, ErrorClassification.Validation, StatusCodes.Status400BadRequest, "Bad Request"),
+        D(PaymentErrorCodes.MethodTranslationInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest, "Bad Request"),
+        D(PaymentErrorCodes.MethodHasDependencies, ErrorClassification.Conflict, StatusCodes.Status409Conflict, "Conflict"),
+        D(PaymentErrorCodes.MethodSystemProtected, ErrorClassification.Conflict, StatusCodes.Status409Conflict, "Conflict"),
+        D(PaymentErrorCodes.MethodConcurrencyConflict, ErrorClassification.Conflict, StatusCodes.Status409Conflict, "Conflict"),
+        D(PaymentErrorCodes.MethodTypeInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest, "Bad Request"),
         D(PaymentErrorCodes.ConfirmInvalidState, ErrorClassification.Business, StatusCodes.Status400BadRequest, "Bad Request"),
         D(PaymentErrorCodes.RejectInvalidState, ErrorClassification.Business, StatusCodes.Status400BadRequest, "Bad Request"),
         // admin.authorization.denied / checkout.authentication_required are shared cross-cutting
@@ -59,3 +68,5 @@ public sealed class PaymentErrorCatalogContributor : IErrorCatalogContributor
             Severity: ErrorSeverity.Warning,
             SafeTitleFallback: fallback);
 }
+
+

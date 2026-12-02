@@ -1,0 +1,13 @@
+{
+  "candidate": "30407de09bd06e36dc2442d9ba99ccdca753bab6",
+  "localBuildId": "asTl5rAy5qNn-XTmJWWfo",
+  "status": "FAIL",
+  "checks": [
+    {
+      "id": "fatal",
+      "observed": "TimeoutError: page.waitForSelector: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"admin-settings-tab-paymentMethods\"]') to be visible\u001b[22m\n",
+      "expected": null
+    }
+  ],
+  "url": "http://localhost:3000/fa/admin/settings"
+}

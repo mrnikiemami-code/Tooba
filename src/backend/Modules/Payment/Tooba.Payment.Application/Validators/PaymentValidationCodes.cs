@@ -1,4 +1,4 @@
-namespace Tooba.Payment.Application.Validators;
+﻿namespace Tooba.Payment.Application.Validators;
 
 /// <summary>Stable machine codes for Payment FluentValidation transport input (never localized identity).</summary>
 public static class PaymentValidationCodes
@@ -77,4 +77,26 @@ public static class PaymentValidationCodes
 
     /// <summary>Webhook signature header must not be whitespace-only when supplied.</summary>
     public const string WebhookSignatureHeaderShape = "payment.validation.webhook_signature_header_shape";
+
+    /// <summary>Payment method identifier must be non-empty.</summary>
+    public const string MethodIdRequired = "payment.validation.method_id_required";
+
+    /// <summary>Payment method code must be a stable non-blank system code.</summary>
+    public const string MethodCodeShape = "payment.validation.method_code_shape";
+
+    /// <summary>Payment method name must not be blank.</summary>
+    public const string MethodNameShape = "payment.validation.method_name_shape";
+
+    /// <summary>Accounting code is optional but must not exceed its shape.</summary>
+    public const string MethodAccountingCodeShape = "payment.validation.method_accounting_code_shape";
+
+    /// <summary>Payment method execution type is required.</summary>
+    public const string MethodTypeShape = "payment.validation.method_type_shape";
+
+    /// <summary>Payment method sort order must not be negative.</summary>
+    public const string MethodSortOrderMin = "payment.validation.method_sort_order_min";
+
+    /// <summary>Payment method translations must be shape-valid.</summary>
+    public const string MethodTranslationsShape = "payment.validation.method_translations_shape";
 }
+

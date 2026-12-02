@@ -1,0 +1,48 @@
+{
+  "candidate": "30407de09bd06e36dc2442d9ba99ccdca753bab6",
+  "localBuildId": "YhfETst7_4JykhqTb5LLj",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "grid-visible",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "seed-rows",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "create-success",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "created-row",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "update-general",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "delete-success",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "mobile-no-overflow",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-page-errors",
+      "observed": [],
+      "expected": []
+    }
+  ],
+  "url": "http://127.0.0.1:3000/fa/admin/settings"
+}

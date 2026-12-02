@@ -1,0 +1,74 @@
+﻿using MediatR;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Results;
+using Tooba.Payment.Application.Admin.Models;
+using Tooba.Payment.Application.Composition;
+using Tooba.Payment.Application.Ports;
+using Tooba.Payment.Contracts.Errors;
+
+namespace Tooba.Payment.Application.Admin.Commands;
+
+/// <summary>Updates mutable payment-method data; the stable code is immutable.</summary>
+public sealed record UpdatePaymentMethodCommand(
+    Guid PaymentMethodId,
+    string Name,
+    string? AccountingCode,
+    string MethodType,
+    bool IsActive,
+    int SortOrder,
+    IReadOnlyList<PaymentMethodTranslationInput> Translations)
+    : IRequest<Result<PaymentMethodAdminDto>>;
+
+/// <summary>Updates an existing method.</summary>
+public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock clock, IIdGenerator ids)
+    : IRequestHandler<UpdatePaymentMethodCommand, Result<PaymentMethodAdminDto>>
+{
+    public Task<Result<PaymentMethodAdminDto>> Handle(
+        UpdatePaymentMethodCommand request,
+        CancellationToken cancellationToken) =>
+        PaymentOperation.ExecuteAsync(async () =>
+        {
+            var method = await store.FindByIdAsync(request.PaymentMethodId, cancellationToken).ConfigureAwait(false)
+                ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
+            method.Update(
+                request.Name,
+                request.AccountingCode,
+                PaymentMethodTypeParser.Parse(request.MethodType),
+                request.IsActive,
+                request.SortOrder,
+                request.Translations.Select(x => (ids.NewId(), x.LanguageId, x.Name)).ToArray(),
+                clock.UtcNow);
+            await store.SaveAsync(cancellationToken).ConfigureAwait(false);
+            return PaymentMethodAdminDto.FromDomain(method);
+        });
+}
+
+/// <summary>Deletes a dependency-free method; otherwise deactivation is required.</summary>
+public sealed record DeletePaymentMethodCommand(Guid PaymentMethodId) : IRequest<Result>;
+
+/// <summary>Deletes one reference row.</summary>
+public sealed class DeletePaymentMethodHandler(IPaymentMethodStore store)
+    : IRequestHandler<DeletePaymentMethodCommand, Result>
+{
+    public Task<Result> Handle(DeletePaymentMethodCommand request, CancellationToken cancellationToken) =>
+        PaymentOperation.ExecuteAsync(async () =>
+        {
+            var method = await store.FindByIdAsync(request.PaymentMethodId, cancellationToken).ConfigureAwait(false)
+                ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
+            if (Tooba.Payment.Contracts.Storefront.PaymentProviderCodes.IsManual(method.Code)
+                || method.Code is "gateway" or "wallet")
+            {
+                throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodSystemProtected));
+            }
+
+            if (await store.HasDependenciesAsync(method.Code, cancellationToken).ConfigureAwait(false))
+            {
+                throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodHasDependencies));
+            }
+
+            store.Remove(method);
+            await store.SaveAsync(cancellationToken).ConfigureAwait(false);
+        });
+}
+
+

@@ -1,4 +1,4 @@
-namespace Tooba.Payment.Contracts.Errors;
+﻿namespace Tooba.Payment.Contracts.Errors;
 
 /// <summary>
 /// Stable Payment semantic error codes for HTTP/use-case outcomes. Identity is the code itself —
@@ -49,6 +49,15 @@ public static class PaymentErrorCodes
         GatewayUnconfigured,
         AdminPaymentMissing,
         MethodNotManual,
+        MethodNotFound,
+        MethodCodeDuplicate,
+        MethodCodeInvalid,
+        MethodNameRequired,
+        MethodTranslationInvalid,
+        MethodHasDependencies,
+        MethodSystemProtected,
+        MethodConcurrencyConflict,
+        MethodTypeInvalid,
         ConfirmInvalidState,
         RejectInvalidState,
         CheckoutAuthenticationRequired,
@@ -148,6 +157,33 @@ public static class PaymentErrorCodes
     /// <summary>Payment provider is not a manual card-to-card method.</summary>
     public const string MethodNotManual = "payment.method.not_manual";
 
+    /// <summary>Payment method reference row was not found.</summary>
+    public const string MethodNotFound = "payment.method.not_found";
+
+    /// <summary>Payment method code is already used by another reference row.</summary>
+    public const string MethodCodeDuplicate = "payment.method.code_duplicate";
+
+    /// <summary>Payment method code is blank or violates the stable system-code shape.</summary>
+    public const string MethodCodeInvalid = "payment.method.code_invalid";
+
+    /// <summary>Payment method display name is required.</summary>
+    public const string MethodNameRequired = "payment.method.name_required";
+
+    /// <summary>Payment method translation is malformed or duplicated for a language.</summary>
+    public const string MethodTranslationInvalid = "payment.method.translation_invalid";
+
+    /// <summary>Payment method cannot be physically deleted because historical or operational rows depend on it.</summary>
+    public const string MethodHasDependencies = "payment.method.has_dependencies";
+
+    /// <summary>Built-in gateway/manual/wallet reference rows cannot be physically deleted.</summary>
+    public const string MethodSystemProtected = "payment.method.system_protected";
+
+    /// <summary>Payment method update conflicted with another concurrent update.</summary>
+    public const string MethodConcurrencyConflict = "payment.method.concurrency_conflict";
+
+    /// <summary>Payment method execution type is not supported.</summary>
+    public const string MethodTypeInvalid = "payment.method.type_invalid";
+
     /// <summary>Manual deposit confirm requested from an invalid state.</summary>
     public const string ConfirmInvalidState = "payment.confirm.invalid_state";
 
@@ -163,3 +199,5 @@ public static class PaymentErrorCodes
     /// <summary>Consumed from Inventory through the order supply port (Inventory-owned descriptor).</summary>
     public const string SupplyUnavailable = "inventory.supply.unavailable";
 }
+
+

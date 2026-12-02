@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Tooba.BuildingBlocks;
 using Tooba.Payment.Contracts.Errors;
 using Tooba.Payment.Application.Storefront.Models;
@@ -22,6 +22,7 @@ public sealed class StorefrontPaymentOrchestrator
     private readonly IWalletOrderPaymentPort _wallets;
     private readonly ICartPaymentQuoteReader _cartQuotes;
     private readonly IPaymentGatewayCatalogPort _catalog;
+    private readonly IPaymentMethodStore _methods;
     private readonly IMediaAssetUploadPort _media;
     private readonly IOrderUnpaidRetrySupplyPort _supply;
     private readonly IPaymentExpiryDirectory _expiry;
@@ -36,6 +37,7 @@ public sealed class StorefrontPaymentOrchestrator
         IWalletOrderPaymentPort wallets,
         ICartPaymentQuoteReader cartQuotes,
         IPaymentGatewayCatalogPort catalog,
+        IPaymentMethodStore methods,
         IMediaAssetUploadPort media,
         IOrderUnpaidRetrySupplyPort supply,
         IPaymentExpiryDirectory expiry,
@@ -49,6 +51,7 @@ public sealed class StorefrontPaymentOrchestrator
         _wallets = wallets;
         _cartQuotes = cartQuotes;
         _catalog = catalog;
+        _methods = methods;
         _media = media;
         _supply = supply;
         _expiry = expiry;
@@ -170,18 +173,26 @@ public sealed class StorefrontPaymentOrchestrator
             WalletEligible: true);
     }
 
-    public StorefrontPaymentMethodsDto ListPaymentMethods()
+    public async Task<StorefrontPaymentMethodsDto> ListPaymentMethodsAsync(CancellationToken cancellationToken)
     {
+        var active = await _methods.ListAsync(activeOnly: true, cancellationToken).ConfigureAwait(false);
         var methods = new List<StorefrontPaymentMethodOptionDto>();
-        if (_catalog.IsOnlineGatewayOffered())
-            methods.Add(new(PaymentProviderCodes.GatewayCatalog, "درگاه بانکی", "پرداخت آنلاین از طریق درگاه"));
-
-        if (_catalog.ManualCardToCardEnabled)
+        foreach (var method in active)
         {
-            methods.Add(new(
-                PaymentProviderCodes.Manual,
-                "کارت به کارت",
-                "پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود"));
+            // Only the stable codes with an existing executable adapter are offered. A newly
+            // created reference row does not create gateway/manual/wallet execution by itself.
+            if (string.Equals(method.Code, PaymentProviderCodes.GatewayCatalog, StringComparison.OrdinalIgnoreCase)
+                && method.MethodType == PaymentMethodType.Gateway
+                && _catalog.IsOnlineGatewayOffered())
+            {
+                methods.Add(new(method.Code, method.Name, "پرداخت آنلاین از طریق درگاه"));
+            }
+            else if (string.Equals(method.Code, PaymentProviderCodes.Manual, StringComparison.OrdinalIgnoreCase)
+                && method.MethodType == PaymentMethodType.Manual
+                && _catalog.ManualCardToCardEnabled)
+            {
+                methods.Add(new(method.Code, method.Name, "پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود"));
+            }
         }
 
         return new StorefrontPaymentMethodsDto(
@@ -596,3 +607,4 @@ public sealed class StorefrontPaymentOrchestrator
             canRetryUnpaid);
     }
 }
+

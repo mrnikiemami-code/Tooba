@@ -1,7 +1,6 @@
-"use client";
-
+﻿"use client";
 import { useEffect, useState } from "react";
-import { Clock, Globe2, Hash, Palette, Save, Settings, ShieldAlert, ShieldCheck, User } from "lucide-react";
+import { Clock, CreditCard, Globe2, Hash, Palette, Save, Settings, ShieldAlert, ShieldCheck, User } from "lucide-react";
 import { ErrorState, faWorkspaceMessages } from "../../../design-system";
 import { type Locale } from "../../../lib/i18n/locale.ts";
 import { readBrowserLocaleCookie, writeBrowserLocaleCookie } from "../../../lib/i18n/locale-cookie.ts";
@@ -46,9 +45,8 @@ import {
   type AppearanceSettingsView,
 } from "../appearance-settings-api.ts";
 import { AdminAppearanceSettingsForm } from "../admin-appearance-settings.tsx";
-
-type AdminSettingsTab = "profile" | "locale" | "quantity" | "holds" | "identity" | "limits" | "appearance";
-
+import { AdminPaymentMethodsSettings } from "../admin-payment-methods-settings.tsx";
+type AdminSettingsTab = "profile" | "locale" | "quantity" | "holds" | "identity" | "limits" | "appearance" | "paymentMethods";
 /**
  * تنظیمات اپراتور Admin — پروفایل شخصی + locale؛ بدون سوئیچ سراسری جعلی.
  */
@@ -60,7 +58,6 @@ export default function AdminSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   const [displayName, setDisplayName] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -96,7 +93,6 @@ export default function AdminSettingsPage() {
     inheritRetry: true,
     inheritMax: true,
   });
-
   async function refresh() {
     setDenied(false);
     setLoadError(null);
@@ -158,7 +154,6 @@ export default function AdminSettingsPage() {
       setAppearanceBackgroundDraft(appearanceResult.data.backgroundStyle);
     }
   }
-
   function applyHoldView(view: HoldPolicySettingsView) {
     setHolds(view);
     setHoldDraft({
@@ -172,18 +167,15 @@ export default function AdminSettingsPage() {
       setReservationDraft(draftFromView(view.reservationCycle));
     }
   }
-
   function parseHours(raw: string): number | null {
     const trimmed = raw.trim();
     if (!trimmed) return null;
     const parsed = Number(trimmed);
     return Number.isFinite(parsed) ? parsed : null;
   }
-
   useEffect(() => {
     void refresh();
   }, []);
-
   async function onSaveProfile() {
     if (!profile?.editable) return;
     setBusy(true);
@@ -213,7 +205,6 @@ export default function AdminSettingsPage() {
     setSuccess("پروفایل اپراتور ذخیره شد.");
     setBusy(false);
   }
-
   async function onSelectLocale(next: Locale) {
     setBusy(true);
     setError(null);
@@ -235,7 +226,6 @@ export default function AdminSettingsPage() {
     setSuccess("ترجیح زبان ذخیره شد.");
     setBusy(false);
   }
-
   async function onSaveRounding() {
     setBusy(true);
     setError(null);
@@ -255,7 +245,6 @@ export default function AdminSettingsPage() {
     setSuccess("گرد کردن سراسری مقدار ذخیره شد.");
     setBusy(false);
   }
-
   async function onSaveHolds() {
     setBusy(true);
     setError(null);
@@ -288,7 +277,6 @@ export default function AdminSettingsPage() {
     setSuccess("مهلت پرداخت و نگهداری سبد ذخیره شد.");
     setBusy(false);
   }
-
   async function onSaveIdentity() {
     setBusy(true);
     setError(null);
@@ -309,7 +297,6 @@ export default function AdminSettingsPage() {
     setSuccess("هویت مشتری در فرایند خرید ذخیره شد.");
     setBusy(false);
   }
-
   async function onSaveLimits() {
     setBusy(true);
     setError(null);
@@ -346,7 +333,6 @@ export default function AdminSettingsPage() {
     setSuccess("محدودیت سفارش‌های باز و رزرو ذخیره شد.");
     setBusy(false);
   }
-
   async function onSaveAppearance() {
     setBusy(true);
     setError(null);
@@ -370,7 +356,6 @@ export default function AdminSettingsPage() {
     setSuccess("ظاهر فروشگاه ذخیره شد.");
     setBusy(false);
   }
-
   function onCancelAppearance() {
     setAppearanceDraft(appearance?.paletteKey ?? "tooba-blue");
     setAppearanceThemeDraft(appearance?.themeMode ?? "LightOnly");
@@ -379,13 +364,11 @@ export default function AdminSettingsPage() {
     setError(null);
     setSuccess(null);
   }
-
   function onCancelHolds() {
     if (holds) applyHoldView(holds);
     setError(null);
     setSuccess(null);
   }
-
   if (denied) {
     return (
       <section data-testid="admin-settings-page">
@@ -398,7 +381,6 @@ export default function AdminSettingsPage() {
       </section>
     );
   }
-
   if (profile === undefined) {
     return (
       <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center text-gray-500" data-testid="admin-settings-loading">
@@ -406,7 +388,6 @@ export default function AdminSettingsPage() {
       </section>
     );
   }
-
   if (!profile) {
     return (
       <section data-testid="admin-settings-page">
@@ -419,9 +400,7 @@ export default function AdminSettingsPage() {
       </section>
     );
   }
-
   const readOnly = !profile.editable;
-
   return (
     <section className="max-w-3xl mx-auto" data-testid="admin-settings-page">
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
@@ -432,7 +411,6 @@ export default function AdminSettingsPage() {
           </div>
           <p className="text-sm text-gray-500 mt-1">پروفایل، زبان، ظاهر فروشگاه، و یک گرد کردن سراسری مقدار</p>
         </div>
-
         <div className="flex overflow-x-auto border-b border-gray-200 scrollbar-hide">
           {(
             [
@@ -443,6 +421,7 @@ export default function AdminSettingsPage() {
               { id: "identity" as const, label: "هویت خرید", icon: ShieldCheck },
               { id: "limits" as const, label: "سفارش باز", icon: ShieldAlert },
               { id: "appearance" as const, label: "ظاهر فروشگاه", icon: Palette },
+              { id: "paymentMethods" as const, label: "روش‌های پرداخت", icon: CreditCard },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -464,9 +443,8 @@ export default function AdminSettingsPage() {
             );
           })}
         </div>
-
         <div className="p-4 md:p-6">
-          {activeTab === "appearance" ? (
+          {activeTab === "paymentMethods" ? <AdminPaymentMethodsSettings /> : activeTab === "appearance" ? (
             <AdminAppearanceSettingsForm
               view={appearance}
               draftKey={appearanceDraft}
@@ -792,7 +770,6 @@ export default function AdminSettingsPage() {
                   پروفایل فقط‌خواندنی است.
                 </p>
               ) : null}
-
               <div>
                 <label className="text-sm font-medium text-gray-700">نام نمایشی</label>
                 <input
@@ -804,7 +781,6 @@ export default function AdminSettingsPage() {
                   data-testid="admin-settings-display-name"
                 />
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium text-gray-700">نام</label>
@@ -829,7 +805,6 @@ export default function AdminSettingsPage() {
                   />
                 </div>
               </div>
-
               <div>
                 <label className="text-sm font-medium text-gray-700">بیوگرافی</label>
                 <textarea
@@ -843,7 +818,6 @@ export default function AdminSettingsPage() {
                 />
                 <p className="text-[11px] text-gray-400 mt-1">{bio.length}/200</p>
               </div>
-
               {!readOnly ? (
                 <button
                   type="submit"
@@ -891,7 +865,6 @@ export default function AdminSettingsPage() {
               </div>
             </div>
           )}
-
           {success ? (
             <p className="mt-4 text-xs font-bold text-emerald-600" data-testid="admin-settings-success">
               {success}
@@ -907,3 +880,4 @@ export default function AdminSettingsPage() {
     </section>
   );
 }
+

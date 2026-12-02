@@ -75,6 +75,14 @@ Charge currency is the intent currency (T009 snapshot). Do not convert in Paymen
 
 Methods are adapters: card redirect, wallet, transfer, COD. Method ≠ Order type.
 
+### M1. Central payment-method reference
+
+Payment owns `payment.payment_methods` as the admin-governed selectable/display reference. A row has a stable immutable `Code`, a fallback name plus localized name rows, optional `AccountingCode`, a closed `MethodType` (`Gateway`, `Manual`, `Wallet`), activation and sort order. Audit timestamps and PostgreSQL `xmin` concurrency are standard.
+
+A reference row is **not** a provider adapter. The executable provider codes `gateway`, `manual` and `wallet` remain owned by the existing gateway/initiation paths. Creating a new row does not register an adapter or enable new execution. Storefront offers only active rows whose stable code already maps to an available execution family. Inactive rows remain resolvable for historical provider-code snapshots but are excluded from new selections. Built-in system identities cannot be physically deleted; dependency-free non-system rows may be deleted, otherwise deactivation is required.
+
+The Admin settings navigation exposes the CRUD surface using the existing AppDataGrid/forms and permissions. The authoritative read replaces hardcoded method option lists; provider configuration and method reference must not be conflated.
+
 ## N. COD / Offline / Manual Payments
 
 First-class Payment attempts with manual/COD adapter. Still Payment-owned; not a boolean on Order replacing the module.

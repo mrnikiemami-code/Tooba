@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
@@ -663,12 +663,13 @@ public sealed class PaymentArchitectureGuardTests
         var expected = new (string Capability, string Axis, string[] Files)[]
         {
             ("Admin", "Commands", [
-                "ConfirmAdminDepositCommand.cs", "ReconcileAdminPaymentCommand.cs", "RejectAdminDepositCommand.cs"]),
-            ("Admin", "Models", ["AdminPaymentGridDtos.cs"]),
-            ("Admin", "Queries", ["GetAdminPaymentQuery.cs", "QueryAdminPaymentsGridQuery.cs"]),
+                "ConfirmAdminDepositCommand.cs", "CreatePaymentMethodCommand.cs", "ReconcileAdminPaymentCommand.cs",
+                "RejectAdminDepositCommand.cs", "UpdatePaymentMethodCommand.cs"]),
+            ("Admin", "Models", ["AdminPaymentGridDtos.cs", "PaymentMethodAdminDtos.cs"]),
+            ("Admin", "Queries", ["GetAdminPaymentQuery.cs", "ListPaymentMethodsQuery.cs", "QueryAdminPaymentsGridQuery.cs"]),
             ("Admin", "Validators", [
                 "ConfirmAdminDepositCommandValidator.cs", "GetAdminPaymentQueryValidator.cs",
-                "QueryAdminPaymentsGridQueryValidator.cs", "ReconcileAdminPaymentCommandValidator.cs",
+                "PaymentMethodCommandValidators.cs", "QueryAdminPaymentsGridQueryValidator.cs", "ReconcileAdminPaymentCommandValidator.cs",
                 "RejectAdminDepositCommandValidator.cs"]),
             ("Storefront", "Commands", [
                 "CompleteSandboxPaymentCommand.cs", "InitiateStorefrontPaymentCommand.cs",
@@ -708,7 +709,7 @@ public sealed class PaymentArchitectureGuardTests
             ("Composition", ["PaymentOperation.cs"]),
             ("Models", ["PaymentGatewayActorContext.cs", "PaymentGatewayOutcomes.cs"]),
             ("Ports", [
-                "CommerceHoldPolicyPorts.cs", "PaymentDirectoryPorts.cs", "PaymentQueryPorts.cs",
+                "CommerceHoldPolicyPorts.cs", "PaymentDirectoryPorts.cs", "PaymentMethodPorts.cs", "PaymentQueryPorts.cs",
                 "PaymentStorefrontBoundaryPorts.cs", "PaymentWebhookPorts.cs"]),
             ("Validators", ["PaymentFluentRules.cs", "PaymentValidationCodes.cs"]),
         };
@@ -915,3 +916,4 @@ public sealed class PaymentArchitectureGuardTests
             .ToArray();
     }
 }
+

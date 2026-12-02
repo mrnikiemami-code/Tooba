@@ -1,0 +1,17 @@
+﻿{
+    "systemId":  "7644592530349551654",
+    "hostSha":  "2AC5D2EB0F3E46A3AD39E71E12A00DEBFA56F26380B8FC30969B3B3D88C692E8",
+    "marketplaceBackup":  {
+                              "database":  "tooba_marketplace",
+                              "file":  "D:\\Users\\User\\source\\repos\\SarvNewVer-opencode-iso-002\\.tmp-dev-dual-edition\\tooba_marketplace-fb99b87d105a4e0c8b15367c5a20ecff.dump",
+                              "sha256":  "4754890BBE803DCF6950828DBF8C6681AB6D822E15A690D9D7CCD0674492E754"
+                          },
+    "runnerSha":  "565651ACA5F2CD3CBCBDC9E88026CCB82E6D19EB40005FD119F68250F763CF67",
+    "preparedAt":  "2026-12-02T07:55:19.7278502+03:30",
+    "marketplaceOid":  "180368",
+    "alphaBackup":  {
+                        "database":  "tooba_alpha",
+                        "file":  "D:\\Users\\User\\source\\repos\\SarvNewVer-opencode-iso-002\\.tmp-dev-dual-edition\\tooba_alpha-d4060acd32064684945bbf2e5a3363d3.dump",
+                        "sha256":  "EB353BF3FE056538E1407968C7EEE48D07BDA86591F127F2AF4AAFF450B0B2BA"
+                    }
+}

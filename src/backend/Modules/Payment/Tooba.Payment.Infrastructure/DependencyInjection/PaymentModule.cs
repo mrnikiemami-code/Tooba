@@ -101,6 +101,7 @@ public sealed class PaymentModule : IToobaModule
         // without duplicating any provider/default/duration rule outside Payment.
         services.AddScoped<IPaymentProviderSelectionPort, PaymentProviderSelectionAdapter>();
         services.AddScoped<IPaymentHoldSettingsDirectory, PaymentHoldSettingsDirectory>();
+        services.AddScoped<IPaymentMethodStore, PaymentMethodStore>();
         services.AddScoped<IPaymentQueryDirectory, PaymentQueryDirectory>();
         services.AddScoped<IPendingPaymentReader, PendingPaymentBridge>();
         services.AddScoped<PaymentContractBridge>();

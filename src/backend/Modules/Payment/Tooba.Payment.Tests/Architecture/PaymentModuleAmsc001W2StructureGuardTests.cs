@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -87,10 +87,10 @@ public sealed class PaymentModuleAmsc001W2StructureGuardTests
         var applicationRoot = Path.Combine(Repo(), ModuleRoot, "Tooba.Payment.Application");
         var expected = new (string Capability, string Axis, int Count)[]
         {
-            ("Admin", "Commands", 3),
-            ("Admin", "Models", 1),
-            ("Admin", "Queries", 2),
-            ("Admin", "Validators", 5),
+            ("Admin", "Commands", 5),
+            ("Admin", "Models", 2),
+            ("Admin", "Queries", 3),
+            ("Admin", "Validators", 6),
             ("Storefront", "Commands", 6),
             ("Storefront", "Queries", 4),
             ("Storefront", "Validators", 9),
@@ -265,3 +265,4 @@ public sealed class PaymentModuleAmsc001W2StructureGuardTests
         throw new InvalidOperationException("repo root not found");
     }
 }
+

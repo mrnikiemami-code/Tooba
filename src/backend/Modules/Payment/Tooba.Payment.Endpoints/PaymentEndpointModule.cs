@@ -20,6 +20,7 @@ public static class PaymentEndpointModule
         ArgumentNullException.ThrowIfNull(app);
         PaymentStorefrontEndpoints.Map(app);
         PaymentAdminEndpoints.Map(app);
+        PaymentMethodAdminEndpoints.Map(app);
         PaymentWebhookEndpoints.Map(app);
         return app;
     }
