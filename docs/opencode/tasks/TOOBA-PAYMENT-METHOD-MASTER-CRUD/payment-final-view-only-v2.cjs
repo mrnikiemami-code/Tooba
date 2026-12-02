@@ -60,6 +60,8 @@ async function cleanup(code) {
     assert(uuid.test(admin) && admin.toLowerCase() !== viewer.toLowerCase(), "distinct real actor required");
     check("admin-list", (await api(admin)).status, 200);
     check("viewer-list", (await api(viewer)).status, 200);
+    check("admin-manage-probe", (await api(admin, "GET", "/manage-capability")).status, 204);
+    check("viewer-manage-probe", (await api(viewer, "GET", "/manage-capability")).status, 403);
     check("preflight-fixture-absent", codes.flatMap(persisted).length, 0);
     mayHaveWritten = true;
     const created = await api(admin, "POST", "", payload(codes[0]));

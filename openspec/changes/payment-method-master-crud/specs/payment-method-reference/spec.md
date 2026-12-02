@@ -24,3 +24,13 @@ Payment SHALL own a centralized, localized reference of selectable payment metho
 #### Scenario: create does not enable execution
 - **WHEN** an administrator creates a new reference row with no supported executable adapter
 - **THEN** no new payment execution path SHALL become available.
+
+#### Scenario: concurrent dependency and deletion
+- **WHEN** a dependency insert and a method delete race in the Payment database
+- **THEN** a committed dependency SHALL prevent deletion, and a committed deletion SHALL prevent the dependency from being inserted; no committed orphan is permitted.
+- **AND** rejected deletion due to a dependency SHALL return the existing dependency-conflict error.
+
+#### Scenario: authenticated view-only administrator
+- **WHEN** an administrator is authorized to read but lacks payment-method management permission
+- **THEN** list and detail SHALL remain readable, the manage-capability probe and every mutation SHALL be denied, and the UI SHALL expose no mutation controls.
+- **AND** if the authorization service is unavailable the UI SHALL fail closed; server-side mutation authorization remains authoritative.

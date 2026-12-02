@@ -21,10 +21,25 @@ public static class PaymentMethodAdminEndpoints
         ArgumentNullException.ThrowIfNull(app);
         var group = app.MapGroup("/v1/admin/payment-methods");
         group.MapGet("/", ListAsync);
+        group.MapGet("/manage-capability", ManageCapabilityAsync);
         group.MapGet("/{paymentMethodId:guid}", GetAsync);
         group.MapPost("/", CreateAsync);
         group.MapPut("/{paymentMethodId:guid}", UpdateAsync);
         group.MapDelete("/{paymentMethodId:guid}", DeleteAsync);
+    }
+
+    // Authorization-only probe: uses the exact mutation gate, without dispatching a write.
+    private static async Task<IResult> ManageCapabilityAsync(
+        IAdminPanelAccess adminAccess,
+        IAuthorizationService authz,
+        ICurrentEdition edition,
+        ICurrentTenant tenant,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        context.Response.Headers["Cache-Control"] = "no-store";
+        await RequireManageAsync(context, adminAccess, authz, edition, tenant, cancellationToken);
+        return Microsoft.AspNetCore.Http.Results.NoContent();
     }
 
     private static async Task<IResult> ListAsync(

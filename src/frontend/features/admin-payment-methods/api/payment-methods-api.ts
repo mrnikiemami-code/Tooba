@@ -1,5 +1,4 @@
 import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
-import { createAdminAccessApi, hasGlobalOwnerCapability } from "../../../app/access-control/access-control-api";
 
 function adminHeaders(extra?: Record<string, string>): Record<string, string> {
   const actor = typeof window === "undefined" ? "" : window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY) ?? "";
@@ -138,8 +137,8 @@ export async function deletePaymentMethod(id: string, expectedUpdatedAt: string)
 /** UI affordance only: every mutation still passes the canonical server authorization check. */
 export async function loadPaymentMethodManageCapability(): Promise<boolean> {
   try {
-    const effective = await createAdminAccessApi().getMyCapabilities();
-    return hasGlobalOwnerCapability(effective, "payment.methods.manage");
+    const response = await fetch("/v1/admin/payment-methods/manage-capability", { headers: adminHeaders(), cache: "no-store" });
+    return response.status === 204;
   } catch {
     return false;
   }

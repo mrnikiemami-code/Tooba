@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mapPaymentMethod } from "./payment-methods-api.ts";
+import { loadPaymentMethodManageCapability, mapPaymentMethod } from "./payment-methods-api.ts";
 
 test("delete capability requires explicit true from Payment authority", () => {
   const row = { id: "method-id", code: "manual", methodType: "Manual", isActive: true,
@@ -10,4 +10,23 @@ test("delete capability requires explicit true from Payment authority", () => {
   assert.equal(mapPaymentMethod({ ...row, canDelete: "true" })?.canDelete, false);
   assert.equal(mapPaymentMethod({ ...row, canDelete: true })?.canDelete, true);
   assert.equal(mapPaymentMethod({ ...row, CanDelete: true })?.canDelete, true);
+});
+
+
+test("manage affordance follows the exact server authorization probe and fails closed", async () => {
+  const original = globalThis.fetch;
+  try {
+    for (const status of [204, 200, 401, 403, 503]) {
+      globalThis.fetch = async (input, init) => {
+        assert.equal(input, "/v1/admin/payment-methods/manage-capability");
+        assert.equal(init?.cache, "no-store");
+        return new Response(null, { status });
+      };
+      assert.equal(await loadPaymentMethodManageCapability(), status === 204);
+    }
+    globalThis.fetch = async () => { throw new Error("network failure"); };
+    assert.equal(await loadPaymentMethodManageCapability(), false);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

@@ -111,6 +111,14 @@ Owner: Architect review. All changes are versioned on main; keep findings after 
 - **Proposed plan (NOT authorized):** locate shared footer owner, verify live copy and approved visual baseline, replace only copy with product-facing localized resources under existing design tokens, run mandatory critical storefront/visual tests.
 - **Acceptance:** customer copy without internal technology names and unchanged accepted Home/PDP visuals.
 
+### TF-013 — Existing frontend architecture guard debt (isolated from Payment)
+- **Status / priority:** OPEN_DEFERRED / P1 (architecture gate integrity). Owner: Architect; separate approved repair scope required. Owner approved deferral 2026-12-02, not a guard waiver or architecture acceptance.
+- **Surface:** Order/Fulfillment/Returns/Catalog/Storefront/Stories, admin shared clients, shipping authoring and composition. Exact file/export identities: [original raw log](../opencode/tasks/TOOBA-PAYMENT-METHOD-MASTER-CRUD/frontend-architecture-final-closure.log). FE-FOLDER-001: 23 paths; FE-FOLDER-002: 9 exports; FE-SIZE: 26 files (overlap possible; not 58 distinct defects).
+- **Evidence:** WORKER_REPORTED runtime guard failures at `31a5595226e28140dbe93ac1cd5d022e6ed8e662`, raw log and source reviewed. No exclusive Payment feature identity in that log. CODE_VERIFIED scope restoration `1f3c780fb43621101305af6c7de0d676cfe3f047`: all 34 unrelated frontend refactor paths restored/removed to pre-refactor blobs; experimental repair history preserved through `476fba055f35b72a98768b762b5968347177bb32`. Do not cherry-pick wholesale; review and validate each owning capability first. No fresh guard run.
+- **Harm:** mixed responsibility, large regression surface and persistent global architecture gate failures.
+- **Next bounded action:** separate owner-authorized task, exact guard reproduction and path/export ownership map, then cohesive extractions/moves and caller migrations with focused tests and mandatory visual checks for affected storefronts. No changes to guard definitions, baseline thresholds, exclusions, or immutable prior evidence. Related TF-001 and TF-003 remain open.
+- **Closure:** actual global frontend architecture command exit 0, no new violations, full affected build/typecheck and regression evidence, independent architect receipt. No task scheduled or started.
+
 ## Related observations (not separate authorized tasks)
 
 - **Admin order operations:** earlier assessment noted that pending-payment plus expired reservation may expose only cancel on the admin operations menu. Customer-facing checkout-scoped retry was subsequently fixed and live-accepted (`1ae919f2`, `c1dab07c`), but this **does not** establish that an admin operation should exist or is authorized. Treat as `NEEDS_REPRODUCTION` before filing an implementation task.

@@ -17,3 +17,8 @@ Payment currently exposes provider codes `gateway`, `manual` and `wallet` from g
 
 - A row is not an execution capability. Admin copy and API responses must say so.
 - Localized names are optional display data; the fallback name is used when a requested language has no row.
+
+## Closure correction — concurrency and permissions
+
+- Store immutable payment-method UUID references in Payment-owned payments, attempts and provider-specific hold overrides, without replacing execution-provider snapshots. Restrictive foreign keys and indexes enforce the committed-state invariant; PostgreSQL insert triggers assign and validate the reference for existing writers, with attempts inheriting the parent reference. Unknown historical mapping or conflicting attempt identity aborts migration; no history rewrite. Current source-supported online providers fake, fake-fail, webhook and fail-closed resolve to the built-in gateway method, while manual/wallet and exact custom references retain their stable codes. Verify actual provider inventory in both DEV databases before applying; do not invent mappings.
+- Read-only affordance uses the Payment-owned authorization-only GET manage-capability probe (204 only on the same authorization decision as POST/PUT/DELETE). It is never a substitute for server write authorization, adds no grant and does not dispatch a write. Existing list/detail and write payloads are unchanged.
