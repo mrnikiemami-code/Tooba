@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Tooba.Persistence;
 using Tooba.Payment.Domain.Aggregates;
@@ -71,6 +72,13 @@ public sealed class PaymentDbContext : DbContext
         modelBuilder.Entity<CustomerPayment>(entity =>
         {
             entity.ToTable("payments");
+            // PostgreSQL assigns the durable method reference from the existing execution identity.
+            // It is persistence metadata, not a replacement for the immutable ProviderCode snapshot.
+            entity.Property<Guid>("PaymentMethodId").HasColumnName("payment_method_id")
+                .ValueGeneratedOnAdd().Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+            entity.HasOne<PaymentMethod>().WithMany().HasForeignKey("PaymentMethodId")
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_payments_method_reference");
+            entity.HasIndex("PaymentMethodId").HasDatabaseName("ix_payments_method_reference");
             entity.HasKey(x => x.PaymentId);
             entity.Property(x => x.PaymentId).ValueGeneratedNever();
             entity.Property(x => x.Currency).HasMaxLength(8);
@@ -115,12 +123,26 @@ public sealed class PaymentDbContext : DbContext
         modelBuilder.Entity<PaymentMethodHoldOverride>(entity =>
         {
             entity.ToTable("payment_method_hold_overrides");
+            // PostgreSQL assigns the durable method reference from the existing execution identity.
+            // It is persistence metadata, not a replacement for the immutable ProviderCode snapshot.
+            entity.Property<Guid>("PaymentMethodId").HasColumnName("payment_method_id")
+                .ValueGeneratedOnAdd().Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+            entity.HasOne<PaymentMethod>().WithMany().HasForeignKey("PaymentMethodId")
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_payment_method_hold_overrides_method_reference");
+            entity.HasIndex("PaymentMethodId").HasDatabaseName("ix_payment_method_hold_overrides_method_reference");
             entity.HasKey(x => x.ProviderCode);
             entity.Property(x => x.ProviderCode).HasMaxLength(64);
         });
         modelBuilder.Entity<PaymentAttempt>(entity =>
         {
             entity.ToTable("attempts");
+            // PostgreSQL assigns the durable method reference from the existing execution identity.
+            // It is persistence metadata, not a replacement for the immutable ProviderCode snapshot.
+            entity.Property<Guid>("PaymentMethodId").HasColumnName("payment_method_id")
+                .ValueGeneratedOnAdd().Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+            entity.HasOne<PaymentMethod>().WithMany().HasForeignKey("PaymentMethodId")
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_attempts_method_reference");
+            entity.HasIndex("PaymentMethodId").HasDatabaseName("ix_attempts_method_reference");
             entity.HasKey(x => x.AttemptId);
             entity.Property(x => x.AttemptId).ValueGeneratedNever();
             entity.Property(x => x.ProviderCode).HasMaxLength(64);

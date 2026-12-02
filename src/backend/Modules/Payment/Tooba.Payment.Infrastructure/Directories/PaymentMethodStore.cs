@@ -46,10 +46,10 @@ public sealed class PaymentMethodStore(PaymentDbContext db) : IPaymentMethodStor
     public async Task<bool> HasDependenciesAsync(string code, CancellationToken cancellationToken)
     {
         var normalized = code.Trim().ToLowerInvariant();
-        var hasPayment = await db.Payments.AnyAsync(x => x.ProviderCode == normalized, cancellationToken).ConfigureAwait(false);
-        var hasAttempt = await db.Attempts.AnyAsync(x => x.ProviderCode == normalized, cancellationToken).ConfigureAwait(false);
-        var hasHoldOverride = await db.MethodHoldOverrides.AnyAsync(x => x.ProviderCode == normalized, cancellationToken).ConfigureAwait(false);
-        return hasPayment || hasAttempt || hasHoldOverride;
+        var methodIds = db.Methods.Where(x => x.Code == normalized).Select(x => x.PaymentMethodId);
+        return await db.Payments.AnyAsync(x => methodIds.Contains(EF.Property<Guid>(x, "PaymentMethodId")), cancellationToken).ConfigureAwait(false)
+            || await db.Attempts.AnyAsync(x => methodIds.Contains(EF.Property<Guid>(x, "PaymentMethodId")), cancellationToken).ConfigureAwait(false)
+            || await db.MethodHoldOverrides.AnyAsync(x => methodIds.Contains(EF.Property<Guid>(x, "PaymentMethodId")), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -68,6 +68,15 @@ public sealed class PaymentMethodStore(PaymentDbContext db) : IPaymentMethodStor
         catch (DbUpdateConcurrencyException)
         {
             throw new ContractOperationException(PaymentErrorCodes.MethodConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ForeignKeyViolation,
+            ConstraintName: "fk_payments_method_reference" or "fk_attempts_method_reference" or "fk_payment_method_hold_overrides_method_reference"
+        })
+        {
+            // The restrictive FK, not the advisory read, arbitrates concurrent inserts and deletes.
+            throw new ContractOperationException(PaymentErrorCodes.MethodHasDependencies);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_payment_methods_code" })
         {
