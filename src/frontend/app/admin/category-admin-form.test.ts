@@ -22,6 +22,8 @@ import {
   slugLooksLikeIdSuffixed,
 } from "./catalog-category-api.ts";
 
+import { workspaceStatusLabel } from "./catalog/category-tree-presentation.ts";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const screenPath = path.join(root, "app/admin/category-admin-screen.tsx");
 const apiPath = path.join(root, "app/admin/catalog-category-api.ts");
@@ -73,7 +75,10 @@ test("status localization uses Persian labels in workspace", () => {
   assert.match(screen, /پیش‌نویس/);
   assert.match(screen, /منتشرشده/);
   assert.match(screen, /بایگانی‌شده/);
-  assert.match(screen, /function workspaceStatusLabel/);
+  assert.match(screen, /workspaceStatusLabel\(workspace\.status\)/);
+  assert.equal(workspaceStatusLabel("Draft"), "پیش‌نویس");
+  assert.equal(workspaceStatusLabel("Published"), "منتشرشده");
+  assert.equal(workspaceStatusLabel("Archived"), "بایگانی‌شده");
   // raw English enum keys must not be primary UI labels in options text
   assert.match(screen, /<option value="Draft">پیش‌نویس<\/option>/);
   assert.match(screen, /<option value="Published">منتشرشده<\/option>/);
