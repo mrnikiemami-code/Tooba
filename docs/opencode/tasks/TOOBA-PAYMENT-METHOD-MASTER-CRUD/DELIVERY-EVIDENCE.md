@@ -16,7 +16,7 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path in both edit
 
 | Check | Result | Evidence |
 |---|---|---|
-| `dotnet test ...Tooba.Payment.Tests.csproj` | PASS 165/165 | `payment-tests.log` |
+| `dotnet test ...Tooba.Payment.Tests.csproj` | PASS 172/172 | `payment-tests-v153.log` |
 | Frontend `npm run typecheck` | PASS | console |
 | Frontend `npm run build` | PASS | `frontend-build.log` |
 | Frontend `npm run test:architecture` | PASS expected 0; actual 26 pre-existing, no new payment growth after settings-page compression | `frontend-architecture.log` |
@@ -31,16 +31,18 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path in both edit
 ## Runtime
 
 - SingleStore Host active on 5088; Next 3000 serving current frontend build.
-- Marketplace was switched in, API-verified, then SingleStore restored for owner-facing preview.
+- Marketplace was switched in, API and full modal/CRUD UI verified, then SingleStore restored for owner-facing preview.
 - Backups and prepared identity are in `.tmp-dev-dual-edition`; exact hashes/paths recorded in `migration-prepared.json`.
 
 ## Remaining limitations / blockers
 
-- Marketplace Admin settings initially returned `admin.invalid-response` because the existing operator profile had an empty `displayName`; an authorized profile PUT set a real display name without bypassing authorization. The full 23-check CRUD/edit/MessageBox/localization UI suite then passed on Marketplace.
+- Marketplace Admin settings initially returned `admin.invalid-response` because the existing operator profile had an empty `displayName`; an authorized profile PUT set a real display name without bypassing authorization. The full 26-check modal/CRUD/edit/MessageBox/localization UI suite then passed on Marketplace.
 - Translation names are persisted/re-read by Admin. Storefront resolves the registry language translation first and falls back to `Name`; it also returns legacy FA label fields plus the method-reference `label/description` and `walletLabel` fields. No provider adapter is created by a reference row.
 - The Payment method reference does not replace provider/gateway configuration. Payment hold overrides remain keyed by provider code by design.
 - Historical orders/payments continue to store provider-code snapshots; inactive reference rows do not erase history.
 - A broad repository-wide selector audit beyond checkout/storefront, admin hold-policy provider overrides, order history display and design-preview fixtures was not exhaustively rewritten; no production selector was removed.
+
+
 
 
 
