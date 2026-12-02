@@ -7,3 +7,6 @@
 - [x] Read active storefront choices from the reference while preserving stable provider codes.
 - [x] Add focused payment-method behavior tests and architecture allowlist coverage.
 - [x] Validate OpenSpec and record delivery evidence.
+
+- [ ] Verify repaired AccessControl membership projection, explicit capability denial/outage and no HTTP bootstrap self-enrollment in both existing DEV editions; preserve authorized admin/seller workflows.
+- [ ] Run complete affected Landing regression suite and real browser proofs; complete independent eight-AQ receipt.

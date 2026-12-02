@@ -500,3 +500,9 @@ AI retrieval and tools are authorization-aware: SpiceDB remains the decision sys
 - Production hosting choice
 - Final ADR
 - Shopeiva as requirements
+
+## W.1 — AccessControl capability and bootstrap boundary (2026-12-03 correction)
+
+Panel membership (`tenant#view` or `party#view`) is a necessary outer gate, never a substitute for explicit AccessControl capabilities. Denied capability returns 403; unavailable authorization returns 503. An ordinary member cannot self-enroll through HTTP bootstrap: reconciliation is restricted to a previously assigned, active system platform administrator, never creates an assignment for the caller, and uses the trusted provisioning path for initial administrator commissioning. Keep the distinction between business tenant and synthetic Marketplace authorization scope.
+
+Development-only InMemory projection replay restores durable assignments after managed process restart in both editions; Marketplace reads Tenant-NULL roles in the existing Marketplace database. The replay is not production membership provisioning, does not change role/grant persistence, and is not a replacement for SpiceDB production policy. AccessControl owns projection; Host binds trusted commerce context. The source correction is not an acceptance receipt; both-edition positive and negative runtime evidence remains mandatory.

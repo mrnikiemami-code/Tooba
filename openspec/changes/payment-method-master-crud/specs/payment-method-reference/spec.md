@@ -34,3 +34,11 @@ Payment SHALL own a centralized, localized reference of selectable payment metho
 - **WHEN** an administrator is authorized to read but lacks payment-method management permission
 - **THEN** list and detail SHALL remain readable, the manage-capability probe and every mutation SHALL be denied, and the UI SHALL expose no mutation controls.
 - **AND** if the authorization service is unavailable the UI SHALL fail closed; server-side mutation authorization remains authoritative.
+
+- **AND** the view-only actor SHALL NOT be able to obtain management permission indirectly through AccessControl role/assignment mutations or self-enrollment via its HTTP bootstrap.
+
+#### Scenario: Development authorization projection after restart
+- **WHEN** either existing managed Development edition restarts using the InMemory authorization adapter with a durable, correctly scoped view-only platform assignment
+- **THEN** the authorization projection SHALL restore membership without inventing additional permissions or durable assignments.
+- **AND** Marketplace SHALL use its existing platform authorization scope and Tenant-NULL durable roles, without creating a business tenant.
+- **AND** production or non-InMemory modes SHALL NOT execute this Development replay.
