@@ -39,11 +39,28 @@ public sealed class AccessControlInMemoryProjectionRecovery : IAccessControlInMe
     }
 
     /// <inheritdoc />
-    public async Task<AccessControlInMemoryProjectionRecoveryResult> RecoverAsync(
+    public Task<AccessControlInMemoryProjectionRecoveryResult> RecoverAsync(
         string tenantId,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+        return RecoverCoreAsync(tenantId, tenantId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<AccessControlInMemoryProjectionRecoveryResult> RecoverMarketplaceAsync(
+        string platformAuthorizationScope,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(platformAuthorizationScope);
+        return RecoverCoreAsync(null, platformAuthorizationScope, cancellationToken);
+    }
+
+    private async Task<AccessControlInMemoryProjectionRecoveryResult> RecoverCoreAsync(
+        string? roleTenantId,
+        string authorizationScope,
+        CancellationToken cancellationToken)
+    {
 
         if (!_environment.IsDevelopment()
             || !string.Equals(_options.Mode, "InMemory", StringComparison.OrdinalIgnoreCase))
@@ -53,7 +70,7 @@ public sealed class AccessControlInMemoryProjectionRecovery : IAccessControlInMe
 
         // Durable authority only: non-archived roles scoped to this tenant.
         var roles = await _db.Roles.AsNoTracking()
-            .Where(r => r.TenantId == tenantId && !r.IsArchived)
+            .Where(r => r.TenantId == roleTenantId && !r.IsArchived)
             .Select(r => new { r.Id, r.OwnerScopeKind, r.OwnerScopeId })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -66,7 +83,7 @@ public sealed class AccessControlInMemoryProjectionRecovery : IAccessControlInMe
         var roleIds = roles.Select(r => r.Id).ToList();
         var assignments = await _db.Assignments.AsNoTracking()
             .Where(a => roleIds.Contains(a.RoleId))
-            .Select(a => new { a.UserId, a.OwnerScopeKind, a.OwnerScopeId })
+            .Select(a => new { a.RoleId, a.UserId, a.OwnerScopeKind, a.OwnerScopeId })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -75,8 +92,13 @@ public sealed class AccessControlInMemoryProjectionRecovery : IAccessControlInMe
         var partyMemberships = 0;
         var seenSync = new HashSet<(Guid UserId, AccessOwnerScopeKind Kind, Guid? OwnerScopeId)>();
 
+        var roleScopes = roles.ToDictionary(role => role.Id);
         foreach (var row in assignments)
         {
+            var role = roleScopes[row.RoleId];
+            if (role.OwnerScopeKind != row.OwnerScopeKind || role.OwnerScopeId != row.OwnerScopeId)
+                continue;
+
             var key = (row.UserId, row.OwnerScopeKind, row.OwnerScopeId);
             if (!seenSync.Add(key))
             {
@@ -88,7 +110,7 @@ public sealed class AccessControlInMemoryProjectionRecovery : IAccessControlInMe
                 continue;
             }
 
-            var owner = new AccessOwnerScope(row.OwnerScopeKind, row.OwnerScopeId, tenantId);
+            var owner = new AccessOwnerScope(row.OwnerScopeKind, row.OwnerScopeId, roleTenantId);
             // Sync reads durable GetEffectiveAccess and writes ONLY process-local capability tuples.
             await _directory.SyncUserCapabilityTuplesAsync(row.UserId, owner, cancellationToken)
                 .ConfigureAwait(false);
@@ -103,7 +125,7 @@ public sealed class AccessControlInMemoryProjectionRecovery : IAccessControlInMe
                         Resource = new AuthorizationResource
                         {
                             Type = AuthorizationObjectTypes.Tenant,
-                            Id = tenantId,
+                            Id = authorizationScope,
                         },
                         Relation = AuthorizationRelations.Member,
                         Operation = AuthorizationRelationshipOperation.Touch,

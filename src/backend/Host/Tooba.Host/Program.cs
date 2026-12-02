@@ -371,36 +371,8 @@ var skipDevelopmentBootstrap = string.Equals(
     StringComparison.Ordinal);
 if (app.Environment.IsDevelopment() && skipDevelopmentBootstrap)
 {
-    // TB-282-R9: when business Development seeds are skipped, rebuild ONLY the process-local
-    // InMemory authorization projection from durable AccessControl assignments already in PG.
-    // No EnsureBootstrap / Register / seed / durable grant mutation.
-    try
-    {
-        await DevelopmentTenantCommerceContext.RunForDevelopmentTenantAsync(
-            app.Services,
-            "accesscontrol-inmemory-projection-recovery",
-            async (sp, ct) =>
-            {
-                var recovery = sp.GetRequiredService<Tooba.AccessControl.Contracts.Development.IAccessControlInMemoryProjectionRecovery>();
-                var result = await recovery.RecoverAsync(
-                    DevelopmentTenantCommerceContext.DevelopmentTenantId,
-                    ct);
-                app.Logger.LogInformation(
-                    "AccessControl InMemory projection recovery eligible={Eligible} users={Users} tenantMembers={TenantMembers} partyMembers={PartyMembers}",
-                    result.EngineEligible,
-                    result.UsersProjected,
-                    result.TenantMembershipsProjected,
-                    result.PartyMembershipsProjected);
-            });
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(
-            ex,
-            "AccessControl InMemory projection recovery failed; Host continues with empty local authorization (fail-closed).");
-    }
+    // No business seeds; durable projection is restored below for both startup modes.
 }
-// The preceding branch already handles Development with skipDevelopmentBootstrap=true.
 else if (app.Environment.IsDevelopment())
 {
     if (app.Services.GetRequiredService<ControlPlaneRegistry>().Edition == ToobaEdition.Marketplace)
@@ -476,6 +448,44 @@ else if (app.Environment.IsDevelopment())
         {
             app.Logger.LogError(ex, "ShippingOneLevelCatalogDevelopmentSeed failed; Host continues without one-level shipping catalog.");
         }
+    }
+}
+
+// Restore the ephemeral Development authorization projection after commissioning, on every
+// startup mode. The module owns all role selection and tuple projection; Host binds trusted scope only.
+if (app.Environment.IsDevelopment())
+{
+    try
+    {
+        async Task RecoverTenantAsync(IServiceProvider sp, CancellationToken ct)
+        {
+            var recovery = sp.GetRequiredService<Tooba.AccessControl.Contracts.Development.IAccessControlInMemoryProjectionRecovery>();
+            var result = await recovery.RecoverAsync(DevelopmentTenantCommerceContext.DevelopmentTenantId, ct);
+            app.Logger.LogInformation("AccessControl InMemory projection recovery eligible={Eligible} users={Users} tenantMembers={TenantMembers} partyMembers={PartyMembers}",
+                result.EngineEligible, result.UsersProjected, result.TenantMembershipsProjected, result.PartyMembershipsProjected);
+        }
+
+        var registry = app.Services.GetRequiredService<ControlPlaneRegistry>();
+        if (registry.Edition == ToobaEdition.Marketplace && registry.MarketplaceConnectionReference is { } reference)
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            var provider = scope.ServiceProvider;
+            provider.GetRequiredService<ICommerceContextAssigner>().Assign(new CommerceContext(
+                new EditionContext(registry.Edition, registry.DeploymentId), null, reference, "accesscontrol-inmemory-projection-recovery"));
+            var recovery = provider.GetRequiredService<Tooba.AccessControl.Contracts.Development.IAccessControlInMemoryProjectionRecovery>();
+            var result = await recovery.RecoverMarketplaceAsync(Tooba.Host.Admin.Access.HostAdminPanelAccess.MarketplacePlatformTenantId, CancellationToken.None);
+            app.Logger.LogInformation("AccessControl InMemory Marketplace projection recovery eligible={Eligible} users={Users} tenantMembers={TenantMembers} partyMembers={PartyMembers}",
+                result.EngineEligible, result.UsersProjected, result.TenantMembershipsProjected, result.PartyMembershipsProjected);
+        }
+        else if (registry.Edition == ToobaEdition.SingleStore)
+        {
+            await DevelopmentTenantCommerceContext.RunForDevelopmentTenantAsync(
+                app.Services, "accesscontrol-inmemory-projection-recovery", RecoverTenantAsync);
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "AccessControl InMemory projection recovery failed; authorization still requires actual tuples.");
     }
 }
 

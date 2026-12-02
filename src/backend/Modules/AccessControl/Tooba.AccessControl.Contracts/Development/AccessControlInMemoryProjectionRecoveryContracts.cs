@@ -15,6 +15,11 @@ public interface IAccessControlInMemoryProjectionRecovery
     Task<AccessControlInMemoryProjectionRecoveryResult> RecoverAsync(
         string tenantId,
         CancellationToken cancellationToken);
+
+    /// <summary>Restores durable Tenant-NULL Marketplace roles into the existing platform authorization scope.</summary>
+    Task<AccessControlInMemoryProjectionRecoveryResult> RecoverMarketplaceAsync(
+        string platformAuthorizationScope,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Outcome of a local InMemory projection recovery attempt.</summary>

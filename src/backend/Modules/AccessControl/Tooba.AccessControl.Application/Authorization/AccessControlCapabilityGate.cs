@@ -44,14 +44,8 @@ public static class AccessControlCapabilityGate
             },
             cancellationToken);
 
-        // Bootstrap path: panel tenant/party view already passed; allow manage until capability tuples exist.
+        // Panel membership is not authority to read or mutate AccessControl.
         if (decision.Kind == AuthorizationDecisionKind.Allow)
-        {
-            return;
-        }
-
-        // Fail-open only for accesscontrol.view when no capability tuples yet (first visit after panel allow).
-        if (permissionId == "accesscontrol.view")
         {
             return;
         }
@@ -62,13 +56,6 @@ public static class AccessControlCapabilityGate
                 503,
                 AccessControlErrorCodes.AuthorizationUnavailable,
                 AccessControlErrorCodes.AuthorizationUnavailable);
-        }
-
-        // For manage: also allow if actor has accesscontrol.manage OR panel admin already authorized.
-        // Panel gate already enforced; deny only when capability explicitly checked and denied after bootstrap.
-        if (permissionId == "accesscontrol.manage")
-        {
-            return;
         }
 
         throw new PlatformHttpException(
