@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
   AppDataGrid,
   Button,
@@ -25,6 +25,7 @@ import {
   createPaymentMethod,
   deletePaymentMethod,
   loadPaymentMethods,
+  loadPaymentMethodManageCapability,
   updatePaymentMethod,
   type PaymentMethodRow,
   type PaymentMethodType,
@@ -88,6 +89,7 @@ export function AdminPaymentMethodsSettings() {
   const m = paymentMethodMessagesFor(locale);
   const typeLabels = useMemo<Record<PaymentMethodType, string>>(() => ({Gateway:m.gateway,Manual:m.manual,Wallet:m.wallet}), [m]);
   const [languagesReady, setLanguagesReady] = useState(false);
+  const [canManage, setCanManage] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PaymentMethodRow | null>(null);
   const [rows, setRows] = useState<PaymentMethodRow[]>([]);
   const [languages, setLanguages] = useState<PaymentMethodLanguage[]>([]);
@@ -102,7 +104,9 @@ export function AdminPaymentMethodsSettings() {
     setLoading(true);
     setError("");
     setLanguagesReady(false);
-    const [methods, languagesResult] = await Promise.all([loadPaymentMethods(), loadAdminLanguages()]);
+    setCanManage(false);
+    const [methods, languagesResult, manage] = await Promise.all([loadPaymentMethods(), loadAdminLanguages(), loadPaymentMethodManageCapability()]);
+    setCanManage(methods.ok && manage);
     if (!methods.ok) {
       setError(methods.denied ? m.denied : m.loadFailed);
       setRows([]);
@@ -124,6 +128,7 @@ export function AdminPaymentMethodsSettings() {
   }, [refresh]);
 
   const beginCreate = () => {
+    if (!canManage) return;
     setEditingId("new");
     setDraft(EMPTY_DRAFT);
     setError("");
@@ -138,6 +143,7 @@ export function AdminPaymentMethodsSettings() {
   }, []);
 
   const beginDelete = useCallback(async (row: PaymentMethodRow) => {
+    if (!canManage) return;
     setBusy(true);
     setError("");
     setSuccess("");
@@ -153,10 +159,10 @@ export function AdminPaymentMethodsSettings() {
     }
     setSuccess(m.deleted);
     await refresh();
-  }, [refresh, m]);
+  }, [refresh, m, canManage]);
 
   const save = async () => {
-    if (!languagesReady || !registry.available) return;
+    if (!canManage || !editingId || !languagesReady || !registry.available) return;
     if (!draft.name.trim()) {
       setError(m.nameRequired);
       return;
@@ -202,16 +208,22 @@ export function AdminPaymentMethodsSettings() {
       minWidth: 100,
       cell: (row) => (
         <div className="flex items-center gap-1">
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" disabled={busy || loading} onClick={() => beginEdit(row)} aria-label={`${m.edit} ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
-            <Pencil size={14} aria-hidden />
-          </Button>
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" disabled={busy || loading || !row.canDelete} title={!row.canDelete ? m.deleteUnavailable : undefined} onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
-            <Trash2 size={14} aria-hidden />
-          </Button>
+          {canManage ? <>
+            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" disabled={busy || loading} onClick={() => beginEdit(row)} aria-label={`${m.edit} ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
+              <Pencil size={14} aria-hidden />
+            </Button>
+            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" disabled={busy || loading || !row.canDelete} title={!row.canDelete ? m.deleteUnavailable : undefined} onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
+              <Trash2 size={14} aria-hidden />
+            </Button>
+          </> : (
+            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" disabled={loading} onClick={() => beginEdit(row)} aria-label={`${m.view} ${row.name}`} data-testid={`payment-method-view-${row.code}`}>
+              <Eye size={14} aria-hidden />
+            </Button>
+          )}
         </div>
       ),
     },
-  ], [beginEdit, m, typeLabels, registry.locale.languageId, busy, loading]);
+  ], [beginEdit, m, typeLabels, registry.locale.languageId, busy, loading, canManage]);
 
   const queryAdapter = useMemo(
     () => async (query: GridServerQuery) => createClientGridQueryAdapter(rows, columns)(query),
@@ -239,39 +251,39 @@ export function AdminPaymentMethodsSettings() {
           <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" onClick={() => void refresh()} disabled={loading || busy} data-testid="payment-method-refresh">
             <RefreshCw size={14} aria-hidden /> {m.refresh}
           </Button>
-          <Button type="button" className="min-h-9 px-3 text-xs" onClick={beginCreate} disabled={busy || loading || !languagesReady || !registry.available} data-testid="payment-method-create">
+          {canManage ? <Button type="button" className="min-h-9 px-3 text-xs" onClick={beginCreate} disabled={busy || loading || !languagesReady || !registry.available} data-testid="payment-method-create">
             <Plus size={14} aria-hidden /> {m.newMethod}
-          </Button>
+          </Button> : null}
         </div>
       </div>
 
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert" data-testid="payment-method-error">{error}</p> : null}
       {success ? <div data-testid="payment-method-success"><ToastRegion message={success} /></div> : null}
 
-      <MessageBox open={deleteTarget !== null} title={m.deleteTitle} text={m.deleteConfirm + " " + (deleteTarget?.name ?? "")} onClose={() => { if (!busy) setDeleteTarget(null); }} testId="payment-method-delete-confirm" actions={<><Button type="button" tone="secondary" disabled={busy} onClick={() => setDeleteTarget(null)}>{m.cancel}</Button><Button type="button" tone="ghost" className="text-danger" disabled={busy} onClick={() => { if (deleteTarget) void beginDelete(deleteTarget); }} data-testid="payment-method-delete-accept">{m.remove}</Button></>} />
-      {editingId ? (
-        <Dialog open={editingId !== null} onClose={() => { if (!busy) setEditingId(null); }} title={editingId === "new" ? m.newTitle : m.editTitle} size="xl">
+      <MessageBox open={canManage && deleteTarget !== null} title={m.deleteTitle} text={m.deleteConfirm + " " + (deleteTarget?.name ?? "")} onClose={() => { if (!busy) setDeleteTarget(null); }} testId="payment-method-delete-confirm" actions={<><Button type="button" tone="secondary" disabled={busy} onClick={() => setDeleteTarget(null)}>{m.cancel}</Button><Button type="button" tone="ghost" className="text-danger" disabled={busy} onClick={() => { if (deleteTarget) void beginDelete(deleteTarget); }} data-testid="payment-method-delete-accept">{m.remove}</Button></>} />
+      {editingId && (editingId !== "new" || canManage) ? (
+        <Dialog open={editingId !== null} onClose={() => { if (!busy) setEditingId(null); }} title={!canManage ? m.viewTitle : editingId === "new" ? m.newTitle : m.editTitle} size="xl">
           <div data-testid="payment-method-form">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="payment-method-code" label={m.codeLabel}>
-              <Input dir="ltr" value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} disabled={editingId !== "new" || busy} data-testid="payment-method-code" />
+              <Input dir="ltr" value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} disabled={!canManage || editingId !== "new" || busy} data-testid="payment-method-code" />
             </Field>
             <Field id="payment-method-name" label={m.nameLabel}>
-              <Input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} disabled={busy} data-testid="payment-method-name" />
+              <Input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} disabled={!canManage || busy} data-testid="payment-method-name" />
             </Field>
             <Field id="payment-method-accounting" label={m.accountingLabel}>
-              <Input dir="ltr" value={draft.accountingCode} onChange={(event) => setDraft((current) => ({ ...current, accountingCode: event.target.value }))} disabled={busy} data-testid="payment-method-accounting" />
+              <Input dir="ltr" value={draft.accountingCode} onChange={(event) => setDraft((current) => ({ ...current, accountingCode: event.target.value }))} disabled={!canManage || busy} data-testid="payment-method-accounting" />
             </Field>
             <Field id="payment-method-type" label={m.type}>
-              <Select value={draft.methodType} onChange={(event) => setDraft((current) => ({ ...current, methodType: event.target.value as PaymentMethodType }))} disabled={busy || editingId !== "new"} data-testid="payment-method-type">
+              <Select value={draft.methodType} onChange={(event) => setDraft((current) => ({ ...current, methodType: event.target.value as PaymentMethodType }))} disabled={!canManage || busy || editingId !== "new"} data-testid="payment-method-type">
                 {(Object.keys(typeLabels) as PaymentMethodType[]).map((type) => <option key={type} value={type}>{typeLabels[type]}</option>)}
               </Select>
             </Field>
             <Field id="payment-method-sort" label={m.sort}>
-              <Input type="number" min={0} value={draft.sortOrder} onChange={(event) => setDraft((current) => ({ ...current, sortOrder: event.target.value }))} disabled={busy} data-testid="payment-method-sort" />
+              <Input type="number" min={0} value={draft.sortOrder} onChange={(event) => setDraft((current) => ({ ...current, sortOrder: event.target.value }))} disabled={!canManage || busy} data-testid="payment-method-sort" />
             </Field>
             <div className="flex items-end pb-2">
-              <Checkbox label={m.activeLabel} checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} disabled={busy} data-testid="payment-method-active" />
+              <Checkbox label={m.activeLabel} checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} disabled={!canManage || busy} data-testid="payment-method-active" />
             </div>
           </div>
           <div className="mt-3 border-t border-gray-100 pt-3">
@@ -291,7 +303,7 @@ export function AdminPaymentMethodsSettings() {
                           lang={language.culture}
                           value={draft.translations[language.languageId] ?? ""}
                           onChange={(event) => setDraft((current) => ({ ...current, translations: { ...current.translations, [language.languageId]: event.target.value } }))}
-                          disabled={busy}
+                          disabled={!canManage || busy}
                           data-testid={`payment-method-translation-${language.code}`}
                         />
                       </Field>
@@ -302,8 +314,8 @@ export function AdminPaymentMethodsSettings() {
             ) : null}
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <Button type="button" tone="secondary" onClick={() => setEditingId(null)} disabled={busy}>{m.cancel}</Button>
-            <Button type="button" onClick={() => void save()} disabled={busy || !languagesReady || !registry.available} data-testid="payment-method-save">{busy ? m.saving : m.save}</Button>
+            <Button type="button" tone="secondary" onClick={() => setEditingId(null)} disabled={busy}>{canManage ? m.cancel : m.close}</Button>
+            {canManage ? <Button type="button" onClick={() => void save()} disabled={busy || !languagesReady || !registry.available} data-testid="payment-method-save">{busy ? m.saving : m.save}</Button> : null}
           </div>
         </div></Dialog>
       ) : null}

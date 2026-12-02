@@ -105,8 +105,9 @@ public sealed class EnforcePaymentMethodReferences : Migration
 
             CREATE FUNCTION payment.bind_attempt_method_reference()
             RETURNS trigger LANGUAGE plpgsql AS $$
-            DECLARE expected_id uuid;
-            DECLARE parent_provider text;
+            DECLARE
+                expected_id uuid;
+                parent_provider text;
             BEGIN
                 IF TG_OP = 'UPDATE' THEN
                     IF NEW.payment_id IS DISTINCT FROM OLD.payment_id
