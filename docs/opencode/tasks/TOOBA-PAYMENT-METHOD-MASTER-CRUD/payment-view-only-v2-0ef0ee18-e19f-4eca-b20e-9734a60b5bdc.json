@@ -1,0 +1,146 @@
+{
+  "candidate": "b04f59267747fa84f658fdb6975b0024bde24972",
+  "edition": "SingleStore",
+  "db": "tooba_alpha",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "admin-list",
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "id": "viewer-list",
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "id": "admin-manage-probe",
+      "actual": 204,
+      "expected": 204
+    },
+    {
+      "id": "viewer-manage-probe",
+      "actual": 403,
+      "expected": 403
+    },
+    {
+      "id": "preflight-fixture-absent",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "admin-create",
+      "actual": 201,
+      "expected": 201
+    },
+    {
+      "id": "fixture-db-exists",
+      "actual": 1,
+      "expected": 1
+    },
+    {
+      "id": "fixture-db-identity",
+      "actual": "01a2389d-dbf4-7000-962e-8edf647d581b",
+      "expected": "01a2389d-dbf4-7000-962e-8edf647d581b"
+    },
+    {
+      "id": "viewer-detail",
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "id": "viewer-post-forbidden",
+      "actual": 403,
+      "expected": 403
+    },
+    {
+      "id": "denied-post-no-db-row",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "viewer-put-forbidden",
+      "actual": 403,
+      "expected": 403
+    },
+    {
+      "id": "denied-put-db-unchanged",
+      "actual": [
+        {
+          "payment_method_id": "01a2389d-dbf4-7000-962e-8edf647d581b",
+          "code": "aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "name": "AQ disposable aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "accounting_code": null,
+          "method_type": "Manual",
+          "is_active": true,
+          "sort_order": 80,
+          "created_at": "2026-12-02T21:16:39.284485+00:00",
+          "updated_at": "2026-12-02T21:16:39.284485+00:00"
+        }
+      ],
+      "expected": [
+        {
+          "payment_method_id": "01a2389d-dbf4-7000-962e-8edf647d581b",
+          "code": "aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "name": "AQ disposable aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "accounting_code": null,
+          "method_type": "Manual",
+          "is_active": true,
+          "sort_order": 80,
+          "created_at": "2026-12-02T21:16:39.284485+00:00",
+          "updated_at": "2026-12-02T21:16:39.284485+00:00"
+        }
+      ]
+    },
+    {
+      "id": "viewer-delete-forbidden",
+      "actual": 403,
+      "expected": 403
+    },
+    {
+      "id": "denied-delete-db-unchanged",
+      "actual": [
+        {
+          "payment_method_id": "01a2389d-dbf4-7000-962e-8edf647d581b",
+          "code": "aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "name": "AQ disposable aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "accounting_code": null,
+          "method_type": "Manual",
+          "is_active": true,
+          "sort_order": 80,
+          "created_at": "2026-12-02T21:16:39.284485+00:00",
+          "updated_at": "2026-12-02T21:16:39.284485+00:00"
+        }
+      ],
+      "expected": [
+        {
+          "payment_method_id": "01a2389d-dbf4-7000-962e-8edf647d581b",
+          "code": "aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "name": "AQ disposable aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+          "accounting_code": null,
+          "method_type": "Manual",
+          "is_active": true,
+          "sort_order": 80,
+          "created_at": "2026-12-02T21:16:39.284485+00:00",
+          "updated_at": "2026-12-02T21:16:39.284485+00:00"
+        }
+      ]
+    },
+    {
+      "id": "admin-detail-after-denials",
+      "actual": 200,
+      "expected": 200
+    },
+    {
+      "id": "cleanup-aq-view-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+      "actual": 0,
+      "expected": 0
+    },
+    {
+      "id": "cleanup-aq-denied-0ef0ee18-e19f-4eca-b20e-9734a60b5bdc",
+      "actual": 0,
+      "expected": 0
+    }
+  ]
+}
