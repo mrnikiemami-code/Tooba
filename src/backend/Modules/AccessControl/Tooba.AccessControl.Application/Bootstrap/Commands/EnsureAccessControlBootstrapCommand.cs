@@ -7,11 +7,10 @@ using Tooba.AccessControl.Application.Models;
 using Tooba.AccessControl.Application.Validation;
 using Tooba.AccessControl.Contracts.Enums;
 using Tooba.AccessControl.Contracts.Errors;
-using Tooba.AccessControl.Application.Permissions;
 namespace Tooba.AccessControl.Application.Bootstrap.Commands;
 
 /// <summary>
-/// فرمان اطمینان از bootstrap دسترسی: نقش سیستمی پلتفرم را برای Actor پنل مدیر تضمین می‌کند.
+/// فرمان بازآماده‌سازی دسترسی فقط برای مدیر سیستمی از قبل تخصیص‌یافته؛ این فرمان مدیر جدید ایجاد نمی‌کند.
 /// </summary>
 /// <param name="ActorUserId">شناسهٔ Actor مجاز پنل مدیر (از لایهٔ مجوز، معتبر).</param>
 /// <param name="TenantId">شناسهٔ Tenant جاری در صورت وجود.</param>
