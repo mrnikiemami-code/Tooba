@@ -1,6 +1,7 @@
 "use client";
 
 import { type Meta, toMeta } from "./landing-page-meta.ts";
+import { consumeLandingWizardIntent, saveLandingWizardIntent } from "./landing-wizard-handoff.ts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -181,22 +182,15 @@ export function AdminLandingPageComposer({ pageId }: { pageId?: string }) {
     if (sectionResult.ok) setSections(sectionResult.data);
     if (home.ok) setHomePageId(home.data.homePageId);
 
-    const pendingKey = `tooba.landing.openWizard.${id}`;
     try {
-      const raw = sessionStorage.getItem(pendingKey);
-      if (!raw) return;
-      sessionStorage.removeItem(pendingKey);
-      const pending = JSON.parse(raw) as { insertAt?: number | null; mode?: "create" | "edit" };
-      setWizardMode(pending.mode === "edit" ? "edit" : "create");
+      const pending = consumeLandingWizardIntent(sessionStorage, id);
+      if (!pending) return;
+      setWizardMode(pending.mode);
       setEditing(null);
-      setInsertAt(typeof pending.insertAt === "number" ? pending.insertAt : null);
+      setInsertAt(pending.insertAt);
       setWizardOpen(true);
     } catch {
-      try {
-        sessionStorage.removeItem(pendingKey);
-      } catch {
-        /* ignore */
-      }
+      /* sessionStorage can be unavailable; leave the composer usable. */
     }
   }, [showError]);
 
@@ -391,10 +385,7 @@ export function AdminLandingPageComposer({ pageId }: { pageId?: string }) {
       // wizard is not lost when create+open runs in one action (no sleep/poll).
       if (options?.openWizardAfter) {
         try {
-          sessionStorage.setItem(
-            `tooba.landing.openWizard.${savedPage.pageId}`,
-            JSON.stringify({ insertAt: options.insertAtAfter ?? null, mode: "create" }),
-          );
+          saveLandingWizardIntent(sessionStorage, savedPage.pageId, options.insertAtAfter ?? null);
         } catch {
           /* ignore quota / private mode */
         }
