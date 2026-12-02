@@ -1,0 +1,123 @@
+{
+  "candidate": "c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43",
+  "localBuildId": "R5CT0trnbQJxhWyTC4diV",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "setup-create",
+      "observed": 201,
+      "expected": 201
+    },
+    {
+      "id": "optional-accounting-null",
+      "observed": null,
+      "expected": null
+    },
+    {
+      "id": "row-visible-fa",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "edit-form-opened",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "edit-code-loaded",
+      "observed": "v153-1796190208049",
+      "expected": "v153-1796190208049"
+    },
+    {
+      "id": "edit-code-disabled",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "edit-type-disabled",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "edit-name-loaded",
+      "observed": "UI Local",
+      "expected": "UI Local"
+    },
+    {
+      "id": "edit-accounting-optional",
+      "observed": "",
+      "expected": ""
+    },
+    {
+      "id": "save-success-toast",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "edited-name-in-grid",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "persistence-name",
+      "observed": "UI Local Edited",
+      "expected": "UI Local Edited"
+    },
+    {
+      "id": "persistence-accounting",
+      "observed": "ACC-2",
+      "expected": "ACC-2"
+    },
+    {
+      "id": "persistence-translation",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "messagebox-opened",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "messagebox-cancelled-row-stays",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "delete-success-toast",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "deleted-row-gone",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "independent-delete-reread",
+      "observed": 404,
+      "expected": 404
+    },
+    {
+      "id": "en-title",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "en-direction",
+      "observed": "ltr",
+      "expected": "ltr"
+    },
+    {
+      "id": "en-grid",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-page-errors",
+      "observed": [],
+      "expected": []
+    }
+  ],
+  "url": "http://127.0.0.1:3000/fa/admin/settings"
+}

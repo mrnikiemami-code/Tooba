@@ -36,9 +36,11 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path**, with the 
 
 ## Remaining limitations / blockers
 
-- Marketplace Admin settings UI is blocked by a pre-existing Marketplace operator-profile response (`admin.invalid-response`) before the settings tabs render. Payment-method Admin **API** is verified on Marketplace; the UI component itself is edition-agnostic and verified on SingleStore.
-- Translation names are persisted/re-read by Admin; storefront currently resolves the fallback `Name` because the existing storefront DTO has only Persian labels. No provider adapter is created by a reference row.
+- Marketplace Admin settings UI is blocked by the pre-existing central profile mapper: `/v1/admin/operator/profile` returns 200 with empty `displayName`, which maps to `admin.invalid-response` before tabs render. This is not a Payment authorization/method failure and was not bypassed. Payment-method Admin **API** is verified on Marketplace; the UI component itself is edition-agnostic and verified on SingleStore.
+- Translation names are persisted/re-read by Admin. Storefront resolves the registry language translation first and falls back to `Name`; it also returns legacy FA label fields plus the method-reference `label/description` and `walletLabel` fields. No provider adapter is created by a reference row.
 - The Payment method reference does not replace provider/gateway configuration. Payment hold overrides remain keyed by provider code by design.
 - Historical orders/payments continue to store provider-code snapshots; inactive reference rows do not erase history.
 - A broad repository-wide selector audit beyond checkout/storefront, admin hold-policy provider overrides, order history display and design-preview fixtures was not exhaustively rewritten; no production selector was removed.
+
+
 

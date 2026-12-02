@@ -1,0 +1,26 @@
+{
+  "candidate": "c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "inactive-create",
+      "observed": 201,
+      "expected": 201
+    },
+    {
+      "id": "live-gateway-label",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "live-manual-label",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "inactive-not-listed",
+      "observed": false,
+      "expected": false
+    }
+  ]
+}

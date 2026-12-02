@@ -1,0 +1,31 @@
+{
+  "candidate": "c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "create",
+      "observed": 201,
+      "expected": 201
+    },
+    {
+      "id": "first-save",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "second-stale-error",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "second-error-copy",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "first-writer-persisted",
+      "observed": "Editor one",
+      "expected": "Editor one"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+=== payment methods list ===
+[{"id":"01900000-0000-7000-8000-000000000001","code":"gateway","name":"درگاه بانکی","methodType":"Gateway","isActive":true,"sortOrder":10,"translations":[],"createdAt":"2026-12-02T00:00:00+00:00","updatedAt":"2026-12-02T00:00:00+00:00"},{"id":"01900000-0000-7000-8000-000000000002","code":"manual","name":"کارت به کارت","methodType":"Manual","isActive":true,"sortOrder":20,"translations":[],"createdAt":"2026-12-02T00:00:00+00:00","updatedAt":"2026-12-02T00:00:00+00:00"},{"id":"01900000-0000-7000-8000-000000000003","code":"wallet","name":"کیف پول","methodType":"Wallet","isActive":true,"sortOrder":30,"translations":[],"createdAt":"2026-12-02T00:00:00+00:00","updatedAt":"2026-12-02T00:00:00+00:00"}]
+
+=== storefront ===
+{"methods":[{"code":"gateway","labelFa":"درگاه بانکی","descriptionFa":"پرداخت آنلاین از طریق درگاه","label":"درگاه بانکی","description":"پرداخت آنلاین از طریق درگاه"},{"code":"manual","labelFa":"کارت به کارت","descriptionFa":"پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود","label":"کارت به کارت","description":"پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود"}],"manualCardToCardEnabled":true,"manualProofRequirement":"Optional","manualPaymentInstructions":"مبلغ را به حساب اعلام‌شده فروشگاه واریز کنید و شماره پیگیری پرداخت را ثبت کنید.","walletLabel":"کیف پول"}
+
+=== operator profile ===
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Wed, 02 Dec 2026 05:36:21 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+X-Correlation-Id: cc56330d97ef437589aaa0f050ddc7ff
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: SAMEORIGIN
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy-Report-Only: default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'
+
+{"firstName":"","lastName":"","displayName":""}

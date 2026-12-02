@@ -1,4 +1,4 @@
-# TOOBA-PAYMENT-METHOD-MASTER-CRUD — recovery / handoff
+﻿# TOOBA-PAYMENT-METHOD-MASTER-CRUD — recovery / handoff
 
 ## Current state
 
@@ -28,6 +28,8 @@
 
 ## Known residual
 
-- Marketplace Admin UI blocked by pre-existing operator-profile response; Marketplace CRUD API is verified.
-- Storefront uses fallback names; translation resolution for non-Persian storefront labels remains a follow-up.
+- Marketplace Admin UI blocked by the central profile mapper because Marketplace `/v1/admin/operator/profile` returns an empty displayName; Marketplace CRUD API is verified and authorization was not bypassed.
+- Storefront uses the central registry language id to project localized labels with `Name` fallback.
 - Full eight-AQ independent Architect review is not claimed by this worker PASS.
+
+

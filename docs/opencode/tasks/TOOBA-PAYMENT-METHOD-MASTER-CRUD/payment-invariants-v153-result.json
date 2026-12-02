@@ -1,0 +1,81 @@
+{
+  "candidate": "c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "create",
+      "observed": 201,
+      "expected": 201
+    },
+    {
+      "id": "accounting-optional",
+      "observed": null,
+      "expected": null
+    },
+    {
+      "id": "update",
+      "observed": 200,
+      "expected": 200
+    },
+    {
+      "id": "stale-write-rejected",
+      "observed": 409,
+      "expected": 409
+    },
+    {
+      "id": "stale-write-code",
+      "observed": "payment.method.concurrency_conflict",
+      "expected": "payment.method.concurrency_conflict"
+    },
+    {
+      "id": "execution-type-immutable",
+      "observed": 400,
+      "expected": 400
+    },
+    {
+      "id": "execution-type-code",
+      "observed": "payment.method.type_invalid",
+      "expected": "payment.method.type_invalid"
+    },
+    {
+      "id": "unknown-language-rejected",
+      "observed": 400,
+      "expected": 400
+    },
+    {
+      "id": "manual-deactivate",
+      "observed": 200,
+      "expected": 200
+    },
+    {
+      "id": "inactive-not-selectable",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "manual-restore",
+      "observed": 200,
+      "expected": 200
+    },
+    {
+      "id": "active-restored",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "system-delete-rejected",
+      "observed": 409,
+      "expected": 409
+    },
+    {
+      "id": "stale-delete-rejected",
+      "observed": 409,
+      "expected": 409
+    },
+    {
+      "id": "delete",
+      "observed": 204,
+      "expected": 204
+    }
+  ]
+}
