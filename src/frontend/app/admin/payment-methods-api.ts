@@ -1,4 +1,4 @@
-import { adminHeaders } from "./admin-api";
+﻿import { adminHeaders } from "./admin-api";
 
 export type PaymentMethodType = "Gateway" | "Manual" | "Wallet";
 
@@ -12,6 +12,7 @@ export type PaymentMethodRow = {
   methodType: PaymentMethodType;
   isActive: boolean;
   sortOrder: number;
+  canDelete: boolean;
   translations: PaymentMethodTranslationRow[];
   createdAt: string;
   updatedAt: string;
@@ -65,6 +66,7 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
     methodType,
     isActive,
     sortOrder: num(prop(row, "sortOrder", "SortOrder")),
+    canDelete: prop(row, "canDelete", "CanDelete") !== false,
     translations: Array.isArray(translations) ? translations.map(mapTranslation).filter((x): x is PaymentMethodTranslationRow => x !== null) : [],
     createdAt: text(prop(row, "createdAt", "CreatedAt")),
     updatedAt: text(prop(row, "updatedAt", "UpdatedAt")),
@@ -130,3 +132,5 @@ export async function deletePaymentMethod(id: string, expectedUpdatedAt: string)
     return { ok: false, message: "host-unreachable" };
   }
 }
+
+

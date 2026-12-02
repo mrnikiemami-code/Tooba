@@ -41,9 +41,12 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     await page.waitForTimeout(1000);
     const grid = page.getByTestId("admin-payment-methods-grid");
     verify("row-visible-fa", (await grid.innerText()).includes(code), true);
+    verify("used-system-delete-disabled", await page.getByTestId("payment-method-delete-gateway").isDisabled(), true);
+    verify("used-system-delete-title", await page.getByTestId("payment-method-delete-gateway").getAttribute("title"), "این روش در جایی استفاده شده یا هویت سیستمی است و قابل حذف نیست؛ آن را غیرفعال کنید.");
     await page.getByTestId("payment-method-edit-" + code).click();
     await page.waitForSelector('[data-testid="payment-method-form"]', { timeout: 10000 });
     verify("edit-form-opened", await page.getByTestId("payment-method-form").count(), 1);
+    verify("edit-modal-dialog", await page.getByRole("dialog").count(), 1);
     verify("edit-code-loaded", await page.getByTestId("payment-method-code").inputValue(), code);
     verify("edit-code-disabled", await page.getByTestId("payment-method-code").isDisabled(), true);
     verify("edit-type-disabled", await page.getByTestId("payment-method-type").isDisabled(), true);
@@ -109,6 +112,8 @@ const pw = require(path.join(ROOT, "docs/ai/tasks/TB-SELLER-OFFER-SAFE-EDIT-AND-
     if (status !== "PASS") process.exitCode = 1;
   }
 })();
+
+
 
 
 

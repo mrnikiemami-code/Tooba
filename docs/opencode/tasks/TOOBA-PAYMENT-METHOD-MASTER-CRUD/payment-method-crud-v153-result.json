@@ -1,6 +1,6 @@
 {
-  "candidate": "7df661f7f7bfb064566026e16877c4c5c2da6f51",
-  "localBuildId": "R5CT0trnbQJxhWyTC4diV",
+  "candidate": "e8a9e1ce14512d0fe7d1eb7ae8a2711f7473c4b9",
+  "localBuildId": "27cYsEWjhJVFW3tEGceFr",
   "status": "PASS",
   "checks": [
     {
@@ -19,14 +19,29 @@
       "expected": true
     },
     {
+      "id": "used-system-delete-disabled",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "used-system-delete-title",
+      "observed": "این روش در جایی استفاده شده یا هویت سیستمی است و قابل حذف نیست؛ آن را غیرفعال کنید.",
+      "expected": "این روش در جایی استفاده شده یا هویت سیستمی است و قابل حذف نیست؛ آن را غیرفعال کنید."
+    },
+    {
       "id": "edit-form-opened",
       "observed": 1,
       "expected": 1
     },
     {
+      "id": "edit-modal-dialog",
+      "observed": 1,
+      "expected": 1
+    },
+    {
       "id": "edit-code-loaded",
-      "observed": "v153-1796190556118",
-      "expected": "v153-1796190556118"
+      "observed": "v153-1796192415729",
+      "expected": "v153-1796192415729"
     },
     {
       "id": "edit-code-disabled",

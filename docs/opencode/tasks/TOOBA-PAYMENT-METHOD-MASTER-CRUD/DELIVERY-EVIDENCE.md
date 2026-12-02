@@ -25,8 +25,8 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path in both edit
 | Admin/storefront API (SingleStore) | 3 seeded rows; storefront gateway+manual; system delete 409; create/update/delete 204 | `api-evidence.txt` |
 | Admin/storefront API (Marketplace) | 3 seeded rows; storefront gateway+manual; system delete 409 | `marketplace-api-evidence.txt` |
 | Inactive method behavior | deactivated manual removed from storefront; restored afterwards | terminal run captured in delivery session |
-| Admin UI Playwright (SingleStore) | PASS 23/23: edit-button/form/save/Toast/persistence, all CRUD, MessageBox, optional accounting, FA/EN, RTL/LTR | `payment-method-crud-v153-result.json` |
-| Admin UI Playwright (Marketplace) | PASS 23/23 after authorized profile display-name completion (no auth bypass) | `payment-method-crud-v153-marketplace-result.json`, `payment-method-crud-v153-marketplace.log` |
+| Admin UI Playwright (SingleStore) | PASS 26/26: modal edit/new, edit/save/Toast/persistence, all CRUD, MessageBox, optional accounting, FA/EN, RTL/LTR, used-row delete disabled | `payment-method-crud-v153-result.json` |
+| Admin UI Playwright (Marketplace) | PASS 26/26 modal/CRUD/edit after authorized profile display-name completion (no auth bypass) | `payment-method-crud-modal-v153-marketplace-result.json`, `payment-method-crud-modal-v153-marketplace.log` |
 
 ## Runtime
 
@@ -41,6 +41,7 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path in both edit
 - The Payment method reference does not replace provider/gateway configuration. Payment hold overrides remain keyed by provider code by design.
 - Historical orders/payments continue to store provider-code snapshots; inactive reference rows do not erase history.
 - A broad repository-wide selector audit beyond checkout/storefront, admin hold-policy provider overrides, order history display and design-preview fixtures was not exhaustively rewritten; no production selector was removed.
+
 
 
 

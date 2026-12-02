@@ -1,4 +1,4 @@
-import type { Locale } from "./locale.ts";
+﻿import type { Locale } from "./locale.ts";
 
 /**
  * رشته‌های chrome مشترک fa/en.
@@ -157,7 +157,8 @@ const faPaymentMethodMessages = {
   "edit": "ویرایش",
   "remove": "حذف",
   "deleteTitle": "حذف روش پرداخت",
-  "deleteConfirm": "آیا روش پرداخت زیر حذف شود؟ روش‌های دارای وابستگی قابل حذف نیستند."
+  "deleteConfirm": "آیا روش پرداخت زیر حذف شود؟ روش‌های دارای وابستگی قابل حذف نیستند.",
+  "deleteUnavailable": "این روش در جایی استفاده شده یا هویت سیستمی است و قابل حذف نیست؛ آن را غیرفعال کنید."
 };
 const enPaymentMethodMessages: typeof faPaymentMethodMessages = {
   "denied": "Access to payment methods is denied.",
@@ -203,6 +204,8 @@ const enPaymentMethodMessages: typeof faPaymentMethodMessages = {
   "edit": "Edit",
   "remove": "Delete",
   "deleteTitle": "Delete payment method",
-  "deleteConfirm": "Delete this payment method? Methods with dependencies cannot be deleted."
+  "deleteConfirm": "Delete this payment method? Methods with dependencies cannot be deleted.",
+  "deleteUnavailable": "This method is in use or is a system identity and cannot be deleted; deactivate it instead."
 };
 export function paymentMethodMessagesFor(locale: Locale) { return locale === "en" ? enPaymentMethodMessages : faPaymentMethodMessages; }
+

@@ -48,7 +48,8 @@ public sealed class CreatePaymentMethodHandler(IPaymentMethodStore store, IClock
                 ids.NewId());
             store.Add(method);
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-            return PaymentMethodAdminDto.FromDomain(method);
+            return PaymentMethodAdminDto.FromDomain(method, !PaymentMethod.IsSystemCode(method.Code));
         });
 }
+
 

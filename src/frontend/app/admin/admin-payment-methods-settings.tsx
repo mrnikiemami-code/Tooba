@@ -5,8 +5,8 @@ import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
   AppDataGrid,
   Button,
-  Card,
   Checkbox,
+  Dialog,
   Field,
   Input,
   MessageBox,
@@ -204,7 +204,7 @@ export function AdminPaymentMethodsSettings() {
           <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => beginEdit(row)} aria-label={`${m.edit} ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
             <Pencil size={14} aria-hidden />
           </Button>
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
+          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" disabled={!row.canDelete} title={!row.canDelete ? m.deleteUnavailable : undefined} onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
             <Trash2 size={14} aria-hidden />
           </Button>
         </div>
@@ -249,11 +249,8 @@ export function AdminPaymentMethodsSettings() {
 
       <MessageBox open={deleteTarget !== null} title={m.deleteTitle} text={m.deleteConfirm + " " + (deleteTarget?.name ?? "")} onClose={() => { if (!busy) setDeleteTarget(null); }} testId="payment-method-delete-confirm" actions={<><Button type="button" tone="secondary" disabled={busy} onClick={() => setDeleteTarget(null)}>{m.cancel}</Button><Button type="button" tone="ghost" className="text-danger" disabled={busy} onClick={() => { if (deleteTarget) void beginDelete(deleteTarget); }} data-testid="payment-method-delete-accept">{m.remove}</Button></>} />
       {editingId ? (
-        <Card className="!p-4"><div data-testid="payment-method-form">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-gray-900">{editingId === "new" ? m.newTitle : m.editTitle}</h3>
-            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => setEditingId(null)}>{m.close}</Button>
-          </div>
+        <Dialog open={editingId !== null} onClose={() => { if (!busy) setEditingId(null); }} title={editingId === "new" ? m.newTitle : m.editTitle} size="xl">
+          <div data-testid="payment-method-form">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="payment-method-code" label={m.codeLabel}>
               <Input dir="ltr" value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} disabled={editingId !== "new" || busy} data-testid="payment-method-code" />
@@ -296,7 +293,7 @@ export function AdminPaymentMethodsSettings() {
             <Button type="button" tone="secondary" onClick={() => setEditingId(null)} disabled={busy}>{m.cancel}</Button>
             <Button type="button" onClick={() => void save()} disabled={busy || !languagesReady || !registry.available} data-testid="payment-method-save">{busy ? m.saving : m.save}</Button>
           </div>
-        </div></Card>
+        </div></Dialog>
       ) : null}
 
       <div className="min-w-0" data-testid="admin-payment-methods-grid">
@@ -309,4 +306,7 @@ export function AdminPaymentMethodsSettings() {
     </section>
   );
 }
+
+
+
 

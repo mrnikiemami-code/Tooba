@@ -18,11 +18,12 @@ public sealed record PaymentMethodAdminDto(
     string MethodType,
     bool IsActive,
     int SortOrder,
+    bool CanDelete,
     IReadOnlyList<PaymentMethodTranslationInput> Translations,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
-    public static PaymentMethodAdminDto FromDomain(PaymentMethod method) => new(
+    public static PaymentMethodAdminDto FromDomain(PaymentMethod method, bool canDelete = true) => new(
         method.PaymentMethodId,
         method.Code,
         method.Name,
@@ -30,6 +31,7 @@ public sealed record PaymentMethodAdminDto(
         method.MethodType.ToString(),
         method.IsActive,
         method.SortOrder,
+        canDelete,
         method.Translations
             .Select(x => new PaymentMethodTranslationInput(x.LanguageId, x.Name))
             .OrderBy(x => x.LanguageId)
@@ -67,3 +69,5 @@ public static class PaymentMethodTranslationPolicy
             throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTranslationInvalid));
     }
 }
+
+

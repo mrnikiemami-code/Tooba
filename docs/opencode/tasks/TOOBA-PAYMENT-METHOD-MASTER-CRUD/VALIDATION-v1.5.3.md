@@ -14,7 +14,7 @@ Candidate: `c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43` (fast-forwarded; architect
 ## Owner bug: edit button
 
 **PASS — 23/23 real Playwright checks** (`payment-method-crud-v153-result.json`):
-- Edit button click opens the form; code/name/accounting/type values load from the selected row.
+- Edit button click opens the shared Dialog modal; code/name/accounting/type values load from the selected row.
 - Stable code and execution type are disabled in edit.
 - Name/accounting/FA translation edit saves, success Toast appears, grid refreshes, and independent API GET rereads the new values.
 - Create with blank accounting code, MessageBox cancel/delete, independent delete 404, and EN/LTR settings are covered.
@@ -43,4 +43,5 @@ Candidate: `c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43` (fast-forwarded; architect
 ## Preview
 
 `http://127.0.0.1:3000/fa/admin/settings` → «روش‌های پرداخت»; Host 5088/Next 3000 on SingleStore after the final switch.
+
 

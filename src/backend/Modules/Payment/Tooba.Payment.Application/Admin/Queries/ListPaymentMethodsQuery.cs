@@ -1,8 +1,9 @@
-using MediatR;
+﻿using MediatR;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Payment.Application.Admin.Models;
 using Tooba.Payment.Application.Composition;
 using Tooba.Payment.Application.Ports;
+using Tooba.Payment.Domain.Aggregates;
 using Tooba.Payment.Contracts.Errors;
 using Tooba.BuildingBlocks;
 
@@ -22,7 +23,15 @@ public sealed class ListPaymentMethodsHandler(IPaymentMethodStore store)
         PaymentOperation.ExecuteAsync(async () =>
         {
             var methods = await store.ListAsync(activeOnly: !request.IncludeInactive, cancellationToken).ConfigureAwait(false);
-            return (IReadOnlyList<PaymentMethodAdminDto>)methods.Select(PaymentMethodAdminDto.FromDomain).ToList();
+            var rows = new List<PaymentMethodAdminDto>(methods.Count);
+            foreach (var method in methods)
+            {
+                var canDelete = !PaymentMethod.IsSystemCode(method.Code)
+                    && !await store.HasDependenciesAsync(method.Code, cancellationToken).ConfigureAwait(false);
+                rows.Add(PaymentMethodAdminDto.FromDomain(method, canDelete));
+            }
+
+            return (IReadOnlyList<PaymentMethodAdminDto>)rows;
         });
 }
 
@@ -40,6 +49,10 @@ public sealed class GetPaymentMethodHandler(IPaymentMethodStore store)
         {
             var method = await store.FindByIdAsync(request.PaymentMethodId, cancellationToken).ConfigureAwait(false)
                 ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
-            return PaymentMethodAdminDto.FromDomain(method);
+            var canDelete = !PaymentMethod.IsSystemCode(method.Code)
+                && !await store.HasDependenciesAsync(method.Code, cancellationToken).ConfigureAwait(false);
+            return PaymentMethodAdminDto.FromDomain(method, canDelete);
         });
 }
+
+

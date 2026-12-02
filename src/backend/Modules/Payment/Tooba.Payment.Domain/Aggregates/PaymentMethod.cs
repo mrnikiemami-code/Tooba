@@ -54,6 +54,10 @@ public sealed class PaymentMethod
     /// <summary>Localized names owned by this method.</summary>
     public List<PaymentMethodTranslation> Translations { get; private set; } = [];
 
+    /// <summary>True for the built-in gateway/manual/wallet identities that must remain resolvable.</summary>
+    public static bool IsSystemCode(string? code) =>
+        code?.Trim().ToLowerInvariant() is "gateway" or "manual" or "wallet";
+
     /// <summary>Creates a new reference row. The code is immutable after creation.</summary>
     public static PaymentMethod Create(
         string code,
@@ -190,5 +194,6 @@ public sealed class PaymentMethod
             ? sortOrder
             : throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTranslationInvalid));
 }
+
 
 
