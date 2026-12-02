@@ -2,6 +2,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Tooba.Payment.Application.Ports;
+using Tooba.Payment.Domain.Aggregates;
+using Tooba.Payment.Domain.ValueObjects;
 using Tooba.Payment.Contracts.Storefront;
 using Tooba.Payment.Infrastructure.Adapters;
 using Tooba.Payment.Infrastructure.DependencyInjection;
@@ -97,16 +99,17 @@ public sealed class PaymentProviderSelectionAdapterTests
     [Fact]
     public void The_single_provider_authority_is_the_orchestrator_catalog_and_the_adapter_reuses_it()
     {
-        // Proof of "no duplicated policy": the orchestrator's gateway-alias branch and its default both
-        // come from IPaymentGatewayCatalogPort.DefaultProvider, and this adapter reads the same member.
+        // Both entry points must delegate to the same typed reference/capability decision.
         var orchestrator = File.ReadAllText(OrchestratorPath());
-        Assert.Contains("var providerCode = _catalog.DefaultProvider;", orchestrator, StringComparison.Ordinal);
-        Assert.Contains("providerCode = _catalog.DefaultProvider;", orchestrator, StringComparison.Ordinal);
-
         var adapter = File.ReadAllText(AdapterPath());
-        Assert.Contains("catalog.DefaultProvider", adapter, StringComparison.Ordinal);
-        Assert.Contains("catalog.IsOnlineGatewayOffered()", adapter, StringComparison.Ordinal);
-        Assert.Contains("catalog.ManualCardToCardEnabled", adapter, StringComparison.Ordinal);
+        var authority = File.ReadAllText(Path.Combine(Path.GetDirectoryName(OrchestratorPath())!, "PaymentMethodAvailability.cs"));
+        Assert.Contains("PaymentMethodAvailability.Resolve(active, _catalog", orchestrator, StringComparison.Ordinal);
+        Assert.Contains("PaymentMethodAvailability.Resolve(active, catalog", adapter, StringComparison.Ordinal);
+        Assert.Contains("methods.ListAsync(activeOnly: true", adapter, StringComparison.Ordinal);
+        Assert.Contains("catalog.DefaultProvider", authority, StringComparison.Ordinal);
+        Assert.Contains("catalog.IsOnlineGatewayOffered()", authority, StringComparison.Ordinal);
+        Assert.Contains("catalog.ManualCardToCardEnabled", authority, StringComparison.Ordinal);
+        Assert.Contains("method.IsActive", authority, StringComparison.Ordinal);
 
         // No second source of truth / hardcoded provider or duration may appear in the adapter.
         foreach (var forbidden in new[] { "\"fake\"", "\"gateway\"", "\"wallet\"", "\"manual\"", "AddHours", "TimeSpan.From", "Environment." })
@@ -134,7 +137,39 @@ public sealed class PaymentProviderSelectionAdapterTests
         IPaymentGatewayCatalogPort catalog,
         string? requestedProviderCode,
         bool useWallet) =>
-        new PaymentProviderSelectionAdapter(catalog).ResolveAsync(requestedProviderCode, useWallet, CancellationToken.None);
+        new PaymentProviderSelectionAdapter(catalog, new MethodStoreFake()).ResolveAsync(requestedProviderCode, useWallet, CancellationToken.None);
+
+    [Theory]
+    [InlineData("gateway", false)]
+    [InlineData("manual", false)]
+    [InlineData("wallet", true)]
+    public async Task Inactive_reference_rejects_new_selection_even_when_adapter_is_enabled(string code, bool wallet)
+    {
+        var catalog = new CatalogFake { ManualCardToCardEnabled = true, OnlineGatewayOffered = true };
+        var adapter = new PaymentProviderSelectionAdapter(catalog, new MethodStoreFake(code));
+        Assert.Null(await adapter.ResolveAsync(code, wallet, CancellationToken.None));
+    }
+
+    private sealed class MethodStoreFake(string? inactiveCode = null) : IPaymentMethodStore
+    {
+        private readonly PaymentMethod[] rows =
+        [
+            Make("gateway", PaymentMethodType.Gateway, inactiveCode),
+            Make("manual", PaymentMethodType.Manual, inactiveCode),
+            Make("wallet", PaymentMethodType.Wallet, inactiveCode)
+        ];
+        private static PaymentMethod Make(string code, PaymentMethodType type, string? inactive) =>
+            PaymentMethod.Create(code, code, null, type, code != inactive, 0, [], DateTimeOffset.UtcNow, Guid.NewGuid());
+
+        public Task<IReadOnlyList<PaymentMethod>> ListAsync(bool activeOnly, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PaymentMethod>>(rows.Where(row => !activeOnly || row.IsActive).ToArray());
+        public Task<PaymentMethod?> FindByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> CodeExistsAsync(string code, Guid? id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> HasDependenciesAsync(string code, CancellationToken ct) => throw new NotSupportedException();
+        public void Add(PaymentMethod method) => throw new NotSupportedException();
+        public void Remove(PaymentMethod method) => throw new NotSupportedException();
+        public Task SaveAsync(CancellationToken ct) => throw new NotSupportedException();
+    }
 
     private static string AdapterPath() => Path.Combine(
         ModuleRoot(), "Tooba.Payment.Infrastructure", "Adapters", "PaymentProviderSelectionAdapter.cs");

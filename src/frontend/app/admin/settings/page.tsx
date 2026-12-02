@@ -46,11 +46,14 @@ import {
 } from "../appearance-settings-api.ts";
 import { AdminAppearanceSettingsForm } from "../admin-appearance-settings.tsx";
 import { AdminPaymentMethodsSettings } from "../admin-payment-methods-settings.tsx";
+import { useLocale } from "../../../lib/i18n/locale-context";
+import { paymentMethodMessagesFor } from "../../../lib/i18n/messages";
 type AdminSettingsTab = "profile" | "locale" | "quantity" | "holds" | "identity" | "limits" | "appearance" | "paymentMethods";
 /**
  * تنظیمات اپراتور Admin — پروفایل شخصی + locale؛ بدون سوئیچ سراسری جعلی.
  */
 export default function AdminSettingsPage() {
+  const paymentMethodMessages = paymentMethodMessagesFor(useLocale());
   const [activeTab, setActiveTab] = useState<AdminSettingsTab>("profile");
   const [profile, setProfile] = useState<OperatorProfile | null | undefined>(undefined);
   const [denied, setDenied] = useState(false);
@@ -421,7 +424,7 @@ export default function AdminSettingsPage() {
               { id: "identity" as const, label: "هویت خرید", icon: ShieldCheck },
               { id: "limits" as const, label: "سفارش باز", icon: ShieldAlert },
               { id: "appearance" as const, label: "ظاهر فروشگاه", icon: Palette },
-              { id: "paymentMethods" as const, label: "روش‌های پرداخت", icon: CreditCard },
+              { id: "paymentMethods" as const, label: paymentMethodMessages.title, icon: CreditCard },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;

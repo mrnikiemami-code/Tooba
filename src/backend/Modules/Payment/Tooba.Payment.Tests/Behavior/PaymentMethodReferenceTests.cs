@@ -70,6 +70,15 @@ public sealed class PaymentMethodReferenceTests
     }
 
     [Fact]
+    public void Method_execution_type_cannot_be_changed_after_creation()
+    {
+        var method = PaymentMethod.Create("gateway", "درگاه", null, PaymentMethodType.Gateway, true, 10, [], Now, MethodId);
+        Assert.Equal(PaymentErrorCodes.MethodTypeInvalid, Assert.Throws<SemanticException>(() =>
+            method.Update("درگاه", null, PaymentMethodType.Manual, true, 10, [], Now.AddMinutes(1))).Error.Code);
+        Assert.Equal(PaymentMethodType.Gateway, method.MethodType);
+    }
+
+    [Fact]
     public void Duplicate_language_translation_is_rejected()
     {
         var exception = Assert.Throws<SemanticException>(() => PaymentMethod.Create(

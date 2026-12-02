@@ -16,7 +16,8 @@ public sealed record UpdatePaymentMethodCommand(
     string MethodType,
     bool IsActive,
     int SortOrder,
-    IReadOnlyList<PaymentMethodTranslationInput> Translations)
+    IReadOnlyList<PaymentMethodTranslationInput> Translations,
+    DateTimeOffset? ExpectedUpdatedAt = null)
     : IRequest<Result<PaymentMethodAdminDto>>;
 
 /// <summary>Updates an existing method.</summary>
@@ -30,6 +31,8 @@ public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock
         {
             var method = await store.FindByIdAsync(request.PaymentMethodId, cancellationToken).ConfigureAwait(false)
                 ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
+            if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value != method.UpdatedAt)
+                throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodConcurrencyConflict));
             method.Update(
                 request.Name,
                 request.AccountingCode,
@@ -44,7 +47,7 @@ public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock
 }
 
 /// <summary>Deletes a dependency-free method; otherwise deactivation is required.</summary>
-public sealed record DeletePaymentMethodCommand(Guid PaymentMethodId) : IRequest<Result>;
+public sealed record DeletePaymentMethodCommand(Guid PaymentMethodId, DateTimeOffset? ExpectedUpdatedAt = null) : IRequest<Result>;
 
 /// <summary>Deletes one reference row.</summary>
 public sealed class DeletePaymentMethodHandler(IPaymentMethodStore store)
@@ -60,6 +63,9 @@ public sealed class DeletePaymentMethodHandler(IPaymentMethodStore store)
             {
                 throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodSystemProtected));
             }
+
+            if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value != method.UpdatedAt)
+                throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodConcurrencyConflict));
 
             if (await store.HasDependenciesAsync(method.Code, cancellationToken).ConfigureAwait(false))
             {

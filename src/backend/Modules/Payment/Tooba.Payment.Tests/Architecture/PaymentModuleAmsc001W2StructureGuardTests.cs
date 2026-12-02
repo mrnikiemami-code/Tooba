@@ -95,7 +95,7 @@ public sealed class PaymentModuleAmsc001W2StructureGuardTests
             ("Storefront", "Queries", 4),
             ("Storefront", "Validators", 9),
             ("Storefront", "Models", 1),
-            ("Storefront", "Orchestration", 2),
+            ("Storefront", "Orchestration", 3),
             ("Webhooks", "Commands", 1),
             ("Webhooks", "Validators", 1),
             ("Reconciliation", "Commands", 1),

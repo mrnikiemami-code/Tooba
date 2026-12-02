@@ -92,13 +92,15 @@ public sealed class PaymentMethod
         IReadOnlyList<(Guid TranslationId, Guid LanguageId, string Name)> translations,
         DateTimeOffset now)
     {
+        if (methodType != MethodType)
+            throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTypeInvalid));
         Name = NormalizeName(name);
         AccountingCode = NormalizeAccountingCode(accountingCode);
         MethodType = RequireType(methodType);
         IsActive = isActive;
         SortOrder = RequireSortOrder(sortOrder);
         ReplaceTranslations(translations, now);
-        UpdatedAt = now;
+        UpdatedAt = now > UpdatedAt.AddTicks(10) ? now : UpdatedAt.AddTicks(10);
     }
 
     /// <summary>Deactivates the method without destroying history.</summary>

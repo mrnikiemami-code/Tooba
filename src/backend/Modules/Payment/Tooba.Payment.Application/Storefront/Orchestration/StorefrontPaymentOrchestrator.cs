@@ -75,6 +75,8 @@ public sealed class StorefrontPaymentOrchestrator
         var checkout = await _checkouts.GetForMutationAsync(checkoutId, cartId, guestSecret, authenticatedUserId, cancellationToken)
             ?? throw new ContractOperationException(PaymentErrorCodes.Missing);
 
+        var active = await _methods.ListAsync(activeOnly: true, cancellationToken);
+        var walletAvailable = PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Wallet, _catalog);
         var actor = ResolvePaymentActor(authenticatedUserId);
         var quote = await _wallets.QuoteForPayableAsync(
             actor,
@@ -86,10 +88,11 @@ public sealed class StorefrontPaymentOrchestrator
             quote.WalletBalance,
             quote.MaxUsable,
             quote.RemainingPayable,
-            quote.CanPayFullyWithWallet,
+            walletAvailable && quote.CanPayFullyWithWallet,
             quote.Currency,
             MixedTenderDeferred: true,
-            ManualCardToCardEnabled: _catalog.ManualCardToCardEnabled);
+            ManualCardToCardEnabled: PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Manual, _catalog),
+            WalletEligible: walletAvailable);
     }
 
     /// <summary>
@@ -108,6 +111,8 @@ public sealed class StorefrontPaymentOrchestrator
         CancellationToken cancellationToken)
     {
         await _actorPolicy.EnsureCheckoutActorAsync(cancellationToken);
+        var active = await _methods.ListAsync(activeOnly: true, cancellationToken);
+        var walletAvailable = PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Wallet, _catalog);
 
         var buyer = authenticatedUserId is { } id && id != Guid.Empty ? id : (Guid?)null;
         var cart = await _cartQuotes.GetForCartAsync(cartId, guestSecret, cancellationToken);
@@ -124,7 +129,7 @@ public sealed class StorefrontPaymentOrchestrator
                 CanPayFullyWithWallet: false,
                 Currency: string.Empty,
                 MixedTenderDeferred: true,
-                ManualCardToCardEnabled: _catalog.ManualCardToCardEnabled,
+                ManualCardToCardEnabled: PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Manual, _catalog),
                 CartId: null,
                 CartVersion: 0,
                 PayableAmount: 0m,
@@ -143,7 +148,7 @@ public sealed class StorefrontPaymentOrchestrator
                 CanPayFullyWithWallet: false,
                 Currency: snapshot.Currency,
                 MixedTenderDeferred: true,
-                ManualCardToCardEnabled: _catalog.ManualCardToCardEnabled,
+                ManualCardToCardEnabled: PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Manual, _catalog),
                 CartId: snapshot.CartId,
                 CartVersion: snapshot.CartVersion,
                 PayableAmount: snapshot.PayableAmount,
@@ -162,34 +167,30 @@ public sealed class StorefrontPaymentOrchestrator
             quote.WalletBalance,
             quote.MaxUsable,
             quote.RemainingPayable,
-            quote.CanPayFullyWithWallet,
+            walletAvailable && quote.CanPayFullyWithWallet,
             quote.Currency,
             MixedTenderDeferred: true,
-            ManualCardToCardEnabled: _catalog.ManualCardToCardEnabled,
+            ManualCardToCardEnabled: PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Manual, _catalog),
             CartId: snapshot.CartId,
             CartVersion: snapshot.CartVersion,
             PayableAmount: snapshot.PayableAmount,
             CartQuoteStatus: cart.Status.ToString(),
-            WalletEligible: true);
+            WalletEligible: walletAvailable);
     }
 
     public async Task<StorefrontPaymentMethodsDto> ListPaymentMethodsAsync(CancellationToken cancellationToken)
     {
         var active = await _methods.ListAsync(activeOnly: true, cancellationToken).ConfigureAwait(false);
         var methods = new List<StorefrontPaymentMethodOptionDto>();
-        foreach (var method in active)
+        foreach (var method in active.Where(method => PaymentMethodAvailability.IsSelectable(method, _catalog)))
         {
             // Only the stable codes with an existing executable adapter are offered. A newly
             // created reference row does not create gateway/manual/wallet execution by itself.
-            if (string.Equals(method.Code, PaymentProviderCodes.GatewayCatalog, StringComparison.OrdinalIgnoreCase)
-                && method.MethodType == PaymentMethodType.Gateway
-                && _catalog.IsOnlineGatewayOffered())
+            if (string.Equals(method.Code, PaymentProviderCodes.GatewayCatalog, StringComparison.OrdinalIgnoreCase))
             {
                 methods.Add(new(method.Code, method.Name, "پرداخت آنلاین از طریق درگاه"));
             }
-            else if (string.Equals(method.Code, PaymentProviderCodes.Manual, StringComparison.OrdinalIgnoreCase)
-                && method.MethodType == PaymentMethodType.Manual
-                && _catalog.ManualCardToCardEnabled)
+            else if (string.Equals(method.Code, PaymentProviderCodes.Manual, StringComparison.OrdinalIgnoreCase))
             {
                 methods.Add(new(method.Code, method.Name, "پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود"));
             }
@@ -197,7 +198,7 @@ public sealed class StorefrontPaymentOrchestrator
 
         return new StorefrontPaymentMethodsDto(
             methods,
-            _catalog.ManualCardToCardEnabled,
+            PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Manual, _catalog),
             _catalog.ManualProofRequirement,
             _catalog.ManualPaymentInstructions);
     }
@@ -216,7 +217,14 @@ public sealed class StorefrontPaymentOrchestrator
         var checkout = await _checkouts.GetForMutationAsync(checkoutId, cartId, guestSecret, authenticatedUserId, cancellationToken)
             ?? throw new ContractOperationException(PaymentErrorCodes.Missing);
 
-        var providerCode = _catalog.DefaultProvider;
+        var active = await _methods.ListAsync(activeOnly: true, cancellationToken);
+        // Preserve the legacy direct endpoint's explicit default selection, but never bypass an inactive reference.
+        // Order pre-commit still requires an explicit selector through IPaymentProviderSelectionPort.
+        var selector = !useWallet && string.IsNullOrWhiteSpace(providerCodeOverride)
+            ? PaymentProviderCodes.GatewayCatalog : providerCodeOverride;
+        var selection = PaymentMethodAvailability.Resolve(active, _catalog, selector, useWallet)
+            ?? throw new ContractOperationException(PaymentErrorCodes.MethodUnavailable);
+        var providerCode = selection.CanonicalProviderCode;
         var actor = ResolvePaymentActor(authenticatedUserId);
         if (useWallet)
         {
@@ -227,28 +235,6 @@ public sealed class StorefrontPaymentOrchestrator
                 cancellationToken);
             if (!quote.CanPayFullyWithWallet || quote.RemainingPayable > 0)
                 throw new ContractOperationException(PaymentErrorCodes.WalletMixedDeferred);
-
-            providerCode = PaymentProviderCodes.Wallet;
-        }
-        else if (!string.IsNullOrWhiteSpace(providerCodeOverride)
-            && PaymentProviderCodes.IsManual(providerCodeOverride))
-        {
-            if (!_catalog.ManualCardToCardEnabled)
-                throw new ContractOperationException(PaymentErrorCodes.MethodUnavailable);
-
-            providerCode = PaymentProviderCodes.Manual;
-        }
-        else if (!string.IsNullOrWhiteSpace(providerCodeOverride)
-            && providerCodeOverride.Trim().Equals(PaymentProviderCodes.GatewayCatalog, StringComparison.OrdinalIgnoreCase))
-        {
-            if (!_catalog.IsOnlineGatewayOffered())
-                throw new ContractOperationException(PaymentErrorCodes.MethodUnavailable);
-            providerCode = _catalog.DefaultProvider;
-        }
-        else if (!useWallet && string.IsNullOrWhiteSpace(providerCodeOverride))
-        {
-            if (!_catalog.IsOnlineGatewayOffered())
-                throw new ContractOperationException(PaymentErrorCodes.MethodUnavailable);
         }
 
         var initiated = await _payments.InitiateAsync(

@@ -9,16 +9,19 @@ import {
   Checkbox,
   Field,
   Input,
+  MessageBox,
   Select,
   useLegacyAdminGridDirectProps,
   createClientGridQueryAdapter,
 } from "../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../design-system/data-grid";
 import { prepareAdminDevActor } from "./admin-api";
+import { useLocale, useRegistryLocale } from "../../lib/i18n/locale-context";
+import { paymentMethodMessagesFor } from "../../lib/i18n/messages";
+import { loadAdminLanguages } from "../../features/admin-languages";
 import {
   createPaymentMethod,
   deletePaymentMethod,
-  loadPaymentMethodLanguages,
   loadPaymentMethods,
   updatePaymentMethod,
   type PaymentMethodLanguageRow,
@@ -35,6 +38,7 @@ type Draft = {
   isActive: boolean;
   sortOrder: string;
   translations: Record<string, string>;
+  expectedUpdatedAt?: string;
 };
 
 const EMPTY_DRAFT: Draft = {
@@ -47,11 +51,6 @@ const EMPTY_DRAFT: Draft = {
   translations: {},
 };
 
-const TYPE_LABELS: Record<PaymentMethodType, string> = {
-  Gateway: "درگاه آنلاین",
-  Manual: "کارت به کارت / دستی",
-  Wallet: "کیف پول",
-};
 
 function draftFrom(row: PaymentMethodRow): Draft {
   return {
@@ -62,13 +61,14 @@ function draftFrom(row: PaymentMethodRow): Draft {
     isActive: row.isActive,
     sortOrder: String(row.sortOrder),
     translations: Object.fromEntries(row.translations.map((item) => [item.languageId, item.name])),
+    expectedUpdatedAt: row.updatedAt,
   };
 }
 
-function makePayload(draft: Draft, languages: readonly PaymentMethodLanguageRow[]): PaymentMethodWrite {
-  const translations = languages
-    .filter((language) => (draft.translations[language.languageId] ?? "").trim().length > 0)
-    .map((language) => ({ languageId: language.languageId, name: draft.translations[language.languageId].trim() }));
+function makePayload(draft: Draft): PaymentMethodWrite {
+  // Preserve existing translations for inactive/hidden languages; never erase them on a registry outage.
+  const translations = Object.entries(draft.translations).filter(([, name]) => name.trim().length > 0)
+    .map(([languageId, name]) => ({ languageId, name: name.trim() }));
   return {
     code: draft.code.trim(),
     name: draft.name.trim(),
@@ -77,10 +77,17 @@ function makePayload(draft: Draft, languages: readonly PaymentMethodLanguageRow[
     isActive: draft.isActive,
     sortOrder: Number(draft.sortOrder) || 0,
     translations,
+    expectedUpdatedAt: draft.expectedUpdatedAt,
   };
 }
 
 export function AdminPaymentMethodsSettings() {
+  const locale = useLocale();
+  const registry = useRegistryLocale();
+  const m = paymentMethodMessagesFor(locale);
+  const typeLabels = useMemo<Record<PaymentMethodType, string>>(() => ({Gateway:m.gateway,Manual:m.manual,Wallet:m.wallet}), [m]);
+  const [languagesReady, setLanguagesReady] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PaymentMethodRow | null>(null);
   const [rows, setRows] = useState<PaymentMethodRow[]>([]);
   const [languages, setLanguages] = useState<PaymentMethodLanguageRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,18 +101,23 @@ export function AdminPaymentMethodsSettings() {
     setLoading(true);
     setError("");
     await prepareAdminDevActor();
-    const [methods, languagesResult] = await Promise.all([loadPaymentMethods(), loadPaymentMethodLanguages()]);
+    setLanguagesReady(false);
+    const [methods, languagesResult] = await Promise.all([loadPaymentMethods(), loadAdminLanguages()]);
     if (!methods.ok) {
-      setError(methods.denied ? "دسترسی به مرجع روش‌های پرداخت مجاز نیست." : methods.message ?? "بارگذاری روش‌های پرداخت ناموفق بود.");
+      setError(methods.denied ? m.denied : methods.message ?? m.loadFailed);
       setRows([]);
     } else {
       setRows(methods.data);
     }
-    if (languagesResult.ok) {
-      setLanguages(languagesResult.data.filter((language) => language.active).sort((a, b) => a.sortOrder - b.sortOrder));
+    if (languagesResult.state === "ok" && languagesResult.data) {
+      const known = languagesResult.data.filter(language => Boolean(language.languageId));
+      setLanguages(known.filter(language => language.active).map(language => ({...language, languageId: language.languageId!})).sort((a, b) => a.sortOrder - b.sortOrder));
+      setLanguagesReady(known.some(language => language.active));
+    } else {
+      setLanguages([]);
     }
     setLoading(false);
-  }, []);
+  }, [m]);
 
   useEffect(() => {
     void refresh();
@@ -126,78 +138,79 @@ export function AdminPaymentMethodsSettings() {
   }, []);
 
   const beginDelete = useCallback(async (row: PaymentMethodRow) => {
-    if (!window.confirm(`حذف روش پرداخت «${row.name}»؟ اگر سابقهٔ پرداخت داشته باشد حذف انجام نمی‌شود.`)) return;
     setBusy(true);
     setError("");
     setSuccess("");
-    const result = await deletePaymentMethod(row.id);
+    const result = await deletePaymentMethod(row.id, row.updatedAt);
+    setDeleteTarget(null);
     setBusy(false);
     if (!result.ok) {
       setError(result.message === "payment.method.has_dependencies"
-        ? "این روش سابقهٔ پرداخت دارد؛ به‌جای حذف آن را غیرفعال کنید."
-        : result.message ?? "حذف روش پرداخت ناموفق بود.");
+        ? m.dependencies
+        : result.message ?? m.deleteFailed);
       return;
     }
-    setSuccess("روش پرداخت حذف شد.");
+    setSuccess(m.deleted);
     await refresh();
-  }, [refresh]);
+  }, [refresh, m]);
 
   const save = async () => {
+    if (!languagesReady || !registry.available) return;
     if (!draft.name.trim()) {
-      setError("نام روش پرداخت الزامی است.");
+      setError(m.nameRequired);
       return;
     }
     if (editingId === "new" && !draft.code.trim()) {
-      setError("کد روش پرداخت الزامی است.");
+      setError(m.codeRequired);
       return;
     }
     setBusy(true);
     setError("");
     setSuccess("");
-    const payload = makePayload(draft, languages);
+    const payload = makePayload(draft);
     const result = editingId === "new"
       ? await createPaymentMethod(payload)
       : await updatePaymentMethod(editingId!, payload);
     setBusy(false);
     if (!result.ok) {
       setError(result.message === "payment.method.code_duplicate"
-        ? "این کد روش پرداخت قبلاً استفاده شده است."
+        ? m.duplicate
         : result.message === "payment.method.concurrency_conflict"
-          ? "این روش توسط اپراتور دیگری تغییر کرده است؛ لیست را دوباره بارگذاری کنید."
-          : result.message ?? "ذخیرهٔ روش پرداخت ناموفق بود.");
+          ? m.concurrency
+          : result.message ?? m.saveFailed);
       return;
     }
-    setSuccess(editingId === "new" ? "روش پرداخت ایجاد شد." : "تغییرات روش پرداخت ذخیره شد.");
+    setSuccess(editingId === "new" ? m.created : m.updated);
     setEditingId(null);
     setDraft(EMPTY_DRAFT);
     await refresh();
   };
 
   const columns = useMemo((): GridColumnDef<PaymentMethodRow>[] => [
-    { id: "name", header: "نام روش", accessor: (row) => row.name, cell: (row) => <strong>{row.name}</strong>, width: 210, minWidth: 150, filterKind: "text", sortable: true },
-    { id: "code", header: "کد", accessor: (row) => row.code, cell: (row) => <span dir="ltr" className="font-mono text-xs">{row.code}</span>, width: 150, minWidth: 110, filterKind: "text", sortable: true },
-    { id: "type", header: "نوع اجرا", accessor: (row) => TYPE_LABELS[row.methodType] ?? row.methodType, width: 170, minWidth: 120, filterKind: "text", sortable: true },
-    { id: "accounting", header: "کد حساب", accessor: (row) => row.accountingCode ?? "—", width: 140, minWidth: 100, filterKind: "text" },
-    { id: "active", header: "وضعیت", accessor: (row) => row.isActive ? "فعال" : "غیرفعال", cell: (row) => <span className={row.isActive ? "text-emerald-700" : "text-muted"}>{row.isActive ? "فعال" : "غیرفعال"}</span>, width: 100, minWidth: 85, filterKind: "text" },
-    { id: "sort", header: "ترتیب", accessor: (row) => row.sortOrder, width: 90, minWidth: 70, filterKind: "number", sortable: true },
+    { id: "name", header: m.name, accessor: (row) => row.translations.find(t => t.languageId === registry.locale.languageId)?.name ?? row.name, cell: (row) => <strong>{row.translations.find(t => t.languageId === registry.locale.languageId)?.name ?? row.name}</strong>, width: 210, minWidth: 150, filterKind: "text", sortable: true },
+    { id: "code", header: m.code, accessor: (row) => row.code, cell: (row) => <span dir="ltr" className="font-mono text-xs">{row.code}</span>, width: 150, minWidth: 110, filterKind: "text", sortable: true },
+    { id: "type", header: m.type, accessor: (row) => typeLabels[row.methodType] ?? row.methodType, width: 170, minWidth: 120, filterKind: "text", sortable: true },
+    { id: "accounting", header: m.accounting, accessor: (row) => row.accountingCode ?? "—", width: 140, minWidth: 100, filterKind: "text" },
+    { id: "active", header: m.status, accessor: (row) => row.isActive ? m.active : m.inactive, cell: (row) => <span className={row.isActive ? "text-emerald-700" : "text-muted"}>{row.isActive ? m.active : m.inactive}</span>, width: 100, minWidth: 85, filterKind: "text" },
+    { id: "sort", header: m.sort, accessor: (row) => row.sortOrder, width: 90, minWidth: 70, filterKind: "number", sortable: true },
     {
       id: "actions",
-      header: "عملیات",
+      header: m.actions,
       accessor: () => "",
       width: 120,
       minWidth: 100,
       cell: (row) => (
         <div className="flex items-center gap-1">
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => beginEdit(row)} aria-label={`ویرایش ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
+          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => beginEdit(row)} aria-label={`${m.edit} ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
             <Pencil size={14} aria-hidden />
           </Button>
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" onClick={() => void beginDelete(row)} aria-label={`حذف ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
+          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
             <Trash2 size={14} aria-hidden />
           </Button>
         </div>
       ),
     },
-  ], [beginDelete, beginEdit]);
+  ], [beginEdit, m, typeLabels, registry.locale.languageId]);
 
   const queryAdapter = useMemo(
     () => async (query: GridServerQuery) => createClientGridQueryAdapter(rows, columns)(query),
@@ -207,8 +220,8 @@ export function AdminPaymentMethodsSettings() {
     gridId: "grid.admin.payment-methods",
     columns,
     queryAdapter,
-    locale: "fa",
-    direction: "rtl",
+    locale,
+    direction: registry.locale.direction,
     statusFilterOptions: [],
   });
 
@@ -216,17 +229,17 @@ export function AdminPaymentMethodsSettings() {
     <section className="min-w-0 space-y-4" data-testid="admin-payment-methods-settings">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-gray-900">روش‌های پرداخت</h2>
+          <h2 className="text-sm font-bold text-gray-900">{m.title}</h2>
           <p className="mt-1 text-xs leading-6 text-gray-500">
-            مرجع مرکزی روش‌ها برای انتخاب‌گر پرداخت. ایجاد ردیف جدید هیچ درگاه یا قابلیت اجرایی جدیدی فعال نمی‌کند.
+            {m.hint}
           </p>
         </div>
         <div className="flex gap-2">
           <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" onClick={() => void refresh()} disabled={loading || busy} data-testid="payment-method-refresh">
-            <RefreshCw size={14} aria-hidden /> بازخوانی
+            <RefreshCw size={14} aria-hidden /> {m.refresh}
           </Button>
           <Button type="button" className="min-h-9 px-3 text-xs" onClick={beginCreate} disabled={busy} data-testid="payment-method-create">
-            <Plus size={14} aria-hidden /> روش جدید
+            <Plus size={14} aria-hidden /> {m.newMethod}
           </Button>
         </div>
       </div>
@@ -234,37 +247,38 @@ export function AdminPaymentMethodsSettings() {
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert" data-testid="payment-method-error">{error}</p> : null}
       {success ? <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700" role="status" data-testid="payment-method-success">{success}</p> : null}
 
+      <MessageBox open={deleteTarget !== null} title={m.deleteTitle} text={m.deleteConfirm + " " + (deleteTarget?.name ?? "")} onClose={() => { if (!busy) setDeleteTarget(null); }} testId="payment-method-delete-confirm" actions={<><Button type="button" tone="secondary" disabled={busy} onClick={() => setDeleteTarget(null)}>{m.cancel}</Button><Button type="button" tone="ghost" className="text-danger" disabled={busy} onClick={() => { if (deleteTarget) void beginDelete(deleteTarget); }} data-testid="payment-method-delete-accept">{m.remove}</Button></>} />
       {editingId ? (
         <Card className="!p-4"><div data-testid="payment-method-form">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-gray-900">{editingId === "new" ? "روش پرداخت جدید" : "ویرایش روش پرداخت"}</h3>
-            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => setEditingId(null)}>بستن</Button>
+            <h3 className="text-sm font-bold text-gray-900">{editingId === "new" ? m.newTitle : m.editTitle}</h3>
+            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => setEditingId(null)}>{m.close}</Button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field id="payment-method-code" label="کد پایدار (غیرقابل تغییر پس از ایجاد)">
+            <Field id="payment-method-code" label={m.codeLabel}>
               <Input dir="ltr" value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} disabled={editingId !== "new" || busy} data-testid="payment-method-code" />
             </Field>
-            <Field id="payment-method-name" label="نام نمایشی *">
+            <Field id="payment-method-name" label={m.nameLabel}>
               <Input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} disabled={busy} data-testid="payment-method-name" />
             </Field>
-            <Field id="payment-method-accounting" label="کد حساب (اختیاری)">
+            <Field id="payment-method-accounting" label={m.accountingLabel}>
               <Input dir="ltr" value={draft.accountingCode} onChange={(event) => setDraft((current) => ({ ...current, accountingCode: event.target.value }))} disabled={busy} data-testid="payment-method-accounting" />
             </Field>
-            <Field id="payment-method-type" label="نوع اجرا">
-              <Select value={draft.methodType} onChange={(event) => setDraft((current) => ({ ...current, methodType: event.target.value as PaymentMethodType }))} disabled={busy} data-testid="payment-method-type">
-                {(Object.keys(TYPE_LABELS) as PaymentMethodType[]).map((type) => <option key={type} value={type}>{TYPE_LABELS[type]}</option>)}
+            <Field id="payment-method-type" label={m.type}>
+              <Select value={draft.methodType} onChange={(event) => setDraft((current) => ({ ...current, methodType: event.target.value as PaymentMethodType }))} disabled={busy || editingId !== "new"} data-testid="payment-method-type">
+                {(Object.keys(typeLabels) as PaymentMethodType[]).map((type) => <option key={type} value={type}>{typeLabels[type]}</option>)}
               </Select>
             </Field>
-            <Field id="payment-method-sort" label="ترتیب">
+            <Field id="payment-method-sort" label={m.sort}>
               <Input type="number" min={0} value={draft.sortOrder} onChange={(event) => setDraft((current) => ({ ...current, sortOrder: event.target.value }))} disabled={busy} data-testid="payment-method-sort" />
             </Field>
             <div className="flex items-end pb-2">
-              <Checkbox label="فعال برای انتخاب‌های جدید" checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} disabled={busy} data-testid="payment-method-active" />
+              <Checkbox label={m.activeLabel} checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} disabled={busy} data-testid="payment-method-active" />
             </div>
           </div>
           <div className="mt-3 border-t border-gray-100 pt-3">
-            <p className="mb-2 text-xs font-bold text-gray-700">نام‌های محلی‌شده (اختیاری؛ در صورت خالی بودن نام نمایشی استفاده می‌شود)</p>
-            {languages.length === 0 ? <p className="text-xs text-gray-500">زبان فعالی از رجیستری Localization دریافت نشد.</p> : null}
+            <p className="mb-2 text-xs font-bold text-gray-700">{m.translationHint}</p>
+            {languages.length === 0 ? <p className="text-xs text-gray-500">{m.registryUnavailable}</p> : null}
             <div className="grid gap-2 sm:grid-cols-2">
               {languages.map((language) => (
                 <Field key={language.languageId} id={`payment-method-name-${language.code}`} label={`${language.nativeName} (${language.code})`}>
@@ -279,8 +293,8 @@ export function AdminPaymentMethodsSettings() {
             </div>
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <Button type="button" tone="secondary" onClick={() => setEditingId(null)} disabled={busy}>انصراف</Button>
-            <Button type="button" onClick={() => void save()} disabled={busy} data-testid="payment-method-save">{busy ? "در حال ذخیره…" : "ذخیره"}</Button>
+            <Button type="button" tone="secondary" onClick={() => setEditingId(null)} disabled={busy}>{m.cancel}</Button>
+            <Button type="button" onClick={() => void save()} disabled={busy || !languagesReady || !registry.available} data-testid="payment-method-save">{busy ? m.saving : m.save}</Button>
           </div>
         </div></Card>
       ) : null}

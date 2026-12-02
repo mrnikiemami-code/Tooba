@@ -88,12 +88,14 @@ public static class PaymentMethodAdminEndpoints
             body.MethodType ?? string.Empty,
             body.IsActive ?? true,
             body.SortOrder ?? 0,
-            body.Translations?.Select(x => new PaymentMethodTranslationInput(x.LanguageId, x.Name ?? string.Empty)).ToList() ?? []);
+            body.Translations?.Select(x => new PaymentMethodTranslationInput(x.LanguageId, x.Name ?? string.Empty)).ToList() ?? [],
+            body.ExpectedUpdatedAt);
         return api.From(await sender.Send(command, cancellationToken));
     }
 
     private static async Task<IResult> DeleteAsync(
         Guid paymentMethodId,
+        DateTimeOffset? expectedUpdatedAt,
         ISender sender,
         IPaymentAdminAuthorizer authorizer,
         ApiResponseFactory api,
@@ -101,7 +103,7 @@ public static class PaymentMethodAdminEndpoints
         CancellationToken cancellationToken)
     {
         await authorizer.RequireAuthorizedAsync(context, cancellationToken);
-        return api.From(await sender.Send(new DeletePaymentMethodCommand(paymentMethodId), cancellationToken));
+        return api.From(await sender.Send(new DeletePaymentMethodCommand(paymentMethodId, expectedUpdatedAt), cancellationToken));
     }
 }
 
@@ -122,7 +124,8 @@ public sealed record PaymentMethodUpdateRequest(
     string? MethodType,
     bool? IsActive,
     int? SortOrder,
-    IReadOnlyList<PaymentMethodTranslationWrite>? Translations);
+    IReadOnlyList<PaymentMethodTranslationWrite>? Translations,
+    DateTimeOffset? ExpectedUpdatedAt);
 
 /// <summary>Localized name transport item.</summary>
 public sealed record PaymentMethodTranslationWrite(Guid LanguageId, string? Name);

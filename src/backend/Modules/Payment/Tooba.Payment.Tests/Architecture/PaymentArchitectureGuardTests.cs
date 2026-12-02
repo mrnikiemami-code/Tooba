@@ -685,7 +685,7 @@ public sealed class PaymentArchitectureGuardTests
                 "RetryUnpaidPaymentCommandValidator.cs", "SubmitManualPaymentEvidenceCommandValidator.cs",
                 "UploadManualPaymentProofCommandValidator.cs"]),
             ("Storefront", "Models", ["StorefrontPaymentDtos.cs"]),
-            ("Storefront", "Orchestration", ["GlobalUsings.cs", "StorefrontPaymentOrchestrator.cs"]),
+            ("Storefront", "Orchestration", ["GlobalUsings.cs", "PaymentMethodAvailability.cs", "StorefrontPaymentOrchestrator.cs"]),
             ("Webhooks", "Commands", ["ProcessPaymentWebhookCommand.cs"]),
             ("Webhooks", "Validators", ["ProcessPaymentWebhookCommandValidator.cs"]),
             ("Reconciliation", "Commands", ["ReconcileStalePaymentsCommand.cs"]),

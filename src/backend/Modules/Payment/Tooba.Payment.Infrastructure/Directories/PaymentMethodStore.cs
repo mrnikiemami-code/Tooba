@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Errors;
@@ -67,6 +68,10 @@ public sealed class PaymentMethodStore(PaymentDbContext db) : IPaymentMethodStor
         catch (DbUpdateConcurrencyException)
         {
             throw new ContractOperationException(PaymentErrorCodes.MethodConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_payment_methods_code" })
+        {
+            throw new ContractOperationException(PaymentErrorCodes.MethodCodeDuplicate);
         }
     }
 }

@@ -56,15 +56,18 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
   const row = value as Record<string, unknown>;
   const id = text(prop(row, "id", "Id"));
   const code = text(prop(row, "code", "Code"));
-  if (!id || !code) return null;
+  const methodType = prop(row, "methodType", "MethodType");
+  const isActive = prop(row, "isActive", "IsActive");
+  const updatedAt = prop(row, "updatedAt", "UpdatedAt");
+  if (!id || !code || (methodType !== "Gateway" && methodType !== "Manual" && methodType !== "Wallet") || typeof isActive !== "boolean" || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt))) return null;
   const translations = prop(row, "translations", "Translations");
   return {
     id,
     code,
     name: text(prop(row, "name", "Name")) || code,
     accountingCode: text(prop(row, "accountingCode", "AccountingCode")) || null,
-    methodType: (text(prop(row, "methodType", "MethodType")) || "Gateway") as PaymentMethodType,
-    isActive: bool(prop(row, "isActive", "IsActive"), true),
+    methodType,
+    isActive,
     sortOrder: num(prop(row, "sortOrder", "SortOrder")),
     translations: Array.isArray(translations) ? translations.map(mapTranslation).filter((x): x is PaymentMethodTranslationRow => x !== null) : [],
     createdAt: text(prop(row, "createdAt", "CreatedAt")),
@@ -94,7 +97,10 @@ export async function loadPaymentMethods(): Promise<{ ok: true; data: PaymentMet
     if (response.status === 401 || response.status === 403) return { ok: false, denied: true };
     if (!response.ok) return { ok: false, message: "payment.method.list_failed" };
     const payload = await response.json();
-    return { ok: true, data: Array.isArray(payload) ? payload.map(mapPaymentMethod).filter((x): x is PaymentMethodRow => x !== null) : [] };
+    if (!Array.isArray(payload)) return { ok: false, message: "payment.method.invalid_response" };
+    const rows = payload.map(mapPaymentMethod);
+    if (rows.some(row => row === null)) return { ok: false, message: "payment.method.invalid_response" };
+    return { ok: true, data: rows as PaymentMethodRow[] };
   } catch {
     return { ok: false, message: "host-unreachable" };
   }
@@ -119,6 +125,7 @@ export type PaymentMethodWrite = {
   isActive: boolean;
   sortOrder: number;
   translations: PaymentMethodTranslationRow[];
+  expectedUpdatedAt?: string;
 };
 
 async function write(path: string, method: "POST" | "PUT", body: PaymentMethodWrite): Promise<{ ok: true; data: PaymentMethodRow } | { ok: false; message?: string }> {
@@ -144,9 +151,9 @@ export function updatePaymentMethod(id: string, body: PaymentMethodWrite) {
   return write(`/v1/admin/payment-methods/${id}`, "PUT", body);
 }
 
-export async function deletePaymentMethod(id: string): Promise<{ ok: true } | { ok: false; message?: string }> {
+export async function deletePaymentMethod(id: string, expectedUpdatedAt: string): Promise<{ ok: true } | { ok: false; message?: string }> {
   try {
-    const response = await fetch(`/v1/admin/payment-methods/${id}`, { method: "DELETE", headers: adminHeaders() });
+    const response = await fetch(`/v1/admin/payment-methods/${id}?expectedUpdatedAt=${encodeURIComponent(expectedUpdatedAt)}`, { method: "DELETE", headers: adminHeaders() });
     if (response.status === 204) return { ok: true };
     const payload = await response.json().catch(() => null) as { errorCode?: string; title?: string } | null;
     return { ok: false, message: payload?.errorCode ?? payload?.title ?? "payment.method.delete_failed" };
