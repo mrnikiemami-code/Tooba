@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Tooba.BuildingBlocks.Presentation;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Security;
+using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.Payment.Application.Admin.Commands;
 using Tooba.Payment.Application.Admin.Models;
 using Tooba.Payment.Application.Admin.Queries;
@@ -51,12 +54,15 @@ public static class PaymentMethodAdminEndpoints
     private static async Task<IResult> CreateAsync(
         PaymentMethodCreateRequest body,
         ISender sender,
-        IPaymentAdminAuthorizer authorizer,
+        IAdminPanelAccess adminAccess,
+        IAuthorizationService authz,
+        ICurrentEdition edition,
+        ICurrentTenant tenant,
         ApiResponseFactory api,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        await authorizer.RequireAuthorizedAsync(context, cancellationToken);
+        await RequireManageAsync(context, adminAccess, authz, edition, tenant, cancellationToken);
         var command = new CreatePaymentMethodCommand(
             body.Code ?? string.Empty,
             body.Name ?? string.Empty,
@@ -75,12 +81,15 @@ public static class PaymentMethodAdminEndpoints
         Guid paymentMethodId,
         PaymentMethodUpdateRequest body,
         ISender sender,
-        IPaymentAdminAuthorizer authorizer,
+        IAdminPanelAccess adminAccess,
+        IAuthorizationService authz,
+        ICurrentEdition edition,
+        ICurrentTenant tenant,
         ApiResponseFactory api,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        await authorizer.RequireAuthorizedAsync(context, cancellationToken);
+        await RequireManageAsync(context, adminAccess, authz, edition, tenant, cancellationToken);
         var command = new UpdatePaymentMethodCommand(
             paymentMethodId,
             body.Name ?? string.Empty,
@@ -97,13 +106,41 @@ public static class PaymentMethodAdminEndpoints
         Guid paymentMethodId,
         DateTimeOffset? expectedUpdatedAt,
         ISender sender,
-        IPaymentAdminAuthorizer authorizer,
+        IAdminPanelAccess adminAccess,
+        IAuthorizationService authz,
+        ICurrentEdition edition,
+        ICurrentTenant tenant,
         ApiResponseFactory api,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        await authorizer.RequireAuthorizedAsync(context, cancellationToken);
+        await RequireManageAsync(context, adminAccess, authz, edition, tenant, cancellationToken);
         return api.From(await sender.Send(new DeletePaymentMethodCommand(paymentMethodId, expectedUpdatedAt), cancellationToken));
+    }
+    // The platform panel gate only proves tenant#view. It must not authorize reference mutations.
+    private static async Task RequireManageAsync(HttpContext context, IAdminPanelAccess adminAccess,
+        IAuthorizationService authz, ICurrentEdition edition, ICurrentTenant tenant, CancellationToken ct)
+    {
+        var actor = await adminAccess.RequireAuthorizedAsync(context.Request, ct);
+        var installation = edition.Current?.Edition;
+        var current = tenant.Current;
+        AuthorizationCallContext scope = installation switch
+        {
+            ToobaEdition.SingleStore when current is not null && current.Status == TenantStatus.Active
+                && !string.IsNullOrWhiteSpace(current.TenantId.Value) => new() { Edition = ToobaEdition.SingleStore, TenantId = current.TenantId.Value },
+            ToobaEdition.Marketplace when current is null => new() { Edition = ToobaEdition.Marketplace },
+            _ => throw new SemanticException(new SemanticError(FoundationErrorCodes.AdminAuthorizationUnavailable)),
+        };
+        var decision = await authz.CanAsync(new AuthorizationCheck
+        {
+            Subject = AuthorizationSubject.ForUser(actor),
+            Resource = new AuthorizationResource { Type = AuthorizationObjectTypes.Permission, Id = "payment.methods.manage" },
+            Permission = AuthorizationRelations.Check,
+            CallContext = scope,
+        }, ct);
+        if (decision.Kind != AuthorizationDecisionKind.Allow)
+            throw new SemanticException(new SemanticError(decision.Kind == AuthorizationDecisionKind.Unavailable
+                ? FoundationErrorCodes.AdminAuthorizationUnavailable : FoundationErrorCodes.AdminAuthorizationDenied));
     }
 }
 

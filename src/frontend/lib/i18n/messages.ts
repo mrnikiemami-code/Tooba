@@ -156,6 +156,7 @@ const faPaymentMethodMessages = {
   "wallet": "کیف پول",
   "edit": "ویرایش",
   "remove": "حذف",
+  "systemProtected": "روش پرداخت سیستمی قابل حذف نیست؛ آن را غیرفعال کنید.",
   "deleteTitle": "حذف روش پرداخت",
   "deleteConfirm": "آیا روش پرداخت زیر حذف شود؟ روش‌های دارای وابستگی قابل حذف نیستند.",
   "deleteUnavailable": "این روش در جایی استفاده شده یا هویت سیستمی است و قابل حذف نیست؛ آن را غیرفعال کنید."
@@ -203,6 +204,7 @@ const enPaymentMethodMessages: typeof faPaymentMethodMessages = {
   "wallet": "Wallet",
   "edit": "Edit",
   "remove": "Delete",
+  "systemProtected": "Built-in payment methods cannot be deleted; deactivate them instead.",
   "deleteTitle": "Delete payment method",
   "deleteConfirm": "Delete this payment method? Methods with dependencies cannot be deleted.",
   "deleteUnavailable": "This method is in use or is a system identity and cannot be deleted; deactivate it instead."

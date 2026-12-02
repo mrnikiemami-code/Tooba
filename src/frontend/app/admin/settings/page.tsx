@@ -45,7 +45,7 @@ import {
   type AppearanceSettingsView,
 } from "../appearance-settings-api.ts";
 import { AdminAppearanceSettingsForm } from "../admin-appearance-settings.tsx";
-import { AdminPaymentMethodsSettings } from "../admin-payment-methods-settings.tsx";
+import { AdminPaymentMethodsSettings } from "../../../features/admin-payment-methods";
 import { useLocale } from "../../../lib/i18n/locale-context";
 import { paymentMethodMessagesFor } from "../../../lib/i18n/messages";
 type AdminSettingsTab = "profile" | "locale" | "quantity" | "holds" | "identity" | "limits" | "appearance" | "paymentMethods";

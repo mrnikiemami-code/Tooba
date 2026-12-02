@@ -1,4 +1,9 @@
-﻿import { adminHeaders } from "./admin-api";
+import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
+
+function adminHeaders(extra?: Record<string, string>): Record<string, string> {
+  const actor = typeof window === "undefined" ? "" : window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY) ?? "";
+  return adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actor, ...extra });
+}
 
 export type PaymentMethodType = "Gateway" | "Manual" | "Wallet";
 
@@ -45,7 +50,7 @@ function mapTranslation(value: unknown): PaymentMethodTranslationRow | null {
   const row = value as Record<string, unknown>;
   const languageId = text(prop(row, "languageId", "LanguageId"));
   const name = text(prop(row, "name", "Name"));
-  return languageId ? { languageId, name } : null;
+  return languageId && name.trim() ? { languageId, name } : null;
 }
 
 export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
@@ -57,7 +62,10 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
   const isActive = prop(row, "isActive", "IsActive");
   const updatedAt = prop(row, "updatedAt", "UpdatedAt");
   if (!id || !code || (methodType !== "Gateway" && methodType !== "Manual" && methodType !== "Wallet") || typeof isActive !== "boolean" || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt))) return null;
-  const translations = prop(row, "translations", "Translations");
+  const rawTranslations = prop(row, "translations", "Translations");
+  if (!Array.isArray(rawTranslations)) return null;
+  const translations = rawTranslations.map(mapTranslation);
+  if (translations.some(item => item === null)) return null;
   return {
     id,
     code,
@@ -67,7 +75,7 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
     isActive,
     sortOrder: num(prop(row, "sortOrder", "SortOrder")),
     canDelete: prop(row, "canDelete", "CanDelete") !== false,
-    translations: Array.isArray(translations) ? translations.map(mapTranslation).filter((x): x is PaymentMethodTranslationRow => x !== null) : [],
+    translations: translations as PaymentMethodTranslationRow[],
     createdAt: text(prop(row, "createdAt", "CreatedAt")),
     updatedAt: text(prop(row, "updatedAt", "UpdatedAt")),
   };
@@ -75,7 +83,7 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
 
 export async function loadPaymentMethods(includeInactive = true): Promise<{ ok: true; data: PaymentMethodRow[] } | { ok: false; denied?: boolean; message?: string }> {
   try {
-    const response = await fetch(`/v1/admin/payment-methods?includeInactive=${includeInactive}`, { headers: adminHeaders() });
+    const response = await fetch(`/v1/admin/payment-methods?includeInactive=${includeInactive}`, { headers: adminHeaders(), cache: "no-store" });
     if (response.status === 401 || response.status === 403) return { ok: false, denied: true };
     if (!response.ok) return { ok: false, message: "payment.method.list_failed" };
     const payload = await response.json();

@@ -11,7 +11,7 @@
  */
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { loadPaymentMethods, type PaymentMethodRow } from "../../payment-methods-api";
+import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { Badge, Button, Input, Select, SearchableSelect } from "../../../../design-system";
 import {

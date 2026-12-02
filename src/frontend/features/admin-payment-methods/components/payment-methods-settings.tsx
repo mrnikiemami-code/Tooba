@@ -10,15 +10,15 @@ import {
   Field,
   Input,
   MessageBox,
+  ToastRegion,
   Select,
   useLegacyAdminGridDirectProps,
   createClientGridQueryAdapter,
-} from "../../design-system";
-import type { GridColumnDef, GridServerQuery } from "../../design-system/data-grid";
-import { prepareAdminDevActor } from "./admin-api";
-import { useLocale, useRegistryLocale } from "../../lib/i18n/locale-context";
-import { paymentMethodMessagesFor } from "../../lib/i18n/messages";
-import { loadAdminLanguages } from "../../features/admin-languages";
+} from "../../../design-system";
+import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid";
+import { useLocale, useRegistryLocale } from "../../../lib/i18n/locale-context";
+import { paymentMethodMessagesFor } from "../../../lib/i18n/messages";
+import { loadAdminLanguages } from "../../admin-languages";
 import {
   createPaymentMethod,
   deletePaymentMethod,
@@ -28,7 +28,7 @@ import {
   type PaymentMethodRow,
   type PaymentMethodType,
   type PaymentMethodWrite,
-} from "./payment-methods-api";
+} from "../api/payment-methods-api";
 
 type Draft = {
   code: string;
@@ -100,11 +100,10 @@ export function AdminPaymentMethodsSettings() {
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
-    await prepareAdminDevActor();
     setLanguagesReady(false);
     const [methods, languagesResult] = await Promise.all([loadPaymentMethods(), loadAdminLanguages()]);
     if (!methods.ok) {
-      setError(methods.denied ? m.denied : methods.message ?? m.loadFailed);
+      setError(methods.denied ? m.denied : m.loadFailed);
       setRows([]);
     } else {
       setRows(methods.data);
@@ -147,7 +146,8 @@ export function AdminPaymentMethodsSettings() {
     if (!result.ok) {
       setError(result.message === "payment.method.has_dependencies"
         ? m.dependencies
-        : result.message ?? m.deleteFailed);
+        : result.message === "payment.method.system_protected" ? m.systemProtected
+          : result.message === "payment.method.concurrency_conflict" ? m.concurrency : m.deleteFailed);
       return;
     }
     setSuccess(m.deleted);
@@ -177,7 +177,7 @@ export function AdminPaymentMethodsSettings() {
         ? m.duplicate
         : result.message === "payment.method.concurrency_conflict"
           ? m.concurrency
-          : result.message ?? m.saveFailed);
+          : m.saveFailed);
       return;
     }
     setSuccess(editingId === "new" ? m.created : m.updated);
@@ -201,16 +201,16 @@ export function AdminPaymentMethodsSettings() {
       minWidth: 100,
       cell: (row) => (
         <div className="flex items-center gap-1">
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" onClick={() => beginEdit(row)} aria-label={`${m.edit} ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
+          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" disabled={busy || loading} onClick={() => beginEdit(row)} aria-label={`${m.edit} ${row.name}`} data-testid={`payment-method-edit-${row.code}`}>
             <Pencil size={14} aria-hidden />
           </Button>
-          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" disabled={!row.canDelete} title={!row.canDelete ? m.deleteUnavailable : undefined} onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
+          <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" disabled={busy || loading || !row.canDelete} title={!row.canDelete ? m.deleteUnavailable : undefined} onClick={() => setDeleteTarget(row)} aria-label={`${m.remove} ${row.name}`} data-testid={`payment-method-delete-${row.code}`}>
             <Trash2 size={14} aria-hidden />
           </Button>
         </div>
       ),
     },
-  ], [beginEdit, m, typeLabels, registry.locale.languageId]);
+  ], [beginEdit, m, typeLabels, registry.locale.languageId, busy, loading]);
 
   const queryAdapter = useMemo(
     () => async (query: GridServerQuery) => createClientGridQueryAdapter(rows, columns)(query),
@@ -238,14 +238,14 @@ export function AdminPaymentMethodsSettings() {
           <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" onClick={() => void refresh()} disabled={loading || busy} data-testid="payment-method-refresh">
             <RefreshCw size={14} aria-hidden /> {m.refresh}
           </Button>
-          <Button type="button" className="min-h-9 px-3 text-xs" onClick={beginCreate} disabled={busy} data-testid="payment-method-create">
+          <Button type="button" className="min-h-9 px-3 text-xs" onClick={beginCreate} disabled={busy || loading || !languagesReady || !registry.available} data-testid="payment-method-create">
             <Plus size={14} aria-hidden /> {m.newMethod}
           </Button>
         </div>
       </div>
 
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert" data-testid="payment-method-error">{error}</p> : null}
-      {success ? <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700" role="status" data-testid="payment-method-success">{success}</p> : null}
+      {success ? <div data-testid="payment-method-success"><ToastRegion message={success} /></div> : null}
 
       <MessageBox open={deleteTarget !== null} title={m.deleteTitle} text={m.deleteConfirm + " " + (deleteTarget?.name ?? "")} onClose={() => { if (!busy) setDeleteTarget(null); }} testId="payment-method-delete-confirm" actions={<><Button type="button" tone="secondary" disabled={busy} onClick={() => setDeleteTarget(null)}>{m.cancel}</Button><Button type="button" tone="ghost" className="text-danger" disabled={busy} onClick={() => { if (deleteTarget) void beginDelete(deleteTarget); }} data-testid="payment-method-delete-accept">{m.remove}</Button></>} />
       {editingId ? (

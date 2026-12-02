@@ -6,6 +6,7 @@ using Tooba.Payment.Application.Admin.Models;
 using Tooba.Payment.Application.Composition;
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Errors;
+using Tooba.Payment.Contracts.Storefront;
 
 namespace Tooba.Payment.Application.Admin.Commands;
 
@@ -60,8 +61,8 @@ public sealed class DeletePaymentMethodHandler(IPaymentMethodStore store)
         {
             var method = await store.FindByIdAsync(request.PaymentMethodId, cancellationToken).ConfigureAwait(false)
                 ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
-            if (Tooba.Payment.Contracts.Storefront.PaymentProviderCodes.IsManual(method.Code)
-                || method.Code is "gateway" or "wallet")
+            if (PaymentProviderCodes.IsManual(method.Code)
+                || method.Code is PaymentProviderCodes.GatewayCatalog or PaymentProviderCodes.Wallet)
             {
                 throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodSystemProtected));
             }

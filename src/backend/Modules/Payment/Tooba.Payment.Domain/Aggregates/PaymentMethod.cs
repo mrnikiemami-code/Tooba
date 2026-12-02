@@ -52,7 +52,8 @@ public sealed class PaymentMethod
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>Localized names owned by this method.</summary>
-    public List<PaymentMethodTranslation> Translations { get; private set; } = [];
+    private readonly List<PaymentMethodTranslation> _translations = [];
+    public IReadOnlyList<PaymentMethodTranslation> Translations => _translations.AsReadOnly();
 
     /// <summary>True for the built-in gateway/manual/wallet identities that must remain resolvable.</summary>
     public static bool IsSystemCode(string? code) =>
@@ -70,6 +71,7 @@ public sealed class PaymentMethod
         DateTimeOffset now,
         Guid paymentMethodId)
     {
+        now = NormalizeInstant(now);
         var method = new PaymentMethod
         {
             PaymentMethodId = paymentMethodId != Guid.Empty ? paymentMethodId : throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound)),
@@ -98,20 +100,33 @@ public sealed class PaymentMethod
     {
         if (methodType != MethodType)
             throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTypeInvalid));
-        Name = NormalizeName(name);
-        AccountingCode = NormalizeAccountingCode(accountingCode);
-        MethodType = RequireType(methodType);
-        IsActive = isActive;
-        SortOrder = RequireSortOrder(sortOrder);
+        var normalizedName = NormalizeName(name);
+        var normalizedAccounting = NormalizeAccountingCode(accountingCode);
+        var normalizedSort = RequireSortOrder(sortOrder);
+        now = NextInstant(now);
+        // All proposed data is validated before changing the aggregate.
         ReplaceTranslations(translations, now);
-        UpdatedAt = now > UpdatedAt.AddTicks(10) ? now : UpdatedAt.AddTicks(10);
+        Name = normalizedName;
+        AccountingCode = normalizedAccounting;
+        IsActive = isActive;
+        SortOrder = normalizedSort;
+        UpdatedAt = now;
     }
 
     /// <summary>Deactivates the method without destroying history.</summary>
     public void Deactivate(DateTimeOffset now)
     {
         IsActive = false;
-        UpdatedAt = now;
+        UpdatedAt = NextInstant(now);
+    }
+
+    private static DateTimeOffset NormalizeInstant(DateTimeOffset value) =>
+        new(value.UtcTicks - value.UtcTicks % 10, TimeSpan.Zero);
+
+    private DateTimeOffset NextInstant(DateTimeOffset value)
+    {
+        var normalized = NormalizeInstant(value);
+        return normalized > UpdatedAt ? normalized : UpdatedAt.AddTicks(10);
     }
 
     private void ReplaceTranslations(IReadOnlyList<(Guid TranslationId, Guid LanguageId, string Name)> translations, DateTimeOffset now)
@@ -129,11 +144,11 @@ public sealed class PaymentMethod
         }
 
         // Preserve existing per-language identities. Validate the entire proposed set first above.
-        Translations.RemoveAll(row => !seen.Contains(row.LanguageId));
+        _translations.RemoveAll(row => !seen.Contains(row.LanguageId));
         foreach (var row in next)
         {
-            var existing = Translations.Find(item => item.LanguageId == row.LanguageId);
-            if (existing is null) Translations.Add(row);
+            var existing = _translations.Find(item => item.LanguageId == row.LanguageId);
+            if (existing is null) _translations.Add(row);
             else existing.Rename(row.Name, now);
         }
     }
