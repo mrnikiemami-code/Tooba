@@ -1,4 +1,7 @@
 ﻿using Tooba.Payment.Domain.Aggregates;
+using Tooba.BuildingBlocks;
+using Tooba.Localization.Contracts.Ports;
+using Tooba.Payment.Contracts.Errors;
 using Tooba.Payment.Domain.ValueObjects;
 
 namespace Tooba.Payment.Application.Admin.Models;
@@ -52,3 +55,15 @@ public static class PaymentMethodTypeParser
     }
 }
 
+
+/// <summary>Reference integrity uses the Localization owner contract, never a foreign schema or a feature-local registry.</summary>
+public static class PaymentMethodTranslationPolicy
+{
+    public static async Task EnsureKnownAsync(ILanguageLookup languages, IReadOnlyList<PaymentMethodTranslationInput> translations, CancellationToken cancellationToken)
+    {
+        if (translations.Count == 0) return;
+        var known = (await languages.ListAsync(cancellationToken)).Select(row => row.LanguageId).ToHashSet();
+        if (translations.Any(row => !known.Contains(row.LanguageId)))
+            throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTranslationInvalid));
+    }
+}

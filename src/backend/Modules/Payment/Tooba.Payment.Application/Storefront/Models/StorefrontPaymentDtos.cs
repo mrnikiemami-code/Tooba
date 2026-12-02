@@ -38,13 +38,16 @@ public sealed record StorefrontWalletQuoteDto(
 public sealed record StorefrontPaymentMethodOptionDto(
     string Code,
     string LabelFa,
-    string DescriptionFa);
+    string DescriptionFa,
+    string? Label = null,
+    string? Description = null);
 
 public sealed record StorefrontPaymentMethodsDto(
     IReadOnlyList<StorefrontPaymentMethodOptionDto> Methods,
     bool ManualCardToCardEnabled,
     string ManualProofRequirement = "Optional",
-    string ManualPaymentInstructions = "");
+    string ManualPaymentInstructions = "",
+    string? WalletLabel = null);
 
 public sealed record StorefrontPaymentInitiationDto(
     Guid PaymentId,

@@ -124,8 +124,14 @@ public sealed class PaymentMethod
             next.Add(PaymentMethodTranslation.Create(PaymentMethodId, languageId, translationName, now, translationId));
         }
 
-        Translations.Clear();
-        Translations.AddRange(next);
+        // Preserve existing per-language identities. Validate the entire proposed set first above.
+        Translations.RemoveAll(row => !seen.Contains(row.LanguageId));
+        foreach (var row in next)
+        {
+            var existing = Translations.Find(item => item.LanguageId == row.LanguageId);
+            if (existing is null) Translations.Add(row);
+            else existing.Rename(row.Name, now);
+        }
     }
 
     private static string NormalizeCode(string code)

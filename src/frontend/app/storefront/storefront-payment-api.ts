@@ -103,7 +103,8 @@ export interface StorefrontWalletQuote {
 export type StorefrontPaymentMethodId = "gateway" | "wallet" | "manual";
 
 export interface StorefrontPaymentMethodsPage {
-  methods: Array<{ code: string; labelFa: string; descriptionFa: string }>;
+  methods: Array<{ code: string; labelFa: string; descriptionFa: string; label?: string; description?: string }>;
+  walletLabel?: string;
   manualCardToCardEnabled: boolean;
   manualProofRequirement?: string;
   manualPaymentInstructions?: string;
@@ -220,8 +221,8 @@ export function mapStorefrontWalletQuote(payload: unknown): StorefrontWalletQuot
 /**
  * روش‌های پرداخت فعال فروشگاه را از Host می‌خواند.
  */
-export async function loadStorefrontPaymentMethods(): Promise<StorefrontPaymentMethodsPage> {
-  const response = await fetch("/v1/storefront/payment-methods", { cache: "no-store" });
+export async function loadStorefrontPaymentMethods(culture?: string): Promise<StorefrontPaymentMethodsPage> {
+  const response = await fetch("/v1/storefront/payment-methods", { cache: "no-store", ...(culture ? { headers: { "Accept-Language": culture } } : {}) });
   const payload = await parseJson(response);
   throwIfFailed(response, payload, "payment.methods.missing");
   const item = asRecord(payload);
@@ -235,12 +236,15 @@ export async function loadStorefrontPaymentMethods(): Promise<StorefrontPaymentM
             code: asString(readProp(r, "code", "Code")),
             labelFa: asString(readProp(r, "labelFa", "LabelFa")),
             descriptionFa: asString(readProp(r, "descriptionFa", "DescriptionFa")),
+            ...(asString(readProp(r, "label", "Label")) ? { label: asString(readProp(r, "label", "Label")) } : {}),
+            ...(asString(readProp(r, "description", "Description")) ? { description: asString(readProp(r, "description", "Description")) } : {}),
           };
         })
-        .filter((x): x is { code: string; labelFa: string; descriptionFa: string } => !!x?.code)
+        .filter((x): x is NonNullable<typeof x> => !!x?.code)
     : [];
   return {
     methods,
+    ...(asString(readProp(item ?? {}, "walletLabel", "WalletLabel")) ? { walletLabel: asString(readProp(item ?? {}, "walletLabel", "WalletLabel")) } : {}),
     manualCardToCardEnabled: Boolean(readProp(item ?? {}, "manualCardToCardEnabled", "ManualCardToCardEnabled")),
     manualProofRequirement: asString(readProp(item ?? {}, "manualProofRequirement", "ManualProofRequirement"), "Optional"),
     manualPaymentInstructions: asString(readProp(item ?? {}, "manualPaymentInstructions", "ManualPaymentInstructions")),

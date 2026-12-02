@@ -1,4 +1,5 @@
 ﻿using MediatR;
+using Tooba.Localization.Contracts.Ports;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Payment.Application.Admin.Models;
@@ -21,7 +22,7 @@ public sealed record UpdatePaymentMethodCommand(
     : IRequest<Result<PaymentMethodAdminDto>>;
 
 /// <summary>Updates an existing method.</summary>
-public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock clock, IIdGenerator ids)
+public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock clock, IIdGenerator ids, ILanguageLookup languages)
     : IRequestHandler<UpdatePaymentMethodCommand, Result<PaymentMethodAdminDto>>
 {
     public Task<Result<PaymentMethodAdminDto>> Handle(
@@ -33,6 +34,7 @@ public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock
                 ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
             if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value != method.UpdatedAt)
                 throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodConcurrencyConflict));
+            await PaymentMethodTranslationPolicy.EnsureKnownAsync(languages, request.Translations, cancellationToken);
             method.Update(
                 request.Name,
                 request.AccountingCode,

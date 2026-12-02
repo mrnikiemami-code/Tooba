@@ -8,7 +8,9 @@
 
 import { CheckCircle, CreditCard, Landmark, ShieldCheck, Wallet } from "lucide-react";
 import { formatOfferAmount } from "./storefront-api.ts";
-import type { StorefrontPaymentMethodId, StorefrontWalletQuote } from "./storefront-payment-api.ts";
+import { useLocale } from "../../lib/i18n/locale-context";
+import { dirForLocale } from "../../lib/i18n/locale";
+import type { StorefrontPaymentMethodsPage, StorefrontPaymentMethodId, StorefrontWalletQuote } from "./storefront-payment-api.ts";
 
 const DEFAULT_ACCENT = "rgb(var(--color-primary))";
 
@@ -18,6 +20,7 @@ export function StorefrontPaymentMethodPicker({
   quote,
   showMixedDeferred = true,
   hostEnabledCodes,
+  methodReference,
   accent = DEFAULT_ACCENT,
 }: {
   selected: StorefrontPaymentMethodId;
@@ -25,24 +28,25 @@ export function StorefrontPaymentMethodPicker({
   quote: StorefrontWalletQuote | null;
   /** اگر mixed LIVE نیست، نشان «به‌زودی» یا پنهان — پیش‌فرض نشان deferred. */
   showMixedDeferred?: boolean;
-  /** کدهای فعال از GET /payment-methods؛ اگر نیاید رفتار قبلی (gateway همیشه) حفظ می‌شود. */
+  /** No optimistic gateway fallback when the authoritative catalog is absent. */
   hostEnabledCodes?: string[];
+  methodReference?: StorefrontPaymentMethodsPage | null;
   accent?: string;
 }) {
+  const locale = useLocale();
   const walletEligible = Boolean(quote?.canPayFullyWithWallet);
+  const methodLabel = (code: string) => methodReference?.methods.find(row => row.code.toLowerCase() === code);
+  const gateway = methodLabel("gateway");
+  const manual = methodLabel("manual");
   const mixedLive = Boolean(quote?.mixedTenderAvailable);
-  const manualEnabled = hostEnabledCodes
-    ? hostEnabledCodes.map((c) => c.toLowerCase()).includes("manual") || Boolean(quote?.manualCardToCardEnabled)
-    : Boolean(quote?.manualCardToCardEnabled);
-  const gatewayEnabled = hostEnabledCodes
-    ? hostEnabledCodes.map((c) => c.toLowerCase()).includes("gateway")
-    : true;
+  const manualEnabled = Boolean(hostEnabledCodes?.some(code => code.toLowerCase() === "manual"));
+  const gatewayEnabled = Boolean(hostEnabledCodes?.some(code => code.toLowerCase() === "gateway"));
 
   return (
     <section
       className="bg-surface border border-gray-200 rounded-2xl p-4 md:p-5 shadow-sm space-y-3"
       data-testid="payment-method-picker"
-      dir="rtl"
+      dir={dirForLocale(locale)}
     >
       <div className="flex items-center gap-2.5 mb-1">
         <div
@@ -59,8 +63,8 @@ export function StorefrontPaymentMethodPicker({
           id="gateway"
           selected={selected === "gateway"}
           onSelect={() => onChange("gateway")}
-          title="درگاه بانکی"
-          subtitle="پرداخت امن پس از ثبت سفارش — بدون کارت جعلی در صفحه"
+          title={gateway?.label ?? gateway?.labelFa ?? "gateway"}
+          subtitle={gateway?.description ?? gateway?.descriptionFa ?? ""}
           icon={ShieldCheck}
           iconClass="text-primary"
           iconBg="bg-primary/10"
@@ -74,7 +78,7 @@ export function StorefrontPaymentMethodPicker({
           id="wallet"
           selected={selected === "wallet"}
           onSelect={() => onChange("wallet")}
-          title="کیف پول"
+          title={methodReference?.walletLabel ?? (locale === "fa" ? "کیف پول" : "Wallet")}
           subtitle={
             quote
               ? `موجودی: ${formatOfferAmount(quote.balance, quote.currency)} · قابل استفاده: ${formatOfferAmount(quote.maxUsableAmount, quote.currency)}`
@@ -93,8 +97,8 @@ export function StorefrontPaymentMethodPicker({
           id="manual"
           selected={selected === "manual"}
           onSelect={() => onChange("manual")}
-          title="کارت به کارت"
-          subtitle="پرداخت دستی — سفارش پس از تأیید واریز توسط فروشگاه فعال می‌شود"
+          title={manual?.label ?? manual?.labelFa ?? "manual"}
+          subtitle={manual?.description ?? manual?.descriptionFa ?? ""}
           icon={Landmark}
           iconClass="text-amber-600"
           iconBg="bg-amber-50"
@@ -175,7 +179,7 @@ function MethodRow({
       onClick={onSelect}
       data-testid={testId}
       data-method={id}
-      className={`w-full flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-xl border-2 transition-all text-right ${
+      className={`w-full flex items-center gap-3 md:gap-4 p-3 md:p-4 rounded-xl border-2 transition-all text-start ${
         selected
           ? "shadow-sm"
           : "border-gray-200 hover:border-gray-300"

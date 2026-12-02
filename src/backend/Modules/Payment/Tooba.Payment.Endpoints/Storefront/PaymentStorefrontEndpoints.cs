@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Localization;
 using Tooba.BuildingBlocks.Presentation;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Payment.Application.Storefront.Commands;
@@ -92,8 +93,8 @@ public static class PaymentStorefrontEndpoints
             cancellationToken));
 
     private static async Task<IResult> MethodsAsync(
-        ISender sender, ApiResponseFactory api, CancellationToken cancellationToken) =>
-        api.From(await sender.Send(new ListStorefrontPaymentMethodsQuery(), cancellationToken));
+        ISender sender, ApiResponseFactory api, IRequestLocaleResolver localeResolver, HttpContext context, CancellationToken cancellationToken) =>
+        api.From(await sender.Send(new ListStorefrontPaymentMethodsQuery(localeResolver.ResolveRequestLocale(context).Name), cancellationToken));
 
     private static async Task<IResult> GetAsync(
         Guid paymentId,

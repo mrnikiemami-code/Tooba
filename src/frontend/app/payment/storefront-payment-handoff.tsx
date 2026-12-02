@@ -1,6 +1,8 @@
 "use client";
 
 import { LocalizedLink as Link } from "../../lib/i18n/LocalizedLink.tsx";
+import { useLocale } from "../../lib/i18n/locale-context";
+import { acceptLanguageForLocale } from "../../lib/i18n/locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronLeft, CreditCard, ShoppingBag, Truck } from "lucide-react";
@@ -33,6 +35,7 @@ import {
   WALLET_PROVIDER_CODE,
   type StorefrontPaymentInitiation,
   type StorefrontPaymentMethodId,
+  type StorefrontPaymentMethodsPage,
   type StorefrontWalletQuote,
 } from "../storefront/storefront-payment-api.ts";
 import {
@@ -55,12 +58,14 @@ import { useCheckoutAuthGate } from "../storefront/use-checkout-auth-gate.ts";
  */
 export function StorefrontPaymentHandoff() {
   useCheckoutAuthGate("/payment");
+  const culture = acceptLanguageForLocale(useLocale());
   const params = useSearchParams();
   const router = useRouter();
   const [mode, setMode] = useState<"cart" | "checkout">("checkout");
   const [page, setPage] = useState<StorefrontCheckoutPage | null>(null);
   const [quote, setQuote] = useState<StorefrontWalletQuote | null>(null);
   const [enabledCodes, setEnabledCodes] = useState<string[]>([]);
+  const [methodReference, setMethodReference] = useState<StorefrontPaymentMethodsPage | null>(null);
   const [method, setMethod] = useState<StorefrontPaymentMethodId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recoveryCheckoutId, setRecoveryCheckoutId] = useState<string | null>(null);
@@ -88,7 +93,7 @@ export function StorefrontPaymentHandoff() {
         try {
           const [draft, methodsPage, cartQuote] = await Promise.all([
             loadCartPaymentDraft(cartId),
-            loadStorefrontPaymentMethods(),
+            loadStorefrontPaymentMethods(culture),
             loadStorefrontCartWalletQuote(cartId),
           ]);
           if (cancelled) return;
@@ -96,6 +101,7 @@ export function StorefrontPaymentHandoff() {
           // نقل‌قول کیف‌پول سبد فقط از سرور می‌آید: هم مالکیت خریدار احراز‌شده و هم پوشش کامل مبلغ باید
           // اثبات شده باشد. شکست fetch یا سبد اثبات‌نشده → null (fail-closed) و هیچ مقدار جعلی ساخته نمی‌شود.
           setQuote(cartQuote);
+          setMethodReference(methodsPage);
           const codes = methodsPage.methods.map((m) => m.code.toLowerCase());
           const walletOk = Boolean(cartQuote?.canPayFullyWithWallet);
           setEnabledCodes(walletOk && !codes.includes("wallet") ? [...codes, "wallet"] : codes);
@@ -133,7 +139,7 @@ export function StorefrontPaymentHandoff() {
         const checkout = await loadStorefrontCheckout(checkoutId);
         if (cancelled) return;
         const [methodsPage, nextQuote, pendingRead] = await Promise.all([
-          loadStorefrontPaymentMethods(),
+          loadStorefrontPaymentMethods(culture),
           loadStorefrontWalletQuote(checkoutId, checkout.cartId),
           // TB240-R5: شکست این خواندن «پرداختی آغاز نشده» نیست. نتیجه به‌صورت صریح ناموفق نگه داشته
           // می‌شود تا فرم تازه برای سفارشی که ممکن است از پیش آغاز شده باشد باز نشود.
@@ -150,7 +156,8 @@ export function StorefrontPaymentHandoff() {
         setStartedPaymentId(existing.kind === "started" ? existing.paymentId : null);
         setStartedAwaitingManual(existing.kind === "started" && existing.awaitingManual);
         setQuote(nextQuote);
-        const codes = methodsPage.methods.map((m) => m.code.toLowerCase());
+        setMethodReference(methodsPage);
+          const codes = methodsPage.methods.map((m) => m.code.toLowerCase());
         setEnabledCodes(codes);
         const walletOk = Boolean(nextQuote?.canPayFullyWithWallet);
         if (walletOk) {
@@ -170,7 +177,7 @@ export function StorefrontPaymentHandoff() {
     return () => {
       cancelled = true;
     };
-  }, [params]);
+  }, [params, culture]);
 
   const paid = page?.paymentState === "Paid" || page?.canInitiatePayment === false;
   const hasAnyMethod = useMemo(() => {
@@ -214,7 +221,7 @@ export function StorefrontPaymentHandoff() {
     if (method === "gateway" && !enabledCodes.includes("gateway")) {
       return "روش پرداخت درگاه برای این فروشگاه فعال نیست.";
     }
-    if (method === "manual" && !enabledCodes.includes("manual") && !quote?.manualCardToCardEnabled) {
+    if (method === "manual" && !enabledCodes.includes("manual")) {
       return "پرداخت کارت به کارت برای این فروشگاه فعال نیست.";
     }
     return null;
@@ -444,6 +451,7 @@ export function StorefrontPaymentHandoff() {
                     onChange={(id) => setMethod(id)}
                     quote={quote}
                     hostEnabledCodes={enabledCodes}
+                    methodReference={methodReference}
                     accent="rgb(var(--color-primary))"
                   />
                   <button

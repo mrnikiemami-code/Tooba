@@ -10,7 +10,9 @@
  * برگ‌ها نوع‌دار و بسته‌اند (بدون عبارت/اسکریپت): انتخاب فیلد، عملگر و مقدار از مجموعهٔ ثابت.
  */
 
-import { useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { loadPaymentMethods, type PaymentMethodRow } from "../../payment-methods-api";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { Badge, Button, Input, Select, SearchableSelect } from "../../../../design-system";
 import {
   PREVIEW_FACT_FIELDS,
@@ -41,6 +43,8 @@ import {
 } from "./preview-model.ts";
 import { previewFieldOptions } from "./preview-fixtures.ts";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
+
+const PaymentReferenceContext = createContext<{ rows: PaymentMethodRow[]; ready: boolean; languageId?: string }>({ rows: [], ready: false });
 
 const OPERATORS: readonly PreviewConditionOperator[] = ["all", "any", "not"];
 
@@ -207,7 +211,12 @@ function PredicateEditor({
 }) {
   const meta = previewFieldMeta(predicate.field);
   const operators = previewOperatorsFor(predicate.field);
-  const options = previewFieldOptions(predicate.field);
+  const paymentReference = useContext(PaymentReferenceContext);
+  const paymentOptions = paymentReference.rows.map(row => {
+    const name = row.translations.find(t => t.languageId === paymentReference.languageId)?.name ?? row.name;
+    return { id: row.code, labels: { "lang-fa": name, "lang-en": name } };
+  });
+  const options = predicate.field === "paymentMethod" ? paymentOptions : previewFieldOptions(predicate.field);
   return (
     <div className="grid gap-2">
       <div className="grid gap-2 sm:grid-cols-2">
@@ -288,10 +297,12 @@ function PredicateEditor({
           <Select
             className="mt-1 w-full"
             aria-label={messages.leafValues}
+            disabled={predicate.field === "paymentMethod" && !paymentReference.ready}
             value={predicate.value.kind === "enum" ? predicate.value.value : ""}
             onChange={(event) => onChange({ ...predicate, value: { kind: "enum", value: event.target.value } })}
           >
             <option value="">{messages.dash}</option>
+            {predicate.field === "paymentMethod" && predicate.value.kind === "enum" && predicate.value.value && !options.some(row => row.id === (predicate.value.kind === "enum" ? predicate.value.value : "")) ? <option value={predicate.value.value} disabled>{predicate.value.value} ({locale === "fa" ? "قدیمی یا غیرفعال" : "Legacy or inactive"})</option> : null}
             {options.map((option) => (
               <option key={option.id} value={option.id}>
                 {previewOptionLabel(option.labels, locale)}
@@ -526,6 +537,16 @@ export function PreviewRuleBuilder({
   messages: PreviewMessages;
   onChange: (condition: PreviewConditionNode) => void;
 }) {
+  const registry = useRegistryLocale();
+  const [paymentRows, setPaymentRows] = useState<PaymentMethodRow[]>([]);
+  const [paymentReady, setPaymentReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void loadPaymentMethods(false).then(result => {
+      if (alive) { setPaymentRows(result.ok ? result.data : []); setPaymentReady(result.ok); }
+    });
+    return () => { alive = false; };
+  }, []);
   const stats = previewTreeStats(campaign.condition);
   const issues = previewTreeIssues(campaign.condition);
 
@@ -561,6 +582,7 @@ export function PreviewRuleBuilder({
         {messages.treeStackNote}
       </p>
 
+      <PaymentReferenceContext.Provider value={{ rows: paymentRows, ready: paymentReady, languageId: registry.locale.languageId }}>
       <NodeView
         node={campaign.condition}
         root={campaign.condition}
@@ -570,6 +592,7 @@ export function PreviewRuleBuilder({
         messages={messages}
         onChange={onChange}
       />
+      </PaymentReferenceContext.Provider>
 
       {issues.length > 0 ? (
         <ul className="space-y-1 rounded-lg border border-danger/40 bg-danger/5 p-2">

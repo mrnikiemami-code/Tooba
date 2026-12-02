@@ -66,7 +66,9 @@ public sealed class PaymentMethodReferenceTests
         Assert.Equal("99", method.AccountingCode);
         Assert.False(method.IsActive);
         Assert.Equal(30, method.SortOrder);
-        Assert.Equal(translationId, method.Translations[0].TranslationId);
+        Assert.Equal(TranslationId, method.Translations[0].TranslationId);
+        Assert.Equal(Now, method.Translations[0].CreatedAt);
+        Assert.Equal("درگاه جدید", method.Translations[0].Name);
     }
 
     [Fact]

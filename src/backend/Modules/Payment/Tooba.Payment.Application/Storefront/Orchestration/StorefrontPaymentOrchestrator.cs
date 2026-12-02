@@ -178,21 +178,30 @@ public sealed class StorefrontPaymentOrchestrator
             WalletEligible: walletAvailable);
     }
 
-    public async Task<StorefrontPaymentMethodsDto> ListPaymentMethodsAsync(CancellationToken cancellationToken)
+    public async Task<StorefrontPaymentMethodsDto> ListPaymentMethodsAsync(CancellationToken cancellationToken, Guid? languageId = null, Guid? fallbackLanguageId = null, string? culture = null)
     {
         var active = await _methods.ListAsync(activeOnly: true, cancellationToken).ConfigureAwait(false);
         var methods = new List<StorefrontPaymentMethodOptionDto>();
+        string? walletLabel = null;
+        var persian = culture?.StartsWith("fa", StringComparison.OrdinalIgnoreCase) == true;
+        static string LocalizedName(Tooba.Payment.Domain.Aggregates.PaymentMethod method, Guid? languageId, Guid? fallbackId) =>
+            method.Translations.FirstOrDefault(row => row.LanguageId == languageId)?.Name
+            ?? method.Translations.FirstOrDefault(row => row.LanguageId == fallbackId)?.Name ?? method.Name;
         foreach (var method in active.Where(method => PaymentMethodAvailability.IsSelectable(method, _catalog)))
         {
             // Only the stable codes with an existing executable adapter are offered. A newly
             // created reference row does not create gateway/manual/wallet execution by itself.
             if (string.Equals(method.Code, PaymentProviderCodes.GatewayCatalog, StringComparison.OrdinalIgnoreCase))
             {
-                methods.Add(new(method.Code, method.Name, "پرداخت آنلاین از طریق درگاه"));
+                methods.Add(new(method.Code, method.Name, "پرداخت آنلاین از طریق درگاه", LocalizedName(method, languageId, fallbackLanguageId), persian ? "پرداخت آنلاین از طریق درگاه" : "Online gateway payment"));
             }
             else if (string.Equals(method.Code, PaymentProviderCodes.Manual, StringComparison.OrdinalIgnoreCase))
             {
-                methods.Add(new(method.Code, method.Name, "پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود"));
+                methods.Add(new(method.Code, method.Name, "پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود", LocalizedName(method, languageId, fallbackLanguageId), persian ? "پرداخت دستی؛ سفارش پس از تأیید واریز توسط فروشگاه تکمیل می‌شود" : "Manual payment; order completion follows deposit confirmation"));
+            }
+            else if (string.Equals(method.Code, PaymentProviderCodes.Wallet, StringComparison.OrdinalIgnoreCase))
+            {
+                walletLabel = LocalizedName(method, languageId, fallbackLanguageId);
             }
         }
 
@@ -200,7 +209,8 @@ public sealed class StorefrontPaymentOrchestrator
             methods,
             PaymentMethodAvailability.IsSelectable(active, PaymentProviderCodes.Manual, _catalog),
             _catalog.ManualProofRequirement,
-            _catalog.ManualPaymentInstructions);
+            _catalog.ManualPaymentInstructions,
+            walletLabel);
     }
 
     public async Task<StorefrontPaymentInitiationDto> InitiateAsync(

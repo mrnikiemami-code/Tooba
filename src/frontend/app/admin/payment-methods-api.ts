@@ -34,10 +34,6 @@ function text(value: unknown): string {
   return value == null ? "" : String(value);
 }
 
-function bool(value: unknown, fallback = false): boolean {
-  return typeof value === "boolean" ? value : fallback;
-}
-
 function num(value: unknown, fallback = 0): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -75,25 +71,9 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
   };
 }
 
-function mapLanguage(value: unknown): PaymentMethodLanguageRow | null {
-  if (!value || typeof value !== "object") return null;
-  const row = value as Record<string, unknown>;
-  const languageId = text(prop(row, "languageId", "LanguageId"));
-  const code = text(prop(row, "code", "Code"));
-  if (!languageId || !code) return null;
-  return {
-    languageId,
-    code,
-    displayName: text(prop(row, "displayName", "DisplayName")) || code,
-    nativeName: text(prop(row, "nativeName", "NativeName")) || code,
-    active: bool(prop(row, "active", "Active"), true),
-    sortOrder: num(prop(row, "sortOrder", "SortOrder")),
-  };
-}
-
-export async function loadPaymentMethods(): Promise<{ ok: true; data: PaymentMethodRow[] } | { ok: false; denied?: boolean; message?: string }> {
+export async function loadPaymentMethods(includeInactive = true): Promise<{ ok: true; data: PaymentMethodRow[] } | { ok: false; denied?: boolean; message?: string }> {
   try {
-    const response = await fetch("/v1/admin/payment-methods?includeInactive=true", { headers: adminHeaders() });
+    const response = await fetch(`/v1/admin/payment-methods?includeInactive=${includeInactive}`, { headers: adminHeaders() });
     if (response.status === 401 || response.status === 403) return { ok: false, denied: true };
     if (!response.ok) return { ok: false, message: "payment.method.list_failed" };
     const payload = await response.json();
@@ -103,17 +83,6 @@ export async function loadPaymentMethods(): Promise<{ ok: true; data: PaymentMet
     return { ok: true, data: rows as PaymentMethodRow[] };
   } catch {
     return { ok: false, message: "host-unreachable" };
-  }
-}
-
-export async function loadPaymentMethodLanguages(): Promise<{ ok: true; data: PaymentMethodLanguageRow[] } | { ok: false }> {
-  try {
-    const response = await fetch("/v1/admin/languages", { headers: adminHeaders() });
-    if (!response.ok) return { ok: false };
-    const payload = await response.json();
-    return { ok: true, data: Array.isArray(payload) ? payload.map(mapLanguage).filter((x): x is PaymentMethodLanguageRow => x !== null) : [] };
-  } catch {
-    return { ok: false };
   }
 }
 

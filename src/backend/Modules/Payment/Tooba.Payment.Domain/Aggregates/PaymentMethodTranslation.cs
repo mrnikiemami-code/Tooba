@@ -34,6 +34,17 @@ public sealed class PaymentMethodTranslation
     /// <summary>UTC last-change instant.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Change a localized label while retaining its identity and creation audit.</summary>
+    internal void Rename(string name, DateTimeOffset now)
+    {
+        var normalized = name?.Trim() ?? string.Empty;
+        if (normalized.Length == 0 || normalized.Length > NameMaxLength)
+            throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTranslationInvalid));
+        if (Name == normalized) return;
+        Name = normalized;
+        UpdatedAt = now;
+    }
+
     /// <summary>Creates a translation row owned by the supplied method.</summary>
     public static PaymentMethodTranslation Create(
         Guid paymentMethodId,

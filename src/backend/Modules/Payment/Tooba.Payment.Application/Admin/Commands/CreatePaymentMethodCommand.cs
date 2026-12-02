@@ -1,4 +1,5 @@
 ﻿using MediatR;
+using Tooba.Localization.Contracts.Ports;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Payment.Application.Admin.Models;
@@ -21,7 +22,7 @@ public sealed record CreatePaymentMethodCommand(
     : IRequest<Result<PaymentMethodAdminDto>>;
 
 /// <summary>Creates a method without granting execution capability.</summary>
-public sealed class CreatePaymentMethodHandler(IPaymentMethodStore store, IClock clock, IIdGenerator ids)
+public sealed class CreatePaymentMethodHandler(IPaymentMethodStore store, IClock clock, IIdGenerator ids, ILanguageLookup languages)
     : IRequestHandler<CreatePaymentMethodCommand, Result<PaymentMethodAdminDto>>
 {
     public Task<Result<PaymentMethodAdminDto>> Handle(
@@ -34,6 +35,7 @@ public sealed class CreatePaymentMethodHandler(IPaymentMethodStore store, IClock
                 throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodCodeDuplicate));
             }
 
+            await PaymentMethodTranslationPolicy.EnsureKnownAsync(languages, request.Translations, cancellationToken);
             var method = PaymentMethod.Create(
                 request.Code,
                 request.Name,
