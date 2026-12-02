@@ -58,6 +58,7 @@ public static class PermissionCatalog
         Def("seller.approve", "Seller", delegable: false),
         Def("payment.view", "Payment", delegable: false),
         Def("payment.reconcile", "Payment", delegable: false),
+        Def("payment.methods.manage", "Payment", delegable: false),
         Def("promotion.view", "Promotion", delegable: true),
         Def("promotion.manage", "Promotion", delegable: true),
         Def("review.view", "Review", delegable: true),

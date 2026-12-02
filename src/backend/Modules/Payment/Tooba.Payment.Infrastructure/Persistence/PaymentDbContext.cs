@@ -102,7 +102,7 @@ public sealed class PaymentDbContext : DbContext
                 .WithOne()
                 .HasForeignKey(x => x.PaymentMethodId)
                 .OnDelete(DeleteBehavior.Cascade);
-
+            entity.Navigation(x => x.Translations).HasField("_translations").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
         modelBuilder.Entity<PaymentMethodTranslation>(entity =>
         {

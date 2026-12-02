@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Payment.Application.Admin.Commands;
+using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Errors;
 using Tooba.Payment.Domain.Aggregates;
 using Tooba.Payment.Domain.ValueObjects;
@@ -78,6 +80,48 @@ public sealed class PaymentMethodReferenceTests
         Assert.Equal(PaymentErrorCodes.MethodTypeInvalid, Assert.Throws<SemanticException>(() =>
             method.Update("درگاه", null, PaymentMethodType.Manual, true, 10, [], Now.AddMinutes(1))).Error.Code);
         Assert.Equal(PaymentMethodType.Gateway, method.MethodType);
+    }
+
+    [Fact]
+    public void Rejected_update_keeps_the_entire_aggregate_unchanged()
+    {
+        var method = PaymentMethod.Create("custom", "Original", null, PaymentMethodType.Manual, true, 10,
+            [(TranslationId, LanguageId, "Original")], Now, MethodId);
+        Assert.Throws<SemanticException>(() => method.Update("Changed", "12", PaymentMethodType.Manual, false, 20,
+            [(TranslationId, LanguageId, "One"), (Guid.NewGuid(), LanguageId, "Two")], Now.AddMinutes(1)));
+        Assert.Equal("Original", method.Name);
+        Assert.Null(method.AccountingCode);
+        Assert.True(method.IsActive);
+        Assert.Equal(10, method.SortOrder);
+        Assert.Equal(Now, method.UpdatedAt);
+        Assert.Equal("Original", Assert.Single(method.Translations).Name);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Delete_handler_only_removes_dependency_free_custom_reference(bool hasDependency)
+    {
+        var method = PaymentMethod.Create("custom", "Custom", null, PaymentMethodType.Manual, true, 10, [], Now, MethodId);
+        var store = new DeleteStore(method, hasDependency);
+        var result = await new DeletePaymentMethodHandler(store).Handle(new DeletePaymentMethodCommand(MethodId, method.UpdatedAt), CancellationToken.None);
+        Assert.Equal(!hasDependency, result.IsSuccess);
+        Assert.Equal(!hasDependency, store.Removed);
+        Assert.Equal(!hasDependency, store.Saved);
+        if (hasDependency) Assert.Equal(PaymentErrorCodes.MethodHasDependencies, result.Errors[0].Code);
+    }
+
+    private sealed class DeleteStore(PaymentMethod method, bool dependent) : IPaymentMethodStore
+    {
+        public bool Removed { get; private set; }
+        public bool Saved { get; private set; }
+        public Task<PaymentMethod?> FindByIdAsync(Guid id, CancellationToken ct) => Task.FromResult<PaymentMethod?>(method);
+        public Task<bool> HasDependenciesAsync(string code, CancellationToken ct) => Task.FromResult(dependent);
+        public void Remove(PaymentMethod row) { Assert.Same(method, row); Removed = true; }
+        public Task SaveAsync(CancellationToken ct) { Saved = true; return Task.CompletedTask; }
+        public Task<IReadOnlyList<PaymentMethod>> ListAsync(bool activeOnly, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> CodeExistsAsync(string code, Guid? id, CancellationToken ct) => throw new NotSupportedException();
+        public void Add(PaymentMethod row) => throw new NotSupportedException();
     }
 
     [Fact]

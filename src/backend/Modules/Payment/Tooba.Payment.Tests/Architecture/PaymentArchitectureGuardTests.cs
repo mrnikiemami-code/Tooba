@@ -166,7 +166,8 @@ public sealed class PaymentArchitectureGuardTests
         var webhook = File.ReadAllText(Path.Combine(PaymentRoot(), "Tooba.Payment.Endpoints", "Webhooks", "PaymentWebhookEndpoints.cs"));
         var module = File.ReadAllText(Path.Combine(PaymentRoot(), "Tooba.Payment.Endpoints", "PaymentEndpointModule.cs"));
 
-        foreach (var endpoint in new[] { storefront, admin, webhook })
+        var methodAdmin = File.ReadAllText(Path.Combine(PaymentRoot(), "Tooba.Payment.Endpoints", "Admin", "PaymentMethodAdminEndpoints.cs"));
+        foreach (var endpoint in new[] { storefront, admin, methodAdmin, webhook })
         {
             Assert.Contains("ISender sender", endpoint, StringComparison.Ordinal);
             Assert.Contains("ApiResponseFactory", endpoint, StringComparison.Ordinal);
