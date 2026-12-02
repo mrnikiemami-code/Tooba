@@ -1,0 +1,3 @@
+authorized=200
+unauthenticated=401
+seller=403

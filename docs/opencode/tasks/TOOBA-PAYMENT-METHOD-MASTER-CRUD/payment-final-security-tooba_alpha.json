@@ -1,0 +1,58 @@
+{
+  "candidate": "69344f4cc2fc93e1ad22256da71e6900b156c002",
+  "status": "FAIL",
+  "db": "tooba_alpha",
+  "edition": "SingleStore",
+  "checks": [
+    {
+      "id": "authorized-admin",
+      "observed": 200,
+      "expected": 200
+    },
+    {
+      "id": "unauthenticated",
+      "observed": 401,
+      "expected": 401
+    },
+    {
+      "id": "seller-get-denied",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "seller-post-denied",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "seller-put-denied",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "manage-db-removed",
+      "observed": "0",
+      "expected": "0"
+    },
+    {
+      "id": "view-only-get",
+      "observed": 200,
+      "expected": 200
+    },
+    {
+      "id": "view-only-post-status",
+      "observed": 201,
+      "expected": 403
+    },
+    {
+      "id": "view-only-post-denied",
+      "observed": false,
+      "expected": true
+    },
+    {
+      "id": "fatal",
+      "observed": "AssertionError [ERR_ASSERTION]: view-only-post-denied\n\nfalse !== true\n",
+      "expected": null
+    }
+  ]
+}
