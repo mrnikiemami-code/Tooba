@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { LANDING_SECTION_CHOICES } from "./landing-section-catalog.ts";
+import { consumeLandingWizardIntent, saveLandingWizardIntent } from "./landing-wizard-handoff.ts";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const list = readFileSync(join(dir, "admin-landing-pages-screen.tsx"), "utf8");
@@ -38,7 +40,9 @@ test("composer uses wizard + resource selector (no fake sources)", () => {
 });
 
 test("section chooser has Persian labels and no raw JSON editor", () => {
-  assert.match(catalog, /بنر اصلی/);
+  const hero = LANDING_SECTION_CHOICES.find((choice) => choice.type === "Hero");
+  assert.equal(hero?.label, "اسلایدر اصلی");
+  assert.equal(hero?.testId, "add-section-hero");
   assert.match(catalog, /مجموعه کالا/);
   assert.match(compositionCatalog, /nameFa|اسلایدر|نمایش کالا/);
   assert.match(wizard, /data-variant-key/);
@@ -49,6 +53,8 @@ test("section chooser has Persian labels and no raw JSON editor", () => {
 test("TB-P10-T022 ordinary-user Admin UX: no technical leakage + empty category/brand hints", () => {
   assert.doesNotMatch(composer, />SectionType<|>VariantKey<|>ResponsiveContract</);
   assert.doesNotMatch(composer, /breakpoint|JSON\.stringify|customCss/i);
+  assert.doesNotMatch(wizard, /breakpoint|JSON\.stringify|customCss/i);
+  assert.doesNotMatch(forms, /breakpoint|JSON\.stringify|customCss/i);
   assert.match(forms, /empty-state-category-source/);
   assert.match(forms, /empty-state-brand-source/);
   assert.match(forms, /empty-state-product-source/);
@@ -66,4 +72,26 @@ test("TB-FE-ADMINRESULT-NARROWING-001 failure messages come from the result that
 test("TB-FE-ADMINRESULT-NARROWING-001 retry button does not leak a MouseEvent into refresh", () => {
   assert.doesNotMatch(list, /onClick=\{refresh\}/);
   assert.match(list, /onClick=\{\(\) => refresh\(\)\}/);
+});
+
+
+test("create wizard handoff stores only navigation intent, scoped to the page, and consumes once", () => {
+  const entries = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => { entries.set(key, value); },
+    removeItem: (key: string) => { entries.delete(key); },
+  };
+  saveLandingWizardIntent(storage, "page-a", 0);
+  assert.deepEqual(JSON.parse(entries.get("tooba.landing.openWizard.page-a")!), { insertAt: 0, mode: "create" });
+  assert.equal(consumeLandingWizardIntent(storage, "page-b"), null);
+  assert.deepEqual(consumeLandingWizardIntent(storage, "page-a"), { insertAt: 0, mode: "create" });
+  assert.equal(consumeLandingWizardIntent(storage, "page-a"), null);
+  saveLandingWizardIntent(storage, "page-a", null);
+  assert.deepEqual(consumeLandingWizardIntent(storage, "page-a"), { insertAt: null, mode: "create" });
+  for (const invalid of ["not json", "null", '{"mode":"edit","insertAt":0}', '{"mode":"create","insertAt":"0"}']) {
+    storage.setItem("tooba.landing.openWizard.page-a", invalid);
+    assert.equal(consumeLandingWizardIntent(storage, "page-a"), null);
+    assert.equal(storage.getItem("tooba.landing.openWizard.page-a"), null);
+  }
 });
