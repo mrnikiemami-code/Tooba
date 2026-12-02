@@ -9,7 +9,7 @@ export type CalendarDisplayPolicy = "jalali" | "gregorian";
 export interface SupportedLocaleDefinition {
   languageId?: string;
   code: string;
-  urlPrefix: Locale;
+  urlPrefix: string;
   displayName: string;
   nativeName: string;
   direction: TextDirection;
@@ -24,7 +24,7 @@ export interface SupportedLocaleDefinition {
 }
 
 /** Routing bootstrap fallback only — Admin reads authoritative data from /v1/admin/languages. */
-export const SUPPORTED_LOCALE_DEFINITIONS: SupportedLocaleDefinition[] = [
+export const SUPPORTED_LOCALE_DEFINITIONS: Array<SupportedLocaleDefinition & { urlPrefix: Locale }> = [
   {
     code: "fa-IR",
     urlPrefix: "fa",
@@ -67,8 +67,8 @@ export function mapSupportedLocale(payload: unknown): SupportedLocaleDefinition 
   const item = payload as Record<string, unknown>;
   const code = String(item.code ?? item.Code ?? "").trim();
   if (!code) return null;
-  const urlPrefixRaw = String(item.urlPrefix ?? item.UrlPrefix ?? "fa").trim();
-  const urlPrefix: Locale = urlPrefixRaw === "en" ? "en" : "fa";
+  const urlPrefix = String(item.urlPrefix ?? item.UrlPrefix ?? "").trim();
+  if (!/^[a-z0-9-]+$/i.test(urlPrefix)) return null;
   const calendarRaw = String(item.calendarDisplay ?? item.CalendarDisplay ?? "jalali").toLowerCase();
   const languageId = String(item.languageId ?? item.LanguageId ?? "").trim();
   return {

@@ -23,15 +23,6 @@ export type PaymentMethodRow = {
   updatedAt: string;
 };
 
-export type PaymentMethodLanguageRow = {
-  languageId: string;
-  code: string;
-  displayName: string;
-  nativeName: string;
-  active: boolean;
-  sortOrder: number;
-};
-
 function prop(record: Record<string, unknown>, camel: string, pascal: string): unknown {
   return record[camel] ?? record[pascal];
 }
@@ -74,7 +65,7 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
     methodType,
     isActive,
     sortOrder: num(prop(row, "sortOrder", "SortOrder")),
-    canDelete: prop(row, "canDelete", "CanDelete") !== false,
+    canDelete: prop(row, "canDelete", "CanDelete") === true,
     translations: translations as PaymentMethodTranslationRow[],
     createdAt: text(prop(row, "createdAt", "CreatedAt")),
     updatedAt: text(prop(row, "updatedAt", "UpdatedAt")),

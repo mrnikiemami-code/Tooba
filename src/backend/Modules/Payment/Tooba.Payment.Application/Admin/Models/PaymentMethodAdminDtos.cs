@@ -1,4 +1,5 @@
 ﻿using Tooba.Payment.Domain.Aggregates;
+using Tooba.Payment.Application.Ports;
 using Tooba.BuildingBlocks;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Payment.Contracts.Errors;
@@ -23,7 +24,7 @@ public sealed record PaymentMethodAdminDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
-    public static PaymentMethodAdminDto FromDomain(PaymentMethod method, bool canDelete = true) => new(
+    public static PaymentMethodAdminDto FromDomain(PaymentMethod method, bool canDelete) => new(
         method.PaymentMethodId,
         method.Code,
         method.Name,
@@ -71,3 +72,11 @@ public static class PaymentMethodTranslationPolicy
 }
 
 
+
+/// <summary>One advisory deletion capability for every administrative projection; the delete command still rechecks dependencies.</summary>
+internal static class PaymentMethodDeletionPolicy
+{
+    public static async Task<bool> CanDeleteAsync(IPaymentMethodStore store, PaymentMethod method, CancellationToken cancellationToken) =>
+        !PaymentMethod.IsSystemCode(method.Code)
+        && !await store.HasDependenciesAsync(method.Code, cancellationToken).ConfigureAwait(false);
+}

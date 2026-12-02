@@ -38,3 +38,7 @@
 
 ## 2026-12-02 architect recovery continuation
 Worker candidate `ced8a326473c5b0892d12e0808cf42b654b49771` verified from GitHub; active branch `opencode/iso-agents-002`. See ARCHITECT-REVIEW.md latest checkpoint. Canonical frontend owner is features/admin-payment-methods (not flat app/admin). Language tabs now use shared Tabs, dynamic active localization.languages IDs and per-language direction/culture. Prior worker evidence still applies only to its exact build; do not claim current candidate was built. Local bridge unavailable. Remaining independent eight-AQ gate, real third-language persistence/mobile/keyboard, real dependency deletion and write-permission negative tests, central admin prefix mapper and delete response contract defects. Existing DEV endpoints and databases only; no new environment. Status REPAIR_REQUIRED, no Architect ACCEPT.
+
+
+## Latest architect correction
+After `12e9fcffa06c3cd23b8cd0a5a338991883887f90`: central admin registry prefix preservation and fail-closed language list, Payment create/update/list/get consistent CanDelete, explicit true only in UI, regression tests. Existing shared tab change retained. No Host/DB/port/main/branch/baseline changes. Full build, both editions, authorization negatives, real dependency PostgreSQL, third language persistence, official eight-AQ receipt remain unverified; no Architect ACCEPT. See latest ARCHITECT-REVIEW.md.

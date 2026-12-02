@@ -6,7 +6,7 @@ using Tooba.Payment.Application.Admin.Models;
 using Tooba.Payment.Application.Composition;
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Errors;
-using Tooba.Payment.Contracts.Storefront;
+using Tooba.Payment.Domain.Aggregates;
 
 namespace Tooba.Payment.Application.Admin.Commands;
 
@@ -36,6 +36,7 @@ public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock
             if (request.ExpectedUpdatedAt is null || request.ExpectedUpdatedAt.Value != method.UpdatedAt)
                 throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodConcurrencyConflict));
             await PaymentMethodTranslationPolicy.EnsureKnownAsync(languages, request.Translations, cancellationToken);
+            var canDelete = await PaymentMethodDeletionPolicy.CanDeleteAsync(store, method, cancellationToken).ConfigureAwait(false);
             method.Update(
                 request.Name,
                 request.AccountingCode,
@@ -45,7 +46,7 @@ public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock
                 request.Translations.Select(x => (ids.NewId(), x.LanguageId, x.Name)).ToArray(),
                 clock.UtcNow);
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-            return PaymentMethodAdminDto.FromDomain(method);
+            return PaymentMethodAdminDto.FromDomain(method, canDelete);
         });
 }
 
@@ -61,8 +62,7 @@ public sealed class DeletePaymentMethodHandler(IPaymentMethodStore store)
         {
             var method = await store.FindByIdAsync(request.PaymentMethodId, cancellationToken).ConfigureAwait(false)
                 ?? throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodNotFound));
-            if (PaymentProviderCodes.IsManual(method.Code)
-                || method.Code is PaymentProviderCodes.GatewayCatalog or PaymentProviderCodes.Wallet)
+            if (PaymentMethod.IsSystemCode(method.Code))
             {
                 throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodSystemProtected));
             }

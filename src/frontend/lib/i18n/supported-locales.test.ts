@@ -20,3 +20,13 @@ test("supported locales include fa-IR default and en-US", () => {
   assert.equal(contentApiLocaleForUrlPrefix("fa"), "fa-IR");
   assert.equal(contentApiLocaleForUrlPrefix("en"), "en-US");
 });
+
+test("admin registry preserves arbitrary prefixes without changing public storefront routing", () => {
+  for (const prefix of ["ar", "de", "tr", "pt-br"]) {
+    assert.equal(mapSupportedLocale({ code: prefix, urlPrefix: prefix })?.urlPrefix, prefix);
+  }
+  assert.equal(mapSupportedLocale({ code: "ar-SA", urlPrefix: "" }), null);
+  assert.equal(mapSupportedLocale({ code: "ar-SA", urlPrefix: "/ar" }), null);
+  assert.equal(contentApiLocaleForUrlPrefix("fa"), "fa-IR");
+  assert.equal(contentApiLocaleForUrlPrefix("en"), "en-US");
+});

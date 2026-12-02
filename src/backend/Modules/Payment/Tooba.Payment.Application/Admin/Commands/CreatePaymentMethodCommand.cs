@@ -46,9 +46,10 @@ public sealed class CreatePaymentMethodHandler(IPaymentMethodStore store, IClock
                 request.Translations.Select(x => (ids.NewId(), x.LanguageId, x.Name)).ToArray(),
                 clock.UtcNow,
                 ids.NewId());
+            var canDelete = await PaymentMethodDeletionPolicy.CanDeleteAsync(store, method, cancellationToken).ConfigureAwait(false);
             store.Add(method);
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-            return PaymentMethodAdminDto.FromDomain(method, !PaymentMethod.IsSystemCode(method.Code));
+            return PaymentMethodAdminDto.FromDomain(method, canDelete);
         });
 }
 

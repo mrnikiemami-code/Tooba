@@ -1,4 +1,6 @@
 using Tooba.BuildingBlocks;
+using Tooba.Localization.Contracts.Ports;
+using Tooba.Payment.Application.Admin.Queries;
 using Tooba.Payment.Application.Admin.Commands;
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Errors;
@@ -111,6 +113,46 @@ public sealed class PaymentMethodReferenceTests
         if (hasDependency) Assert.Equal(PaymentErrorCodes.MethodHasDependencies, result.Errors[0].Code);
     }
 
+    [Theory]
+    [InlineData("gateway", false, false)]
+    [InlineData("manual", false, false)]
+    [InlineData("wallet", false, false)]
+    [InlineData("custom", true, false)]
+    [InlineData("custom", false, true)]
+    public async Task Update_and_read_report_the_same_delete_capability(string code, bool dependent, bool expected)
+    {
+        var method = PaymentMethod.Create(code, "Original", null, PaymentMethodType.Manual, true, 10, [], Now, MethodId);
+        var store = new DeleteStore(method, dependent);
+        var result = await new UpdatePaymentMethodHandler(store, new FixedClock(Now.AddMinutes(1)), new FixedIdGenerator(), new EmptyLanguages())
+            .Handle(new UpdatePaymentMethodCommand(MethodId, "Updated", null, "Manual", true, 10, [], method.UpdatedAt), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expected, result.Value!.CanDelete);
+        Assert.True(store.Saved);
+        var reread = await new GetPaymentMethodHandler(store).Handle(new GetPaymentMethodQuery(MethodId), CancellationToken.None);
+        Assert.True(reread.IsSuccess);
+        Assert.Equal(expected, reread.Value!.CanDelete);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Create_reports_existing_historical_dependencies_for_the_same_code(bool dependent)
+    {
+        var method = PaymentMethod.Create("custom", "Original", null, PaymentMethodType.Manual, true, 10, [], Now, MethodId);
+        var store = new DeleteStore(method, dependent);
+        var result = await new CreatePaymentMethodHandler(store, new FixedClock(Now), new FixedIdGenerator(MethodId), new EmptyLanguages())
+            .Handle(new CreatePaymentMethodCommand("custom", "New", null, "Manual", true, 10, []), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(!dependent, result.Value!.CanDelete);
+        Assert.True(store.Saved);
+    }
+
+    private sealed class EmptyLanguages : ILanguageLookup
+    {
+        public Task<IReadOnlyList<LanguageLookupSnapshot>> ListAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<LanguageLookupSnapshot>>([]);
+    }
+
     private sealed class DeleteStore(PaymentMethod method, bool dependent) : IPaymentMethodStore
     {
         public bool Removed { get; private set; }
@@ -120,8 +162,8 @@ public sealed class PaymentMethodReferenceTests
         public void Remove(PaymentMethod row) { Assert.Same(method, row); Removed = true; }
         public Task SaveAsync(CancellationToken ct) { Saved = true; return Task.CompletedTask; }
         public Task<IReadOnlyList<PaymentMethod>> ListAsync(bool activeOnly, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> CodeExistsAsync(string code, Guid? id, CancellationToken ct) => throw new NotSupportedException();
-        public void Add(PaymentMethod row) => throw new NotSupportedException();
+        public Task<bool> CodeExistsAsync(string code, Guid? id, CancellationToken ct) => Task.FromResult(false);
+        public void Add(PaymentMethod row) { Assert.Equal(method.Code, row.Code); }
     }
 
     [Fact]
