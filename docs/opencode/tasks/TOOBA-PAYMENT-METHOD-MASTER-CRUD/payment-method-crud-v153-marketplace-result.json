@@ -1,7 +1,7 @@
 {
-  "candidate": "c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43",
+  "candidate": "7df661f7f7bfb064566026e16877c4c5c2da6f51",
   "localBuildId": "R5CT0trnbQJxhWyTC4diV",
-  "status": "FAIL",
+  "status": "PASS",
   "checks": [
     {
       "id": "setup-create",
@@ -14,9 +14,109 @@
       "expected": null
     },
     {
-      "id": "fatal",
-      "observed": "TimeoutError: page.waitForSelector: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-testid=\"admin-settings-tab-paymentMethods\"]') to be visible\u001b[22m\n",
-      "expected": null
+      "id": "row-visible-fa",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "edit-form-opened",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "edit-code-loaded",
+      "observed": "v153-1796190492560",
+      "expected": "v153-1796190492560"
+    },
+    {
+      "id": "edit-code-disabled",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "edit-type-disabled",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "edit-name-loaded",
+      "observed": "UI Local",
+      "expected": "UI Local"
+    },
+    {
+      "id": "edit-accounting-optional",
+      "observed": "",
+      "expected": ""
+    },
+    {
+      "id": "save-success-toast",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "edited-name-in-grid",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "persistence-name",
+      "observed": "UI Local Edited",
+      "expected": "UI Local Edited"
+    },
+    {
+      "id": "persistence-accounting",
+      "observed": "ACC-2",
+      "expected": "ACC-2"
+    },
+    {
+      "id": "persistence-translation",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "messagebox-opened",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "messagebox-cancelled-row-stays",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "delete-success-toast",
+      "observed": 1,
+      "expected": 1
+    },
+    {
+      "id": "deleted-row-gone",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "independent-delete-reread",
+      "observed": 404,
+      "expected": 404
+    },
+    {
+      "id": "en-title",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "en-direction",
+      "observed": "ltr",
+      "expected": "ltr"
+    },
+    {
+      "id": "en-grid",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "no-page-errors",
+      "observed": [],
+      "expected": []
     }
   ],
   "url": "http://localhost:3000/fa/admin/settings"

@@ -1,0 +1,6 @@
+﻿Marketplace Admin settings investigation (no authorization bypass)
+Before: GET /v1/admin/operator/profile with the existing DEV admin actor returned 200 {"firstName":"","lastName":"","displayName":""}.
+The central settings profile mapper requires a non-empty displayName, so the page rendered admin.invalid-response before tabs.
+Action: authorized PUT /v1/admin/operator/profile with the same DEV actor and body {"displayName":"Marketplace Admin","firstName":"","lastName":"","bio":""} returned 200.
+After: the profile returned displayName=Marketplace Admin; the full 23-check payment-method CRUD/edit/MessageBox/localization Playwright suite passed on http://localhost:3000.
+No auth, authorizer, permission or settings-gate code was changed.

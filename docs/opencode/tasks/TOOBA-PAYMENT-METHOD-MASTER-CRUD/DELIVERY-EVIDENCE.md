@@ -1,6 +1,6 @@
 ﻿# TOOBA-PAYMENT-METHOD-MASTER-CRUD — delivery evidence
 
-Status: **PASS for implemented reference/CRUD/storefront/Admin path**, with the Marketplace Admin-settings profile limitation recorded below. Worker PASS is not Architect ACCEPT.
+Status: **PASS for implemented reference/CRUD/storefront/Admin path in both editions**. Worker PASS is not Architect ACCEPT; independent AQ/architect review remains required.
 
 ## Implemented
 
@@ -25,8 +25,8 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path**, with the 
 | Admin/storefront API (SingleStore) | 3 seeded rows; storefront gateway+manual; system delete 409; create/update/delete 204 | `api-evidence.txt` |
 | Admin/storefront API (Marketplace) | 3 seeded rows; storefront gateway+manual; system delete 409 | `marketplace-api-evidence.txt` |
 | Inactive method behavior | deactivated manual removed from storefront; restored afterwards | terminal run captured in delivery session |
-| Admin UI Playwright (SingleStore) | PASS 8/8: grid, create, edit, delete, accounting optional, mobile/no overflow, no page errors | `payment-methods-playwright-result.json` |
-| Admin UI Playwright (Marketplace) | BLOCKED by existing `admin.invalid-response` on Marketplace operator profile before settings tabs render; Marketplace API path still passed | `payment-methods-playwright-marketplace-result.json`, `payment-methods-playwright-marketplace.log` |
+| Admin UI Playwright (SingleStore) | PASS 23/23: edit-button/form/save/Toast/persistence, all CRUD, MessageBox, optional accounting, FA/EN, RTL/LTR | `payment-method-crud-v153-result.json` |
+| Admin UI Playwright (Marketplace) | PASS 23/23 after authorized profile display-name completion (no auth bypass) | `payment-method-crud-v153-marketplace-result.json`, `payment-method-crud-v153-marketplace.log` |
 
 ## Runtime
 
@@ -36,11 +36,14 @@ Status: **PASS for implemented reference/CRUD/storefront/Admin path**, with the 
 
 ## Remaining limitations / blockers
 
-- Marketplace Admin settings UI is blocked by the pre-existing central profile mapper: `/v1/admin/operator/profile` returns 200 with empty `displayName`, which maps to `admin.invalid-response` before tabs render. This is not a Payment authorization/method failure and was not bypassed. Payment-method Admin **API** is verified on Marketplace; the UI component itself is edition-agnostic and verified on SingleStore.
+- Marketplace Admin settings initially returned `admin.invalid-response` because the existing operator profile had an empty `displayName`; an authorized profile PUT set a real display name without bypassing authorization. The full 23-check CRUD/edit/MessageBox/localization UI suite then passed on Marketplace.
 - Translation names are persisted/re-read by Admin. Storefront resolves the registry language translation first and falls back to `Name`; it also returns legacy FA label fields plus the method-reference `label/description` and `walletLabel` fields. No provider adapter is created by a reference row.
 - The Payment method reference does not replace provider/gateway configuration. Payment hold overrides remain keyed by provider code by design.
 - Historical orders/payments continue to store provider-code snapshots; inactive reference rows do not erase history.
 - A broad repository-wide selector audit beyond checkout/storefront, admin hold-policy provider overrides, order history display and design-preview fixtures was not exhaustively rewritten; no production selector was removed.
+
+
+
 
 
 

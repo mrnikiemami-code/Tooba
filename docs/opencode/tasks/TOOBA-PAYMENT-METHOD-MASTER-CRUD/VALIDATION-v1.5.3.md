@@ -1,4 +1,4 @@
-# Validation after architect candidate c0ed1384
+﻿# Validation after architect candidate c0ed1384
 
 Candidate: `c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43` (fast-forwarded; architect source correction 8e848219b + c0ed1384d). Historical worker and architect evidence preserved; `ARCHITECT-REVIEW.md` untouched.
 
@@ -33,7 +33,7 @@ Candidate: `c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43` (fast-forwarded; architect
 ## Editions and remaining verification
 
 - SingleStore: UI CRUD/edit/MessageBox/localization PASS; API PASS; storefront PASS.
-- Marketplace: payment-method Admin API and storefront PASS (`marketplace-v153-evidence.txt`). Marketplace Admin settings UI is **BLOCKED** before tabs: `/v1/admin/operator/profile` returns 200 with empty `displayName`, and the existing central settings mapper treats that as `admin.invalid-response`; tab access cannot be exercised without bypassing authorization. Payment-method API is unaffected.
+- Marketplace: payment-method Admin API and storefront PASS (`marketplace-v153-evidence.txt`). Marketplace Admin settings UI initially hit `admin.invalid-response` because the operator profile existed but had an empty `displayName`; the authorized `/v1/admin/operator/profile` PUT was used to set a real display name (no auth bypass). The full 23/23 CRUD/edit/MessageBox/localization Playwright suite then PASSed on `http://localhost:3000` (`payment-method-crud-v153-marketplace-result.json`).
 - Dependency guard: built-in system delete and stale delete are 409-proven. A non-system row with a real historical payment dependency was not created; that specific dependency branch is NOT_RUN.
 - Retry/idempotency regression: **22/22 PASS** focused tests (`payment-retry-regression-v153.log`); full 169 test run also PASS.
 - Frontend architecture guard: actual 26 pre-existing / expected 0; no new payment-method violation (`frontend-architecture-v153.log`).
@@ -43,3 +43,4 @@ Candidate: `c0ed1384dfc75e1d8015b757b6e15cf4e66dcb43` (fast-forwarded; architect
 ## Preview
 
 `http://127.0.0.1:3000/fa/admin/settings` → «روش‌های پرداخت»; Host 5088/Next 3000 on SingleStore after the final switch.
+

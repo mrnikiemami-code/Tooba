@@ -28,8 +28,9 @@
 
 ## Known residual
 
-- Marketplace Admin UI blocked by the central profile mapper because Marketplace `/v1/admin/operator/profile` returns an empty displayName; Marketplace CRUD API is verified and authorization was not bypassed.
+- Marketplace Admin UI verified after an authorized `/v1/admin/operator/profile` PUT supplied the missing display name; no authorization bypass was used.
 - Storefront uses the central registry language id to project localized labels with `Name` fallback.
 - Full eight-AQ independent Architect review is not claimed by this worker PASS.
+
 
 
