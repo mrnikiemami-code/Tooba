@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../cn";
 import { Button } from "./core";
@@ -286,15 +286,32 @@ export function Drawer({
  */
 export function Tabs({ tabs }: { tabs: Array<{ id: string; label: string; panel: ReactNode }> }) {
   const [active, setActive] = useState(tabs[0]?.id);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const activate = (index: number) => {
+    const next = tabs[index];
+    if (!next) return;
+    setActive(next.id);
+    buttons.current[index]?.focus();
+  };
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const current = tabs.findIndex((tab) => tab.id === active);
+    if (current < 0) return;
+    if (event.key === "ArrowRight") { event.preventDefault(); activate((current + 1) % tabs.length); }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); activate((current - 1 + tabs.length) % tabs.length); }
+    else if (event.key === "Home") { event.preventDefault(); activate(0); }
+    else if (event.key === "End") { event.preventDefault(); activate(tabs.length - 1); }
+  };
   return (
     <div>
-      <div role="tablist" className="flex gap-2">
-        {tabs.map((tab) => (
+      <div role="tablist" className="flex gap-2" onKeyDown={onKeyDown}>
+        {tabs.map((tab, index) => (
           <button
             key={tab.id}
+            ref={(element) => { buttons.current[index] = element; }}
             type="button"
             role="tab"
             aria-selected={tab.id === active}
+            tabIndex={tab.id === active ? 0 : -1}
             className={cn("min-h-11 rounded-ds px-3 text-sm", tab.id === active ? "bg-primary text-primary-foreground" : "bg-secondary")}
             onClick={() => setActive(tab.id)}
           >
@@ -345,3 +362,5 @@ export function ToastRegion({ message }: { message: string | null }) {
     </div>
   );
 }
+
+

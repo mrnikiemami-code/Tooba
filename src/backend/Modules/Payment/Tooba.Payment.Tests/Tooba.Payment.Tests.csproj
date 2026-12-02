@@ -22,5 +22,6 @@
     <ProjectReference Include="..\Tooba.Payment.Infrastructure\Tooba.Payment.Infrastructure.csproj" />
     <ProjectReference Include="..\Tooba.Payment.Endpoints\Tooba.Payment.Endpoints.csproj" />
     <ProjectReference Include="..\..\Wallet\Tooba.Wallet.Contracts\Tooba.Wallet.Contracts.csproj" />
+    <ProjectReference Include="..\..\Localization\Tooba.Localization.Contracts\Tooba.Localization.Contracts.csproj" />
   </ItemGroup>
 </Project>
