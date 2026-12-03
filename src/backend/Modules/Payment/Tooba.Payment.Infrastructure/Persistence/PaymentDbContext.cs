@@ -102,7 +102,6 @@ public sealed class PaymentDbContext : DbContext
             entity.Property(x => x.Code).HasMaxLength(PaymentMethod.CodeMaxLength).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(PaymentMethod.NameMaxLength).IsRequired();
             entity.Property(x => x.AccountingCode).HasMaxLength(PaymentMethod.AccountingCodeMaxLength);
-            entity.Property(x => x.MethodType).HasConversion<string>().HasMaxLength(32);
             entity.HasIndex(x => x.Code).IsUnique();
             entity.HasIndex(x => new { x.IsActive, x.SortOrder });
             entity.UseXminAsConcurrencyToken();

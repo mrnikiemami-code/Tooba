@@ -3,7 +3,6 @@ using Tooba.Payment.Application.Ports;
 using Tooba.BuildingBlocks;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Payment.Contracts.Errors;
-using Tooba.Payment.Domain.ValueObjects;
 
 namespace Tooba.Payment.Application.Admin.Models;
 
@@ -16,7 +15,6 @@ public sealed record PaymentMethodAdminDto(
     string Code,
     string Name,
     string? AccountingCode,
-    string MethodType,
     bool IsActive,
     int SortOrder,
     bool CanDelete,
@@ -29,7 +27,6 @@ public sealed record PaymentMethodAdminDto(
         method.Code,
         method.Name,
         method.AccountingCode,
-        method.MethodType.ToString(),
         method.IsActive,
         method.SortOrder,
         canDelete,
@@ -40,24 +37,6 @@ public sealed record PaymentMethodAdminDto(
         method.CreatedAt,
         method.UpdatedAt);
 }
-
-/// <summary>Stable supported execution type parser shared by admin commands.</summary>
-public static class PaymentMethodTypeParser
-{
-    public static PaymentMethodType Parse(string? value)
-    {
-        if (!Enum.TryParse<PaymentMethodType>(value?.Trim(), ignoreCase: true, out var parsed)
-            || !Enum.IsDefined(parsed))
-        {
-            throw new Tooba.BuildingBlocks.SemanticException(
-                new Tooba.BuildingBlocks.SemanticError(
-                    Tooba.Payment.Contracts.Errors.PaymentErrorCodes.MethodTypeInvalid));
-        }
-
-        return parsed;
-    }
-}
-
 
 /// <summary>Reference integrity uses the Localization owner contract, never a foreign schema or a feature-local registry.</summary>
 public static class PaymentMethodTranslationPolicy

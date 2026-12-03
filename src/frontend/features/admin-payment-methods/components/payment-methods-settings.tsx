@@ -12,7 +12,6 @@ import {
   MessageBox,
   ToastRegion,
   Tabs,
-  Select,
   useLegacyAdminGridDirectProps,
   createClientGridQueryAdapter,
 } from "../../../design-system";
@@ -28,7 +27,6 @@ import {
   loadPaymentMethodManageCapability,
   updatePaymentMethod,
   type PaymentMethodRow,
-  type PaymentMethodType,
   type PaymentMethodWrite,
 } from "../api/payment-methods-api";
 
@@ -36,7 +34,6 @@ type Draft = {
   code: string;
   name: string;
   accountingCode: string;
-  methodType: PaymentMethodType;
   isActive: boolean;
   sortOrder: string;
   translations: Record<string, string>;
@@ -47,7 +44,6 @@ const EMPTY_DRAFT: Draft = {
   code: "",
   name: "",
   accountingCode: "",
-  methodType: "Gateway",
   isActive: true,
   sortOrder: "0",
   translations: {},
@@ -59,7 +55,6 @@ function draftFrom(row: PaymentMethodRow): Draft {
     code: row.code,
     name: row.name,
     accountingCode: row.accountingCode ?? "",
-    methodType: row.methodType,
     isActive: row.isActive,
     sortOrder: String(row.sortOrder),
     translations: Object.fromEntries(row.translations.map((item) => [item.languageId, item.name])),
@@ -75,7 +70,6 @@ function makePayload(draft: Draft): PaymentMethodWrite {
     code: draft.code.trim(),
     name: draft.name.trim(),
     accountingCode: draft.accountingCode.trim() || null,
-    methodType: draft.methodType,
     isActive: draft.isActive,
     sortOrder: Number(draft.sortOrder) || 0,
     translations,
@@ -87,7 +81,6 @@ export function AdminPaymentMethodsSettings() {
   const locale = useLocale();
   const registry = useRegistryLocale();
   const m = paymentMethodMessagesFor(locale);
-  const typeLabels = useMemo<Record<PaymentMethodType, string>>(() => ({Gateway:m.gateway,Manual:m.manual,Wallet:m.wallet}), [m]);
   const [languagesReady, setLanguagesReady] = useState(false);
   const [canManage, setCanManage] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PaymentMethodRow | null>(null);
@@ -196,7 +189,6 @@ export function AdminPaymentMethodsSettings() {
   const columns = useMemo((): GridColumnDef<PaymentMethodRow>[] => [
     { id: "name", header: m.name, accessor: (row) => row.translations.find(t => t.languageId === registry.locale.languageId)?.name ?? row.name, cell: (row) => <strong>{row.translations.find(t => t.languageId === registry.locale.languageId)?.name ?? row.name}</strong>, width: 210, minWidth: 150, filterKind: "text", sortable: true },
     { id: "code", header: m.code, accessor: (row) => row.code, cell: (row) => <span dir="ltr" className="font-mono text-xs">{row.code}</span>, width: 150, minWidth: 110, filterKind: "text", sortable: true },
-    { id: "type", header: m.type, accessor: (row) => typeLabels[row.methodType] ?? row.methodType, width: 170, minWidth: 120, filterKind: "text", sortable: true },
     { id: "accounting", header: m.accounting, accessor: (row) => row.accountingCode ?? "—", width: 140, minWidth: 100, filterKind: "text" },
     { id: "active", header: m.status, accessor: (row) => row.isActive ? m.active : m.inactive, cell: (row) => <span className={row.isActive ? "text-emerald-700" : "text-muted"}>{row.isActive ? m.active : m.inactive}</span>, width: 100, minWidth: 85, filterKind: "text" },
     { id: "sort", header: m.sort, accessor: (row) => row.sortOrder, width: 90, minWidth: 70, filterKind: "number", sortable: true },
@@ -223,7 +215,7 @@ export function AdminPaymentMethodsSettings() {
         </div>
       ),
     },
-  ], [beginEdit, m, typeLabels, registry.locale.languageId, busy, loading, canManage]);
+  ], [beginEdit, m, registry.locale.languageId, busy, loading, canManage]);
 
   const queryAdapter = useMemo(
     () => async (query: GridServerQuery) => createClientGridQueryAdapter(rows, columns)(query),
@@ -273,11 +265,6 @@ export function AdminPaymentMethodsSettings() {
             </Field>
             <Field id="payment-method-accounting" label={m.accountingLabel}>
               <Input dir="ltr" value={draft.accountingCode} onChange={(event) => setDraft((current) => ({ ...current, accountingCode: event.target.value }))} disabled={!canManage || busy} data-testid="payment-method-accounting" />
-            </Field>
-            <Field id="payment-method-type" label={m.type}>
-              <Select value={draft.methodType} onChange={(event) => setDraft((current) => ({ ...current, methodType: event.target.value as PaymentMethodType }))} disabled={!canManage || busy || editingId !== "new"} data-testid="payment-method-type">
-                {(Object.keys(typeLabels) as PaymentMethodType[]).map((type) => <option key={type} value={type}>{typeLabels[type]}</option>)}
-              </Select>
             </Field>
             <Field id="payment-method-sort" label={m.sort}>
               <Input type="number" min={0} value={draft.sortOrder} onChange={(event) => setDraft((current) => ({ ...current, sortOrder: event.target.value }))} disabled={!canManage || busy} data-testid="payment-method-sort" />

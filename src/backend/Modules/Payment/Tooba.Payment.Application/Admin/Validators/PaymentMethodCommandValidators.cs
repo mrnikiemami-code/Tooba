@@ -1,7 +1,6 @@
 using FluentValidation;
 using Tooba.Payment.Application.Admin.Commands;
 using Tooba.Payment.Application.Validators;
-using Tooba.Payment.Domain.ValueObjects;
 
 namespace Tooba.Payment.Application.Admin.Validators;
 
@@ -14,7 +13,7 @@ public sealed class CreatePaymentMethodCommandValidator : AbstractValidator<Crea
             .NotEmpty().WithErrorCode(PaymentValidationCodes.MethodCodeShape)
             .MaximumLength(Domain.Aggregates.PaymentMethod.CodeMaxLength).WithErrorCode(PaymentValidationCodes.MethodCodeShape)
             .Matches("^[a-z][a-z0-9_.-]*$").WithErrorCode(PaymentValidationCodes.MethodCodeShape);
-        PaymentMethodRules.Apply(this, x => x.Name, x => x.AccountingCode, x => x.MethodType, x => x.SortOrder, x => x.Translations);
+        PaymentMethodRules.Apply(this, x => x.Name, x => x.AccountingCode, x => x.SortOrder, x => x.Translations);
     }
 }
 
@@ -24,7 +23,7 @@ public sealed class UpdatePaymentMethodCommandValidator : AbstractValidator<Upda
     public UpdatePaymentMethodCommandValidator()
     {
         PaymentFluentRules.RequireId(this, x => x.PaymentMethodId, PaymentValidationCodes.MethodIdRequired);
-        PaymentMethodRules.Apply(this, x => x.Name, x => x.AccountingCode, x => x.MethodType, x => x.SortOrder, x => x.Translations);
+        PaymentMethodRules.Apply(this, x => x.Name, x => x.AccountingCode, x => x.SortOrder, x => x.Translations);
     }
 }
 
@@ -43,7 +42,6 @@ internal static class PaymentMethodRules
         AbstractValidator<T> validator,
         System.Linq.Expressions.Expression<Func<T, string>> name,
         System.Linq.Expressions.Expression<Func<T, string?>> accountingCode,
-        System.Linq.Expressions.Expression<Func<T, string>> methodType,
         System.Linq.Expressions.Expression<Func<T, int>> sortOrder,
         System.Linq.Expressions.Expression<Func<T, IReadOnlyList<Admin.Models.PaymentMethodTranslationInput>>> translations)
     {
@@ -53,9 +51,6 @@ internal static class PaymentMethodRules
         validator.RuleFor(accountingCode)
             .Must(value => value is null || value.Trim().Length <= Domain.Aggregates.PaymentMethod.AccountingCodeMaxLength)
             .WithErrorCode(PaymentValidationCodes.MethodAccountingCodeShape);
-        validator.RuleFor(methodType)
-            .Must(value => Enum.TryParse<PaymentMethodType>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
-            .WithErrorCode(PaymentValidationCodes.MethodTypeShape);
         validator.RuleFor(sortOrder)
             .GreaterThanOrEqualTo(0).WithErrorCode(PaymentValidationCodes.MethodSortOrderMin);
         validator.RuleFor(translations)

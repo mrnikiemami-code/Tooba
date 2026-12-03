@@ -82,7 +82,6 @@ public static class PaymentMethodAdminEndpoints
             body.Code ?? string.Empty,
             body.Name ?? string.Empty,
             body.AccountingCode,
-            body.MethodType ?? string.Empty,
             body.IsActive ?? true,
             body.SortOrder ?? 0,
             body.Translations?.Select(x => new PaymentMethodTranslationInput(x.LanguageId, x.Name ?? string.Empty)).ToList() ?? []);
@@ -109,7 +108,6 @@ public static class PaymentMethodAdminEndpoints
             paymentMethodId,
             body.Name ?? string.Empty,
             body.AccountingCode,
-            body.MethodType ?? string.Empty,
             body.IsActive ?? true,
             body.SortOrder ?? 0,
             body.Translations?.Select(x => new PaymentMethodTranslationInput(x.LanguageId, x.Name ?? string.Empty)).ToList() ?? [],
@@ -164,7 +162,6 @@ public sealed record PaymentMethodCreateRequest(
     string? Code,
     string? Name,
     string? AccountingCode,
-    string? MethodType,
     bool? IsActive,
     int? SortOrder,
     IReadOnlyList<PaymentMethodTranslationWrite>? Translations);
@@ -173,7 +170,6 @@ public sealed record PaymentMethodCreateRequest(
 public sealed record PaymentMethodUpdateRequest(
     string? Name,
     string? AccountingCode,
-    string? MethodType,
     bool? IsActive,
     int? SortOrder,
     IReadOnlyList<PaymentMethodTranslationWrite>? Translations,

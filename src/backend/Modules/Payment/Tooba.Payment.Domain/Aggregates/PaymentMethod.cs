@@ -1,6 +1,5 @@
 ﻿using Tooba.BuildingBlocks;
 using Tooba.Payment.Contracts.Errors;
-using Tooba.Payment.Domain.ValueObjects;
 
 namespace Tooba.Payment.Domain.Aggregates;
 
@@ -36,9 +35,6 @@ public sealed class PaymentMethod
     /// <summary>Optional accounting ledger code; never required.</summary>
     public string? AccountingCode { get; private set; }
 
-    /// <summary>Supported execution family.</summary>
-    public PaymentMethodType MethodType { get; private set; }
-
     /// <summary>Whether the method may be selected for new operations.</summary>
     public bool IsActive { get; private set; }
 
@@ -66,7 +62,6 @@ public sealed class PaymentMethod
         string code,
         string name,
         string? accountingCode,
-        PaymentMethodType methodType,
         bool isActive,
         int sortOrder,
         IReadOnlyList<(Guid TranslationId, Guid LanguageId, string Name)> translations,
@@ -80,7 +75,6 @@ public sealed class PaymentMethod
             Code = NormalizeCode(code),
             Name = NormalizeName(name),
             AccountingCode = NormalizeAccountingCode(accountingCode),
-            MethodType = RequireType(methodType),
             IsActive = isActive,
             SortOrder = RequireSortOrder(sortOrder),
             CreatedAt = now,
@@ -94,14 +88,11 @@ public sealed class PaymentMethod
     public void Update(
         string name,
         string? accountingCode,
-        PaymentMethodType methodType,
         bool isActive,
         int sortOrder,
         IReadOnlyList<(Guid TranslationId, Guid LanguageId, string Name)> translations,
         DateTimeOffset now)
     {
-        if (methodType != MethodType)
-            throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTypeInvalid));
         var normalizedName = NormalizeName(name);
         var normalizedAccounting = NormalizeAccountingCode(accountingCode);
         var normalizedSort = RequireSortOrder(sortOrder);
@@ -200,11 +191,6 @@ public sealed class PaymentMethod
 
         return normalized;
     }
-
-    private static PaymentMethodType RequireType(PaymentMethodType methodType) =>
-        Enum.IsDefined(methodType)
-            ? methodType
-            : throw new SemanticException(new SemanticError(PaymentErrorCodes.MethodTypeInvalid));
 
     private static int RequireSortOrder(int sortOrder) =>
         sortOrder >= 0

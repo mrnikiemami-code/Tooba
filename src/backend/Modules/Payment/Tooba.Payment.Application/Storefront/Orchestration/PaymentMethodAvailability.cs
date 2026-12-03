@@ -1,7 +1,6 @@
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Storefront;
 using Tooba.Payment.Domain.Aggregates;
-using Tooba.Payment.Domain.ValueObjects;
 
 namespace Tooba.Payment.Application.Storefront.Orchestration;
 
@@ -9,12 +8,12 @@ namespace Tooba.Payment.Application.Storefront.Orchestration;
 public static class PaymentMethodAvailability
 {
     public static bool IsSelectable(PaymentMethod method, IPaymentGatewayCatalogPort catalog) =>
-        method.IsActive && ((method.Code, method.MethodType) switch
+        method.IsActive && (method.Code switch
         {
-            (PaymentProviderCodes.GatewayCatalog, PaymentMethodType.Gateway) =>
+            PaymentProviderCodes.GatewayCatalog =>
                 catalog.IsOnlineGatewayOffered() && !string.IsNullOrWhiteSpace(catalog.DefaultProvider),
-            (PaymentProviderCodes.Manual, PaymentMethodType.Manual) => catalog.ManualCardToCardEnabled,
-            (PaymentProviderCodes.Wallet, PaymentMethodType.Wallet) => true,
+            PaymentProviderCodes.Manual => catalog.ManualCardToCardEnabled,
+            PaymentProviderCodes.Wallet => true,
             _ => false,
         });
 

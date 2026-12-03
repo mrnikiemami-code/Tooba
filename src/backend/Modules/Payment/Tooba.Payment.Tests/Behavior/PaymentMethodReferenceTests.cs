@@ -5,7 +5,6 @@ using Tooba.Payment.Application.Admin.Commands;
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Contracts.Errors;
 using Tooba.Payment.Domain.Aggregates;
-using Tooba.Payment.Domain.ValueObjects;
 using Xunit;
 
 namespace Tooba.Payment.Tests.Behavior;
@@ -24,7 +23,6 @@ public sealed class PaymentMethodReferenceTests
             "  Gateway.Main  ",
             "  درگاه اصلی  ",
             "  1201  ",
-            PaymentMethodType.Gateway,
             true,
             10,
             [(TranslationId, LanguageId, "  درگاه اصلی  ")],
@@ -45,7 +43,7 @@ public sealed class PaymentMethodReferenceTests
     public void Accounting_code_is_optional_and_blank_becomes_null()
     {
         var method = PaymentMethod.Create(
-            "manual", "کارت به کارت", "   ", PaymentMethodType.Manual, true, 20,
+            "manual", "کارت به کارت", "   ", true, 20,
             [], Now, MethodId);
         Assert.Null(method.AccountingCode);
     }
@@ -54,13 +52,12 @@ public sealed class PaymentMethodReferenceTests
     public void Update_cannot_change_stable_code_and_replaces_mutable_data()
     {
         var method = PaymentMethod.Create(
-            "gateway", "درگاه", null, PaymentMethodType.Gateway, true, 10,
+            "gateway", "درگاه", null, true, 10,
             [(TranslationId, LanguageId, "درگاه")], Now, MethodId);
         var translationId = Guid.Parse("01900000-0000-7000-8000-000000000104");
         method.Update(
             "درگاه جدید",
             "99",
-            PaymentMethodType.Gateway,
             false,
             30,
             [(translationId, LanguageId, "درگاه جدید")],
@@ -76,20 +73,11 @@ public sealed class PaymentMethodReferenceTests
     }
 
     [Fact]
-    public void Method_execution_type_cannot_be_changed_after_creation()
-    {
-        var method = PaymentMethod.Create("gateway", "درگاه", null, PaymentMethodType.Gateway, true, 10, [], Now, MethodId);
-        Assert.Equal(PaymentErrorCodes.MethodTypeInvalid, Assert.Throws<SemanticException>(() =>
-            method.Update("درگاه", null, PaymentMethodType.Manual, true, 10, [], Now.AddMinutes(1))).Error.Code);
-        Assert.Equal(PaymentMethodType.Gateway, method.MethodType);
-    }
-
-    [Fact]
     public void Rejected_update_keeps_the_entire_aggregate_unchanged()
     {
-        var method = PaymentMethod.Create("custom", "Original", null, PaymentMethodType.Manual, true, 10,
+        var method = PaymentMethod.Create("custom", "Original", null, true, 10,
             [(TranslationId, LanguageId, "Original")], Now, MethodId);
-        Assert.Throws<SemanticException>(() => method.Update("Changed", "12", PaymentMethodType.Manual, false, 20,
+        Assert.Throws<SemanticException>(() => method.Update("Changed", "12", false, 20,
             [(TranslationId, LanguageId, "One"), (Guid.NewGuid(), LanguageId, "Two")], Now.AddMinutes(1)));
         Assert.Equal("Original", method.Name);
         Assert.Null(method.AccountingCode);
@@ -104,7 +92,7 @@ public sealed class PaymentMethodReferenceTests
     [InlineData(false)]
     public async Task Delete_handler_only_removes_dependency_free_custom_reference(bool hasDependency)
     {
-        var method = PaymentMethod.Create("custom", "Custom", null, PaymentMethodType.Manual, true, 10, [], Now, MethodId);
+        var method = PaymentMethod.Create("custom", "Custom", null, true, 10, [], Now, MethodId);
         var store = new DeleteStore(method, hasDependency);
         var result = await new DeletePaymentMethodHandler(store).Handle(new DeletePaymentMethodCommand(MethodId, method.UpdatedAt), CancellationToken.None);
         Assert.Equal(!hasDependency, result.IsSuccess);
@@ -121,10 +109,10 @@ public sealed class PaymentMethodReferenceTests
     [InlineData("custom", false, true)]
     public async Task Update_and_read_report_the_same_delete_capability(string code, bool dependent, bool expected)
     {
-        var method = PaymentMethod.Create(code, "Original", null, PaymentMethodType.Manual, true, 10, [], Now, MethodId);
+        var method = PaymentMethod.Create(code, "Original", null, true, 10, [], Now, MethodId);
         var store = new DeleteStore(method, dependent);
         var result = await new UpdatePaymentMethodHandler(store, new FixedClock(Now.AddMinutes(1)), new FixedIdGenerator(), new EmptyLanguages())
-            .Handle(new UpdatePaymentMethodCommand(MethodId, "Updated", null, "Manual", true, 10, [], method.UpdatedAt), CancellationToken.None);
+            .Handle(new UpdatePaymentMethodCommand(MethodId, "Updated", null, true, 10, [], method.UpdatedAt), CancellationToken.None);
         Assert.True(result.IsSuccess);
         Assert.Equal(expected, result.Value!.CanDelete);
         Assert.True(store.Saved);
@@ -138,10 +126,10 @@ public sealed class PaymentMethodReferenceTests
     [InlineData(false)]
     public async Task Create_reports_existing_historical_dependencies_for_the_same_code(bool dependent)
     {
-        var method = PaymentMethod.Create("custom", "Original", null, PaymentMethodType.Manual, true, 10, [], Now, MethodId);
+        var method = PaymentMethod.Create("custom", "Original", null, true, 10, [], Now, MethodId);
         var store = new DeleteStore(method, dependent);
         var result = await new CreatePaymentMethodHandler(store, new FixedClock(Now), new FixedIdGenerator(MethodId), new EmptyLanguages())
-            .Handle(new CreatePaymentMethodCommand("custom", "New", null, "Manual", true, 10, []), CancellationToken.None);
+            .Handle(new CreatePaymentMethodCommand("custom", "New", null, true, 10, []), CancellationToken.None);
         Assert.True(result.IsSuccess);
         Assert.Equal(!dependent, result.Value!.CanDelete);
         Assert.True(store.Saved);
@@ -166,24 +154,34 @@ public sealed class PaymentMethodReferenceTests
         public void Add(PaymentMethod row) { Assert.Equal(method.Code, row.Code); }
     }
 
+    [Theory]
+    [InlineData("cash")]
+    [InlineData("cheque")]
+    [InlineData("cash-cheque")]
+    public void Business_reference_does_not_require_execution_type(string code)
+    {
+        var method = PaymentMethod.Create(code, code, null, true, 10, [], Now, MethodId);
+        Assert.Equal(code, method.Code);
+        Assert.True(method.IsActive);
+        Assert.False(PaymentMethod.IsSystemCode(method.Code));
+    }
+
     [Fact]
     public void Duplicate_language_translation_is_rejected()
     {
         var exception = Assert.Throws<SemanticException>(() => PaymentMethod.Create(
-            "gateway", "درگاه", null, PaymentMethodType.Gateway, true, 10,
+            "gateway", "درگاه", null, true, 10,
             [(TranslationId, LanguageId, "یک"), (Guid.Parse("01900000-0000-7000-8000-000000000105"), LanguageId, "دو")],
             Now, MethodId));
         Assert.Equal(PaymentErrorCodes.MethodTranslationInvalid, exception.Error.Code);
     }
 
     [Fact]
-    public void Invalid_code_type_and_sort_order_fail_closed()
+    public void Invalid_code_and_sort_order_fail_closed()
     {
         Assert.Equal(PaymentErrorCodes.MethodCodeInvalid, Assert.Throws<SemanticException>(() => PaymentMethod.Create(
-            "9 bad code", "نام", null, PaymentMethodType.Gateway, true, 10, [], Now, MethodId)).Error.Code);
-        Assert.Equal(PaymentErrorCodes.MethodTypeInvalid, Assert.Throws<SemanticException>(() => PaymentMethod.Create(
-            "gateway", "نام", null, (PaymentMethodType)99, true, 10, [], Now, MethodId)).Error.Code);
+            "9 bad code", "نام", null, true, 10, [], Now, MethodId)).Error.Code);
         Assert.Equal(PaymentErrorCodes.MethodTranslationInvalid, Assert.Throws<SemanticException>(() => PaymentMethod.Create(
-            "gateway", "نام", null, PaymentMethodType.Gateway, true, -1, [], Now, MethodId)).Error.Code);
+            "gateway", "نام", null, true, -1, [], Now, MethodId)).Error.Code);
     }
 }

@@ -3,7 +3,7 @@ import test from "node:test";
 import { loadPaymentMethodManageCapability, mapPaymentMethod } from "./payment-methods-api.ts";
 
 test("delete capability requires explicit true from Payment authority", () => {
-  const row = { id: "method-id", code: "manual", methodType: "Manual", isActive: true,
+  const row = { id: "method-id", code: "manual", isActive: true,
     updatedAt: "2026-12-02T10:00:00Z", translations: [] };
   assert.equal(mapPaymentMethod(row)?.canDelete, false);
   assert.equal(mapPaymentMethod({ ...row, canDelete: false })?.canDelete, false);
@@ -12,6 +12,16 @@ test("delete capability requires explicit true from Payment authority", () => {
   assert.equal(mapPaymentMethod({ ...row, CanDelete: true })?.canDelete, true);
 });
 
+
+test("reference DTO requires no execution type and ignores legacy metadata", () => {
+  const row = { id: "method-id", code: "cash-cheque", name: "Cash and cheque",
+    isActive: true, updatedAt: "2026-12-02T10:00:00Z", translations: [] };
+  const mapped = mapPaymentMethod(row);
+  assert.equal(mapped?.code, "cash-cheque");
+  assert.ok(mapped);
+  assert.equal(Object.hasOwn(mapped, "methodType"), false);
+  assert.deepEqual(mapPaymentMethod({ ...row, methodType: "legacy" }), mapped);
+});
 
 test("manage affordance follows the exact server authorization probe and fails closed", async () => {
   const original = globalThis.fetch;

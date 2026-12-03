@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Tooba.Payment.Application.Ports;
 using Tooba.Payment.Domain.Aggregates;
-using Tooba.Payment.Domain.ValueObjects;
 using Tooba.Payment.Contracts.Storefront;
 using Tooba.Payment.Infrastructure.Adapters;
 using Tooba.Payment.Infrastructure.DependencyInjection;
@@ -84,6 +83,9 @@ public sealed class PaymentProviderSelectionAdapterTests
     [InlineData("unknown-provider")]
     [InlineData("wallet-ish")]
     [InlineData("MANUAL_CARD")]
+    [InlineData("cash")]
+    [InlineData("cheque")]
+    [InlineData("cash-cheque")]
     public async Task Unknown_or_foreign_selector_is_never_silently_remapped(string selector)
     {
         var catalog = new CatalogFake
@@ -154,12 +156,15 @@ public sealed class PaymentProviderSelectionAdapterTests
     {
         private readonly PaymentMethod[] rows =
         [
-            Make("gateway", PaymentMethodType.Gateway, inactiveCode),
-            Make("manual", PaymentMethodType.Manual, inactiveCode),
-            Make("wallet", PaymentMethodType.Wallet, inactiveCode)
+            Make("gateway", inactiveCode),
+            Make("manual", inactiveCode),
+            Make("wallet", inactiveCode),
+            Make("cash", inactiveCode),
+            Make("cheque", inactiveCode),
+            Make("cash-cheque", inactiveCode)
         ];
-        private static PaymentMethod Make(string code, PaymentMethodType type, string? inactive) =>
-            PaymentMethod.Create(code, code, null, type, code != inactive, 0, [], DateTimeOffset.UtcNow, Guid.NewGuid());
+        private static PaymentMethod Make(string code, string? inactive) =>
+            PaymentMethod.Create(code, code, null, code != inactive, 0, [], DateTimeOffset.UtcNow, Guid.NewGuid());
 
         public Task<IReadOnlyList<PaymentMethod>> ListAsync(bool activeOnly, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<PaymentMethod>>(rows.Where(row => !activeOnly || row.IsActive).ToArray());

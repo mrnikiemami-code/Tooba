@@ -15,7 +15,6 @@ public sealed record UpdatePaymentMethodCommand(
     Guid PaymentMethodId,
     string Name,
     string? AccountingCode,
-    string MethodType,
     bool IsActive,
     int SortOrder,
     IReadOnlyList<PaymentMethodTranslationInput> Translations,
@@ -40,7 +39,6 @@ public sealed class UpdatePaymentMethodHandler(IPaymentMethodStore store, IClock
             method.Update(
                 request.Name,
                 request.AccountingCode,
-                PaymentMethodTypeParser.Parse(request.MethodType),
                 request.IsActive,
                 request.SortOrder,
                 request.Translations.Select(x => (ids.NewId(), x.LanguageId, x.Name)).ToArray(),

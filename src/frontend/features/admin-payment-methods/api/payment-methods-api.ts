@@ -5,8 +5,6 @@ function adminHeaders(extra?: Record<string, string>): Record<string, string> {
   return adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actor, ...extra });
 }
 
-export type PaymentMethodType = "Gateway" | "Manual" | "Wallet";
-
 export type PaymentMethodTranslationRow = { languageId: string; name: string };
 
 export type PaymentMethodRow = {
@@ -14,7 +12,6 @@ export type PaymentMethodRow = {
   code: string;
   name: string;
   accountingCode: string | null;
-  methodType: PaymentMethodType;
   isActive: boolean;
   sortOrder: number;
   canDelete: boolean;
@@ -49,10 +46,9 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
   const row = value as Record<string, unknown>;
   const id = text(prop(row, "id", "Id"));
   const code = text(prop(row, "code", "Code"));
-  const methodType = prop(row, "methodType", "MethodType");
   const isActive = prop(row, "isActive", "IsActive");
   const updatedAt = prop(row, "updatedAt", "UpdatedAt");
-  if (!id || !code || (methodType !== "Gateway" && methodType !== "Manual" && methodType !== "Wallet") || typeof isActive !== "boolean" || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt))) return null;
+  if (!id || !code || typeof isActive !== "boolean" || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt))) return null;
   const rawTranslations = prop(row, "translations", "Translations");
   if (!Array.isArray(rawTranslations)) return null;
   const translations = rawTranslations.map(mapTranslation);
@@ -62,7 +58,6 @@ export function mapPaymentMethod(value: unknown): PaymentMethodRow | null {
     code,
     name: text(prop(row, "name", "Name")) || code,
     accountingCode: text(prop(row, "accountingCode", "AccountingCode")) || null,
-    methodType,
     isActive,
     sortOrder: num(prop(row, "sortOrder", "SortOrder")),
     canDelete: prop(row, "canDelete", "CanDelete") === true,
@@ -91,7 +86,6 @@ export type PaymentMethodWrite = {
   code?: string;
   name: string;
   accountingCode: string | null;
-  methodType: PaymentMethodType;
   isActive: boolean;
   sortOrder: number;
   translations: PaymentMethodTranslationRow[];

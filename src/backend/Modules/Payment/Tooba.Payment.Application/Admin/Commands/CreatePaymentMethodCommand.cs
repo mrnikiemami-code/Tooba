@@ -15,7 +15,6 @@ public sealed record CreatePaymentMethodCommand(
     string Code,
     string Name,
     string? AccountingCode,
-    string MethodType,
     bool IsActive,
     int SortOrder,
     IReadOnlyList<PaymentMethodTranslationInput> Translations)
@@ -40,7 +39,6 @@ public sealed class CreatePaymentMethodHandler(IPaymentMethodStore store, IClock
                 request.Code,
                 request.Name,
                 request.AccountingCode,
-                PaymentMethodTypeParser.Parse(request.MethodType),
                 request.IsActive,
                 request.SortOrder,
                 request.Translations.Select(x => (ids.NewId(), x.LanguageId, x.Name)).ToArray(),

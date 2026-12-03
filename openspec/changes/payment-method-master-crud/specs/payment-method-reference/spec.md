@@ -42,3 +42,16 @@ Payment SHALL own a centralized, localized reference of selectable payment metho
 - **THEN** the authorization projection SHALL restore membership without inventing additional permissions or durable assignments.
 - **AND** Marketplace SHALL use its existing platform authorization scope and Tenant-NULL durable roles, without creating a business tenant.
 - **AND** production or non-InMemory modes SHALL NOT execute this Development replay.
+
+### Requirement: Business reference independent of execution classification
+The payment-method reference SHALL accept valid business codes and localized names without an execution-family field in its UI, API or persistence model. Provider selection SHALL continue to require an active reference with a recognized stable code and existing execution capability.
+
+#### Scenario: cash, cheque or combined cash and cheque reference
+- **WHEN** an authorized administrator creates a valid reference such as `cash`, `cheque` or `cash-cheque` without any execution-family value
+- **THEN** the reference SHALL be persisted and readable through the ordinary admin CRUD
+- **AND** it SHALL NOT become a selectable storefront payment or grant a new execution path merely because it exists or is active.
+
+#### Scenario: preserve existing execution and history
+- **WHEN** the redundant execution classification is removed from a database with the canonical built-in code/type pairs
+- **THEN** all existing method IDs, names, translations, activation, accounting, timestamps, payment history, provider snapshots and integrity references SHALL remain unchanged
+- **AND** a mismatched built-in code/type SHALL abort the migration without silently enabling a formerly rejected selector.
