@@ -1,0 +1,15 @@
+{
+  "desktop": {
+    "label": "en-desktop-1440",
+    "dx": 0,
+    "dy": 0,
+    "ok": true
+  },
+  "mobile": {
+    "label": "en-mobile-390",
+    "dx": 0,
+    "dy": 0,
+    "ok": true
+  },
+  "status": "PASS"
+}

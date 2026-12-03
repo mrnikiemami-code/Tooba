@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Infrastructure;
+﻿using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Tooba.Payment.Infrastructure.Persistence;
 
@@ -9,6 +9,7 @@ namespace Tooba.Payment.Infrastructure.Persistence.Migrations;
 [Migration("20261203120000_RemovePaymentMethodExecutionType")]
 public sealed class RemovePaymentMethodExecutionType : Migration
 {
+    /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         // Hold the table lock from validation through DROP; no concurrent mismatch can slip through.
@@ -33,6 +34,7 @@ public sealed class RemovePaymentMethodExecutionType : Migration
         migrationBuilder.DropColumn(name: "method_type", schema: "payment", table: "payment_methods");
     }
 
+    /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         // Custom classifications cannot be reconstructed honestly. Restore the verified pre-migration
@@ -40,3 +42,5 @@ public sealed class RemovePaymentMethodExecutionType : Migration
         throw new NotSupportedException("Restore the verified pre-migration backup and matching application build.");
     }
 }
+
+

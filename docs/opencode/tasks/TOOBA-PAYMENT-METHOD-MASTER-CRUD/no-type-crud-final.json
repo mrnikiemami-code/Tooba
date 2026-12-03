@@ -1,0 +1,15 @@
+{
+  "code": "notype-1796275707412",
+  "status": "PASS",
+  "typeControl": 0,
+  "createToast": 1,
+  "row": true,
+  "apiHasMethodType": false,
+  "deleted": true,
+  "mobileDialog": {
+    "x": 304,
+    "y": 172.5,
+    "w": 832,
+    "h": 555
+  }
+}

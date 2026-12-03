@@ -153,6 +153,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      style={{ position: "fixed", inset: 0, margin: "auto", height: "fit-content", maxHeight: "calc(100dvh - 2rem)" }}
       onClose={onClose}
       onCancel={(event) => {
         // Native Escape closes the dialog before React can update the owning state.
@@ -161,7 +162,7 @@ export function Dialog({
         onClose();
       }}
       className={cn(
-        "z-[var(--z-modal)] box-border max-h-[90vh] overflow-x-hidden overflow-y-auto whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds",
+        "z-[var(--z-modal)] box-border overflow-x-hidden overflow-y-auto whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds",
         widthClass,
       )}
     >
