@@ -1,6 +1,6 @@
 {
   "taskId": "TOOBA-PROMOTION-CONDITIONS-UI-VALIDATION",
-  "base": "71249dcb02f887d50d52c203a5c07a976622f5e7",
+  "base": "3827586b52a81183748edfb87f1b798e9613601d",
   "status": "DRAFT_NOT_ISSUED",
   "requirements": [
     {
@@ -18,13 +18,13 @@
     {
       "id": "REQ-C03",
       "title": "Brand",
-      "requirement": "Positive: search existing authorized Catalog brand endpoint and select readable stable ID. Negative: empty selection/error/refine-search state, no fake live fallback. Boundary: one or many according to operator, oversized search response not passed off as paginated.",
+      "requirement": "Positive: real SQL page/search via Catalog reference query and readable stable ID. Negative: empty selection/error/unauthorized request cannot be successful fake result. Boundary: page <=20, tie-break ID and exact-ID reread.",
       "sourceCase": "C03"
     },
     {
       "id": "REQ-C04",
       "title": "Category",
-      "requirement": "Positive: search category by name and select with descendant flag. Negative: empty selection invalid, no automatic ID expansion. Boundary: ancestor and descendant option retained on save/reopen.",
+      "requirement": "Positive: real SQL page/search via Catalog reference query and descendant flag. Negative: empty selection invalid, no expansion of descendant IDs. Boundary: stable parent ID, page <=20, flag retained.",
       "sourceCase": "C04"
     },
     {
@@ -36,7 +36,7 @@
     {
       "id": "REQ-C06",
       "title": "Market",
-      "requirement": "Positive: select configured market reference when contract exists; otherwise explicit sample label in P0. Negative: sample never represented as real reference or runtime authority. Boundary: one/many and no free-form code, report real market contract gap.",
+      "requirement": "Positive: actual effective market from authorized StoreContext through Offer endpoint. Negative: no sample, no country/currency inference, unresolved context fails closed. Boundary: one effective market per resolved context; multiple configured markets directory remains NOT_IMPLEMENTED.",
       "sourceCase": "C06"
     },
     {
@@ -132,7 +132,7 @@
     {
       "id": "REQ-C22",
       "title": "Picker scale",
-      "requirement": "Positive: real bounded pages <=20 where available, debounce 300ms, selected count and management, loading/error/retry. Negative: no raw GUID tags/full catalog preload/late stale response; unresolved server membership/hydration or paging explicitly FAIL/NOT_RUN. Boundary: multiple pages, 1000 sellers/500000 products target, keyboard/390px; no measured scale claim without real evidence.",
+      "requirement": "Positive: canonical AppGridSelectionDialog, real owner page <=20, debounce 300ms, selected-page batch. Negative: no raw GUID chips, full-catalog preload or stale response; no false full-set server membership claim. Boundary: 1000 sellers/500000 products target, cross-page selection; full selected-set server search/membership and measured scale remain open.",
       "sourceCase": "C22"
     },
     {
@@ -144,8 +144,32 @@
     {
       "id": "REQ-C24",
       "title": "Build and architecture",
-      "requirement": "Positive: exact code candidate, existing focused model and architecture guards, one Next production build and same-port browser verification. Negative: no new DB/Host/branch/worktree, no backend build/migration, no guard/baseline weakening or fabricated PASS. Boundary: all 8 AQ evidence, existing 119-case matrix immutable, independent architect review still required.",
+      "requirement": "Positive: exact candidate, focused backend and frontend tests, one Host build/restart and one Next build/restart on existing ports. Negative: no new DB/Host origin/branch/worktree, no migration/guard weakening/fake PASS. Boundary: 8 AQ evidence, existing 119-case matrix immutable, independent architect review required.",
       "sourceCase": "C24"
+    },
+    {
+      "id": "REQ-C25",
+      "title": "Catalog bounded reference SQL",
+      "requirement": "Positive: Real owning Catalog reads for brand/category/product/variant; SQL filtering, stable order and page <=20. Negative: reject page 0, 21 rows, malformed/unknown kind, empty GUID and >20 includeIds before read; unauthenticated/denied request fails. Boundary: page 2, equal names, exact ID off current page, deleted/unknown ID; no full-tree or full-table materialization.",
+      "sourceCase": "C25"
+    },
+    {
+      "id": "REQ-C26",
+      "title": "Party and Offer reference reread",
+      "requirement": "Positive: Party seller capability query and authorized Offer exact-ID query; one batch per selected page. Negative: non-seller party not returned; unauthorized actor/edition or malformed >20 IDs rejected; no cross-schema joins. Boundary: page size 20, stable ordering, references outside page, archived Offer absent; old endpoint behavior unchanged.",
+      "sourceCase": "C26"
+    },
+    {
+      "id": "REQ-C27",
+      "title": "Effective market and localization",
+      "requirement": "Positive: read actual resolved StoreContext market only; proper FA/EN localized error code, no sample fallback. Negative: missing effective context fails closed, no inferred market from currency/country, no cross-context leakage. Boundary: both authorized DEV editions; current market may be one per context; multi-market registry is still not implemented.",
+      "sourceCase": "C27"
+    },
+    {
+      "id": "REQ-C28",
+      "title": "Selected-reference receipt",
+      "requirement": "Positive: resolve displayed selected page in one owning batch, update visible labels, preserve selection across pages, invalid reference confirmation blocked. Negative: removed/forbidden ref stays removable with clear error; old response must not overwrite newer page; no N+1. Boundary: 20 per reread, select/unselect across pages, keyboard, cancel/reopen; no claim of persistent server membership or full-set search.",
+      "sourceCase": "C28"
     }
   ]
 }
