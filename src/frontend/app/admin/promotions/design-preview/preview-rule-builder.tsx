@@ -13,7 +13,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { Badge, Button, Input, Select, SearchableSelect } from "../../../../design-system";
+import { Badge, Button, Input, Select, SearchableSelect, MessageBox } from "../../../../design-system";
 import {
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
@@ -40,6 +40,7 @@ import {
   type PreviewTreeIssueCode,
 } from "./preview-model.ts";
 import { previewFieldOptions } from "./preview-fixtures.ts";
+import { describeCondition } from "./preview-condition-summary.ts";
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
 import { ownerNewPredicate, ownerConditionSummary, type OwnerConditionType } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
@@ -281,7 +282,8 @@ type NodeViewProps = {
 
 function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, onChange }: NodeViewProps) {
   const [addField, setAddField] = useState<OwnerConditionType>("offer");
-  const issues = previewTreeIssues(root).filter((issue) => issue.nodeId === node.id);
+  const [conversion, setConversion] = useState<OwnerConditionType | null>(null);
+  const issues = previewTreeIssues(root, ownerContext.kind === "single-store").filter((issue) => issue.nodeId === node.id);
   const atDepthLimit = depth >= PREVIEW_TREE_MAX_DEPTH;
   const atNodeLimit = previewTreeStats(root).nodeCount >= PREVIEW_TREE_MAX_NODES;
   const canWrap = !atNodeLimit && depth + previewTreeStats(node).depth <= PREVIEW_TREE_MAX_DEPTH;
@@ -348,7 +350,9 @@ function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, o
           : <div className="space-y-2">
             <p className="text-xs text-muted">{locale==="fa"?"شرط قبلی محفوظ است؛ برای تبدیل صریح نوع جدید را انتخاب کنید.":"Legacy condition preserved; choose a new type for explicit conversion."}</p>
             <PredicateEditor predicate={node} locale={locale} messages={messages} onChange={next=>onChange(previewReplaceNode(root,node.id,next))}/>
-            <OwnerConditionSelect value="" locale={locale} onChange={type=>{if(window.confirm(locale==="fa"?"شرط قبلی با پیش‌نویس جدید جایگزین شود؟":"Replace the legacy condition with a new draft?"))onChange(previewReplaceNode(root,node.id,ownerNewPredicate(type,node.id)));}}/>
+            <OwnerConditionSelect value="" locale={locale} onChange={setConversion}/>
+            <MessageBox open={conversion!==null} title={locale==="fa"?"تبدیل شرط":"Convert condition"} text={locale==="fa"?"شرط قبلی با پیش‌نویس جدید جایگزین شود؟":"Replace the legacy condition with a new draft?"} onClose={()=>setConversion(null)}
+              actions={<><Button type="button" tone="secondary" onClick={()=>setConversion(null)}>{locale==="fa"?"انصراف":"Cancel"}</Button><Button type="button" onClick={()=>{if(conversion)onChange(previewReplaceNode(root,node.id,ownerNewPredicate(conversion,node.id)));setConversion(null);}}>{locale==="fa"?"تأیید":"Confirm"}</Button></>}/>
           </div>}
         {issues.length > 0 ? (
           <p role="alert" className="mt-1 text-[11px] font-bold text-danger">
@@ -451,32 +455,6 @@ function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, o
 }
 
 /** خلاصهٔ خوانا و بازگشتی از درخت؛ پرانتزها دقیقاً ساختار را حفظ می‌کنند. */
-function describeCondition(node: PreviewConditionNode, locale: PreviewLocale, messages: PreviewMessages): string {
-  if (node.kind === "predicate") {
-    if(node.ownerCondition)return ownerConditionSummary(node.ownerCondition,locale);
-    const field = previewFactLabel(node.field, locale);
-    const operator = previewOperatorLabel(node.operator, locale);
-    const value = node.value;
-    if (value.kind === "set") {
-      const labels = value.values.map((item) => {
-        const option = previewFieldOptions(node.field).find((row) => row.id === item);
-        return option ? previewOptionLabel(option.labels, locale) : messages.dash;
-      });
-      return `${field} ${operator} ${labels.length > 0 ? labels.slice(0,3).join("، ") + (labels.length > 3 ? " …" : "") : messages.dash}`;
-    }
-    if (value.kind === "number") {
-      return `${field} ${operator} ${value.from ?? messages.dash}${value.to === null ? "" : ` … ${value.to}`}`;
-    }
-    if (value.kind === "boolean") return `${field} ${operator} ${value.value ? messages.yes : messages.no}`;
-    const option = previewFieldOptions(node.field).find((row) => row.id === value.value);
-    return `${field} ${operator} ${option ? previewOptionLabel(option.labels, locale) : messages.dash}`;
-  }
-  if (node.children.length === 0) return `${messages[OPERATOR_LABEL_KEYS[node.operator]]} (${messages.dash})`;
-  const parts = node.children.map((child) => describeCondition(child, locale, messages));
-  if (node.operator === "not") return `${messages.opNot} (${parts[0]})`;
-  return `${messages[OPERATOR_LABEL_KEYS[node.operator]]} (${parts.join(node.operator === "all" ? " ∧ " : " ∨ ")})`;
-}
-
 export function PreviewRuleBuilder({
   campaign,
   locale,
@@ -501,7 +479,7 @@ export function PreviewRuleBuilder({
     return () => { alive = false; };
   }, []);
   const stats = previewTreeStats(campaign.condition);
-  const issues = previewTreeIssues(campaign.condition);
+  const issues = previewTreeIssues(campaign.condition, ownerContext.kind === "single-store");
 
   return (
     <section className="space-y-3" data-testid="promotion-preview-rule-builder">

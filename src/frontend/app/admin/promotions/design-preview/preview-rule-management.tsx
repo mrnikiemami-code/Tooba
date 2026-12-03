@@ -23,12 +23,13 @@ type Props = {
   onDuplicateRule?: (id: string) => void;
   onRenameRule?: (id: string, value: string) => void;
   children?: ReactNode;
+  singleStore?: boolean;
 };
 
 /** The Conditions tab owns rule authoring; other tabs can only select a stable RuleId. */
 export function PreviewRuleManagement({
   campaign, selectedRuleId, locale, messages, onSelectRule, onAddRule,
-  onRemoveRule, onDuplicateRule, onRenameRule, children,
+  onRemoveRule, onDuplicateRule, onRenameRule, children, singleStore = false,
 }: Props) {
   const fa = locale === "fa";
   const lang = previewLocaleLanguageId(locale);
@@ -37,7 +38,7 @@ export function PreviewRuleManagement({
   const summaries = rules.map(rule => ({
     rule,
     stats: previewTreeStats(rule.condition),
-    valid: previewTreeIssues(rule.condition).length === 0,
+    valid: previewTreeIssues(rule.condition, singleStore).length === 0,
   }));
   const canCreate = summaries.every(row => row.valid);
   const incomplete = fa ? "ابتدا شرایط تمام قوانین موجود را تکمیل کنید." : "Complete the conditions of every existing rule first.";

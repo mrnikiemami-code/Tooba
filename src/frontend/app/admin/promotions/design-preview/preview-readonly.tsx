@@ -20,9 +20,9 @@ import {
   type PreviewLineSelector,
   type PreviewLocale,
 } from "./preview-model.ts";
-import { ownerConditionSummary } from "./preview-owner-conditions.ts";
+import { describeCondition } from "./preview-condition-summary.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures.ts";
-import { previewFactLabel, previewOperatorLabel, formatPreviewFundingSplit, formatPreviewMoney, previewOptionLabel, previewRewardKindLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
+import { formatPreviewFundingSplit, formatPreviewMoney, previewOptionLabel, previewRewardKindLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
 function selectorLabels(target: PreviewLineSelector, locale: PreviewLocale): string {
   if (target.kind === "all") return "";
@@ -50,7 +50,7 @@ function sellerLabels(campaign: PreviewCampaign, locale: PreviewLocale): string 
 
 function ReadOnlyCondition({node,locale,messages}:{node:PreviewConditionNode;locale:PreviewLocale;messages:PreviewMessages}){
   if(node.kind==="predicate"){
-    const label=node.ownerCondition?ownerConditionSummary(node.ownerCondition,locale):[previewFactLabel(node.field,locale),previewOperatorLabel(node.operator,locale)].join(" · ");
+    const label=describeCondition(node,locale,messages);
     return <p className="break-words text-xs text-foreground">{label}</p>;
   }
   return <div className="min-w-0 space-y-1 border-s-2 border-border ps-2">

@@ -33,7 +33,8 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
           {ownerContext.kind!=="single-store"?<option value="seller">{fa?"یک فروشنده مشخص":"One specific seller"}</option>:null}
         </Select>
       </label>
-      {value.scope==="seller"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
+      {value.scope==="seller"&&ownerContext.kind==="single-store"?<p role="alert" className="text-xs text-danger">{fa?"این محدوده در فروشگاه تک‌فروشنده معتبر نیست؛ کل فروشگاه را انتخاب کنید.":"Seller scope is invalid in SingleStore; select the entire store."}</p>:null}
+      {value.scope==="seller"&&ownerContext.kind!=="single-store"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
     </div>:null}
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>

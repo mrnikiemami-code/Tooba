@@ -25,6 +25,9 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   cancelLabel: string;
   emptyLabel: string;
   rowNoun?: { fa: string; en: string };
+  /** Opt-in bounded reference picker. Other existing dialogs keep their original defaults. */
+  pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
+  clearLabel?: string;
 };
 
 /** Reusable AppDataGrid selection dialog; no parallel grid or data adapter. */
@@ -46,6 +49,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   cancelLabel,
   emptyLabel,
   rowNoun,
+  pickerOptions,
+  clearLabel,
 }: AppGridSelectionDialogProps<T>) {
   const [tab, setTab] = useState<"all" | "selected">("all");
   const [checked, setChecked] = useState<Map<string, T>>(() => new Map(initialSelected.map((row) => [row.id, row])));
@@ -101,6 +106,18 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     pageIds.current = new Set(rows.map((row) => row.id));
   };
 
+  const pickerQuery = useMemo<GridServerQuery>(() => ({page:1,pageSize:pickerOptions?.pageSize ?? 20,sorts:[],filters:{}}),[pickerOptions?.pageSize]);
+  const pickerCapabilities = useMemo(()=>({search:true,rowSelection:true,advancedFilter:false,savedViews:false,columnManager:false,csvExport:false,excelExport:false}),[]);
+  const selectedIds = useMemo(()=>[...checked.keys()],[checked]);
+  const onUserSelection = (rows:T[], pageRows:T[]) => {
+    setChecked(previous=>{
+      if(pickerOptions?.single && rows.length) return new Map([[rows[0]!.id,rows[0]!]]);
+      const next=new Map(previous);
+      for(const row of pageRows) next.delete(row.id);
+      for(const row of rows) next.set(row.id,row);
+      return next;
+    });
+  };
   const count = checked.size;
 
   return (
@@ -125,9 +142,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           {tab === "all" ? (
             <AppDataGrid
               {...allGrid}
+              key={pickerOptions ? "picker-all" : undefined}
               rowCountNoun={rowNoun}
-              selectedRowIds={[...checked.keys()]}
-              onSelectionChanged={onSelectionChanged}
+              selectedRowIds={selectedIds}
+              defaultQuery={pickerOptions ? pickerQuery : undefined}
+              capabilities={pickerOptions ? pickerCapabilities : undefined}
+              pickerOptions={pickerOptions}
+              onUserSelectionChanged={pickerOptions ? onUserSelection : undefined}
+              onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
               onRowsChanged={onRowsChanged}
             />
           ) : selectedRows.length === 0 ? (
@@ -135,9 +157,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           ) : (
             <AppDataGrid
               {...selectedGrid}
+              key={pickerOptions ? "picker-selected" : undefined}
               rowCountNoun={rowNoun}
-              selectedRowIds={[...checked.keys()]}
-              onSelectionChanged={onSelectionChanged}
+              selectedRowIds={selectedIds}
+              defaultQuery={pickerOptions ? pickerQuery : undefined}
+              capabilities={pickerOptions ? pickerCapabilities : undefined}
+              pickerOptions={pickerOptions}
+              onUserSelectionChanged={pickerOptions ? onUserSelection : undefined}
+              onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
               onRowsChanged={onRowsChanged}
             />
           )}
@@ -145,8 +172,9 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>{selectedLabel}: {count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</span>
           <div className="flex gap-2">
+            {clearLabel && count > 0 ? <Button type="button" tone="ghost" onClick={()=>{setChecked(new Map());setTab("selected");}}>{clearLabel}</Button>:null}
             <Button type="button" tone="secondary" onClick={onClose} data-testid={`${testId}-cancel`}>{cancelLabel}</Button>
-            <Button type="button" onClick={() => onConfirm(selectedRows)} data-testid={`${testId}-confirm`}>{confirmLabel}</Button>
+            <Button type="button" disabled={Boolean(pickerOptions?.single && count>1)} onClick={() => onConfirm(selectedRows)} data-testid={`${testId}-confirm`}>{confirmLabel}</Button>
           </div>
         </div>
       </div>

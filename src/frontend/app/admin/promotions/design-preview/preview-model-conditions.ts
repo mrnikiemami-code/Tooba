@@ -264,7 +264,7 @@ function previewPredicateIssue(predicate: PreviewPredicate): PreviewTreeIssueCod
 }
 
 /** اعتبارسنجی انتشار-محور: خالی‌بودن گروه، arity در Not، عمق و سقف گره. */
-export function previewTreeIssues(root: PreviewConditionNode): PreviewTreeIssue[] {
+export function previewTreeIssues(root: PreviewConditionNode, singleStore = false): PreviewTreeIssue[] {
   const issues: PreviewTreeIssue[] = [];
   const stats = previewTreeStats(root);
   if (stats.depth > PREVIEW_TREE_MAX_DEPTH) issues.push({ nodeId: root.id, code: "depth-exceeded" });
@@ -273,7 +273,7 @@ export function previewTreeIssues(root: PreviewConditionNode): PreviewTreeIssue[
   for (const id of stats.notArityIds) issues.push({ nodeId: id, code: "not-arity" });
   previewWalk(root, (node) => {
     if (node.kind !== "predicate") return;
-    const code = previewPredicateIssue(node);
+    const code = singleStore && node.ownerCondition?.scope === "seller" ? "missing-value" : previewPredicateIssue(node);
     if (code) issues.push({ nodeId: node.id, code });
   });
   return issues;

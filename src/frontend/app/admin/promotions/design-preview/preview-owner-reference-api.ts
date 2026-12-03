@@ -8,7 +8,6 @@ import { queryAdminSellersGrid } from "../../../../features/admin-sellers";
 import { loadPaymentMethods } from "../../../../features/admin-payment-methods";
 import { previewFieldOptions } from "./preview-fixtures.ts";
 import { previewOptionLabel } from "./preview-i18n.ts";
-import type { PreviewFactField } from "./preview-model-conditions.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
 export const REFERENCE_PAGE_SIZE = 20;
@@ -17,9 +16,6 @@ const ref = (id: string, label: string): OwnerRef => ({ id, label, source: "refe
 const localPage = (rows: OwnerRef[], query: string, page: number, source: ReferencePage["source"]): ReferencePage => {
   const matches = rows.filter(row => row.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   return { rows: matches.slice((page - 1) * REFERENCE_PAGE_SIZE, page * REFERENCE_PAGE_SIZE), total: matches.length, source };
-};
-const sampleFields: Partial<Record<ReferenceKind, PreviewFactField>> = {
-  market: "market", weekday: "dayOfWeek",
 };
 
 export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: "fa" | "en", languageId?: string, sellerId?: string): Promise<ReferencePage> {
@@ -85,12 +81,11 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     if (!result.ok) throw new Error("reference-unavailable");
     return localPage(result.data.filter(row => row.isActive).map(row => ref(row.id, (row.translations.find(t => t.languageId === languageId)?.name ?? row.name) + " · " + row.code)), query, page, "reference");
   }
-  const field = sampleFields[kind];
-  if (!field) throw new Error("reference-unavailable");
-  const source = kind === "weekday" ? "reference" : "sample";
-  const options = previewFieldOptions(field);
-  const ordered = kind === "weekday" && !fa ? [...options.slice(2), ...options.slice(0, 2)] : options;
-  return localPage(ordered.map(row => ({ id: row.id, label: previewOptionLabel(row.labels, locale), source })), query, page, source);
+  if(kind === "market") throw new Error("market-reference-unavailable");
+  if(kind !== "weekday") throw new Error("reference-unavailable");
+  const options = previewFieldOptions("dayOfWeek");
+  const ordered = !fa ? [...options.slice(2), ...options.slice(0, 2)] : options;
+  return localPage(ordered.map(row => ref(row.id,previewOptionLabel(row.labels,locale))),query,page,"reference");
 }
 
 /** A source product is only used to browse canonical axis definitions/options, not as a hidden predicate. */

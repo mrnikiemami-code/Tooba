@@ -98,6 +98,8 @@ export interface AppDataGridProps<T extends { id: string }> {
   pageSelectionOnly?: boolean;
   /** Optional controlled selection retention for reusable selection dialogs. */
   selectedRowIds?: readonly string[];
+  pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
+  onUserSelectionChanged?: (rows: T[], pageRows: T[]) => void;
   onSelectionChanged?: (rows: T[]) => void;
   onRowsChanged?: (rows: T[]) => void;
   refreshToken?: number;
@@ -135,6 +137,8 @@ export function AppDataGrid<T extends { id: string }>({
   advancedFilterColumns = [],
   pageSelectionOnly = true,
   selectedRowIds,
+  pickerOptions,
+  onUserSelectionChanged,
   onSelectionChanged,
   onRowsChanged,
   refreshToken,
@@ -496,17 +500,29 @@ export function AppDataGrid<T extends { id: string }>({
     void load({ ...queryRef.current, page: 1, filters: next });
   }
 
+  // Auto-search is opt-in; other grids keep Enter-to-search.
+  const pickerSearchTouched = useRef(false);
+  useEffect(() => {
+    if (!pickerOptions || !pickerSearchTouched.current) return;
+    const timer = window.setTimeout(() => {
+      void load({ ...queryRef.current, page: 1, search: searchInput.trim() || undefined }, { force: true });
+    }, pickerOptions.searchDebounceMs);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, pickerOptions, load]);
   function updateSearchDraft(value: string) {
+    if (pickerOptions && value !== searchInput) { pickerSearchTouched.current = true; abortRef.current?.abort(); }
     setSearchInput(value);
   }
 
   function commitSearch() {
+    if (pickerOptions) return; // the debounced request owns picker search
     const next = commitSearchQuery(queryRef.current, searchInput);
     if (!next) return;
     void load(next);
   }
 
   function clearAppliedSearch() {
+    if (pickerOptions) { updateSearchDraft(""); return; }
     setSearchInput("");
     const next = commitSearchQuery(queryRef.current, "");
     if (!next) return;
@@ -520,7 +536,7 @@ export function AppDataGrid<T extends { id: string }>({
       return;
     }
     if (event.key === "Escape") {
-      setSearchInput(queryRef.current.search ?? "");
+      updateSearchDraft(queryRef.current.search ?? "");
     }
   }
 
@@ -996,7 +1012,7 @@ export function AppDataGrid<T extends { id: string }>({
           suppressDragLeaveHidesColumns
           rowSelection={
             capabilities.rowSelection
-              ? { mode: "multiRow", checkboxes: true, headerCheckbox: pageSelectionOnly }
+              ? pickerOptions?.single ? { mode: "singleRow", checkboxes: true } : { mode: "multiRow", checkboxes: true, headerCheckbox: pageSelectionOnly }
               : undefined
           }
           selectionColumnDef={
@@ -1028,10 +1044,16 @@ export function AppDataGrid<T extends { id: string }>({
             const next = event.api.getSelectedRows();
             setSelected(next);
             onSelectionChanged?.(next);
+            if (onUserSelectionChanged && !loading && searchInput.trim() === (query.search ?? "") && ["checkboxSelected","spaceKey","rowClicked","uiSelectAll","uiSelectAllFiltered","uiSelectAllCurrentPage","keyboardSelectAll"].includes(event.source)) {
+              const pageRows: T[] = [];
+              event.api.forEachNode(node => { if (node.data) pageRows.push(node.data); });
+              onUserSelectionChanged(next, pageRows);
+            }
           }}
           onRowDataUpdated={(event) => { if (deselectRowIds !== undefined) setSelected(event.api.getSelectedRows()); if (selectedRowIds !== undefined) {
+            const ids = new Set(selectedRowIds);
             event.api.forEachNode((node) => {
-              if (node.data?.id) node.setSelected(selectedRowIds.includes(node.data.id));
+              if (node.data?.id) node.setSelected(ids.has(node.data.id));
             });
           } }}
           loading={loading}
@@ -1049,6 +1071,7 @@ export function AppDataGrid<T extends { id: string }>({
         rowTo={rowTo}
         total={total}
         rowCountNoun={rowCountNoun}
+        fixedPageSize={pickerOptions?.pageSize}
         locale={locale}
         messages={messages}
         load={(next) => void load(next)}

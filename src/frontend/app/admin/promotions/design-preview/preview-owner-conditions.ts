@@ -96,7 +96,7 @@ export function ownerNextSelectorId(group: SelectorGroup): string {
   return "s-" + index;
 }
 export const ownerIsSingle = (operator: OwnerOperator) => operator === "eq" || operator === "ne";
-const validRef = (ref: OwnerRef | null) => Boolean(ref?.id.trim() && ref?.label.trim());
+const validRef = (ref: OwnerRef | null) => Boolean(ref?.source === "reference" && ref.id.trim() && ref.label.trim());
 const validRefs = (refs: readonly OwnerRef[], single: boolean) =>
   refs.length > 0 && (!single || refs.length === 1) && refs.every(validRef) && new Set(refs.map(r => r.id)).size === refs.length;
 const decimal = /^\d+(?:\.\d+)?$/;
@@ -130,7 +130,7 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant"): boolean {
   if (node.kind === "group") return node.children.length > 0 &&
     (node.operator !== "not" || node.children.length === 1) &&
     node.children.every(child => selectorValid(child, type));
-  if (!ownerSelectorFields(type).includes(node.field)) return false;
+  if (!ownerSelectorFields(type).includes(node.field) || node.field === "market") return false;
   if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null) || !validRef(node.attributeSourceProduct ?? null))) return false;
   return node.field === "salePrice"
     ? validRef(node.currency) && ownerNumericValid(node.operator, node.from, node.to)
@@ -138,6 +138,7 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant"): boolean {
 }
 export function ownerConditionValid(value: OwnerCondition): boolean {
   const family = ownerMeta(value.type)[4];
+  if (value.type === "market") return false;
   if (ownerHasScope(value.type) && value.scope === "seller" && !validRef(value.seller)) return false;
   if (family === "first") return true;
   if (family === "clock") return /^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.endTime);

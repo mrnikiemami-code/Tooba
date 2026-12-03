@@ -14,6 +14,7 @@ export function AppGridPaginationFooter({
   rowTo,
   total,
   rowCountNoun,
+  fixedPageSize,
   locale,
   messages,
   load,
@@ -26,6 +27,7 @@ export function AppGridPaginationFooter({
   rowTo: number;
   total: number;
   rowCountNoun?: { fa: string; en: string };
+  fixedPageSize?: number;
   locale: "fa" | "en";
   messages: Record<LocaleKey, string>;
   load: (next: GridServerQuery) => void;
@@ -50,7 +52,7 @@ export function AppGridPaginationFooter({
           {messages.next}
         </button>
       </div>
-      <label className="flex items-center gap-2">
+      {fixedPageSize === undefined ? <label className="flex items-center gap-2">
         {messages.pageSize}
         <select
           value={PAGE_SIZES.includes(query.pageSize) ? query.pageSize : PAGE_SIZES[0]}
@@ -64,7 +66,7 @@ export function AppGridPaginationFooter({
               <option key={size} value={size}>{num(size)}</option>
             ))}
         </select>
-      </label>
+      </label> : <span className="text-muted tabular-nums">{messages.pageSize}: {num(fixedPageSize)}</span>}
     </div>
   );
 }

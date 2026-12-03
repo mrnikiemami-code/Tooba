@@ -60,7 +60,7 @@ test("all owner condition types enforce their required authoring fields",()=>{
     assert.equal(ownerConditionValid(v),type==="firstPurchase",type);
     if(type==="clock"){v.startTime="08:00";v.endTime="12:00";}
     else if(type!=="firstPurchase"){v.refs=[ref];v.from="30";v.currency=ref;}
-    assert.equal(ownerConditionValid(v),true,type);
+    assert.equal(ownerConditionValid(v),type!=="market",type);
   }
 });
 test("dynamic attribute requires canonical definition, reference product and value",()=>{
@@ -69,4 +69,23 @@ test("dynamic attribute requires canonical definition, reference product and val
   assert.equal(ownerConditionValid(v),false);
   leaf.attributeSourceProduct=ref;leaf.attributeDefinition={...ref,id:"definition"};
   assert.equal(ownerConditionValid(v),true);
+});
+
+test("sample and unavailable market references cannot complete an authored condition",()=>{
+  const sample={...ref,source:"sample" as const};
+  const brand=ownerNewCondition("brand");brand.refs=[sample];
+  assert.equal(ownerConditionValid(brand),false);
+  const market=ownerNewCondition("market");market.refs=[ref];
+  assert.equal(ownerConditionValid(market),false);
+  const offer=ownerNewCondition("offer");offer.mode="dynamic";
+  const marketLeaf=ownerNewSelectorLeaf("market");marketLeaf.refs=[ref];offer.selector.children=[marketLeaf];
+  assert.equal(ownerConditionValid(offer),false);
+});
+
+test("SingleStore context rejects authored seller scope without silently rewriting the rule",()=>{
+  const predicate=ownerNewPredicate("firstPurchase","p");predicate.ownerCondition!.scope="seller";predicate.ownerCondition!.seller=ref;
+  const tree=previewNewGroup("g","all",[predicate]);
+  assert.equal(previewTreeIssues(tree,false).length,0);
+  assert.equal(previewTreeIssues(tree,true).length,1);
+  assert.equal(predicate.ownerCondition!.scope,"seller");
 });
