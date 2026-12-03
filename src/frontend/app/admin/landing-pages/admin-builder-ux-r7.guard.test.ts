@@ -9,6 +9,7 @@ import {
 } from "../../../lib/storefront-composition/fashion-demo-preview.ts";
 import {
   fashionPreviewPath,
+  industryTemplatePreviewPath,
   previewPlaceholderCopy,
   resolveObjectPosition,
 } from "../../../lib/storefront-composition/template-preview-context.ts";
@@ -71,10 +72,17 @@ test("preview fill is non-persistent and Store-preview gated", () => {
 test("locale options come from language configuration API", () => {
   assert.match(workspace, /loadAdminLanguages/);
   assert.match(workspace, /template-preview-language/);
-  assert.match(workspace, /fashionPreviewPath/);
+  // The workspace uses the canonical all-industry path plus its existing Fashion route aliases.
+  assert.match(workspace, /return industryTemplatePreviewPath\(templateKey, false, \{ sourceMode: source, locale \}\)/);
+  assert.match(workspace, /return industryTemplatePreviewPath\(templateKey, true, \{ sourceMode: source, locale \}\)/);
+  assert.match(workspace, /FASHION_PREVIEW_PATH = "\/template-preview\/fashion"/);
+  assert.match(workspace, /FASHION_FULL_PAGE_PATH = "\/template-preview\/fashion\/full"/);
+  assert.equal((workspace.match(/new URLSearchParams\(\{ source, \.\.\.\(locale \? \{ locale \} : \{\}\) \}\)/g) ?? []).length, 2);
   assert.doesNotMatch(workspace, /\["fa",\s*"en",\s*"ar"\]/);
   assert.match(fashionPreviewPath(false, { sourceMode: "store", locale: "en-US" }), /locale=en-US/);
   assert.match(fashionPreviewPath(true, { sourceMode: "sample", locale: "fa-IR" }), /\/full\?/);
+  assert.equal(industryTemplatePreviewPath("auto-parts", false, { sourceMode: "store", locale: "en-US" }), "/template-preview/auto-parts?source=store&locale=en-US");
+  assert.equal(industryTemplatePreviewPath("fashion", true, { sourceMode: "sample", locale: "fa-IR" }), fashionPreviewPath(true, { sourceMode: "sample", locale: "fa-IR" }));
 });
 
 test("iframe and full-page share canonical preview context", () => {

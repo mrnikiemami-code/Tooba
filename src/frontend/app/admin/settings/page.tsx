@@ -45,7 +45,8 @@ import {
   type AppearanceSettingsView,
 } from "../appearance-settings-api.ts";
 import { AdminAppearanceSettingsForm } from "../admin-appearance-settings.tsx";
-import { AdminPaymentMethodsSettings } from "../../../features/admin-payment-methods";
+import { AdminPaymentMethodsSettings, loadPaymentMethods } from "../../../features/admin-payment-methods";
+import { resolveSettingsVisibility } from "./settings-visibility.ts";
 import { useLocale } from "../../../lib/i18n/locale-context";
 import { paymentMethodMessagesFor } from "../../../lib/i18n/messages";
 type AdminSettingsTab = "profile" | "locale" | "quantity" | "holds" | "identity" | "limits" | "appearance" | "paymentMethods";
@@ -57,6 +58,7 @@ export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState<AdminSettingsTab>("profile");
   const [profile, setProfile] = useState<OperatorProfile | null | undefined>(undefined);
   const [denied, setDenied] = useState(false);
+  const [paymentOnly, setPaymentOnly] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export default function AdminSettingsPage() {
   });
   async function refresh() {
     setDenied(false);
+    setPaymentOnly(false);
     setLoadError(null);
     setProfile(undefined);
     await prepareAdminDevActor();
@@ -110,6 +113,9 @@ export default function AdminSettingsPage() {
       loadCheckoutAbuseSettings(),
       loadAppearanceSettings(),
     ]);
+    if (profileResult.state !== "ok" || !profileResult.data) {
+      setPaymentOnly((await resolveSettingsVisibility(false, loadPaymentMethods)) === "paymentOnly");
+    }
     if (profileResult.state === "denied") {
       setDenied(true);
       setProfile(null);
@@ -372,7 +378,7 @@ export default function AdminSettingsPage() {
     setError(null);
     setSuccess(null);
   }
-  if (denied) {
+  if (denied && !paymentOnly) {
     return (
       <section data-testid="admin-settings-page">
         <ErrorState
@@ -391,7 +397,7 @@ export default function AdminSettingsPage() {
       </section>
     );
   }
-  if (!profile) {
+  if (!profile && !paymentOnly) {
     return (
       <section data-testid="admin-settings-page">
         <ErrorState
@@ -403,7 +409,8 @@ export default function AdminSettingsPage() {
       </section>
     );
   }
-  const readOnly = !profile.editable;
+  const readOnly = !profile?.editable;
+  const visibleTab = paymentOnly ? "paymentMethods" : activeTab;
   return (
     <section className="max-w-3xl mx-auto" data-testid="admin-settings-page">
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
@@ -426,7 +433,7 @@ export default function AdminSettingsPage() {
               { id: "appearance" as const, label: "ظاهر فروشگاه", icon: Palette },
               { id: "paymentMethods" as const, label: paymentMethodMessages.title, icon: CreditCard },
             ] as const
-          ).map((tab) => {
+          ).filter((tab) => !paymentOnly || tab.id === "paymentMethods").map((tab) => {
             const Icon = tab.icon;
             return (
               <button
@@ -434,7 +441,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-medium transition-all whitespace-nowrap border-b-2 ${
-                  activeTab === tab.id
+                  visibleTab === tab.id
                     ? "border-[#2563EB] text-[#2563EB]"
                     : "border-transparent text-gray-500 hover:text-gray-700"
                 }`}
@@ -447,7 +454,7 @@ export default function AdminSettingsPage() {
           })}
         </div>
         <div className="p-4 md:p-6">
-          {activeTab === "paymentMethods" ? <AdminPaymentMethodsSettings /> : activeTab === "appearance" ? (
+          {visibleTab === "paymentMethods" ? <AdminPaymentMethodsSettings /> : visibleTab === "appearance" ? (
             <AdminAppearanceSettingsForm
               view={appearance}
               draftKey={appearanceDraft}
@@ -464,7 +471,7 @@ export default function AdminSettingsPage() {
               onSave={() => void onSaveAppearance()}
               onCancel={onCancelAppearance}
             />
-          ) : activeTab === "limits" ? (
+          ) : visibleTab === "limits" ? (
             <form
               className="space-y-5"
               onSubmit={(event) => {
@@ -531,7 +538,7 @@ export default function AdminSettingsPage() {
                 ذخیره محدودیت سفارش
               </button>
             </form>
-          ) : activeTab === "identity" ? (
+          ) : visibleTab === "identity" ? (
             <form
               className="space-y-5"
               onSubmit={(event) => {
@@ -584,7 +591,7 @@ export default function AdminSettingsPage() {
                 ذخیره هویت خرید
               </button>
             </form>
-          ) : activeTab === "holds" ? (
+          ) : visibleTab === "holds" ? (
             <form
               className="space-y-5"
               onSubmit={(event) => {
@@ -706,7 +713,7 @@ export default function AdminSettingsPage() {
                 </button>
               </div>
             </form>
-          ) : activeTab === "quantity" ? (
+          ) : visibleTab === "quantity" ? (
             <form
               className="space-y-4"
               onSubmit={(event) => {
@@ -759,7 +766,7 @@ export default function AdminSettingsPage() {
                 ذخیره گرد کردن مقدار
               </button>
             </form>
-          ) : activeTab === "profile" ? (
+          ) : visibleTab === "profile" ? (
             <form
               className="space-y-4"
               onSubmit={(event) => {
