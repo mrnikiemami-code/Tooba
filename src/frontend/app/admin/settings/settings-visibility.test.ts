@@ -18,7 +18,7 @@ test("denial, outage or failed Payment read never unlocks the settings fallback"
 
 test("settings route restricts fallback to Payment and delegates its actions to the existing feature", () => {
   const page = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
-  assert.match(page, /resolveSettingsVisibility\(false, loadPaymentMethods\)/);
+  assert.match(page, /resolveSettingsVisibility\(profileResult.state === "ok" && !!profileResult.data, loadPaymentMethods\)/);
   assert.match(page, /if \(denied && !paymentOnly\)/);
   assert.match(page, /if \(!profile && !paymentOnly\)/);
   assert.match(page, /paymentOnly \? "paymentMethods" : activeTab/);

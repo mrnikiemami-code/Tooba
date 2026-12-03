@@ -113,9 +113,8 @@ export default function AdminSettingsPage() {
       loadCheckoutAbuseSettings(),
       loadAppearanceSettings(),
     ]);
-    if (profileResult.state !== "ok" || !profileResult.data) {
-      setPaymentOnly((await resolveSettingsVisibility(false, loadPaymentMethods)) === "paymentOnly");
-    }
+    const visibility = await resolveSettingsVisibility(profileResult.state === "ok" && !!profileResult.data, loadPaymentMethods);
+    setPaymentOnly(visibility === "paymentOnly");
     if (profileResult.state === "denied") {
       setDenied(true);
       setProfile(null);
