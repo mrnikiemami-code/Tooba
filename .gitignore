@@ -101,3 +101,9 @@ docs/opencode/tasks/TB-296-P1-C-INTEGRATION/final-host.out.log
 
 # TB-297 Marketplace DataProtection ring is private runtime material too.
 **/App_Data/marketplace/dataprotection-keys/
+
+# Local generated Graphify index and isolated agent execution material.
+# Keep .graphifyignore, source, architecture and durable evidence versioned.
+/graphify-out/
+/iso-runs/
+/prompts-local/
