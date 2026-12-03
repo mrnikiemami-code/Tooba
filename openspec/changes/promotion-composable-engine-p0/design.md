@@ -74,3 +74,6 @@ Read `docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md` §12 (PROMO-CONDITIONS-0
 
 ## Owner decision — Conditions 02–07 (2026-12-03)
 Canonical §12.4 of COMPOSABLE-PROMOTION-ENGINE.md adds a shared typed selection family for Variant, Brand, Category, Seller, Market and Currency, with equality/inequality and inclusion/exclusion operators, direct/dynamic Variant selection and optional Category descendant coverage. Item conditions must match the same line/Offer; unknown facts must not grant eligibility. Existing module ownership, authorization, context, scale, immutable evidence and phase gates remain. COND-08–19 remain open. Design only.
+
+## Owner decision — Condition 08 and picker scalability (2026-12-03)
+Canonical COMPOSABLE-PROMOTION-ENGINE.md §12.5–12.6 records first purchase at platform/store or one seller only, no seller multi-selection, independent rules for separate sellers, and shared large-data server-side search/pagination (initial <=20, 300ms debounce, selected reference hydration, no full loading). Scope is trusted; first purchase must be checked atomically at checkout without inventing facts or reusing campaign redemption as purchase history. Exact successful-order lifecycle mapping remains open. COND-09–19 remain open. No production implementation, schema/guard change, or acceptance claim.
