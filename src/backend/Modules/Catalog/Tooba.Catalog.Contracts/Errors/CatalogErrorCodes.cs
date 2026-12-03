@@ -72,6 +72,9 @@ public static class CatalogErrorCodes
     /// <summary>Category input or business precondition is invalid.</summary>
     public const string CategoryInvalid = "catalog.category.invalid";
 
+    /// <summary>Invalid bounded reference query envelope.</summary>
+    public const string ReferenceRequestInvalid = "catalog.reference.request_invalid";
+
     /// <summary>Category slug is empty or invalid after normalization.</summary>
     public const string CategorySlugInvalid = "catalog.category.slug.invalid";
 

@@ -1,4 +1,6 @@
 ﻿using MediatR;
+using Tooba.Catalog.Application.References;
+using Tooba.BuildingBlocks.Localization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -15,8 +17,19 @@ public static class CatalogOfferPickerAdminEndpoints
     {
         var group = app.MapGroup("/v1/admin/catalog");
         group.MapGet("/variants", ListVariantsAsync);
+        group.MapGet("/references/{kind}", ReferencesAsync);
         group.MapGet("/products", ListProductsAsync);
         group.MapGet("/products/{productId:guid}/variants", ListProductVariantsAsync);
+    }
+
+    private static async Task<IResult> ReferencesAsync(
+        string kind, string? search, int? page, int? pageSize, Guid[]? includeId,
+        ISender sender, ApiResponseFactory api, ICatalogAdminAuthorizer auth,
+        IRequestLocaleResolver locales, HttpContext http, CancellationToken token)
+    {
+        await auth.RequireAuthorizedAsync(http, token);
+        return api.From(await sender.Send(new CatalogReferenceQuery(kind, locales.ResolveRequestLocale(http).Name,
+            search, page ?? 1, pageSize ?? 20, http.Request.Query.ContainsKey("includeId") ? includeId : null), token));
     }
 
     private static async Task<IResult> ListProductsAsync(

@@ -18,6 +18,7 @@ using Tooba.Offer.Application.Offers.Commands.UpdateOffer;
 using Tooba.Offer.Application.Offers.Queries.FindActiveOffer;
 using Tooba.Offer.Application.Offers.Queries.GetAllowedOfferChannels;
 using Tooba.Offer.Application.Offers.Queries.GetOfferCurrencies;
+using Tooba.Offer.Application.Offers.Queries.References;
 using Tooba.Offer.Application.Offers.Queries.GetOfferReturnPolicy;
 using Tooba.Offer.Application.Offers.Queries.GetOfferCreationCapabilities;
 using Tooba.Offer.Application.Offers.Queries.GetOffer;
@@ -39,6 +40,8 @@ public static class OfferAdminEndpoints
         group.MapPost("/offers/query", QueryAsync);
         group.MapGet("/offers/allowed-channels", AllowedChannelsAsync);
         group.MapGet("/offers/currencies", CurrenciesAsync);
+        group.MapGet("/offers/effective-market", EffectiveMarketAsync);
+        group.MapGet("/offers/references", ReferencesAsync);
         group.MapGet("/offers/return-policy", ReturnPolicyAsync);
         group.MapGet("/offers/creation-capabilities", CreationCapabilitiesAsync);
         group.MapGet("/offers/active-listing", FindActiveAsync);
@@ -164,6 +167,18 @@ public static class OfferAdminEndpoints
     {
         await authorizer.RequireViewAsync(context, token);
         return api.From(await sender.Send(new GetOfferReturnPolicyQuery(), token));
+    }
+
+    private static async Task<IResult> EffectiveMarketAsync(ISender sender, IOfferAdminAuthorizer authorizer, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        await authorizer.RequireViewAsync(context, token);
+        return api.From(await sender.Send(new GetEffectiveMarketQuery(), token));
+    }
+
+    private static async Task<IResult> ReferencesAsync(Guid[] includeId, ISender sender, IOfferAdminAuthorizer authorizer, IRequestLocaleResolver locales, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        await authorizer.RequireViewAsync(context, token);
+        return api.From(await sender.Send(new GetOfferReferencesQuery(includeId, locales.ResolveRequestLocale(context).Name), token));
     }
 
     private static async Task<IResult> CurrenciesAsync(

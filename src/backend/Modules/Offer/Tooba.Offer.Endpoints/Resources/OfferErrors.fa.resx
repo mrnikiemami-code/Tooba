@@ -109,6 +109,7 @@
   <data name="offer.delete.request_invalid" xml:space="preserve"><value>برای حذف آفر، شناسه معتبر آفر، کاربر، عملیات و نسخه الزامی است.</value></data>
   <data name="offer.delete.history_unknown" xml:space="preserve"><value>حذف آفر ممکن نیست؛ نبود وابستگی‌های قبلی اثبات نشده است.</value></data>
   <data name="offer.delete.protected" xml:space="preserve"><value>آفر دارای وابستگی محافظت‌شده است و نمی‌توان آن را حذف کرد.</value></data>
+  <data name="offer.reference.request_invalid" xml:space="preserve"><value>درخواست جستجو یا بازیابی مرجع نامعتبر است.</value></data>
 </root>
 
 

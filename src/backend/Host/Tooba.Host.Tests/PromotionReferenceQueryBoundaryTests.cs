@@ -1,0 +1,67 @@
+using Tooba.Catalog.Application.References;
+using Tooba.Party.Application.Admin.Sellers.Queries;
+using Tooba.Offer.Application.Offers.Queries.References;
+using Tooba.StoreContext.Contracts.Current;
+using Xunit;
+
+namespace Tooba.Host.Tests;
+
+/// <summary>Reference query boundaries are checked before accessing any owner persistence.</summary>
+public sealed class PromotionReferenceQueryBoundaryTests
+{
+    [Fact]
+    public async Task Catalog_invalid_page_and_ids_never_reach_reader()
+    {
+        var reader = new CatalogReader();
+        var handler = new CatalogReferenceHandler(reader);
+        var valid = new CatalogReferenceQuery("brand", "fa-IR", null, 1, 20, null);
+        foreach (var request in new[] { valid with { PageSize = 21 }, valid with { Page = 0 },
+            valid with { Kind = "unknown" }, valid with { IncludeIds = [Guid.Empty] },
+            valid with { IncludeIds = Enumerable.Range(0, 21).Select(_ => Guid.NewGuid()).ToArray() },
+            valid with { IncludeIds = [Guid.NewGuid()], Search = "x" } })
+            Assert.True((await handler.Handle(request, default)).IsFailure);
+        Assert.Equal(0, reader.Calls);
+        Assert.True((await handler.Handle(valid, default)).IsSuccess);
+        Assert.Equal(1, reader.Calls);
+    }
+
+    [Fact]
+    public async Task Seller_invalid_page_and_ids_never_reach_reader()
+    {
+        var reader = new SellerReader();
+        var handler = new QuerySellerReferencesHandler(reader);
+        var valid = new QuerySellerReferences(null, 1, 20, null);
+        Assert.True((await handler.Handle(valid with { PageSize = 21 }, default)).IsFailure);
+        Assert.True((await handler.Handle(valid with { Page = 2, IncludeIds = [Guid.NewGuid()] }, default)).IsFailure);
+        Assert.Equal(0, reader.Calls);
+        Assert.True((await handler.Handle(valid, default)).IsSuccess);
+        Assert.Equal(1, reader.Calls);
+    }
+
+    [Fact]
+    public async Task Effective_market_is_only_trusted_current_context_never_a_default()
+    {
+        var context = new StoreContext();
+        var handler = new GetEffectiveMarketHandler(context);
+        Assert.Empty((await handler.Handle(new(), default)).Value);
+        context.Current = new StoreCommerceContext("TEST-MARKET", "USD", "Retail");
+        Assert.Equal(new[] { "TEST-MARKET" }, (await handler.Handle(new(), default)).Value);
+    }
+
+    private sealed class CatalogReader : ICatalogReferenceReader
+    {
+        public int Calls { get; private set; }
+        public Task<CatalogReferencePage> QueryAsync(CatalogReferenceQuery request, CancellationToken token)
+        { Calls++; return Task.FromResult(new CatalogReferencePage([], 0)); }
+    }
+    private sealed class SellerReader : ISellerReferenceReader
+    {
+        public int Calls { get; private set; }
+        public Task<SellerReferencePage> QueryAsync(QuerySellerReferences request, CancellationToken token)
+        { Calls++; return Task.FromResult(new SellerReferencePage([], 0)); }
+    }
+    private sealed class StoreContext : ICurrentStoreCommerceContext
+    {
+        public StoreCommerceContext? Current { get; set; }
+    }
+}

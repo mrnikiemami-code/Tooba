@@ -17,6 +17,7 @@ public static class PartyErrorCodes
         SellerSettingsMissing,
         SellerSettingsRejected,
         OperationRejected,
+        ReferenceRequestInvalid,
         DisplayNameRequired,
         DisplayNameLength,
         LegalNameShape,
@@ -43,6 +44,9 @@ public static class PartyErrorCodes
 
     /// <summary>Non-seller Party domain/directory operation rejected.</summary>
     public const string OperationRejected = "party.operation.rejected";
+
+    /// <summary>Invalid bounded reference query envelope.</summary>
+    public const string ReferenceRequestInvalid = "party.reference.request_invalid";
 
     /// <summary>Display name required.</summary>
     public const string DisplayNameRequired = "seller.settings.validation.display_name_required";

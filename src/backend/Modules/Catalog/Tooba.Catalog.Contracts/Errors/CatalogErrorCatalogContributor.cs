@@ -53,6 +53,8 @@ public sealed class CatalogErrorCatalogContributor : IErrorCatalogContributor
             "Facet reorder list must match the local configuration set exactly."),
         D(CatalogErrorCodes.CategoryMissing, ErrorClassification.NotFound, StatusCodes.Status404NotFound,
             "Category was not found."),
+        D(CatalogErrorCodes.ReferenceRequestInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest,
+            "Reference query request is invalid."),
         D(CatalogErrorCodes.CategoryInvalid, ErrorClassification.Business, StatusCodes.Status400BadRequest,
             "Category input is invalid."),
         D(CatalogErrorCodes.CategorySlugInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest,

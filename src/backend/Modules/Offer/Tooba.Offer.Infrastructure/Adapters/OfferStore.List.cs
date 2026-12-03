@@ -11,6 +11,11 @@ public sealed partial class OfferStore
     {
         var source = db.Offers.AsNoTracking()
             .Where(x => x.Status != OfferStatus.Archived);
+        if (criteria.IncludeIds is not null)
+        {
+            var ids = criteria.IncludeIds.Distinct().ToArray();
+            source = source.Where(x => ids.Contains(x.OfferId));
+        }
         if (criteria.SellerPartyId is Guid sellerId)
         {
             source = source.Where(x => x.SellerPartyId == sellerId);

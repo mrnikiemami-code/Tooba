@@ -28,6 +28,8 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   /** Opt-in bounded reference picker. Other existing dialogs keep their original defaults. */
   pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
   clearLabel?: string;
+  selectedPageResolver?: (rows: readonly T[]) => Promise<readonly T[]>;
+  validateSelection?: (rows: readonly T[]) => string | null;
 };
 
 /** Reusable AppDataGrid selection dialog; no parallel grid or data adapter. */
@@ -51,18 +53,24 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   rowNoun,
   pickerOptions,
   clearLabel,
+  selectedPageResolver,
+  validateSelection,
 }: AppGridSelectionDialogProps<T>) {
   const [tab, setTab] = useState<"all" | "selected">("all");
   const [checked, setChecked] = useState<Map<string, T>>(() => new Map(initialSelected.map((row) => [row.id, row])));
   const pageIds = useRef<Set<string>>(new Set());
   const wasOpen = useRef(false);
   const userSelection = useRef(false);
+  const reread = useRef(new Map<string,T>());
+  const [confirmationError,setConfirmationError]=useState<string|null>(null);
 
   useEffect(() => {
     if (open && !wasOpen.current) {
       setTab("all");
       setChecked(new Map(initialSelected.map((row) => [row.id, row])));
       pageIds.current = new Set();
+      reread.current.clear();
+      setConfirmationError(null);
     }
     wasOpen.current = open;
   }, [open, initialSelected]);
@@ -73,8 +81,13 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   );
   const selectedRows = useMemo(() => [...checked.values()], [checked]);
   const selectedAdapter = useMemo(
-    () => async (query: GridServerQuery) => createClientGridQueryAdapter(selectedRows, columns)(query),
-    [columns, selectedRows],
+    () => async (query: GridServerQuery) => {
+      const page=await createClientGridQueryAdapter(selectedRows,columns)(query);
+      if(!selectedPageResolver)return page;
+      const rows=await selectedPageResolver(page.rows);
+      return {...page,rows:[...rows]};
+    },
+    [columns, selectedRows,selectedPageResolver],
   );
   const allGrid = useLegacyAdminGridDirectProps({
     gridId: `${gridId}.all`,
@@ -104,12 +117,18 @@ export function AppGridSelectionDialog<T extends { id: string }>({
 
   const onRowsChanged = (rows: T[]) => {
     pageIds.current = new Set(rows.map((row) => row.id));
+    if(selectedPageResolver){
+      for(const row of rows)reread.current.set(row.id,row);
+    }
   };
 
   const pickerQuery = useMemo<GridServerQuery>(() => ({page:1,pageSize:pickerOptions?.pageSize ?? 20,sorts:[],filters:{}}),[pickerOptions?.pageSize]);
   const pickerCapabilities = useMemo(()=>({search:true,rowSelection:true,advancedFilter:false,savedViews:false,columnManager:false,csvExport:false,excelExport:false}),[]);
   const selectedIds = useMemo(()=>[...checked.keys()],[checked]);
   const onUserSelection = (rows:T[], pageRows:T[]) => {
+    setConfirmationError(null);
+    for(const row of pageRows)reread.current.delete(row.id);
+    for(const row of rows)reread.current.set(row.id,row);
     setChecked(previous=>{
       if(pickerOptions?.single && rows.length) return new Map([[rows[0]!.id,rows[0]!]]);
       const next=new Map(previous);
@@ -119,6 +138,12 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     });
   };
   const count = checked.size;
+  const confirm=()=>{
+    const rows=selectedRows.map(row=>reread.current.get(row.id)??row);
+    const error=validateSelection?.(rows)??null;
+    if(error){setConfirmationError(error);return;}
+    onConfirm(rows);
+  };
 
   return (
     <Dialog open={open} onClose={onClose} title={title} showCloseButton={false} size="2xl">
@@ -169,12 +194,13 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             />
           )}
         </div>
+        {confirmationError?<p role="alert" className="text-sm text-danger">{confirmationError}</p>:null}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>{selectedLabel}: {count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</span>
           <div className="flex gap-2">
-            {clearLabel && count > 0 ? <Button type="button" tone="ghost" onClick={()=>{setChecked(new Map());setTab("selected");}}>{clearLabel}</Button>:null}
+            {clearLabel && count > 0 ? <Button type="button" tone="ghost" onClick={()=>{setChecked(new Map());reread.current.clear();setConfirmationError(null);setTab("selected");}}>{clearLabel}</Button>:null}
             <Button type="button" tone="secondary" onClick={onClose} data-testid={`${testId}-cancel`}>{cancelLabel}</Button>
-            <Button type="button" disabled={Boolean(pickerOptions?.single && count>1)} onClick={() => onConfirm(selectedRows)} data-testid={`${testId}-confirm`}>{confirmLabel}</Button>
+            <Button type="button" disabled={Boolean(pickerOptions?.single && count>1)} onClick={confirm} data-testid={`${testId}-confirm`}>{confirmLabel}</Button>
           </div>
         </div>
       </div>

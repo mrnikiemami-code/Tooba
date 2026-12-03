@@ -45,4 +45,5 @@
   <data name="party.admin.sellers.validation.grid_request_required" xml:space="preserve">
     <value>Grid request is required.</value>
   </data>
+  <data name="party.reference.request_invalid" xml:space="preserve"><value>Reference query request is invalid.</value></data>
 </root>

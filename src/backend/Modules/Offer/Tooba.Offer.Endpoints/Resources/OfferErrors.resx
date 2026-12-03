@@ -109,6 +109,7 @@
   <data name="offer.delete.request_invalid" xml:space="preserve"><value>Offer deletion requires a valid identity, actor, operation and revision.</value></data>
   <data name="offer.delete.history_unknown" xml:space="preserve"><value>Offer cannot be deleted because absence of historical dependencies has not been proven.</value></data>
   <data name="offer.delete.protected" xml:space="preserve"><value>Offer cannot be deleted because a dependency is protected.</value></data>
+  <data name="offer.reference.request_invalid" xml:space="preserve"><value>Reference query request is invalid.</value></data>
 </root>
 
 

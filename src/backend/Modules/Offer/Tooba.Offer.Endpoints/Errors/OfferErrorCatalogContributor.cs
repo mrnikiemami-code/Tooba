@@ -74,6 +74,8 @@ public sealed class OfferErrorCatalogContributor : IErrorCatalogContributor
             "A selected shipping method is not published and active for this owner and type."),
         D(OfferErrorCodes.ShippingReconciliationRequired, ErrorClassification.Conflict, StatusCodes.Status409Conflict,
             "Changing the responsibility or shipping type requires explicitly reconciling the selected methods."),
+        D(OfferErrorCodes.ReferenceRequestInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest,
+            "Reference query request is invalid."),
         D(OfferErrorCodes.DeletionRequestInvalid, ErrorClassification.Business, StatusCodes.Status400BadRequest,
             "Offer deletion requires a valid identity, actor, operation and revision."),
         D(OfferErrorCodes.DeletionHistoryUnknown, ErrorClassification.Conflict, StatusCodes.Status409Conflict,

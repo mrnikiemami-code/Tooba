@@ -60,7 +60,7 @@ test("all owner condition types enforce their required authoring fields",()=>{
     assert.equal(ownerConditionValid(v),type==="firstPurchase",type);
     if(type==="clock"){v.startTime="08:00";v.endTime="12:00";}
     else if(type!=="firstPurchase"){v.refs=[ref];v.from="30";v.currency=ref;}
-    assert.equal(ownerConditionValid(v),type!=="market",type);
+    assert.equal(ownerConditionValid(v),true,type);
   }
 });
 test("dynamic attribute requires canonical definition, reference product and value",()=>{
@@ -71,14 +71,16 @@ test("dynamic attribute requires canonical definition, reference product and val
   assert.equal(ownerConditionValid(v),true);
 });
 
-test("sample and unavailable market references cannot complete an authored condition",()=>{
+test("sample and unavailable references cannot complete an authored condition",()=>{
   const sample={...ref,source:"sample" as const};
   const brand=ownerNewCondition("brand");brand.refs=[sample];
   assert.equal(ownerConditionValid(brand),false);
-  const market=ownerNewCondition("market");market.refs=[ref];
+  const market=ownerNewCondition("market");market.refs=[{...ref,source:"unavailable"}];
   assert.equal(ownerConditionValid(market),false);
+  market.refs=[{id:"IR",label:"IR",source:"reference"}];
+  assert.equal(ownerConditionValid(market),true);
   const offer=ownerNewCondition("offer");offer.mode="dynamic";
-  const marketLeaf=ownerNewSelectorLeaf("market");marketLeaf.refs=[ref];offer.selector.children=[marketLeaf];
+  const marketLeaf=ownerNewSelectorLeaf("market");marketLeaf.refs=[sample];offer.selector.children=[marketLeaf];
   assert.equal(ownerConditionValid(offer),false);
 });
 

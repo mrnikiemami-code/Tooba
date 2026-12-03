@@ -102,6 +102,9 @@ public static class OfferErrorCodes
     /// <summary>The deletion request is malformed (missing revision, operation or actor identity).</summary>
     public const string DeletionRequestInvalid = "offer.delete.request_invalid";
 
+    /// <summary>Invalid bounded reference query envelope.</summary>
+    public const string ReferenceRequestInvalid = "offer.reference.request_invalid";
+
     /// <summary>Historical absence of external Offer references is not proven, so deletion fails closed.</summary>
     public const string DeletionHistoryUnknown = "offer.delete.history_unknown";
 

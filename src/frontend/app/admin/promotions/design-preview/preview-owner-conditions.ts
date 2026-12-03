@@ -26,7 +26,7 @@ export const OWNER_CONDITIONS = [
 export type OwnerConditionType = typeof OWNER_CONDITIONS[number][0];
 export type OwnerOperator = "eq" | "ne" | "any" | "all" | "none" | "gt" | "gte" | "lt" | "lte" | "between";
 export type ReferenceKind = "offer" | "variant" | "product" | "brand" | "category" | "seller" | "market" | "currency" | "shipping" | "payment" | "weekday" | "attribute";
-export type OwnerRef = { id: string; label: string; source: "reference" | "sample" };
+export type OwnerRef = { id: string; label: string; source: "reference" | "sample" | "unavailable" };
 export type Scope = "store" | "seller";
 export type SelectorField = "product" | "variant" | "brand" | "category" | "seller" | "market" | "currency" | "attribute" | "salePrice";
 export type SelectorLeaf = { id: string; kind: "leaf"; field: SelectorField; operator: OwnerOperator; refs: OwnerRef[]; from: string; to: string; currency: OwnerRef | null; attributeDefinition?: OwnerRef | null; attributeSourceProduct?: OwnerRef | null };
@@ -130,7 +130,7 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant"): boolean {
   if (node.kind === "group") return node.children.length > 0 &&
     (node.operator !== "not" || node.children.length === 1) &&
     node.children.every(child => selectorValid(child, type));
-  if (!ownerSelectorFields(type).includes(node.field) || node.field === "market") return false;
+  if (!ownerSelectorFields(type).includes(node.field)) return false;
   if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null) || !validRef(node.attributeSourceProduct ?? null))) return false;
   return node.field === "salePrice"
     ? validRef(node.currency) && ownerNumericValid(node.operator, node.from, node.to)
@@ -138,7 +138,6 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant"): boolean {
 }
 export function ownerConditionValid(value: OwnerCondition): boolean {
   const family = ownerMeta(value.type)[4];
-  if (value.type === "market") return false;
   if (ownerHasScope(value.type) && value.scope === "seller" && !validRef(value.seller)) return false;
   if (family === "first") return true;
   if (family === "clock") return /^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.endTime);

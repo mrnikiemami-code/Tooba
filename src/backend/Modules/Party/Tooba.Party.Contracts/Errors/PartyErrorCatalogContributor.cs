@@ -19,6 +19,8 @@ public sealed class PartyErrorCatalogContributor : IErrorCatalogContributor
             "Not Found"),
         D(PartyErrorCodes.SellerSettingsRejected, ErrorClassification.Business, StatusCodes.Status400BadRequest,
             "Rejected"),
+        D(PartyErrorCodes.ReferenceRequestInvalid, ErrorClassification.Validation, StatusCodes.Status400BadRequest,
+            "Reference query request is invalid."),
         D(PartyErrorCodes.OperationRejected, ErrorClassification.Business, StatusCodes.Status400BadRequest,
             "Rejected"),
         D(PartyErrorCodes.DisplayNameRequired, ErrorClassification.Validation, StatusCodes.Status400BadRequest,

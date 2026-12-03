@@ -11,7 +11,8 @@ public sealed record OfferListCriteria(
     int Page,
     int PageSize,
     string? SortField,
-    bool SortDescending);
+    bool SortDescending,
+    IReadOnlyCollection<Guid>? IncludeIds = null);
 
 /// <summary>Server page of Offer aggregates.</summary>
 public sealed record OfferListPage(

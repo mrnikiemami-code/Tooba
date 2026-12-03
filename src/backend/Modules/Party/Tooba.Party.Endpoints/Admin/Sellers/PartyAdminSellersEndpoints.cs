@@ -20,6 +20,15 @@ public static class PartyAdminSellersEndpoints
         ArgumentNullException.ThrowIfNull(app);
         app.MapGet("/v1/admin/sellers", ListAsync);
         app.MapPost("/v1/admin/sellers/query", QueryAsync);
+        app.MapGet("/v1/admin/sellers/references", ReferencesAsync);
+    }
+
+    private static async Task<IResult> ReferencesAsync(string? search, int? page, int? pageSize, Guid[]? includeId,
+        HttpRequest request, IAdminPanelAccess access, ISender sender, ApiResponseFactory api, CancellationToken token)
+    {
+        await access.RequireAuthorizedAsync(request, token);
+        return api.From(await sender.Send(new QuerySellerReferences(search, page ?? 1, pageSize ?? 20,
+            request.Query.ContainsKey("includeId") ? includeId : null), token));
     }
 
     private static async Task<IResult> ListAsync(

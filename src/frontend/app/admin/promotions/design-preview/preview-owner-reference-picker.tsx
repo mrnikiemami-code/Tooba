@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { AppGridSelectionDialog, Button } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { queryOwnerReferences, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
+import { queryOwnerReferences, resolveOwnerReferencePage, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
 type Props = {
@@ -17,7 +17,6 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   const registry=useRegistryLocale();
   const languageId=registry.locale.languageId;
   const [open,setOpen]=useState(false);
-  const [notice,setNotice]=useState("");
   const columns=useMemo<GridColumnDef<OwnerRef>[]>(()=>[{
     id:"label",header:fa?"نام / کد":"Name / code",accessor:row=>row.label,width:440,minWidth:160,
     sortable:false,filterable:false,hideable:false,resizable:false,reorderable:false,
@@ -40,24 +39,28 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       throw new Error(code==="refine-search"?(fa?"نتایج زیاد است؛ جستجو را دقیق‌تر کنید.":"Too many matches; refine your search."):code==="market-reference-unavailable"?(fa?"مرجع بازارهای تعریف‌شده هنوز در دسترس نیست.":"Configured market reference is unavailable."):(fa?"دریافت مرجع ناموفق بود.":"Reference loading failed."));
     }
   },[kind,locale,languageId,sellerId,options,fa]);
-  const unavailable=kind==="market";
+  const resolveSelected=useCallback(async(rows:readonly OwnerRef[])=>{
+    const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),locale,languageId,options);
+    const byId=new Map(fresh.map(row=>[row.id,row]));
+    return rows.map(row=>byId.get(row.id)??{...row,source:"unavailable" as const,label:(fa?"مرجع دیگر در دسترس نیست: ":"Reference no longer available: ")+row.label});
+  },[kind,locale,languageId,options,fa]);
   const count=value.length.toLocaleString(fa?"fa-IR":"en-US");
   return <div className="min-w-0 space-y-1">
     <span className="block text-sm font-medium">{label}</span>
-    <Button type="button" tone="secondary" className="min-h-11 w-full justify-between text-start" onClick={()=>{setNotice("");setOpen(true);}} disabled={unavailable}>
+    <Button type="button" tone="secondary" className="min-h-11 w-full justify-between text-start" onClick={()=>setOpen(true)}>
       <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:value.length?count+(fa?" انتخاب‌شده":" selected"):(fa?"انتخاب…":"Select…")}</span><span aria-hidden>⌄</span>
     </Button>
-    {unavailable?<p role="status" className="text-xs text-muted">{fa?"مرجع معتبر بازار هنوز متصل نیست؛ این شرط قابل تکمیل نیست.":"The configured market reference is not connected; this condition cannot be completed."}</p>:null}
-    {value.some(row=>row.source==="sample")?<p role="status" className="text-xs text-danger">{fa?"مرجع نمونه معتبر نیست؛ انتخاب را اصلاح کنید.":"Sample references are invalid; replace the selection."}</p>:null}
-    {notice?<p role="alert" className="text-xs text-danger">{notice}</p>:null}
+    {kind==="market"?<p className="text-xs text-muted">{fa?"بازار معتبر محیط جاری؛ بازارهای سایر محیط‌ها در دسترس نیستند.":"Effective market of this environment; other environments are not selectable."}</p>:null}
+    {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{fa?"مرجع نامعتبر است؛ انتخاب را اصلاح کنید.":"Invalid reference; replace the selection."}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={()=>setOpen(false)} title={label}
-      description={kind==="brand"||kind==="category"?(fa?"برای یافتن مرجع نام یا کد را جستجو کنید.":"Search name or code to find references."):undefined}
+      description={fa?"جستجو بر اساس نام یا کد؛ انتخاب‌ها در صفحات مختلف حفظ می‌شوند.":"Search by name or code; selections are retained across pages."}
       columns={columns} queryAdapter={queryAdapter} initialSelected={value} locale={locale}
       gridId={"promotion-condition-reference."+kind} testId={"promotion-reference-"+kind}
       allLabel={fa?"همه موارد":"All items"} selectedLabel={fa?"انتخاب‌شده‌ها":"Selected"}
       confirmLabel={fa?"تأیید انتخاب":"Confirm selection"} cancelLabel={fa?"انصراف":"Cancel"}
       emptyLabel={fa?"موردی انتخاب نشده است.":"No selection."} clearLabel={fa?"پاک کردن انتخاب":"Clear selection"}
-      pickerOptions={pickerOptions} rowNoun={{fa:"مورد",en:"items"}}
-      onConfirm={rows=>{if((single&&rows.length>1)||rows.some(row=>row.source!=="reference")){setNotice(fa?"انتخاب معتبر نیست.":"Invalid selection.");return;}onChange([...rows]);setOpen(false);}}/>:null}
+      pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:"مورد",en:"items"}}
+      validateSelection={rows=>(single&&rows.length>1)||rows.some(row=>row.source!=="reference"||!row.label.trim())?(fa?"انتخاب نامعتبر را حذف یا اصلاح کنید.":"Remove or replace invalid selections."):null}
+      onConfirm={rows=>{onChange([...rows]);setOpen(false);}}/>:null}
   </div>;
 }

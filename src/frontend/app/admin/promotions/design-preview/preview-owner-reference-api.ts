@@ -1,17 +1,15 @@
-/** Route-local read adapters; no new endpoint, persistence or commerce authority. */
-import { queryAdminOffersGrid, loadAdminCatalogVariants, searchAdminCatalogProducts, loadAdminOfferCurrencies } from "../../offers/admin-offer-api";
+/** Route-local typed read adapters; authority and paging remain in owning modules. */
+import { queryAdminOffersGrid, loadAdminOfferCurrencies } from "../../offers/admin-offer-api";
 import { loadOneLevelCatalog } from "../../shipping-services/flat-method-catalog-api.ts";
-import { listAdminBrandOptions } from "../../host-client";
-import { fetchCategoryTree } from "../../catalog-category-api";
+import { adminHeaders } from "../../admin-api.ts";
 import { getProductVariantEditorState } from "../../catalog-attribute-api";
-import { queryAdminSellersGrid } from "../../../../features/admin-sellers";
 import { loadPaymentMethods } from "../../../../features/admin-payment-methods";
 import { previewFieldOptions } from "./preview-fixtures.ts";
 import { previewOptionLabel } from "./preview-i18n.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
 export const REFERENCE_PAGE_SIZE = 20;
-export type ReferencePage = { rows: OwnerRef[]; total: number; source: "reference" | "sample"; needsSearch?: boolean; refineSearch?: boolean };
+export type ReferencePage = { rows: OwnerRef[]; total: number; source: "reference" | "sample"; refineSearch?: boolean };
 const ref = (id: string, label: string): OwnerRef => ({ id, label, source: "reference" });
 const localPage = (rows: OwnerRef[], query: string, page: number, source: ReferencePage["source"]): ReferencePage => {
   const matches = rows.filter(row => row.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
@@ -28,36 +26,8 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     if (result.source !== "host") throw new Error("reference-unavailable");
     return { rows: result.page.rows.map(row => ref(row.offerId, [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku].filter(Boolean).join(" · "))), total: result.page.total, source: "reference" };
   }
-  if (kind === "seller") {
-    const result = await queryAdminSellersGrid(grid);
-    if (result.source !== "host") throw new Error("reference-unavailable");
-    return { rows: result.page.rows.map(row => ref(row.sellerPartyId, row.displayName)), total: result.page.total, source: "reference" };
-  }
-  if (kind === "variant") {
-    const result = await loadAdminCatalogVariants(query, page, REFERENCE_PAGE_SIZE);
-    if (result.source !== "host") throw new Error("reference-unavailable");
-    return { rows: result.rows.map(row => ref(row.catalogVariantId, [row.productTitle, row.catalogCode].filter(Boolean).join(" · "))), total: result.totalCount, source: "reference" };
-  }
-  if (kind === "product") {
-    const result = await searchAdminCatalogProducts(query, page, REFERENCE_PAGE_SIZE, fa ? "fa-IR" : "en-US", true);
-    return { rows: result.rows.map(row => ref(row.productId, [row.title, row.brandName].filter(Boolean).join(" · "))), total: result.totalCount, source: "reference" };
-  }
-  if (kind === "brand" || kind === "category") {
-    // The existing search endpoints do not expose a page/total contract.
-    // Never preload the whole taxonomy; ask for a narrower server search when necessary.
-    if (!query.trim()) return { rows: [], total: 0, source: "reference", needsSearch: true };
-    let rows: OwnerRef[];
-    if (kind === "brand") {
-      const result = await listAdminBrandOptions(query);
-      if (!result.ok) throw new Error("reference-unavailable");
-      rows = result.items.filter(row => row.brandId && row.name).map(row => ref(row.brandId, row.name));
-    } else {
-      const result = await fetchCategoryTree(fa ? "fa-IR" : "en-US", query);
-      if (result.state !== "ok") throw new Error("reference-unavailable");
-      rows = result.data.map(row => ref(row.id, row.name));
-    }
-    if (rows.length > REFERENCE_PAGE_SIZE) return { rows: [], total: rows.length, source: "reference", refineSearch: true };
-    return { rows, total: rows.length, source: "reference" };
+  if (kind === "seller" || kind === "brand" || kind === "category" || kind === "product" || kind === "variant") {
+    return readPagedReference(kind, query, page);
   }
   if (kind === "shipping") {
     // Canonical one-level service reference, not Offer fulfillment eligibility
@@ -81,7 +51,11 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     if (!result.ok) throw new Error("reference-unavailable");
     return localPage(result.data.filter(row => row.isActive).map(row => ref(row.id, (row.translations.find(t => t.languageId === languageId)?.name ?? row.name) + " · " + row.code)), query, page, "reference");
   }
-  if(kind === "market") throw new Error("market-reference-unavailable");
+  if(kind === "market"){
+    const payload=await readReferenceJson("/v1/admin/offers/effective-market");
+    if(!Array.isArray(payload)||payload.length!==1||typeof payload[0]!=="string"||!payload[0].trim())throw new Error("market-reference-unavailable");
+    return localPage([ref(payload[0],payload[0])],query,page,"reference");
+  }
   if(kind !== "weekday") throw new Error("reference-unavailable");
   const options = previewFieldOptions("dayOfWeek");
   const ordered = !fa ? [...options.slice(2), ...options.slice(0, 2)] : options;
@@ -96,4 +70,69 @@ export async function loadOwnerVariantAxes(productId:string, locale:"fa"|"en") {
     definition:ref(axis.definitionId,axis.localizedName),
     options:axis.options.filter(option=>option.isActive).map(option=>ref(option.optionId,option.localizedLabel+" · "+option.code)),
   }));
+}
+
+type PagedKind="seller"|"brand"|"category"|"product"|"variant";
+const pagedKinds=new Set<ReferenceKind>(["seller","brand","category","product","variant"]);
+const endpoint=(kind:PagedKind)=>kind==="seller"?"/v1/admin/sellers/references":"/v1/admin/catalog/references/"+kind;
+
+async function readReferenceJson(path:string):Promise<unknown>{
+  const response=await fetch(path,{headers:adminHeaders(),cache:"no-store"});
+  if(!response.ok)throw new Error("reference-unavailable");
+  return response.json();
+}
+function record(value:unknown):Record<string,unknown>{
+  if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("reference-unavailable");
+  return value as Record<string,unknown>;
+}
+function pagePayload(payload:unknown,offer=false):ReferencePage{
+  const obj=record(payload);
+  if(!Array.isArray(obj.items)||obj.items.length>REFERENCE_PAGE_SIZE||typeof obj.totalCount!=="number"||!Number.isSafeInteger(obj.totalCount)||obj.totalCount<obj.items.length)throw new Error("reference-unavailable");
+  const rows=obj.items.map(raw=>{
+    const row=record(raw),id=offer?row.offerId:row.id;
+    const label=offer?[row.productTitle,row.variantLabel,row.sellerDisplayName,row.sellerSku].filter(x=>typeof x==="string"&&x.trim()).join(" · "):row.label;
+    if(typeof id!=="string"||!id.trim()||typeof label!=="string")throw new Error("reference-unavailable");
+    return label.trim()?ref(id,label.trim()):{id,label:"",source:"unavailable" as const};
+  });
+  if(new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error("reference-unavailable");
+  return {rows,total:obj.totalCount,source:"reference"};
+}
+async function readPagedReference(kind:PagedKind,search:string,page:number,ids?:readonly string[]):Promise<ReferencePage>{
+  const params=new URLSearchParams({page:String(page),pageSize:String(REFERENCE_PAGE_SIZE)});
+  if(search.trim())params.set("search",search.trim());
+  ids?.forEach(id=>params.append("includeId",id));
+  return pagePayload(await readReferenceJson(endpoint(kind)+"?"+params));
+}
+/** Resolve only the visible selected page in one owning query; no full-set request or N+1. */
+export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale:"fa"|"en",languageId?:string,options?:readonly OwnerRef[]):Promise<OwnerRef[]>{
+  if(ids.length===0)return [];
+  if(ids.length>REFERENCE_PAGE_SIZE||new Set(ids).size!==ids.length)throw new Error("reference-unavailable");
+  if(options)return options.filter(row=>ids.includes(row.id));
+  if(pagedKinds.has(kind))return (await readPagedReference(kind as PagedKind,"",1,ids)).rows;
+  if(kind==="offer"){
+    const params=new URLSearchParams();
+    ids.forEach(id=>params.append("includeId",id));
+    return pagePayload(await readReferenceJson("/v1/admin/offers/references?"+params),true).rows;
+  }
+  // Small reference catalogs are already read through their owning adapters.
+  if(kind==="market"||kind==="weekday")return (await queryOwnerReferences(kind,"",1,locale,languageId)).rows.filter(row=>ids.includes(row.id));
+  if(kind==="currency"){
+    const rows=await loadAdminOfferCurrencies();
+    if(!rows.length)throw new Error("reference-unavailable");
+    return rows.filter(row=>ids.includes(row.code)).map(row=>ref(row.code,(locale==="fa"?row.nativeName:row.englishName)+" · "+row.code));
+  }
+  if(kind==="payment"){
+    const result=await loadPaymentMethods(false);
+    if(!result.ok)throw new Error("reference-unavailable");
+    return result.data.filter(row=>row.isActive&&ids.includes(row.id)).map(row=>ref(row.id,(row.translations.find(t=>t.languageId===languageId)?.name??row.name)+" · "+row.code));
+  }
+  if(kind==="shipping"){
+    const result=await loadOneLevelCatalog();
+    if(result.state!=="ok")throw new Error("reference-unavailable");
+    return result.data.methods.filter(row=>row.isActive&&ids.includes(row.methodCode)).flatMap(row=>{
+      const name=row.translations.find(t=>t.languageId===(languageId??result.data.activeLanguageId))?.name;
+      return name?[ref(row.methodCode,name+" · "+row.methodCode)]:[];
+    });
+  }
+  throw new Error("reference-unavailable");
 }

@@ -120,4 +120,5 @@
   <data name="catalog.validation.variant_axis_definition_id_required" xml:space="preserve"><value>شناسهٔ تعریف محور Variant الزامی است.</value></data>
   <data name="catalog.validation.variant_selected_axes_required" xml:space="preserve"><value>فهرست محورهای انتخاب‌شده الزامی است.</value></data>
   <data name="catalog.validation.variant_patch_status_invalid" xml:space="preserve"><value>وضعیت پچ تنوع نامعتبر است.</value></data>
+  <data name="catalog.reference.request_invalid" xml:space="preserve"><value>درخواست جستجو یا بازیابی مرجع نامعتبر است.</value></data>
 </root>
