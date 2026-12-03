@@ -12,6 +12,9 @@ internal sealed class StoreCommerceOptions
     /// </summary>
     public string? Market { get; set; }
 
+    /// <summary>بازارهای فعال مجاز همین deployment یا tenant؛ در صورت حذف، فقط بازار مؤثر قبلی مجاز است.</summary>
+    public List<string>? AllowedMarkets { get; set; }
+
     /// <summary>
     /// کد ارز پیش‌فرض فروشگاه (ISO)؛ تهی یعنی resolve نشده. این ارز فقط انتخاب پیش‌فرض اولیه است،
     /// نه ارز هر line/order/payment-group.

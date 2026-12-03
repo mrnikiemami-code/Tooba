@@ -52,6 +52,26 @@ public sealed class PromotionReferenceQueryBoundaryTests
         Assert.Equal(new[] { "TEST-MARKET" }, (await handler.Handle(new(), default)).Value);
     }
 
+    [Fact]
+    public async Task Allowed_market_references_are_scoped_bounded_and_do_not_change_effective_market()
+    {
+        var context = new StoreContext();
+        var handler = new GetAllowedMarketReferencesHandler(context);
+        var request = new GetAllowedMarketReferencesQuery(null, 1, 20, null);
+        Assert.True((await handler.Handle(request, default)).IsFailure);
+        context.Current = new StoreCommerceContext("retail", "USD", "Retail");
+        Assert.Equal("retail", Assert.Single((await handler.Handle(request, default)).Value.Items).Id);
+        context.Current = context.Current with { AllowedMarkets = ["retail", "wholesale"] };
+        Assert.Equal(2, (await handler.Handle(request, default)).Value.TotalCount);
+        Assert.Equal("wholesale", Assert.Single((await handler.Handle(request with { Search = "WHOLE" }, default)).Value.Items).Id);
+        Assert.Empty((await handler.Handle(request with { IncludeCodes = ["other-tenant"] }, default)).Value.Items);
+        Assert.Equal("wholesale", Assert.Single((await handler.Handle(request with { Page = 2, PageSize = 1 }, default)).Value.Items).Id);
+        Assert.True((await handler.Handle(request with { PageSize = 21 }, default)).IsFailure);
+        Assert.Equal("retail", context.Current.Market);
+        context.Current = context.Current with { AllowedMarkets = ["wholesale"] };
+        Assert.True((await handler.Handle(request, default)).IsFailure);
+    }
+
     private sealed class CatalogReader : ICatalogReferenceReader
     {
         public int Calls { get; private set; }

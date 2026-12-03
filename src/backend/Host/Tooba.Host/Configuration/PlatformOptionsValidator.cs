@@ -381,10 +381,24 @@ internal sealed class PlatformOptionsValidator : IValidateOptions<ToobaPlatformO
     private static StoreCommerceContext ResolveStoreCommerce(string? marketFallback, StoreCommerceOptions? raw)
     {
         var market = Normalize(raw?.Market) ?? Normalize(marketFallback);
+        IReadOnlyList<string>? allowed = null;
+        if (raw?.AllowedMarkets is { } configured)
+        {
+            var values = configured.Select(Normalize).ToArray();
+            if (values.Length is < 1 or > 200 || values.Any(x => x is null || x.Length > 16)
+                || values.Distinct(StringComparer.Ordinal).Count() != values.Length
+                || market is null || !values.Contains(market, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException("StoreCommerce:AllowedMarkets must contain 1–200 distinct nonblank market codes, including the effective Market.");
+            }
+
+            allowed = Array.AsReadOnly(values.Select(x => x!).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        }
+
         return new StoreCommerceContext(
             market,
             Normalize(raw?.DefaultCurrency),
-            Normalize(raw?.SalesChannel));
+            Normalize(raw?.SalesChannel)) { AllowedMarkets = allowed };
     }
 
     /// <summary>

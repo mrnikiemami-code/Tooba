@@ -18,7 +18,11 @@ namespace Tooba.StoreContext.Contracts.Current;
 public sealed record StoreCommerceContext(
     string? Market,
     string? DefaultCurrency,
-    string? SalesChannel);
+    string? SalesChannel)
+{
+    /// <summary>بازارهای مجاز همین زمینه، تعیین‌شده توسط کنترل‌پلین؛ null یعنی فقط بازار مؤثر قدیمی.</summary>
+    public IReadOnlyList<string>? AllowedMarkets { get; init; }
+}
 
 /// <summary>
 /// دسترسی خواندنی به زمینهٔ تجارت مؤثر فروشگاه برای scope جاری.

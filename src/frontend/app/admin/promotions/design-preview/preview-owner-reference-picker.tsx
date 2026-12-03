@@ -50,7 +50,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
     <Button type="button" tone="secondary" className="min-h-11 w-full justify-between text-start" onClick={()=>setOpen(true)}>
       <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:value.length?count+(fa?" انتخاب‌شده":" selected"):(fa?"انتخاب…":"Select…")}</span><span aria-hidden>⌄</span>
     </Button>
-    {kind==="market"?<p className="text-xs text-muted">{fa?"بازار معتبر محیط جاری؛ بازارهای سایر محیط‌ها در دسترس نیستند.":"Effective market of this environment; other environments are not selectable."}</p>:null}
+    {kind==="market"?<p className="text-xs text-muted">{fa?"بازارهای مجاز فروشگاه جاری؛ بازارهای سایر محیط‌ها در دسترس نیستند.":"Allowed markets of this store; other environments are not selectable."}</p>:null}
     {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{fa?"مرجع نامعتبر است؛ انتخاب را اصلاح کنید.":"Invalid reference; replace the selection."}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={()=>setOpen(false)} title={label}
       description={fa?"جستجو بر اساس نام یا کد؛ انتخاب‌ها در صفحات مختلف حفظ می‌شوند.":"Search by name or code; selections are retained across pages."}

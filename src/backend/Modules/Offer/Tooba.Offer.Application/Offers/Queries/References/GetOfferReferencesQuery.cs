@@ -23,6 +23,46 @@ public sealed class GetEffectiveMarketHandler(ICurrentStoreCommerceContext comme
         return Task.FromResult(Result.Success<IReadOnlyList<string>>([market]));
     }
 }
+/// <summary>Reads only configured market codes for the resolved store, never other tenants.</summary>
+public sealed record GetAllowedMarketReferencesQuery(string? Search, int Page, int PageSize, string[]? IncludeCodes)
+    : IRequest<Result<AllowedMarketReferencePage>>;
+public sealed record AllowedMarketReferenceRow(string Id, string Label);
+public sealed record AllowedMarketReferencePage(IReadOnlyList<AllowedMarketReferenceRow> Items, int TotalCount);
+public sealed class GetAllowedMarketReferencesHandler(ICurrentStoreCommerceContext commerce)
+    : IRequestHandler<GetAllowedMarketReferencesQuery, Result<AllowedMarketReferencePage>>
+{
+    public Task<Result<AllowedMarketReferencePage>> Handle(GetAllowedMarketReferencesQuery request, CancellationToken token)
+    {
+        if (request.Page is < 1 or > 100000 || request.PageSize is < 1 or > 20
+            || request.Search?.Length > 200
+            || (request.IncludeCodes is { } codes && (codes.Length is < 1 or > 20
+                || codes.Length > request.PageSize || request.Page != 1
+                || !string.IsNullOrWhiteSpace(request.Search)
+                || codes.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 16))))
+            return Task.FromResult(Result.Failure<AllowedMarketReferencePage>(new SemanticError(OfferErrorCodes.ReferenceRequestInvalid)));
+
+        var current = commerce.Current;
+        var market = current?.Market;
+        if (string.IsNullOrWhiteSpace(market))
+            return Task.FromResult(Result.Failure<AllowedMarketReferencePage>(new SemanticError(OfferErrorCodes.EffectiveMarketUnavailable)));
+        IReadOnlyList<string> allowed = current!.AllowedMarkets ?? [market];
+        if (allowed.Count == 0 || allowed.Count > 200 || !allowed.Contains(market, StringComparer.Ordinal)
+            || allowed.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 16)
+            || allowed.Distinct(StringComparer.Ordinal).Count() != allowed.Count)
+            return Task.FromResult(Result.Failure<AllowedMarketReferencePage>(new SemanticError(OfferErrorCodes.EffectiveMarketUnavailable)));
+
+        IEnumerable<string> query = allowed;
+        if (request.IncludeCodes is { } requested)
+            query = query.Where(c => requested.Contains(c, StringComparer.Ordinal));
+        else if (!string.IsNullOrWhiteSpace(request.Search))
+            query = query.Where(c => c.Contains(request.Search.Trim(), StringComparison.OrdinalIgnoreCase));
+        var matches = query.OrderBy(c => c, StringComparer.Ordinal).ToArray();
+        var rows = matches.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
+            .Select(c => new AllowedMarketReferenceRow(c, c)).ToArray();
+        return Task.FromResult(Result.Success(new AllowedMarketReferencePage(rows, matches.Length)));
+    }
+}
+
 public sealed record GetOfferReferencesQuery(Guid[] Ids, string Locale) : IRequest<Result<GridPageResponse<SellerOfferListItem>>>;
 public sealed class GetOfferReferencesHandler(IOfferListQueryPort reader, OfferReadModelComposer composer)
     : IRequestHandler<GetOfferReferencesQuery, Result<GridPageResponse<SellerOfferListItem>>>

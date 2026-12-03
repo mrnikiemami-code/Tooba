@@ -41,6 +41,7 @@ public static class OfferAdminEndpoints
         group.MapGet("/offers/allowed-channels", AllowedChannelsAsync);
         group.MapGet("/offers/currencies", CurrenciesAsync);
         group.MapGet("/offers/effective-market", EffectiveMarketAsync);
+        group.MapGet("/offers/market-references", MarketReferencesAsync);
         group.MapGet("/offers/references", ReferencesAsync);
         group.MapGet("/offers/return-policy", ReturnPolicyAsync);
         group.MapGet("/offers/creation-capabilities", CreationCapabilitiesAsync);
@@ -167,6 +168,15 @@ public static class OfferAdminEndpoints
     {
         await authorizer.RequireViewAsync(context, token);
         return api.From(await sender.Send(new GetOfferReturnPolicyQuery(), token));
+    }
+
+    private static async Task<IResult> MarketReferencesAsync(
+        string? search, int? page, int? pageSize, string[]? includeCode, ISender sender,
+        IOfferAdminAuthorizer authorizer, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        await authorizer.RequireViewAsync(context, token);
+        return api.From(await sender.Send(new GetAllowedMarketReferencesQuery(search, page ?? 1, pageSize ?? 20,
+            context.Request.Query.ContainsKey("includeCode") ? includeCode : null), token));
     }
 
     private static async Task<IResult> EffectiveMarketAsync(ISender sender, IOfferAdminAuthorizer authorizer, ApiResponseFactory api, HttpContext context, CancellationToken token)

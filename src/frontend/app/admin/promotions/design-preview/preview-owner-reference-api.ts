@@ -52,9 +52,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     return localPage(result.data.filter(row => row.isActive).map(row => ref(row.id, (row.translations.find(t => t.languageId === languageId)?.name ?? row.name) + " · " + row.code)), query, page, "reference");
   }
   if(kind === "market"){
-    const payload=await readReferenceJson("/v1/admin/offers/effective-market");
-    if(!Array.isArray(payload)||payload.length!==1||typeof payload[0]!=="string"||!payload[0].trim())throw new Error("market-reference-unavailable");
-    return localPage([ref(payload[0],payload[0])],query,page,"reference");
+    return readMarketPage(query,page);
   }
   if(kind !== "weekday") throw new Error("reference-unavailable");
   const options = previewFieldOptions("dayOfWeek");
@@ -97,6 +95,12 @@ function pagePayload(payload:unknown,offer=false):ReferencePage{
   if(new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error("reference-unavailable");
   return {rows,total:obj.totalCount,source:"reference"};
 }
+async function readMarketPage(search:string,page:number,codes?:readonly string[]):Promise<ReferencePage>{
+  const params=new URLSearchParams({page:String(page),pageSize:String(REFERENCE_PAGE_SIZE)});
+  if(search.trim())params.set("search",search.trim());
+  codes?.forEach(code=>params.append("includeCode",code));
+  return pagePayload(await readReferenceJson("/v1/admin/offers/market-references?"+params));
+}
 async function readPagedReference(kind:PagedKind,search:string,page:number,ids?:readonly string[]):Promise<ReferencePage>{
   const params=new URLSearchParams({page:String(page),pageSize:String(REFERENCE_PAGE_SIZE)});
   if(search.trim())params.set("search",search.trim());
@@ -115,7 +119,8 @@ export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly 
     return pagePayload(await readReferenceJson("/v1/admin/offers/references?"+params),true).rows;
   }
   // Small reference catalogs are already read through their owning adapters.
-  if(kind==="market"||kind==="weekday")return (await queryOwnerReferences(kind,"",1,locale,languageId)).rows.filter(row=>ids.includes(row.id));
+  if(kind==="market")return (await readMarketPage("",1,ids)).rows;
+  if(kind==="weekday")return (await queryOwnerReferences(kind,"",1,locale,languageId)).rows.filter(row=>ids.includes(row.id));
   if(kind==="currency"){
     const rows=await loadAdminOfferCurrencies();
     if(!rows.length)throw new Error("reference-unavailable");
