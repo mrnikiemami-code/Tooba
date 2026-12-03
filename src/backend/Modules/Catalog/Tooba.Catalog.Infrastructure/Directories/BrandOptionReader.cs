@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks.Results;
-using Tooba.Catalog.Application.Brands;
 using Tooba.Catalog.Application.Brands.Models;
 using Tooba.Catalog.Application.Brands.Ports;
 using Tooba.Catalog.Domain;
@@ -8,7 +7,7 @@ using Tooba.Catalog.Infrastructure.Persistence;
 
 namespace Tooba.Catalog.Infrastructure.Directories;
 
-/// <summary>Focused Catalog persistence for Admin brand-options picker.</summary>
+/// <summary>Focused Catalog persistence for the legacy, capped Admin brand-options picker.</summary>
 public sealed class BrandOptionReader : IBrandOptionReader
 {
     private readonly CatalogDbContext _db;
@@ -21,26 +20,29 @@ public sealed class BrandOptionReader : IBrandOptionReader
         string? search,
         CancellationToken cancellationToken)
     {
-        var brands = await _db.Brands.AsNoTracking().ToListAsync(cancellationToken);
-        if (brands.Count == 0)
+        // Preserve the legacy label/fallback policy and 200-row contract. Large
+        // selection grids use CatalogReferenceReader instead.
+        var query = _db.Brands.AsNoTracking().Select(b => new
         {
-            return Result.Success<IReadOnlyList<BrandOptionView>>([]);
+            b.BrandId,
+            b.Status,
+            Name = _db.LocalizedTexts.AsNoTracking()
+                .Where(t => t.OwnerKind == CatalogLocalizedOwnerKind.Brand
+                    && t.FieldKey == "name" && t.OwnerId == b.BrandId)
+                .OrderByDescending(t => t.Locale == "fa-IR")
+                .ThenBy(t => t.Locale)
+                .Select(t => t.Value).FirstOrDefault() ?? b.SlugSeam ?? "برند"
+        });
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var needle = search.Trim().ToLowerInvariant();
+            query = query.Where(b => b.Name.ToLower().Contains(needle));
         }
 
-        var brandIds = brands.Select(b => b.BrandId).ToList();
-        var nameRows = await _db.LocalizedTexts.AsNoTracking()
-            .Where(x => x.OwnerKind == CatalogLocalizedOwnerKind.Brand
-                && x.FieldKey == "name"
-                && brandIds.Contains(x.OwnerId))
-            .OrderByDescending(x => x.Locale == "fa-IR")
-            .ThenBy(x => x.Locale)
-            .ToListAsync(cancellationToken);
-
-        var preferred = BrandOptionListBuilder.PreferredNames(
-            nameRows.Select(x => (x.OwnerId, x.Locale, x.Value)));
-        var rows = brands
-            .Select(b => (b.BrandId, b.SlugSeam, b.Status.ToString()))
-            .ToList();
-        return Result.Success(BrandOptionListBuilder.Build(rows, preferred, search));
+        var rows = await query.OrderBy(b => EF.Functions.Collate(b.Name, "C"))
+            .ThenBy(b => b.BrandId).Take(200).ToListAsync(cancellationToken);
+        return Result.Success<IReadOnlyList<BrandOptionView>>(
+            rows.Select(b => new BrandOptionView(b.BrandId, b.Name, b.Status.ToString())).ToArray());
     }
 }

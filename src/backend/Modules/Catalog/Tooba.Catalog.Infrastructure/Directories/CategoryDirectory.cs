@@ -30,80 +30,66 @@ public sealed class CategoryDirectory : ICategoryDirectory
         CancellationToken cancellationToken)
     {
         var normalizedLocale = CatalogCategorySlugNormalizer.NormalizeLocale(locale);
-        var categories = await _db.Categories.AsNoTracking().ToListAsync(cancellationToken);
-        if (categories.Count == 0)
+        // The legacy tree contract returns all nodes when no search is supplied.
+        // Project only DTO fields. Search/picker use cases must not load the entire tree.
+        var query = _db.Categories.AsNoTracking().Select(c => new
         {
-            return Result.Success<IReadOnlyList<CategoryTreeNodeDto>>(Array.Empty<CategoryTreeNodeDto>());
-        }
+            c.CategoryId,
+            c.ParentCategoryId,
+            c.Status,
+            c.SortOrder,
+            c.IsVisible,
+            Name = _db.CategoryTranslations.AsNoTracking().Where(t => t.CategoryId == c.CategoryId)
+                .OrderByDescending(t => t.Locale == normalizedLocale)
+                .ThenByDescending(t => t.Locale == "fa-IR")
+                .ThenByDescending(t => t.Locale.StartsWith("fa"))
+                .ThenBy(t => t.Locale).Select(t => t.Name).FirstOrDefault(),
+            Slug = _db.CategoryTranslations.AsNoTracking().Where(t => t.CategoryId == c.CategoryId)
+                .OrderByDescending(t => t.Locale == normalizedLocale)
+                .ThenByDescending(t => t.Locale == "fa-IR")
+                .ThenByDescending(t => t.Locale.StartsWith("fa"))
+                .ThenBy(t => t.Locale).Select(t => t.Slug).FirstOrDefault(),
+            HasChildren = _db.Categories.Any(child => child.ParentCategoryId == c.CategoryId),
+            ProductCount = _db.ProductCategories.Count(p => p.CategoryId == c.CategoryId)
+        });
 
-        var translations = await _db.CategoryTranslations.AsNoTracking().ToListAsync(cancellationToken);
-        var preferred = translations
-            .GroupBy(t => t.CategoryId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.FirstOrDefault(t => t.Locale == normalizedLocale)
-                    ?? g.OrderByDescending(t => t.Locale == "fa-IR")
-                        .ThenByDescending(t => t.Locale.StartsWith("fa"))
-                        .ThenBy(t => t.Locale)
-                        .First());
-
-        var productCounts = await _db.ProductCategories.AsNoTracking()
-            .GroupBy(x => x.CategoryId)
-            .Select(g => new { CategoryId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.CategoryId, x => x.Count, cancellationToken);
-
-        var childCounts = categories
-            .Where(c => c.ParentCategoryId is not null)
-            .GroupBy(c => c.ParentCategoryId!.Value)
-            .ToDictionary(g => g.Key, g => g.Count());
-
-        IEnumerable<CatalogCategory> filtered = categories;
+        var matches = query;
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var needle = search.Trim();
-            var matchingIds = preferred
-                .Where(p =>
-                    p.Value.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                    || p.Value.Slug.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                    || p.Key.ToString("D").Contains(needle, StringComparison.OrdinalIgnoreCase))
-                .Select(p => p.Key)
-                .ToHashSet();
-
-            var parentById = categories.ToDictionary(c => c.CategoryId, c => c.ParentCategoryId);
-            var keep = new HashSet<Guid>(matchingIds);
-            foreach (var id in matchingIds)
-            {
-                var current = id;
-                while (parentById.TryGetValue(current, out var parent) && parent is Guid p)
-                {
-                    keep.Add(p);
-                    current = p;
-                }
-            }
-
-            filtered = categories.Where(c => keep.Contains(c.CategoryId));
+            var needle = search.Trim().ToLowerInvariant();
+            matches = query.Where(c => c.Name != null && (c.Name.ToLower().Contains(needle)
+                || (c.Slug != null && c.Slug.ToLower().Contains(needle))
+                || c.CategoryId.ToString().Contains(needle)));
         }
 
-        var list = filtered
-            .OrderBy(c => c.ParentCategoryId.HasValue ? 1 : 0)
-            .ThenBy(c => c.SortOrder)
-            .ThenBy(c => c.CategoryId)
-            .Select(c =>
+        var rows = await matches.ToListAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            // Keep the ancestor closure, not unrelated categories. Batch each
+            // frontier; visited IDs also prevent a corrupt cycle from looping.
+            var visited = rows.Select(c => c.CategoryId).ToHashSet();
+            var parents = rows.Where(c => c.ParentCategoryId.HasValue)
+                .Select(c => c.ParentCategoryId!.Value).Where(visited.Add).ToArray();
+            while (parents.Length > 0)
             {
-                preferred.TryGetValue(c.CategoryId, out var t);
-                return new CategoryTreeNodeDto(
-                    c.CategoryId,
-                    c.ParentCategoryId,
-                    t?.Name ?? "",
-                    t?.Slug ?? "",
-                    c.Status,
-                    c.SortOrder,
-                    c.IsVisible,
-                    childCounts.GetValueOrDefault(c.CategoryId) > 0,
-                    productCounts.GetValueOrDefault(c.CategoryId));
-            })
-            .ToList();
+                var next = new List<Guid>();
+                foreach (var batch in parents.Chunk(200))
+                {
+                    var ancestors = await query.Where(c => batch.Contains(c.CategoryId))
+                        .ToListAsync(cancellationToken);
+                    rows.AddRange(ancestors);
+                    next.AddRange(ancestors.Where(c => c.ParentCategoryId.HasValue)
+                        .Select(c => c.ParentCategoryId!.Value).Where(visited.Add));
+                }
+                parents = next.ToArray();
+            }
+        }
 
+        var list = rows.OrderBy(c => c.ParentCategoryId.HasValue ? 1 : 0)
+            .ThenBy(c => c.SortOrder).ThenBy(c => c.CategoryId)
+            .Select(c => new CategoryTreeNodeDto(c.CategoryId, c.ParentCategoryId,
+                c.Name ?? "", c.Slug ?? "", c.Status, c.SortOrder, c.IsVisible,
+                c.HasChildren, c.ProductCount)).ToList();
         return Result.Success<IReadOnlyList<CategoryTreeNodeDto>>(list);
     }
 
