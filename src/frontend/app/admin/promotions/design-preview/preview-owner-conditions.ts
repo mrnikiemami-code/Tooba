@@ -29,7 +29,7 @@ export type ReferenceKind = "offer" | "variant" | "product" | "brand" | "categor
 export type OwnerRef = { id: string; label: string; source: "reference" | "sample" };
 export type Scope = "store" | "seller";
 export type SelectorField = "product" | "variant" | "brand" | "category" | "seller" | "market" | "currency" | "attribute" | "salePrice";
-export type SelectorLeaf = { id: string; kind: "leaf"; field: SelectorField; operator: OwnerOperator; refs: OwnerRef[]; from: string; to: string; currency: OwnerRef | null };
+export type SelectorLeaf = { id: string; kind: "leaf"; field: SelectorField; operator: OwnerOperator; refs: OwnerRef[]; from: string; to: string; currency: OwnerRef | null; attributeDefinition?: OwnerRef | null; attributeSourceProduct?: OwnerRef | null };
 export type SelectorGroup = { id: string; kind: "group"; operator: "all" | "any" | "not"; children: SelectorNode[] };
 export type SelectorNode = SelectorGroup | SelectorLeaf;
 export type OwnerCondition = {
@@ -131,6 +131,7 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant"): boolean {
     (node.operator !== "not" || node.children.length === 1) &&
     node.children.every(child => selectorValid(child, type));
   if (!ownerSelectorFields(type).includes(node.field)) return false;
+  if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null) || !validRef(node.attributeSourceProduct ?? null))) return false;
   return node.field === "salePrice"
     ? validRef(node.currency) && ownerNumericValid(node.operator, node.from, node.to)
     : (SELECTION_OPERATORS as readonly OwnerOperator[]).includes(node.operator) && validRefs(node.refs, ownerIsSingle(node.operator));
@@ -142,7 +143,10 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
   if (family === "clock") return /^([01]\d|2[0-3]):[0-5]\d$/.test(value.startTime) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.endTime);
   if (!ownerOperators(value.type).includes(value.operator)) return false;
   if (family === "reference") {
-    if ((value.type === "offer" || value.type === "variant") && value.mode === "dynamic") return selectorValid(value.selector, value.type);
+    if ((value.type === "offer" || value.type === "variant") && value.mode === "dynamic") {
+      const stats=ownerSelectorStats(value.selector);
+      return stats.depth<=8 && stats.count<=256 && selectorValid(value.selector, value.type);
+    }
     return validRefs(value.refs, ownerIsSingle(value.operator));
   }
   if (family === "history") {
@@ -156,12 +160,37 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
 export function ownerConditionClone(value: OwnerCondition): OwnerCondition {
   return structuredClone(value);
 }
+const opSummary: Record<OwnerOperator, readonly [string,string]> = {
+  eq:["برابر","Equals"],ne:["نابرابر","Not equal"],any:["شامل یکی","Includes any"],all:["شامل همه","Includes all"],none:["شامل هیچ‌کدام نیست","Excludes all"],
+  gt:["بیشتر از","Greater than"],gte:["حداقل","At least"],lt:["کمتر از","Less than"],lte:["حداکثر","At most"],between:["بین","Between"],
+};
+export function ownerSelectorSummary(node:SelectorNode,locale:"fa"|"en"):string {
+  const fa=locale==="fa";
+  if(node.kind==="group") return (node.operator==="all"?"AND":node.operator==="any"?"OR":"NOT")+" ("+node.children.map(child=>ownerSelectorSummary(child,locale)).join("؛ ")+")";
+  const fields:Record<SelectorField,readonly [string,string]>={
+    product:["کالا","Product"],variant:["وارینت","Variant"],brand:["برند","Brand"],category:["دسته‌بندی","Category"],seller:["فروشنده","Seller"],market:["بازار","Market"],currency:["ارز","Currency"],attribute:["ویژگی","Attribute"],salePrice:["قیمت فروش","Sale price"]
+  };
+  return [fields[node.field][fa?0:1],node.attributeDefinition?.label,opSummary[node.operator][fa?0:1],node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
+}
+function referenceSummary(refs:readonly OwnerRef[],locale:"fa"|"en"):string {
+  const n=refs.length;
+  if(n<=2)return refs.map(row=>row.label).join("؛ ");
+  return refs.slice(0,2).map(row=>row.label).join("؛ ")+" + "+(n-2).toLocaleString(locale==="fa"?"fa-IR":"en-US");
+}
 export function ownerConditionSummary(value: OwnerCondition, locale: "fa" | "en"): string {
   const label = ownerConditionLabel(value.type, locale);
   const fa = locale === "fa";
-  if (value.mode === "dynamic" && (value.type === "offer" || value.type === "variant")) return label + (fa ? " — انتخاب پویا" : " — Dynamic selection");
-  if (value.refs.length) return label + " — " + value.refs.length.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " انتخاب" : " selected");
-  if (value.type === "clock") return label + " — " + [value.startTime, value.endTime].filter(Boolean).join(" – ");
-  if (value.from) return label + " — " + value.from + (value.operator === "between" ? " – " + value.to : "");
-  return label;
+  const family=ownerMeta(value.type)[4];
+  const scope=ownerHasScope(value.type)?value.scope==="seller"?(value.seller?.label??(fa?"فروشنده نامشخص":"Seller unspecified")):(fa?"کل فروشگاه / پلتفرم":"Entire store / platform"):"";
+  const operator=ownerOperators(value.type).length?opSummary[value.operator][fa?0:1]:"";
+  const history=family==="history"?value.history==="all"?(fa?"تمام سابقه":"All history"):value.history==="days"?value.days+(fa?" روز گذشته":" past days"):[value.dateFrom,value.dateTo].join(" – "):"";
+  const quantityKind=family==="quantity"?(value.itemKind==="product"?(fa?"کالا":"Product"):(fa?"وارینت":"Variant")):"";
+  const references=referenceSummary(value.refs,locale);
+  let detail="";
+  if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);
+  else if(value.type==="clock") detail=[value.startTime,value.endTime].filter(Boolean).join(" – ");
+  else if(family==="reference") detail=references;
+  else if(value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
+  const descendants=value.type==="category"&&value.includeDescendants?(fa?"با زیردسته‌ها":"Including descendants"):"";
+  return [label,scope,history,quantityKind,family==="quantity"?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
 }

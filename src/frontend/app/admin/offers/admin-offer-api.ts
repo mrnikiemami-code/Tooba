@@ -588,13 +588,18 @@ export async function searchAdminCatalogProducts(
   page = 1,
   pageSize = 20,
   locale = "fa-IR",
+  throwOnFailure = false,
 ): Promise<AdminCatalogProductPage> {
   await prepareAdminDevActor();
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), locale });
   if (search.trim()) params.set("search", search.trim());
   const response = await fetch(`/v1/admin/catalog/products?${params.toString()}`, { headers: headers() });
-  if (!response.ok) return { rows: [], totalCount: 0, page, pageSize, hasMore: false };
+  if (!response.ok) {
+    if (throwOnFailure) throw new Error("admin.catalog-products.http." + response.status);
+    return { rows: [], totalCount: 0, page, pageSize, hasMore: false };
+  }
   const payload = await response.json() as { items?: unknown[]; totalCount?: number; page?: number; pageSize?: number; hasMore?: boolean };
+  if (throwOnFailure && (!Array.isArray(payload.items) || typeof payload.totalCount !== "number")) throw new Error("admin.catalog-products.invalid-response");
   const rows = (Array.isArray(payload.items) ? payload.items : []).flatMap((raw): AdminCatalogProductOption[] => {
     const item = record(raw);
     if (!item) return [];

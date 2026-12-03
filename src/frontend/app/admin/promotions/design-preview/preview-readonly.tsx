@@ -15,14 +15,14 @@ import {
   previewLocaleLanguageId,
   previewTextFor,
   previewTreeStats,
-  previewWalk,
+  type PreviewConditionNode,
   type PreviewCampaign,
   type PreviewLineSelector,
   type PreviewLocale,
 } from "./preview-model.ts";
 import { ownerConditionSummary } from "./preview-owner-conditions.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures.ts";
-import { formatPreviewFundingSplit, formatPreviewMoney, previewOptionLabel, previewRewardKindLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
+import { previewFactLabel, previewOperatorLabel, formatPreviewFundingSplit, formatPreviewMoney, previewOptionLabel, previewRewardKindLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
 function selectorLabels(target: PreviewLineSelector, locale: PreviewLocale): string {
   if (target.kind === "all") return "";
@@ -46,6 +46,17 @@ function sellerLabels(campaign: PreviewCampaign, locale: PreviewLocale): string 
     })
     .filter(Boolean);
   return labels.join("، ");
+}
+
+function ReadOnlyCondition({node,locale,messages}:{node:PreviewConditionNode;locale:PreviewLocale;messages:PreviewMessages}){
+  if(node.kind==="predicate"){
+    const label=node.ownerCondition?ownerConditionSummary(node.ownerCondition,locale):[previewFactLabel(node.field,locale),previewOperatorLabel(node.operator,locale)].join(" · ");
+    return <p className="break-words text-xs text-foreground">{label}</p>;
+  }
+  return <div className="min-w-0 space-y-1 border-s-2 border-border ps-2">
+    <span className="text-xs font-semibold">{node.operator==="all"?messages.opAll:node.operator==="any"?messages.opAny:messages.opNot}</span>
+    {node.children.map(child=><ReadOnlyCondition key={child.id} node={child} locale={locale} messages={messages}/>)}
+  </div>;
 }
 
 export function PreviewReadOnly({ campaign, locale, messages }: { campaign: PreviewCampaign; locale: PreviewLocale; messages: PreviewMessages }) {
@@ -84,11 +95,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
                 {" · "}
                 {rule.rewards.length} {messages.rewards}
               </p>
-              <div className="mt-1 space-y-1 text-xs text-muted">{(()=>{
-                const labels:string[]=[];
-                previewWalk(rule.condition,node=>{if(node.kind==="predicate"&&node.ownerCondition)labels.push(ownerConditionSummary(node.ownerCondition,locale));});
-                return labels.map((label,index)=><p key={index}>{label}</p>);
-              })()}</div>
+              <div className="mt-2 rounded-ds border border-border p-2"><ReadOnlyCondition node={rule.condition} locale={locale} messages={messages}/></div>
               <ul className="mt-1 space-y-1">
                 {rule.rewards.map((reward) => (
                   <li key={reward.id} className="flex flex-wrap items-center gap-1 text-[11px]">

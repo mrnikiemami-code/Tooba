@@ -1,5 +1,6 @@
 "use client";
 import { Button, Select } from "../../../../design-system";
+import { OwnerVariantAttribute } from "./preview-owner-variant-attribute.tsx";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
 import { ownerSelectorFields, ownerNewSelectorLeaf, ownerNextSelectorId, ownerIsSingle, NUMERIC_OPERATORS, SELECTION_OPERATORS, type SelectorNode, type SelectorGroup, type SelectorField } from "./preview-owner-conditions.ts";
@@ -17,12 +18,12 @@ function SelectorNodeEditor({node,type,locale,depth,maxDepth,remaining,onChange,
       <label className="grid gap-1 text-sm"><span>{fa?"فیلد انتخاب پویا":"Dynamic field"}</span>
         <Select value={node.field} onChange={event=>onChange(ownerNewSelectorLeaf(event.target.value as SelectorField, node.id))}>{ownerSelectorFields(type).map(field=><option key={field} value={field}>{labels[field][fa?0:1]}</option>)}</Select>
       </label>
-      <OwnerOperatorSelect value={node.operator} options={node.field==="salePrice"?NUMERIC_OPERATORS:SELECTION_OPERATORS} locale={locale} onChange={operator=>onChange({...node,operator})}/>
+      <OwnerOperatorSelect value={node.operator} options={node.field==="salePrice"?NUMERIC_OPERATORS:SELECTION_OPERATORS} locale={locale} onChange={operator=>onChange({...node,operator,refs:ownerIsSingle(operator)&&node.refs.length>1?[]:node.refs})}/>
     </div>
     {node.field==="salePrice"?<>
       <OwnerCurrencyPicker value={node.currency} locale={locale} onChange={currency=>onChange({...node,currency})}/>
       <OwnerNumericBounds operator={node.operator} from={node.from} to={node.to} locale={locale} onChange={(from,to)=>onChange({...node,from,to})}/>
-    </>:<OwnerReferencePicker kind={node.field} label={labels[node.field][fa?0:1]} locale={locale} value={node.refs} single={ownerIsSingle(node.operator)} onChange={refs=>onChange({...node,refs})}/>}
+    </>:node.field==="attribute"?<OwnerVariantAttribute value={node} locale={locale} onChange={onChange}/>:<OwnerReferencePicker kind={node.field} label={labels[node.field][fa?0:1]} locale={locale} value={node.refs} single={ownerIsSingle(node.operator)} onChange={refs=>onChange({...node,refs})}/>}
     {onRemove?<Button type="button" tone="ghost" className="text-danger" onClick={onRemove}>{fa?"حذف شرط":"Remove condition"}</Button>:null}
   </div>;
   const blocked=depth>=maxDepth||remaining<=0||(node.operator==="not"&&node.children.length>0);

@@ -53,3 +53,20 @@ test("new authoring cannot accidentally grant a legacy simulated discount throug
   assert.equal(previewEvaluateTree(tree, previewNeutralFacts()).truth, "unknown");
   assert.equal(previewEvaluateTree(tree, previewNeutralFacts()).matched, false);
 });
+
+test("all owner condition types enforce their required authoring fields",()=>{
+  for(const [type] of OWNER_CONDITIONS){
+    const v=ownerNewCondition(type);
+    assert.equal(ownerConditionValid(v),type==="firstPurchase",type);
+    if(type==="clock"){v.startTime="08:00";v.endTime="12:00";}
+    else if(type!=="firstPurchase"){v.refs=[ref];v.from="30";v.currency=ref;}
+    assert.equal(ownerConditionValid(v),true,type);
+  }
+});
+test("dynamic attribute requires canonical definition, reference product and value",()=>{
+  const v=ownerNewCondition("variant");v.mode="dynamic";
+  const leaf=ownerNewSelectorLeaf("attribute");leaf.refs=[ref];v.selector.children=[leaf];
+  assert.equal(ownerConditionValid(v),false);
+  leaf.attributeSourceProduct=ref;leaf.attributeDefinition={...ref,id:"definition"};
+  assert.equal(ownerConditionValid(v),true);
+});

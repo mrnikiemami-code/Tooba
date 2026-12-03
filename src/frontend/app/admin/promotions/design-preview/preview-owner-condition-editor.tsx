@@ -24,16 +24,16 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       <div className="grid min-w-0 gap-1"><span className="text-sm">{fa?"نوع شرط":"Condition type"}</span>
         <OwnerConditionSelect value={value.type} locale={locale} onChange={type=>onChange(ownerNewCondition(type))}/>
       </div>
-      {operators.length>0 && !(value.type==="offer"&&value.mode==="dynamic")?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator})}/>:null}
+      {operators.length>0 && !(value.type==="offer"&&value.mode==="dynamic")?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
     </div>
     {ownerHasScope(value.type)?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"محدوده شرط":"Condition scope"}</span>
-        <Select value={value.scope} onChange={event=>patch({scope:event.target.value==="seller"?"seller":"store",seller:null})}>
+        <Select value={value.scope} onChange={event=>patch({scope:event.target.value==="seller"?"seller":"store",seller:null,...(value.type==="shipping"?{refs:[]}:{})})}>
           <option value="store">{fa?"کل فروشگاه / پلتفرم":"Entire store / platform"}</option>
           {ownerContext.kind!=="single-store"?<option value="seller">{fa?"یک فروشنده مشخص":"One specific seller"}</option>:null}
         </Select>
       </label>
-      {value.scope==="seller"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null})}/>:null}
+      {value.scope==="seller"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
     </div>:null}
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>
@@ -42,7 +42,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     </div>:null}
     {family==="reference"?(dynamic&&value.mode==="dynamic"?
       <OwnerDynamicSelector value={value.selector} type={value.type as "offer"|"variant"} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={selector=>patch({selector})}/>:
-      <OwnerReferencePicker kind={value.type as ReferenceKind} label={label} value={value.refs} single={ownerIsSingle(value.operator)} locale={locale} onChange={refs=>patch({refs})}/>):null}
+      <OwnerReferencePicker key={value.type+":"+value.scope+":"+(value.seller?.id??"")} kind={value.type as ReferenceKind} sellerId={value.type==="shipping"&&value.scope==="seller"?value.seller?.id:undefined} label={label} value={value.refs} single={ownerIsSingle(value.operator)} locale={locale} onChange={refs=>patch({refs})}/>):null}
     {value.type==="category"?<Checkbox label={fa?"شامل زیردسته‌ها نیز باشد":"Include descendants"} checked={value.includeDescendants} onChange={event=>patch({includeDescendants:event.target.checked})}/>:null}
     {family==="history"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"بازه سابقه خرید":"Purchase history period"}</span>

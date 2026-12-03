@@ -310,7 +310,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, o
               {messages.wrapInNot}
             </Button>
           ) : null}
-          {node.kind === "group" ? (
+          {node.kind === "group" && node.operator !== "not" && node.children.length === 1 ? (
             <Button
               type="button"
               tone="ghost"
