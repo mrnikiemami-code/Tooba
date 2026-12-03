@@ -8,3 +8,5 @@ export {
   mapAdminPromotions,
   type AdminPromotionRow,
 } from "./api/promotions-api.ts";
+
+export { loadPromotionReferencePage, mapPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE, type PromotionReferencePage, type PromotionPagedReferenceKind } from "./api/condition-reference-api.ts";

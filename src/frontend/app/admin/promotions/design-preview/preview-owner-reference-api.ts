@@ -1,14 +1,14 @@
 /** Route-local typed read adapters; authority and paging remain in owning modules. */
 import { queryAdminOffersGrid, loadAdminOfferCurrencies } from "../../offers/admin-offer-api";
 import { loadOneLevelCatalog } from "../../shipping-services/flat-method-catalog-api.ts";
-import { adminHeaders } from "../../admin-api.ts";
+import { loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE } from "../../../../features/admin-promotions";
 import { getProductVariantEditorState } from "../../catalog-attribute-api";
 import { loadPaymentMethods } from "../../../../features/admin-payment-methods";
 import { previewFieldOptions } from "./preview-fixtures.ts";
 import { previewOptionLabel } from "./preview-i18n.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
-export const REFERENCE_PAGE_SIZE = 20;
+export const REFERENCE_PAGE_SIZE = PROMOTION_REFERENCE_PAGE_SIZE;
 export type ReferencePage = { rows: OwnerRef[]; total: number; source: "reference" | "sample"; refineSearch?: boolean };
 const ref = (id: string, label: string): OwnerRef => ({ id, label, source: "reference" });
 const localPage = (rows: OwnerRef[], query: string, page: number, source: ReferencePage["source"]): ReferencePage => {
@@ -27,7 +27,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     return { rows: result.page.rows.map(row => ref(row.offerId, [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku].filter(Boolean).join(" · "))), total: result.page.total, source: "reference" };
   }
   if (kind === "seller" || kind === "brand" || kind === "category" || kind === "product" || kind === "variant") {
-    return readPagedReference(kind, query, page);
+    return loadPromotionReferencePage(kind, query, page);
   }
   if (kind === "shipping") {
     // Canonical one-level service reference, not Offer fulfillment eligibility
@@ -52,7 +52,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     return localPage(result.data.filter(row => row.isActive).map(row => ref(row.id, (row.translations.find(t => t.languageId === languageId)?.name ?? row.name) + " · " + row.code)), query, page, "reference");
   }
   if(kind === "market"){
-    return readMarketPage(query,page);
+    return loadPromotionReferencePage("market",query,page);
   }
   if(kind !== "weekday") throw new Error("reference-unavailable");
   const options = previewFieldOptions("dayOfWeek");
@@ -72,54 +72,15 @@ export async function loadOwnerVariantAxes(productId:string, locale:"fa"|"en") {
 
 type PagedKind="seller"|"brand"|"category"|"product"|"variant";
 const pagedKinds=new Set<ReferenceKind>(["seller","brand","category","product","variant"]);
-const endpoint=(kind:PagedKind)=>kind==="seller"?"/v1/admin/sellers/references":"/v1/admin/catalog/references/"+kind;
-
-async function readReferenceJson(path:string):Promise<unknown>{
-  const response=await fetch(path,{headers:adminHeaders(),cache:"no-store"});
-  if(!response.ok)throw new Error("reference-unavailable");
-  return response.json();
-}
-function record(value:unknown):Record<string,unknown>{
-  if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("reference-unavailable");
-  return value as Record<string,unknown>;
-}
-function pagePayload(payload:unknown,offer=false):ReferencePage{
-  const obj=record(payload);
-  if(!Array.isArray(obj.items)||obj.items.length>REFERENCE_PAGE_SIZE||typeof obj.totalCount!=="number"||!Number.isSafeInteger(obj.totalCount)||obj.totalCount<obj.items.length)throw new Error("reference-unavailable");
-  const rows=obj.items.map(raw=>{
-    const row=record(raw),id=offer?row.offerId:row.id;
-    const label=offer?[row.productTitle,row.variantLabel,row.sellerDisplayName,row.sellerSku].filter(x=>typeof x==="string"&&x.trim()).join(" · "):row.label;
-    if(typeof id!=="string"||!id.trim()||typeof label!=="string")throw new Error("reference-unavailable");
-    return label.trim()?ref(id,label.trim()):{id,label:"",source:"unavailable" as const};
-  });
-  if(new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error("reference-unavailable");
-  return {rows,total:obj.totalCount,source:"reference"};
-}
-async function readMarketPage(search:string,page:number,codes?:readonly string[]):Promise<ReferencePage>{
-  const params=new URLSearchParams({page:String(page),pageSize:String(REFERENCE_PAGE_SIZE)});
-  if(search.trim())params.set("search",search.trim());
-  codes?.forEach(code=>params.append("includeCode",code));
-  return pagePayload(await readReferenceJson("/v1/admin/offers/market-references?"+params));
-}
-async function readPagedReference(kind:PagedKind,search:string,page:number,ids?:readonly string[]):Promise<ReferencePage>{
-  const params=new URLSearchParams({page:String(page),pageSize:String(REFERENCE_PAGE_SIZE)});
-  if(search.trim())params.set("search",search.trim());
-  ids?.forEach(id=>params.append("includeId",id));
-  return pagePayload(await readReferenceJson(endpoint(kind)+"?"+params));
-}
 /** Resolve only the visible selected page in one owning query; no full-set request or N+1. */
 export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale:"fa"|"en",languageId?:string,options?:readonly OwnerRef[]):Promise<OwnerRef[]>{
   if(ids.length===0)return [];
   if(ids.length>REFERENCE_PAGE_SIZE||new Set(ids).size!==ids.length)throw new Error("reference-unavailable");
   if(options)return options.filter(row=>ids.includes(row.id));
-  if(pagedKinds.has(kind))return (await readPagedReference(kind as PagedKind,"",1,ids)).rows;
-  if(kind==="offer"){
-    const params=new URLSearchParams();
-    ids.forEach(id=>params.append("includeId",id));
-    return pagePayload(await readReferenceJson("/v1/admin/offers/references?"+params),true).rows;
-  }
+  if(pagedKinds.has(kind))return (await loadPromotionReferencePage(kind as PagedKind,"",1,ids)).rows;
+  if(kind==="offer")return (await loadPromotionReferencePage("offer","",1,ids)).rows;
   // Small reference catalogs are already read through their owning adapters.
-  if(kind==="market")return (await readMarketPage("",1,ids)).rows;
+  if(kind==="market")return (await loadPromotionReferencePage("market","",1,ids)).rows;
   if(kind==="weekday")return (await queryOwnerReferences(kind,"",1,locale,languageId)).rows.filter(row=>ids.includes(row.id));
   if(kind==="currency"){
     const rows=await loadAdminOfferCurrencies();
