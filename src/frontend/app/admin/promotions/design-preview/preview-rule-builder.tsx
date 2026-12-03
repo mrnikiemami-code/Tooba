@@ -333,6 +333,8 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
   const [addField, setAddField] = useState<PreviewFactField>("offerId");
   const issues = previewTreeIssues(root).filter((issue) => issue.nodeId === node.id);
   const atDepthLimit = depth >= PREVIEW_TREE_MAX_DEPTH;
+  const atNodeLimit = previewTreeStats(root).nodeCount >= PREVIEW_TREE_MAX_NODES;
+  const canWrap = !atNodeLimit && depth + previewTreeStats(node).depth <= PREVIEW_TREE_MAX_DEPTH;
 
   const actions = (
     <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border pt-2">
@@ -342,17 +344,17 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
             type="button"
             tone="ghost"
             className="px-2 text-[11px]"
-            disabled={atDepthLimit}
+            disabled={!canWrap}
             onClick={() => onChange(previewWrapNode(root, node.id, "all", previewNextNodeId(root, "g-nest")))}
           >
             {messages.nestInGroup}
           </Button>
-          {node.kind === "group" && node.operator !== "not" ? (
+          {node.kind !== "group" || node.operator !== "not" ? (
             <Button
               type="button"
               tone="ghost"
               className="px-2 text-[11px]"
-              disabled={atDepthLimit}
+              disabled={!canWrap}
               onClick={() => onChange(previewWrapNode(root, node.id, "not", previewNextNodeId(root, "g-not")))}
             >
               {messages.wrapInNot}
@@ -407,7 +409,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
   }
 
   const isNot = node.operator === "not";
-  const addDisabled = atDepthLimit || (isNot && node.children.length >= 1);
+  const addDisabled = atDepthLimit || atNodeLimit || (isNot && node.children.length >= 1);
 
   return (
     <div
@@ -424,7 +426,8 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
               tone={node.operator === operator ? "primary" : "secondary"}
               aria-pressed={node.operator === operator}
               className="px-2 text-[11px]"
-              onClick={() => onChange({ ...node, operator })}
+              disabled={operator === "not" && node.children.length > 1}
+              onClick={() => onChange(previewReplaceNode(root, node.id, { ...node, operator }))}
             >
               {messages[OPERATOR_LABEL_KEYS[operator]]}
             </Button>

@@ -235,12 +235,15 @@ export type PreviewTreeIssue = { nodeId: string; code: PreviewTreeIssueCode };
 
 function previewPredicateIssue(predicate: PreviewPredicate): PreviewTreeIssueCode | null {
   const type = previewFieldMeta(predicate.field).valueType;
+  if (predicate.value.kind !== type || !previewOperatorsFor(predicate.field).includes(predicate.operator)) return "missing-value";
   if (type === "set" && predicate.value.kind === "set" && predicate.value.values.filter((value) => value.trim()).length === 0) {
     return "missing-value";
   }
   if (type === "number" && predicate.value.kind === "number") {
     const { from, to } = predicate.value;
     if (from === null && to === null) return "missing-value";
+    if ([from, to].some(value => value !== null && (!Number.isFinite(value) || value < 0))) return "invalid-range";
+    if (predicate.operator === "between" && (from === null || to === null)) return "missing-value";
     if (predicate.operator === "between" && from !== null && to !== null && from > to) return "invalid-range";
     if (predicate.operator === "gte" && from === null) return "missing-value";
     if (predicate.operator === "lte" && to === null) return "missing-value";

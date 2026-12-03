@@ -15,6 +15,7 @@ import {
   previewNewGroup,
   previewNewReward,
   previewTextFor,
+  previewTreeIssues,
   type PreviewCampaign,
   type PreviewCampaignStatus,
   type PreviewCartFixture,
@@ -142,12 +143,15 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   };
   const renameRule = (id: string, value: string) =>
     applyRules(rules.map((rule) => (rule.id === id ? { ...rule, names: { ...(rule.names ?? {}), [lang]: value } } : rule)));
+  const canCreateRule = rules.every(rule => previewTreeIssues(rule.condition).length === 0);
   const addRule = () => {
+    if (mode !== "edit" || screen !== "rule-builder" || !canCreateRule) return;
     const id = `rule-${serial.current++}`;
     applyRules([...rules, blankRule(id)]);
     setSelectedRuleId(id);
   };
   const duplicateRule = (id: string) => {
+    if (mode !== "edit" || screen !== "rule-builder" || !canCreateRule) return;
     const source = rules.find((rule) => rule.id === id);
     if (!source) return;
     const nextId = `rule-${serial.current++}`;
@@ -163,7 +167,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     setSelectedRuleId(nextId);
   };
   const removeRule = (id: string) => {
-    if (rules.length <= 1) return;
+    if (mode !== "edit" || screen !== "rule-builder" || rules.length <= 1 || rules.some(rule => rule.id === id && rule.rewards.length > 0)) return;
     const next = rules.filter((rule) => rule.id !== id);
     applyRules(next);
     setSelectedRuleId(next[0]?.id ?? null);
@@ -391,14 +395,16 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
 
 
 
-              {["rule-builder","rewards","funding","limits"].includes(screen) ? (
-                <PreviewRuleManagement campaign={draft} selectedRuleId={activeRule?.id??null} locale={locale} messages={m} onSelectRule={setSelectedRuleId} onAddRule={addRule} onRemoveRule={removeRule} onDuplicateRule={duplicateRule} onRenameRule={renameRule}/>
-              ):null}
-              {screen === "rule-builder" && activeRule ? (
+              {screen === "rule-builder" ? (
                 <>
                   {draft.claimPolicy==="code"?<Card className="!p-3"><Field id="preview-coupon" label={m.couponBinding} hint={m.couponNormalized}><Input value={draft.couponCode??""} dir="ltr" placeholder={m.couponBindingPlaceholder} onChange={event=>patch({couponCode:event.target.value.trim().toUpperCase()||null})}/></Field></Card>:null}
-                  <PreviewRuleBuilder campaign={{ ...draft, condition: activeRule.condition }} locale={locale} messages={m} onChange={setActiveCondition} />
+                  <PreviewRuleManagement campaign={draft} selectedRuleId={activeRule?.id??null} locale={locale} messages={m} onSelectRule={setSelectedRuleId} onAddRule={addRule} onRemoveRule={removeRule} onDuplicateRule={duplicateRule} onRenameRule={renameRule}>
+                    {activeRule ? <PreviewRuleBuilder key={activeRule.id} campaign={{ ...draft, condition: activeRule.condition }} locale={locale} messages={m} onChange={setActiveCondition} /> : null}
+                  </PreviewRuleManagement>
                 </>
+              ) : null}
+              {["rewards","funding","limits"].includes(screen) ? (
+                <PreviewRuleManagement campaign={draft} selectedRuleId={activeRule?.id??null} locale={locale} messages={m} onSelectRule={setSelectedRuleId}/>
               ) : null}
 
               {screen === "rewards" && activeRule ? (
