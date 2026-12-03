@@ -18,8 +18,9 @@ public sealed class GetEffectiveMarketHandler(ICurrentStoreCommerceContext comme
     public Task<Result<IReadOnlyList<string>>> Handle(GetEffectiveMarketQuery request, CancellationToken token)
     {
         var market = commerce.Current?.Market;
-        IReadOnlyList<string> rows = string.IsNullOrWhiteSpace(market) ? [] : [market];
-        return Task.FromResult(Result.Success(rows));
+        if (string.IsNullOrWhiteSpace(market))
+            return Task.FromResult(Result.Failure<IReadOnlyList<string>>(new SemanticError(OfferErrorCodes.EffectiveMarketUnavailable)));
+        return Task.FromResult(Result.Success<IReadOnlyList<string>>([market]));
     }
 }
 public sealed record GetOfferReferencesQuery(Guid[] Ids, string Locale) : IRequest<Result<GridPageResponse<SellerOfferListItem>>>;

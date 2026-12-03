@@ -105,6 +105,9 @@ public static class OfferErrorCodes
     /// <summary>Invalid bounded reference query envelope.</summary>
     public const string ReferenceRequestInvalid = "offer.reference.request_invalid";
 
+    /// <summary>The authoritative store commerce context has no effective market.</summary>
+    public const string EffectiveMarketUnavailable = "offer.reference.effective_market_unavailable";
+
     /// <summary>Historical absence of external Offer references is not proven, so deletion fails closed.</summary>
     public const string DeletionHistoryUnknown = "offer.delete.history_unknown";
 

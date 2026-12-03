@@ -43,7 +43,11 @@ public sealed class PromotionReferenceQueryBoundaryTests
     {
         var context = new StoreContext();
         var handler = new GetEffectiveMarketHandler(context);
-        Assert.Empty((await handler.Handle(new(), default)).Value);
+        Assert.True((await handler.Handle(new(), default)).IsFailure);
+        context.Current = new StoreCommerceContext(null, "USD", "Retail");
+        Assert.True((await handler.Handle(new(), default)).IsFailure);
+        context.Current = new StoreCommerceContext("  ", "USD", "Retail");
+        Assert.True((await handler.Handle(new(), default)).IsFailure);
         context.Current = new StoreCommerceContext("TEST-MARKET", "USD", "Retail");
         Assert.Equal(new[] { "TEST-MARKET" }, (await handler.Handle(new(), default)).Value);
     }
