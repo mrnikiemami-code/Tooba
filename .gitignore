@@ -107,3 +107,19 @@ docs/opencode/tasks/TB-296-P1-C-INTEGRATION/final-host.out.log
 /graphify-out/
 /iso-runs/
 /prompts-local/
+
+# Generated local-agent, Graphify, browser and temporary execution material.
+# These are intentionally absent from Git; keep durable source/architecture/evidence docs.
+*.log
+/measure-one.ps1
+/docs/opencode/smoke/runs/
+/docs/ai/tasks/**/browser/
+/docs/opencode/tasks/**/final-evidence/
+/docs/opencode/tasks/**/direct-evidence/
+/docs/opencode/tasks/**/finalverify-evidence/
+/docs/opencode/tasks/**/probe-*.cjs
+/docs/opencode/tasks/**/impeccable-detect.json
+/docs/opencode/tasks/**/finalverify-*.json
+/docs/opencode/tasks/ECC-NATIVE-DELEGATION-FIX/
+/docs/opencode/tasks/TOOBA-PAYMENT-METHOD-MASTER-CRUD/modal-center-*.json
+/docs/opencode/tasks/TOOBA-PAYMENT-METHOD-MASTER-CRUD/terminal-viewer-ss.png

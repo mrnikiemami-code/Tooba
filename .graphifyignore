@@ -1,0 +1,65 @@
+# ─── Graphify analysis scope (HERMES-PRODUCTION-READINESS-001) ────────────────
+# Applies to the ACTIVE Tooba development line:
+#   worktree  D:\Users\User\source\repos\SarvNewVer-opencode-iso-002
+#   branch    opencode/iso-agents-002
+# gitignore syntax. A .graphifyignore can only exclude, never re-include, and is
+# merged on top of .gitignore / .git/info/exclude.
+# Graphify already skips these by itself: .env*, *.pem/*.key/*.p12/*.pfx/*.cert,
+# id_rsa*/id_ed25519*, secring*, .npmrc/.pypirc/.netrc/.pgpass/.htpasswd/
+# .git-credentials/.boto, node_modules, __pycache__, .git, dist, build, target,
+# site-packages, .next, .turbo, .cache, caches and graphify-out/.
+# The rules below cover the remaining real paths in this worktree.
+
+# ── Secrets and key material ──────────────────────────────────────────────────
+App_Data/
+secrets/
+.credentials/
+*.snk
+*.pfx
+*.p12
+*.pem
+*.key
+
+# ── Dependencies / vendored third-party code ──────────────────────────────────
+.pnpm-store/
+**/wwwroot/lib/
+
+# ── Generated build output (.NET, Next.js, published/run trees) ───────────────
+**/bin/
+**/obj/
+**/Release/
+**/Debug/
+.next/
+.next-dev/
+dist/
+out/
+.artifacts/
+artifacts/
+*.Designer.cs
+*.g.cs
+*.generated.cs
+*.AssemblyInfo.cs
+*.min.js
+*.min.css
+*.bundle.js
+
+# ── Backups, temporary work/run trees, logs, dumps ────────────────────────────
+.tmp*
+backups/
+backup/
+logs/
+**/TestResults/
+*.log
+*.dmp
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+*.zip
+
+# ── Non-source tool/runtime data ──────────────────────────────────────────────
+.opencode/
+open code/
+screens/
+iso-runs/
+prompts-local/

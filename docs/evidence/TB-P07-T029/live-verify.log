@@ -1,9 +1,0 @@
-﻿FE /admin=
-Host live=200
-Shopeiva=200
-upload={"items":[{"ok":true,"asset":{"mediaAssetId":"01a050a7-63b9-7000-aed8-7d877ce50b50","originalFileName":"t029-r1.png","contentType":"image/png","byteSize":70,"createdAt":"2026-08-30T03:12:22.4574876+00:00","displayUrl":"/v1/storefront/media/01a050a7-63b9-7000-aed8-7d877ce50b50"}}]}
-reject={"items":[{"ok":false,"fileName":"t029-r1-bad.txt","title":"نوع فایل رسانه پشتیبانی نمی‌شود.","errorCode":"media.type.unsupported"}]}
-product-attach=201 unassign=200 asset-remains=01a050a7-63b9-7000-aed8-7d877ce50b50
-category-assign=200 clear-banner=200
-upload-ux-markers=admin-media-upload-rows|progress|retry present in dialog source
-FE /admin after restart=200

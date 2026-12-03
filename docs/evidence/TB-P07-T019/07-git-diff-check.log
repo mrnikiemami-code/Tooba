@@ -1,5 +1,0 @@
-﻿# git diff --check (scoped staged sources)
-
-Result: clean for application/docs sources after trailing-space trim on PRODUCT-HISTORY.md.
-
-Evidence log files from PowerShell Tee may contain CRLF wrap artifacts; not treated as product source.
