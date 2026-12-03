@@ -4,7 +4,7 @@ import type {
   PreviewFactField,
   PreviewPredicate,
 } from "./preview-model-conditions.ts";
-import { previewFieldMeta, previewTreeIssues } from "./preview-model-conditions.ts";
+import { previewFieldMeta, previewTreeIssues, previewWalk } from "./preview-model-conditions.ts";
 
 /* ————————————————————— واقعیت‌های ارزیابی ————————————————————— */
 
@@ -150,7 +150,7 @@ function previewEnumFact(facts: PreviewFacts, field: PreviewFactField): string {
 }
 
 export function previewEvaluatePredicate(predicate: PreviewPredicate, facts: PreviewFacts): PreviewTruth {
-  if (previewFactIsUnknown(facts, predicate.field)) return "unknown";
+  if (predicate.ownerCondition || previewFactIsUnknown(facts, predicate.field)) return "unknown";
   const type = previewFieldMeta(predicate.field).valueType;
   if (type === "set") {
     const fact = previewSetFact(facts, predicate.field);
@@ -206,6 +206,10 @@ export function previewEvaluateScopedPredicate(predicate: PreviewPredicate, fact
 export function previewEvaluateTree(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
   // Invalid descendants cannot become eligible through NOT or OR.
   if (previewTreeIssues(node).length > 0) return { matched: false, truth: "false", evidence: [] };
+  // New UI-only authored definitions require the future authoritative evaluator.
+  let authored = false;
+  previewWalk(node, item => { if (item.kind === "predicate" && item.ownerCondition) authored = true; });
+  if (authored) return { matched: false, truth: "unknown", evidence: [] };
   return evaluateValidTree(node, facts);
 }
 

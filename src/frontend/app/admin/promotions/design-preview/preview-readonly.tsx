@@ -15,10 +15,12 @@ import {
   previewLocaleLanguageId,
   previewTextFor,
   previewTreeStats,
+  previewWalk,
   type PreviewCampaign,
   type PreviewLineSelector,
   type PreviewLocale,
 } from "./preview-model.ts";
+import { ownerConditionSummary } from "./preview-owner-conditions.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import { formatPreviewFundingSplit, formatPreviewMoney, previewOptionLabel, previewRewardKindLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
@@ -82,6 +84,11 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
                 {" · "}
                 {rule.rewards.length} {messages.rewards}
               </p>
+              <div className="mt-1 space-y-1 text-xs text-muted">{(()=>{
+                const labels:string[]=[];
+                previewWalk(rule.condition,node=>{if(node.kind==="predicate"&&node.ownerCondition)labels.push(ownerConditionSummary(node.ownerCondition,locale));});
+                return labels.map((label,index)=><p key={index}>{label}</p>);
+              })()}</div>
               <ul className="mt-1 space-y-1">
                 {rule.rewards.map((reward) => (
                   <li key={reward.id} className="flex flex-wrap items-center gap-1 text-[11px]">

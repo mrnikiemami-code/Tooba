@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { OWNER_CONDITIONS, ownerNewCondition, ownerConditionValid, ownerNewPredicate, ownerNumericValid, ownerNewSelectorLeaf, ownerConditionClone } from "./preview-owner-conditions.ts";
+import { previewNewGroup, previewTreeIssues, previewTreeStats } from "./preview-model-conditions.ts";
+import { previewEvaluateTree } from "./preview-model-eval.ts";
+import { previewNeutralFacts } from "./preview-model-cart.ts";
+
+const ref = { id: "internal-id", label: "Readable name", source: "reference" as const };
+test("owner registry is exactly 19 unique families", () => {
+  assert.equal(OWNER_CONDITIONS.length, 19);
+  assert.equal(new Set(OWNER_CONDITIONS.map(row => row[0])).size, 19);
+});
+test("exact decimal comparison, range and integer checks", () => {
+  assert.equal(ownerNumericValid("between", "9007199254740993.01", "9007199254740993.00"), false);
+  assert.equal(ownerNumericValid("between", "01.20", "1.2"), true);
+  assert.equal(ownerNumericValid("gte", "1.2", "", true), false);
+  assert.equal(ownerNumericValid("between", "30", ""), false);
+});
+test("selection, seller scope, history and clock validation", () => {
+  const variant = ownerNewCondition("variant");
+  assert.equal(ownerConditionValid(variant), false);
+  variant.refs = [ref]; assert.equal(ownerConditionValid(variant), true);
+  variant.refs.push({...ref,id:"two"}); assert.equal(ownerConditionValid(variant), false);
+  variant.operator = "any"; assert.equal(ownerConditionValid(variant), true);
+  const first = ownerNewCondition("firstPurchase");
+  first.scope = "seller"; assert.equal(ownerConditionValid(first), false);
+  first.seller = ref; assert.equal(ownerConditionValid(first), true);
+  const history = ownerNewCondition("historyAmount");
+  history.currency = ref; history.from = "20.15"; history.history = "dates";
+  history.dateFrom = "2026-02-30"; history.dateTo = "2026-03-10";
+  assert.equal(ownerConditionValid(history), false);
+  history.dateFrom = "2026-02-28"; assert.equal(ownerConditionValid(history), true);
+  const clock = ownerNewCondition("clock"); clock.startTime = "22:00"; clock.endTime = "02:00";
+  assert.equal(ownerConditionValid(clock), true);
+});
+test("dynamic selection is typed, unary NOT, bounded and independently cloned", () => {
+  const predicate = ownerNewPredicate("offer", "p");
+  const value = predicate.ownerCondition!;
+  value.mode = "dynamic";
+  const product = ownerNewSelectorLeaf("product"); product.refs = [ref];
+  value.selector.children = [product];
+  assert.equal(ownerConditionValid(value), true);
+  assert.equal(previewTreeStats(previewNewGroup("g", "all", [predicate])).nodeCount, 4);
+  const clone = ownerConditionClone(value); clone.selector.children = [];
+  assert.equal(value.selector.children.length, 1);
+  value.selector.operator = "not"; value.selector.children.push(product);
+  assert.equal(ownerConditionValid(value), false);
+});
+test("new authoring cannot accidentally grant a legacy simulated discount through NOT", () => {
+  const predicate = ownerNewPredicate("firstPurchase", "p");
+  const tree = previewNewGroup("g", "not", [predicate]);
+  assert.equal(previewTreeIssues(tree).length, 0);
+  assert.equal(previewEvaluateTree(tree, previewNeutralFacts()).truth, "unknown");
+  assert.equal(previewEvaluateTree(tree, previewNeutralFacts()).matched, false);
+});

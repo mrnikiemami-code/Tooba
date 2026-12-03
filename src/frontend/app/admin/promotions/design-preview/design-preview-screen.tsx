@@ -399,7 +399,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 <>
                   {draft.claimPolicy==="code"?<Card className="!p-3"><Field id="preview-coupon" label={m.couponBinding} hint={m.couponNormalized}><Input value={draft.couponCode??""} dir="ltr" placeholder={m.couponBindingPlaceholder} onChange={event=>patch({couponCode:event.target.value.trim().toUpperCase()||null})}/></Field></Card>:null}
                   <PreviewRuleManagement campaign={draft} selectedRuleId={activeRule?.id??null} locale={locale} messages={m} onSelectRule={setSelectedRuleId} onAddRule={addRule} onRemoveRule={removeRule} onDuplicateRule={duplicateRule} onRenameRule={renameRule}>
-                    {activeRule ? <PreviewRuleBuilder key={activeRule.id} campaign={{ ...draft, condition: activeRule.condition }} locale={locale} messages={m} onChange={setActiveCondition} /> : null}
+                    {activeRule ? <PreviewRuleBuilder key={activeRule.id} campaign={{ ...draft, condition: activeRule.condition }} locale={locale} messages={m} ownerContext={ownerContext} onChange={setActiveCondition} /> : null}
                   </PreviewRuleManagement>
                 </>
               ) : null}

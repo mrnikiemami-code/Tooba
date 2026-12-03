@@ -6,6 +6,7 @@ import type { PreviewCartLine, PreviewLineSelector } from "./preview-model-cart.
 import { previewSelectLines } from "./preview-model-cart.ts";
 import type { PreviewConditionNode, PreviewPredicateValue, PreviewTreeIssue } from "./preview-model-conditions.ts";
 import { previewTreeIssues } from "./preview-model-conditions.ts";
+import { ownerConditionClone } from "./preview-owner-conditions.ts";
 import type { PreviewFacts } from "./preview-model-eval.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -284,7 +285,7 @@ export function previewCloneCondition(node: PreviewConditionNode): PreviewCondit
           : node.value.kind === "boolean"
             ? { kind: "boolean", value: node.value.value }
             : { kind: "enum", value: node.value.value };
-    return { ...node, value };
+    return { ...node, value, ...(node.ownerCondition ? { ownerCondition: ownerConditionClone(node.ownerCondition) } : {}) };
   }
   return { ...node, children: node.children.map((child) => previewCloneCondition(child)) };
 }

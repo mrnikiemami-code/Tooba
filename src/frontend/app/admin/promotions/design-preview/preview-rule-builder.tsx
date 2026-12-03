@@ -15,14 +15,12 @@ import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { Badge, Button, Input, Select, SearchableSelect } from "../../../../design-system";
 import {
-  PREVIEW_FACT_FIELDS,
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
   previewAddChild,
   previewFieldMeta,
   previewFindNode,
   previewNewGroup,
-  previewNewPredicate,
   previewNextNodeId,
   previewOperatorsFor,
   previewRemoveNode,
@@ -42,6 +40,9 @@ import {
   type PreviewTreeIssueCode,
 } from "./preview-model.ts";
 import { previewFieldOptions } from "./preview-fixtures.ts";
+import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
+import { ownerNewPredicate, ownerConditionSummary, type OwnerConditionType } from "./preview-owner-conditions.ts";
+import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
 const PaymentReferenceContext = createContext<{ rows: PaymentMethodRow[]; ready: boolean; languageId?: string }>({ rows: [], ready: false });
@@ -73,50 +74,6 @@ const EVAL_SCOPE_KEYS = {
 } as const satisfies Record<PreviewEvalScope, keyof PreviewMessages>;
 
 const EVAL_SCOPES: readonly PreviewEvalScope[] = ["cart", "line", "lineAny", "lineAll", "shippingGroup", "giftSet"];
-
-/** Customer targeting lives in the campaign-level Target Customers tab; it is not a Condition. */
-const CUSTOMER_TARGETING_FIELDS = new Set<PreviewFactField>(["customerSegment", "membershipTier", "organizationPartyId"]);
-const CONDITION_FACT_FIELDS = PREVIEW_FACT_FIELDS.filter((meta) => !CUSTOMER_TARGETING_FIELDS.has(meta.id));
-
-/** فهرست فیلدها به‌ترتیب خانواده؛ `optgroup` بومی و قابل‌استفاده در هر عرض. */
-const FACT_FAMILIES_LABEL_KEYS = {
-  target: "factFamilyTarget",
-  context: "factFamilyContext",
-  party: "factFamilyParty",
-  history: "factFamilyHistory",
-  money: "factFamilyMoney",
-  logistics: "factFamilyLogistics",
-  payment: "factFamilyPayment",
-  time: "factFamilyTime",
-  trigger: "factFamilyTrigger",
-} as const;
-
-function FactSelect({
-  value,
-  label,
-  locale,
-  messages,
-  onChange,
-}: {
-  value: PreviewFactField;
-  label: string;
-  locale: PreviewLocale;
-  messages: PreviewMessages;
-  onChange: (field: PreviewFactField) => void;
-}) {
-  return (
-    <SearchableSelect
-      label={label}
-      placeholder={label}
-      searchLabel={locale==="fa"?"جستجو":"Search"}
-      emptyLabel={locale==="fa"?"موردی یافت نشد":"No results"}
-      fitViewport
-      value={value}
-      options={CONDITION_FACT_FIELDS.map(meta=>({value:meta.id,label:previewFactLabel(meta.id,locale),searchText:messages[FACT_FAMILIES_LABEL_KEYS[meta.family]]+" "+previewFactLabel(meta.id,locale)+" "+meta.id}))}
-      onChange={next=>onChange(next as PreviewFactField)}
-    />
-  );
-}
 
 /** چک‌لیست گزینه‌های یک فیلد؛ در فهرست پاداش‌ها هم برای انتخاب هدف خط استفاده می‌شود. */
 export function PreviewOptionChecks({
@@ -220,18 +177,10 @@ function PredicateEditor({
   return (
     <div className="grid gap-2">
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="block text-[11px]">
-          <span className="font-bold text-muted">{messages.leafField}</span>
-          <div className="mt-1">
-            <FactSelect
-              value={predicate.field}
-              label={messages.leafField}
-              locale={locale}
-              messages={messages}
-              onChange={(field) => onChange(previewNewPredicate(field, predicate.id))}
-            />
-          </div>
-        </label>
+        <div className="space-y-1 text-xs">
+          <span className="block text-muted">{messages.leafField}</span>
+          <p className="min-h-11 rounded-ds border border-border px-3 py-2 text-sm">{previewFactLabel(predicate.field,locale)}</p>
+        </div>
         <label className="block text-[11px]">
           <span className="font-bold text-muted">{messages.leafOperator}</span>
           <Select
@@ -326,11 +275,12 @@ type NodeViewProps = {
   isRoot: boolean;
   locale: PreviewLocale;
   messages: PreviewMessages;
+  ownerContext: PreviewOwnerContext;
   onChange: (next: PreviewConditionNode) => void;
 };
 
-function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: NodeViewProps) {
-  const [addField, setAddField] = useState<PreviewFactField>("offerId");
+function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, onChange }: NodeViewProps) {
+  const [addField, setAddField] = useState<OwnerConditionType>("offer");
   const issues = previewTreeIssues(root).filter((issue) => issue.nodeId === node.id);
   const atDepthLimit = depth >= PREVIEW_TREE_MAX_DEPTH;
   const atNodeLimit = previewTreeStats(root).nodeCount >= PREVIEW_TREE_MAX_NODES;
@@ -390,14 +340,16 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
       <div className="min-w-0 rounded-xl border border-border bg-surface p-2" data-testid={`promotion-preview-leaf-${node.id}`}>
         <div className="mb-1 flex flex-wrap items-center gap-1">
           <Badge tone="neutral">{messages.predicateLabel}</Badge>
-          <span className="ms-auto text-[10px] text-muted">{previewFactLabel(node.field, locale)}</span>
+          <span className="ms-auto text-xs text-muted">{node.ownerCondition ? ownerConditionSummary(node.ownerCondition,locale) : previewFactLabel(node.field, locale)}</span>
         </div>
-        <PredicateEditor
-          predicate={node}
-          locale={locale}
-          messages={messages}
-          onChange={(next) => onChange(previewReplaceNode(root, node.id, next))}
-        />
+        {node.ownerCondition ? <OwnerConditionEditor value={node.ownerCondition} locale={locale} ownerContext={ownerContext}
+          maxDepth={PREVIEW_TREE_MAX_DEPTH-depth} remaining={PREVIEW_TREE_MAX_NODES-previewTreeStats(root).nodeCount}
+          onChange={value=>onChange(previewReplaceNode(root,node.id,{...ownerNewPredicate(value.type,node.id),ownerCondition:value}))}/>
+          : <div className="space-y-2">
+            <p className="text-xs text-muted">{locale==="fa"?"شرط قبلی محفوظ است؛ برای تبدیل صریح نوع جدید را انتخاب کنید.":"Legacy condition preserved; choose a new type for explicit conversion."}</p>
+            <PredicateEditor predicate={node} locale={locale} messages={messages} onChange={next=>onChange(previewReplaceNode(root,node.id,next))}/>
+            <OwnerConditionSelect value="" locale={locale} onChange={type=>{if(window.confirm(locale==="fa"?"شرط قبلی با پیش‌نویس جدید جایگزین شود؟":"Replace the legacy condition with a new draft?"))onChange(previewReplaceNode(root,node.id,ownerNewPredicate(type,node.id)));}}/>
+          </div>}
         {issues.length > 0 ? (
           <p role="alert" className="mt-1 text-[11px] font-bold text-danger">
             {messages[ISSUE_LABEL_KEYS[issues[0]!.code]]}
@@ -453,6 +405,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
             isRoot={false}
             locale={locale}
             messages={messages}
+            ownerContext={ownerContext}
             onChange={onChange}
           />
         ))}
@@ -465,13 +418,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
       <div className="mt-2 grid items-end gap-1.5 sm:grid-cols-[1fr_auto_auto]">
         <label className="grid gap-1 text-[11px]">
           <span className="font-bold text-muted">{messages.addConditionField}</span>
-          <FactSelect
-            value={addField}
-            label={messages.addConditionField}
-            locale={locale}
-            messages={messages}
-            onChange={setAddField}
-          />
+          <OwnerConditionSelect value={addField} locale={locale} onChange={setAddField}/>
         </label>
         <Button
           type="button"
@@ -479,7 +426,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
           className="px-2 text-xs"
           disabled={addDisabled}
           title={addDisabled ? messages.notAddBlocked : undefined}
-          onClick={() => onChange(previewAddChild(root, node.id, previewNewPredicate(addField, previewNextNodeId(root, "n"))))}
+          onClick={() => onChange(previewAddChild(root, node.id, ownerNewPredicate(addField, previewNextNodeId(root, "n"))))}
         >
           {messages.addCondition}
         </Button>
@@ -506,22 +453,23 @@ function NodeView({ node, root, depth, isRoot, locale, messages, onChange }: Nod
 /** خلاصهٔ خوانا و بازگشتی از درخت؛ پرانتزها دقیقاً ساختار را حفظ می‌کنند. */
 function describeCondition(node: PreviewConditionNode, locale: PreviewLocale, messages: PreviewMessages): string {
   if (node.kind === "predicate") {
+    if(node.ownerCondition)return ownerConditionSummary(node.ownerCondition,locale);
     const field = previewFactLabel(node.field, locale);
     const operator = previewOperatorLabel(node.operator, locale);
     const value = node.value;
     if (value.kind === "set") {
       const labels = value.values.map((item) => {
         const option = previewFieldOptions(node.field).find((row) => row.id === item);
-        return option ? previewOptionLabel(option.labels, locale) : item;
+        return option ? previewOptionLabel(option.labels, locale) : messages.dash;
       });
-      return `${field} ${operator} ${labels.length > 0 ? labels.join("، ") : messages.dash}`;
+      return `${field} ${operator} ${labels.length > 0 ? labels.slice(0,3).join("، ") + (labels.length > 3 ? " …" : "") : messages.dash}`;
     }
     if (value.kind === "number") {
       return `${field} ${operator} ${value.from ?? messages.dash}${value.to === null ? "" : ` … ${value.to}`}`;
     }
     if (value.kind === "boolean") return `${field} ${operator} ${value.value ? messages.yes : messages.no}`;
     const option = previewFieldOptions(node.field).find((row) => row.id === value.value);
-    return `${field} ${operator} ${option ? previewOptionLabel(option.labels, locale) : value.value || messages.dash}`;
+    return `${field} ${operator} ${option ? previewOptionLabel(option.labels, locale) : messages.dash}`;
   }
   if (node.children.length === 0) return `${messages[OPERATOR_LABEL_KEYS[node.operator]]} (${messages.dash})`;
   const parts = node.children.map((child) => describeCondition(child, locale, messages));
@@ -533,11 +481,13 @@ export function PreviewRuleBuilder({
   campaign,
   locale,
   messages,
+  ownerContext = {kind:"marketplace-admin"},
   onChange,
 }: {
   campaign: PreviewCampaign;
   locale: PreviewLocale;
   messages: PreviewMessages;
+  ownerContext?: PreviewOwnerContext;
   onChange: (condition: PreviewConditionNode) => void;
 }) {
   const registry = useRegistryLocale();
@@ -593,6 +543,7 @@ export function PreviewRuleBuilder({
         isRoot
         locale={locale}
         messages={messages}
+        ownerContext={ownerContext}
         onChange={onChange}
       />
       </PaymentReferenceContext.Provider>

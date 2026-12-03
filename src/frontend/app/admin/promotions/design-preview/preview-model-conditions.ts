@@ -4,6 +4,8 @@
 
 /* ————————————————————— درخت شرط نوع‌دار ————————————————————— */
 
+import { ownerConditionValid, ownerSelectorStats, type OwnerCondition } from "./preview-owner-conditions.ts";
+
 export type PreviewFactFamily = "target" | "context" | "party" | "history" | "money" | "logistics" | "payment" | "time" | "trigger";
 export type PreviewFactField =
   | "offerId"
@@ -93,6 +95,8 @@ export type PreviewPredicate = {
   value: PreviewPredicateValue;
   /** پیش‌فرض cart؛ برای شرط‌های سطری باید صریح باشد. */
   scope?: PreviewEvalScope;
+  /** New owner-approved UI authoring, deliberately not interpreted by the legacy simulator. */
+  ownerCondition?: OwnerCondition;
 };
 
 export type PreviewConditionOperator = "all" | "any" | "not";
@@ -218,6 +222,12 @@ export function previewTreeStats(root: PreviewConditionNode): PreviewTreeStats {
       if (node.operator === "not" && node.children.length !== 1) stats.notArityIds.push(node.id);
     } else {
       stats.predicateCount += 1;
+      const value = node.ownerCondition;
+      if (value?.mode === "dynamic" && (value.type === "offer" || value.type === "variant")) {
+        const nested = ownerSelectorStats(value.selector);
+        stats.nodeCount += nested.count;
+        stats.depth = Math.max(stats.depth, depth + nested.depth);
+      }
     }
   });
   return stats;
@@ -234,6 +244,7 @@ export type PreviewTreeIssueCode =
 export type PreviewTreeIssue = { nodeId: string; code: PreviewTreeIssueCode };
 
 function previewPredicateIssue(predicate: PreviewPredicate): PreviewTreeIssueCode | null {
+  if (predicate.ownerCondition) return ownerConditionValid(predicate.ownerCondition) ? null : "missing-value";
   const type = previewFieldMeta(predicate.field).valueType;
   if (predicate.value.kind !== type || !previewOperatorsFor(predicate.field).includes(predicate.operator)) return "missing-value";
   if (type === "set" && predicate.value.kind === "set" && predicate.value.values.filter((value) => value.trim()).length === 0) {
