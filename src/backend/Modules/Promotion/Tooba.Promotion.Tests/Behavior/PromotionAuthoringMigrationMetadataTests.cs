@@ -37,7 +37,8 @@ public sealed class PromotionAuthoringMigrationMetadataTests
     public void Additive_migration_sql_is_owned_and_does_not_modify_legacy_promotions()
     {
         using var db = new PromotionDbContextFactory().CreateDbContext([]);
-        var script = db.GetService<IMigrator>().GenerateScript(
+        var migrator = db.GetService<IMigrator>();
+        var script = migrator.GenerateScript(
             "20260919134400_MerchandisingCampaignFoundation",
             "20261204121000_PromotionConditionMembershipCount");
         Assert.Contains("CREATE TABLE promotion.promotion_versions", script);

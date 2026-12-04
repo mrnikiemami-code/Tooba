@@ -4,6 +4,7 @@ using Tooba.BuildingBlocks.Localization;
 using Tooba.BuildingBlocks.Presentation.Errors;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Endpoints.Admin;
+using Tooba.Promotion.Endpoints.Authoring;
 using Tooba.Promotion.Endpoints.Errors;
 using Tooba.Promotion.Endpoints.Seller;
 

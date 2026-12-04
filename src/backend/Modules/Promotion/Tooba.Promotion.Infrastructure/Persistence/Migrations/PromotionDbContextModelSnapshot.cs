@@ -632,8 +632,6 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone").HasColumnName("created_at");
                     b.HasKey("SelectionSetId").HasName("pk_promotion_condition_selection_sets");
                     b.HasIndex("NodeId").IsUnique().HasDatabaseName("ux_promotion_condition_selection_sets_node");
-                    b.HasIndex("PromotionVersionId", "SelectionSetId")
-                        .HasDatabaseName("ix_promotion_condition_selection_sets_version");
                     b.ToTable("promotion_condition_selection_sets", "promotion", t =>
                     {
                         t.HasCheckConstraint("ck_promotion_condition_selection_sets_counts",
