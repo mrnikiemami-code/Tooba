@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { AppGridSelectionDialog, Badge, Button } from "../../../../design-system";
+import { AppGridSelectionDialog, Button, Select } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { useLocale, useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
@@ -16,34 +16,12 @@ type Props = {
   onChange: (value: OwnerCondition) => void;
 };
 
-const DIRECT_OPERATORS: readonly {
-  value: Extract<OwnerOperator, "any" | "all" | "none">;
-  fa: string;
-  en: string;
-  helpFa: string;
-  helpEn: string;
-}[] = [
-  {
-    value: "any",
-    fa: "شامل یکی از",
-    en: "Includes any",
-    helpFa: "وجود حداقل یکی از پیشنهادهای انتخاب‌شده در سبد کافی است.",
-    helpEn: "At least one selected Offer must be present in the cart.",
-  },
-  {
-    value: "all",
-    fa: "شامل همه",
-    en: "Includes all",
-    helpFa: "تمام پیشنهادهای انتخاب‌شده باید در سبد وجود داشته باشند.",
-    helpEn: "Every selected Offer must be present in the cart.",
-  },
-  {
-    value: "none",
-    fa: "شامل هیچ‌کدام",
-    en: "Includes none",
-    helpFa: "وجود هرکدام از پیشنهادهای انتخاب‌شده، شرط را رد می‌کند.",
-    helpEn: "The presence of any selected Offer makes the condition false.",
-  },
+type DirectOperator = Extract<OwnerOperator, "any" | "all" | "none">;
+
+const DIRECT_OPERATORS: readonly { value: DirectOperator; fa: string; en: string }[] = [
+  { value: "any", fa: "حداقل یک Offer در سبد باشد", en: "At least one selected Offer is in the cart" },
+  { value: "all", fa: "همه Offerها در سبد باشند", en: "All selected Offers are in the cart" },
+  { value: "none", fa: "هیچ‌یک در سبد نباشد", en: "None of the selected Offers are in the cart" },
 ];
 
 export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, onChange }: Props) {
@@ -84,7 +62,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
     const term = (query.search ?? "").trim().toLocaleLowerCase();
     const filtered = rows.filter((row) => [
       row.productTitle, row.variantLabel, row.sellerName, row.sellerSku, row.marketLabel, row.priceLabel,
-    ].some((value) => value.toLocaleLowerCase().includes(term)));
+    ].some((item) => item.toLocaleLowerCase().includes(term)));
     const start = (query.page - 1) * query.pageSize;
     return { rows: filtered.slice(start, start + query.pageSize), total: filtered.length };
   }, [rows]);
@@ -93,7 +71,6 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
     selected.map((row) => rowsById.get(row.id) ?? row)
   ), [rowsById]);
 
-  const setOperator = (operator: OwnerOperator) => onChange({ ...value, operator });
   const changeMode = (mode: "direct" | "dynamic") => onChange({
     ...value,
     mode,
@@ -101,116 +78,68 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
   });
 
   return (
-    <section className="min-w-0 space-y-4" data-testid="promotion-offer-condition-designer">
-      <div className="grid min-w-0 gap-2 sm:grid-cols-2" role="group" aria-label={fa ? "حالت انتخاب پیشنهاد" : "Offer selection mode"}>
+    <section className="min-w-0 space-y-3" data-testid="promotion-offer-condition-designer">
+      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border bg-secondary/40 p-1" role="tablist" aria-label={fa ? "روش انتخاب پیشنهاد" : "Offer selection method"}>
         <Button
           type="button"
-          tone={value.mode === "direct" ? "primary" : "secondary"}
-          aria-pressed={value.mode === "direct"}
-          className="min-h-12 justify-start"
+          role="tab"
+          aria-selected={value.mode === "direct"}
+          tone={value.mode === "direct" ? "primary" : "ghost"}
+          className="min-h-9 rounded-md px-3 text-xs"
           onClick={() => changeMode("direct")}
           data-testid="promotion-offer-mode-direct"
         >
-          <span className="text-start">
-            <span className="block font-semibold">{fa ? "انتخاب مستقیم پیشنهادها" : "Direct Offer selection"}</span>
-            <span className="mt-0.5 block text-[11px] font-normal opacity-80">{fa ? "انتخاب Offerهای مشخص از فهرست" : "Pick specific Offers from a list"}</span>
-          </span>
+          {fa ? "انتخاب از فهرست" : "Choose from list"}
         </Button>
         <Button
           type="button"
-          tone={value.mode === "dynamic" ? "primary" : "secondary"}
-          aria-pressed={value.mode === "dynamic"}
-          className="min-h-12 justify-start"
+          role="tab"
+          aria-selected={value.mode === "dynamic"}
+          tone={value.mode === "dynamic" ? "primary" : "ghost"}
+          className="min-h-9 rounded-md px-3 text-xs"
           onClick={() => changeMode("dynamic")}
           data-testid="promotion-offer-mode-dynamic"
         >
-          <span className="text-start">
-            <span className="block font-semibold">{fa ? "انتخاب پویا با فیلتر" : "Dynamic filter selection"}</span>
-            <span className="mt-0.5 block text-[11px] font-normal opacity-80">{fa ? "هر Offer مطابق شرط، خودکار مشمول می‌شود" : "Every matching Offer is included automatically"}</span>
-          </span>
+          {fa ? "فیلتر خودکار" : "Automatic filters"}
         </Button>
       </div>
 
       {value.mode === "direct" ? (
         <div className="min-w-0 space-y-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold">{fa ? "نحوه تطبیق پیشنهادهای انتخاب‌شده" : "How selected Offers are matched"}</h3>
-              <p className="mt-1 text-xs text-muted">{fa ? "عملگر مشخص می‌کند حضور چند Offer برای برقرار شدن شرط لازم است." : "The operator defines how many selected Offers must be present."}</p>
-            </div>
-            <Badge tone="neutral">{fa ? "انتخاب مستقیم" : "Direct selection"}</Badge>
-          </div>
-
-          <div className="grid min-w-0 gap-2 md:grid-cols-3">
-            {DIRECT_OPERATORS.map((item) => {
-              const active = value.operator === item.value;
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setOperator(item.value)}
-                  className={"min-w-0 rounded-lg border p-3 text-start transition-colors " + (active ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "border-border bg-surface hover:bg-secondary/50")}
-                  data-testid={"promotion-offer-operator-" + item.value}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{fa ? item.fa : item.en}</span>
-                    <span aria-hidden className={"flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] " + (active ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted")}>{active ? "✓" : ""}</span>
-                  </span>
-                  <span className="mt-2 block text-xs leading-5 text-muted">{fa ? item.helpFa : item.helpEn}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/40 p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">{fa ? "پیشنهادهای انتخاب‌شده" : "Selected Offers"}</p>
-              <p className="mt-1 text-xs text-muted">{fa ? "انتخاب‌ها به‌صورت فهرست صفحه‌بندی‌شده مدیریت می‌شوند؛ نه هزاران برچسب." : "Selections stay in a paged list—not thousands of tags."}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge tone={value.refs.length ? "success" : "neutral"}>{value.refs.length.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " پیشنهاد" : " Offers")}</Badge>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-end">
+            <label className="grid min-w-0 gap-1 text-sm">
+              <span>{fa ? "نحوه تطبیق در سبد خرید" : "How Offers match the cart"}</span>
+              <Select
+                value={value.operator}
+                onChange={(event) => onChange({ ...value, operator: event.target.value as DirectOperator })}
+                data-testid="promotion-offer-match-mode"
+              >
+                {DIRECT_OPERATORS.map((item) => (
+                  <option key={item.value} value={item.value}>{fa ? item.fa : item.en}</option>
+                ))}
+              </Select>
+            </label>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/40 p-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="text-2xl font-bold tabular-nums">{value.refs.length.toLocaleString(culture)}</span>
+                <span className="text-sm text-muted">{fa ? "پیشنهاد انتخاب‌شده" : "selected Offers"}</span>
+              </div>
               <Button type="button" onClick={() => setOpen(true)} data-testid="promotion-offer-open-picker">
-                {fa ? "انتخاب پیشنهادها" : "Choose Offers"}
+                {fa ? "مدیریت انتخاب‌ها" : "Manage selection"}
               </Button>
             </div>
           </div>
-
-          {selectedRows.length ? (
-            <div className="divide-y divide-border rounded-lg border border-border" data-testid="promotion-offer-selected-summary">
-              {selectedRows.slice(0, 2).map((row) => (
-                <div key={row.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{row.productTitle}</p>
-                    <p className="truncate text-xs text-muted">{row.variantLabel} · {row.sellerName} · {row.sellerSku}</p>
-                  </div>
-                  <span className="shrink-0 text-xs text-muted">{row.priceLabel}</span>
-                </div>
-              ))}
-              {selectedRows.length > 2 ? <p className="px-3 py-2 text-xs text-muted">{fa ? "و " + (selectedRows.length - 2).toLocaleString("fa-IR") + " پیشنهاد دیگر؛ برای مشاهده فهرست کامل باز کنید." : "And " + (selectedRows.length - 2).toLocaleString("en-US") + " more Offers; open the list to review all."}</p> : null}
-            </div>
-          ) : (
-            <div className="rounded-lg border border-dashed border-border px-4 py-5 text-center">
-              <p className="text-sm font-medium">{fa ? "هنوز پیشنهادی انتخاب نشده است" : "No Offer selected yet"}</p>
-              <p className="mt-1 text-xs text-muted">{fa ? "برای جلوگیری از شرط خالی، حداقل یک Offer انتخاب کنید." : "Choose at least one Offer; an empty selection cannot grant eligibility."}</p>
-            </div>
-          )}
+          {value.refs.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-sm text-muted">
+              {fa ? "برای شروع، پیشنهادهای موردنظر را از جدول انتخاب کنید." : "Start by choosing the required Offers from the grid."}
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="min-w-0 space-y-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold">{fa ? "فیلترهای پیشنهاد" : "Offer filters"}</h3>
-              <p className="mt-1 text-xs text-muted">{fa ? "شرط‌ها با AND / OR / NOT ترکیب می‌شوند." : "Combine predicates with AND / OR / NOT."}</p>
-            </div>
-            <Badge tone="neutral">{fa ? "انتخاب پویا" : "Dynamic selection"}</Badge>
-          </div>
-          <div className="flex items-start gap-2 rounded-lg border border-info/30 bg-info/5 p-3" data-testid="promotion-offer-same-offer-note">
-            <span aria-hidden className="mt-0.5 text-info">◎</span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">{fa ? "همه شرط‌ها روی یک Offer سنجیده می‌شوند" : "All predicates are evaluated on the same Offer"}</p>
-              <p className="mt-1 text-xs leading-5 text-muted">{fa ? "کالا، واریانت، فروشنده، بازار، ارز و قیمت باید متعلق به همان پیشنهاد باشند؛ ترکیب واقعیت‌های دو پیشنهاد مختلف مجاز نیست." : "Product, variant, seller, market, currency and price must belong to the same Offer. Facts from different Offers are never mixed."}</p>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold">{fa ? "پیشنهادهایی که با این فیلترها مطابقت دارند" : "Offers matching these filters"}</p>
+            <span className="ms-auto text-xs text-muted">{fa ? "هر فیلتر روی همان Offer بررسی می‌شود." : "Each filter is evaluated on the same Offer."}</span>
           </div>
           <OwnerDynamicSelector
             value={value.selector}
@@ -225,7 +154,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
       )}
 
       <p className="text-[11px] text-muted" data-testid="promotion-offer-sample-note">
-        {fa ? "داده‌های این بخش صرفاً نمونه نمایشی هستند؛ در این مرحله هیچ API یا دیتابیسی فراخوانی نمی‌شود." : "This section uses display-only sample data; no API or database is called at this stage."}
+        {fa ? "پیش‌نمایش با داده نمونه است؛ چیزی ذخیره نمی‌شود." : "Sample-data preview; nothing is saved."}
       </p>
 
       {open ? (
@@ -233,7 +162,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
           open={open}
           onClose={() => setOpen(false)}
           title={fa ? "انتخاب پیشنهادهای فروش" : "Select sales Offers"}
-          description={fa ? "جستجو بر اساس کالا، واریانت، فروشنده یا کد فروشنده؛ انتخاب گروهی در چند صفحه حفظ می‌شود." : "Search by product, variant, seller or seller SKU; multi-selection is retained across pages."}
+          description={fa ? "پیشنهادها را جستجو کنید، در صفحه‌های مختلف انتخاب کنید و فهرست انتخاب‌شده‌ها را در همین پنجره ببینید." : "Search Offers, select across pages, and review the selected list in this dialog."}
           columns={columns}
           queryAdapter={queryAdapter}
           initialSelected={selectedRows}
@@ -249,7 +178,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
           emptyLabel={fa ? "پیشنهادی انتخاب نشده است." : "No Offer has been selected."}
           clearLabel={fa ? "پاک‌کردن انتخاب‌ها" : "Clear selection"}
           rowNoun={{ fa: "پیشنهاد", en: "Offers" }}
-          pickerOptions={{ pageSize: 8, single: false, searchDebounceMs: 250 }}
+          pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
           selectedPageResolver={selectedPageResolver}
           validateSelection={(selected) => selected.length === 0
             ? (fa ? "حداقل یک پیشنهاد انتخاب کنید." : "Select at least one Offer.")
