@@ -35,6 +35,9 @@ public sealed class PromotionDefinition : IHasDomainEvents
     /// </summary>
     public PromotionStatus Status { get; private set; }
 
+    /// <summary>0 = legacy flat discount; 1 = composable authoring, not executable in P0.</summary>
+    public short RuleSchemaVersion { get; private set; }
+
     /// <summary>
     /// اولویت قطعی؛ عدد بزرگ‌تر زودتر اعمال می‌شود. ترتیب ردیف دیتابیس ملاک نیست.
     /// </summary>
@@ -270,11 +273,35 @@ public sealed class PromotionDefinition : IHasDomainEvents
         return promotion;
     }
 
+    /// <summary>Creates a non-executable authoring identity, without inventing an economic reward.</summary>
+    public static PromotionDefinition CreateComposableDraft(Guid id, string name, Guid? sellerPartyId,
+        DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo, DateTimeOffset now)
+    {
+        if (id == Guid.Empty || sellerPartyId == Guid.Empty || string.IsNullOrWhiteSpace(name)
+            || name.Trim().Length > 256 || (effectiveTo is not null && effectiveTo <= effectiveFrom))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+
+        return new PromotionDefinition
+        {
+            PromotionId = id, Name = name.Trim(), Status = PromotionStatus.Draft,
+            RuleSchemaVersion = 1, SellerPartyId = sellerPartyId,
+            EffectiveFrom = effectiveFrom, EffectiveTo = effectiveTo,
+            CreatedAt = now, UpdatedAt = now
+        };
+    }
+
+    private void RequireLegacyMutation()
+    {
+        if (RuleSchemaVersion != 0)
+            throw new ContractOperationException(PromotionErrorCodes.MutationRejected);
+    }
+
     /// <summary>
     /// پروموشن را برای ارزیابی فعال می‌کند.
     /// </summary>
     public void Activate(DateTimeOffset now)
     {
+        RequireLegacyMutation();
         Status = PromotionStatus.Active;
         UpdatedAt = now;
         _domainEvents.Add(new PromotionActivatedDomainEvent(PromotionId));
@@ -285,6 +312,7 @@ public sealed class PromotionDefinition : IHasDomainEvents
     /// </summary>
     public void Change(string name, int priority, DateTimeOffset now)
     {
+        RequireLegacyMutation();
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ContractOperationException(PromotionErrorCodes.DefinitionNameRequired);
@@ -311,6 +339,7 @@ public sealed class PromotionDefinition : IHasDomainEvents
         decimal? minimumSubtotal,
         DateTimeOffset now)
     {
+        RequireLegacyMutation();
         if (Status == PromotionStatus.Active)
         {
             throw new ContractOperationException(PromotionErrorCodes.DefinitionActiveImmutable);
@@ -383,6 +412,7 @@ public sealed class PromotionDefinition : IHasDomainEvents
     /// </summary>
     public void Expire(DateTimeOffset now)
     {
+        RequireLegacyMutation();
         Status = PromotionStatus.Expired;
         UpdatedAt = now;
         _domainEvents.Add(new PromotionExpiredDomainEvent(PromotionId));
@@ -392,7 +422,7 @@ public sealed class PromotionDefinition : IHasDomainEvents
     /// آیا لحظه داخل پنجره و وضعیت Active است.
     /// </summary>
     public bool IsEffectiveAt(DateTimeOffset at) =>
-        Status == PromotionStatus.Active
+        RuleSchemaVersion == 0 && Status == PromotionStatus.Active
         && at >= EffectiveFrom
         && (EffectiveTo is null || at < EffectiveTo);
 
@@ -401,6 +431,7 @@ public sealed class PromotionDefinition : IHasDomainEvents
     /// </summary>
     public bool IsEligible(PromotionEligibilityFacts facts)
     {
+        if (RuleSchemaVersion != 0) return false;
         if (OfferId is not null && OfferId != facts.OfferId)
         {
             return false;
@@ -472,7 +503,7 @@ public sealed class PromotionDefinition : IHasDomainEvents
         string currency,
         QuantityRoundingMode roundingMode = QuantityRoundingMode.Nearest)
     {
-        if (remainingExclusive <= 0)
+        if (RuleSchemaVersion != 0 || remainingExclusive <= 0)
         {
             return 0m;
         }

@@ -122,7 +122,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty || versionId == Guid.Empty || nodeId == Guid.Empty) Invalid();
         var version = await versions.SingleOrDefaultAsync(x => x.PromotionId == scope.PromotionId
             && x.PromotionVersionId == versionId && x.State == "draft"
-            && db.Promotions.Any(p => p.PromotionId == x.PromotionId
+            && db.Promotions.Any(p => p.PromotionId == x.PromotionId && p.RuleSchemaVersion == 1
                 && (scope.SellerPartyId == null || p.SellerPartyId == scope.SellerPartyId)), token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var node = await nodes.SingleOrDefaultAsync(x => x.PromotionVersionId == versionId

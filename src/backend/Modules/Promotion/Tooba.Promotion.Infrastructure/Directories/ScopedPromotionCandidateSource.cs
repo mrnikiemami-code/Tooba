@@ -20,7 +20,7 @@ public sealed class ScopedPromotionCandidateSource : IPromotionCandidateSource
     {
         ArgumentNullException.ThrowIfNull(db);
         _snapshot = new PromotionCandidateSnapshot(async cancellationToken =>
-            await db.Promotions.AsNoTracking().ToListAsync(cancellationToken));
+            await db.Promotions.AsNoTracking().Where(x => x.RuleSchemaVersion == 0).ToListAsync(cancellationToken));
     }
 
     /// <summary>تعداد خواندن‌های واقعی؛ مصرف تست/سنجش.</summary>

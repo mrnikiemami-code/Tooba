@@ -70,7 +70,8 @@ public sealed class PromotionDbContext : DbContext
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.Entity<PromotionDefinition>(entity =>
         {
-            entity.ToTable("promotions");
+            entity.ToTable("promotions", t => t.HasCheckConstraint("ck_promotions_rule_schema_version", "rule_schema_version IN (0,1) AND (rule_schema_version = 0 OR status = 'Draft')"));
+            entity.Property(x => x.RuleSchemaVersion).HasDefaultValue((short)0);
             entity.HasKey(x => x.PromotionId);
             entity.Property(x => x.PromotionId).ValueGeneratedNever();
             entity.Property(x => x.Name).HasMaxLength(256);

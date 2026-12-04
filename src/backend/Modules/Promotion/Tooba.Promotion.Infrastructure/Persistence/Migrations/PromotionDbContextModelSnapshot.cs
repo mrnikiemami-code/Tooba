@@ -398,6 +398,12 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("priority");
 
+                    b.Property<short>("RuleSchemaVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("rule_schema_version");
+
                     b.Property<string>("SalesChannel")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -432,7 +438,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status", "EffectiveFrom")
                         .HasDatabaseName("ix_promotions_status_effective_from");
 
-                    b.ToTable("promotions", "promotion");
+                    b.ToTable("promotions", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_promotions_rule_schema_version", "rule_schema_version IN (0,1) AND (rule_schema_version = 0 OR status = 'Draft')");
+                        });
                 });
 
             modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaign", b =>

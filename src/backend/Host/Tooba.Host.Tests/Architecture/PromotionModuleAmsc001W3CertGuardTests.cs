@@ -263,7 +263,7 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs"],
+            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs", "20261204122000_PromotionAuthoringRuleSchema.cs"],
             migrations);
     }
 

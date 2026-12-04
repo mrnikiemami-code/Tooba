@@ -10,6 +10,19 @@ public sealed class PromotionAuthoringInvariantTests
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
 
     [Fact]
+    public void Composable_draft_is_not_executable_or_mutable_via_legacy_methods()
+    {
+        var draft = PromotionDefinition.CreateComposableDraft(Guid.NewGuid(), "Draft", null, Now, null, Now);
+        Assert.Equal((short)1, draft.RuleSchemaVersion);
+        Assert.False(draft.IsEffectiveAt(Now));
+        Assert.Equal(0m, draft.ComputeDiscount(100m, "IRR"));
+        Assert.Throws<ContractOperationException>(() => draft.Activate(Now));
+        Assert.Throws<ContractOperationException>(() => draft.Expire(Now));
+        Assert.Throws<ContractOperationException>(() => draft.Change("Legacy", 1, Now));
+        Assert.Equal(Tooba.Promotion.Domain.ValueObjects.PromotionStatus.Draft, draft.Status);
+    }
+
+    [Fact]
     public void Abandoned_or_stale_draft_cannot_be_mutated()
     {
         var version = PromotionVersion.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), 1, Now);

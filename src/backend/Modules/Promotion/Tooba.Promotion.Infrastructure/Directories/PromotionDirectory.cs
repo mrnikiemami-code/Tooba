@@ -106,7 +106,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
     public async Task ActivateAsync(Guid promotionId, CancellationToken cancellationToken)
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
-        var promotion = await _db.Promotions.SingleAsync(x => x.PromotionId == promotionId, cancellationToken);
+        var promotion = await _db.Promotions.SingleAsync(x => x.PromotionId == promotionId && x.RuleSchemaVersion == 0, cancellationToken);
         promotion.Activate(_clock.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
         _candidates.Invalidate();
@@ -116,7 +116,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
     public async Task ChangeAsync(Guid promotionId, string name, int priority, CancellationToken cancellationToken)
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
-        var promotion = await _db.Promotions.SingleAsync(x => x.PromotionId == promotionId, cancellationToken);
+        var promotion = await _db.Promotions.SingleAsync(x => x.PromotionId == promotionId && x.RuleSchemaVersion == 0, cancellationToken);
         promotion.Change(name, priority, _clock.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
         _candidates.Invalidate();
@@ -126,7 +126,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
     public async Task ExpireAsync(Guid promotionId, CancellationToken cancellationToken)
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
-        var promotion = await _db.Promotions.SingleAsync(x => x.PromotionId == promotionId, cancellationToken);
+        var promotion = await _db.Promotions.SingleAsync(x => x.PromotionId == promotionId && x.RuleSchemaVersion == 0, cancellationToken);
         promotion.Expire(_clock.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
         _candidates.Invalidate();
@@ -140,7 +140,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
     {
         _ = tenantId;
         var rows = await _db.Promotions.AsNoTracking()
-            .Where(x => x.SellerPartyId == sellerPartyId)
+            .Where(x => x.SellerPartyId == sellerPartyId && x.RuleSchemaVersion == 0)
             .OrderByDescending(x => x.UpdatedAt)
             .ThenBy(x => x.PromotionId)
             .ToListAsync(cancellationToken);
@@ -157,7 +157,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
         _ = tenantId;
         var promotion = await _db.Promotions.AsNoTracking()
             .SingleOrDefaultAsync(
-                x => x.PromotionId == promotionId && x.SellerPartyId == sellerPartyId,
+                x => x.PromotionId == promotionId && x.SellerPartyId == sellerPartyId && x.RuleSchemaVersion == 0,
                 cancellationToken);
         return promotion is null ? null : ToReference(promotion);
     }
@@ -282,7 +282,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
         CancellationToken cancellationToken)
     {
         _ = tenantId;
-        var query = _db.Promotions.AsNoTracking().AsQueryable();
+        var query = _db.Promotions.AsNoTracking().Where(x => x.RuleSchemaVersion == 0);
         if (sellerPartyId is Guid seller && seller != Guid.Empty)
         {
             query = query.Where(x => x.SellerPartyId == seller);
@@ -303,7 +303,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
     {
         _ = tenantId;
         var promotion = await _db.Promotions.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.PromotionId == promotionId, cancellationToken);
+            .SingleOrDefaultAsync(x => x.PromotionId == promotionId && x.RuleSchemaVersion == 0, cancellationToken);
         return promotion is null ? null : ToReference(promotion);
     }
 
@@ -344,7 +344,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
         CancellationToken cancellationToken)
     {
         var promotion = await _db.Promotions.SingleOrDefaultAsync(
-            x => x.PromotionId == promotionId && x.SellerPartyId == sellerPartyId,
+            x => x.PromotionId == promotionId && x.SellerPartyId == sellerPartyId && x.RuleSchemaVersion == 0,
             cancellationToken);
         if (promotion is null)
         {
