@@ -19,11 +19,16 @@ public sealed class PromotionQualifyingQuantityTests
                 new PromotionQualifyingQuantityOperands(kind, "eq", 10m), now);
             Assert.True(node.IsMembershipPredicate);
             Assert.Equal(kind, node.MembershipReferenceFact);
+            var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, now);
+            set.ApplyDelta(1, 200, 0);
             node.ApplyMembershipDelta(200, 0);
             Assert.Equal(200, node.MemberCount);
-            Assert.NotNull(PromotionConditionMember.Create(node, Guid.NewGuid()));
+            Assert.Equal(200, set.MemberCount);
+            Assert.NotNull(PromotionConditionMember.Create(set, Guid.NewGuid()));
+            set.ApplyDelta(2, 200, 0);
             node.ApplyMembershipDelta(200, 0);
             Assert.Equal(400, node.MemberCount);
+            Assert.Equal(400, set.MemberCount);
         }
     }
 
