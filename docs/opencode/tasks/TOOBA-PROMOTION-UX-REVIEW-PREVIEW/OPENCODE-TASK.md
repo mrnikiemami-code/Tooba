@@ -3,7 +3,7 @@
 Task-ID: TOOBA-PROMOTION-UX-REVIEW-PREVIEW
 Repository: mrnikiemami-code/Tooba
 Branch: opencode/iso-agents-002
-Expected-Remote-Base-SHA: a0bebc9e1a421ca48b4e99f36d6b8377614896b2
+Expected-Remote-Base-SHA: 9f318633d0449c0eabfb8ed480428e133e431d4e
 Workspace: existing Tooba OpenCode worktree at \`D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\`
 Status: PREVIEW_ONLY — architect source committed; owner visual approval pending.
 Priority: make the revised «شرایط دریافت» design visible for owner review.
@@ -28,11 +28,16 @@ Use the existing Tooba Next preview on port \`:3000\` if it belongs to this work
 
 ## Source scope already committed by the architect
 
-- \`preview-owner-offer-selector.tsx\`: count + manage action; no inline selected Offer rows; compact direct/dynamic mode control.
-- \`preview-owner-dynamic-selector.tsx\`: flat filter authoring; selecting a field adds its editable filter immediately; plain-language all/any and per-filter inverse control.
-- \`preview-rule-builder.tsx\`: selecting a condition adds its editable card immediately; Rule cards remain independent; condition combination is scoped to one Rule.
-- \`preview-target-customers.tsx\`: all customers / membership levels / direct selection; membership and direct selection can combine; exclusions have priority; no per-customer tags or inline row list.
-- \`design-system/app-condition-builder/AppConditionBuilder.tsx\`: optional flat mode for the existing React Query Builder. Existing default callers are unchanged.
+Latest visual source milestone: 9f318633d0449c0eabfb8ed480428e133e431d4e (same branch; no new branch/worktree).
+
+- preview-owner-offer-selector.tsx: direct Offer selection still shows only selected count + Manage; shared AppGridSelectionDialog owns search, paging and selected-item review.
+- preview-owner-dynamic-selector.tsx: Offer filters now use a recursive visual query builder. All/any sets, nested sets, per-filter inverse, colored containers, visible and/or connectors, immediate filter creation and remove are supported.
+- preview-rule-builder.tsx: each Rule remains independent. Inside one Rule, conditions are authored in a recursive visual tree with all/any sets, nested sets, NOT/inverse, colored group containers, visible connectors, immediate condition creation and remove.
+- preview-target-customers.tsx: selected-customer inclusion now uses the shared React Query Builder with nested groups and plain-language combinators; membership and direct customer selection can combine. Exclusions remain a separate fixed-OR flow with the shared grid picker and priority semantics.
+- design-system/app-condition-builder/AppConditionBuilder.tsx: nested group containers receive depth-aware colors and visual borders; default behavior is unchanged for other callers.
+- preview-i18n-fa.ts / preview-i18n-en.ts: group/combinator wording is plain language rather than raw AND/OR/NOT labels.
+
+Architect source commits in this milestone include d5a132b8, 5676cc25, f3c31418, 8c47d8ed, ad9e9dc8, b27416ee, 17c3782b, 137f9f84, 4f03573a and final source head 9f318633.
 
 ## Verification — one pass, no repair loop
 
@@ -53,29 +58,34 @@ From \`src/frontend\`:
 
 ## Required visual checks
 
-Test both preview locales (FA/RTL and EN/LTR) at desktop 1440px, tablet 1024px and mobile 390px.
+Test FA/RTL and EN/LTR at desktop 1440px, tablet 1024px and mobile 390px.
 
-1. **Rule independence**
-   - Two or more Rule cards remain separate; there is no AND/OR/NOT control connecting Rule cards.
-   - Inside one Rule, “all conditions / at least one condition” changes only that Rule.
-   - Selecting a condition type immediately adds a visible editable card; no separate Add button is required.
-   - Per-condition inverse control is understandable and does not expose raw NOT/group/tree vocabulary in the default view.
-2. **Offer — direct selection**
+1. Rule independence
+   - At least two Rule cards remain independent; there is no AND/OR/NOT control between Rule cards.
+   - Inside one Rule, switch the root set between all-of and any-of; verify only that Rule changes.
+   - Add a condition from the searchable condition selector and verify its editable row appears immediately.
+   - Add a nested set, add conditions inside it, switch its all/any mode, and remove a condition/set.
+   - Toggle inverse on one condition and on a nested set. For a set with multiple children, verify the editor preserves the existing inner all/any logic when wrapping it in NOT.
+   - Confirm group colors, borders, indentation and connector labels make the tree readable; no raw technical Group/Predicate/Tree vocabulary in the normal path.
+
+2. Offer — direct selection
    - Open the shared grid dialog, search, select across pages, and review selected items in its Selected tab.
-   - The main form displays only the selected count and Manage action. Verify 100 selected Offers do not create 100 tags/chips/rows.
+   - The main form displays only selected count + Manage. Verify 100 selected Offers do not create 100 tags/chips/rows.
    - Check any / all / none matching choices.
-3. **Offer — automatic filters**
-   - Selecting a filter field immediately creates an editable filter.
-   - Check all filters / at least one filter, field/operator/value editing, per-filter inverse, and remove.
-   - Default UI does not expose technical group controls.
-4. **Customer targeting**
-   - All customers, membership levels and direct selection are clear.
-   - Membership + direct selection can be combined; test both root combinators.
-   - Exclusions are separate and take priority.
-   - Direct customer selection uses the shared grid dialog; the main form shows a count and Manage action, not one tag/row per customer.
-5. No horizontal overflow, clipped controls, broken alignment, or inaccessible tap targets at the three viewport sizes.
 
-If browser automation is unavailable, mark visual checks NOT_RUN and provide the exact preview route for owner review.
+3. Offer — automatic filters
+   - Select a field and verify the editable filter row appears immediately.
+   - Add a nested set; verify all/any connectors, color-coded set cards, inverse, field/operator/value editing, and remove.
+   - Check that an inverse filter inside a set and an inverse nested set preserve the intended tree when edited.
+
+4. Customer targeting
+   - All customers, membership levels and direct selection are clear.
+   - Membership + direct selection can combine; use Add rule / Add group to create nested criteria and verify all/any/NOT controls are readable.
+   - Exclusions remain separate, fixed-OR and higher priority; verify direct customer selection uses the shared grid dialog and does not render one tag per customer.
+
+5. Layout and accessibility
+   - No horizontal overflow, clipped controls, broken alignment, or inaccessible tap targets at the three viewport sizes.
+   - Nested groups remain vertically readable on 390px; no horizontal scrolling is introduced.
 
 ## Strict non-goals
 

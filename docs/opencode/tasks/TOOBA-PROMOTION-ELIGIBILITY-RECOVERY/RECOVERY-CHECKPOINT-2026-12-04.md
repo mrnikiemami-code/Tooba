@@ -1,6 +1,6 @@
 # TOOBA Promotion Eligibility — Recovery Checkpoint (2026-12-04)
 
-**Status:** PARTIAL — owner visually rejected the current Offer/condition UX and requested a design-only rework; backend/API integration is deferred until visual approval; architect continues via GitHub without Bridge  
+**Status:** PARTIAL — the replacement visual query-builder UX is committed; preview verification and owner approval are pending; backend/API integration remains deferred; architect continues via GitHub without Bridge  
 **Repository:** `mrnikiemami-code/Tooba`  
 **Branch:** `opencode/iso-agents-002`  
 **Recovered implementation baseline:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
@@ -234,3 +234,46 @@ Relevant implementation commits:
 Use [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md) for a preview-only pull, focused checks, one bounded build if needed, and visual review on the existing `:3000` Next preview. OpenCode must not redesign or fix source; report defects back to the architect. No Host `:5088`, migration, database, API integration, new port, branch or worktree.
 
 After the owner visually accepts the revised design, the architect resumes the later API/CQRS/durable selection-session and all-language localization integration. Only after source review may the separate final OpenCode build/test/migration task for the two existing DEV databases be issued.
+
+
+## 11. Visual query-builder redesign — architect source milestone (2026-12-04)
+
+**Status:** DESIGN_SOURCE_COMMITTED — PREVIEW_BUILD_AND_OWNER_REVIEW_PENDING  
+**Branch:** opencode/iso-agents-002  
+**Previous owner-review source:** a0bebc9e1a421ca48b4e99f36d6b8377614896b2  
+**Current source HEAD:** 9f318633d0449c0eabfb8ed480428e133e431d4e  
+**Scope:** React design-preview for «شرایط دریافت», Offer dynamic filters and customer targeting only.
+
+### 11.1 Design reference and semantics
+
+The owner supplied a visual query-builder reference with clearly separated field / operator / value rows, nested condition sets, visible AND/OR connectors, colored set containers and immediate add-rule/add-group actions. The new design adapts that interaction model to Tooba's approved condition semantics.
+
+- Rule cards are independent. No AND/OR/NOT is allowed between separate Rules.
+- AND/OR/NOT remain available only inside one Rule's condition tree and inside an Offer's dynamic filter tree.
+- Groups are presented as understandable condition sets, with colored borders/backgrounds and visible «و / یا» connectors. Raw Group/Predicate/Tree vocabulary is not the default UX.
+- Choosing a condition type immediately creates an editable condition row. Creating a nested set is a separate explicit action.
+- Offer direct selection continues to show only selected count and Manage; the shared AppGridSelectionDialog is the review surface, not an inline list.
+- Customer inclusion now uses the shared React Query Builder with nested sets and plain-language combinators; exclusions remain a separate fixed-OR path with higher priority.
+
+### 11.2 Source files committed
+
+- src/frontend/app/admin/promotions/design-preview/preview-rule-builder.tsx
+- src/frontend/app/admin/promotions/design-preview/preview-owner-dynamic-selector.tsx
+- src/frontend/app/admin/promotions/design-preview/preview-target-customers.tsx
+- src/frontend/design-system/app-condition-builder/AppConditionBuilder.tsx
+- src/frontend/app/admin/promotions/design-preview/preview-i18n-fa.ts
+- src/frontend/app/admin/promotions/design-preview/preview-i18n-en.ts
+
+Source milestones were committed incrementally on the same branch; final source HEAD is 9f318633d0449c0eabfb8ed480428e133e431d4e. Relevant commits: d5a132b8, 5676cc25, f3c31418, 8c47d8ed, ad9e9dc8, b27416ee, 17c3782b, 137f9f84, 4f03573a, 9f318633.
+
+### 11.3 Boundaries and truthful status
+
+- This is a visual React preview milestone only. No API/CQRS/durable selection-session integration was added.
+- No Domain, Application, Contracts, Infrastructure, endpoint, database schema, migration, Host, edition, port, branch or worktree change was made.
+- Offer and customer preview selection counts are not claimed to be server-owned or proven for 500,000 records; the durable server-side selection session remains a later integration milestone.
+- All-language Language Registry localization remains a mandatory later gate; the current preview toggle remains FA/EN only.
+- Build, typecheck, focused tests and visual browser checks for this new source have NOT RUN by the architect. No PASS is claimed.
+
+### 11.4 Next action
+
+Run the updated preview-only task at [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md). OpenCode may pull fast-forward, run focused tests/typecheck, build once if required, and prepare the existing :3000 preview. It must not edit source, redesign, integrate APIs, migrate databases, restart Host :5088 or allocate another port. Stop for owner visual review. Backend integration remains blocked on explicit owner approval.
