@@ -495,6 +495,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, o
           <Checkbox
             label={fa ? "نتیجه این مجموعه برقرار نباشد" : "This set must not match"}
             checked={isNot}
+            disabled={!isNot && node.children.length > 1 && (atNodeLimit || depth >= PREVIEW_TREE_MAX_DEPTH)}
             onChange={(event) => toggleGroupNegation(event.target.checked)}
           />
           {!isRoot ? (

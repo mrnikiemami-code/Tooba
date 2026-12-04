@@ -9,6 +9,7 @@ import {
   ownerSelectorFields,
   ownerNewSelectorLeaf,
   ownerIsSingle,
+  ownerSelectorStats,
   NUMERIC_OPERATORS,
   SELECTION_OPERATORS,
   type SelectorNode,
@@ -48,6 +49,7 @@ function SelectorLeafEditor({
   sampleOnly,
   negated = false,
   showNegation = true,
+  negationDisabled = false,
   onChange,
   onToggleNegation,
   onRemove,
@@ -58,6 +60,7 @@ function SelectorLeafEditor({
   sampleOnly: boolean;
   negated?: boolean;
   showNegation?: boolean;
+  negationDisabled?: boolean;
   onChange: (node: SelectorLeaf) => void;
   onToggleNegation: (checked: boolean) => void;
   onRemove: () => void;
@@ -116,6 +119,7 @@ function SelectorLeafEditor({
           <Checkbox
             label={fa ? "این فیلتر برقرار نباشد" : "This filter must not match"}
             checked={negated}
+            disabled={negationDisabled}
             onChange={(event) => onToggleNegation(event.target.checked)}
           />
         </div>
@@ -182,7 +186,9 @@ function SelectorGroupEditor({
 }) {
   const fa = locale === "fa";
   const isNot = node.operator === "not";
-  const canAdd = depth < maxDepth && remaining > 0 && (!isNot || node.children.length === 0);
+  const selectorCount = ownerSelectorStats(root).count;
+  const canAdd = depth < maxDepth && remaining > selectorCount && (!isNot || node.children.length === 0);
+  const canInvert = isNot || node.children.length <= 1 || (depth < maxDepth && remaining > selectorCount);
   const tone = node.operator === "all"
     ? "border-primary/40 bg-primary/5"
     : node.operator === "any"
@@ -251,6 +257,7 @@ function SelectorGroupEditor({
       locale={locale}
       sampleOnly={sampleOnly}
       negated={negated}
+      negationDisabled={negated ? false : !canAdd}
       onChange={(next) => {
         if (wrapper) replace(wrapper.id, { ...wrapper, children: [next] });
         else replace(leaf.id, next);
@@ -318,6 +325,7 @@ function SelectorGroupEditor({
             <Checkbox
               label={fa ? "نتیجه این مجموعه برعکس شود" : "Invert this set"}
               checked={isNot}
+              disabled={!canInvert}
               onChange={(event) => toggleNegation(event.target.checked)}
             />
           ) : null}
