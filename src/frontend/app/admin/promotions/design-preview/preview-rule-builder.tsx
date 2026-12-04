@@ -34,7 +34,7 @@ import {
 } from "./preview-model.ts";
 import { previewFieldOptions } from "./preview-fixtures.ts";
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
-import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, type OwnerConditionType } from "./preview-owner-conditions.ts";
+import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, ownerSelectorStats, type OwnerConditionType } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
@@ -281,6 +281,22 @@ function appNodeToPreview(node: AppConditionTreeNode<PreviewPredicate>): Preview
   return node.value;
 }
 
+function previewNestedSelectorMetrics(node: PreviewConditionNode): { nodeCount: number; depth: number } {
+  if (node.kind === "group") {
+    const children = node.children.map(previewNestedSelectorMetrics);
+    return {
+      nodeCount: children.reduce((total, item) => total + item.nodeCount, 0),
+      depth: Math.max(0, ...children.map((item) => item.depth)),
+    };
+  }
+  const condition = node.ownerCondition;
+  if (condition?.mode !== "dynamic" || (condition.type !== "offer" && condition.type !== "variant")) {
+    return { nodeCount: 0, depth: 0 };
+  }
+  const stats = ownerSelectorStats(condition.selector);
+  return { nodeCount: stats.count, depth: stats.depth };
+}
+
 function RuleConditionEditor({
   predicate,
   root,
@@ -398,6 +414,7 @@ export function PreviewRuleBuilder({
 
   const root = campaign.condition;
   const stats = previewTreeStats(root);
+  const nestedSelectorMetrics = previewNestedSelectorMetrics(root);
   const issues = previewTreeIssues(root, ownerContext.kind === "single-store");
   const fa = locale === "fa";
 
@@ -426,8 +443,8 @@ export function PreviewRuleBuilder({
           onChange={(next) => onChange(appNodeToPreview(next))}
           locale={locale}
           testId="promotion-preview-rule-condition-tree"
-          maxDepth={PREVIEW_TREE_MAX_DEPTH}
-          maxNodes={PREVIEW_TREE_MAX_NODES}
+          maxDepth={Math.max(1, PREVIEW_TREE_MAX_DEPTH - nestedSelectorMetrics.depth)}
+          maxNodes={Math.max(1, PREVIEW_TREE_MAX_NODES - nestedSelectorMetrics.nodeCount)}
           createGroupId={() => previewNextNodeId(root, "group")}
           renderConditionLabel={(predicate) => predicate.ownerCondition
             ? ownerConditionLabel(predicate.ownerCondition.type, locale)
