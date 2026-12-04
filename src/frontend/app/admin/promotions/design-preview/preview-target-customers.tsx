@@ -7,6 +7,7 @@ import {
   AppGridSelectionDialog,
   AppMultiSelect,
   Button,
+  formatJalaliDate,
   Card,
   Select,
   createClientGridQueryAdapter,
@@ -57,7 +58,7 @@ function customerColumns(locale: PreviewLocale): GridColumnDef<CustomerTableRow>
     { id: "customerCode", header: fa ? "کد مشتری" : "Customer code", accessor: (row) => row.customerCode, width: 145, minWidth: 110, filterKind: "text", sortable: true, resizable: true },
     { id: "contact", header: fa ? "راه ارتباطی" : "Contact", accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text" },
     { id: "orders", header: fa ? "تعداد سفارش" : "Orders", accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString(fa ? "fa-IR" : "en-US"), width: 120, minWidth: 95, maxWidth: 150, sortable: true },
-    { id: "activity", header: fa ? "آخرین فعالیت" : "Last activity", accessor: (row) => row.lastActivityAt ?? "", width: 140, minWidth: 110, sortable: true },
+    { id: "activity", header: fa ? "آخرین فعالیت" : "Last activity", accessor: (row) => row.lastActivityAt ?? "", cell: (row) => row.lastActivityAt ? formatJalaliDate(row.lastActivityAt, fa ? "fa" : "en") : "—", width: 140, minWidth: 110, sortable: true },
     { id: "membershipTier", header: fa ? "سطح عضویت" : "Membership", accessor: (row) => row.membershipTier, width: 145, minWidth: 110 },
   ];
 }
@@ -359,7 +360,10 @@ export function PreviewTargetCustomers({
 
   const addCriterion = (bucket: CriterionBucket, field: CustomerCriterionField) => {
     const current = bucket === "include" ? target.include : target.exclude;
-    if (hasCriterion(current, field)) return;
+    if (hasCriterion(current, field)) {
+      if (bucket === "include" && target.mode !== "selected") patch({ mode: "selected" });
+      return;
+    }
     const rule: CustomerRule = { id: nextId(), field, operator: "in", value: [] };
     const next: PreviewCustomerCondition = {
       ...current,

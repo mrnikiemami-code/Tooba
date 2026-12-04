@@ -13,7 +13,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { Badge, Button, Checkbox, Input, Select, MessageBox } from "../../../../design-system";
+import { Badge, Button, Checkbox, Input, Select, SearchableSelect, MessageBox } from "../../../../design-system";
 import {
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
@@ -41,7 +41,7 @@ import {
 } from "./preview-model.ts";
 import { previewFieldOptions } from "./preview-fixtures.ts";
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
-import { ownerNewPredicate, ownerConditionLabel, type OwnerConditionType } from "./preview-owner-conditions.ts";
+import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, type OwnerConditionType } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
