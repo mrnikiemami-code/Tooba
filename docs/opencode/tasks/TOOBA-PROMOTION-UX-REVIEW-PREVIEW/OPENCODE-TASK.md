@@ -47,11 +47,13 @@ All three areas now use the same visual component. Domain-specific fields, value
 From \`src/frontend\`:
 
 1. Confirm Node/npm versions and dependency availability. Use the existing \`package-lock.json\`; run \`npm ci\` only if dependencies are absent or lockfile state requires it. Do not upgrade packages.
-2. Run focused tests:
-   \`node --experimental-strip-types --test app/admin/promotions/design-preview/preview-owner-conditions.test.ts\`
-   \`node --experimental-strip-types --test app/admin/promotions/design-preview/preview-model-customers.test.ts\`
-3. Run \`npm run typecheck\`.
-4. Do not modify source. If any focused test or typecheck fails, record the exact failure and STOP for the architect. Do not weaken tests or architecture guards.
+2. Run the shared component structural suite: `npm run test:condition-builder`.
+3. Run focused feature tests:
+   `node --experimental-strip-types --test app/admin/promotions/design-preview/preview-owner-conditions.test.ts`
+   `node --experimental-strip-types --test app/admin/promotions/design-preview/preview-model-customers.test.ts`
+4. Run `npm run typecheck`.
+5. Do not modify source. If any focused test or typecheck fails, record the exact failure and STOP for the architect. Do not weaken tests or architecture guards.
+
 5. Inspect whether the existing Next process on \`:3000\` belongs to this Tooba worktree:
    - If it is the correct dev server, use HMR; do not rebuild or restart unnecessarily.
    - If it is the correct production preview, run one \`npm run build\` only if required, then restart only that same verified process on \`:3000\`.
