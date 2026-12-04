@@ -85,8 +85,12 @@ internal static class PromotionAuthoringMapping
         modelBuilder.Entity<PromotionConditionSelectionSet>(b =>
         {
             b.ToTable("promotion_condition_selection_sets", t =>
+            {
                 t.HasCheckConstraint("ck_promotion_condition_selection_sets_counts",
-                    "member_count >= 0 AND maximum_members BETWEEN 1 AND 500000 AND member_count <= maximum_members AND revision >= 1"));
+                    "member_count >= 0 AND maximum_members BETWEEN 1 AND 500000 AND member_count <= maximum_members AND revision >= 1");
+                t.HasCheckConstraint("ck_promotion_condition_selection_sets_kind",
+                    "reference_kind IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id')");
+            });
             b.HasKey(x => x.SelectionSetId).HasName("pk_promotion_condition_selection_sets");
             b.Property(x => x.SelectionSetId).ValueGeneratedNever();
             b.Property(x => x.ReferenceKind).HasMaxLength(32).IsRequired();

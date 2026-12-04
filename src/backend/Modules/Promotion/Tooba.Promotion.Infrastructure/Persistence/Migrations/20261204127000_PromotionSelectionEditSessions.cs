@@ -30,6 +30,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("pk_promotion_condition_selection_sets", x => x.selection_set_id);
                     table.CheckConstraint("ck_promotion_condition_selection_sets_counts",
                         "member_count >= 0 AND maximum_members BETWEEN 1 AND 500000 AND member_count <= maximum_members AND revision >= 1");
+                    table.CheckConstraint("ck_promotion_condition_selection_sets_kind",
+                        "reference_kind IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id')");
                     table.ForeignKey("fk_promotion_condition_selection_sets_nodes",
                         x => new { x.promotion_version_id, x.node_id, x.node_depth },
                         principalSchema: "promotion", principalTable: "promotion_condition_nodes",

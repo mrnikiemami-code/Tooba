@@ -52,6 +52,7 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("promotion_condition_selection_sets", selection);
         Assert.Contains("promotion_selection_edit_sessions", selection);
         Assert.Contains("promotion_selection_edit_members", selection);
+        Assert.Contains("ck_promotion_condition_selection_sets_kind", selection);
         Assert.Contains("selection_set_id", selection);
         Assert.Contains("Cannot downgrade while selection edit sessions are active", migrator.GenerateScript("20261204127000_PromotionSelectionEditSessions", "20261204126000_PromotionQualifyingQuantity"));
         Assert.DoesNotContain("ALTER TABLE promotion.promotions ", script);
