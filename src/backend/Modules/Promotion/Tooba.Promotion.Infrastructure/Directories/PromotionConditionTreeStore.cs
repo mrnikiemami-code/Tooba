@@ -114,9 +114,6 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                         x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null,
                 x.PredicateFamily == "qualifying_quantity"
                     ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
-                        x.ValueAmount!.Value, x.ValueAmountUpper) : null,
-                x.PredicateFamily == "qualifying_quantity"
-                    ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
                         x.ValueAmount!.Value, x.ValueAmountUpper) : null))
             .ToArrayAsync(token);
         await tx.CommitAsync(token);
@@ -156,7 +153,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                         x.ValueDateFrom, x.ValueDateTo, x.ValueTimeFrom, x.ValueTimeTo) : null, x.PredicateFamily == "context_set" || x.PredicateFamily == "logistics_set"
                     || x.PredicateFamily == "payment_set" || x.PredicateFamily == "weekday_set"
                     ? new PromotionReferenceSetOperands(x.PredicateFact!, x.ComparisonOperator!,
-                        x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null);
+                        x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null,
+                x.PredicateFamily == "qualifying_quantity"
+                    ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
+                        x.ValueAmount!.Value, x.ValueAmountUpper) : null);
 
     private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 }
