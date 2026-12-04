@@ -13,24 +13,19 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { Badge, Button, Checkbox, Input, Select, SearchableSelect, MessageBox } from "../../../../design-system";
+import { AppConditionBuilder, Badge, Button, Input, Select, SearchableSelect, MessageBox, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
 import {
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
-  previewAddChild,
   previewFieldMeta,
   previewFindNode,
-  previewNewGroup,
   previewNextNodeId,
   previewOperatorsFor,
-  previewRemoveNode,
-  previewReplaceNode,
   previewTreeIssues,
   previewTreeStats,
   type PreviewCampaign,
   type PreviewConditionGroup,
   type PreviewConditionNode,
-  type PreviewConditionOperator,
   type PreviewEvalScope,
   type PreviewFactField,
   type PreviewLocale,
@@ -44,12 +39,6 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
 const PaymentReferenceContext = createContext<{ rows: PaymentMethodRow[]; ready: boolean; languageId?: string }>({ rows: [], ready: false });
-
-const OPERATOR_LABEL_KEYS = {
-  all: "opAll",
-  any: "opAny",
-  not: "opNot",
-} as const satisfies Record<PreviewConditionOperator, keyof PreviewMessages>;
 
 const ISSUE_LABEL_KEYS = {
   "empty-group": "issueEmptyGroup",
@@ -264,313 +253,119 @@ function PredicateEditor({
   );
 }
 
-type NodeViewProps = {
-  node: PreviewConditionNode;
+function previewNodeToApp(node: PreviewConditionNode): AppConditionTreeNode<PreviewPredicate> {
+  if (node.kind === "group") {
+    return {
+      kind: "group",
+      id: node.id,
+      operator: node.operator,
+      children: node.children.map(previewNodeToApp),
+    };
+  }
+  return { kind: "condition", id: node.id, value: node };
+}
+
+function previewRootToApp(root: PreviewConditionNode): AppConditionTreeGroup<PreviewPredicate> {
+  return previewNodeToApp(root) as AppConditionTreeGroup<PreviewPredicate>;
+}
+
+function appNodeToPreview(node: AppConditionTreeNode<PreviewPredicate>): PreviewConditionNode {
+  if (node.kind === "group") {
+    return {
+      kind: "group",
+      id: node.id,
+      operator: node.operator,
+      children: node.children.map(appNodeToPreview),
+    };
+  }
+  return node.value;
+}
+
+function RuleConditionEditor({
+  predicate,
+  root,
+  depth,
+  locale,
+  messages,
+  ownerContext,
+  onChange,
+}: {
+  predicate: PreviewPredicate;
   root: PreviewConditionNode;
   depth: number;
-  isRoot: boolean;
   locale: PreviewLocale;
   messages: PreviewMessages;
   ownerContext: PreviewOwnerContext;
-  onChange: (next: PreviewConditionNode) => void;
-};
-
-function ConditionConnector({ operator, locale }: { operator: "all" | "any"; locale: PreviewLocale }) {
-  const fa = locale === "fa";
-  const isAll = operator === "all";
-  return (
-    <div className="flex items-center gap-2 py-1 ps-3" aria-hidden="true">
-      <span className={"inline-flex min-w-9 items-center justify-center rounded-full border px-2 py-0.5 text-[11px] font-bold " +
-        (isAll ? "border-primary/30 bg-primary/10 text-primary" : "border-success/30 bg-success/10 text-success")}>
-        {isAll ? (fa ? "و" : "and") : (fa ? "یا" : "or")}
-      </span>
-      <span className="h-px min-w-0 flex-1 bg-border/70" />
-    </div>
-  );
-}
-
-function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, onChange }: NodeViewProps) {
+  onChange: (next: PreviewPredicate) => void;
+}) {
   const [conversion, setConversion] = useState<OwnerConditionType | null>(null);
   const fa = locale === "fa";
   const stats = previewTreeStats(root);
-  const issues = previewTreeIssues(root, ownerContext.kind === "single-store").filter((issue) => issue.nodeId === node.id);
-  const atDepthLimit = depth >= PREVIEW_TREE_MAX_DEPTH;
-  const atNodeLimit = stats.nodeCount >= PREVIEW_TREE_MAX_NODES;
-  const isNot = node.kind === "group" && node.operator === "not";
-  const canAddChild = !atDepthLimit && !atNodeLimit && (!isNot || node.children.length === 0);
-  const groupTone = node.kind === "group"
-    ? node.operator === "all"
-      ? "border-primary/40 bg-primary/5"
-      : node.operator === "any"
-        ? "border-success/40 bg-success/5"
-        : "border-danger/40 bg-danger/5"
-    : "border-border bg-surface";
-
-  const toggleGroupNegation = (checked: boolean) => {
-    if (node.kind !== "group") return;
-    if (checked && node.operator !== "not") {
-      const inner = node.children.length > 1
-        ? previewNewGroup(previewNextNodeId(root, "g-inner"), node.operator, node.children)
-        : node.children[0];
-      onChange(previewReplaceNode(root, node.id, {
-        ...node,
-        operator: "not",
-        children: inner ? [inner] : [],
-      }));
-      return;
-    }
-    if (!checked && node.operator === "not") {
-      const only = node.children[0];
-      if (only?.kind === "group" && only.operator !== "not") {
-        onChange(previewReplaceNode(root, node.id, {
-          ...node,
-          operator: only.operator,
-          children: only.children,
-        }));
-      } else {
-        onChange(previewReplaceNode(root, node.id, {
-          ...node,
-          operator: "all",
-          children: node.children,
-        }));
-      }
-    }
-  };
-
-  if (node.kind === "predicate") {
-    const title = node.ownerCondition
-      ? ownerConditionLabel(node.ownerCondition.type, locale)
-      : previewFactLabel(node.field, locale);
-    return (
-      <article
-        className="min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-4"
-        data-testid={"promotion-preview-leaf-" + node.id}
-      >
-        <header className="mb-3 flex min-w-0 flex-wrap items-center gap-2 border-b border-border/70 pb-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">•</span>
-          <span className="min-w-0 flex-1 text-sm font-semibold">{title}</span>
-          <Badge tone="neutral">{fa ? "شرط" : "Condition"}</Badge>
-          {!isRoot ? (
-            <Button
-              type="button"
-              tone="ghost"
-              className="min-h-8 px-2 text-xs text-danger"
-              aria-label={fa ? "حذف شرط" : "Remove condition"}
-              onClick={() => onChange(previewRemoveNode(root, node.id))}
-            >
-              {fa ? "حذف" : "Remove"}
-            </Button>
-          ) : null}
-        </header>
-
-        {node.ownerCondition ? (
-          <div className="min-w-0">
-            <p className="mb-3 text-xs text-muted">{ownerConditionSummary(node.ownerCondition, locale)}</p>
-            <OwnerConditionEditor
-              value={node.ownerCondition}
-              locale={locale}
-              ownerContext={ownerContext}
-              maxDepth={PREVIEW_TREE_MAX_DEPTH - depth}
-              remaining={PREVIEW_TREE_MAX_NODES - stats.nodeCount}
-              onChange={(value) => onChange(previewReplaceNode(root, node.id, {
-                ...ownerNewPredicate(value.type, node.id),
-                ownerCondition: value,
-              }))}
-            />
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-xs text-muted">
-              {fa ? "این شرط از نسخه قبلی حفظ شده است. برای تغییر نوع آن، نوع جدید را انتخاب کنید." : "This condition is preserved from an earlier version. Choose a new type to convert it."}
-            </p>
-            <PredicateEditor
-              predicate={node}
-              locale={locale}
-              messages={messages}
-              onChange={(next) => onChange(previewReplaceNode(root, node.id, next))}
-            />
-            <OwnerConditionSelect value="" locale={locale} onChange={setConversion} />
-            <MessageBox
-              open={conversion !== null}
-              title={fa ? "تبدیل شرط" : "Convert condition"}
-              text={fa ? "شرط قبلی با نوع جدید جایگزین شود؟" : "Replace the existing condition with the new type?"}
-              onClose={() => setConversion(null)}
-              actions={
-                <>
-                  <Button type="button" tone="secondary" onClick={() => setConversion(null)}>{fa ? "انصراف" : "Cancel"}</Button>
-                  <Button type="button" onClick={() => {
-                    if (conversion) onChange(previewReplaceNode(root, node.id, ownerNewPredicate(conversion, node.id)));
-                    setConversion(null);
-                  }}>{fa ? "تأیید" : "Confirm"}</Button>
-                </>
-              }
-            />
-          </div>
-        )}
-
-        {issues.length > 0 ? (
-          <p role="alert" className="mt-3 text-xs font-semibold text-danger">
-            {messages[ISSUE_LABEL_KEYS[issues[0]!.code]]}
-          </p>
-        ) : null}
-      </article>
-    );
-  }
-
-  const setOperator = (operator: "all" | "any") => {
-    if (node.operator === "not") {
-      const only = node.children[0];
-      if (only?.kind === "group" && only.operator !== "not") {
-        onChange(previewReplaceNode(root, node.id, { ...node, operator, children: only.children }));
-      } else {
-        onChange(previewReplaceNode(root, node.id, { ...node, operator, children: node.children }));
-      }
-    } else {
-      onChange(previewReplaceNode(root, node.id, { ...node, operator }));
-    }
-  };
-
-  const addCondition = (type: OwnerConditionType) => {
-    if (!canAddChild) return;
-    onChange(previewAddChild(root, node.id, ownerNewPredicate(type, previewNextNodeId(root, "condition"))));
-  };
-
-  const addSubgroup = () => {
-    if (!canAddChild) return;
-    onChange(previewAddChild(root, node.id, previewNewGroup(previewNextNodeId(root, "group"), "all", [])));
-  };
-
-  const groupTitle = messages[OPERATOR_LABEL_KEYS[node.operator]];
-  const groupCount = node.children.length.toLocaleString(fa ? "fa-IR" : "en-US");
+  const issues = previewTreeIssues(root, ownerContext.kind === "single-store")
+    .filter((issue) => issue.nodeId === predicate.id);
 
   return (
-    <section
-      className={"min-w-0 rounded-xl border-s-4 border p-3 sm:p-4 " + groupTone}
-      data-testid={"promotion-preview-group-" + node.id}
-      data-condition-depth={depth}
-    >
-      <header className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className={"inline-flex max-w-full items-center rounded-full border px-3 py-1 text-xs font-bold " +
-              (node.operator === "all" ? "border-primary/30 bg-primary/10 text-primary" :
-                node.operator === "any" ? "border-success/30 bg-success/10 text-success" :
-                  "border-danger/30 bg-danger/10 text-danger")}>
-              {groupTitle}
-            </span>
-            <span className="text-[11px] text-muted">{groupCount} {fa ? "مورد" : "items"}</span>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            {node.operator === "not"
-              ? (fa ? "نتیجه مجموعه زیر برعکس می‌شود." : "The result of the set below is inverted.")
-              : node.operator === "all"
-                ? (fa ? "برای برقرار شدن این مجموعه، همه موارد زیر باید درست باشند." : "Every item below must match for this set to pass.")
-                : (fa ? "برای برقرار شدن این مجموعه، تطبیق حداقل یک مورد کافی است." : "At least one item below must match for this set to pass.")}
-          </p>
-        </div>
-
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {node.operator !== "not" ? (
-            <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border/70 bg-surface/80 p-1" role="group" aria-label={messages.groupOperator}>
-              <Button
-                type="button"
-                tone={node.operator === "all" ? "primary" : "ghost"}
-                className="min-h-8 px-3 text-xs"
-                aria-pressed={node.operator === "all"}
-                onClick={() => setOperator("all")}
-              >
-                {messages.opAll}
-              </Button>
-              <Button
-                type="button"
-                tone={node.operator === "any" ? "primary" : "ghost"}
-                className={"min-h-8 px-3 text-xs " + (node.operator === "any" ? "bg-success text-white" : "")}
-                aria-pressed={node.operator === "any"}
-                onClick={() => setOperator("any")}
-              >
-                {messages.opAny}
-              </Button>
-            </div>
-          ) : null}
-          <Checkbox
-            label={fa ? "نتیجه این مجموعه برقرار نباشد" : "This set must not match"}
-            checked={isNot}
-            disabled={!isNot && node.children.length > 1 && (atNodeLimit || depth >= PREVIEW_TREE_MAX_DEPTH)}
-            onChange={(event) => toggleGroupNegation(event.target.checked)}
+    <div className="min-w-0 space-y-3">
+      {predicate.ownerCondition ? (
+        <div className="min-w-0">
+          <p className="mb-3 text-xs text-muted">{ownerConditionSummary(predicate.ownerCondition, locale)}</p>
+          <OwnerConditionEditor
+            value={predicate.ownerCondition}
+            locale={locale}
+            ownerContext={ownerContext}
+            maxDepth={Math.max(0, PREVIEW_TREE_MAX_DEPTH - depth)}
+            remaining={Math.max(0, PREVIEW_TREE_MAX_NODES - stats.nodeCount)}
+            onChange={(value) => onChange({
+              ...ownerNewPredicate(value.type, predicate.id),
+              ownerCondition: value,
+            })}
           />
-          {!isRoot ? (
-            <Button
-              type="button"
-              tone="ghost"
-              className="min-h-8 px-2 text-xs text-danger"
-              onClick={() => onChange(previewRemoveNode(root, node.id))}
-            >
-              {fa ? "حذف مجموعه" : "Remove set"}
-            </Button>
-          ) : null}
         </div>
-      </header>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs text-muted">
+            {fa
+              ? "این شرط از نسخه قبلی حفظ شده است. برای تبدیل آن، نوع جدید را انتخاب کنید."
+              : "This condition is preserved from an earlier version. Choose a new type to convert it."}
+          </p>
+          <PredicateEditor
+            predicate={predicate}
+            locale={locale}
+            messages={messages}
+            onChange={onChange}
+          />
+          <OwnerConditionSelect value="" locale={locale} onChange={setConversion} />
+          <MessageBox
+            open={conversion !== null}
+            title={fa ? "تبدیل شرط" : "Convert condition"}
+            text={fa ? "شرط قبلی با نوع جدید جایگزین شود؟" : "Replace the existing condition with the new type?"}
+            onClose={() => setConversion(null)}
+            actions={
+              <>
+                <Button type="button" tone="secondary" onClick={() => setConversion(null)}>
+                  {fa ? "انصراف" : "Cancel"}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (conversion) onChange(ownerNewPredicate(conversion, predicate.id));
+                    setConversion(null);
+                  }}
+                >
+                  {fa ? "تأیید" : "Confirm"}
+                </Button>
+              </>
+            }
+          />
+        </div>
+      )}
 
       {issues.length > 0 ? (
-        <ul role="alert" className="mt-3 space-y-1 rounded-lg border border-danger/30 bg-danger/5 p-2">
-          {issues.map((issue) => (
-            <li key={issue.nodeId + "-" + issue.code} className="text-xs font-medium text-danger">
-              {messages[ISSUE_LABEL_KEYS[issue.code]]}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div className="mt-3 min-w-0 space-y-2">
-        {node.children.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-surface/70 px-3 py-5 text-center">
-            <p className="text-sm font-medium">{fa ? "هنوز شرطی اضافه نشده است" : "No conditions added yet"}</p>
-            <p className="mt-1 text-xs text-muted">{fa ? "نوع شرط را انتخاب کنید تا ردیف آن فوراً اضافه شود." : "Choose a condition type to add its row immediately."}</p>
-          </div>
-        ) : (
-          node.children.map((child, index) => (
-            <div key={child.id} className="min-w-0">
-              {index > 0 && node.operator !== "not" ? (
-                <ConditionConnector operator={node.operator} locale={locale} />
-              ) : null}
-              <NodeView
-                node={child}
-                root={root}
-                depth={depth + 1}
-                isRoot={false}
-                locale={locale}
-                messages={messages}
-                ownerContext={ownerContext}
-                onChange={onChange}
-              />
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="mt-3 flex min-w-0 flex-wrap items-end gap-2 border-t border-border/60 pt-3">
-        <div className="min-w-0 flex-1">
-          <OwnerConditionSelect value="" locale={locale} onChange={addCondition} />
-        </div>
-        <Button
-          type="button"
-          tone="secondary"
-          className="min-h-10"
-          disabled={!canAddChild}
-          onClick={addSubgroup}
-        >
-          {fa ? "افزودن مجموعه شرط" : "Add condition set"}
-        </Button>
-      </div>
-      {isNot && node.children.length > 0 ? (
-        <p className="mt-2 text-[11px] text-muted">
-          {fa ? "برای معکوس کردن چند شرط، ابتدا آن‌ها را داخل یک مجموعه تو‌در‌تو قرار دهید." : "To invert multiple conditions, place them inside a nested set first."}
+        <p role="alert" className="text-xs font-semibold text-danger">
+          {messages[ISSUE_LABEL_KEYS[issues[0]!.code]]}
         </p>
       ) : null}
-      {!canAddChild ? (
-        <p className="mt-2 text-[11px] text-warning">{messages.notAddBlocked}</p>
-      ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -626,15 +421,58 @@ export function PreviewRuleBuilder({
       </header>
 
       <PaymentReferenceContext.Provider value={{ rows: paymentRows, ready: paymentReady, languageId: registry.locale.languageId }}>
-        <NodeView
-          node={root}
-          root={root}
-          depth={1}
-          isRoot
+        <AppConditionBuilder<PreviewPredicate>
+          value={previewRootToApp(root)}
+          onChange={(next) => onChange(appNodeToPreview(next))}
           locale={locale}
-          messages={messages}
-          ownerContext={ownerContext}
-          onChange={onChange}
+          testId="promotion-preview-rule-condition-tree"
+          maxDepth={PREVIEW_TREE_MAX_DEPTH}
+          maxNodes={PREVIEW_TREE_MAX_NODES}
+          createGroupId={() => previewNextNodeId(root, "group")}
+          renderConditionLabel={(predicate) => predicate.ownerCondition
+            ? ownerConditionLabel(predicate.ownerCondition.type, locale)
+            : previewFactLabel(predicate.field, locale)}
+          renderConditionEditor={({ value, onChange: update, depth }) => (
+            <RuleConditionEditor
+              predicate={value}
+              root={root}
+              depth={depth}
+              locale={locale}
+              messages={messages}
+              ownerContext={ownerContext}
+              onChange={update}
+            />
+          )}
+          renderAddCondition={({ onAdd, disabled }) => (
+            <div className={disabled ? "pointer-events-none opacity-50" : ""}>
+              <OwnerConditionSelect
+                value=""
+                locale={locale}
+                onChange={(type) => {
+                  const id = previewNextNodeId(root, "condition");
+                  onAdd({ kind: "condition", id, value: ownerNewPredicate(type, id) });
+                }}
+              />
+            </div>
+          )}
+          labels={{
+            all: messages.opAll,
+            allShort: fa ? "همه" : "All",
+            any: messages.opAny,
+            anyShort: fa ? "حداقل یکی" : "Any",
+            not: messages.opNot,
+            notToggle: fa ? "نتیجه برعکس شود" : "Invert result",
+            condition: fa ? "شرط" : "Condition",
+            addGroup: fa ? "افزودن مجموعه" : "Add set",
+            removeGroup: fa ? "حذف مجموعه" : "Remove set",
+            removeCondition: fa ? "حذف شرط" : "Remove condition",
+            emptyGroupTitle: fa ? "هنوز شرطی اضافه نشده است" : "No conditions added yet",
+            emptyGroupHint: fa ? "نوع شرط را انتخاب کنید تا ردیف آن فوراً اضافه شود." : "Choose a condition type to add its row immediately.",
+            connectorAll: fa ? "و" : "and",
+            connectorAny: fa ? "یا" : "or",
+            limitReached: messages.notAddBlocked,
+            itemCount: (count) => count.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " مورد" : " items"),
+          }}
         />
       </PaymentReferenceContext.Provider>
 
@@ -651,7 +489,6 @@ export function PreviewRuleBuilder({
   );
 }
 
-/** خلاصهٔ ساختاری یک درخت برای نمایش در فهرست الگوها/کمپین‌ها؛ بدون متن هاردکد. */
 export function previewConditionLeafCount(node: PreviewConditionNode): number {
   return previewTreeStats(node).predicateCount;
 }
