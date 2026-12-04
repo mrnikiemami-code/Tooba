@@ -707,7 +707,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("ReferenceId").HasDatabaseName("ix_promotion_condition_members_reference");
                     b.ToTable("promotion_condition_members", "promotion", t =>
                     {
-                        t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-00000000-0000-0000-000000000000'::uuid");
+                        t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                     });
                 });
 

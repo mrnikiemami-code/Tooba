@@ -28,7 +28,6 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_promotion_condition_selection_sets", x => x.selection_set_id);
-                    table.UniqueConstraint("ak_promotion_condition_selection_sets_node", x => x.node_id);
                     table.CheckConstraint("ck_promotion_condition_selection_sets_counts",
                         "member_count >= 0 AND maximum_members BETWEEN 1 AND 500000 AND member_count <= maximum_members AND revision >= 1");
                     table.ForeignKey("fk_promotion_condition_selection_sets_nodes",
@@ -56,6 +55,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 table: "promotion_condition_members",
                 type: "uuid",
                 nullable: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ux_promotion_condition_selection_sets_node",
+                schema: "promotion", table: "promotion_condition_selection_sets", column: "node_id", unique: true);
 
             migrationBuilder.Sql("""
                 UPDATE promotion.promotion_condition_members m
