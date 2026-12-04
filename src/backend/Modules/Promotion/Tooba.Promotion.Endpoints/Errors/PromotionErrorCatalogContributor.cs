@@ -22,6 +22,7 @@ public sealed class PromotionErrorCatalogContributor : IErrorCatalogContributor
         D(PromotionErrorCodes.NameRequired, ErrorClassification.Validation, 400, "Bad Request"),
         D(PromotionErrorCodes.CouponRequired, ErrorClassification.Validation, 400, "Bad Request"),
         D(PromotionErrorCodes.MutationRejected, ErrorClassification.Business, 400, "Bad Request"),
+        D(PromotionErrorCodes.AuthoringRevisionConflict, ErrorClassification.Conflict, 409, "Conflict"),
         D(PromotionErrorCodes.ActivateRejected, ErrorClassification.Business, 400, "Bad Request"),
         D(PromotionErrorCodes.DeactivateRejected, ErrorClassification.Business, 400, "Bad Request"),
         D(PromotionErrorCodes.MerchandisingCampaignMissing, ErrorClassification.NotFound, 404, "Not Found"),

@@ -36,7 +36,7 @@ public sealed class PromotionVersion
     public void AdvanceRevision(long expectedRevision, DateTimeOffset now)
     {
         if (State != "draft" || Revision != expectedRevision || Revision == long.MaxValue)
-            throw new ContractOperationException(PromotionErrorCodes.MutationRejected);
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         Revision++;
         UpdatedAt = now;
     }

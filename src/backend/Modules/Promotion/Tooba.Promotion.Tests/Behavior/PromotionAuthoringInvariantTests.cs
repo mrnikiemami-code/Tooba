@@ -1,4 +1,5 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
 using Xunit;
 
@@ -14,10 +15,14 @@ public sealed class PromotionAuthoringInvariantTests
         var version = PromotionVersion.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), 1, Now);
         version.AdvanceRevision(1, Now);
         Assert.Equal(2L, version.Revision);
-        Assert.Throws<ContractOperationException>(() => version.AdvanceRevision(1, Now));
+        Assert.Equal(PromotionErrorCodes.AuthoringRevisionConflict,
+            Assert.Throws<ContractOperationException>(() => version.AdvanceRevision(1, Now)).Code);
+        Assert.Equal(2L, version.Revision);
         version.Abandon(2, Now);
         Assert.Equal("abandoned", version.State);
-        Assert.Throws<ContractOperationException>(() => version.AdvanceRevision(3, Now));
+        Assert.Equal(PromotionErrorCodes.AuthoringRevisionConflict,
+            Assert.Throws<ContractOperationException>(() => version.AdvanceRevision(3, Now)).Code);
+        Assert.Equal(3L, version.Revision);
     }
 
     [Fact]

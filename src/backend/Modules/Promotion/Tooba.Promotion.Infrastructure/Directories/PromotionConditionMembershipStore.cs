@@ -84,7 +84,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new ContractOperationException(PromotionErrorCodes.MutationRejected);
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
         finally
         {

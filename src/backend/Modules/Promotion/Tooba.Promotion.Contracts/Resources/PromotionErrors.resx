@@ -44,4 +44,5 @@
   <data name="promotion.translation.locale_required" xml:space="preserve"><value>The translation locale is required.</value></data>
   <data name="promotion.translation.title_required" xml:space="preserve"><value>The translation title is required.</value></data>
   <data name="promotion.translation.name_required" xml:space="preserve"><value>The translation display name is required.</value></data>
+  <data name="promotion.authoring.revision_conflict" xml:space="preserve"><value>The draft has changed or is no longer editable. Reload before continuing.</value></data>
 </root>

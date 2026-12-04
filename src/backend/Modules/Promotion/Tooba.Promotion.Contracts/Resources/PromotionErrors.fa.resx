@@ -44,4 +44,5 @@
   <data name="promotion.translation.locale_required" xml:space="preserve"><value>زبان ترجمه الزامی است.</value></data>
   <data name="promotion.translation.title_required" xml:space="preserve"><value>عنوان ترجمه الزامی است.</value></data>
   <data name="promotion.translation.name_required" xml:space="preserve"><value>نام نمایشی ترجمه الزامی است.</value></data>
+  <data name="promotion.authoring.revision_conflict" xml:space="preserve"><value>نسخه پیش‌نویس تغییر کرده یا دیگر قابل ویرایش نیست. پیش از ادامه آن را دوباره بارگذاری کنید.</value></data>
 </root>

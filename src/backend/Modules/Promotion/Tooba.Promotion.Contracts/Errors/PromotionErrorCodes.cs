@@ -39,6 +39,7 @@ public static class PromotionErrorCodes
         NameRequired,
         CouponRequired,
         MutationRejected,
+        AuthoringRevisionConflict,
         ActivateRejected,
         DeactivateRejected,
 
@@ -127,6 +128,9 @@ public static class PromotionErrorCodes
 
     /// <summary>The promotion mutation was rejected by the aggregate invariant.</summary>
     public const string MutationRejected = "promotion.mutation.rejected";
+
+    /// <summary>The expected draft revision is stale or the draft is no longer editable.</summary>
+    public const string AuthoringRevisionConflict = "promotion.authoring.revision_conflict";
 
     /// <summary>The promotion could not be activated.</summary>
     public const string ActivateRejected = "promotion.activate.rejected";
