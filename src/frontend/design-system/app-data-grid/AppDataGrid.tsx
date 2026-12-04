@@ -54,7 +54,7 @@ import {
   type SavedViewSanitizeContext,
 } from "./saved-view-state";
 import type { AppGridFilterColumnDef } from "./filter-column-def";
-import { buildAgGridLocaleText, resolveGridLocale } from "./locale-text";
+import { buildAgGridLocaleText, resolveGridLocale, gridResourcesFor } from "./locale-text";
 import { exportRowsToCsv, exportRowsToXlsx } from "./export";
 import { COLUMN_FILTER_APPLY_PARAMS, filtersEqual, shouldCommitGridQuery } from "./filter-commit";
 import { commitSearchQuery } from "./search-commit";
@@ -73,6 +73,7 @@ export interface AppDataGridProps<T extends { id: string }> {
   columnDefs: ColDef<T>[];
   queryAdapter: GridQueryAdapter<T>;
   locale?: "fa" | "en";
+  culture?: string;
   direction?: "rtl" | "ltr";
   capabilities?: AppGridCapabilities;
   /** اسم موجودیت در footer صفحه‌بندی */
@@ -123,6 +124,7 @@ export function AppDataGrid<T extends { id: string }>({
   columnDefs,
   queryAdapter,
   locale = "fa",
+  culture = locale === "fa" ? "fa-IR" : "en-US",
   direction = "rtl",
   capabilities: capabilitiesInput,
   rowCountNoun,
@@ -149,10 +151,10 @@ export function AppDataGrid<T extends { id: string }>({
 }: AppDataGridProps<T>) {
   const capabilities = useMemo(() => resolveAppGridCapabilities(capabilitiesInput), [capabilitiesInput]);
   const messages = useMemo(
-    () => ({ ...resolveGridLocale(locale), ...messageOverrides }) as Record<LocaleKey, string>,
-    [locale, messageOverrides],
+    () => ({ ...resolveGridLocale(culture), ...messageOverrides }) as Record<LocaleKey, string>,
+    [culture, messageOverrides],
   );
-  const localeText = useMemo(() => buildAgGridLocaleText(locale), [locale]);
+  const localeText = useMemo(() => buildAgGridLocaleText(culture), [culture]);
   const [query, setQuery] = useState<GridServerQuery>(DEFAULT_GRID_QUERY);
   const [rows, setRows] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
@@ -726,7 +728,7 @@ export function AppDataGrid<T extends { id: string }>({
   const rowTo = Math.min(query.page * query.pageSize, total);
 
   return (
-    <div dir={direction} className="w-full" data-app-grid-shell data-grid-id={gridId}>
+    <div dir={direction} lang={culture} className="w-full" data-app-grid-shell data-grid-id={gridId}>
       <div data-app-grid-toolbar>
         <div data-app-grid-toolbar-row>
           {capabilities.search ? (
@@ -806,7 +808,7 @@ export function AppDataGrid<T extends { id: string }>({
           ) : null}
           {capabilities.rowSelection && selected.length > 0 ? (
             <span className="text-sm text-muted tabular-nums" data-testid="app-grid-selected-count">
-              {messages.selectedCount}: {selected.length.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}
+              {messages.selectedCount}: {selected.length.toLocaleString(culture)}
             </span>
           ) : null}
           <GridBulkToolbarActions actions={bulkActions} selected={(loading || error) && deselectRowIds !== undefined ? [] : selected} />
@@ -845,7 +847,7 @@ export function AppDataGrid<T extends { id: string }>({
           <div className="flex flex-wrap items-center gap-2" data-testid="app-grid-filter-chips">
             {query.search?.trim() ? (
               <button type="button" data-app-grid-chip onClick={clearAppliedSearch}>
-                <span>{locale === "fa" ? "جستجو" : "Search"}: {query.search.trim()}</span>
+                <span>{gridResourcesFor(culture).chrome.searchLabel}: {query.search.trim()}</span>
                 <span aria-hidden>×</span>
               </button>
             ) : null}
@@ -908,7 +910,7 @@ export function AppDataGrid<T extends { id: string }>({
           draftActiveFilterEntries.length > 0 ? (
             <div className="flex flex-col gap-2">
               <p className="text-sm font-medium">
-                {messages.activeFilters} ({draftActiveFilterEntries.length.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")})
+                {messages.activeFilters} ({draftActiveFilterEntries.length.toLocaleString(culture)})
               </p>
               <div className="flex flex-wrap gap-2">
                 {draftActiveFilterEntries.map(([conditionId, value, fieldId]) => (
@@ -1073,6 +1075,7 @@ export function AppDataGrid<T extends { id: string }>({
         rowCountNoun={rowCountNoun}
         fixedPageSize={pickerOptions?.pageSize}
         locale={locale}
+        culture={culture}
         messages={messages}
         load={(next) => void load(next)}
       />

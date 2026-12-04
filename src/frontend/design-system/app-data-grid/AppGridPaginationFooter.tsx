@@ -1,7 +1,7 @@
 "use client";
 
 import type { GridServerQuery } from "../data-grid/types.ts";
-import type { LocaleKey } from "./locale-text";
+import { gridResourcesFor, type LocaleKey } from "./locale-text";
 
 export const PAGE_SIZES = [10, 20, 25, 50, 100, 1000];
 
@@ -16,6 +16,7 @@ export function AppGridPaginationFooter({
   rowCountNoun,
   fixedPageSize,
   locale,
+  culture = locale === "fa" ? "fa-IR" : "en-US",
   messages,
   load,
 }: {
@@ -29,15 +30,17 @@ export function AppGridPaginationFooter({
   rowCountNoun?: { fa: string; en: string };
   fixedPageSize?: number;
   locale: "fa" | "en";
+  culture?: string;
   messages: Record<LocaleKey, string>;
   load: (next: GridServerQuery) => void;
 }) {
-  const num = (value: number) => value.toLocaleString(locale === "fa" ? "fa-IR" : "en-US");
+  const num = (value: number) => value.toLocaleString(culture);
+  const { chrome } = gridResourcesFor(culture);
   return (
     <div data-app-grid-pagination>
       <span className="text-muted tabular-nums">
-        {messages.showingRows} {num(rowFrom)} {locale === "fa" ? "تا" : "to"} {num(rowTo)} {locale === "fa" ? "از" : "of"} {num(total)}{" "}
-        {rowCountNoun ? (locale === "fa" ? rowCountNoun.fa : rowCountNoun.en) : locale === "fa" ? "ردیف" : "rows"}
+        {messages.showingRows} {num(rowFrom)} {chrome.rangeTo} {num(rowTo)} {chrome.rangeOf} {num(total)}{" "}
+        {rowCountNoun ? (locale === "fa" ? rowCountNoun.fa : rowCountNoun.en) : chrome.rows}
       </span>
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" data-app-grid-page-btn disabled={query.page <= 1 || loading} onClick={() => load({ ...query, page: query.page - 1 })}>

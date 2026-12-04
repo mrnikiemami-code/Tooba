@@ -42,3 +42,10 @@ test("fa locale exposes no raw English operator labels", () => {
     }
   }
 });
+
+test("grid text resources resolve regional cultures and preserve English fallback for unshipped languages", () => {
+  assert.deepEqual(buildAgGridLocaleText("fa-IR"), buildAgGridLocaleText("fa"));
+  assert.deepEqual(buildAgGridLocaleText("en-GB"), buildAgGridLocaleText("en"));
+  assert.deepEqual(buildAgGridLocaleText("ar-SA"), buildAgGridLocaleText("en"));
+  assert.deepEqual(buildAgGridLocaleText("de-DE"), buildAgGridLocaleText("en"));
+});

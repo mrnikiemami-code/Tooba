@@ -172,6 +172,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           {tab === "all" ? (
             <AppDataGrid
               {...allGrid}
+              culture={culture}
               key={pickerOptions ? "picker-all" : undefined}
               rowCountNoun={rowNoun}
               selectedRowIds={selectedIds}
@@ -187,6 +188,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           ) : (
             <AppDataGrid
               {...selectedGrid}
+              culture={culture}
               key={pickerOptions ? "picker-selected" : undefined}
               rowCountNoun={rowNoun}
               selectedRowIds={selectedIds}
