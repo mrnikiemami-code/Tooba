@@ -9,7 +9,7 @@
 **Recovery base:** `4edf107c5645638a5a1fb6fd04c215645392c5a6`  
 **Scope:** Promotion campaign tab — «شرایط دریافت»; scalable reference selection and durable draft editing  
 **Build / tests / migration:** NOT RUN in this recovery pass  
-**Latest source audit:** [64-COMMIT-SOURCE-AUDIT-2026-12-04.md](./64-COMMIT-SOURCE-AUDIT-2026-12-04.md) — current branch tip ef46c2cd1b; 64 commits / 165 files / +13,240 / -563.
+**Latest source audit:** [64-COMMIT-SOURCE-AUDIT-2026-12-04.md](./64-COMMIT-SOURCE-AUDIT-2026-12-04.md) — audited branch tip at the time of that audit: ef46c2cd1b; 64 commits / 165 files / +13,240 / -563.
 
 ## 1. What has been preserved in GitHub
 
@@ -113,11 +113,11 @@ Consequently:
 ## 8. Superseding 64-commit source audit (2026-12-04)
 
 **Canonical audit:** [64-COMMIT-SOURCE-AUDIT-2026-12-04.md](./64-COMMIT-SOURCE-AUDIT-2026-12-04.md)  
-**Current audited branch tip:** ef46c2cd1b83a20dda438639767439fd4fbb8df3  
+**Audited branch tip at the time of that audit:** ef46c2cd1b83a20dda438639767439fd4fbb8df3  
 **Audited range:** 7740f3199136e01b86c8304e347b9eb70f2f01c1 → ef46c2cd1b83a20dda438639767439fd4fbb8df3  
 **Verified compare:** 64 commits ahead / 0 behind; 165 files; +13,240 / -563.
 
-This section supersedes the earlier 13-commit recovery slice as the source-of-truth description of the current branch. The earlier 13-commit statement remains historically accurate for the candidate ending at fa3640d; it must not be used to claim that the current branch contains no React/frontend work. The later 64-commit range includes 18 Promotion preview files, 5 Design System files, feature/i18n changes, owner-reference UI and substantial Promotion backend work.
+This section supersedes the earlier 13-commit recovery slice as the source-of-truth description of the 64-commit audited range. The earlier 13-commit statement remains historically accurate for the candidate ending at fa3640d; it must not be used to claim that the current branch contains no React/frontend work. The later 64-commit range includes 18 Promotion preview files, 5 Design System files, feature/i18n changes, owner-reference UI and substantial Promotion backend work.
 
 This does **not** prove that any prior local uncommitted diff was recovered. The audit proves only committed GitHub source at the audited HEAD.
 
@@ -132,7 +132,7 @@ This does **not** prove that any prior local uncommitted diff was recovered. The
 - SQL filtering and bounded reference APIs are present, but real query-plan, index, 500k-member and latency evidence is not.
 - Build, tests, architecture guards, Host/Next runtime, migration application on both existing DEV databases and final acceptance remain NOT RUN / NOT PROVEN.
 
-**Next architect action:** follow Section 7 of the linked audit in order. Do not recreate existing backend foundations, do not start another parallel condition builder, do not hand off architecture decisions to OpenCode, and do not issue the final OpenCode execution task until the React ↔ durable Promotion API ↔ selection-session path and all-language localization are complete and architect-reviewed.
+**Historical next-action plan at the audit baseline:** follow Section 7 of the linked audit after the current owner-approved design-only rework in Section 9. Do not recreate existing backend foundations, do not start another parallel condition builder, do not hand off architecture decisions to OpenCode, and do not issue the final OpenCode execution task until the owner has accepted the revised UX and the later React ↔ durable Promotion API ↔ selection-session path and all-language localization are complete and architect-reviewed.
 
 **Branch/recovery constraints remain:** continue on opencode/iso-agents-002; no new branch, worktree, Host, port or database; no force-push, reset, rebase, clean or history rewrite.
 
@@ -140,6 +140,7 @@ This does **not** prove that any prior local uncommitted diff was recovered. The
 ## 9. Owner visual review — Offer selector and condition UX reset (2026-12-04)
 
 **Review state:** `VISUAL_REVIEW_REJECTED — DESIGN REWORK REQUIRED`  
+**Decision-record commit:** `2a3a2797b1f5b94d6a3693bb3f95e738e5e1e001`  
 **Reviewed source baseline:** `8e8c6522d269c10d7b2859bab06b9cf883e17ab3`  
 **Owner scope:** only the «شرایط دریافت» design preview, beginning with the Offer condition/selection experience. The owner explicitly wants to inspect and accept the design before API/durable-storage integration.  
 **Build/tests/migrations:** not independently verified by this documentation update. No migration, database, Host, port or backend change is authorized by this review.
@@ -149,7 +150,7 @@ This does **not** prove that any prior local uncommitted diff was recovered. The
 1. **Rules are independent.** Each Rule is a separate business/evaluation unit. There is no AND / OR / NOT composition between Rule cards and no campaign-level rule group. Do not add a logical-operator selector to `PreviewRuleManagement` or connect separate Rules through a boolean group.
 2. **Do not remove approved condition semantics.** The already-approved AND / OR / NOT semantics apply only to conditions inside one Rule (and to predicates that describe one Offer where applicable). Preserve the underlying typed condition-tree/domain/CQRS capabilities. Do not confuse intra-rule condition composition with inter-rule composition. The visible UI must explain intra-rule choices in business language rather than exposing raw `AND`, `OR`, `NOT`, `group`, `group 1` or tree terminology as the primary interaction.
 3. **Condition creation must have an immediate, visible result.** The current sequence of choosing a condition in a combo box and then pressing a separate add button is confusing; the owner reports that it can appear as if nothing happened. Redesign the interaction so the user chooses a clearly named condition and it immediately creates an editable, visible condition card/row. No empty technical group should be required before adding the first condition. The selected condition must be obvious and editable.
-4. **Offer selection must stay scalable and compact.** Never render 100 selected Offers as tags, chips, or a long inline list. The main form should show only a server-ready selected count and a single clear action to manage/review the selection. Review, search, paging, multi-select and clear operations belong inside the reusable grid-selection dialog.
+4. **Offer selection must stay scalable and compact.** Never render 100 selected Offers as tags, chips, or a long inline list. The main form should show only the selected count and a single clear action to manage/review the selection; after backend integration, that count must come from the server-owned selection set, not a browser-held full ID list. Review, search, paging, multi-select and clear operations belong inside the reusable grid-selection dialog.
 5. **Use the shared selection component correctly.** Source inspection at the reviewed baseline confirms both `PreviewOwnerOfferSelector` and the customer picker use the shared `AppGridSelectionDialog`. The Offer selector's separate inline `selectedRows.slice(0, 2)` preview is custom UI and is not the shared selector; remove that inline item preview in the redesign. Keep the shared dialog's selected-items view for reviewing large selections.
 6. **Simplify and align Offer controls.** Remove redundant explanatory paragraphs under the direct/dynamic mode buttons. Use a compact, consistently aligned control (only retain a direct-vs-filter choice if both modes remain necessary). Keep labels, heights, spacing and primary action placement consistent. Avoid duplicate headings, badges and helper copy that restate the same information.
 7. **Customer selection has the same usability problem.** Its condition-add flow must follow the same understandable interaction pattern and shared grid-selection behavior; do not create a separate one-off selector or show one tag per customer. In this design-only pass, Offer is the first review target; do not expand into a broad redesign of other campaign tabs.
