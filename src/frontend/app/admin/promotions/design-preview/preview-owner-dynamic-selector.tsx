@@ -305,7 +305,7 @@ function SelectorGroupEditor({
               <Button type="button" tone={node.operator === "all" ? "primary" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={node.operator === "all"} onClick={() => setOperator("all")}>
                 {fa ? "همه" : "All"}
               </Button>
-              <Button type="button" tone={node.operator === "any" ? "success" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={node.operator === "any"} onClick={() => setOperator("any")}>
+              <Button type="button" tone={node.operator === "any" ? "primary" : "ghost"} className={"min-h-8 px-3 text-xs " + (node.operator === "any" ? "bg-success text-white" : "")} aria-pressed={node.operator === "any"} onClick={() => setOperator("any")}>
                 {fa ? "حداقل یکی" : "Any"}
               </Button>
             </div>
