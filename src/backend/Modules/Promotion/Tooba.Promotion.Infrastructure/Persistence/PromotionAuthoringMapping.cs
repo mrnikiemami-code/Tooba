@@ -82,14 +82,65 @@ internal static class PromotionAuthoringMapping
                 .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotion_condition_nodes_parent");
         });
 
+        modelBuilder.Entity<PromotionConditionSelectionSet>(b =>
+        {
+            b.ToTable("promotion_condition_selection_sets", t =>
+                t.HasCheckConstraint("ck_promotion_condition_selection_sets_counts",
+                    "member_count >= 0 AND maximum_members BETWEEN 1 AND 500000 AND member_count <= maximum_members AND revision >= 1"));
+            b.HasKey(x => x.SelectionSetId).HasName("pk_promotion_condition_selection_sets");
+            b.Property(x => x.SelectionSetId).ValueGeneratedNever();
+            b.Property(x => x.ReferenceKind).HasMaxLength(32).IsRequired();
+            b.HasIndex(x => x.NodeId).IsUnique().HasDatabaseName("ux_promotion_condition_selection_sets_node");
+            b.HasIndex(x => new { x.PromotionVersionId, x.SelectionSetId })
+                .HasDatabaseName("ix_promotion_condition_selection_sets_version");
+            b.HasOne<PromotionConditionNode>().WithMany()
+                .HasForeignKey(x => new { x.PromotionVersionId, x.NodeId, x.NodeDepth })
+                .HasPrincipalKey(x => new { x.PromotionVersionId, x.NodeId, x.Depth })
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_promotion_condition_selection_sets_nodes");
+        });
+
         modelBuilder.Entity<PromotionConditionMember>(b =>
         {
             b.ToTable("promotion_condition_members", t =>
                 t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid"));
-            b.HasKey(x => new { x.NodeId, x.ReferenceId }).HasName("pk_promotion_condition_members");
+            b.HasKey(x => new { x.SelectionSetId, x.ReferenceId }).HasName("pk_promotion_condition_members");
             b.HasIndex(x => x.ReferenceId).HasDatabaseName("ix_promotion_condition_members_reference");
-            b.HasOne<PromotionConditionNode>().WithMany().HasForeignKey(x => x.NodeId)
-                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_promotion_condition_members_nodes");
+            b.HasOne<PromotionConditionSelectionSet>().WithMany().HasForeignKey(x => x.SelectionSetId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_promotion_condition_members_selection_sets");
+        });
+
+        modelBuilder.Entity<PromotionSelectionEditSession>(b =>
+        {
+            b.ToTable("promotion_selection_edit_sessions", t =>
+            {
+                t.HasCheckConstraint("ck_promotion_selection_edit_sessions_revision",
+                    "base_version_revision >= 1 AND base_set_revision >= 1 AND revision >= 1 AND member_count >= 0");
+                t.HasCheckConstraint("ck_promotion_selection_edit_sessions_state",
+                    "state IN ('editing','confirmed','cancelled','expired')");
+                t.HasCheckConstraint("ck_promotion_selection_edit_sessions_window",
+                    "expires_at > created_at AND (closed_at IS NULL OR closed_at >= created_at)");
+            });
+            b.HasKey(x => x.SessionId).HasName("pk_promotion_selection_edit_sessions");
+            b.Property(x => x.SessionId).ValueGeneratedNever();
+            b.Property(x => x.State).HasMaxLength(16).IsRequired();
+            b.HasIndex(x => x.ExpiresAt).HasDatabaseName("ix_promotion_selection_edit_sessions_expiry")
+                .HasFilter("state = 'editing'");
+            b.HasIndex(x => new { x.SelectionSetId, x.State, x.ExpiresAt })
+                .HasDatabaseName("ix_promotion_selection_edit_sessions_set_state");
+            b.HasOne<PromotionConditionSelectionSet>().WithMany().HasForeignKey(x => x.SelectionSetId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_promotion_selection_edit_sessions_sets");
+        });
+
+        modelBuilder.Entity<PromotionSelectionEditMember>(b =>
+        {
+            b.ToTable("promotion_selection_edit_members", t =>
+                t.HasCheckConstraint("ck_promotion_selection_edit_members_reference",
+                    "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid"));
+            b.HasKey(x => new { x.SessionId, x.ReferenceId }).HasName("pk_promotion_selection_edit_members");
+            b.HasIndex(x => new { x.SessionId, x.IsSelected, x.ReferenceId })
+                .HasDatabaseName("ix_promotion_selection_edit_members_effective");
+            b.HasOne<PromotionSelectionEditSession>().WithMany().HasForeignKey(x => x.SessionId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_promotion_selection_edit_members_sessions");
         });
     }
 }

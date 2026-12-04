@@ -610,19 +610,104 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     });
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionSelectionSet", b =>
                 {
+                    b.Property<Guid>("SelectionSetId").ValueGeneratedNever()
+                        .HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<Guid>("PromotionVersionId")
+                        .HasColumnType("uuid").HasColumnName("promotion_version_id");
                     b.Property<Guid>("NodeId")
                         .HasColumnType("uuid").HasColumnName("node_id");
+                    b.Property<short>("NodeDepth")
+                        .HasColumnType("smallint").HasColumnName("node_depth");
+                    b.Property<string>("ReferenceKind").IsRequired().HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("reference_kind");
+                    b.Property<int>("MemberCount")
+                        .HasColumnType("integer").HasColumnName("member_count");
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<int>("MaximumMembers")
+                        .HasColumnType("integer").HasColumnName("maximum_members");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.HasKey("SelectionSetId").HasName("pk_promotion_condition_selection_sets");
+                    b.HasIndex("NodeId").IsUnique().HasDatabaseName("ux_promotion_condition_selection_sets_node");
+                    b.HasIndex("PromotionVersionId", "SelectionSetId")
+                        .HasDatabaseName("ix_promotion_condition_selection_sets_version");
+                    b.ToTable("promotion_condition_selection_sets", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_promotion_condition_selection_sets_counts",
+                            "member_count >= 0 AND maximum_members BETWEEN 1 AND 500000 AND member_count <= maximum_members AND revision >= 1");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionSelectionEditSession", b =>
+                {
+                    b.Property<Guid>("SessionId").ValueGeneratedNever()
+                        .HasColumnType("uuid").HasColumnName("session_id");
+                    b.Property<Guid>("SelectionSetId")
+                        .HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<long>("BaseVersionRevision")
+                        .HasColumnType("bigint").HasColumnName("base_version_revision");
+                    b.Property<long>("BaseSetRevision")
+                        .HasColumnType("bigint").HasColumnName("base_set_revision");
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<int>("MemberCount")
+                        .HasColumnType("integer").HasColumnName("member_count");
+                    b.Property<string>("State").IsRequired().HasMaxLength(16)
+                        .HasColumnType("character varying(16)").HasColumnName("state");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("expires_at");
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("closed_at");
+                    b.HasKey("SessionId").HasName("pk_promotion_selection_edit_sessions");
+                    b.HasIndex("ExpiresAt").HasDatabaseName("ix_promotion_selection_edit_sessions_expiry")
+                        .HasFilter("state = 'editing'");
+                    b.HasIndex("SelectionSetId", "State", "ExpiresAt")
+                        .HasDatabaseName("ix_promotion_selection_edit_sessions_set_state");
+                    b.ToTable("promotion_selection_edit_sessions", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_promotion_selection_edit_sessions_revision",
+                            "base_version_revision >= 1 AND base_set_revision >= 1 AND revision >= 1 AND member_count >= 0");
+                        t.HasCheckConstraint("ck_promotion_selection_edit_sessions_state",
+                            "state IN ('editing','confirmed','cancelled','expired')");
+                        t.HasCheckConstraint("ck_promotion_selection_edit_sessions_window",
+                            "expires_at > created_at AND (closed_at IS NULL OR closed_at >= created_at)");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionSelectionEditMember", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid").HasColumnName("session_id");
                     b.Property<Guid>("ReferenceId")
                         .HasColumnType("uuid").HasColumnName("reference_id");
+                    b.Property<bool>("IsSelected")
+                        .HasColumnType("boolean").HasColumnName("is_selected");
+                    b.HasKey("SessionId", "ReferenceId").HasName("pk_promotion_selection_edit_members");
+                    b.HasIndex("SessionId", "IsSelected", "ReferenceId")
+                        .HasDatabaseName("ix_promotion_selection_edit_members_effective");
+                    b.ToTable("promotion_selection_edit_members", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_promotion_selection_edit_members_reference",
+                            "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
 
-                    b.HasKey("NodeId", "ReferenceId").HasName("pk_promotion_condition_members");
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>
+                {
+                    b.Property<Guid>("SelectionSetId")
+                        .HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid").HasColumnName("reference_id");
+                    b.HasKey("SelectionSetId", "ReferenceId").HasName("pk_promotion_condition_members");
                     b.HasIndex("ReferenceId").HasDatabaseName("ix_promotion_condition_members_reference");
-
                     b.ToTable("promotion_condition_members", "promotion", t =>
                     {
-                        t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-00000000-0000-0000-000000000000'::uuid");
                     });
                 });
 
@@ -642,10 +727,31 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotion_condition_nodes_parent");
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionSelectionSet", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", null).WithMany()
+                        .HasForeignKey("PromotionVersionId", "NodeId", "NodeDepth")
+                        .HasPrincipalKey("PromotionVersionId", "NodeId", "Depth")
+                        .OnDelete(DeleteBehavior.Cascade).IsRequired()
+                        .HasConstraintName("fk_promotion_condition_selection_sets_nodes");
+                });
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>
                 {
-                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", null).WithMany().HasForeignKey("NodeId")
-                        .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_promotion_condition_members_nodes");
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionSelectionSet", null).WithMany()
+                        .HasForeignKey("SelectionSetId").OnDelete(DeleteBehavior.Cascade).IsRequired()
+                        .HasConstraintName("fk_promotion_condition_members_selection_sets");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionSelectionEditSession", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionSelectionSet", null).WithMany()
+                        .HasForeignKey("SelectionSetId").OnDelete(DeleteBehavior.Cascade).IsRequired()
+                        .HasConstraintName("fk_promotion_selection_edit_sessions_sets");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionSelectionEditMember", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionSelectionEditSession", null).WithMany()
+                        .HasForeignKey("SessionId").OnDelete(DeleteBehavior.Cascade).IsRequired()
+                        .HasConstraintName("fk_promotion_selection_edit_members_sessions");
                 });
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionDefinition", b =>
                 {

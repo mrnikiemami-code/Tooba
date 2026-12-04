@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed class PromotionAuthoringMigrationMetadataTests
 {
     private static readonly Type[] AuthoringTypes =
-        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionDefinition), typeof(CommercialCampaign)];
+        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign)];
 
     [Fact]
     public void New_authoring_tables_match_the_frozen_snapshot()
@@ -47,6 +47,12 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("fk_promotion_condition_nodes_parent", script);
         Assert.Contains("ix_promotion_versions_single_draft", script);
         Assert.Contains("member_count", script);
+        var selection = migrator.GenerateScript("20261204126000_PromotionQualifyingQuantity", "20261204127000_PromotionSelectionEditSessions");
+        Assert.Contains("promotion_condition_selection_sets", selection);
+        Assert.Contains("promotion_selection_edit_sessions", selection);
+        Assert.Contains("promotion_selection_edit_members", selection);
+        Assert.Contains("selection_set_id", selection);
+        Assert.Contains("Cannot downgrade while selection edit sessions are active", migrator.GenerateScript("20261204127000_PromotionSelectionEditSessions", "20261204126000_PromotionQualifyingQuantity"));
         Assert.DoesNotContain("ALTER TABLE promotion.promotions ", script);
         Assert.DoesNotContain("UPDATE promotion.promotions ", script);
         Assert.DoesNotContain("DROP TABLE promotion.promotions", script);
