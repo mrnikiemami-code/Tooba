@@ -24,7 +24,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var (version, node, ownerSellerId) = await LoadAsync(scope, versionId, nodeId, false, token);
         await tx.CommitAsync(token);
-        return new PromotionMembershipTarget(node.PredicateFact!, node.MemberCount, version.Revision, ownerSellerId);
+        return new PromotionMembershipTarget(node.MembershipReferenceFact!, node.MemberCount, version.Revision, ownerSellerId);
     }
 
     public async Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
@@ -74,7 +74,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         try
         {
             var (version, node, ownerSellerId) = await LoadAsync(scope, versionId, nodeId, true, token);
-            if (ownerSellerId != expectedOwnerSellerId || node.PredicateFact != expectedFact)
+            if (ownerSellerId != expectedOwnerSellerId || node.MembershipReferenceFact != expectedFact)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
             // UPDATE با شرط revision قدیمی؛ تا COMMIT این ردیف قفل می‌ماند.
             version.AdvanceRevision(expectedRevision, clock.UtcNow);
@@ -134,7 +134,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             .SingleOrDefaultAsync(token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var node = await nodes.SingleOrDefaultAsync(x => x.PromotionVersionId == versionId
-            && x.NodeId == nodeId && x.NodeKind == "predicate" && x.PredicateFamily == "target", token)
+            && x.NodeId == nodeId && x.NodeKind == "predicate"
+            && (x.PredicateFamily == "target" || x.PredicateFamily == "qualifying_quantity"), token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         return (target.Version, node, target.OwnerSellerId);
     }

@@ -41,9 +41,12 @@ public sealed class PromotionConditionNode
     public TimeOnly? ValueTimeTo { get; private set; }
 
     public string[]? ReferenceCodes { get; private set; }
+    public string? ReferenceKind { get; private set; }
     public Guid[]? PaymentMethodIds { get; private set; }
 
     public bool IsDirectTarget => NodeKind == "predicate" && PredicateFamily == "target";
+    public bool IsMembershipPredicate => NodeKind == "predicate" && (PredicateFamily is "target" or "qualifying_quantity");
+    public string? MembershipReferenceFact => PredicateFamily == "qualifying_quantity" ? ReferenceKind : IsDirectTarget ? PredicateFact : null;
     public bool IsSingleton => ComparisonOperator is "eq" or "neq";
 
     public static PromotionConditionNode CreateGroup(
@@ -111,6 +114,22 @@ public sealed class PromotionConditionNode
         return node;
     }
 
+    public static PromotionConditionNode CreateQualifyingQuantity(Guid id, Guid versionId,
+        PromotionConditionNode parent, int sortOrder, PromotionQualifyingQuantityOperands operands, DateTimeOffset now)
+    {
+        if (parent is null || operands is null) Reject();
+        operands!.RequireValid();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = "qualifying_quantity";
+        node.PredicateFact = "qualifying_quantity";
+        node.ReferenceKind = operands.ReferenceKind;
+        node.ComparisonOperator = operands.Operator;
+        node.ValueAmount = operands.Value;
+        node.ValueAmountUpper = operands.UpperValue;
+        return node;
+    }
+
     public static bool IsTargetFact(string fact) => fact is
         "offer_id" or "product_id" or "variant_id" or "brand_id" or "category_id" or "seller_party_id";
 
@@ -142,7 +161,7 @@ public sealed class PromotionConditionNode
     public void RequireMembershipCount(int resultingCount)
     {
         // صفر فقط به‌عنوان پیش‌نویس ناقص مجاز است؛ انتشار در این مرحله وجود ندارد.
-        if (!IsDirectTarget || resultingCount < 0 || (IsSingleton && resultingCount > 1)) Reject();
+        if (!IsMembershipPredicate || resultingCount < 0 || (PredicateFamily == "target" && IsSingleton && resultingCount > 1)) Reject();
     }
 
     /// <summary>تغییر تعداد با تفاضل اعضای واقعاً اضافه/حذف‌شده، نه تعداد درخواست خام.</summary>

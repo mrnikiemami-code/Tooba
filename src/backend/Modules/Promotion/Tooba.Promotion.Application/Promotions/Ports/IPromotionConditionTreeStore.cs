@@ -12,11 +12,11 @@ public interface IPromotionConditionTreeStore
 }
 
 public sealed record PromotionConditionNodeInput(string? GroupOperator, string? TargetFact,
-    string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null);
+    string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null);
 
 public sealed record PromotionConditionNodeView(Guid NodeId, Guid? ParentNodeId, short Depth,
     int SortOrder, string NodeKind, string? GroupOperator, string? PredicateFact,
-    string? ComparisonOperator, bool IncludeDescendants, int MemberCount, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null);
+    string? ComparisonOperator, bool IncludeDescendants, int MemberCount, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null);
 
 public sealed record PromotionConditionNodeReceipt(PromotionConditionNodeView Node, long Revision);
 public sealed record PromotionConditionNodePage(IReadOnlyList<PromotionConditionNodeView> Rows, int TotalCount, long Revision);

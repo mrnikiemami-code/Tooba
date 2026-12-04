@@ -38,7 +38,13 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             parent.RequireAppendChild(last.HasValue);
             if (last == int.MaxValue) Invalid();
             var sort = last.GetValueOrDefault(-1) + 1;
-            if (input.ReferenceSet is { } refs)
+            if (input.QualifyingQuantity is { } qualifying)
+            {
+                if (input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
+                    || input.IncludeDescendants || input.Scalar is not null || input.ReferenceSet is not null) Invalid();
+                node = PromotionConditionNode.CreateQualifyingQuantity(ids.NewId(), versionId, parent, sort, qualifying, now);
+            }
+            else if (input.ReferenceSet is { } refs)
             {
                 if (input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
                     || input.IncludeDescendants || input.Scalar is not null) Invalid();
@@ -105,7 +111,13 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                         x.ValueDateFrom, x.ValueDateTo, x.ValueTimeFrom, x.ValueTimeTo) : null, x.PredicateFamily == "context_set" || x.PredicateFamily == "logistics_set"
                     || x.PredicateFamily == "payment_set" || x.PredicateFamily == "weekday_set"
                     ? new PromotionReferenceSetOperands(x.PredicateFact!, x.ComparisonOperator!,
-                        x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null))
+                        x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null,
+                x.PredicateFamily == "qualifying_quantity"
+                    ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
+                        x.ValueAmount!.Value, x.ValueAmountUpper) : null,
+                x.PredicateFamily == "qualifying_quantity"
+                    ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
+                        x.ValueAmount!.Value, x.ValueAmountUpper) : null))
             .ToArrayAsync(token);
         await tx.CommitAsync(token);
         return new(rows, total, version.Revision);
