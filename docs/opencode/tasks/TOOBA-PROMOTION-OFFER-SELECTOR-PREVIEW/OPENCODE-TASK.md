@@ -1,3 +1,7 @@
+> **STATUS: SUPERSEDED BY OWNER VISUAL REVIEW (2026-12-04).** The preview was shown to the owner and its UX was rejected for redesign. Do not execute this task again or treat its old visual acceptance list as current. In particular, selected Offer rows must not be rendered inline, and raw nested AND/OR/NOT/group controls must not be treated as the required user-facing experience. Preserve approved condition semantics inside one Rule, but Rules themselves are independent. The next work is an architect-owned **design-only** revision; no API/CQRS integration or migration until owner visual approval. See [Recovery Checkpoint §9](../TOOBA-PROMOTION-ELIGIBILITY-RECOVERY/RECOVERY-CHECKPOINT-2026-12-04.md#9-owner-visual-review--offer-selector-and-condition-ux-reset-2026-12-04).
+
+---
+
 # TOOBA-PROMOTION-OFFER-SELECTOR-PREVIEW
 
 Task-ID: TOOBA-PROMOTION-OFFER-SELECTOR-PREVIEW

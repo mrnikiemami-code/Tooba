@@ -7,12 +7,32 @@
 
 **Owner decision (2026-12-04):** The ChatGPT architect does **not** have a usable OpenCode Bridge in this environment. Do not make Bridge access a prerequisite, do not keep retrying Bridge, and do not claim access to the prior local working tree or its uncommitted diff. GitHub repository access is available and is the source of truth for the work the architect can inspect and preserve.
 
-**Current work:** Complete the Promotion campaign tab «شرایط دریافت» end-to-end. The architect owns source inspection, architecture decisions, React/UI implementation, API-to-CQRS integration, localization, validation, documentation and incremental commits directly to the existing GitHub branch `opencode/iso-agents-002`. OpenCode is reserved for the final bounded execution task: build, automated/runtime tests and the already-authorized migrations against the two existing DEV databases. Do not hand OpenCode architecture discovery or open-ended implementation.
+**Immediate current work (owner override 2026-12-04):** design-only rework of the «شرایط دریافت» React preview, starting with Offer selection and the condition-creation UX. The owner must visually approve this design before any API/CQRS/durable-selection integration begins. The architect owns source inspection, UX/architecture decisions, React implementation and incremental documentation/source commits directly on `opencode/iso-agents-002`. OpenCode must not redesign this feature and must not receive another build/integration task until the owner accepts the revised design. **Later stage:** after visual approval, complete the React-to-Promotion API/CQRS/durable selection-session integration, all-language localization and source review; only then issue the bounded OpenCode build/test/migration task for the two existing DEV databases.
 
 **Recovery truth:** The prior chat activity log records that the architect inspected branches and Promotion sources, designed remote selection, repaired selection architecture, advanced the redesign, implemented validation coverage and worked on the conditions authoring path. These activity records establish the workstream and intent, but do not contain a recoverable source diff. The recovered backend chain is preserved through `fa3640d`; recovery/checkpoint commits are `cb87bb7` and `b71e5fa`. The 13-commit implementation chain changes 33 files (+2,491/-259) but has no changed `src/frontend/**` paths. Therefore the exact final React changes from the previous chat remain **unverified / not recovered**. Never claim they were recovered or silently discard the gap. Reconstruct missing UI work from the existing source, requirements and previous activity descriptions as new, reviewed commits.
 
 **Superseding 64-commit source audit (2026-12-04):** the current audited branch tip is ef46c2cd1b83a20dda438639767439fd4fbb8df3. The range 7740f3199136e01b86c8304e347b9eb70f2f01c1 → ef46c2cd1b83a20dda438639767439fd4fbb8df3 contains 64 commits, 165 files and +13,240 / -563 lines. Read [the complete source audit](../opencode/tasks/TOOBA-PROMOTION-ELIGIBILITY-RECOVERY/64-COMMIT-SOURCE-AUDIT-2026-12-04.md) and Section 8 of the recovery checkpoint before continuing. The older 13-commit / no-frontend statement above describes only the earlier fa3640d recovery slice; it is not the current branch scope. The current branch contains React preview/editor work as well as the expanded Promotion backend foundation. Do not recreate existing work: the remaining critical gap is end-to-end React integration with durable Promotion draft/tree/selection-session APIs, plus all-language localization and unexecuted validation. The prior local uncommitted diff remains unverified; only committed GitHub source is audited.
 
+
+
+## Latest owner override — Promotion «شرایط دریافت» visual review (2026-12-04)
+
+**Authority:** [Recovery Checkpoint §9](../opencode/tasks/TOOBA-PROMOTION-ELIGIBILITY-RECOVERY/RECOVERY-CHECKPOINT-2026-12-04.md#9-owner-visual-review--offer-selector-and-condition-ux-reset-2026-12-04)  
+**Reviewed source baseline:** `8e8c6522d269c10d7b2859bab06b9cf883e17ab3` on `opencode/iso-agents-002`.  
+**Status:** current preview visually rejected; architect design rework required; design-only until owner approval.
+
+Binding interpretation:
+- Rule cards are independent. There is no AND/OR/NOT between separate Rules and no campaign-level rule group.
+- Preserve approved AND/OR/NOT condition semantics **inside one Rule**; simplify the UX and use business wording. Do not delete condition-tree/domain capability or conflate it with rule composition.
+- The condition-add interaction must immediately create a visible editable condition; no confusing combo-plus-separate-add/no-op flow and no requirement to create an empty technical group first.
+- Offer selection must not render selected items as inline tags or rows. The shared `AppGridSelectionDialog` is already used by both Offer and Customer pickers; remove the Offer-specific inline two-row preview and show only the selected count plus a clear manage/review action.
+- Remove redundant Offer mode-button helper text and align controls. Customer selection has the same UX concern and must follow the same reusable interaction pattern, but Offer remains the first visual-review target.
+- Current preview uses local UI state/sample references; **do not connect API/CQRS/durable selection sessions yet**. No migrations, database, Host, port, branch or worktree changes. Owner approval is required before integration.
+- The prior `TOOBA-PROMOTION-OFFER-SELECTOR-PREVIEW` OpenCode task is superseded for visual acceptance. Its requirements to verify visible selected-row summaries and raw nested logical controls are historical, not current UX acceptance criteria. See its status banner and Recovery Checkpoint §9.
+
+**Next architect action:** redesign only the Offer selector and condition-creation experience on the existing branch; commit a coherent design-only milestone; return the same preview route for owner review. Overall feature remains PARTIAL. Do not infer build/test/migration success from the screenshot.
+
+---
 
 **Mandatory continuity protocol (prevents loss at chat/session limits):**
 1. Work only from the actual GitHub branch tip; verify branch and HEAD before each implementation batch. Keep `opencode/iso-agents-002`; no new branch, worktree, Host, port or database.

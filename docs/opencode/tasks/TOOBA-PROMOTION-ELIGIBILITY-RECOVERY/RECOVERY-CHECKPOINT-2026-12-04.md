@@ -1,6 +1,6 @@
 # TOOBA Promotion Eligibility — Recovery Checkpoint (2026-12-04)
 
-**Status:** PARTIAL — committed backend candidate preserved; previous-session uncommitted React diff is unknown; architect continues via GitHub without Bridge  
+**Status:** PARTIAL — owner visually rejected the current Offer/condition UX and requested a design-only rework; backend/API integration is deferred until visual approval; architect continues via GitHub without Bridge  
 **Repository:** `mrnikiemami-code/Tooba`  
 **Branch:** `opencode/iso-agents-002`  
 **Recovered implementation baseline:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
@@ -135,3 +135,48 @@ This does **not** prove that any prior local uncommitted diff was recovered. The
 **Next architect action:** follow Section 7 of the linked audit in order. Do not recreate existing backend foundations, do not start another parallel condition builder, do not hand off architecture decisions to OpenCode, and do not issue the final OpenCode execution task until the React ↔ durable Promotion API ↔ selection-session path and all-language localization are complete and architect-reviewed.
 
 **Branch/recovery constraints remain:** continue on opencode/iso-agents-002; no new branch, worktree, Host, port or database; no force-push, reset, rebase, clean or history rewrite.
+
+
+## 9. Owner visual review — Offer selector and condition UX reset (2026-12-04)
+
+**Review state:** `VISUAL_REVIEW_REJECTED — DESIGN REWORK REQUIRED`  
+**Reviewed source baseline:** `8e8c6522d269c10d7b2859bab06b9cf883e17ab3`  
+**Owner scope:** only the «شرایط دریافت» design preview, beginning with the Offer condition/selection experience. The owner explicitly wants to inspect and accept the design before API/durable-storage integration.  
+**Build/tests/migrations:** not independently verified by this documentation update. No migration, database, Host, port or backend change is authorized by this review.
+
+### 9.1 Owner decisions that are binding
+
+1. **Rules are independent.** Each Rule is a separate business/evaluation unit. There is no AND / OR / NOT composition between Rule cards and no campaign-level rule group. Do not add a logical-operator selector to `PreviewRuleManagement` or connect separate Rules through a boolean group.
+2. **Do not remove approved condition semantics.** The already-approved AND / OR / NOT semantics apply only to conditions inside one Rule (and to predicates that describe one Offer where applicable). Preserve the underlying typed condition-tree/domain/CQRS capabilities. Do not confuse intra-rule condition composition with inter-rule composition. The visible UI must explain intra-rule choices in business language rather than exposing raw `AND`, `OR`, `NOT`, `group`, `group 1` or tree terminology as the primary interaction.
+3. **Condition creation must have an immediate, visible result.** The current sequence of choosing a condition in a combo box and then pressing a separate add button is confusing; the owner reports that it can appear as if nothing happened. Redesign the interaction so the user chooses a clearly named condition and it immediately creates an editable, visible condition card/row. No empty technical group should be required before adding the first condition. The selected condition must be obvious and editable.
+4. **Offer selection must stay scalable and compact.** Never render 100 selected Offers as tags, chips, or a long inline list. The main form should show only a server-ready selected count and a single clear action to manage/review the selection. Review, search, paging, multi-select and clear operations belong inside the reusable grid-selection dialog.
+5. **Use the shared selection component correctly.** Source inspection at the reviewed baseline confirms both `PreviewOwnerOfferSelector` and the customer picker use the shared `AppGridSelectionDialog`. The Offer selector's separate inline `selectedRows.slice(0, 2)` preview is custom UI and is not the shared selector; remove that inline item preview in the redesign. Keep the shared dialog's selected-items view for reviewing large selections.
+6. **Simplify and align Offer controls.** Remove redundant explanatory paragraphs under the direct/dynamic mode buttons. Use a compact, consistently aligned control (only retain a direct-vs-filter choice if both modes remain necessary). Keep labels, heights, spacing and primary action placement consistent. Avoid duplicate headings, badges and helper copy that restate the same information.
+7. **Customer selection has the same usability problem.** Its condition-add flow must follow the same understandable interaction pattern and shared grid-selection behavior; do not create a separate one-off selector or show one tag per customer. In this design-only pass, Offer is the first review target; do not expand into a broad redesign of other campaign tabs.
+8. **Keep business semantics distinct.** Direct Offer matching (for example, whether one or all selected Offers must be present) is not the same thing as combining independent Rules. Preserve only the owner-approved Offer membership behavior and express it in clear Persian/registered-locale language; do not expose it as campaign-level rule logic.
+
+### 9.2 Source-grounded diagnosis at the reviewed baseline
+
+- `PreviewOwnerOfferSelector` uses the shared `AppGridSelectionDialog` for the actual grid picker.
+- The same shared dialog is used by `CustomerValueEditor` in `PreviewTargetCustomers`.
+- The Offer selector additionally renders up to two selected rows inline and a “more” message; this duplicates the dialog's selected-items experience and is explicitly rejected by the owner.
+- The Offer direct/dynamic mode buttons contain secondary explanatory text that the owner found excessive and poorly aligned.
+- `OwnerDynamicSelector` exposes nested group controls with raw AND / OR / NOT labels.
+- `PreviewRuleBuilder` exposes group/condition vocabulary and a condition-type selector plus a separate add action. This is the flow that must become immediate and understandable.
+- `PreviewRuleManagement` renders separate Rule cards; keep that independence and do not add cross-rule boolean composition.
+- The reviewed picker remains preview/fixture-oriented and stores `OwnerRef[]` in local UI state. This is not proof of the durable server-owned selection session being connected.
+
+### 9.3 Design-only implementation boundary
+
+For the next architect milestone:
+
+- Work on the same branch, `opencode/iso-agents-002`, and preserve all existing source and backend commits.
+- Redesign only the React design-preview UX needed for Offer selection and the shared condition-add interaction.
+- Keep the preview stage local/fixture-backed where it is today; do **not** connect the Promotion API, CQRS draft/tree endpoints or durable selection edit-session endpoints yet.
+- Do not change Domain, Application, Contracts, Infrastructure, API handlers, migrations, database schema, Host, edition switching or other campaign tabs.
+- Do not remove typed condition-tree/domain support merely to simplify the UI.
+- Keep all-language Language Registry localization as a later mandatory completion gate; do not treat the current FA/EN preview toggle as satisfying AQ-01.
+- Commit the coherent design-only milestone to this same branch and return the preview URL plus exact changed files. The owner must visually approve it before the separate integration milestone is started.
+- Do not issue another OpenCode build/integration task until the architect has completed the redesign and the owner has accepted the visual result.
+
+**Current next action:** architect-owned design-only revision of the Offer selector and condition-creation flow. The previous Offer preview task is historical/superseded; see its status banner. Overall Promotion eligibility remains **PARTIAL**, not accepted or production-ready.
