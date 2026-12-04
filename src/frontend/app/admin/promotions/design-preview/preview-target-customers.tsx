@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { RuleType } from "react-querybuilder";
 import {
   AppConditionBuilder,
   AppGridSelectionDialog,
+  AppMultiSelect,
   Button,
   Card,
   SearchableSelect,
   createClientGridQueryAdapter,
   formatJalaliDate,
   type AppConditionField,
-  type AppConditionValueEditorProps,
+  type AppConditionTreeCondition,
+  type AppConditionTreeGroup,
+  type AppConditionTreeNode,
 } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
 import { loadAdminCustomers, queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
@@ -162,6 +165,237 @@ function CustomerPicker({
   );
 }
 
+function customerConditionToAppNode(
+  condition: PreviewCustomerCondition,
+  fallbackId: string,
+): AppConditionTreeGroup<CustomerRule> {
+  const id = typeof condition.id === "string" && condition.id ? condition.id : fallbackId;
+  const operator = condition.combinator === "or" ? "any" : "all";
+  const children: AppConditionTreeNode<CustomerRule>[] = condition.rules.map((node, index) => {
+    if ("rules" in node) {
+      return customerConditionToAppNode(node as PreviewCustomerCondition, id + "-group-" + index);
+    }
+    const rule = node as CustomerRule;
+    const ruleId = typeof rule.id === "string" && rule.id ? rule.id : id + "-rule-" + index;
+    return {
+      kind: "condition",
+      id: ruleId,
+      value: { ...rule, id: ruleId },
+    };
+  });
+
+  if (condition.not) {
+    const inner = children.length > 1
+      ? [{ kind: "group" as const, id: id + "-inner", operator, children }]
+      : children;
+    return { kind: "group", id, operator: "not", children: inner };
+  }
+  return { kind: "group", id, operator, children };
+}
+
+function customerConditionToAppGroup(condition: PreviewCustomerCondition): AppConditionTreeGroup<CustomerRule> {
+  return customerConditionToAppNode(condition, "customer-condition-root");
+}
+
+function appConditionNodeToCustomer(node: AppConditionTreeNode<CustomerRule>): CustomerRule | PreviewCustomerCondition {
+  if (node.kind === "condition") return node.value;
+  return appConditionGroupToCustomer(node);
+}
+
+function appConditionGroupToCustomer(group: AppConditionTreeGroup<CustomerRule>): PreviewCustomerCondition {
+  if (group.operator === "not") {
+    const only = group.children[0];
+    if (only?.kind === "group" && only.operator !== "not") {
+      return {
+        id: group.id,
+        combinator: only.operator === "any" ? "or" : "and",
+        not: true,
+        rules: only.children.map(appConditionNodeToCustomer),
+      } as PreviewCustomerCondition;
+    }
+    return {
+      id: group.id,
+      combinator: "and",
+      not: true,
+      rules: group.children.map(appConditionNodeToCustomer),
+    } as PreviewCustomerCondition;
+  }
+
+  return {
+    id: group.id,
+    combinator: group.operator === "any" ? "or" : "and",
+    not: false,
+    rules: group.children.map(appConditionNodeToCustomer),
+  } as PreviewCustomerCondition;
+}
+
+function nextCustomerConditionId(root: PreviewCustomerCondition, prefix: string): string {
+  const ids = new Set<string>();
+  const visit = (group: PreviewCustomerCondition) => {
+    if (typeof group.id === "string") ids.add(group.id);
+    for (const node of group.rules) {
+      if ("rules" in node) visit(node as PreviewCustomerCondition);
+      else if (typeof (node as CustomerRule).id === "string") ids.add((node as CustomerRule).id!);
+    }
+  };
+  visit(root);
+  let index = 1;
+  while (ids.has(prefix + "-" + index)) index += 1;
+  return prefix + "-" + index;
+}
+
+function CustomerRuleEditor({
+  rule,
+  fields,
+  locale,
+  onChange,
+}: {
+  rule: CustomerRule;
+  fields: readonly AppConditionField[];
+  locale: PreviewLocale;
+  onChange: (rule: CustomerRule) => void;
+}) {
+  const fa = locale === "fa";
+  const field = fields.find((item) => item.name === rule.field);
+  if (!field) return <p className="text-xs text-danger">{String(rule.field)}</p>;
+  const fieldLabel = fa ? field.labelFa : field.labelEn;
+  const value = Array.isArray(rule.value) ? rule.value.map(String) : [];
+
+  return (
+    <div className="grid min-w-0 gap-3">
+      <label className="grid min-w-0 gap-1 text-sm sm:max-w-xs">
+        <span>{fa ? "نحوه تطبیق" : "Matching operator"}</span>
+        <Select
+          value={rule.operator === "notIn" ? "notIn" : "in"}
+          onChange={(event) => onChange({ ...rule, operator: event.target.value })}
+        >
+          <option value="in">{fa ? "شامل موارد انتخاب‌شده باشد" : "Includes selected values"}</option>
+          <option value="notIn">{fa ? "شامل موارد انتخاب‌شده نباشد" : "Excludes selected values"}</option>
+        </Select>
+      </label>
+      {field.valueEditor === "customer-picker" ? (
+        <CustomerPicker
+          value={rule.value}
+          onChange={(next) => onChange({ ...rule, value: next })}
+          locale={locale}
+          label={fieldLabel}
+        />
+      ) : field.valueEditor === "multi" ? (
+        <AppMultiSelect
+          options={(field.options ?? []).map((option) => ({
+            value: option.value,
+            label: fa ? option.labelFa : option.labelEn,
+            searchText: option.labelFa + " " + option.labelEn + " " + option.value,
+          }))}
+          value={value}
+          onChange={(next) => onChange({ ...rule, value: next })}
+          label={fieldLabel}
+          placeholder={fa ? "انتخاب مقادیر" : "Select values"}
+          searchLabel={fa ? "جستجوی مقدار" : "Search values"}
+          emptyLabel={fa ? "موردی یافت نشد" : "No results"}
+          testId={"promotion-customer-value-" + field.name}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function CustomerConditionTreeEditor({
+  value,
+  onChange,
+  fields,
+  locale,
+  testId,
+  allowGroups = true,
+  allowNegation = true,
+  allowOperatorChange = true,
+  fixedRootOperator,
+}: {
+  value: PreviewCustomerCondition;
+  onChange: (value: PreviewCustomerCondition) => void;
+  fields: readonly AppConditionField[];
+  locale: PreviewLocale;
+  testId: string;
+  allowGroups?: boolean;
+  allowNegation?: boolean;
+  allowOperatorChange?: boolean;
+  fixedRootOperator?: "all" | "any";
+}) {
+  const fa = locale === "fa";
+  const appValue = customerConditionToAppGroup(value);
+  const treeValue = fixedRootOperator ? { ...appValue, operator: fixedRootOperator } : appValue;
+  const availableFields = fields.filter((field) => !hasCriterion(value, field.name));
+
+  return (
+    <AppConditionBuilder<CustomerRule>
+      value={treeValue}
+      onChange={(next) => {
+        const condition = appConditionGroupToCustomer(next);
+        onChange(fixedRootOperator
+          ? { ...condition, combinator: fixedRootOperator === "any" ? "or" : "and", not: false }
+          : condition);
+      }}
+      locale={locale}
+      testId={testId}
+      createGroupId={() => nextCustomerConditionId(value, "customer-group")}
+      allowGroups={allowGroups}
+      allowNegation={allowNegation}
+      allowOperatorChange={allowOperatorChange}
+      renderConditionLabel={(rule) => {
+        const field = fields.find((item) => item.name === rule.field);
+        return field ? (fa ? field.labelFa : field.labelEn) : String(rule.field);
+      }}
+      renderConditionEditor={({ value: rule, onChange: update }) => (
+        <CustomerRuleEditor rule={rule} fields={fields} locale={locale} onChange={update} />
+      )}
+      renderAddCondition={({ onAdd, disabled }) => (
+        <SearchableSelect
+          label={fa ? "افزودن معیار" : "Add a criterion"}
+          placeholder={fa ? "نوع معیار را انتخاب کنید…" : "Choose a criterion…"}
+          searchLabel={fa ? "جستجوی معیار" : "Search criteria"}
+          emptyLabel={fa ? "معیار دیگری موجود نیست" : "No other criteria available"}
+          fitViewport
+          value=""
+          options={availableFields.map((field) => ({
+            value: field.name,
+            label: fa ? field.labelFa : field.labelEn,
+            searchText: field.labelFa + " " + field.labelEn + " " + field.name,
+          }))}
+          onChange={(fieldName) => {
+            if (!fieldName || disabled) return;
+            const id = nextCustomerConditionId(value, "customer-criterion");
+            const rule: CustomerRule = { id, field: fieldName, operator: "in", value: [] };
+            const condition: AppConditionTreeCondition<CustomerRule> = {
+              kind: "condition",
+              id,
+              value: rule,
+            };
+            onAdd(condition);
+          }}
+        />
+      )}
+      labels={{
+        all: fa ? "همه این موارد" : "All of these",
+        allShort: fa ? "همه" : "All",
+        any: fa ? "حداقل یکی از این موارد" : "Any of these",
+        anyShort: fa ? "حداقل یکی" : "Any",
+        not: fa ? "نتیجه معکوس" : "Inverted result",
+        notToggle: fa ? "نتیجه برعکس شود" : "Invert result",
+        condition: fa ? "معیار" : "Criterion",
+        addGroup: fa ? "افزودن مجموعه" : "Add set",
+        removeGroup: fa ? "حذف مجموعه" : "Remove set",
+        removeCondition: fa ? "حذف معیار" : "Remove criterion",
+        emptyGroupTitle: fa ? "هنوز معیاری اضافه نشده است" : "No criteria added yet",
+        emptyGroupHint: fa ? "نوع معیار را انتخاب کنید تا فوراً اضافه شود." : "Choose a criterion to add it immediately.",
+        connectorAll: fa ? "و" : "and",
+        connectorAny: fa ? "یا" : "or",
+        limitReached: fa ? "به سقف تعداد یا عمق معیارها رسیده‌اید." : "The condition count or nesting limit has been reached.",
+        itemCount: (count) => count.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " مورد" : " items"),
+      }}
+    />
+  );
+}
+
 function isGroup(node: PreviewCustomerCondition["rules"][number]): node is PreviewCustomerCondition {
   return "rules" in node;
 }
@@ -248,18 +482,6 @@ export function PreviewTargetCustomers({
     },
   ], [fields, messages]);
 
-  const DirectEditor = (props: AppConditionValueEditorProps) => (
-    <CustomerPicker
-      value={props.value}
-      onChange={props.onChange}
-      locale={locale}
-      label={locale === "fa" ? props.field.labelFa : props.field.labelEn}
-    />
-  );
-  const valueEditors = {
-    "customer-picker": DirectEditor,
-  } as Partial<Record<AppConditionField["valueEditor"], ComponentType<AppConditionValueEditorProps>>>;
-
   const patch = (next: Partial<PreviewCustomerTarget>) => onChange({ ...target, ...next });
   const nextId = () => {
     serial.current += 1;
@@ -287,12 +509,7 @@ export function PreviewTargetCustomers({
   const directActive = target.mode === "selected" && hasCriterion(target.include, PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId);
   const incompleteInclude = includeRules.some((rule) => !isComplete(rule));
   const incompleteExclude = excludeRules.some((rule) => !isComplete(rule));
-  const excludeOptions = [
-    { value: PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier, label: fa ? "سطح عضویت" : "Membership level", searchText: "membership level سطح عضویت" },
-    { value: PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId, label: fa ? "انتخاب مستقیم مشتری" : "Direct customer selection", searchText: "customer direct انتخاب مستقیم مشتری" },
-  ].filter((option) => !hasCriterion(target.exclude, option.value));
 
-  const legacyValueEditors = valueEditors;
 
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-target-customers">
@@ -349,22 +566,12 @@ export function PreviewTargetCustomers({
             </div>
           ) : (
             <>
-              <AppConditionBuilder
+              <CustomerConditionTreeEditor
                 value={target.include}
                 onChange={(include) => patch({ include })}
                 fields={fields}
                 locale={locale}
                 testId="promotion-target-include-builder"
-                addRuleLabel={messages.customerConditionAddRule}
-                addGroupLabel={messages.customerConditionAddGroup}
-                removeLabel={messages.customerConditionRemove}
-                notLabel={messages.customerConditionNot}
-                emptyLabel={fa ? "هنوز معیاری اضافه نشده است." : "No audience criteria added yet."}
-                allLabel={fa ? "همه این موارد" : "All of these"}
-                anyLabel={fa ? "حداقل یکی از این موارد" : "Any of these"}
-                operatorInLabel={fa ? "شامل باشد" : "Includes"}
-                operatorNotInLabel={fa ? "شامل نباشد" : "Does not include"}
-                valueEditors={valueEditors}
               />
             </>
           )}
@@ -394,39 +601,17 @@ export function PreviewTargetCustomers({
           <p className="text-xs text-muted">{fa ? "استثناهای قبلی در بخش سازگاری حفظ شده‌اند." : "Legacy exclusions are preserved in the compatibility editor."}</p>
         ) : (
           <>
-            <AppConditionBuilder
-              value={{ ...target.exclude, combinator: "or", not: false }}
+            <CustomerConditionTreeEditor
+              value={target.exclude}
               onChange={(exclude) => patch({ exclude: { ...exclude, combinator: "or", not: false } })}
               fields={fields}
               locale={locale}
               testId="promotion-target-exclude-builder"
-              addRuleLabel={messages.customerConditionAddRule}
-              addGroupLabel={messages.customerConditionAddGroup}
-              removeLabel={messages.customerConditionRemove}
-              notLabel={messages.customerConditionNot}
-              emptyLabel={fa ? "هنوز استثنایی تعریف نشده است." : "No exclusions added yet."}
-              allLabel={fa ? "همه موارد" : "All"}
-              anyLabel={fa ? "هر مورد" : "Any"}
-              operatorInLabel={fa ? "جزو این موارد باشد" : "Matches these values"}
-              operatorNotInLabel={fa ? "جزو این موارد نباشد" : "Does not match these values"}
-              valueEditors={valueEditors}
-              simpleMode
-              hideCombinator
+              allowGroups={false}
+              allowNegation={false}
+              allowOperatorChange={false}
+              fixedRootOperator="any"
             />
-            <div className="mt-3">
-              <SearchableSelect
-                label={fa ? "افزودن استثنا" : "Add an exclusion"}
-                placeholder={fa ? "نوع استثنا را انتخاب کنید…" : "Choose an exclusion…"}
-                searchLabel={fa ? "جستجوی استثنا" : "Search exclusions"}
-                emptyLabel={fa ? "استثنای دیگری موجود نیست" : "No other exclusions available"}
-                fitViewport
-                value=""
-                options={excludeOptions}
-                onChange={(field) => {
-                  if (field) addCriterion("exclude", field as CustomerCriterionField);
-                }}
-              />
-            </div>
           </>
         )}
         {incompleteExclude ? (
@@ -438,39 +623,19 @@ export function PreviewTargetCustomers({
         <details className="rounded-lg border border-border bg-secondary/20 p-3">
           <summary className="cursor-pointer text-xs font-semibold">{fa ? "ویرایش ساختار ترکیبی قبلی" : "Edit legacy combined criteria"}</summary>
           <div className="mt-3 space-y-3">
-            <AppConditionBuilder
+            <CustomerConditionTreeEditor
               value={target.include}
               onChange={(include) => patch({ include })}
               fields={legacyFields}
               locale={locale}
               testId="promotion-target-legacy-include"
-              addRuleLabel={messages.customerConditionAddRule}
-              addGroupLabel={messages.customerConditionAddGroup}
-              removeLabel={messages.customerConditionRemove}
-              notLabel={messages.customerConditionNot}
-              emptyLabel={messages.customerConditionEmpty}
-              allLabel={messages.customerConditionAll}
-              anyLabel={messages.customerConditionAny}
-              operatorInLabel={messages.customerConditionIn}
-              operatorNotInLabel={messages.customerConditionNotIn}
-              valueEditors={legacyValueEditors}
             />
-            <AppConditionBuilder
+            <CustomerConditionTreeEditor
               value={target.exclude}
               onChange={(exclude) => patch({ exclude })}
               fields={legacyFields}
               locale={locale}
               testId="promotion-target-legacy-exclude"
-              addRuleLabel={messages.customerConditionAddRule}
-              addGroupLabel={messages.customerConditionAddGroup}
-              removeLabel={messages.customerConditionRemove}
-              notLabel={messages.customerConditionNot}
-              emptyLabel={messages.customerConditionEmpty}
-              allLabel={messages.customerConditionAll}
-              anyLabel={messages.customerConditionAny}
-              operatorInLabel={messages.customerConditionIn}
-              operatorNotInLabel={messages.customerConditionNotIn}
-              valueEditors={legacyValueEditors}
             />
           </div>
         </details>
