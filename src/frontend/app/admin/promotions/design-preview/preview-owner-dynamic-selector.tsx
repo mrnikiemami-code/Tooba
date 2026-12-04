@@ -310,11 +310,13 @@ function SelectorGroupEditor({
               </Button>
             </div>
           ) : null}
-          <Checkbox
-            label={fa ? "نتیجه این مجموعه برعکس شود" : "Invert this set"}
-            checked={isNot}
-            onChange={(event) => toggleNegation(event.target.checked)}
-          />
+          {!(isNot && node.children[0]?.kind === "leaf") ? (
+            <Checkbox
+              label={fa ? "نتیجه این مجموعه برعکس شود" : "Invert this set"}
+              checked={isNot}
+              onChange={(event) => toggleNegation(event.target.checked)}
+            />
+          ) : null}
           {!isRoot ? (
             <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" onClick={() => remove(node.id)}>
               {fa ? "حذف مجموعه" : "Remove set"}
@@ -335,7 +337,9 @@ function SelectorGroupEditor({
               return (
                 <div key={child.id} className="min-w-0">
                   {index > 0 && node.operator !== "not" ? <SelectorConnector operator={node.operator} locale={locale} /> : null}
-                  {renderLeaf(child, false)}
+                  {node.operator === "not"
+                    ? renderLeaf(child, true, node)
+                    : renderLeaf(child, false)}
                 </div>
               );
             }
