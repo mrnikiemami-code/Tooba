@@ -162,8 +162,10 @@ export function AppConditionBuilder<TValue>({
       (!isNot || node.children.length === 0);
     const canToggleNot = isNot ||
       node.children.length === 1 ||
-      (nodeCount < maxNodes && depth + appConditionTreeDepth(node) <= maxDepth);
-    const canAddGroup = canAdd && depth + 1 < maxDepth;
+      (node.children.length === 0
+        ? nodeCount + 1 < maxNodes && depth + 2 <= maxDepth
+        : nodeCount < maxNodes && depth + appConditionTreeDepth(node) <= maxDepth);
+    const canAddGroup = canAdd && nodeCount + 1 < maxNodes && depth + 1 < maxDepth;
     const title = node.operator === "all" ? labels.all : node.operator === "any" ? labels.any : labels.not;
     const count = node.children.length;
 
