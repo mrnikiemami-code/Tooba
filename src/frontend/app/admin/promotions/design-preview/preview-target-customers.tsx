@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   SearchableSelect,
+  Select,
   createClientGridQueryAdapter,
   formatJalaliDate,
   type AppConditionField,
@@ -170,7 +171,7 @@ function customerConditionToAppNode(
   fallbackId: string,
 ): AppConditionTreeGroup<CustomerRule> {
   const id = typeof condition.id === "string" && condition.id ? condition.id : fallbackId;
-  const operator = condition.combinator === "or" ? "any" : "all";
+  const operator: "all" | "any" = condition.combinator === "or" ? "any" : "all";
   const children: AppConditionTreeNode<CustomerRule>[] = condition.rules.map((node, index) => {
     if ("rules" in node) {
       return customerConditionToAppNode(node as PreviewCustomerCondition, id + "-group-" + index);

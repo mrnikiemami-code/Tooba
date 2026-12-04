@@ -16,6 +16,7 @@ import {
 import type {
   AppConditionTreeCondition,
   AppConditionTreeGroup,
+  AppConditionTreeNode,
 } from "./condition-types.ts";
 
 export type AppConditionBuilderLabels = {
