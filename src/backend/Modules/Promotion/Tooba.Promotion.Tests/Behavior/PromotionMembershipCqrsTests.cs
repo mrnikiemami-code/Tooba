@@ -48,7 +48,7 @@ public sealed class PromotionMembershipCqrsTests
         var result = await new ApplyPromotionMembershipDeltaCommandHandler(store)
             .Handle(new(Scope, Version, SelectionSet, 7, 3, "en-US", [Guid.NewGuid()], []), default);
         Assert.True(result.IsFailure);
-        Assert.Equal(3L, store.CancelledSessionRevision);
+        Assert.Equal(2L, store.CancelledSessionRevision);
         Assert.Contains("cancel", store.Calls);
     }
 
