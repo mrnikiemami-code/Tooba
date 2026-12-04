@@ -3,6 +3,7 @@ using Tooba.Promotion.Application.Promotions.Commands;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -43,6 +44,31 @@ public sealed class PromotionConditionTreeCqrsTests
         Assert.Equal(0, store.Writes);
     }
 
+    [Fact]
+    public async Task Scalar_round_trips_and_mixed_or_invalid_shape_never_writes()
+    {
+        var store = new Store();
+        var handler = new AppendPromotionConditionNodeCommandHandler(store);
+        var scalar = new PromotionScalarOperands("cart_amount", "between", Value: 10m, UpperValue: 20m, Currency: "USD");
+        foreach (var invalid in new[]
+        {
+            new PromotionConditionNodeInput("all", null, null, false, scalar),
+            new PromotionConditionNodeInput(null, "brand_id", "in", false, scalar),
+            new PromotionConditionNodeInput(null, null, null, false, scalar with { UpperValue = 1m })
+        })
+        {
+            var rejected = await handler.Handle(new(Scope, Version, Parent, 7, invalid), default);
+            Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.FirstError.Code);
+        }
+        Assert.Equal(0, store.Writes);
+        var added = await handler.Handle(new(Scope, Version, Parent, 7, new(null, null, null, false, scalar)), default);
+        Assert.True(added.IsSuccess);
+        var read = await new ReadPromotionConditionNodesQueryHandler(store)
+            .Handle(new(Scope, Version, Parent, 1, 20), default);
+        Assert.Equal(scalar, Assert.Single(read.Value.Rows).Scalar);
+        Assert.Equal(1, store.Writes);
+    }
+
     private sealed class Store : IPromotionConditionTreeStore
     {
         private PromotionConditionNodeView? _node;
@@ -58,7 +84,8 @@ public sealed class PromotionConditionTreeCqrsTests
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
             Writes++;
             var node = new PromotionConditionNodeView(Guid.NewGuid(), parentId, 2, 0, "predicate",
-                null, input.TargetFact, input.ComparisonOperator, input.IncludeDescendants, 0);
+                null, input.Scalar?.Fact ?? input.TargetFact, input.Scalar?.Operator ?? input.ComparisonOperator,
+                input.IncludeDescendants, 0, input.Scalar);
             _node = node;
             return Task.FromResult(new PromotionConditionNodeReceipt(node, 8));
         }
