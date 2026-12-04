@@ -8,7 +8,8 @@
 **Architect workflow directive:** `docs/architecture/TOOBA-ARCHITECT-BOOTSTRAP.md` → “Owner recovery directive — Promotion eligibility conditions / no-Bridge workflow (2026-12-04)”  
 **Recovery base:** `4edf107c5645638a5a1fb6fd04c215645392c5a6`  
 **Scope:** Promotion campaign tab — «شرایط دریافت»; scalable reference selection and durable draft editing  
-**Build / tests / migration:** NOT RUN in this recovery pass
+**Build / tests / migration:** NOT RUN in this recovery pass  
+**Latest source audit:** [64-COMMIT-SOURCE-AUDIT-2026-12-04.md](./64-COMMIT-SOURCE-AUDIT-2026-12-04.md) — current branch tip ef46c2cd1b; 64 commits / 165 files / +13,240 / -563.
 
 ## 1. What has been preserved in GitHub
 
@@ -97,6 +98,8 @@ Consequently:
 
 ## 7. Current truthful status
 
+> **Historical checkpoint status:** the entries in this section record the earlier fa3640d recovery point. For the current audited branch state, use Section 8 and the linked 64-commit source audit.
+
 - Branch recovery: **PASS** — implementation candidate `fa3640d` is preserved on the active branch, followed by the recovery-report commit `cb87bb7`.
 - Recovered committed backend candidate: **PRESENT** — 13 commits / 33 files.
 - Previous local uncommitted diff: **UNKNOWN** — not accessible; do not block on Bridge or claim recovery. Missing React work must be reconstructed and committed by the architect.
@@ -105,3 +108,30 @@ Consequently:
 - Build / tests / migrations / runtime acceptance: **NOT RUN**.
 - Architect execution mode: **GitHub direct; no Bridge dependency**. Architect completes and commits source; OpenCode performs final build/tests/migrations only.
 - Overall: **PARTIAL — continue architect implementation; DO NOT hand off to OpenCode yet**.
+
+
+## 8. Superseding 64-commit source audit (2026-12-04)
+
+**Canonical audit:** [64-COMMIT-SOURCE-AUDIT-2026-12-04.md](./64-COMMIT-SOURCE-AUDIT-2026-12-04.md)  
+**Current audited branch tip:** ef46c2cd1b83a20dda438639767439fd4fbb8df3  
+**Audited range:** 7740f3199136e01b86c8304e347b9eb70f2f01c1 → ef46c2cd1b83a20dda438639767439fd4fbb8df3  
+**Verified compare:** 64 commits ahead / 0 behind; 165 files; +13,240 / -563.
+
+This section supersedes the earlier 13-commit recovery slice as the source-of-truth description of the current branch. The earlier 13-commit statement remains historically accurate for the candidate ending at fa3640d; it must not be used to claim that the current branch contains no React/frontend work. The later 64-commit range includes 18 Promotion preview files, 5 Design System files, feature/i18n changes, owner-reference UI and substantial Promotion backend work.
+
+This does **not** prove that any prior local uncommitted diff was recovered. The audit proves only committed GitHub source at the audited HEAD.
+
+**Current source findings:**
+- The 19-condition owner-specific React editor, dynamic selector UI, reference picker, summary/read-only components and rule-management preview are present.
+- The campaign preview remains fixture-backed and local React state; durable Promotion campaign/draft/tree persistence is not yet connected end-to-end.
+- The shared AppGridSelectionDialog is reused, but the picker still stores OwnerRef[] and derives its selected count from the browser array.
+- Promotion now contains campaign/rule/version/tree authoring source, CQRS, admin/seller routes, typed operands, version-owned selection sets, sparse edit sessions and bounded operations.
+- Eight additive Promotion migrations are present in source only. Fifteen test/guard source files are present or changed.
+- The owner editor remains fa/en-bound in places despite partial Language Registry culture/direction use. Full all-language localization is not complete.
+- The generic AppConditionBuilder exists separately; its reuse/extension boundary with OwnerConditionEditor remains an explicit architect decision.
+- SQL filtering and bounded reference APIs are present, but real query-plan, index, 500k-member and latency evidence is not.
+- Build, tests, architecture guards, Host/Next runtime, migration application on both existing DEV databases and final acceptance remain NOT RUN / NOT PROVEN.
+
+**Next architect action:** follow Section 7 of the linked audit in order. Do not recreate existing backend foundations, do not start another parallel condition builder, do not hand off architecture decisions to OpenCode, and do not issue the final OpenCode execution task until the React ↔ durable Promotion API ↔ selection-session path and all-language localization are complete and architect-reviewed.
+
+**Branch/recovery constraints remain:** continue on opencode/iso-agents-002; no new branch, worktree, Host, port or database; no force-push, reset, rebase, clean or history rewrite.
