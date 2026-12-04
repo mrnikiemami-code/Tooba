@@ -3,7 +3,7 @@
 Task-ID: TOOBA-PROMOTION-UX-REVIEW-PREVIEW
 Repository: mrnikiemami-code/Tooba
 Branch: opencode/iso-agents-002
-Expected-Remote-Base-SHA: 9f318633d0449c0eabfb8ed480428e133e431d4e
+Expected-Remote-Base-SHA: d2454cceafcc814aa2f3cb05fadfbb121ccd5ebf
 Workspace: existing Tooba OpenCode worktree at \`D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\`
 Status: PREVIEW_ONLY — architect source committed; owner visual approval pending.
 Priority: make the revised «شرایط دریافت» design visible for owner review.
@@ -23,21 +23,24 @@ Use the existing Tooba Next preview on port \`:3000\` if it belongs to this work
 1. Confirm this is the Tooba repository and the current branch is exactly \`opencode/iso-agents-002\`.
 2. Record \`git status --short --branch\`, \`git rev-parse HEAD\`, and \`git remote -v\`.
 3. Preserve all user changes. If the worktree is dirty, inspect and report exact files before pulling. Do not stash, discard, reset, clean, or overwrite.
-4. Fetch origin. Use only \`git pull --ff-only\`. Remote must contain \`9f318633d0449c0eabfb8ed480428e133e431d4e\` or a descendant. If branch identity or ancestry differs, STOP.
+4. Fetch origin. Use only \`git pull --ff-only\`. Remote must contain \`d2454cceafcc814aa2f3cb05fadfbb121ccd5ebf\` or a descendant. If branch identity or ancestry differs, STOP.
 5. No branch, worktree, merge, rebase, cherry-pick, force-push or history rewrite.
 
 ## Source scope already committed by the architect
 
-Latest visual source milestone: 9f318633d0449c0eabfb8ed480428e133e431d4e (same branch; no new branch/worktree).
+Latest shared-component source milestone: `d2454cceafcc814aa2f3cb05fadfbb121ccd5ebf` (same branch; no new branch/worktree).
 
-- preview-owner-offer-selector.tsx: direct Offer selection still shows only selected count + Manage; shared AppGridSelectionDialog owns search, paging and selected-item review.
-- preview-owner-dynamic-selector.tsx: Offer filters now use a recursive visual query builder. All/any sets, nested sets, per-filter inverse, colored containers, visible and/or connectors, immediate filter creation and remove are supported.
-- preview-rule-builder.tsx: each Rule remains independent. Inside one Rule, conditions are authored in a recursive visual tree with all/any sets, nested sets, NOT/inverse, colored group containers, visible connectors, immediate condition creation and remove.
-- preview-target-customers.tsx: selected-customer inclusion now uses the shared React Query Builder with nested groups and plain-language combinators; membership and direct customer selection can combine. Exclusions remain a separate fixed-OR flow with the shared grid picker and priority semantics.
-- design-system/app-condition-builder/AppConditionBuilder.tsx: nested group containers receive depth-aware colors and visual borders; default behavior is unchanged for other callers.
-- preview-i18n-fa.ts / preview-i18n-en.ts: group/combinator wording is plain language rather than raw AND/OR/NOT labels.
+- `src/frontend/design-system/app-condition-builder/AppConditionBuilder.tsx`: one generic, typed, reusable visual tree renderer. It owns recursive group layout, all/any controls, NOT wrapping/unwrapping, visible connectors, depth-aware color treatment, immediate condition rows, remove actions and bounded nesting/node counts.
+- `condition-tree.ts` and `condition-types.ts`: canonical UI tree contract plus immutable tree operations. NOT around multiple siblings preserves their previous all/any set when toggled on and off.
+- `preview-rule-builder.tsx`: Rule condition editing now adapts `PreviewConditionNode` to the shared component. Each Rule remains independent; all/any/NOT exist only inside that Rule. Nested owner selectors are included in the existing depth/node budget.
+- `preview-owner-dynamic-selector.tsx`: Offer/Variant dynamic filters now adapt `SelectorGroup`/`SelectorLeaf` to the same shared component. Field/operator/value editors remain domain-specific slots.
+- `preview-target-customers.tsx`: customer inclusion and legacy compatibility editing adapt the existing React Query Builder data shape to the same component. Customer exclusions use the same component with fixed OR and no nested group/NOT authoring. The customer persistence/evaluation shape is not replaced.
+- `condition-tree.test.ts`: focused tests cover nested add/remove, NOT round-trip, preservation of all/any semantics, and NOT arity. `src/frontend/package.json` exposes `npm run test:condition-builder`.
+- The design-system barrel exports the generic component, tree types and immutable helpers.
 
-Architect source commits in this milestone include d5a132b8, 5676cc25, f3c31418, 8c47d8ed, ad9e9dc8, b27416ee, 17c3782b, 137f9f84, 4f03573a and final source head 9f318633.
+Architect source commits: `edec944b` (shared component), `30f5beac` (Offer migration), `2d75c8ec` (Rule migration), `6d9969f6` (Customer migration), `058ad37d` (NOT/limit semantics), `3a6ae90f` (nested capacity), and `d2454cce` (nested Rule selector budgets).
+
+All three areas now use the same visual component. Domain-specific fields, value pickers, selection dialogs and data models remain owned by their respective feature adapters.
 
 ## Verification — one pass, no repair loop
 
@@ -80,7 +83,7 @@ Test FA/RTL and EN/LTR at desktop 1440px, tablet 1024px and mobile 390px.
 
 4. Customer targeting
    - All customers, membership levels and direct selection are clear.
-   - Membership + direct selection can combine; use Add rule / Add group to create nested criteria and verify all/any/NOT controls are readable.
+   - Membership + direct selection can combine; use Add criterion / Add set in the shared builder to create nested criteria and verify all/any/NOT controls are readable.
    - Exclusions remain separate, fixed-OR and higher priority; verify direct customer selection uses the shared grid dialog and does not render one tag per customer.
 
 5. Layout and accessibility

@@ -1,6 +1,6 @@
 # TOOBA Promotion Eligibility — Recovery Checkpoint (2026-12-04)
 
-**Status:** PARTIAL — the replacement visual query-builder UX is committed; preview verification and owner approval are pending; backend/API integration remains deferred; architect continues via GitHub without Bridge  
+**Status:** PARTIAL — the reusable shared visual condition builder is committed and wired into Rule, Offer and Customer preview flows; preview verification and owner approval are pending; backend/API integration remains deferred; architect continues via GitHub  
 **Repository:** `mrnikiemami-code/Tooba`  
 **Branch:** `opencode/iso-agents-002`  
 **Recovered implementation baseline:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
@@ -277,3 +277,46 @@ Source milestones were committed incrementally on the same branch; final source 
 ### 11.4 Next action
 
 Run the updated preview-only task at [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md). OpenCode may pull fast-forward, run focused tests/typecheck, build once if required, and prepare the existing :3000 preview. It must not edit source, redesign, integrate APIs, migrate databases, restart Host :5088 or allocate another port. Stop for owner visual review. Backend integration remains blocked on explicit owner approval.
+
+## 12. Shared reusable condition builder — all three preview consumers migrated (2026-12-04)
+
+**Status:** SHARED_COMPONENT_SOURCE_COMMITTED — PREVIEW_TESTS_BUILD_AND_OWNER_REVIEW_PENDING  
+**Branch:** `opencode/iso-agents-002`  
+**Source HEAD:** `d2454cceafcc814aa2f3cb05fadfbb121ccd5ebf`  
+**Scope:** Design System component plus preview adapters for Rule conditions, Offer dynamic filters and Customer targeting.
+
+### 12.1 Architecture decision
+
+`AppConditionBuilder` is now a real reusable generic React component in `src/frontend/design-system/app-condition-builder/`. It owns the shared recursive visual tree: all/any set controls, NOT wrapping/unwrapping, visible connectors, depth-aware color treatment, immediate add-condition rows, nested-set creation, remove actions and bounded tree operations.
+
+Feature-specific code supplies only the condition label, editor slot, add-condition selector, ID generation and adapter to/from its existing model. The component does not own Promotion domain semantics or API calls.
+
+### 12.2 Consumers migrated
+
+- `preview-rule-builder.tsx`: adapts `PreviewConditionNode`/`PreviewPredicate`. Rule cards remain independent; boolean composition is confined to one Rule. Nested Offer/Variant selector nodes are included in the existing depth/node budget.
+- `preview-owner-dynamic-selector.tsx`: adapts `SelectorGroup`/`SelectorLeaf` for Offer and Variant filters. Reference picker, currency, numeric bounds and variant-attribute editors remain feature-owned.
+- `preview-target-customers.tsx`: adapts the existing React Query Builder customer-condition model to the same shared component. Customer inclusion supports nested all/any/NOT; customer exclusions use the same component in fixed-OR mode without nested groups or group negation. Existing persisted/evaluated customer data shape is retained.
+
+### 12.3 Design System files and tests
+
+- `src/frontend/design-system/app-condition-builder/AppConditionBuilder.tsx` — generic shared visual component.
+- `src/frontend/design-system/app-condition-builder/condition-types.ts` — generic UI tree types and retained customer query-shape aliases.
+- `src/frontend/design-system/app-condition-builder/condition-tree.ts` — immutable tree operations and NOT semantics.
+- `src/frontend/design-system/app-condition-builder/condition-tree.test.ts` — focused structural tests.
+- `src/frontend/design-system/index.ts` — public exports.
+- `src/frontend/package.json` — `test:condition-builder` script.
+
+Source commits are on the same branch: `edec944b`, `30f5beac`, `2d75c8ec`, `6d9969f6`, `058ad37d`, `3a6ae90f`, `d2454cce`.
+
+### 12.4 Semantics and boundaries
+
+- No AND/OR/NOT controls were added between separate Rule cards.
+- NOT over multiple children preserves the previous all/any inner set; toggling NOT off restores that set.
+- The customer adapter converts only at the UI boundary; the existing customer persistence/evaluation model remains intact.
+- No API/CQRS/durable selection-session integration, Domain/Application/Contracts/Infrastructure/API changes, database schema, migration, Host, edition, port, branch or worktree change was made.
+- This is still a design preview. Offer/customer selection state is not claimed to be server-owned or proven at 500,000-record scale.
+- Focused tests, typecheck, production build, browser checks and runtime preview for this shared-component source have **NOT RUN by the architect**. No PASS is claimed.
+
+### 12.5 Next action
+
+Run the updated [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md). OpenCode may fast-forward, run `npm run test:condition-builder`, the two existing focused feature tests, `npm run typecheck`, and one build only if required; then prepare the existing `:3000` preview. OpenCode must not edit source, redesign, integrate APIs, migrate databases, restart Host `:5088` or allocate another port. Stop for owner visual review. Backend integration remains blocked on explicit owner approval.
