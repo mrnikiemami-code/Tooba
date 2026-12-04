@@ -180,4 +180,57 @@ For the next architect milestone:
 - Commit the coherent design-only milestone to this same branch and return the preview URL plus exact changed files. The owner must visually approve it before the separate integration milestone is started.
 - Do not issue another OpenCode build/integration task until the architect has completed the redesign and the owner has accepted the visual result.
 
-**Current next action:** architect-owned design-only revision of the Offer selector and condition-creation flow. The previous Offer preview task is historical/superseded; see its status banner. Overall Promotion eligibility remains **PARTIAL**, not accepted or production-ready.
+**Next action at the time of the owner review:** architect-owned design-only revision of the Offer selector and condition-creation flow. This action was completed as a source milestone and is superseded by §10 below. Overall Promotion eligibility remains **PARTIAL**, not accepted or production-ready.
+
+
+## 10. Revised Offer, Rule-condition and Customer-targeting UX — architect source milestone (2026-12-04)
+
+**Status:** `DESIGN_SOURCE_COMMITTED — PREVIEW_BUILD_AND_OWNER_REVIEW_PENDING`  
+**Branch:** `opencode/iso-agents-002`  
+**Source milestone HEAD:** `a0bebc9e1a421ca48b4e99f36d6b8377614896b2`  
+**Previous reviewed UI baseline:** `8e8c6522d269c10d7b2859bab06b9cf883e17ab3`  
+**Scope:** React design-preview only. This does not implement durable authoring or production acceptance.
+
+### 10.1 Implemented design decisions
+
+1. **Rule cards remain independent.** There is no boolean composition between Rule cards. Each Rule's own condition list can be evaluated using user-facing choices equivalent to “all conditions” or “at least one”; a per-condition checkbox expresses negation without exposing a raw NOT group.
+2. **Condition creation is immediate.** Choosing a condition type in the Rule editor adds its editable card immediately. The separate “choose type, then press Add” action is removed from the default path. Empty technical groups and nested group controls are not part of the default authoring experience.
+3. **Offer direct selection is compact.** The main form shows the selected count and one “Manage selection” action. Selected Offer rows are not rendered inline. Search, paging, multi-select and selected-list review remain inside the shared `AppGridSelectionDialog`.
+4. **Offer dynamic filters use a flat editor.** Choosing a field immediately creates its editable filter. Users see plain-language “all filters / any filter” and a per-filter inverse checkbox; no raw group/AND/OR/NOT tree is shown in the default path. Legacy nested selectors remain editable for compatibility.
+5. **Customer targeting uses the three approved entry modes:** all customers, membership levels, and direct selection. Membership levels and direct selection can be combined using the localized root combinator. Exclusions are a separate, higher-priority section; the default simple flow treats any matching exclusion as excluded.
+6. **Customer targeting retains React Query Builder.** The shared `AppConditionBuilder` gained optional `simpleMode` and `hideCombinator` behavior. Existing callers retain their prior default behavior. The new customer flow uses an immediate quick-add selector and the flat React Query Builder view; nested legacy customer criteria are preserved in a collapsed compatibility editor.
+7. **Customer and Offer selection use the shared grid-selection dialog.** The main form shows counts and a manage action, not one tag or row per selected customer/Offer.
+8. **FA/RTL and EN/LTR preview presentation is supported.** This is still the existing two-locale design preview; it is not proof of all registered Language Registry locales.
+
+### 10.2 Source commits and files
+
+The source milestone was committed incrementally on the same branch. Final source HEAD is `a0bebc9e1a421ca48b4e99f36d6b8377614896b2`.
+
+Changed product files:
+- `src/frontend/app/admin/promotions/design-preview/preview-owner-offer-selector.tsx`
+- `src/frontend/app/admin/promotions/design-preview/preview-owner-dynamic-selector.tsx`
+- `src/frontend/app/admin/promotions/design-preview/preview-rule-builder.tsx`
+- `src/frontend/app/admin/promotions/design-preview/preview-target-customers.tsx`
+- `src/frontend/design-system/app-condition-builder/AppConditionBuilder.tsx`
+
+Relevant implementation commits:
+- `401d8a0e23` — compact Offer selection and flat filters
+- `bae9e36b3e` — immediate readable Rule-condition authoring
+- `33c00c5008` — flat Offer filter semantics and per-filter negation
+- `7a903e6ccd` — optional flat mode in shared React Query Builder
+- `a70f38a737` — customer audience flow using flat React Query Builder
+- `a0bebc9e1a` — preserve legacy customer condition semantics
+
+### 10.3 Boundaries and honest verification status
+
+- No Domain, Application, Contracts, Infrastructure, API endpoint, database schema, migration, Host, edition switch, port, branch or worktree was changed in this design milestone.
+- Offer filter rows remain sample/fixture-backed. The customer grid uses the existing customer query and shared selection dialog. Neither picker is yet connected to the durable Promotion selection edit-session workflow.
+- Counts in this preview are derived from the current preview selection state; they are **not** claimed to be server-owned selection counts for 500,000 customers.
+- All-language Language Registry integration, React-to-durable Promotion draft/tree/session persistence, 500k scale measurements and production acceptance remain outstanding.
+- Focused tests, typecheck, production build, Playwright visual verification and runtime preview were **NOT RUN by the architect**. No PASS is claimed.
+
+### 10.4 Next bounded action
+
+Use [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md) for a preview-only pull, focused checks, one bounded build if needed, and visual review on the existing `:3000` Next preview. OpenCode must not redesign or fix source; report defects back to the architect. No Host `:5088`, migration, database, API integration, new port, branch or worktree.
+
+After the owner visually accepts the revised design, the architect resumes the later API/CQRS/durable selection-session and all-language localization integration. Only after source review may the separate final OpenCode build/test/migration task for the two existing DEV databases be issued.

@@ -7,7 +7,7 @@
 
 **Owner decision (2026-12-04):** The ChatGPT architect does **not** have a usable OpenCode Bridge in this environment. Do not make Bridge access a prerequisite, do not keep retrying Bridge, and do not claim access to the prior local working tree or its uncommitted diff. GitHub repository access is available and is the source of truth for the work the architect can inspect and preserve.
 
-**Immediate current work (owner override 2026-12-04):** design-only rework of the «شرایط دریافت» React preview, starting with Offer selection and the condition-creation UX. The owner must visually approve this design before any API/CQRS/durable-selection integration begins. The architect owns source inspection, UX/architecture decisions, React implementation and incremental documentation/source commits directly on `opencode/iso-agents-002`. OpenCode must not redesign this feature and must not receive another build/integration task until the owner accepts the revised design. **Later stage:** after visual approval, complete the React-to-Promotion API/CQRS/durable selection-session integration, all-language localization and source review; only then issue the bounded OpenCode build/test/migration task for the two existing DEV databases.
+**Immediate current work (owner override 2026-12-04):** the architect has committed the design-only rework of the «شرایط دریافت» React preview at `a0bebc9e1a421ca48b4e99f36d6b8377614896b2`. The next step is the bounded **preview-only** OpenCode task `TOOBA-PROMOTION-UX-REVIEW-PREVIEW` to pull, run focused checks, and make the revised UI visible on the existing `:3000` preview. OpenCode must not redesign or modify source. The owner must visually approve the design before any API/CQRS/durable-selection integration begins. **Later stage:** after visual approval, the architect completes React-to-Promotion API/CQRS/durable selection-session integration, all-language localization and source review; only then issue the separate final OpenCode build/test/migration task for the two existing DEV databases.
 
 **Recovery truth:** The prior chat activity log records that the architect inspected branches and Promotion sources, designed remote selection, repaired selection architecture, advanced the redesign, implemented validation coverage and worked on the conditions authoring path. These activity records establish the workstream and intent, but do not contain a recoverable source diff. The recovered backend chain is preserved through `fa3640d`; recovery/checkpoint commits are `cb87bb7` and `b71e5fa`. The 13-commit implementation chain changes 33 files (+2,491/-259) but has no changed `src/frontend/**` paths. Therefore the exact final React changes from the previous chat remain **unverified / not recovered**. Never claim they were recovered or silently discard the gap. Reconstruct missing UI work from the existing source, requirements and previous activity descriptions as new, reviewed commits.
 
@@ -20,7 +20,7 @@
 **Authority:** [Recovery Checkpoint §9](../opencode/tasks/TOOBA-PROMOTION-ELIGIBILITY-RECOVERY/RECOVERY-CHECKPOINT-2026-12-04.md#9-owner-visual-review--offer-selector-and-condition-ux-reset-2026-12-04)  
 **Reviewed source baseline:** `8e8c6522d269c10d7b2859bab06b9cf883e17ab3` on `opencode/iso-agents-002`.  
 **Decision-record commit:** `2a3a2797b1f5b94d6a3693bb3f95e738e5e1e001`.  
-**Status:** current preview visually rejected; architect design rework required; design-only until owner approval.
+**Status:** design-only rework committed at `a0bebc9e1a421ca48b4e99f36d6b8377614896b2`; preview-only verification and owner visual approval pending. OpenCode may build/serve this preview only; no redesign, API integration or migration before owner approval.
 
 Binding interpretation:
 - Rule cards are independent. There is no AND/OR/NOT between separate Rules and no campaign-level rule group.
@@ -31,7 +31,7 @@ Binding interpretation:
 - Current preview uses local UI state/sample references; **do not connect API/CQRS/durable selection sessions yet**. No migrations, database, Host, port, branch or worktree changes. Owner approval is required before integration.
 - The prior `TOOBA-PROMOTION-OFFER-SELECTOR-PREVIEW` OpenCode task is superseded for visual acceptance. Its requirements to verify visible selected-row summaries and raw nested logical controls are historical, not current UX acceptance criteria. See its status banner and Recovery Checkpoint §9.
 
-**Next architect action:** redesign only the Offer selector and condition-creation experience on the existing branch; commit a coherent design-only milestone; return the same preview route for owner review. Overall feature remains PARTIAL. Do not infer build/test/migration success from the screenshot.
+**Next action:** execute [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md) as a preview-only verification task, then return the same preview route for owner review. Overall feature remains PARTIAL. Do not infer build/test/migration success from the committed source or a screenshot.
 
 ---
 
