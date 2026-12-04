@@ -16,7 +16,6 @@ import {
 import type {
   AppConditionTreeCondition,
   AppConditionTreeGroup,
-  AppConditionTreeNode,
 } from "./condition-types.ts";
 
 export type AppConditionBuilderLabels = {
@@ -162,8 +161,9 @@ export function AppConditionBuilder<TValue>({
       nodeCount < maxNodes &&
       (!isNot || node.children.length === 0);
     const canToggleNot = isNot ||
-      node.children.length <= 1 ||
+      node.children.length === 1 ||
       (nodeCount < maxNodes && depth + appConditionTreeDepth(node) <= maxDepth);
+    const canAddGroup = canAdd && depth + 1 < maxDepth;
     const title = node.operator === "all" ? labels.all : node.operator === "any" ? labels.any : labels.not;
     const count = node.children.length;
 
@@ -173,7 +173,7 @@ export function AppConditionBuilder<TValue>({
     };
 
     const addGroup = () => {
-      if (!canAdd || !allowGroups) return;
+      if (!canAddGroup || !allowGroups) return;
       onChange(appConditionTreeAddChild(value, node.id, {
         kind: "group",
         id: createGroupId(),
@@ -305,7 +305,7 @@ export function AppConditionBuilder<TValue>({
               type="button"
               tone="secondary"
               className="min-h-10"
-              disabled={!canAdd}
+              disabled={!canAddGroup}
               onClick={addGroup}
             >
               <Plus size={15} aria-hidden="true" />
@@ -314,7 +314,7 @@ export function AppConditionBuilder<TValue>({
           ) : null}
         </div>
 
-        {!canAdd && !disabled ? (
+        {(depth >= maxDepth || nodeCount >= maxNodes) && !disabled ? (
           <p className="mt-2 text-[11px] text-warning">{labels.limitReached}</p>
         ) : null}
       </section>
