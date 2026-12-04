@@ -124,73 +124,270 @@ function SelectorLeafEditor({
   );
 }
 
-/** Legacy nested filters remain editable; new filters are authored as a flat list below. */
-function LegacySelectorNodeEditor({
+function replaceSelectorNode(root: SelectorGroup, id: string, next: SelectorNode): SelectorGroup {
+  const visit = (node: SelectorNode): SelectorNode => {
+    if (node.id === id) return next;
+    if (node.kind === "group") return { ...node, children: node.children.map(visit) };
+    return node;
+  };
+  return { ...root, children: root.children.map(visit) };
+}
+
+function removeSelectorNode(root: SelectorGroup, id: string): SelectorGroup {
+  const visit = (node: SelectorNode): SelectorNode => {
+    if (node.kind === "leaf") return node;
+    return { ...node, children: node.children.filter((child) => child.id !== id).map(visit) };
+  };
+  return { ...root, children: root.children.filter((child) => child.id !== id).map(visit) };
+}
+
+function SelectorConnector({ operator, locale }: { operator: "all" | "any"; locale: Locale }) {
+  const fa = locale === "fa";
+  const isAll = operator === "all";
+  return (
+    <div className="flex items-center gap-2 py-1 ps-3" aria-hidden="true">
+      <span className={"inline-flex min-w-9 items-center justify-center rounded-full border px-2 py-0.5 text-[11px] font-bold " +
+        (isAll ? "border-primary/30 bg-primary/10 text-primary" : "border-success/30 bg-success/10 text-success")}>
+        {isAll ? (fa ? "و" : "and") : (fa ? "یا" : "or")}
+      </span>
+      <span className="h-px min-w-0 flex-1 bg-border/70" />
+    </div>
+  );
+}
+
+function SelectorGroupEditor({
   node,
+  root,
   type,
   locale,
   depth,
   maxDepth,
   remaining,
   sampleOnly,
+  isRoot,
   onChange,
-  onRemove,
 }: {
-  node: SelectorNode;
+  node: SelectorGroup;
+  root: SelectorGroup;
   type: "offer" | "variant";
   locale: Locale;
   depth: number;
   maxDepth: number;
   remaining: number;
   sampleOnly: boolean;
-  onChange: (node: SelectorNode) => void;
-  onRemove: () => void;
+  isRoot: boolean;
+  onChange: (root: SelectorGroup) => void;
 }) {
   const fa = locale === "fa";
-  if (node.kind === "leaf") {
-    return (
-      <SelectorLeafEditor
-        node={node}
-        type={type}
-        locale={locale}
-        sampleOnly={sampleOnly}
-        showNegation={false}
-        onChange={onChange}
-        onToggleNegation={() => undefined}
-        onRemove={onRemove}
-      />
-    );
-  }
-  const blocked = depth >= maxDepth || remaining <= 0 || (node.operator === "not" && node.children.length > 0);
+  const isNot = node.operator === "not";
+  const canAdd = depth < maxDepth && remaining > 0 && (!isNot || node.children.length === 0);
+  const tone = node.operator === "all"
+    ? "border-primary/40 bg-primary/5"
+    : node.operator === "any"
+      ? "border-success/40 bg-success/5"
+      : "border-danger/40 bg-danger/5";
+
+  const replace = (id: string, next: SelectorNode) => onChange(replaceSelectorNode(root, id, next));
+  const remove = (id: string) => onChange(removeSelectorNode(root, id));
+
+  const setOperator = (operator: "all" | "any") => {
+    if (node.operator === "not") {
+      const only = node.children[0];
+      if (only?.kind === "group" && only.operator !== "not") {
+        replace(node.id, { ...node, operator, children: only.children });
+      } else {
+        replace(node.id, { ...node, operator, children: node.children });
+      }
+    } else {
+      replace(node.id, { ...node, operator });
+    }
+  };
+
+  const toggleNegation = (checked: boolean) => {
+    if (checked && node.operator !== "not") {
+      const inner = node.children.length > 1
+        ? { id: nextSelectorId(root), kind: "group" as const, operator: node.operator, children: node.children }
+        : node.children[0];
+      replace(node.id, { ...node, operator: "not", children: inner ? [inner] : [] });
+      return;
+    }
+    if (!checked && node.operator === "not") {
+      const only = node.children[0];
+      if (only?.kind === "group" && only.operator !== "not") {
+        replace(node.id, { ...node, operator: only.operator, children: only.children });
+      } else {
+        replace(node.id, { ...node, operator: "all", children: node.children });
+      }
+    }
+  };
+
+  const addFilter = (field: SelectorField) => {
+    if (!canAdd) return;
+    replace(node.id, {
+      ...node,
+      children: [...node.children, ownerNewSelectorLeaf(field, nextSelectorId(root))],
+    });
+  };
+
+  const addGroup = () => {
+    if (!canAdd) return;
+    replace(node.id, {
+      ...node,
+      children: [...node.children, {
+        id: nextSelectorId(root),
+        kind: "group",
+        operator: "all",
+        children: [],
+      }],
+    });
+  };
+
+  const renderLeaf = (leaf: SelectorLeaf, negated: boolean, wrapper?: SelectorGroup) => (
+    <SelectorLeafEditor
+      node={leaf}
+      type={type}
+      locale={locale}
+      sampleOnly={sampleOnly}
+      negated={negated}
+      onChange={(next) => {
+        if (wrapper) replace(wrapper.id, { ...wrapper, children: [next] });
+        else replace(leaf.id, next);
+      }}
+      onToggleNegation={(checked) => {
+        if (checked && !negated && !wrapper) {
+          replace(leaf.id, {
+            id: nextSelectorId(root),
+            kind: "group",
+            operator: "not",
+            children: [leaf],
+          });
+        } else if (!checked && wrapper) {
+          replace(wrapper.id, leaf);
+        }
+      }}
+      onRemove={() => remove(wrapper?.id ?? leaf.id)}
+    />
+  );
+
+  const groupTitle = node.operator === "all"
+    ? (fa ? "همه این فیلترها" : "All of these filters")
+    : node.operator === "any"
+      ? (fa ? "حداقل یکی از این فیلترها" : "Any of these filters")
+      : (fa ? "نتیجه این مجموعه برقرار نباشد" : "None of this set");
+
   return (
-    <div className="min-w-0 space-y-2 rounded-lg border border-border bg-secondary/20 p-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold">{fa ? "ترکیب ذخیره‌شده" : "Saved combination"}</span>
-        <span className="ms-auto flex gap-1">
-          <Button type="button" tone={node.operator === "all" ? "primary" : "secondary"} className="min-h-8 px-2 text-xs" onClick={() => onChange({ ...node, operator: "all" })}>{fa ? "همه" : "All"}</Button>
-          <Button type="button" tone={node.operator === "any" ? "primary" : "secondary"} className="min-h-8 px-2 text-xs" onClick={() => onChange({ ...node, operator: "any" })}>{fa ? "حداقل یکی" : "Any"}</Button>
-          <Button type="button" tone={node.operator === "not" ? "primary" : "secondary"} className="min-h-8 px-2 text-xs" disabled={node.children.length !== 1} onClick={() => onChange({ ...node, operator: "not" })}>NOT</Button>
-        </span>
-        <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" onClick={onRemove}>{fa ? "حذف مجموعه" : "Remove set"}</Button>
-      </div>
-      <div className="space-y-2 border-s-2 border-border ps-2">
-        {node.children.map((child) => (
-          <LegacySelectorNodeEditor
-            key={child.id}
-            node={child}
-            type={type}
-            locale={locale}
-            depth={depth + 1}
-            maxDepth={maxDepth}
-            remaining={remaining}
-            sampleOnly={sampleOnly}
-            onChange={(next) => onChange({ ...node, children: node.children.map((item) => item.id === child.id ? next : item) })}
-            onRemove={() => onChange({ ...node, children: node.children.filter((item) => item.id !== child.id) })}
+    <section
+      className={"min-w-0 rounded-xl border p-3 sm:p-4 " + tone}
+      data-testid={"promotion-offer-filter-group-" + node.id}
+      data-filter-depth={depth}
+    >
+      <header className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <span className={"inline-flex max-w-full items-center rounded-full border px-3 py-1 text-xs font-bold " +
+            (node.operator === "all" ? "border-primary/30 bg-primary/10 text-primary" :
+              node.operator === "any" ? "border-success/30 bg-success/10 text-success" :
+                "border-danger/30 bg-danger/10 text-danger")}>
+            {groupTitle}
+          </span>
+          <p className="mt-1 text-xs text-muted">
+            {node.operator === "not"
+              ? (fa ? "نتیجه شرط یا مجموعه زیر معکوس می‌شود." : "The result of the filter or set below is inverted.")
+              : node.operator === "all"
+                ? (fa ? "همه فیلترها باید برای یک پیشنهاد برقرار باشند." : "All filters must match the same Offer.")
+                : (fa ? "تطبیق حداقل یک فیلتر کافی است." : "Matching any one filter is enough.")}
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {node.operator !== "not" ? (
+            <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border/70 bg-surface/80 p-1" role="group" aria-label={fa ? "نحوه ترکیب فیلترها" : "Filter combination"}>
+              <Button type="button" tone={node.operator === "all" ? "primary" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={node.operator === "all"} onClick={() => setOperator("all")}>
+                {fa ? "همه" : "All"}
+              </Button>
+              <Button type="button" tone={node.operator === "any" ? "success" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={node.operator === "any"} onClick={() => setOperator("any")}>
+                {fa ? "حداقل یکی" : "Any"}
+              </Button>
+            </div>
+          ) : null}
+          <Checkbox
+            label={fa ? "نتیجه این مجموعه برعکس شود" : "Invert this set"}
+            checked={isNot}
+            onChange={(event) => toggleNegation(event.target.checked)}
           />
-        ))}
+          {!isRoot ? (
+            <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs text-danger" onClick={() => remove(node.id)}>
+              {fa ? "حذف مجموعه" : "Remove set"}
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="mt-3 min-w-0 space-y-2">
+        {node.children.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border bg-surface/70 px-3 py-5 text-center">
+            <p className="text-sm font-medium">{fa ? "هنوز فیلتری اضافه نشده است" : "No filters added yet"}</p>
+            <p className="mt-1 text-xs text-muted">{fa ? "ویژگی فیلتر را انتخاب کنید تا ردیف آن فوراً اضافه شود." : "Choose a filter field to add its row immediately."}</p>
+          </div>
+        ) : (
+          node.children.map((child, index) => {
+            if (child.kind === "leaf") {
+              return (
+                <div key={child.id} className="min-w-0">
+                  {index > 0 && node.operator !== "not" ? <SelectorConnector operator={node.operator} locale={locale} /> : null}
+                  {renderLeaf(child, false)}
+                </div>
+              );
+            }
+            if (child.operator === "not" && child.children.length === 1 && child.children[0]?.kind === "leaf") {
+              return (
+                <div key={child.id} className="min-w-0">
+                  {index > 0 && node.operator !== "not" ? <SelectorConnector operator={node.operator} locale={locale} /> : null}
+                  {renderLeaf(child.children[0], true, child)}
+                </div>
+              );
+            }
+            return (
+              <div key={child.id} className="min-w-0">
+                {index > 0 && node.operator !== "not" ? <SelectorConnector operator={node.operator} locale={locale} /> : null}
+                <SelectorGroupEditor
+                  node={child}
+                  root={root}
+                  type={type}
+                  locale={locale}
+                  depth={depth + 1}
+                  maxDepth={maxDepth}
+                  remaining={remaining}
+                  sampleOnly={sampleOnly}
+                  isRoot={false}
+                  onChange={onChange}
+                />
+              </div>
+            );
+          })
+        )}
       </div>
-      {blocked ? <p className="text-[11px] text-muted">{fa ? "حد مجاز ساختار ترکیبی تکمیل شده است." : "The saved combination has reached its authoring limit."}</p> : null}
-    </div>
+
+      <div className="mt-3 flex min-w-0 flex-wrap items-end gap-2 border-t border-border/60 pt-3">
+        <label className="grid min-w-0 flex-1 gap-1 text-sm">
+          <span>{fa ? "افزودن فیلتر" : "Add a filter"}</span>
+          <Select
+            value=""
+            disabled={!canAdd}
+            onChange={(event) => {
+              const field = event.target.value as SelectorField | "";
+              if (field) addFilter(field);
+            }}
+            data-testid="promotion-offer-add-filter"
+          >
+            <option value="">{fa ? "ویژگی موردنظر را انتخاب کنید…" : "Choose an attribute…"}</option>
+            {ownerSelectorFields(type).map((field) => <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>)}
+          </Select>
+        </label>
+        <Button type="button" tone="secondary" className="min-h-10" disabled={!canAdd} onClick={addGroup}>
+          {fa ? "افزودن مجموعه شرط" : "Add condition set"}
+        </Button>
+      </div>
+      {!canAdd ? <p className="mt-2 text-[11px] text-warning">{fa ? "حد مجاز تعداد یا عمق فیلترها تکمیل شده است." : "The filter count or nesting limit has been reached."}</p> : null}
+    </section>
   );
 }
 
@@ -211,131 +408,20 @@ export function OwnerDynamicSelector({
   sampleOnly?: boolean;
   onChange: (value: SelectorGroup) => void;
 }) {
-  const fa = locale === "fa";
-  const fields = ownerSelectorFields(type);
-  const canAdd = maxDepth > 1 && remaining > 0;
-
-  const replaceChild = (id: string, next: SelectorNode) => onChange({
-    ...value,
-    children: value.children.map((item) => item.id === id ? next : item),
-  });
-
-  const removeChild = (id: string) => onChange({
-    ...value,
-    children: value.children.filter((item) => item.id !== id),
-  });
-
-  const toggleNegation = (child: SelectorNode, checked: boolean) => {
-    if (checked && child.kind === "leaf") {
-      replaceChild(child.id, { id: "not-" + child.id, kind: "group", operator: "not", children: [child] });
-    } else if (!checked && child.kind === "group" && child.operator === "not" && child.children.length === 1 && child.children[0]?.kind === "leaf") {
-      replaceChild(child.id, child.children[0]);
-    }
-  };
-
-  const updateLeaf = (container: SelectorNode, next: SelectorLeaf) => {
-    if (container.kind === "group" && container.operator === "not" && container.children.length === 1) {
-      replaceChild(container.id, { ...container, children: [next] });
-    } else {
-      replaceChild(container.id, next);
-    }
-  };
-
-  const add = (field: SelectorField) => {
-    if (!canAdd) return;
-    onChange({
-      ...value,
-      operator: value.operator === "not" ? "all" : value.operator,
-      children: [...value.children, ownerNewSelectorLeaf(field, nextSelectorId(value))],
-    });
-  };
-
   return (
-    <section className="min-w-0 space-y-3" data-testid="promotion-owner-dynamic-selector">
-      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm font-semibold">{fa ? "نحوه بررسی فیلترها" : "How filters are combined"}</p>
-          <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border bg-secondary/40 p-1" role="group" aria-label={fa ? "نحوه بررسی فیلترها" : "Filter combination"}>
-            <Button type="button" tone={value.operator === "all" ? "primary" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={value.operator === "all"} onClick={() => onChange({ ...value, operator: "all" })}>
-              {fa ? "همه فیلترها" : "All filters"}
-            </Button>
-            <Button type="button" tone={value.operator === "any" ? "primary" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={value.operator === "any"} onClick={() => onChange({ ...value, operator: "any" })}>
-              {fa ? "حداقل یکی" : "Any filter"}
-            </Button>
-          </div>
-        </div>
-        <label className="grid min-w-0 gap-1 text-sm">
-          <span>{fa ? "افزودن فیلتر" : "Add a filter"}</span>
-          <Select
-            value=""
-            disabled={!canAdd}
-            onChange={(event) => {
-              const field = event.target.value as SelectorField | "";
-              if (field) add(field);
-            }}
-            data-testid="promotion-offer-add-filter"
-          >
-            <option value="">{fa ? "ویژگی موردنظر را انتخاب کنید…" : "Choose an attribute…"}</option>
-            {fields.map((field) => <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>)}
-          </Select>
-        </label>
-      </div>
-
-      {value.children.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-3 py-5 text-center">
-          <p className="text-sm font-medium">{fa ? "هنوز فیلتری اضافه نشده است" : "No filters added yet"}</p>
-          <p className="mt-1 text-xs text-muted">{fa ? "با انتخاب یک ویژگی، فیلتر آن فوراً برای ویرایش باز می‌شود." : "Choose an attribute to add its editable filter immediately."}</p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {value.children.map((child) => {
-            if (child.kind === "leaf") {
-              return (
-                <SelectorLeafEditor
-                  key={child.id}
-                  node={child}
-                  type={type}
-                  locale={locale}
-                  sampleOnly={sampleOnly}
-                  onChange={(next) => updateLeaf(child, next)}
-                  onToggleNegation={(checked) => toggleNegation(child, checked)}
-                  onRemove={() => removeChild(child.id)}
-                />
-              );
-            }
-            if (child.operator === "not" && child.children.length === 1 && child.children[0]?.kind === "leaf") {
-              const leaf = child.children[0];
-              return (
-                <SelectorLeafEditor
-                  key={child.id}
-                  node={leaf}
-                  type={type}
-                  locale={locale}
-                  sampleOnly={sampleOnly}
-                  negated
-                  onChange={(next) => updateLeaf(child, next)}
-                  onToggleNegation={(checked) => toggleNegation(child, checked)}
-                  onRemove={() => removeChild(child.id)}
-                />
-              );
-            }
-            return (
-              <LegacySelectorNodeEditor
-                key={child.id}
-                node={child}
-                type={type}
-                locale={locale}
-                depth={2}
-                maxDepth={maxDepth}
-                remaining={remaining}
-                sampleOnly={sampleOnly}
-                onChange={(next) => replaceChild(child.id, next)}
-                onRemove={() => removeChild(child.id)}
-              />
-            );
-          })}
-        </div>
-      )}
-    </section>
+    <div className="min-w-0" data-testid="promotion-owner-dynamic-selector">
+      <SelectorGroupEditor
+        node={value}
+        root={value}
+        type={type}
+        locale={locale}
+        depth={1}
+        maxDepth={maxDepth}
+        remaining={remaining}
+        sampleOnly={sampleOnly}
+        isRoot
+        onChange={onChange}
+      />
+    </div>
   );
 }
