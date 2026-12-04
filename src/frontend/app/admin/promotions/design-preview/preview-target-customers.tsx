@@ -287,10 +287,6 @@ export function PreviewTargetCustomers({
   const directActive = target.mode === "selected" && hasCriterion(target.include, PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId);
   const incompleteInclude = includeRules.some((rule) => !isComplete(rule));
   const incompleteExclude = excludeRules.some((rule) => !isComplete(rule));
-  const includeOptions = [
-    { value: PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier, label: fa ? "سطح عضویت" : "Membership level", searchText: "membership level سطح عضویت" },
-    { value: PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId, label: fa ? "انتخاب مستقیم مشتری" : "Direct customer selection", searchText: "customer direct انتخاب مستقیم مشتری" },
-  ].filter((option) => !hasCriterion(target.include, option.value));
   const excludeOptions = [
     { value: PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier, label: fa ? "سطح عضویت" : "Membership level", searchText: "membership level سطح عضویت" },
     { value: PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId, label: fa ? "انتخاب مستقیم مشتری" : "Direct customer selection", searchText: "customer direct انتخاب مستقیم مشتری" },
