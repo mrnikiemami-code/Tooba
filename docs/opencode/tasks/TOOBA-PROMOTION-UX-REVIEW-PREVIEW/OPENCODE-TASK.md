@@ -23,7 +23,7 @@ Use the existing Tooba Next preview on port \`:3000\` if it belongs to this work
 1. Confirm this is the Tooba repository and the current branch is exactly \`opencode/iso-agents-002\`.
 2. Record \`git status --short --branch\`, \`git rev-parse HEAD\`, and \`git remote -v\`.
 3. Preserve all user changes. If the worktree is dirty, inspect and report exact files before pulling. Do not stash, discard, reset, clean, or overwrite.
-4. Fetch origin. Use only \`git pull --ff-only\`. Remote must contain \`a0bebc9e1a421ca48b4e99f36d6b8377614896b2\` or a descendant. If branch identity or ancestry differs, STOP.
+4. Fetch origin. Use only \`git pull --ff-only\`. Remote must contain \`9f318633d0449c0eabfb8ed480428e133e431d4e\` or a descendant. If branch identity or ancestry differs, STOP.
 5. No branch, worktree, merge, rebase, cherry-pick, force-push or history rewrite.
 
 ## Source scope already committed by the architect
