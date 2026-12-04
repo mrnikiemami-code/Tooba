@@ -6,11 +6,12 @@ namespace Tooba.Promotion.Application.Promotions.Ports;
 /// </summary>
 public interface IPromotionConditionMembershipStore
 {
-    Task<PromotionMembershipPage> ReadPageAsync(Guid promotionId, Guid versionId, Guid nodeId,
+    Task<PromotionMembershipTarget> InspectAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId, CancellationToken token);
+    Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         int page, int pageSize, CancellationToken token);
-    Task<PromotionMembershipPage> ProbeAsync(Guid promotionId, Guid versionId, Guid nodeId,
+    Task<PromotionMembershipPage> ProbeAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         IReadOnlyCollection<Guid> ids, CancellationToken token);
-    Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(Guid promotionId, Guid versionId, Guid nodeId,
+    Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         string expectedFact, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
         CancellationToken token);
 }
@@ -20,3 +21,8 @@ public sealed record PromotionMembershipPage(IReadOnlyList<Guid> ReferenceIds, i
 
 /// <summary>رسید تغییرات واقعی، همراه نسخهٔ جدید و تعداد کل.</summary>
 public sealed record PromotionMembershipReceipt(int Added, int Removed, int TotalCount, long Revision);
+
+/** Marker: null seller is permitted only for an already authorized admin caller. */
+public sealed record PromotionMembershipScope(Guid PromotionId, Guid? SellerPartyId);
+
+public sealed record PromotionMembershipTarget(string Fact, int TotalCount, long Revision);

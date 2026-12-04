@@ -18,24 +18,33 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     private IQueryable<PromotionConditionMember> Members(Guid nodeId) =>
         db.Set<PromotionConditionMember>().Where(x => x.NodeId == nodeId);
 
-    public async Task<PromotionMembershipPage> ReadPageAsync(Guid promotionId, Guid versionId, Guid nodeId,
+    public async Task<PromotionMembershipTarget> InspectAsync(PromotionMembershipScope scope, Guid versionId,
+        Guid nodeId, CancellationToken token)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var (version, node) = await LoadAsync(scope, versionId, nodeId, false, token);
+        await tx.CommitAsync(token);
+        return new PromotionMembershipTarget(node.PredicateFact!, node.MemberCount, version.Revision);
+    }
+
+    public async Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         int page, int pageSize, CancellationToken token)
     {
         if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node) = await LoadAsync(promotionId, versionId, nodeId, false, token);
+        var (version, node) = await LoadAsync(scope, versionId, nodeId, false, token);
         var ids = await Members(nodeId).AsNoTracking().OrderBy(x => x.ReferenceId)
             .Skip((page - 1) * pageSize).Take(pageSize).Select(x => x.ReferenceId).ToArrayAsync(token);
         await tx.CommitAsync(token);
         return new PromotionMembershipPage(ids, node.MemberCount, version.Revision);
     }
 
-    public async Task<PromotionMembershipPage> ProbeAsync(Guid promotionId, Guid versionId, Guid nodeId,
+    public async Task<PromotionMembershipPage> ProbeAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         IReadOnlyCollection<Guid> ids, CancellationToken token)
     {
         ValidateIds(ids, 20);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node) = await LoadAsync(promotionId, versionId, nodeId, false, token);
+        var (version, node) = await LoadAsync(scope, versionId, nodeId, false, token);
         var keys = ids.ToArray();
         var present = await Members(nodeId).AsNoTracking().Where(x => keys.Contains(x.ReferenceId))
             .OrderBy(x => x.ReferenceId).Select(x => x.ReferenceId).ToArrayAsync(token);
@@ -47,7 +56,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     /// فقط پس از اعتبارسنجی دسته‌ای add توسط مالک مرجع فراخوانی شود.
     /// همهٔ نویسندگان آینده باید قفل Revision نسخه را پیش از تغییر عضویت بگیرند.
     /// </summary>
-    public async Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(Guid promotionId, Guid versionId, Guid nodeId,
+    public async Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         string expectedFact, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
         CancellationToken token)
     {
@@ -62,7 +71,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         try
         {
-            var (version, node) = await LoadAsync(promotionId, versionId, nodeId, true, token);
+            var (version, node) = await LoadAsync(scope, versionId, nodeId, true, token);
             if (node.PredicateFact != expectedFact) Invalid();
             // UPDATE با شرط revision قدیمی؛ تا COMMIT این ردیف قفل می‌ماند.
             version.AdvanceRevision(expectedRevision, clock.UtcNow);
@@ -105,13 +114,16 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     }
 
     private async Task<(PromotionVersion Version, PromotionConditionNode Node)> LoadAsync(
-        Guid promotionId, Guid versionId, Guid nodeId, bool tracked, CancellationToken token)
+        PromotionMembershipScope scope, Guid versionId, Guid nodeId, bool tracked, CancellationToken token)
     {
         IQueryable<PromotionVersion> versions = db.Set<PromotionVersion>();
         IQueryable<PromotionConditionNode> nodes = db.Set<PromotionConditionNode>();
         if (!tracked) { versions = versions.AsNoTracking(); nodes = nodes.AsNoTracking(); }
-        var version = await versions.SingleOrDefaultAsync(x => x.PromotionId == promotionId
-            && x.PromotionVersionId == versionId && x.State == "draft", token)
+        if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty || versionId == Guid.Empty || nodeId == Guid.Empty) Invalid();
+        var version = await versions.SingleOrDefaultAsync(x => x.PromotionId == scope.PromotionId
+            && x.PromotionVersionId == versionId && x.State == "draft"
+            && db.Promotions.Any(p => p.PromotionId == x.PromotionId
+                && (scope.SellerPartyId == null || p.SellerPartyId == scope.SellerPartyId)), token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var node = await nodes.SingleOrDefaultAsync(x => x.PromotionVersionId == versionId
             && x.NodeId == nodeId && x.NodeKind == "predicate" && x.PredicateFamily == "target", token)

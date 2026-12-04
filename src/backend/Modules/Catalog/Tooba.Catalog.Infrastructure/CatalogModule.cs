@@ -134,6 +134,7 @@ public sealed class CatalogModule : IToobaModule
         services.AddScoped<IProductTaxonomyDirectory, ProductTaxonomyDirectory>();
         services.AddScoped<IBrandOptionReader, BrandOptionReader>();
         services.AddScoped<Tooba.Catalog.Application.References.ICatalogReferenceReader, CatalogReferenceReader>();
+        services.AddScoped<ICatalogReferenceLookup, CatalogReferenceLookup>();
         services.AddScoped<IVariantOfferLookup, VariantOfferLookupAdapter>();
         services.AddScoped<ISellerCatalogVariantDirectory, Seller.SellerCatalogVariantDirectory>();
         services.AddScoped<IFashionTemplatePreviewReader, FashionTemplatePreviewQuery>();
