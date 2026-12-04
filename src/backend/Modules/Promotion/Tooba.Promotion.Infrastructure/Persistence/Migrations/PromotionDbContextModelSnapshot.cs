@@ -105,7 +105,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingCampaign", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaign", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -166,7 +166,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_campaigns", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingCampaignOffer", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaignOffer", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -204,7 +204,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_campaign_offers", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingCampaignTranslation", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaignTranslation", b =>
                 {
                     b.Property<Guid>("CampaignId")
                         .HasColumnType("uuid")
@@ -237,7 +237,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_campaign_translations", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingPromotionType", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingPromotionType", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -282,7 +282,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_promotion_types", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingPromotionTypeTranslation", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingPromotionTypeTranslation", b =>
                 {
                     b.Property<Guid>("TypeId")
                         .HasColumnType("uuid")
@@ -305,7 +305,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_promotion_type_translations", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.PromotionDefinition", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionDefinition", b =>
                 {
                     b.Property<Guid>("PromotionId")
                         .HasColumnType("uuid")
@@ -435,9 +435,9 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("promotions", "promotion");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingCampaign", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaign", b =>
                 {
-                    b.HasOne("Tooba.Promotion.Domain.MerchandisingPromotionType", null)
+                    b.HasOne("Tooba.Promotion.Domain.Merchandising.MerchandisingPromotionType", null)
                         .WithMany()
                         .HasForeignKey("PromotionTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -445,9 +445,9 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_merchandising_campaigns_merchandising_promotion_types_promo");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingCampaignOffer", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaignOffer", b =>
                 {
-                    b.HasOne("Tooba.Promotion.Domain.MerchandisingCampaign", null)
+                    b.HasOne("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaign", null)
                         .WithMany()
                         .HasForeignKey("CampaignId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -455,9 +455,9 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_merchandising_campaign_offers_merchandising_campaigns_campa");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingCampaignTranslation", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaignTranslation", b =>
                 {
-                    b.HasOne("Tooba.Promotion.Domain.MerchandisingCampaign", null)
+                    b.HasOne("Tooba.Promotion.Domain.Merchandising.MerchandisingCampaign", null)
                         .WithMany()
                         .HasForeignKey("CampaignId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -465,9 +465,9 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_merchandising_campaign_translations_merchandising_campaigns");
                 });
 
-            modelBuilder.Entity("Tooba.Promotion.Domain.MerchandisingPromotionTypeTranslation", b =>
+            modelBuilder.Entity("Tooba.Promotion.Domain.Merchandising.MerchandisingPromotionTypeTranslation", b =>
                 {
-                    b.HasOne("Tooba.Promotion.Domain.MerchandisingPromotionType", null)
+                    b.HasOne("Tooba.Promotion.Domain.Merchandising.MerchandisingPromotionType", null)
                         .WithMany()
                         .HasForeignKey("TypeId")
                         .OnDelete(DeleteBehavior.Cascade)
