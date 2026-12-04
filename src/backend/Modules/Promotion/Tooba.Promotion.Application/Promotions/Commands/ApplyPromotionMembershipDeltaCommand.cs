@@ -20,7 +20,7 @@ public sealed class ApplyPromotionMembershipDeltaCommandHandler(
         PromotionOperation.ExecuteAsync(async () =>
         {
             if (r.Add is null || r.Remove is null || r.Add.Length > 200 || r.Remove.Length > 200
-                || r.Add.Length + r.Remove.Length is < 1 or > 200 || r.ExpectedRevision < 1
+                || r.Add.Length + r.Remove.Length is < 1 or > 200 || r.ExpectedVersionRevision < 1
                 || r.Add.Any(x => x == Guid.Empty) || r.Remove.Any(x => x == Guid.Empty)
                 || r.Add.Distinct().Count() != r.Add.Length || r.Remove.Distinct().Count() != r.Remove.Length
                 || r.Add.Intersect(r.Remove).Any() || r.SelectionSetId == Guid.Empty
@@ -29,15 +29,17 @@ public sealed class ApplyPromotionMembershipDeltaCommandHandler(
 
             var session = await store.BeginEditAsync(r.Scope, r.VersionId, r.SelectionSetId,
                 r.ExpectedVersionRevision, r.ExpectedSetRevision, token);
+            var currentRevision = session.Revision;
             try
             {
-                var staged = await store.ApplyEditDeltaAsync(r.Scope, session.SessionId, session.Revision,
+                var staged = await store.ApplyEditDeltaAsync(r.Scope, session.SessionId, currentRevision,
                     r.Locale, r.Add, r.Remove, token);
-                return await store.ConfirmEditAsync(r.Scope, session.SessionId, staged.Revision, token);
+                currentRevision = staged.Revision;
+                return await store.ConfirmEditAsync(r.Scope, session.SessionId, currentRevision, token);
             }
             catch
             {
-                try { await store.CancelEditAsync(r.Scope, session.SessionId, session.Revision, token); }
+                try { await store.CancelEditAsync(r.Scope, session.SessionId, currentRevision, token); }
                 catch { /* bounded expiry cleanup is the durable recovery path */ }
                 throw;
             }

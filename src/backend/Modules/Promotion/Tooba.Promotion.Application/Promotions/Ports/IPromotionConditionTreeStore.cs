@@ -16,7 +16,7 @@ public sealed record PromotionConditionNodeInput(string? GroupOperator, string? 
 
 public sealed record PromotionConditionNodeView(Guid NodeId, Guid? ParentNodeId, short Depth,
     int SortOrder, string NodeKind, string? GroupOperator, string? PredicateFact,
-    string? ComparisonOperator, bool IncludeDescendants, int MemberCount, Guid? SelectionSetId = null,
+    string? ComparisonOperator, bool IncludeDescendants, int MemberCount, Guid? SelectionSetId = null, long? SelectionSetRevision = null,
     PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null);
 
 public sealed record PromotionConditionNodeReceipt(PromotionConditionNodeView Node, long Revision);

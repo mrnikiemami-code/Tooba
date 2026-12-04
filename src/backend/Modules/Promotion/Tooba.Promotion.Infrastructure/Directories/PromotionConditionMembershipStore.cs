@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// Promotion-owned normalized selection storage. The browser sees only <=20 IDs per page;
 /// edit sessions store sparse overrides and never clone the base set.
 /// </summary>
-internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, IClock clock,
+internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, IPromotionDirectReferenceAdmission admission) : IPromotionConditionMembershipStore
 {
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(2);
@@ -67,7 +67,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         if (context.Version.Revision != expectedVersionRevision || context.Set.Revision != expectedSetRevision)
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
 
-        var session = PromotionSelectionEditSession.Create(Guid.NewGuid(), context.Set,
+        var session = PromotionSelectionEditSession.Create(ids.NewId(), context.Set,
             context.Version.Revision, clock.UtcNow, SessionLifetime);
         db.Set<PromotionSelectionEditSession>().Add(session);
         await db.SaveChangesAsync(token);
@@ -176,7 +176,6 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                 .Where(x => x.SessionId == sessionId && keys.Contains(x.ReferenceId)).ToListAsync(token);
             var stagedById = staged.ToDictionary(x => x.ReferenceId);
             var addSet = add.ToHashSet();
-            var removeSet = remove.ToHashSet();
             var added = 0;
             var removed = 0;
 
@@ -206,8 +205,6 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                 }
             }
 
-            // removeSet is used to define the explicit false side; addSet wins only after overlap rejection.
-            _ = removeSet;
             session.ApplyDelta(expectedSessionRevision, added, removed, clock.UtcNow);
             if (session.MemberCount > set.MaximumMembers
                 || (node.IsDirectTarget && node.IsSingleton && session.MemberCount > 1))
@@ -216,7 +213,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
             var snapshot = ToSnapshot(session);
-            Detach(session, set, version, node);
+            DetachTracked(session, set, version, node, sessionId);
             return snapshot;
         }
         catch (DbUpdateConcurrencyException)
@@ -225,8 +222,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
         finally
         {
-            if (tx.GetDbTransaction().Connection is not null)
-                Detach(session, set, version, node);
+            DetachTracked(session, set, version, node, sessionId);
         }
     }
 
@@ -330,7 +326,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
         finally
         {
-            if (session is not null) db.Entry(session).State = EntityState.Detached;
+            if (session is not null) DetachTracked(session, null, null, null, sessionId);
         }
     }
 
@@ -343,8 +339,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             FROM promotion.promotion_selection_edit_sessions
             WHERE state = 'editing' AND expires_at <= {now}
             ORDER BY expires_at, session_id
-            FOR UPDATE SKIP LOCKED
             LIMIT {batchSize}
+            FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(token);
         if (ids.Length == 0)
         {
@@ -378,7 +374,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                                 && version.PromotionId == scope.PromotionId
                                 && promotion.RuleSchemaVersion == 1
                                 && (scope.SellerPartyId == null || promotion.SellerPartyId == scope.SellerPartyId)
-                                && node.PromotionVersionId == versionId && node.IsMembershipPredicate
+                                && node.PromotionVersionId == versionId && node.NodeKind == "predicate"
+                                && (node.PredicateFamily == "target" || node.PredicateFamily == "qualifying_quantity")
                             select new { Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         if (result.Set.ReferenceKind != result.Node.MembershipReferenceFact)
@@ -390,7 +387,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         PromotionVersion Version, PromotionConditionNode Node, Guid? OwnerSellerId)> LoadActiveSessionAsync(
         PromotionMembershipScope scope, Guid sessionId, CancellationToken token)
     {
-        ValidateScope(scope, scope.PromotionId, sessionId);
+        ValidateScope(scope);
+        if (sessionId == Guid.Empty) Invalid();
         var now = clock.UtcNow;
         var result = await (from session in db.Set<PromotionSelectionEditSession>().AsNoTracking()
                             join set in db.Set<PromotionConditionSelectionSet>().AsNoTracking()
@@ -431,6 +429,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                                 && node.PromotionVersionId == version.PromotionVersionId
                             select new { Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        if (result.Set.ReferenceKind != result.Node.MembershipReferenceFact)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return (result.Set, result.Version, result.Node, result.Owner);
     }
 
@@ -457,32 +457,27 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         new(x.SessionId, x.SelectionSetId, x.BaseVersionRevision, x.BaseSetRevision, x.Revision,
             x.MemberCount, x.State, x.CreatedAt, x.ExpiresAt, x.ClosedAt);
 
-    private static void Detach(PromotionSelectionEditSession? session, PromotionConditionSelectionSet? set,
-        PromotionVersion? version, PromotionConditionNode? node)
-    {
-        if (session is not null) dbEntry(session);
-        if (set is not null) dbEntry(set);
-        if (version is not null) dbEntry(version);
-        if (node is not null) dbEntry(node);
-        void dbEntry(object entity)
-        {
-            // State is detached by the caller's context in the static helper below.
-        }
-    }
-
     private void DetachTracked(PromotionSelectionEditSession? session, PromotionConditionSelectionSet? set,
-        PromotionVersion? version, PromotionConditionNode? node)
+        PromotionVersion? version, PromotionConditionNode? node, Guid sessionId)
     {
         if (session is not null) db.Entry(session).State = EntityState.Detached;
         if (set is not null) db.Entry(set).State = EntityState.Detached;
         if (version is not null) db.Entry(version).State = EntityState.Detached;
         if (node is not null) db.Entry(node).State = EntityState.Detached;
+        foreach (var entry in db.ChangeTracker.Entries<PromotionSelectionEditMember>()
+            .Where(x => x.Entity.SessionId == sessionId).ToArray())
+            entry.State = EntityState.Detached;
+    }
+
+    private static void ValidateScope(PromotionMembershipScope scope)
+    {
+        if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty) Invalid();
     }
 
     private static void ValidateScope(PromotionMembershipScope scope, Guid versionId, Guid selectionSetId)
     {
-        if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty
-            || versionId == Guid.Empty || selectionSetId == Guid.Empty) Invalid();
+        ValidateScope(scope);
+        if (versionId == Guid.Empty || selectionSetId == Guid.Empty) Invalid();
     }
 
     private static void ValidateIds(IReadOnlyCollection<Guid> ids, int max)
