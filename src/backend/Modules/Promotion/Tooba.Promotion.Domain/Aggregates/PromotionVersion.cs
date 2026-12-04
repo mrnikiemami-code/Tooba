@@ -41,6 +41,16 @@ public sealed class PromotionVersion
         UpdatedAt = now;
     }
 
+    /// <summary>Bound per rule version, including the root; membership rows are not tree nodes.</summary>
+    public const int MaxConditionNodes = 256;
+
+    public void RequireConditionNodeCapacity(int existingNodes, int additionalNodes)
+    {
+        if (State != "draft" || existingNodes < 0 || existingNodes > MaxConditionNodes
+            || additionalNodes < 1 || additionalNodes > MaxConditionNodes - existingNodes)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+    }
+
     public void Abandon(long expectedRevision, DateTimeOffset now)
     {
         AdvanceRevision(expectedRevision, now);

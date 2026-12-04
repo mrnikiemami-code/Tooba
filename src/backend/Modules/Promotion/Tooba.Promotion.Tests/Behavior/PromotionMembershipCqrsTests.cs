@@ -29,6 +29,32 @@ public sealed class PromotionMembershipCqrsTests
     }
 
     [Fact]
+    public async Task Admin_edit_of_seller_draft_uses_persisted_owner_for_admission_and_write()
+    {
+        var owner = Guid.NewGuid();
+        var admin = new PromotionMembershipScope(Scope.PromotionId, null);
+        var store = new Store { ExpectedScope = admin, OwnerSellerId = owner };
+        var admission = new Admission();
+        var result = await new ApplyPromotionMembershipDeltaCommandHandler(store, admission)
+            .Handle(new(admin, Version, Node, 7, "fa-IR", [Guid.NewGuid()], []), default);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(owner, admission.Seller);
+        Assert.Equal(1, store.Writes);
+    }
+
+    [Fact]
+    public async Task Admin_edit_of_platform_draft_does_not_invent_seller()
+    {
+        var admin = new PromotionMembershipScope(Scope.PromotionId, null);
+        var store = new Store { ExpectedScope = admin, OwnerSellerId = null };
+        var admission = new Admission();
+        var result = await new ApplyPromotionMembershipDeltaCommandHandler(store, admission)
+            .Handle(new(admin, Version, Node, 7, "fa-IR", [Guid.NewGuid()], []), default);
+        Assert.True(result.IsSuccess);
+        Assert.Null(admission.Seller);
+    }
+
+    [Fact]
     public async Task Stale_revision_does_not_query_external_owners_or_write()
     {
         var store = new Store();
@@ -96,26 +122,29 @@ public sealed class PromotionMembershipCqrsTests
     private sealed class Store : IPromotionConditionMembershipStore
     {
         public bool Missing { get; set; }
+        public PromotionMembershipScope ExpectedScope { get; init; } = Scope;
+        public Guid? OwnerSellerId { get; init; } = Scope.SellerPartyId;
         public int Inspections { get; private set; }
         public int Writes { get; private set; }
 
         public Task<PromotionMembershipTarget> InspectAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId, CancellationToken token)
         {
             Inspections++;
-            Assert.Equal(Scope, scope);
+            Assert.Equal(ExpectedScope, scope);
             Assert.Equal(Version, versionId);
             Assert.Equal(Node, nodeId);
             if (Missing) throw new ContractOperationException(PromotionErrorCodes.Missing);
-            return Task.FromResult(new PromotionMembershipTarget("brand_id", 10, 7));
+            return Task.FromResult(new PromotionMembershipTarget("brand_id", 10, 7, OwnerSellerId));
         }
         public Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(PromotionMembershipScope scope, Guid versionId,
-            Guid nodeId, string expectedFact, long expectedRevision, IReadOnlyCollection<Guid> add,
+            Guid nodeId, string expectedFact, Guid? expectedOwnerSellerId, long expectedRevision, IReadOnlyCollection<Guid> add,
             IReadOnlyCollection<Guid> remove, CancellationToken token)
         {
-            Assert.Equal(Scope, scope);
+            Assert.Equal(ExpectedScope, scope);
             Assert.Equal(Version, versionId);
             Assert.Equal(Node, nodeId);
             Assert.Equal("brand_id", expectedFact);
+            Assert.Equal(OwnerSellerId, expectedOwnerSellerId);
             Assert.Equal(7L, expectedRevision);
             Writes++;
             return Task.FromResult(new PromotionMembershipReceipt(add.Count, remove.Count, 10 + add.Count - remove.Count, 8));

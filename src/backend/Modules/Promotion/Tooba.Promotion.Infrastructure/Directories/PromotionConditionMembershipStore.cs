@@ -22,9 +22,9 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         Guid nodeId, CancellationToken token)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node) = await LoadAsync(scope, versionId, nodeId, false, token);
+        var (version, node, ownerSellerId) = await LoadAsync(scope, versionId, nodeId, false, token);
         await tx.CommitAsync(token);
-        return new PromotionMembershipTarget(node.PredicateFact!, node.MemberCount, version.Revision);
+        return new PromotionMembershipTarget(node.PredicateFact!, node.MemberCount, version.Revision, ownerSellerId);
     }
 
     public async Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
@@ -32,7 +32,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     {
         if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node) = await LoadAsync(scope, versionId, nodeId, false, token);
+        var (version, node, _) = await LoadAsync(scope, versionId, nodeId, false, token);
         var ids = await Members(nodeId).AsNoTracking().OrderBy(x => x.ReferenceId)
             .Skip((page - 1) * pageSize).Take(pageSize).Select(x => x.ReferenceId).ToArrayAsync(token);
         await tx.CommitAsync(token);
@@ -44,7 +44,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     {
         ValidateIds(ids, 20);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node) = await LoadAsync(scope, versionId, nodeId, false, token);
+        var (version, node, _) = await LoadAsync(scope, versionId, nodeId, false, token);
         var keys = ids.ToArray();
         var present = await Members(nodeId).AsNoTracking().Where(x => keys.Contains(x.ReferenceId))
             .OrderBy(x => x.ReferenceId).Select(x => x.ReferenceId).ToArrayAsync(token);
@@ -57,7 +57,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     /// همهٔ نویسندگان آینده باید قفل Revision نسخه را پیش از تغییر عضویت بگیرند.
     /// </summary>
     public async Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
-        string expectedFact, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
+        string expectedFact, Guid? expectedOwnerSellerId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
         CancellationToken token)
     {
         ValidateIds(add, 200);
@@ -73,8 +73,9 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         try
         {
-            var (version, node) = await LoadAsync(scope, versionId, nodeId, true, token);
-            if (node.PredicateFact != expectedFact) Invalid();
+            var (version, node, ownerSellerId) = await LoadAsync(scope, versionId, nodeId, true, token);
+            if (ownerSellerId != expectedOwnerSellerId || node.PredicateFact != expectedFact)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
             // UPDATE با شرط revision قدیمی؛ تا COMMIT این ردیف قفل می‌ماند.
             version.AdvanceRevision(expectedRevision, clock.UtcNow);
             await db.SaveChangesAsync(token);
@@ -115,22 +116,27 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             entry.State = EntityState.Detached;
     }
 
-    private async Task<(PromotionVersion Version, PromotionConditionNode Node)> LoadAsync(
+    private async Task<(PromotionVersion Version, PromotionConditionNode Node, Guid? OwnerSellerId)> LoadAsync(
         PromotionMembershipScope scope, Guid versionId, Guid nodeId, bool tracked, CancellationToken token)
     {
         IQueryable<PromotionVersion> versions = db.Set<PromotionVersion>();
         IQueryable<PromotionConditionNode> nodes = db.Set<PromotionConditionNode>();
         if (!tracked) { versions = versions.AsNoTracking(); nodes = nodes.AsNoTracking(); }
         if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty || versionId == Guid.Empty || nodeId == Guid.Empty) Invalid();
-        var version = await versions.SingleOrDefaultAsync(x => x.PromotionId == scope.PromotionId
-            && x.PromotionVersionId == versionId && x.State == "draft"
-            && db.Promotions.Any(p => p.PromotionId == x.PromotionId && p.RuleSchemaVersion == 1
-                && (scope.SellerPartyId == null || p.SellerPartyId == scope.SellerPartyId)), token)
+        var target = await (from version in versions
+                            join definition in db.Promotions.AsNoTracking()
+                                on version.PromotionId equals definition.PromotionId
+                            where version.PromotionId == scope.PromotionId
+                                && version.PromotionVersionId == versionId && version.State == "draft"
+                                && definition.RuleSchemaVersion == 1
+                                && (scope.SellerPartyId == null || definition.SellerPartyId == scope.SellerPartyId)
+                            select new { Version = version, OwnerSellerId = definition.SellerPartyId })
+            .SingleOrDefaultAsync(token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var node = await nodes.SingleOrDefaultAsync(x => x.PromotionVersionId == versionId
             && x.NodeId == nodeId && x.NodeKind == "predicate" && x.PredicateFamily == "target", token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
-        return (version, node);
+        return (target.Version, node, target.OwnerSellerId);
     }
 
     private static void ValidateIds(IReadOnlyCollection<Guid> ids, int max)

@@ -66,6 +66,22 @@ public sealed class PromotionAuthoringInvariantTests
     }
 
     [Fact]
+    public void Version_node_capacity_includes_root_and_excludes_membership_rows()
+    {
+        var version = PromotionVersion.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), 1, Now);
+        version.RequireConditionNodeCapacity(255, 1);
+        version.RequireConditionNodeCapacity(1, 255);
+        foreach (var (existing, additional) in new[] { (256, 1), (255, 2), (-1, 1), (1, 0), (1, int.MaxValue) })
+        {
+            Assert.Equal(PromotionErrorCodes.CampaignValidation,
+                Assert.Throws<ContractOperationException>(() => version.RequireConditionNodeCapacity(existing, additional)).Code);
+        }
+        Assert.Equal(1L, version.Revision);
+        version.Abandon(1, Now);
+        Assert.Throws<ContractOperationException>(() => version.RequireConditionNodeCapacity(1, 1));
+    }
+
+    [Fact]
     public void Direct_reference_cardinality_and_depth_are_bounded()
     {
         var version = Guid.NewGuid();

@@ -12,7 +12,7 @@ public interface IPromotionConditionMembershipStore
     Task<PromotionMembershipPage> ProbeAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
         IReadOnlyCollection<Guid> ids, CancellationToken token);
     Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
-        string expectedFact, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
+        string expectedFact, Guid? expectedOwnerSellerId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
         CancellationToken token);
 }
 
@@ -25,4 +25,5 @@ public sealed record PromotionMembershipReceipt(int Added, int Removed, int Tota
 /** Marker: null seller is permitted only for an already authorized admin caller. */
 public sealed record PromotionMembershipScope(Guid PromotionId, Guid? SellerPartyId);
 
-public sealed record PromotionMembershipTarget(string Fact, int TotalCount, long Revision);
+/// <summary>Actual persisted promotion owner, independent of caller scope (null means platform-owned).</summary>
+public sealed record PromotionMembershipTarget(string Fact, int TotalCount, long Revision, Guid? OwnerSellerId);

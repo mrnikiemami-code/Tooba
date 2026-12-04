@@ -30,9 +30,9 @@ public sealed class ApplyPromotionMembershipDeltaCommandHandler(
             var target = await store.InspectAsync(r.Scope, r.VersionId, r.NodeId, token);
             if (target.Revision != r.ExpectedRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            await admission.RequireEligibleAsync(target.Fact, r.Locale, r.Scope.SellerPartyId, r.Add, token);
+            await admission.RequireEligibleAsync(target.Fact, r.Locale, target.OwnerSellerId, r.Add, token);
             // Storage rechecks scope, fact and revision in its own atomic write boundary.
-            return await store.ApplyAdmittedDeltaAsync(r.Scope, r.VersionId, r.NodeId, target.Fact,
+            return await store.ApplyAdmittedDeltaAsync(r.Scope, r.VersionId, r.NodeId, target.Fact, target.OwnerSellerId,
                 r.ExpectedRevision, r.Add, r.Remove, token);
         });
 }

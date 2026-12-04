@@ -29,8 +29,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             // Serialize all writers on the same version before examining sibling order/cardinality.
             version.AdvanceRevision(expectedRevision, now);
             await db.SaveChangesAsync(token);
-            var siblings = db.Set<PromotionConditionNode>().Where(x => x.PromotionVersionId == versionId
-                && x.ParentNodeId == parentId);
+            var versionNodes = db.Set<PromotionConditionNode>().Where(x => x.PromotionVersionId == versionId);
+            var existingNodes = await versionNodes.CountAsync(token);
+            version.RequireConditionNodeCapacity(existingNodes, 1);
+            var siblings = versionNodes.Where(x => x.ParentNodeId == parentId);
             var last = await siblings.MaxAsync(x => (int?)x.SortOrder, token);
             parent.RequireAppendChild(last.HasValue);
             if (last == int.MaxValue) Invalid();
