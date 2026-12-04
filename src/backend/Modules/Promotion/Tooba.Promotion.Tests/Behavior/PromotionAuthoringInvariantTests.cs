@@ -51,6 +51,21 @@ public sealed class PromotionAuthoringInvariantTests
     }
 
     [Fact]
+    public void Not_group_is_unary_and_predicates_cannot_accept_children()
+    {
+        var version = Guid.NewGuid();
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, null, 0, "all", Now);
+        root.RequireAppendChild(false);
+        root.RequireAppendChild(true);
+        var not = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, root, 0, "not", Now);
+        not.RequireAppendChild(false);
+        Assert.Equal(PromotionErrorCodes.CampaignValidation,
+            Assert.Throws<ContractOperationException>(() => not.RequireAppendChild(true)).Code);
+        var target = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, not, 0, "brand_id", "eq", false, Now);
+        Assert.Throws<ContractOperationException>(() => target.RequireAppendChild(false));
+    }
+
+    [Fact]
     public void Direct_reference_cardinality_and_depth_are_bounded()
     {
         var version = Guid.NewGuid();

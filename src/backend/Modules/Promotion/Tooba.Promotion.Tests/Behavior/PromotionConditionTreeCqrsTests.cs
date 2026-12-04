@@ -1,0 +1,79 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Commands;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Application.Promotions.Queries;
+using Tooba.Promotion.Contracts.Errors;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class PromotionConditionTreeCqrsTests
+{
+    private static readonly PromotionMembershipScope Scope = new(Guid.NewGuid(), Guid.NewGuid());
+    private static readonly Guid Version = Guid.NewGuid();
+    private static readonly Guid Parent = Guid.NewGuid();
+
+    [Fact]
+    public async Task Append_uses_scope_and_expected_revision_and_read_is_independent()
+    {
+        var store = new Store();
+        var input = new PromotionConditionNodeInput(null, "brand_id", "in", false);
+        var result = await new AppendPromotionConditionNodeCommandHandler(store)
+            .Handle(new(Scope, Version, Parent, 7, input), default);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(8L, result.Value.Revision);
+        Assert.Equal(0, result.Value.Node.MemberCount);
+        var read = await new ReadPromotionConditionNodesQueryHandler(store)
+            .Handle(new(Scope, Version, Parent, 1, 20), default);
+        Assert.True(read.IsSuccess);
+        Assert.Equal(result.Value.Node, Assert.Single(read.Value.Rows));
+        Assert.Equal(1, store.Writes);
+    }
+
+    [Fact]
+    public async Task Invalid_version_and_stale_revision_never_write()
+    {
+        var store = new Store();
+        var handler = new AppendPromotionConditionNodeCommandHandler(store);
+        var input = new PromotionConditionNodeInput("not", null, null, false);
+        var invalid = await handler.Handle(new(Scope, Guid.Empty, Parent, 7, input), default);
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, invalid.FirstError.Code);
+        var stale = await handler.Handle(new(Scope, Version, Parent, 6, input), default);
+        Assert.Equal(PromotionErrorCodes.AuthoringRevisionConflict, stale.FirstError.Code);
+        Assert.Equal(0, store.Writes);
+    }
+
+    private sealed class Store : IPromotionConditionTreeStore
+    {
+        private PromotionConditionNodeView? _node;
+        public int Writes { get; private set; }
+
+        public Task<PromotionConditionNodeReceipt> AppendAsync(PromotionMembershipScope scope, Guid versionId,
+            Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
+        {
+            Assert.Equal(Scope, scope);
+            Assert.Equal(Version, versionId);
+            Assert.Equal(Parent, parentId);
+            if (expectedRevision != 7)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            Writes++;
+            var node = new PromotionConditionNodeView(Guid.NewGuid(), parentId, 2, 0, "predicate",
+                null, input.TargetFact, input.ComparisonOperator, input.IncludeDescendants, 0);
+            _node = node;
+            return Task.FromResult(new PromotionConditionNodeReceipt(node, 8));
+        }
+
+        public Task<PromotionConditionNodePage> ReadChildrenAsync(PromotionMembershipScope scope, Guid versionId,
+            Guid parentId, int page, int pageSize, CancellationToken token)
+        {
+            Assert.Equal(Scope, scope);
+            Assert.Equal(Version, versionId);
+            Assert.Equal(Parent, parentId);
+            Assert.Equal(1, page);
+            Assert.Equal(20, pageSize);
+            return Task.FromResult(new PromotionConditionNodePage(
+                _node is { } node ? new[] { node } : Array.Empty<PromotionConditionNodeView>(),
+                Writes, 7 + Writes));
+        }
+    }
+}

@@ -32,7 +32,8 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             var siblings = db.Set<PromotionConditionNode>().Where(x => x.PromotionVersionId == versionId
                 && x.ParentNodeId == parentId);
             var last = await siblings.MaxAsync(x => (int?)x.SortOrder, token);
-            if (last == int.MaxValue || (parent.GroupOperator == "not" && last.HasValue)) Invalid();
+            parent.RequireAppendChild(last.HasValue);
+            if (last == int.MaxValue) Invalid();
             var sort = last.GetValueOrDefault(-1) + 1;
             if (input.GroupOperator is not null)
             {

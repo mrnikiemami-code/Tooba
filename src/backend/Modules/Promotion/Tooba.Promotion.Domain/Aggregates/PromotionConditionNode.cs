@@ -77,6 +77,12 @@ public sealed class PromotionConditionNode
         };
     }
 
+    /// <summary>NOT is unary; an incomplete draft may have zero children.</summary>
+    public void RequireAppendChild(bool hasExistingChild)
+    {
+        if (NodeKind != "group" || (GroupOperator == "not" && hasExistingChild)) Reject();
+    }
+
     public void RequireMembershipCount(int resultingCount)
     {
         // صفر فقط به‌عنوان پیش‌نویس ناقص مجاز است؛ انتشار در این مرحله وجود ندارد.
