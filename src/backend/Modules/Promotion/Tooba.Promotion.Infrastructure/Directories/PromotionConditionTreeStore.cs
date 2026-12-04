@@ -76,9 +76,14 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     input.TargetFact!, input.ComparisonOperator!, input.IncludeDescendants, now);
             }
             db.Set<PromotionConditionNode>().Add(node);
+            if (node.IsMembershipPredicate)
+                db.Set<PromotionConditionSelectionSet>().Add(PromotionConditionSelectionSet.Create(ids.NewId(), node, now));
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
-            return new(ToView(node), version.Revision);
+            var selectionSetId = node.IsMembershipPredicate
+                ? await db.Set<PromotionConditionSelectionSet>().Where(x => x.NodeId == node.NodeId).Select(x => (Guid?)x.SelectionSetId).SingleAsync(token)
+                : null;
+            return new(ToView(node, selectionSetId), version.Revision);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -105,6 +110,8 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new PromotionConditionNodeView(x.NodeId, x.ParentNodeId, x.Depth, x.SortOrder,
                 x.NodeKind, x.GroupOperator, x.PredicateFact, x.ComparisonOperator, x.IncludeDescendants, x.MemberCount,
+                db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
+                    .Select(s => (Guid?)s.SelectionSetId).FirstOrDefault(),
                 x.PredicateFamily == "history" || x.PredicateFamily == "money" || x.PredicateFamily == "time"
                     ? new PromotionScalarOperands(x.PredicateFact!, x.ComparisonOperator!, x.ScopeSellerId,
                         x.ValueAmount, x.ValueAmountUpper, x.ValueCurrency, x.ValueUnit, x.HistoryWindow, x.ValueWindowDays,
@@ -144,9 +151,9 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             x.PromotionVersionId == versionId && x.NodeId == parentId && x.NodeKind == "group", token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
 
-    private static PromotionConditionNodeView ToView(PromotionConditionNode x) =>
+    private static PromotionConditionNodeView ToView(PromotionConditionNode x, Guid? selectionSetId = null) =>
         new(x.NodeId, x.ParentNodeId, x.Depth, x.SortOrder, x.NodeKind, x.GroupOperator,
-            x.PredicateFact, x.ComparisonOperator, x.IncludeDescendants, x.MemberCount,
+            x.PredicateFact, x.ComparisonOperator, x.IncludeDescendants, x.MemberCount, selectionSetId,
                 x.PredicateFamily == "history" || x.PredicateFamily == "money" || x.PredicateFamily == "time"
                     ? new PromotionScalarOperands(x.PredicateFact!, x.ComparisonOperator!, x.ScopeSellerId,
                         x.ValueAmount, x.ValueAmountUpper, x.ValueCurrency, x.ValueUnit, x.HistoryWindow, x.ValueWindowDays,

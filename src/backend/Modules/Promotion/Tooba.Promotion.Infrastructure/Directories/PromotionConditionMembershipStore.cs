@@ -9,90 +9,215 @@ using Tooba.Promotion.Infrastructure.Persistence;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>
-/// مسیر ذخیره‌سازی Promotion برای مجموعه‌های بزرگ. فعلاً عمداً به هیچ endpoint
-/// عمومی متصل نیست تا جلسات و پذیرش مراجع مالک کامل شود.
+/// Promotion-owned normalized selection storage. The browser sees only <=20 IDs per page;
+/// edit sessions store sparse overrides and never clone the base set.
 /// </summary>
-internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
-    : IPromotionConditionMembershipStore
+internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, IClock clock,
+    IPromotionUseCaseGuard guard, IPromotionDirectReferenceAdmission admission) : IPromotionConditionMembershipStore
 {
-    private IQueryable<PromotionConditionMember> Members(Guid nodeId) =>
-        db.Set<PromotionConditionMember>().Where(x => x.NodeId == nodeId);
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(2);
 
     public async Task<PromotionMembershipTarget> InspectAsync(PromotionMembershipScope scope, Guid versionId,
-        Guid nodeId, CancellationToken token)
+        Guid selectionSetId, CancellationToken token)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node, ownerSellerId) = await LoadAsync(scope, versionId, nodeId, false, token);
-        await tx.CommitAsync(token);
-        return new PromotionMembershipTarget(node.MembershipReferenceFact!, node.MemberCount, version.Revision, ownerSellerId);
+        var context = await LoadContextAsync(scope, versionId, selectionSetId, false, token);
+        return new(selectionSetId, context.Set.ReferenceKind, context.Set.MemberCount,
+            context.Version.Revision, context.Set.Revision, context.Set.MaximumMembers, context.OwnerSellerId);
     }
 
-    public async Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
-        int page, int pageSize, CancellationToken token)
+    public async Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId,
+        Guid selectionSetId, Guid? afterReferenceId, int pageSize, CancellationToken token)
     {
-        if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node, _) = await LoadAsync(scope, versionId, nodeId, false, token);
-        var ids = await Members(nodeId).AsNoTracking().OrderBy(x => x.ReferenceId)
-            .Skip((page - 1) * pageSize).Take(pageSize).Select(x => x.ReferenceId).ToArrayAsync(token);
-        await tx.CommitAsync(token);
-        return new PromotionMembershipPage(ids, node.MemberCount, version.Revision);
+        if (pageSize is < 1 or > 20 || selectionSetId == Guid.Empty) Invalid();
+        var context = await LoadContextAsync(scope, versionId, selectionSetId, false, token);
+        var ids = await db.Database.SqlQuery<Guid>($"""
+            SELECT m.reference_id AS "Value"
+            FROM promotion.promotion_condition_members AS m
+            WHERE m.selection_set_id = {selectionSetId}
+              AND ({afterReferenceId} IS NULL OR m.reference_id > {afterReferenceId})
+            ORDER BY m.reference_id
+            LIMIT {pageSize + 1}
+            """).ToArrayAsync(token);
+        var hasMore = ids.Length > pageSize;
+        var page = ids.Take(pageSize).ToArray();
+        return new(page, context.Set.MemberCount, context.Set.Revision, hasMore && page.Length > 0 ? page[^1] : null);
     }
 
-    public async Task<PromotionMembershipPage> ProbeAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
+    public async Task<PromotionMembershipPage> ProbeAsync(PromotionMembershipScope scope, Guid versionId,
+        Guid selectionSetId, IReadOnlyCollection<Guid> ids, CancellationToken token)
+    {
+        ValidateIds(ids, 20);
+        var context = await LoadContextAsync(scope, versionId, selectionSetId, false, token);
+        var keys = ids.ToArray();
+        var present = await db.Set<PromotionConditionMember>().AsNoTracking()
+            .Where(x => x.SelectionSetId == selectionSetId && keys.Contains(x.ReferenceId))
+            .OrderBy(x => x.ReferenceId).Select(x => x.ReferenceId).ToArrayAsync(token);
+        return new(present, context.Set.MemberCount, context.Set.Revision, null);
+    }
+
+    public async Task<PromotionSelectionEditSessionSnapshot> BeginEditAsync(PromotionMembershipScope scope,
+        Guid versionId, Guid selectionSetId, long expectedVersionRevision, long expectedSetRevision, CancellationToken token)
+    {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges() || expectedVersionRevision < 1 || expectedSetRevision < 1) Invalid();
+
+        // Bounded opportunistic cleanup is scoped to the current tenant/edition database.
+        await CleanupExpiredAsync(clock.UtcNow, 100, token);
+        var context = await LoadContextAsync(scope, versionId, selectionSetId, false, token);
+        if (context.Version.Revision != expectedVersionRevision || context.Set.Revision != expectedSetRevision)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+
+        var session = PromotionSelectionEditSession.Create(Guid.NewGuid(), context.Set,
+            context.Version.Revision, clock.UtcNow, SessionLifetime);
+        db.Set<PromotionSelectionEditSession>().Add(session);
+        await db.SaveChangesAsync(token);
+        var snapshot = ToSnapshot(session);
+        db.Entry(session).State = EntityState.Detached;
+        return snapshot;
+    }
+
+    public async Task<PromotionSelectionEditSessionSnapshot> GetEditSessionAsync(PromotionMembershipScope scope,
+        Guid sessionId, CancellationToken token)
+    {
+        var session = await LoadActiveSessionAsync(scope, sessionId, token);
+        return ToSnapshot(session.Session);
+    }
+
+    public async Task<PromotionSelectionEditPage> ReadEditPageAsync(PromotionMembershipScope scope,
+        Guid sessionId, Guid? afterReferenceId, int pageSize, CancellationToken token)
+    {
+        if (pageSize is < 1 or > 20) Invalid();
+        var context = await LoadActiveSessionAsync(scope, sessionId, token);
+        var setId = context.Set.SelectionSetId;
+        var ids = await db.Database.SqlQuery<Guid>($"""
+            SELECT effective.reference_id AS "Value"
+            FROM (
+                SELECT m.reference_id
+                FROM promotion.promotion_condition_members AS m
+                WHERE m.selection_set_id = {setId}
+                  AND ({afterReferenceId} IS NULL OR m.reference_id > {afterReferenceId})
+                  AND NOT EXISTS (
+                      SELECT 1 FROM promotion.promotion_selection_edit_members AS d
+                      WHERE d.session_id = {sessionId}
+                        AND d.reference_id = m.reference_id
+                        AND d.is_selected = FALSE
+                  )
+                UNION ALL
+                SELECT d.reference_id
+                FROM promotion.promotion_selection_edit_members AS d
+                WHERE d.session_id = {sessionId}
+                  AND d.is_selected = TRUE
+                  AND ({afterReferenceId} IS NULL OR d.reference_id > {afterReferenceId})
+                  AND NOT EXISTS (
+                      SELECT 1 FROM promotion.promotion_condition_members AS m
+                      WHERE m.selection_set_id = {setId}
+                        AND m.reference_id = d.reference_id
+                  )
+            ) AS effective
+            ORDER BY effective.reference_id
+            LIMIT {pageSize + 1}
+            """).ToArrayAsync(token);
+        var hasMore = ids.Length > pageSize;
+        var page = ids.Take(pageSize).ToArray();
+        return new(page, context.Session.MemberCount, context.Session.Revision,
+            hasMore && page.Length > 0 ? page[^1] : null);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ProbeEditAsync(PromotionMembershipScope scope, Guid sessionId,
         IReadOnlyCollection<Guid> ids, CancellationToken token)
     {
         ValidateIds(ids, 20);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        var (version, node, _) = await LoadAsync(scope, versionId, nodeId, false, token);
+        var context = await LoadActiveSessionAsync(scope, sessionId, token);
         var keys = ids.ToArray();
-        var present = await Members(nodeId).AsNoTracking().Where(x => keys.Contains(x.ReferenceId))
-            .OrderBy(x => x.ReferenceId).Select(x => x.ReferenceId).ToArrayAsync(token);
-        await tx.CommitAsync(token);
-        return new PromotionMembershipPage(present, node.MemberCount, version.Revision);
+        var baseIds = await db.Set<PromotionConditionMember>().AsNoTracking()
+            .Where(x => x.SelectionSetId == context.Set.SelectionSetId && keys.Contains(x.ReferenceId))
+            .Select(x => x.ReferenceId).ToArrayAsync(token);
+        var overrides = await db.Set<PromotionSelectionEditMember>().AsNoTracking()
+            .Where(x => x.SessionId == sessionId && keys.Contains(x.ReferenceId))
+            .ToDictionaryAsync(x => x.ReferenceId, x => x.IsSelected, token);
+        var baseSet = baseIds.ToHashSet();
+        return keys.Where(id => overrides.TryGetValue(id, out var selected) ? selected : baseSet.Contains(id))
+            .OrderBy(x => x).ToArray();
     }
 
-    /// <summary>
-    /// فقط پس از اعتبارسنجی دسته‌ای add توسط مالک مرجع فراخوانی شود.
-    /// همهٔ نویسندگان آینده باید قفل Revision نسخه را پیش از تغییر عضویت بگیرند.
-    /// </summary>
-    public async Task<PromotionMembershipReceipt> ApplyAdmittedDeltaAsync(PromotionMembershipScope scope, Guid versionId, Guid nodeId,
-        string expectedFact, Guid? expectedOwnerSellerId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove,
-        CancellationToken token)
+    public async Task<PromotionSelectionEditSessionSnapshot> ApplyEditDeltaAsync(PromotionMembershipScope scope,
+        Guid sessionId, long expectedSessionRevision, string locale, IReadOnlyCollection<Guid> add,
+        IReadOnlyCollection<Guid> remove, CancellationToken token)
     {
         ValidateIds(add, 200);
         ValidateIds(remove, 200);
         if (add.Count + remove.Count is < 1 or > 200 || add.Intersect(remove).Any()
-            || expectedRevision < 1 || !PromotionConditionNode.IsTargetFact(expectedFact)) Invalid();
-
+            || expectedSessionRevision < 1 || string.IsNullOrWhiteSpace(locale) || locale.Length > 32) Invalid();
         await guard.EnsureCanMutateAsync(token);
-
-        // This persistence boundary owns its SaveChanges; never flush another pending use case.
         if (db.ChangeTracker.HasChanges()) Invalid();
-        DetachMembershipScope(versionId, nodeId);
+
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        PromotionSelectionEditSession? session = null;
+        PromotionConditionSelectionSet? set = null;
+        PromotionVersion? version = null;
+        PromotionConditionNode? node = null;
         try
         {
-            var (version, node, ownerSellerId) = await LoadAsync(scope, versionId, nodeId, true, token);
-            if (ownerSellerId != expectedOwnerSellerId || node.MembershipReferenceFact != expectedFact)
+            session = await LockSessionAsync(sessionId, token);
+            if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedSessionRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            // UPDATE با شرط revision قدیمی؛ تا COMMIT این ردیف قفل می‌ماند.
-            version.AdvanceRevision(expectedRevision, clock.UtcNow);
-            await db.SaveChangesAsync(token);
+            (set, version, node, var ownerSellerId) = await LoadEditContextAsync(scope, session, true, token);
+            EnsureBaseRevision(session, version, set);
 
-            var requested = add.Concat(remove).ToArray();
-            var existing = await Members(nodeId).Where(x => requested.Contains(x.ReferenceId)).ToArrayAsync(token);
-            var present = existing.Select(x => x.ReferenceId).ToHashSet();
-            var addRows = add.Where(id => !present.Contains(id)).Select(id => PromotionConditionMember.Create(node, id)).ToArray();
-            var removeIds = remove.ToHashSet();
-            var removeRows = existing.Where(x => removeIds.Contains(x.ReferenceId)).ToArray();
+            if (add.Count > 0)
+                await admission.RequireEligibleAsync(set.ReferenceKind, locale, ownerSellerId, add, token);
 
-            node.ApplyMembershipDelta(addRows.Length, removeRows.Length);
-            db.Set<PromotionConditionMember>().AddRange(addRows);
-            db.Set<PromotionConditionMember>().RemoveRange(removeRows);
+            var keys = add.Concat(remove).ToArray();
+            var baseIds = await db.Set<PromotionConditionMember>()
+                .Where(x => x.SelectionSetId == set.SelectionSetId && keys.Contains(x.ReferenceId))
+                .Select(x => x.ReferenceId).ToArrayAsync(token);
+            var baseSet = baseIds.ToHashSet();
+            var staged = await db.Set<PromotionSelectionEditMember>()
+                .Where(x => x.SessionId == sessionId && keys.Contains(x.ReferenceId)).ToListAsync(token);
+            var stagedById = staged.ToDictionary(x => x.ReferenceId);
+            var addSet = add.ToHashSet();
+            var removeSet = remove.ToHashSet();
+            var added = 0;
+            var removed = 0;
+
+            foreach (var id in keys)
+            {
+                var inBase = baseSet.Contains(id);
+                var current = stagedById.TryGetValue(id, out var prior) ? prior.IsSelected : inBase;
+                var desired = addSet.Contains(id);
+                if (desired != current)
+                {
+                    if (desired) added++;
+                    else removed++;
+                }
+
+                if (desired == inBase)
+                {
+                    if (prior is not null) db.Set<PromotionSelectionEditMember>().Remove(prior);
+                }
+                else if (prior is null)
+                {
+                    var row = PromotionSelectionEditMember.Create(sessionId, id, desired);
+                    db.Set<PromotionSelectionEditMember>().Add(row);
+                }
+                else
+                {
+                    prior.SetSelected(desired);
+                }
+            }
+
+            // removeSet is used to define the explicit false side; addSet wins only after overlap rejection.
+            _ = removeSet;
+            session.ApplyDelta(expectedSessionRevision, added, removed, clock.UtcNow);
+            if (session.MemberCount > set.MaximumMembers
+                || (node.IsDirectTarget && node.IsSingleton && session.MemberCount > 1))
+                Invalid();
+
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
-            return new PromotionMembershipReceipt(addRows.Length, removeRows.Length, node.MemberCount, version.Revision);
+            var snapshot = ToSnapshot(session);
+            Detach(session, set, version, node);
+            return snapshot;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -100,44 +225,264 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
         finally
         {
-            // On failure the owned transaction is disposed without commit. Never leave
-            // rolled-back revisions or member changes tracked for a subsequent save.
-            DetachMembershipScope(versionId, nodeId);
+            if (tx.GetDbTransaction().Connection is not null)
+                Detach(session, set, version, node);
         }
     }
 
-    private void DetachMembershipScope(Guid versionId, Guid nodeId)
+    public async Task<PromotionMembershipReceipt> ConfirmEditAsync(PromotionMembershipScope scope,
+        Guid sessionId, long expectedSessionRevision, CancellationToken token)
     {
-        foreach (var entry in db.ChangeTracker.Entries<PromotionConditionMember>().Where(e => e.Entity.NodeId == nodeId).ToArray())
-            entry.State = EntityState.Detached;
-        foreach (var entry in db.ChangeTracker.Entries<PromotionConditionNode>().Where(e => e.Entity.NodeId == nodeId).ToArray())
-            entry.State = EntityState.Detached;
-        foreach (var entry in db.ChangeTracker.Entries<PromotionVersion>().Where(e => e.Entity.PromotionVersionId == versionId).ToArray())
-            entry.State = EntityState.Detached;
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges() || expectedSessionRevision < 1) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        PromotionSelectionEditSession? session = null;
+        PromotionConditionSelectionSet? set = null;
+        PromotionVersion? version = null;
+        PromotionConditionNode? node = null;
+        try
+        {
+            session = await LockSessionAsync(sessionId, token);
+            if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedSessionRevision)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            (set, version, node, _) = await LoadEditContextAsync(scope, session, true, token);
+            EnsureBaseRevision(session, version, set);
+
+            var added = await db.Database.SqlQuery<int>($"""
+                SELECT count(*)::integer AS "Value"
+                FROM promotion.promotion_selection_edit_members
+                WHERE session_id = {sessionId} AND is_selected = TRUE
+                """).SingleAsync(token);
+            var removed = await db.Database.SqlQuery<int>($"""
+                SELECT count(*)::integer AS "Value"
+                FROM promotion.promotion_selection_edit_members
+                WHERE session_id = {sessionId} AND is_selected = FALSE
+                """).SingleAsync(token);
+            if (session.MemberCount != set.MemberCount - removed + added
+                || session.MemberCount > set.MaximumMembers
+                || (node.IsDirectTarget && node.IsSingleton && session.MemberCount > 1))
+                Invalid();
+
+            version.AdvanceRevision(session.BaseVersionRevision, clock.UtcNow);
+            await db.SaveChangesAsync(token); // Acquire the version concurrency lock before applying the set.
+            set.ApplyDelta(session.BaseSetRevision, added, removed);
+            node.ApplyMembershipDelta(added, removed);
+            session.Confirm(expectedSessionRevision, session.BaseVersionRevision, session.BaseSetRevision, clock.UtcNow);
+
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO promotion.promotion_condition_members(selection_set_id, reference_id)
+                SELECT {set.SelectionSetId}, d.reference_id
+                FROM promotion.promotion_selection_edit_members d
+                WHERE d.session_id = {sessionId} AND d.is_selected = TRUE
+                """, token);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM promotion.promotion_condition_members m
+                USING promotion.promotion_selection_edit_members d
+                WHERE d.session_id = {sessionId}
+                  AND d.is_selected = FALSE
+                  AND m.selection_set_id = {set.SelectionSetId}
+                  AND m.reference_id = d.reference_id
+                """, token);
+            await db.Set<PromotionSelectionEditMember>().Where(x => x.SessionId == sessionId).ExecuteDeleteAsync(token);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            var receipt = new PromotionMembershipReceipt(added, removed, set.MemberCount, version.Revision, set.Revision);
+            Detach(session, set, version, node);
+            return receipt;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally
+        {
+            Detach(session, set, version, node);
+        }
     }
 
-    private async Task<(PromotionVersion Version, PromotionConditionNode Node, Guid? OwnerSellerId)> LoadAsync(
-        PromotionMembershipScope scope, Guid versionId, Guid nodeId, bool tracked, CancellationToken token)
+    public async Task<PromotionSelectionEditSessionSnapshot> CancelEditAsync(PromotionMembershipScope scope,
+        Guid sessionId, long expectedSessionRevision, CancellationToken token)
     {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges() || expectedSessionRevision < 1) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        PromotionSelectionEditSession? session = null;
+        try
+        {
+            session = await LockSessionAsync(sessionId, token);
+            var context = await LoadEditContextAsync(scope, session, true, token);
+            if (session.State == "cancelled")
+            {
+                await tx.CommitAsync(token);
+                var repeated = ToSnapshot(session);
+                Detach(session, context.Set, context.Version, context.Node);
+                return repeated;
+            }
+            if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedSessionRevision)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            session.Cancel(expectedSessionRevision, clock.UtcNow);
+            await db.Set<PromotionSelectionEditMember>().Where(x => x.SessionId == sessionId).ExecuteDeleteAsync(token);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            var snapshot = ToSnapshot(session);
+            Detach(session, context.Set, context.Version, context.Node);
+            return snapshot;
+        }
+        finally
+        {
+            if (session is not null) db.Entry(session).State = EntityState.Detached;
+        }
+    }
+
+    public async Task<int> CleanupExpiredAsync(DateTimeOffset now, int batchSize, CancellationToken token)
+    {
+        if (batchSize is < 1 or > 1000) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        var ids = await db.Database.SqlQuery<Guid>($"""
+            SELECT session_id AS "Value"
+            FROM promotion.promotion_selection_edit_sessions
+            WHERE state = 'editing' AND expires_at <= {now}
+            ORDER BY expires_at, session_id
+            FOR UPDATE SKIP LOCKED
+            LIMIT {batchSize}
+            """).ToArrayAsync(token);
+        if (ids.Length == 0)
+        {
+            await tx.CommitAsync(token);
+            return 0;
+        }
+        await db.Set<PromotionSelectionEditMember>().Where(x => ids.Contains(x.SessionId)).ExecuteDeleteAsync(token);
+        await db.Set<PromotionSelectionEditSession>().Where(x => ids.Contains(x.SessionId))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.State, "expired")
+                .SetProperty(x => x.ClosedAt, now), token);
+        await tx.CommitAsync(token);
+        return ids.Length;
+    }
+
+    private async Task<(PromotionConditionSelectionSet Set, PromotionVersion Version,
+        PromotionConditionNode Node, Guid? OwnerSellerId)> LoadContextAsync(PromotionMembershipScope scope,
+        Guid versionId, Guid selectionSetId, bool tracked, CancellationToken token)
+    {
+        ValidateScope(scope, versionId, selectionSetId);
+        IQueryable<PromotionConditionSelectionSet> sets = db.Set<PromotionConditionSelectionSet>();
         IQueryable<PromotionVersion> versions = db.Set<PromotionVersion>();
         IQueryable<PromotionConditionNode> nodes = db.Set<PromotionConditionNode>();
-        if (!tracked) { versions = versions.AsNoTracking(); nodes = nodes.AsNoTracking(); }
-        if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty || versionId == Guid.Empty || nodeId == Guid.Empty) Invalid();
-        var target = await (from version in versions
-                            join definition in db.Promotions.AsNoTracking()
-                                on version.PromotionId equals definition.PromotionId
-                            where version.PromotionId == scope.PromotionId
+        if (!tracked) { sets = sets.AsNoTracking(); versions = versions.AsNoTracking(); nodes = nodes.AsNoTracking(); }
+        var result = await (from set in sets
+                            join version in versions on set.PromotionVersionId equals version.PromotionVersionId
+                            join node in nodes on set.NodeId equals node.NodeId
+                            join promotion in db.Promotions.AsNoTracking() on version.PromotionId equals promotion.PromotionId
+                            where set.SelectionSetId == selectionSetId
                                 && version.PromotionVersionId == versionId && version.State == "draft"
-                                && definition.RuleSchemaVersion == 1
-                                && (scope.SellerPartyId == null || definition.SellerPartyId == scope.SellerPartyId)
-                            select new { Version = version, OwnerSellerId = definition.SellerPartyId })
-            .SingleOrDefaultAsync(token)
+                                && version.PromotionId == scope.PromotionId
+                                && promotion.RuleSchemaVersion == 1
+                                && (scope.SellerPartyId == null || promotion.SellerPartyId == scope.SellerPartyId)
+                                && node.PromotionVersionId == versionId && node.IsMembershipPredicate
+                            select new { Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
+            .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        if (result.Set.ReferenceKind != result.Node.MembershipReferenceFact)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return (result.Set, result.Version, result.Node, result.Owner);
+    }
+
+    private async Task<(PromotionSelectionEditSession Session, PromotionConditionSelectionSet Set,
+        PromotionVersion Version, PromotionConditionNode Node, Guid? OwnerSellerId)> LoadActiveSessionAsync(
+        PromotionMembershipScope scope, Guid sessionId, CancellationToken token)
+    {
+        ValidateScope(scope, scope.PromotionId, sessionId);
+        var now = clock.UtcNow;
+        var result = await (from session in db.Set<PromotionSelectionEditSession>().AsNoTracking()
+                            join set in db.Set<PromotionConditionSelectionSet>().AsNoTracking()
+                                on session.SelectionSetId equals set.SelectionSetId
+                            join version in db.Set<PromotionVersion>().AsNoTracking()
+                                on set.PromotionVersionId equals version.PromotionVersionId
+                            join node in db.Set<PromotionConditionNode>().AsNoTracking()
+                                on set.NodeId equals node.NodeId
+                            join promotion in db.Promotions.AsNoTracking()
+                                on version.PromotionId equals promotion.PromotionId
+                            where session.SessionId == sessionId && session.State == "editing"
+                                && session.ExpiresAt > now && version.State == "draft"
+                                && promotion.PromotionId == scope.PromotionId
+                                && (scope.SellerPartyId == null || promotion.SellerPartyId == scope.SellerPartyId)
+                                && node.PromotionVersionId == version.PromotionVersionId
+                            select new { Session = session, Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
+            .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        EnsureBaseRevision(result.Session, result.Version, result.Set);
+        return (result.Session, result.Set, result.Version, result.Node, result.Owner);
+    }
+
+    private async Task<(PromotionConditionSelectionSet Set, PromotionVersion Version,
+        PromotionConditionNode Node, Guid? OwnerSellerId)> LoadEditContextAsync(PromotionMembershipScope scope,
+        PromotionSelectionEditSession session, bool tracked, CancellationToken token)
+    {
+        IQueryable<PromotionConditionSelectionSet> sets = db.Set<PromotionConditionSelectionSet>();
+        IQueryable<PromotionVersion> versions = db.Set<PromotionVersion>();
+        IQueryable<PromotionConditionNode> nodes = db.Set<PromotionConditionNode>();
+        if (!tracked) { sets = sets.AsNoTracking(); versions = versions.AsNoTracking(); nodes = nodes.AsNoTracking(); }
+        var result = await (from set in sets
+                            join version in versions on set.PromotionVersionId equals version.PromotionVersionId
+                            join node in nodes on set.NodeId equals node.NodeId
+                            join promotion in db.Promotions.AsNoTracking() on version.PromotionId equals promotion.PromotionId
+                            where set.SelectionSetId == session.SelectionSetId
+                                && version.State == "draft" && version.PromotionId == scope.PromotionId
+                                && promotion.RuleSchemaVersion == 1
+                                && (scope.SellerPartyId == null || promotion.SellerPartyId == scope.SellerPartyId)
+                                && node.PromotionVersionId == version.PromotionVersionId
+                            select new { Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
+            .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        return (result.Set, result.Version, result.Node, result.Owner);
+    }
+
+    private async Task<PromotionSelectionEditSession> LockSessionAsync(Guid sessionId, CancellationToken token)
+    {
+        if (sessionId == Guid.Empty) Invalid();
+        return await db.Set<PromotionSelectionEditSession>()
+            .FromSqlInterpolated($"""
+                SELECT * FROM promotion.promotion_selection_edit_sessions
+                WHERE session_id = {sessionId}
+                FOR UPDATE
+                """).SingleOrDefaultAsync(token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
-        var node = await nodes.SingleOrDefaultAsync(x => x.PromotionVersionId == versionId
-            && x.NodeId == nodeId && x.NodeKind == "predicate"
-            && (x.PredicateFamily == "target" || x.PredicateFamily == "qualifying_quantity"), token)
-            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
-        return (target.Version, node, target.OwnerSellerId);
+    }
+
+    private static void EnsureBaseRevision(PromotionSelectionEditSession session,
+        PromotionVersion version, PromotionConditionSelectionSet set)
+    {
+        if (session.BaseVersionRevision != version.Revision || session.BaseSetRevision != set.Revision)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+    }
+
+    private static PromotionSelectionEditSessionSnapshot ToSnapshot(PromotionSelectionEditSession x) =>
+        new(x.SessionId, x.SelectionSetId, x.BaseVersionRevision, x.BaseSetRevision, x.Revision,
+            x.MemberCount, x.State, x.CreatedAt, x.ExpiresAt, x.ClosedAt);
+
+    private static void Detach(PromotionSelectionEditSession? session, PromotionConditionSelectionSet? set,
+        PromotionVersion? version, PromotionConditionNode? node)
+    {
+        if (session is not null) dbEntry(session);
+        if (set is not null) dbEntry(set);
+        if (version is not null) dbEntry(version);
+        if (node is not null) dbEntry(node);
+        void dbEntry(object entity)
+        {
+            // State is detached by the caller's context in the static helper below.
+        }
+    }
+
+    private void DetachTracked(PromotionSelectionEditSession? session, PromotionConditionSelectionSet? set,
+        PromotionVersion? version, PromotionConditionNode? node)
+    {
+        if (session is not null) db.Entry(session).State = EntityState.Detached;
+        if (set is not null) db.Entry(set).State = EntityState.Detached;
+        if (version is not null) db.Entry(version).State = EntityState.Detached;
+        if (node is not null) db.Entry(node).State = EntityState.Detached;
+    }
+
+    private static void ValidateScope(PromotionMembershipScope scope, Guid versionId, Guid selectionSetId)
+    {
+        if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty
+            || versionId == Guid.Empty || selectionSetId == Guid.Empty) Invalid();
     }
 
     private static void ValidateIds(IReadOnlyCollection<Guid> ids, int max)

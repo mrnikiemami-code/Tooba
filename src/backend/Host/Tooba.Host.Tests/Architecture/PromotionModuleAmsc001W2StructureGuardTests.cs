@@ -139,13 +139,13 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
         // The real W2 homes exist exactly once.
         // Exact allowed file identities, retaining all original legacy use cases and the authorized authoring additions.
         Assert.Equal(
-            ["ActivateSellerPromotionCommand.cs", "AppendPromotionCampaignRuleCommand.cs", "AppendPromotionConditionNodeCommand.cs", "ApplyPromotionMembershipDeltaCommand.cs", "CreatePromotionAuthoringDraftCommand.cs", "CreatePromotionCampaignDraftCommand.cs", "CreateSellerPromotionCommand.cs",
+            ["ActivateSellerPromotionCommand.cs", "AppendPromotionCampaignRuleCommand.cs", "AppendPromotionConditionNodeCommand.cs", "ApplyPromotionMembershipDeltaCommand.cs", "ApplyPromotionSelectionEditDeltaCommand.cs", "BeginPromotionSelectionEditCommand.cs", "CancelPromotionSelectionEditCommand.cs", "ConfirmPromotionSelectionEditCommand.cs", "CreatePromotionAuthoringDraftCommand.cs", "CreatePromotionCampaignDraftCommand.cs", "CreateSellerPromotionCommand.cs",
              "DeactivateAdminPromotionCommand.cs", "DeactivateSellerPromotionCommand.cs", "UpdateSellerPromotionCommand.cs"],
             Directory.EnumerateFiles(Path.Combine(root, App, "Promotions", "Commands"), "*.cs")
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(
-            ["GetAdminPromotionQuery.cs", "GetPromotionAuthoringDraftQuery.cs", "GetPromotionCampaignDraftQuery.cs", "GetSellerPromotionQuery.cs", "ListAdminPromotionsQuery.cs",
-             "ListSellerPromotionsQuery.cs", "ReadPromotionCampaignRulesQuery.cs", "ReadPromotionConditionNodesQuery.cs", "ReadPromotionMembershipQuery.cs"],
+            ["GetAdminPromotionQuery.cs", "GetPromotionAuthoringDraftQuery.cs", "GetPromotionCampaignDraftQuery.cs", "GetPromotionSelectionEditSessionQuery.cs", "GetSellerPromotionQuery.cs", "ListAdminPromotionsQuery.cs",
+             "ListSellerPromotionsQuery.cs", "ProbePromotionSelectionEditQuery.cs", "ReadPromotionCampaignRulesQuery.cs", "ReadPromotionConditionNodesQuery.cs", "ReadPromotionMembershipQuery.cs", "ReadPromotionSelectionEditPageQuery.cs"],
             Directory.EnumerateFiles(Path.Combine(root, App, "Promotions", "Queries"), "*.cs")
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(8, Directory.EnumerateFiles(Path.Combine(root, App, "Merchandising", "Admin", "Commands"), "*.cs").Count());

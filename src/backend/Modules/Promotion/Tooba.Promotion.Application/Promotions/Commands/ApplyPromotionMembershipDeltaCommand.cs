@@ -9,11 +9,11 @@ namespace Tooba.Promotion.Application.Promotions.Commands;
 
 /// <summary>Internal authoring use case. Not exposed to HTTP until durable edit-session and reference protection are complete.</summary>
 public sealed record ApplyPromotionMembershipDeltaCommand(PromotionMembershipScope Scope, Guid VersionId,
-    Guid NodeId, long ExpectedRevision, string Locale, Guid[] Add, Guid[] Remove)
+    Guid SelectionSetId, long ExpectedVersionRevision, long ExpectedSetRevision, string Locale, Guid[] Add, Guid[] Remove)
     : IRequest<Result<PromotionMembershipReceipt>>;
 
 public sealed class ApplyPromotionMembershipDeltaCommandHandler(
-    IPromotionConditionMembershipStore store, IPromotionDirectReferenceAdmission admission)
+    IPromotionConditionMembershipStore store)
     : IRequestHandler<ApplyPromotionMembershipDeltaCommand, Result<PromotionMembershipReceipt>>
 {
     public Task<Result<PromotionMembershipReceipt>> Handle(ApplyPromotionMembershipDeltaCommand r, CancellationToken token) =>
@@ -23,16 +23,23 @@ public sealed class ApplyPromotionMembershipDeltaCommandHandler(
                 || r.Add.Length + r.Remove.Length is < 1 or > 200 || r.ExpectedRevision < 1
                 || r.Add.Any(x => x == Guid.Empty) || r.Remove.Any(x => x == Guid.Empty)
                 || r.Add.Distinct().Count() != r.Add.Length || r.Remove.Distinct().Count() != r.Remove.Length
-                || r.Add.Intersect(r.Remove).Any())
+                || r.Add.Intersect(r.Remove).Any() || r.SelectionSetId == Guid.Empty
+                || r.ExpectedVersionRevision < 1 || r.ExpectedSetRevision < 1)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
-            // Check actual version/node/owner before resolving any external references.
-            var target = await store.InspectAsync(r.Scope, r.VersionId, r.NodeId, token);
-            if (target.Revision != r.ExpectedRevision)
-                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            await admission.RequireEligibleAsync(target.Fact, r.Locale, target.OwnerSellerId, r.Add, token);
-            // Storage rechecks scope, fact and revision in its own atomic write boundary.
-            return await store.ApplyAdmittedDeltaAsync(r.Scope, r.VersionId, r.NodeId, target.Fact, target.OwnerSellerId,
-                r.ExpectedRevision, r.Add, r.Remove, token);
+            var session = await store.BeginEditAsync(r.Scope, r.VersionId, r.SelectionSetId,
+                r.ExpectedVersionRevision, r.ExpectedSetRevision, token);
+            try
+            {
+                var staged = await store.ApplyEditDeltaAsync(r.Scope, session.SessionId, session.Revision,
+                    r.Locale, r.Add, r.Remove, token);
+                return await store.ConfirmEditAsync(r.Scope, session.SessionId, staged.Revision, token);
+            }
+            catch
+            {
+                try { await store.CancelEditAsync(r.Scope, session.SessionId, session.Revision, token); }
+                catch { /* bounded expiry cleanup is the durable recovery path */ }
+                throw;
+            }
         });
 }
