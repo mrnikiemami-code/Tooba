@@ -1,0 +1,51 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Domain.Aggregates;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+public sealed class PromotionAuthoringInvariantTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
+
+    [Fact]
+    public void Abandoned_or_stale_draft_cannot_be_mutated()
+    {
+        var version = PromotionVersion.CreateDraft(Guid.NewGuid(), Guid.NewGuid(), 1, Now);
+        version.AdvanceRevision(1, Now);
+        Assert.Equal(2L, version.Revision);
+        Assert.Throws<ContractOperationException>(() => version.AdvanceRevision(1, Now));
+        version.Abandon(2, Now);
+        Assert.Equal("abandoned", version.State);
+        Assert.Throws<ContractOperationException>(() => version.AdvanceRevision(3, Now));
+    }
+
+    [Fact]
+    public void Node_parent_must_belong_to_same_version_and_be_a_group()
+    {
+        var version = Guid.NewGuid();
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, null, 0, "all", Now);
+        Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateGroup(Guid.NewGuid(), Guid.NewGuid(), root, 0, "all", Now));
+        var child = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0, "brand_id", "in", false, Now);
+        Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, child, 0, "all", Now));
+        Assert.Throws<ContractOperationException>(() => PromotionConditionMember.Create(root, Guid.NewGuid()));
+        Assert.Throws<ContractOperationException>(() => PromotionConditionMember.Create(child, Guid.Empty));
+    }
+
+    [Fact]
+    public void Direct_reference_cardinality_and_depth_are_bounded()
+    {
+        var version = Guid.NewGuid();
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, null, 0, "all", Now);
+        var single = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0, "brand_id", "eq", false, Now);
+        single.RequireMembershipCount(0);
+        single.RequireMembershipCount(1);
+        Assert.Throws<ContractOperationException>(() => single.RequireMembershipCount(2));
+        var multi = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 1, "product_id", "in", false, Now);
+        multi.RequireMembershipCount(500000);
+        Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 2, "brand_id", "in", true, Now));
+        for (int depth = 2; depth <= 8; depth++)
+            root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, root, 0, "all", Now);
+        Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, root, 0, "all", Now));
+    }
+}

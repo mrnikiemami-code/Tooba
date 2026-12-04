@@ -1,0 +1,85 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Contracts.Errors;
+
+namespace Tooba.Promotion.Domain.Aggregates;
+
+/// <summary>
+/// بخش اول درخت نسخهٔ تألیفی: گروه‌های منطقی و شرط‌های هدف با مجموعهٔ مستقیم UUID.
+/// سایر خانواده‌ها در گام تألیف کامل اضافه می‌شوند؛ این مدل موتور ارزیابی نیست.
+/// </summary>
+public sealed class PromotionConditionNode
+{
+    private PromotionConditionNode() { }
+
+    public Guid NodeId { get; private set; }
+    public Guid PromotionVersionId { get; private set; }
+    public Guid? ParentNodeId { get; private set; }
+    public short? ParentDepth { get; private set; }
+    public short Depth { get; private set; }
+    public int SortOrder { get; private set; }
+    public string NodeKind { get; private set; } = "";
+    public string? GroupOperator { get; private set; }
+    public string? PredicateFamily { get; private set; }
+    public string? PredicateFact { get; private set; }
+    public string? ComparisonOperator { get; private set; }
+    public bool IncludeDescendants { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public bool IsDirectTarget => NodeKind == "predicate" && PredicateFamily == "target";
+    public bool IsSingleton => ComparisonOperator is "eq" or "neq";
+
+    public static PromotionConditionNode CreateGroup(
+        Guid id, Guid versionId, PromotionConditionNode? parent, int sortOrder, string op, DateTimeOffset now)
+    {
+        if (op is not ("all" or "any" or "not")) Reject();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "group";
+        node.GroupOperator = op;
+        return node;
+    }
+
+    public static PromotionConditionNode CreateDirectTarget(
+        Guid id, Guid versionId, PromotionConditionNode parent, int sortOrder, string fact, string op,
+        bool includeDescendants, DateTimeOffset now)
+    {
+        if (parent is null || !IsTargetFact(fact) || !IsTargetOperator(fact, op)
+            || (includeDescendants && fact != "category_id")) Reject();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = "target";
+        node.PredicateFact = fact;
+        node.ComparisonOperator = op;
+        node.IncludeDescendants = includeDescendants;
+        return node;
+    }
+
+    public static bool IsTargetFact(string fact) => fact is
+        "offer_id" or "product_id" or "variant_id" or "brand_id" or "category_id" or "seller_party_id";
+
+    private static bool IsTargetOperator(string fact, string op) =>
+        fact == "offer_id" ? op is "in" or "not_in" or "all_of" : op is "eq" or "neq" or "in" or "not_in";
+
+    private static PromotionConditionNode Create(
+        Guid id, Guid versionId, PromotionConditionNode? parent, int sortOrder, DateTimeOffset now)
+    {
+        if (id == Guid.Empty || versionId == Guid.Empty || sortOrder < 0
+            || (parent is null && sortOrder != 0)
+            || (parent is not null && (parent.PromotionVersionId != versionId || parent.NodeKind != "group"
+                || parent.Depth >= 8 || parent.NodeId == id))) Reject();
+
+        return new PromotionConditionNode
+        {
+            NodeId = id, PromotionVersionId = versionId, ParentNodeId = parent?.NodeId,
+            ParentDepth = parent?.Depth, Depth = (short)(parent is null ? 1 : parent.Depth + 1),
+            SortOrder = sortOrder, CreatedAt = now
+        };
+    }
+
+    public void RequireMembershipCount(int resultingCount)
+    {
+        // صفر فقط به‌عنوان پیش‌نویس ناقص مجاز است؛ انتشار در این مرحله وجود ندارد.
+        if (!IsDirectTarget || resultingCount < 0 || (IsSingleton && resultingCount > 1)) Reject();
+    }
+
+    private static void Reject() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+}

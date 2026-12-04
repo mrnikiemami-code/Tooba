@@ -1,0 +1,80 @@
+using Microsoft.EntityFrameworkCore;
+using Tooba.Promotion.Domain.Aggregates;
+
+namespace Tooba.Promotion.Infrastructure.Persistence;
+
+/// <summary>نگاشت افزایشی نسخهٔ تألیفی، درخت شرط و اعضای مستقیم در schema خود Promotion.</summary>
+internal static class PromotionAuthoringMapping
+{
+    internal static void Map(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PromotionVersion>(b =>
+        {
+            b.ToTable("promotion_versions", t =>
+            {
+                t.HasCheckConstraint("ck_promotion_versions_number", "version_number >= 1");
+                t.HasCheckConstraint("ck_promotion_versions_revision", "revision >= 1");
+                t.HasCheckConstraint("ck_promotion_versions_draft_state", "state IN ('draft','abandoned')");
+            });
+            b.HasKey(x => x.PromotionVersionId).HasName("pk_promotion_versions");
+            b.Property(x => x.PromotionVersionId).ValueGeneratedNever();
+            b.Property(x => x.State).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Revision).IsConcurrencyToken();
+            b.HasIndex(x => new { x.PromotionId, x.VersionNumber }).IsUnique().HasDatabaseName("ix_promotion_versions_number");
+            b.HasIndex(x => x.PromotionId).IsUnique().HasFilter("state = 'draft'").HasDatabaseName("ix_promotion_versions_single_draft");
+            b.HasOne<PromotionDefinition>().WithMany().HasForeignKey(x => x.PromotionId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotion_versions_promotions");
+        });
+
+        modelBuilder.Entity<PromotionConditionNode>(b =>
+        {
+            b.ToTable("promotion_condition_nodes", t =>
+            {
+                t.HasCheckConstraint("ck_promotion_condition_nodes_depth", "depth BETWEEN 1 AND 8");
+                t.HasCheckConstraint("ck_promotion_condition_nodes_parent", "(parent_node_id IS NULL AND parent_depth IS NULL AND depth = 1 AND sort_order = 0) OR (parent_node_id IS NOT NULL AND parent_depth IS NOT NULL AND parent_depth = depth - 1 AND depth > 1)");
+                t.HasCheckConstraint("ck_promotion_condition_nodes_sort", "sort_order >= 0");
+                t.HasCheckConstraint("ck_promotion_condition_nodes_shape", """
+                    (node_kind = 'group' AND group_operator IS NOT NULL AND group_operator IN ('all','any','not')
+                     AND predicate_family IS NULL AND predicate_fact IS NULL AND comparison_operator IS NULL AND NOT include_descendants)
+                    OR
+                    (node_kind = 'predicate' AND parent_node_id IS NOT NULL AND group_operator IS NULL
+                     AND predicate_family IS NOT NULL AND predicate_family = 'target' AND predicate_fact IS NOT NULL
+                     AND predicate_fact IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id')
+                     AND comparison_operator IS NOT NULL AND
+                     ((predicate_fact = 'offer_id' AND comparison_operator IN ('in','not_in','all_of'))
+                      OR (predicate_fact <> 'offer_id' AND comparison_operator IN ('eq','neq','in','not_in')))
+                     AND (NOT include_descendants OR predicate_fact = 'category_id'))
+                    """);
+            });
+            b.HasKey(x => x.NodeId).HasName("pk_promotion_condition_nodes");
+            b.Property(x => x.NodeId).ValueGeneratedNever();
+            b.Property(x => x.NodeKind).HasMaxLength(16).IsRequired();
+            b.Property(x => x.GroupOperator).HasMaxLength(8);
+            b.Property(x => x.PredicateFamily).HasMaxLength(16);
+            b.Property(x => x.PredicateFact).HasMaxLength(32);
+            b.Property(x => x.ComparisonOperator).HasMaxLength(8);
+            b.Ignore(x => x.IsDirectTarget);
+            b.Ignore(x => x.IsSingleton);
+            b.HasAlternateKey(x => new { x.PromotionVersionId, x.NodeId, x.Depth }).HasName("ak_promotion_condition_nodes_version_node_depth");
+            b.HasIndex(x => x.PromotionVersionId).IsUnique().HasFilter("parent_node_id IS NULL").HasDatabaseName("ix_promotion_condition_nodes_root");
+            b.HasIndex(x => new { x.PromotionVersionId, x.ParentNodeId, x.SortOrder }).IsUnique().HasDatabaseName("ix_promotion_condition_nodes_tree");
+            b.HasIndex(x => new { x.PromotionVersionId, x.ParentNodeId, x.ParentDepth }).HasDatabaseName("ix_promotion_condition_nodes_parent");
+            b.HasOne<PromotionVersion>().WithMany().HasForeignKey(x => x.PromotionVersionId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotion_condition_nodes_versions");
+            b.HasOne<PromotionConditionNode>().WithMany()
+                .HasForeignKey(x => new { x.PromotionVersionId, x.ParentNodeId, x.ParentDepth })
+                .HasPrincipalKey(x => new { x.PromotionVersionId, x.NodeId, x.Depth })
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotion_condition_nodes_parent");
+        });
+
+        modelBuilder.Entity<PromotionConditionMember>(b =>
+        {
+            b.ToTable("promotion_condition_members", t =>
+                t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid"));
+            b.HasKey(x => new { x.NodeId, x.ReferenceId }).HasName("pk_promotion_condition_members");
+            b.HasIndex(x => x.ReferenceId).HasDatabaseName("ix_promotion_condition_members_reference");
+            b.HasOne<PromotionConditionNode>().WithMany().HasForeignKey(x => x.NodeId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_promotion_condition_members_nodes");
+        });
+    }
+}

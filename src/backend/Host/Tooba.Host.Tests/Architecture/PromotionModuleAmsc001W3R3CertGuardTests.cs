@@ -135,7 +135,7 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
             manifest.RootElement.GetProperty("preCertModules").EnumerateArray(),
             m => m.GetProperty("module").GetString() == "Promotion");
 
-        // Own schema and the two unchanged migrations.
+        // Own schema and the two unchanged historical migrations plus the exact authoring addition.
         var dbContext = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Infrastructure", "Persistence", "PromotionDbContext.cs"));
         Assert.Contains("public const string Schema = \"promotion\"", dbContext, StringComparison.Ordinal);
@@ -145,7 +145,7 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
             .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs"],
+            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs"],
             migrations);
 
         // Preserved global Host checkpoint and Host route-authority ZERO.

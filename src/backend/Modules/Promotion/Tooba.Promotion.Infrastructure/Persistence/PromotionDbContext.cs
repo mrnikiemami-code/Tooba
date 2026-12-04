@@ -157,6 +157,7 @@ public sealed class PromotionDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        PromotionAuthoringMapping.Map(modelBuilder);
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
 }

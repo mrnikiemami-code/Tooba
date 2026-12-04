@@ -474,6 +474,116 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_merchandising_promotion_type_translations_merchandising_pro");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionVersion", b =>
+                {
+                    b.Property<Guid>("PromotionVersionId").ValueGeneratedNever()
+                        .HasColumnType("uuid").HasColumnName("promotion_version_id");
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid").HasColumnName("promotion_id");
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer").HasColumnName("version_number");
+                    b.Property<string>("State").IsRequired().HasMaxLength(16)
+                        .HasColumnType("character varying(16)").HasColumnName("state");
+                    b.Property<long>("Revision").IsConcurrencyToken()
+                        .HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+
+                    b.HasKey("PromotionVersionId").HasName("pk_promotion_versions");
+                    b.HasIndex("PromotionId", "VersionNumber").IsUnique().HasDatabaseName("ix_promotion_versions_number");
+                    b.HasIndex("PromotionId").IsUnique().HasDatabaseName("ix_promotion_versions_single_draft").HasFilter("state = 'draft'");
+
+                    b.ToTable("promotion_versions", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_promotion_versions_number", "version_number >= 1");
+                        t.HasCheckConstraint("ck_promotion_versions_revision", "revision >= 1");
+                        t.HasCheckConstraint("ck_promotion_versions_draft_state", "state IN ('draft','abandoned')");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", b =>
+                {
+                    b.Property<Guid>("NodeId").ValueGeneratedNever()
+                        .HasColumnType("uuid").HasColumnName("node_id");
+                    b.Property<Guid>("PromotionVersionId")
+                        .HasColumnType("uuid").HasColumnName("promotion_version_id");
+                    b.Property<Guid?>("ParentNodeId")
+                        .HasColumnType("uuid").HasColumnName("parent_node_id");
+                    b.Property<short?>("ParentDepth")
+                        .HasColumnType("smallint").HasColumnName("parent_depth");
+                    b.Property<short>("Depth")
+                        .HasColumnType("smallint").HasColumnName("depth");
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer").HasColumnName("sort_order");
+                    b.Property<string>("NodeKind").IsRequired().HasMaxLength(16)
+                        .HasColumnType("character varying(16)").HasColumnName("node_kind");
+                    b.Property<string>("GroupOperator").HasMaxLength(8)
+                        .HasColumnType("character varying(8)").HasColumnName("group_operator");
+                    b.Property<string>("PredicateFamily").HasMaxLength(16)
+                        .HasColumnType("character varying(16)").HasColumnName("predicate_family");
+                    b.Property<string>("PredicateFact").HasMaxLength(32)
+                        .HasColumnType("character varying(32)").HasColumnName("predicate_fact");
+                    b.Property<string>("ComparisonOperator").HasMaxLength(8)
+                        .HasColumnType("character varying(8)").HasColumnName("comparison_operator");
+                    b.Property<bool>("IncludeDescendants")
+                        .HasColumnType("boolean").HasColumnName("include_descendants");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone").HasColumnName("created_at");
+
+                    b.HasKey("NodeId").HasName("pk_promotion_condition_nodes");
+                    b.HasAlternateKey("PromotionVersionId", "NodeId", "Depth").HasName("ak_promotion_condition_nodes_version_node_depth");
+                    b.HasIndex("PromotionVersionId").IsUnique().HasDatabaseName("ix_promotion_condition_nodes_root").HasFilter("parent_node_id IS NULL");
+                    b.HasIndex("PromotionVersionId", "ParentNodeId", "SortOrder").IsUnique().HasDatabaseName("ix_promotion_condition_nodes_tree");
+                    b.HasIndex("PromotionVersionId", "ParentNodeId", "ParentDepth").HasDatabaseName("ix_promotion_condition_nodes_parent");
+
+                    b.ToTable("promotion_condition_nodes", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_promotion_condition_nodes_depth", "depth BETWEEN 1 AND 8");
+                        t.HasCheckConstraint("ck_promotion_condition_nodes_parent", "(parent_node_id IS NULL AND parent_depth IS NULL AND depth = 1 AND sort_order = 0) OR (parent_node_id IS NOT NULL AND parent_depth IS NOT NULL AND parent_depth = depth - 1 AND depth > 1)");
+                        t.HasCheckConstraint("ck_promotion_condition_nodes_sort", "sort_order >= 0");
+                        t.HasCheckConstraint("ck_promotion_condition_nodes_shape", "(node_kind = 'group' AND group_operator IS NOT NULL AND group_operator IN ('all','any','not') AND predicate_family IS NULL AND predicate_fact IS NULL AND comparison_operator IS NULL AND NOT include_descendants) OR (node_kind = 'predicate' AND parent_node_id IS NOT NULL AND group_operator IS NULL AND predicate_family IS NOT NULL AND predicate_family = 'target' AND predicate_fact IS NOT NULL AND predicate_fact IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id') AND comparison_operator IS NOT NULL AND ((predicate_fact = 'offer_id' AND comparison_operator IN ('in','not_in','all_of')) OR (predicate_fact <> 'offer_id' AND comparison_operator IN ('eq','neq','in','not_in'))) AND (NOT include_descendants OR predicate_fact = 'category_id'))");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>
+                {
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid").HasColumnName("node_id");
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid").HasColumnName("reference_id");
+
+                    b.HasKey("NodeId", "ReferenceId").HasName("pk_promotion_condition_members");
+                    b.HasIndex("ReferenceId").HasDatabaseName("ix_promotion_condition_members_reference");
+
+                    b.ToTable("promotion_condition_members", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_promotion_condition_members_reference", "reference_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionVersion", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionDefinition", null).WithMany().HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_promotion_versions_promotions");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionVersion", null).WithMany().HasForeignKey("PromotionVersionId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_promotion_condition_nodes_versions");
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", null).WithMany()
+                        .HasForeignKey("PromotionVersionId", "ParentNodeId", "ParentDepth")
+                        .HasPrincipalKey("PromotionVersionId", "NodeId", "Depth")
+                        .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotion_condition_nodes_parent");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", null).WithMany().HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_promotion_condition_members_nodes");
+                });
 #pragma warning restore 612, 618
         }
     }
