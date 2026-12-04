@@ -69,14 +69,12 @@ test("NOT groups cannot receive a second direct child", () => {
   assert.deepEqual(unchanged, root);
 });
 
-test("NOT on an empty set retains the previous all/any operator", () => {
+test("NOT on an empty set does not create an orphan nested group", () => {
   const root = group("root", "any", []);
-  const inverted = appConditionTreeToggleNot(root, true, () => "inner");
+  const inverted = appConditionTreeToggleNot(root, true, () => "unused");
   assert.equal(inverted.operator, "not");
-  assert.equal(inverted.children[0]?.kind, "group");
-  if (inverted.children[0]?.kind !== "group") return;
-  assert.equal(inverted.children[0].operator, "any");
+  assert.equal(inverted.children.length, 0);
   const restored = appConditionTreeToggleNot(inverted, false, () => "unused");
-  assert.equal(restored.operator, "any");
+  assert.equal(restored.operator, "all");
   assert.equal(restored.children.length, 0);
 });

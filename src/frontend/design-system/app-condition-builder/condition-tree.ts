@@ -84,7 +84,7 @@ export function appConditionTreeToggleNot<TValue>(
 ): AppConditionTreeGroup<TValue> {
   if (checked) {
     if (group.operator === "not") return group;
-    const inner: AppConditionTreeNode<TValue> | undefined = group.children.length !== 1
+    const inner: AppConditionTreeNode<TValue> | undefined = group.children.length > 1
       ? {
           kind: "group",
           id: createGroupId(),

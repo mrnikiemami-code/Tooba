@@ -204,15 +204,6 @@ function appConditionNodeToCustomer(node: AppConditionTreeNode<CustomerRule>): C
 
 function appConditionGroupToCustomer(group: AppConditionTreeGroup<CustomerRule>): PreviewCustomerCondition {
   if (group.operator === "not") {
-    const only = group.children[0];
-    if (only?.kind === "group" && only.operator !== "not") {
-      return {
-        id: group.id,
-        combinator: only.operator === "any" ? "or" : "and",
-        not: true,
-        rules: only.children.map(appConditionNodeToCustomer),
-      } as PreviewCustomerCondition;
-    }
     return {
       id: group.id,
       combinator: "and",
