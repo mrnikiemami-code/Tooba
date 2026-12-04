@@ -264,10 +264,14 @@ function SelectorGroupEditor({
             children: [leaf],
           });
         } else if (!checked && wrapper) {
-          replace(wrapper.id, leaf);
+          if (wrapper.id === root.id) onChange({ ...root, operator: "all", children: [leaf] });
+          else replace(wrapper.id, leaf);
         }
       }}
-      onRemove={() => remove(wrapper?.id ?? leaf.id)}
+      onRemove={() => {
+        if (wrapper?.id === root.id) onChange({ ...root, operator: "all", children: [] });
+        else remove(wrapper?.id ?? leaf.id);
+      }}
     />
   );
 
