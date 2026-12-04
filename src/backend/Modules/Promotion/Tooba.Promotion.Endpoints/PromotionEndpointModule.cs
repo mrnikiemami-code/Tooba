@@ -18,6 +18,7 @@ public static class PromotionEndpointModule
         PromotionSellerEndpoints.Map(app);
         PromotionAdminEndpoints.Map(app);
         MerchandisingCampaignAdminEndpoints.Map(app);
+        PromotionAuthoringEndpoints.Map(app);
         return app;
     }
 
