@@ -1,0 +1,22 @@
+namespace Tooba.Promotion.Application.Promotions.Ports;
+
+/// <summary>Internal authenticated campaign scope. Null caller seller is reserved for authorized admins.</summary>
+public sealed record PromotionCampaignScope(Guid CampaignId, Guid? CallerSellerId);
+
+public sealed record PromotionCampaignDraft(Guid CampaignId, Guid? SellerPartyId, string Name,
+    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, long Revision);
+
+public sealed record PromotionCampaignRuleReceipt(PromotionAuthoringDraft Rule, long CampaignRevision);
+public sealed record PromotionCampaignRulePage(IReadOnlyList<PromotionAuthoringDraft> Rows, int TotalCount,
+    long CampaignRevision);
+
+public interface IPromotionCampaignDraftStore
+{
+    Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
+        DateTimeOffset from, DateTimeOffset? to, CancellationToken token);
+    Task<PromotionCampaignDraft> GetAsync(PromotionCampaignScope scope, CancellationToken token);
+    Task<PromotionCampaignRuleReceipt> AppendRuleAsync(PromotionCampaignScope scope, string name,
+        long expectedRevision, CancellationToken token);
+    Task<PromotionCampaignRulePage> ReadRulesAsync(PromotionCampaignScope scope, int page, int pageSize,
+        CancellationToken token);
+}

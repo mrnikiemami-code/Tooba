@@ -305,11 +305,34 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_promotion_type_translations", "promotion");
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", b =>
+                {
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<Guid?>("SellerPartyId").HasColumnType("uuid").HasColumnName("seller_party_id");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(256)
+                        .HasColumnType("character varying(256)").HasColumnName("name");
+                    b.Property<DateTimeOffset>("EffectiveFrom").HasColumnType("timestamp with time zone").HasColumnName("effective_from");
+                    b.Property<DateTimeOffset?>("EffectiveTo").HasColumnType("timestamp with time zone").HasColumnName("effective_to");
+                    b.Property<long>("Revision").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+                    b.HasKey("CampaignId").HasName("pk_commercial_campaigns");
+                    b.HasIndex("SellerPartyId", "CampaignId").HasDatabaseName("ix_commercial_campaigns_owner");
+                    b.ToTable("commercial_campaigns", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_commercial_campaigns_revision", "revision >= 1");
+                        t.HasCheckConstraint("ck_commercial_campaigns_window", "effective_to IS NULL OR effective_to > effective_from");
+                        t.HasCheckConstraint("ck_commercial_campaigns_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionDefinition", b =>
                 {
                     b.Property<Guid>("PromotionId")
                         .HasColumnType("uuid")
                         .HasColumnName("promotion_id");
+
+                    b.Property<Guid?>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
 
                     b.Property<Guid?>("CatalogVariantId")
                         .HasColumnType("uuid")
@@ -435,12 +458,15 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasIndex("CouponCode")
                         .HasDatabaseName("ix_promotions_coupon_code");
 
+                    b.HasIndex("CampaignId", "PromotionId").HasDatabaseName("ix_promotions_campaign_rule");
+
                     b.HasIndex("Status", "EffectiveFrom")
                         .HasDatabaseName("ix_promotions_status_effective_from");
 
                     b.ToTable("promotions", "promotion", t =>
                         {
                             t.HasCheckConstraint("ck_promotions_rule_schema_version", "rule_schema_version IN (0,1) AND (rule_schema_version = 0 OR status = 'Draft')");
+                            t.HasCheckConstraint("ck_promotions_campaign_draft", "campaign_id IS NULL OR rule_schema_version = 1");
                         });
                 });
 
@@ -596,6 +622,13 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.PromotionConditionNode", null).WithMany().HasForeignKey("NodeId")
                         .OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_promotion_condition_members_nodes");
                 });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionDefinition", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany()
+                        .HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_promotions_commercial_campaigns");
+                });
+
 #pragma warning restore 612, 618
         }
     }

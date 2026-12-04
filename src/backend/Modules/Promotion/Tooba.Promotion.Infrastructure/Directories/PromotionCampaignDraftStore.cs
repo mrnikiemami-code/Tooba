@@ -1,0 +1,118 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Infrastructure.Persistence;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+/// <summary>Campaign and child rule identity authoring; all writes remain inside Promotion.</summary>
+internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
+    IPromotionUseCaseGuard guard) : IPromotionCampaignDraftStore
+{
+    public async Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
+        DateTimeOffset from, DateTimeOffset? to, CancellationToken token)
+    {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges()) Invalid();
+        var campaign = CommercialCampaign.CreateDraft(ids.NewId(), authorizedOwnerSellerId, name, from, to, clock.UtcNow);
+        db.Set<CommercialCampaign>().Add(campaign);
+        try
+        {
+            await db.SaveChangesAsync(token);
+            return ToView(campaign);
+        }
+        finally { db.Entry(campaign).State = EntityState.Detached; }
+    }
+
+    public async Task<PromotionCampaignDraft> GetAsync(PromotionCampaignScope scope, CancellationToken token) =>
+        ToView(await RequireCampaignAsync(scope, false, token));
+
+    public async Task<PromotionCampaignRuleReceipt> AppendRuleAsync(PromotionCampaignScope scope, string name,
+        long expectedRevision, CancellationToken token)
+    {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges()) Invalid();
+        foreach (var entry in db.ChangeTracker.Entries<CommercialCampaign>()
+                     .Where(x => x.Entity.CampaignId == scope.CampaignId).ToArray())
+            entry.State = EntityState.Detached;
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        CommercialCampaign? campaign = null;
+        PromotionDefinition? rule = null;
+        PromotionVersion? version = null;
+        PromotionConditionNode? root = null;
+        try
+        {
+            campaign = await RequireCampaignAsync(scope, true, token);
+            var now = clock.UtcNow;
+            campaign.AdvanceRevision(expectedRevision, now);
+            // Serialize changes to the campaign's rule collection before inserting any child.
+            await db.SaveChangesAsync(token);
+            rule = campaign.CreateRuleDraft(ids.NewId(), name, now);
+            version = PromotionVersion.CreateDraft(ids.NewId(), rule.PromotionId, 1, now);
+            root = PromotionConditionNode.CreateGroup(ids.NewId(), version.PromotionVersionId, null, 0, "all", now);
+            db.Promotions.Add(rule);
+            db.Set<PromotionVersion>().Add(version);
+            db.Set<PromotionConditionNode>().Add(root);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return new(new(rule.PromotionId, version.PromotionVersionId, root.NodeId, version.VersionNumber,
+                version.Revision, rule.Name, rule.SellerPartyId, rule.EffectiveFrom, rule.EffectiveTo, rule.CampaignId),
+                campaign.Revision);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally
+        {
+            if (root is not null) db.Entry(root).State = EntityState.Detached;
+            if (version is not null) db.Entry(version).State = EntityState.Detached;
+            if (rule is not null) db.Entry(rule).State = EntityState.Detached;
+            if (campaign is not null) db.Entry(campaign).State = EntityState.Detached;
+        }
+    }
+
+    public async Task<PromotionCampaignRulePage> ReadRulesAsync(PromotionCampaignScope scope, int page,
+        int pageSize, CancellationToken token)
+    {
+        if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var campaign = await RequireCampaignAsync(scope, false, token);
+        var query = from rule in db.Promotions.AsNoTracking()
+                    join version in db.Set<PromotionVersion>().AsNoTracking()
+                        on rule.PromotionId equals version.PromotionId
+                    join root in db.Set<PromotionConditionNode>().AsNoTracking()
+                        on version.PromotionVersionId equals root.PromotionVersionId
+                    where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
+                        && rule.SellerPartyId == campaign.SellerPartyId
+                        && version.State == "draft" && root.ParentNodeId == null
+                    select new PromotionAuthoringDraft(rule.PromotionId, version.PromotionVersionId,
+                        root.NodeId, version.VersionNumber, version.Revision, rule.Name, rule.SellerPartyId,
+                        rule.EffectiveFrom, rule.EffectiveTo, rule.CampaignId);
+        var total = await query.CountAsync(token);
+        var rows = await query.OrderBy(x => x.PromotionId)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(token);
+        await tx.CommitAsync(token);
+        return new(rows, total, campaign.Revision);
+    }
+
+    private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked,
+        CancellationToken token)
+    {
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty) Invalid();
+        IQueryable<CommercialCampaign> query = db.Set<CommercialCampaign>();
+        if (!tracked) query = query.AsNoTracking();
+        return await query.SingleOrDefaultAsync(x => x.CampaignId == scope.CampaignId
+            && (scope.CallerSellerId == null || x.SellerPartyId == scope.CallerSellerId), token)
+            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+    }
+
+    private static PromotionCampaignDraft ToView(CommercialCampaign c) =>
+        new(c.CampaignId, c.SellerPartyId, c.Name, c.EffectiveFrom, c.EffectiveTo, c.Revision);
+
+    private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+}

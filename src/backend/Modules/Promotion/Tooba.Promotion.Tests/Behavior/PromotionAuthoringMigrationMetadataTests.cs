@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed class PromotionAuthoringMigrationMetadataTests
 {
     private static readonly Type[] AuthoringTypes =
-        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionDefinition)];
+        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionDefinition), typeof(CommercialCampaign)];
 
     [Fact]
     public void New_authoring_tables_match_the_frozen_snapshot()
@@ -63,6 +63,20 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.DoesNotContain("UPDATE promotion.promotions", up);
         var down = migrator.GenerateScript("20261204122000_PromotionAuthoringRuleSchema", "20261204121000_PromotionConditionMembershipCount");
         Assert.Contains("Cannot downgrade while composable promotion drafts exist", down);
+    }
+
+    [Fact]
+    public void Campaign_parent_migration_is_additive_and_preserves_standalone_rules()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261204122000_PromotionAuthoringRuleSchema", "20261204123000_CommercialCampaignAuthoring");
+        Assert.Contains("CREATE TABLE promotion.commercial_campaigns", up);
+        Assert.Contains("fk_promotions_commercial_campaigns", up);
+        Assert.Contains("ck_promotions_campaign_draft", up);
+        Assert.DoesNotContain("UPDATE promotion.promotions", up);
+        var down = migrator.GenerateScript("20261204123000_CommercialCampaignAuthoring", "20261204122000_PromotionAuthoringRuleSchema");
+        Assert.Contains("Cannot downgrade while commercial campaign drafts exist", down);
     }
 
     private static string[] Describe(IEntityType entity)

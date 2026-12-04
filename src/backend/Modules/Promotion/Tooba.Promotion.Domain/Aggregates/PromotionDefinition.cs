@@ -38,6 +38,9 @@ public sealed class PromotionDefinition : IHasDomainEvents
     /// <summary>0 = legacy flat discount; 1 = composable authoring, not executable in P0.</summary>
     public short RuleSchemaVersion { get; private set; }
 
+    /// <summary>Optional economic campaign; legacy and standalone rules have no parent.</summary>
+    public Guid? CampaignId { get; private set; }
+
     /// <summary>
     /// اولویت قطعی؛ عدد بزرگ‌تر زودتر اعمال می‌شود. ترتیب ردیف دیتابیس ملاک نیست.
     /// </summary>
@@ -288,6 +291,16 @@ public sealed class PromotionDefinition : IHasDomainEvents
             EffectiveFrom = effectiveFrom, EffectiveTo = effectiveTo,
             CreatedAt = now, UpdatedAt = now
         };
+    }
+
+    internal static PromotionDefinition CreateCampaignRuleDraft(Guid id, string name,
+        CommercialCampaign campaign, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(campaign);
+        var rule = CreateComposableDraft(id, name, campaign.SellerPartyId,
+            campaign.EffectiveFrom, campaign.EffectiveTo, now);
+        rule.CampaignId = campaign.CampaignId;
+        return rule;
     }
 
     private void RequireLegacyMutation()

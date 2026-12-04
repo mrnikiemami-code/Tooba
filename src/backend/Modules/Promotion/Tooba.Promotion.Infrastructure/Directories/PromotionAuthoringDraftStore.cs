@@ -56,7 +56,7 @@ internal sealed class PromotionAuthoringDraftStore(PromotionDbContext db, IClock
                         && version.State == "draft" && root.ParentNodeId == null
                     select new PromotionAuthoringDraft(definition.PromotionId, version.PromotionVersionId,
                         root.NodeId, version.VersionNumber, version.Revision, definition.Name,
-                        definition.SellerPartyId, definition.EffectiveFrom, definition.EffectiveTo);
+                        definition.SellerPartyId, definition.EffectiveFrom, definition.EffectiveTo, definition.CampaignId);
         return await query.SingleOrDefaultAsync(token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
     }

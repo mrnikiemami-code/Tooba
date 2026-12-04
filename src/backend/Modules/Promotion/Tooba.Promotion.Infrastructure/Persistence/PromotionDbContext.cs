@@ -70,7 +70,14 @@ public sealed class PromotionDbContext : DbContext
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.Entity<PromotionDefinition>(entity =>
         {
-            entity.ToTable("promotions", t => t.HasCheckConstraint("ck_promotions_rule_schema_version", "rule_schema_version IN (0,1) AND (rule_schema_version = 0 OR status = 'Draft')"));
+            entity.ToTable("promotions", t =>
+            {
+                t.HasCheckConstraint("ck_promotions_rule_schema_version", "rule_schema_version IN (0,1) AND (rule_schema_version = 0 OR status = 'Draft')");
+                t.HasCheckConstraint("ck_promotions_campaign_draft", "campaign_id IS NULL OR rule_schema_version = 1");
+            });
+            entity.HasOne<CommercialCampaign>().WithMany().HasForeignKey(x => x.CampaignId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_promotions_commercial_campaigns");
+            entity.HasIndex(x => new { x.CampaignId, x.PromotionId }).HasDatabaseName("ix_promotions_campaign_rule");
             entity.Property(x => x.RuleSchemaVersion).HasDefaultValue((short)0);
             entity.HasKey(x => x.PromotionId);
             entity.Property(x => x.PromotionId).ValueGeneratedNever();

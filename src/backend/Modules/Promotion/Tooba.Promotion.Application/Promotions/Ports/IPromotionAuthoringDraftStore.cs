@@ -11,4 +11,4 @@ public interface IPromotionAuthoringDraftStore
 /// <summary>Bounded identity receipt; condition membership never travels with draft metadata.</summary>
 public sealed record PromotionAuthoringDraft(Guid PromotionId, Guid VersionId, Guid RootNodeId,
     int VersionNumber, long Revision, string Name, Guid? SellerPartyId,
-    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo);
+    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, Guid? CampaignId = null);
