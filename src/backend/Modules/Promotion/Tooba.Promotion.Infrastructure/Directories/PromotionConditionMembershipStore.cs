@@ -56,6 +56,9 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         if (add.Count + remove.Count is < 1 or > 200 || add.Intersect(remove).Any()
             || expectedRevision < 1 || !PromotionConditionNode.IsTargetFact(expectedFact)) Invalid();
 
+        // This persistence boundary owns its SaveChanges; never flush another pending use case.
+        if (db.ChangeTracker.HasChanges()) Invalid();
+        DetachMembershipScope(versionId, nodeId);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         try
         {
@@ -81,9 +84,24 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
         catch (DbUpdateConcurrencyException)
         {
-            await tx.RollbackAsync(CancellationToken.None);
             throw new ContractOperationException(PromotionErrorCodes.MutationRejected);
         }
+        finally
+        {
+            // On failure the owned transaction is disposed without commit. Never leave
+            // rolled-back revisions or member changes tracked for a subsequent save.
+            DetachMembershipScope(versionId, nodeId);
+        }
+    }
+
+    private void DetachMembershipScope(Guid versionId, Guid nodeId)
+    {
+        foreach (var entry in db.ChangeTracker.Entries<PromotionConditionMember>().Where(e => e.Entity.NodeId == nodeId).ToArray())
+            entry.State = EntityState.Detached;
+        foreach (var entry in db.ChangeTracker.Entries<PromotionConditionNode>().Where(e => e.Entity.NodeId == nodeId).ToArray())
+            entry.State = EntityState.Detached;
+        foreach (var entry in db.ChangeTracker.Entries<PromotionVersion>().Where(e => e.Entity.PromotionVersionId == versionId).ToArray())
+            entry.State = EntityState.Detached;
     }
 
     private async Task<(PromotionVersion Version, PromotionConditionNode Node)> LoadAsync(

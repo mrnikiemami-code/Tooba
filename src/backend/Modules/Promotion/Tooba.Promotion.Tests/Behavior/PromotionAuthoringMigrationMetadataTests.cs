@@ -1,0 +1,70 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Infrastructure.Persistence;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+/// <summary>Offline provider metadata and migration SQL checks; never opens a database connection.</summary>
+public sealed class PromotionAuthoringMigrationMetadataTests
+{
+    private static readonly Type[] AuthoringTypes =
+        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember)];
+
+    [Fact]
+    public void New_authoring_tables_match_the_frozen_snapshot()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var actual = db.GetService<IDesignTimeModel>().Model;
+        var snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(
+            db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model, designTime: true);
+        foreach (var type in AuthoringTypes)
+        {
+            var runtime = actual.FindEntityType(type.FullName!)!;
+            var frozen = snapshot.FindEntityType(type.FullName!)!;
+            Assert.NotNull(runtime);
+            Assert.NotNull(frozen);
+            Assert.Equal(Describe(runtime), Describe(frozen));
+        }
+        var version = actual.FindEntityType(typeof(PromotionVersion))!;
+        Assert.True(version.FindProperty(nameof(PromotionVersion.Revision))!.IsConcurrencyToken);
+    }
+
+    [Fact]
+    public void Additive_migration_sql_is_owned_and_does_not_modify_legacy_promotions()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var script = db.GetService<IMigrator>().GenerateScript(
+            "20260919134400_MerchandisingCampaignFoundation",
+            "20261204121000_PromotionConditionMembershipCount");
+        Assert.Contains("CREATE TABLE promotion.promotion_versions", script);
+        Assert.Contains("CREATE TABLE promotion.promotion_condition_nodes", script);
+        Assert.Contains("CREATE TABLE promotion.promotion_condition_members", script);
+        Assert.Contains("pk_promotion_condition_members", script);
+        Assert.Contains("fk_promotion_condition_nodes_parent", script);
+        Assert.Contains("ix_promotion_versions_single_draft", script);
+        Assert.Contains("member_count", script);
+        Assert.DoesNotContain("ALTER TABLE promotion.promotions ", script);
+        Assert.DoesNotContain("UPDATE promotion.promotions ", script);
+        Assert.DoesNotContain("DROP TABLE promotion.promotions", script);
+    }
+
+    private static string[] Describe(IEntityType entity)
+    {
+        var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };
+        foreach (var p in entity.GetProperties())
+            lines.Add($"column:{p.GetColumnName()}:{p.GetColumnType()}:{p.IsNullable}:{p.IsConcurrencyToken}");
+        foreach (var key in entity.GetKeys())
+            lines.Add($"key:{key.GetName()}:{string.Join(",", key.Properties.Select(p => p.GetColumnName()))}");
+        foreach (var fk in entity.GetForeignKeys())
+            lines.Add($"fk:{fk.GetConstraintName()}:{string.Join(",", fk.Properties.Select(p => p.GetColumnName()))}:{fk.PrincipalEntityType.GetTableName()}:{fk.DeleteBehavior}");
+        foreach (var index in entity.GetIndexes())
+            lines.Add($"index:{index.GetDatabaseName()}:{index.IsUnique}:{index.GetFilter()}:{string.Join(",", index.Properties.Select(p => p.GetColumnName()))}");
+        foreach (var check in entity.GetCheckConstraints())
+            lines.Add($"check:{check.Name}:{check.Sql}");
+        return lines.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    }
+}

@@ -34,18 +34,7 @@ internal static class PromotionAuthoringMapping
                 t.HasCheckConstraint("ck_promotion_condition_nodes_parent", "(parent_node_id IS NULL AND parent_depth IS NULL AND depth = 1 AND sort_order = 0) OR (parent_node_id IS NOT NULL AND parent_depth IS NOT NULL AND parent_depth = depth - 1 AND depth > 1)");
                 t.HasCheckConstraint("ck_promotion_condition_nodes_sort", "sort_order >= 0");
                 t.HasCheckConstraint("ck_promotion_condition_nodes_member_count", "member_count >= 0 AND (node_kind <> 'group' OR member_count = 0) AND (comparison_operator IS NULL OR comparison_operator NOT IN ('eq','neq') OR member_count <= 1)");
-                t.HasCheckConstraint("ck_promotion_condition_nodes_shape", """
-                    (node_kind = 'group' AND group_operator IS NOT NULL AND group_operator IN ('all','any','not')
-                     AND predicate_family IS NULL AND predicate_fact IS NULL AND comparison_operator IS NULL AND NOT include_descendants)
-                    OR
-                    (node_kind = 'predicate' AND parent_node_id IS NOT NULL AND group_operator IS NULL
-                     AND predicate_family IS NOT NULL AND predicate_family = 'target' AND predicate_fact IS NOT NULL
-                     AND predicate_fact IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id')
-                     AND comparison_operator IS NOT NULL AND
-                     ((predicate_fact = 'offer_id' AND comparison_operator IN ('in','not_in','all_of'))
-                      OR (predicate_fact <> 'offer_id' AND comparison_operator IN ('eq','neq','in','not_in')))
-                     AND (NOT include_descendants OR predicate_fact = 'category_id'))
-                    """);
+                t.HasCheckConstraint("ck_promotion_condition_nodes_shape", "(node_kind = 'group' AND group_operator IS NOT NULL AND group_operator IN ('all','any','not') AND predicate_family IS NULL AND predicate_fact IS NULL AND comparison_operator IS NULL AND NOT include_descendants) OR (node_kind = 'predicate' AND parent_node_id IS NOT NULL AND group_operator IS NULL AND predicate_family IS NOT NULL AND predicate_family = 'target' AND predicate_fact IS NOT NULL AND predicate_fact IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id') AND comparison_operator IS NOT NULL AND ((predicate_fact = 'offer_id' AND comparison_operator IN ('in','not_in','all_of')) OR (predicate_fact <> 'offer_id' AND comparison_operator IN ('eq','neq','in','not_in'))) AND (NOT include_descendants OR predicate_fact = 'category_id'))");
             });
             b.HasKey(x => x.NodeId).HasName("pk_promotion_condition_nodes");
             b.Property(x => x.NodeId).ValueGeneratedNever();
