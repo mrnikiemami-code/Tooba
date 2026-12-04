@@ -283,7 +283,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
             var receipt = new PromotionMembershipReceipt(added, removed, set.MemberCount, version.Revision, set.Revision);
-            Detach(session, set, version, node);
+            DetachTracked(session, set, version, node, sessionId);
             return receipt;
         }
         catch (DbUpdateConcurrencyException)
@@ -292,7 +292,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
         finally
         {
-            Detach(session, set, version, node);
+            DetachTracked(session, set, version, node, sessionId);
         }
     }
 
@@ -311,7 +311,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             {
                 await tx.CommitAsync(token);
                 var repeated = ToSnapshot(session);
-                Detach(session, context.Set, context.Version, context.Node);
+                DetachTracked(session, context.Set, context.Version, context.Node, sessionId);
                 return repeated;
             }
             if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedSessionRevision)
@@ -321,7 +321,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
             var snapshot = ToSnapshot(session);
-            Detach(session, context.Set, context.Version, context.Node);
+            DetachTracked(session, context.Set, context.Version, context.Node, sessionId);
             return snapshot;
         }
         finally
@@ -404,6 +404,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                                 && promotion.PromotionId == scope.PromotionId
                                 && (scope.SellerPartyId == null || promotion.SellerPartyId == scope.SellerPartyId)
                                 && node.PromotionVersionId == version.PromotionVersionId
+                                && node.NodeKind == "predicate"
+                                && (node.PredicateFamily == "target" || node.PredicateFamily == "qualifying_quantity")
                             select new { Session = session, Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         EnsureBaseRevision(result.Session, result.Version, result.Set);
