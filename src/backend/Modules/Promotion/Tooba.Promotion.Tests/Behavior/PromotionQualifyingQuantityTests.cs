@@ -16,11 +16,12 @@ public sealed class PromotionQualifyingQuantityTests
         foreach (var kind in new[] { "product_id", "variant_id" })
         {
             var node = PromotionConditionNode.CreateQualifyingQuantity(Guid.NewGuid(), version, root, 0,
-                new PromotionQualifyingQuantityOperands(kind, "between", 10m, 30m), now);
+                new PromotionQualifyingQuantityOperands(kind, "eq", 10m), now);
             Assert.True(node.IsMembershipPredicate);
             Assert.Equal(kind, node.MembershipReferenceFact);
             node.ApplyMembershipDelta(200, 0);
             Assert.Equal(200, node.MemberCount);
+            Assert.NotNull(PromotionConditionMember.Create(node, Guid.NewGuid()));
             node.ApplyMembershipDelta(200, 0);
             Assert.Equal(400, node.MemberCount);
         }

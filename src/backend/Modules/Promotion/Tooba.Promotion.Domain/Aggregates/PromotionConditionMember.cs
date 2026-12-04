@@ -15,7 +15,7 @@ public sealed class PromotionConditionMember
 
     public static PromotionConditionMember Create(PromotionConditionNode node, Guid referenceId)
     {
-        if (!node.IsDirectTarget || referenceId == Guid.Empty)
+        if (!node.IsMembershipPredicate || referenceId == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return new PromotionConditionMember { NodeId = node.NodeId, ReferenceId = referenceId };
     }

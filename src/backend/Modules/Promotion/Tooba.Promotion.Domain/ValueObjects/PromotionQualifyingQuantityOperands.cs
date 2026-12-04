@@ -13,9 +13,9 @@ public sealed record PromotionQualifyingQuantityOperands(string ReferenceKind, s
     {
         if (ReferenceKind is not ("product_id" or "variant_id")
             || Operator is not ("eq" or "neq" or "lt" or "lte" or "gt" or "gte" or "between")
-            || Value < 0 || Value > MaxValue || decimal.Round(Value, 4) != Value
+            || Value <= 0 || Value > MaxValue || decimal.Round(Value, 4) != Value
             || (Operator == "between"
-                ? UpperValue is not decimal upper || upper < Value || upper > MaxValue || decimal.Round(upper, 4) != upper
+                ? UpperValue is not decimal upper || upper <= 0 || upper < Value || upper > MaxValue || decimal.Round(upper, 4) != upper
                 : UpperValue is not null))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
     }
