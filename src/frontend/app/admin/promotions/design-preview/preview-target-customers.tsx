@@ -184,8 +184,8 @@ function isComplete(rule: CustomerRule): boolean {
 
 function hasUnsupportedSimpleCriteria(condition: PreviewCustomerCondition): boolean {
   return directRules(condition).some((rule) =>
-    rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier &&
-    rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId,
+    (rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier && rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId) ||
+    rule.operator !== "in",
   );
 }
 
@@ -207,10 +207,13 @@ export function PreviewTargetCustomers({
   const includeRules = directRules(target.include);
   const excludeRules = directRules(target.exclude);
   const legacyComplex =
+    target.include.not ||
+    target.exclude.not ||
     hasNestedGroups(target.include) ||
     hasNestedGroups(target.exclude) ||
     hasUnsupportedSimpleCriteria(target.include) ||
-    hasUnsupportedSimpleCriteria(target.exclude);
+    hasUnsupportedSimpleCriteria(target.exclude) ||
+    (excludeRules.length > 1 && target.exclude.combinator !== "or");
 
   const fields = useMemo((): AppConditionField[] => [
     {
