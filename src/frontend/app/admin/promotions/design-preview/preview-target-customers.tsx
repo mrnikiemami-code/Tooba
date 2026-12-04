@@ -15,7 +15,6 @@ import {
   type AppConditionValueEditorProps,
 } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
-import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { loadAdminCustomers, queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
 import { PREVIEW_CUSTOMER_GROUPS, PREVIEW_MEMBERSHIP_LEVELS } from "./preview-fixtures.ts";
 import {
@@ -115,8 +114,8 @@ function CustomerPicker({
   locale: PreviewLocale;
   label: string;
 }) {
-  const registry = useRegistryLocale();
-  const { culture, direction } = registry.locale;
+  const culture = locale === "fa" ? "fa-IR" : "en-US";
+  const direction = locale === "fa" ? "rtl" : "ltr";
   const rows = useMemo(() => selectedRows(value), [value]);
   const columns = useMemo(() => customerColumns(locale), [locale]);
   const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query, columns), [columns]);

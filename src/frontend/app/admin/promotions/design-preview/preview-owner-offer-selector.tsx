@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { AppGridSelectionDialog, Button, Select } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
-import { useLocale, useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { previewOfferRows } from "./preview-owner-offer-fixtures.ts";
 import type { OwnerCondition, OwnerOperator, OwnerRef } from "./preview-owner-conditions.ts";
@@ -26,9 +25,8 @@ const DIRECT_OPERATORS: readonly { value: DirectOperator; fa: string; en: string
 
 export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, onChange }: Props) {
   const fa = locale === "fa";
-  const registry = useRegistryLocale();
-  const resourceLocale = useLocale();
-  const { culture, direction } = registry.locale;
+  const culture = fa ? "fa-IR" : "en-US";
+  const direction = fa ? "rtl" : "ltr";
   const [open, setOpen] = useState(false);
   const rows = useMemo(() => previewOfferRows(locale), [locale]);
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
@@ -166,7 +164,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
           columns={columns}
           queryAdapter={queryAdapter}
           initialSelected={selectedRows}
-          locale={resourceLocale}
+          locale={locale}
           direction={direction}
           culture={culture}
           gridId="promotion-condition-offer-selector"

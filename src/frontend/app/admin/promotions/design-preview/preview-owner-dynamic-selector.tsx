@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Select } from "../../../../design-system";
+import { Button, Checkbox, Select } from "../../../../design-system";
 import { OwnerVariantAttribute } from "./preview-owner-variant-attribute.tsx";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
@@ -9,7 +8,6 @@ import { previewOfferSelectorOptions } from "./preview-owner-offer-fixtures.ts";
 import {
   ownerSelectorFields,
   ownerNewSelectorLeaf,
-  ownerNextSelectorId,
   ownerIsSingle,
   NUMERIC_OPERATORS,
   SELECTION_OPERATORS,
@@ -31,19 +29,37 @@ const labels: Record<SelectorField, readonly [string, string]> = {
   salePrice: ["قیمت فروش", "Sale price"],
 };
 
+function nextSelectorId(root: SelectorGroup): string {
+  const ids = new Set<string>();
+  const visit = (node: SelectorNode) => {
+    ids.add(node.id);
+    if (node.kind === "group") node.children.forEach(visit);
+  };
+  root.children.forEach(visit);
+  let index = 1;
+  while (ids.has("s-" + index)) index += 1;
+  return "s-" + index;
+}
+
 function SelectorLeafEditor({
   node,
   type,
   locale,
   sampleOnly,
+  negated = false,
+  showNegation = true,
   onChange,
+  onToggleNegation,
   onRemove,
 }: {
   node: SelectorLeaf;
   type: "offer" | "variant";
   locale: Locale;
   sampleOnly: boolean;
+  negated?: boolean;
+  showNegation?: boolean;
   onChange: (node: SelectorLeaf) => void;
+  onToggleNegation: (checked: boolean) => void;
   onRemove: () => void;
 }) {
   const fa = locale === "fa";
@@ -51,7 +67,7 @@ function SelectorLeafEditor({
   const changeField = (field: SelectorField) => onChange(ownerNewSelectorLeaf(field, node.id));
 
   return (
-    <div className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid={"promotion-offer-filter-" + node.id}>
+    <article className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid={"promotion-offer-filter-" + node.id}>
       <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
         <label className="grid min-w-0 gap-1 text-sm">
           <span>{fa ? "ویژگی پیشنهاد" : "Offer attribute"}</span>
@@ -94,7 +110,17 @@ function SelectorLeafEditor({
           onChange={(refs) => onChange({ ...node, refs })}
         />
       )}
-    </div>
+
+      {showNegation ? (
+        <div className="border-t border-border pt-2">
+          <Checkbox
+            label={fa ? "این فیلتر برقرار نباشد" : "This filter must not match"}
+            checked={negated}
+            onChange={(event) => onToggleNegation(event.target.checked)}
+          />
+        </div>
+      ) : null}
+    </article>
   );
 }
 
@@ -122,7 +148,18 @@ function LegacySelectorNodeEditor({
 }) {
   const fa = locale === "fa";
   if (node.kind === "leaf") {
-    return <SelectorLeafEditor node={node} type={type} locale={locale} sampleOnly={sampleOnly} onChange={onChange} onRemove={onRemove} />;
+    return (
+      <SelectorLeafEditor
+        node={node}
+        type={type}
+        locale={locale}
+        sampleOnly={sampleOnly}
+        showNegation={false}
+        onChange={onChange}
+        onToggleNegation={() => undefined}
+        onRemove={onRemove}
+      />
+    );
   }
   const blocked = depth >= maxDepth || remaining <= 0 || (node.operator === "not" && node.children.length > 0);
   return (
@@ -175,26 +212,50 @@ export function OwnerDynamicSelector({
   onChange: (value: SelectorGroup) => void;
 }) {
   const fa = locale === "fa";
-  const [addField, setAddField] = useState<SelectorField | "">("");
   const fields = ownerSelectorFields(type);
   const canAdd = maxDepth > 1 && remaining > 0;
+
+  const replaceChild = (id: string, next: SelectorNode) => onChange({
+    ...value,
+    children: value.children.map((item) => item.id === id ? next : item),
+  });
+
+  const removeChild = (id: string) => onChange({
+    ...value,
+    children: value.children.filter((item) => item.id !== id),
+  });
+
+  const toggleNegation = (child: SelectorNode, checked: boolean) => {
+    if (checked && child.kind === "leaf") {
+      replaceChild(child.id, { id: "not-" + child.id, kind: "group", operator: "not", children: [child] });
+    } else if (!checked && child.kind === "group" && child.operator === "not" && child.children.length === 1 && child.children[0]?.kind === "leaf") {
+      replaceChild(child.id, child.children[0]);
+    }
+  };
+
+  const updateLeaf = (container: SelectorNode, next: SelectorLeaf) => {
+    if (container.kind === "group" && container.operator === "not" && container.children.length === 1) {
+      replaceChild(container.id, { ...container, children: [next] });
+    } else {
+      replaceChild(container.id, next);
+    }
+  };
 
   const add = (field: SelectorField) => {
     if (!canAdd) return;
     onChange({
       ...value,
       operator: value.operator === "not" ? "all" : value.operator,
-      children: [...value.children, ownerNewSelectorLeaf(field, ownerNextSelectorId(value))],
+      children: [...value.children, ownerNewSelectorLeaf(field, nextSelectorId(value))],
     });
-    setAddField("");
   };
 
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-owner-dynamic-selector">
       <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-1">
           <p className="text-sm font-semibold">{fa ? "نحوه بررسی فیلترها" : "How filters are combined"}</p>
-          <div className="mt-1 inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border bg-secondary/40 p-1" role="group" aria-label={fa ? "نحوه بررسی فیلترها" : "Filter combination"}>
+          <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border bg-secondary/40 p-1" role="group" aria-label={fa ? "نحوه بررسی فیلترها" : "Filter combination"}>
             <Button type="button" tone={value.operator === "all" ? "primary" : "ghost"} className="min-h-8 px-3 text-xs" aria-pressed={value.operator === "all"} onClick={() => onChange({ ...value, operator: "all" })}>
               {fa ? "همه فیلترها" : "All filters"}
             </Button>
@@ -206,7 +267,7 @@ export function OwnerDynamicSelector({
         <label className="grid min-w-0 gap-1 text-sm">
           <span>{fa ? "افزودن فیلتر" : "Add a filter"}</span>
           <Select
-            value={addField}
+            value=""
             disabled={!canAdd}
             onChange={(event) => {
               const field = event.target.value as SelectorField | "";
@@ -227,30 +288,52 @@ export function OwnerDynamicSelector({
         </div>
       ) : (
         <div className="space-y-2">
-          {value.children.map((child) => child.kind === "leaf" ? (
-            <SelectorLeafEditor
-              key={child.id}
-              node={child}
-              type={type}
-              locale={locale}
-              sampleOnly={sampleOnly}
-              onChange={(next) => onChange({ ...value, children: value.children.map((item) => item.id === child.id ? next : item) })}
-              onRemove={() => onChange({ ...value, children: value.children.filter((item) => item.id !== child.id) })}
-            />
-          ) : (
-            <LegacySelectorNodeEditor
-              key={child.id}
-              node={child}
-              type={type}
-              locale={locale}
-              depth={2}
-              maxDepth={maxDepth}
-              remaining={remaining}
-              sampleOnly={sampleOnly}
-              onChange={(next) => onChange({ ...value, children: value.children.map((item) => item.id === child.id ? next : item) })}
-              onRemove={() => onChange({ ...value, children: value.children.filter((item) => item.id !== child.id) })}
-            />
-          ))}
+          {value.children.map((child) => {
+            if (child.kind === "leaf") {
+              return (
+                <SelectorLeafEditor
+                  key={child.id}
+                  node={child}
+                  type={type}
+                  locale={locale}
+                  sampleOnly={sampleOnly}
+                  onChange={(next) => updateLeaf(child, next)}
+                  onToggleNegation={(checked) => toggleNegation(child, checked)}
+                  onRemove={() => removeChild(child.id)}
+                />
+              );
+            }
+            if (child.operator === "not" && child.children.length === 1 && child.children[0]?.kind === "leaf") {
+              const leaf = child.children[0];
+              return (
+                <SelectorLeafEditor
+                  key={child.id}
+                  node={leaf}
+                  type={type}
+                  locale={locale}
+                  sampleOnly={sampleOnly}
+                  negated
+                  onChange={(next) => updateLeaf(child, next)}
+                  onToggleNegation={(checked) => toggleNegation(child, checked)}
+                  onRemove={() => removeChild(child.id)}
+                />
+              );
+            }
+            return (
+              <LegacySelectorNodeEditor
+                key={child.id}
+                node={child}
+                type={type}
+                locale={locale}
+                depth={2}
+                maxDepth={maxDepth}
+                remaining={remaining}
+                sampleOnly={sampleOnly}
+                onChange={(next) => replaceChild(child.id, next)}
+                onRemove={() => removeChild(child.id)}
+              />
+            );
+          })}
         </div>
       )}
     </section>
