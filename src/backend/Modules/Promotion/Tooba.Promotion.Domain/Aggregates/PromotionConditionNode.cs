@@ -23,6 +23,8 @@ public sealed class PromotionConditionNode
     public string? PredicateFact { get; private set; }
     public string? ComparisonOperator { get; private set; }
     public bool IncludeDescendants { get; private set; }
+    /// <summary>تعداد اعضای مستقیم؛ فقط همراه با تغییر واقعی عضویت در همان تراکنش تغییر می‌کند.</summary>
+    public int MemberCount { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     public bool IsDirectTarget => NodeKind == "predicate" && PredicateFamily == "target";
@@ -79,6 +81,16 @@ public sealed class PromotionConditionNode
     {
         // صفر فقط به‌عنوان پیش‌نویس ناقص مجاز است؛ انتشار در این مرحله وجود ندارد.
         if (!IsDirectTarget || resultingCount < 0 || (IsSingleton && resultingCount > 1)) Reject();
+    }
+
+    /// <summary>تغییر تعداد با تفاضل اعضای واقعاً اضافه/حذف‌شده، نه تعداد درخواست خام.</summary>
+    public void ApplyMembershipDelta(int added, int removed)
+    {
+        if (added < 0 || removed < 0 || removed > MemberCount || added > int.MaxValue - (MemberCount - removed))
+            Reject();
+        var resulting = MemberCount - removed + added;
+        RequireMembershipCount(resulting);
+        MemberCount = resulting;
     }
 
     private static void Reject() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);

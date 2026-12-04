@@ -529,6 +529,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8)").HasColumnName("comparison_operator");
                     b.Property<bool>("IncludeDescendants")
                         .HasColumnType("boolean").HasColumnName("include_descendants");
+                    b.Property<int>("MemberCount")
+                        .HasColumnType("integer").HasColumnName("member_count");
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone").HasColumnName("created_at");
 
@@ -543,6 +545,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         t.HasCheckConstraint("ck_promotion_condition_nodes_depth", "depth BETWEEN 1 AND 8");
                         t.HasCheckConstraint("ck_promotion_condition_nodes_parent", "(parent_node_id IS NULL AND parent_depth IS NULL AND depth = 1 AND sort_order = 0) OR (parent_node_id IS NOT NULL AND parent_depth IS NOT NULL AND parent_depth = depth - 1 AND depth > 1)");
                         t.HasCheckConstraint("ck_promotion_condition_nodes_sort", "sort_order >= 0");
+                        t.HasCheckConstraint("ck_promotion_condition_nodes_member_count", "member_count >= 0 AND (node_kind <> 'group' OR member_count = 0) AND (comparison_operator IS NULL OR comparison_operator NOT IN ('eq','neq') OR member_count <= 1)");
                         t.HasCheckConstraint("ck_promotion_condition_nodes_shape", "(node_kind = 'group' AND group_operator IS NOT NULL AND group_operator IN ('all','any','not') AND predicate_family IS NULL AND predicate_fact IS NULL AND comparison_operator IS NULL AND NOT include_descendants) OR (node_kind = 'predicate' AND parent_node_id IS NOT NULL AND group_operator IS NULL AND predicate_family IS NOT NULL AND predicate_family = 'target' AND predicate_fact IS NOT NULL AND predicate_fact IN ('offer_id','product_id','variant_id','brand_id','category_id','seller_party_id') AND comparison_operator IS NOT NULL AND ((predicate_fact = 'offer_id' AND comparison_operator IN ('in','not_in','all_of')) OR (predicate_fact <> 'offer_id' AND comparison_operator IN ('eq','neq','in','not_in'))) AND (NOT include_descendants OR predicate_fact = 'category_id'))");
                     });
                 });

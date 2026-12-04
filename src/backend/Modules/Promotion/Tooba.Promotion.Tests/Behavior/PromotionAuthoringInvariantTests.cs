@@ -43,6 +43,14 @@ public sealed class PromotionAuthoringInvariantTests
         Assert.Throws<ContractOperationException>(() => single.RequireMembershipCount(2));
         var multi = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 1, "product_id", "in", false, Now);
         multi.RequireMembershipCount(500000);
+        multi.ApplyMembershipDelta(500000, 0);
+        multi.ApplyMembershipDelta(2, 200);
+        Assert.Equal(499802, multi.MemberCount);
+        Assert.Throws<ContractOperationException>(() => multi.ApplyMembershipDelta(0, 500000));
+        Assert.Equal(499802, multi.MemberCount);
+        single.ApplyMembershipDelta(1, 0);
+        Assert.Throws<ContractOperationException>(() => single.ApplyMembershipDelta(1, 0));
+        Assert.Equal(1, single.MemberCount);
         Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 2, "brand_id", "in", true, Now));
         for (int depth = 2; depth <= 8; depth++)
             root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, root, 0, "all", Now);
