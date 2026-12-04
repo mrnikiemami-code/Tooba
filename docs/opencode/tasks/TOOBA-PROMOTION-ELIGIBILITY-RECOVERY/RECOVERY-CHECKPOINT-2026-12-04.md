@@ -1,10 +1,11 @@
 # TOOBA Promotion Eligibility — Recovery Checkpoint (2026-12-04)
 
-**Status:** PARTIAL — committed backend candidate recovered; previous-session local/uncommitted UI diff not yet recoverable  
+**Status:** PARTIAL — committed backend candidate preserved; previous-session uncommitted React diff is unknown; architect continues via GitHub without Bridge  
 **Repository:** `mrnikiemami-code/Tooba`  
 **Branch:** `opencode/iso-agents-002`  
-**Implementation baseline before the recovery report:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
-**Initial recovery-report commit:** `cb87bb7a767c0382d25e02e41c05a8da41a97043`  
+**Recovered implementation baseline:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
+**Recovery-report commits:** `cb87bb7a767c0382d25e02e41c05a8da41a97043`, `b71e5fab8f3385709a3c92add9b50a094b9fbf07`  
+**Architect workflow directive:** `docs/architecture/TOOBA-ARCHITECT-BOOTSTRAP.md` → “Owner recovery directive — Promotion eligibility conditions / no-Bridge workflow (2026-12-04)”  
 **Recovery base:** `4edf107c5645638a5a1fb6fd04c215645392c5a6`  
 **Scope:** Promotion campaign tab — «شرایط دریافت»; scalable reference selection and durable draft editing  
 **Build / tests / migration:** NOT RUN in this recovery pass
@@ -63,19 +64,16 @@ These are existing branch files, not evidence of the latest uncommitted changes.
 
 ## 4. Recovery limitation — local working tree
 
-Attempts to access the previous local OpenCode/Bridge project, session list, session status, messages, diff and VCS status returned internal tool errors. Creating a new session against the known worktree path also returned an internal error.
+The architect has no usable OpenCode Bridge in this environment. Bridge health/session/message/diff/VCS calls and a new-session attempt returned internal tool errors. **Do not keep retrying Bridge and do not block source completion on it.** Continue architect work directly against the GitHub repository and the existing branch.
 
 Consequently:
 
-- The previous local worktree's `git status` and `git diff` have **not** been observed.
-- The exact files and hunks changed but not committed in the previous chat are **unknown**.
-- This report does not claim those uncommitted changes were recovered, clean, deleted, or absent.
+- The previous local worktree's `git status` and `git diff` have **not** been observed; the exact uncommitted hunks remain unknown.
+- The prior chat activity log does record the workstream: inspecting branches and Promotion sources, implementing the eligibility authoring path, designing remote selection, repairing selection architecture, advancing redesign and adding validation coverage. This is evidence of the work performed, but not a source diff and cannot prove the final contents of uncommitted files.
+- Do not claim the uncommitted React work was recovered. The 13-commit backend chain is preserved; reconstruct any missing React work from current GitHub source, requirements and activity notes, and label it as new implementation.
 - No reset, clean, stash, checkout, branch creation, worktree creation, or local file deletion was performed by this recovery pass.
 
-Known worktree to inspect when the Bridge is reachable:
-`D:\Users\User\source\repos\SarvNewVer-opencode-iso-002`
-
-**Preservation rule:** inspect and capture the complete working-tree diff before any further edit. Do not reset/clean/stash or overwrite any local files. If local changes exist, preserve them and commit them on this same branch after review. If the previous session's changes are no longer present locally, reconstruct only from the checked-in design/task artifacts and mark reconstruction as new work, not recovered work.
+**No-Bridge operating rule:** continue source inspection and implementation directly through GitHub on `opencode/iso-agents-002`. Do not wait for, or repeatedly retry, Bridge access. Commit and push each coherent source milestone immediately, then update and commit this checkpoint with its SHA, changed files, decisions and next action.
 
 ## 5. Architecture and product constraints to retain
 
@@ -91,18 +89,19 @@ Known worktree to inspect when the Bridge is reachable:
 
 ## 6. Next actions — ordered, no parallel redesign
 
-1. Restore access to the existing local worktree/Bridge and capture `git status --short`, `git diff --stat`, full tracked diff and untracked file list. Preserve every change before touching source.
-2. Reconcile that local diff against HEAD `fa3640d` and this checkpoint. Identify which previous-session React, localization, API and test changes can be recovered exactly.
-3. Commit recovered changes on `opencode/iso-agents-002` with a separate implementation commit; do not rewrite existing history.
-4. Complete the architect audit of React ↔ Promotion API ↔ CQRS ↔ durable selection sessions, Language Registry coverage, authorization/ownership, page/batch bounds, concurrency and all condition types.
-5. Only then issue OpenCode the final bounded build/test/migration task. The current candidate is **not** declared build-passing, migration-applied or accepted.
+1. Verify the current GitHub branch tip and inspect all existing Conditions-tab React, API, localization and test sources. Do not retry Bridge.
+2. Reconcile the checked-in implementation with the previous chat activity notes and this checkpoint. Treat any missing React work as a reconstruction, not recovered uncommitted code.
+3. Complete the architect-owned React ↔ Promotion API ↔ CQRS ↔ durable selection-session integration, all-language Language Registry localization, authorization/ownership, bounded page/batch behavior, concurrency and full condition coverage.
+4. Commit and push each coherent implementation milestone to the same branch, then immediately append exact commit/file/status/next-step details here. No large uncommitted batch across chat limits.
+5. After source completion and architect review, issue OpenCode one bounded task for build, automated/runtime tests and the approved migration on both existing DEV databases. OpenCode does not redesign or make architecture decisions. Current candidate is **not** declared build-passing, migration-applied or accepted.
 
 ## 7. Current truthful status
 
 - Branch recovery: **PASS** — implementation candidate `fa3640d` is preserved on the active branch, followed by the recovery-report commit `cb87bb7`.
 - Recovered committed backend candidate: **PRESENT** — 13 commits / 33 files.
-- Local uncommitted diff recovery: **BLOCKED / UNKNOWN** — Bridge unavailable; no local diff evidence.
+- Previous local uncommitted diff: **UNKNOWN** — not accessible; do not block on Bridge or claim recovery. Missing React work must be reconstructed and committed by the architect.
 - React Conditions-tab completion: **NOT PROVEN** by the recovered 13-commit diff.
 - Full Language Registry localization: **NOT PROVEN**; existing picker source still has fa/en typing.
 - Build / tests / migrations / runtime acceptance: **NOT RUN**.
-- Overall: **PARTIAL — DO NOT HAND OFF TO OPENCode YET**.
+- Architect execution mode: **GitHub direct; no Bridge dependency**. Architect completes and commits source; OpenCode performs final build/tests/migrations only.
+- Overall: **PARTIAL — continue architect implementation; DO NOT hand off to OpenCode yet**.
