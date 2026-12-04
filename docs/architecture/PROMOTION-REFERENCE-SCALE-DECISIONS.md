@@ -113,3 +113,5 @@ Added a separate typed predicate for the quantity of selected qualifying Product
 Qualifying quantity membership uses its own reference kind (product_id or variant_id); it can legitimately cover many Products/Variants even when the numeric comparison is eq/neq. The singleton database/domain guard is now scoped only to direct target predicates, not quantity-set predicates. Quantity threshold must be strictly positive; the selected membership remains multi-page and server-owned.
 
 Migration source correction: qualifying-quantity SQL check now permits its multi-reference membership for all numeric comparison operators, while direct-target eq/neq retains the singleton limit. Quantity threshold is strictly positive. The migration updates and restores both member-count and shape constraints, and refuses downgrade if such nodes exist.
+
+EF model hygiene: membership helper properties are explicitly ignored by the Promotion mapping; only persisted facts and typed operand columns are mapped.

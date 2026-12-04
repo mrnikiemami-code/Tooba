@@ -5,8 +5,8 @@ using Tooba.Promotion.Domain.ValueObjects;
 namespace Tooba.Promotion.Domain.Aggregates;
 
 /// <summary>
-/// بخش اول درخت نسخهٔ تألیفی: گروه‌های منطقی و شرط‌های هدف با مجموعهٔ مستقیم UUID.
-/// سایر خانواده‌ها در گام تألیف کامل اضافه می‌شوند؛ این مدل موتور ارزیابی نیست.
+/// درخت نسخهٔ تألیفی Promotion: گروه‌های منطقی، مراجع مستقیم، شروط عددی و مجموعه‌های عضویت.
+/// این مدل مرز تألیف است و به‌تنهایی موتور ارزیابی یا مجوز فعال‌سازی نیست.
 /// </summary>
 public sealed class PromotionConditionNode
 {

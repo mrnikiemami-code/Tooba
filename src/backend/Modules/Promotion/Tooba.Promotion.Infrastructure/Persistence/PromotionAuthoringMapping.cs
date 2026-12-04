@@ -68,6 +68,8 @@ internal static class PromotionAuthoringMapping
             b.Property(x => x.PaymentMethodIds).HasColumnType("uuid[]");
             b.Ignore(x => x.IsDirectTarget);
             b.Ignore(x => x.IsSingleton);
+            b.Ignore(x => x.IsMembershipPredicate);
+            b.Ignore(x => x.MembershipReferenceFact);
             b.HasAlternateKey(x => new { x.PromotionVersionId, x.NodeId, x.Depth }).HasName("ak_promotion_condition_nodes_version_node_depth");
             b.HasIndex(x => x.PromotionVersionId).IsUnique().HasFilter("parent_node_id IS NULL").HasDatabaseName("ix_promotion_condition_nodes_root");
             b.HasIndex(x => new { x.PromotionVersionId, x.ParentNodeId, x.SortOrder }).IsUnique().HasDatabaseName("ix_promotion_condition_nodes_tree");
