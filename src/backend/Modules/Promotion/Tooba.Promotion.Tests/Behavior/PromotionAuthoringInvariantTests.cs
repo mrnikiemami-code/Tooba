@@ -46,8 +46,10 @@ public sealed class PromotionAuthoringInvariantTests
         Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateGroup(Guid.NewGuid(), Guid.NewGuid(), root, 0, "all", Now));
         var child = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version, root, 0, "brand_id", "in", false, Now);
         Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, child, 0, "all", Now));
-        Assert.Throws<ContractOperationException>(() => PromotionConditionMember.Create(root, Guid.NewGuid()));
-        Assert.Throws<ContractOperationException>(() => PromotionConditionMember.Create(child, Guid.Empty));
+        Assert.Throws<ContractOperationException>(() => PromotionConditionSelectionSet.Create(Guid.NewGuid(), root, Now));
+        var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), child, Now);
+        Assert.Throws<ContractOperationException>(() => PromotionConditionMember.Create(set, Guid.Empty));
+        Assert.Equal(set.SelectionSetId, PromotionConditionMember.Create(set, Guid.NewGuid()).SelectionSetId);
     }
 
     [Fact]

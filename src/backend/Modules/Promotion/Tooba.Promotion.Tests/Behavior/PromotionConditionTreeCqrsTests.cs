@@ -85,7 +85,7 @@ public sealed class PromotionConditionTreeCqrsTests
             Writes++;
             var node = new PromotionConditionNodeView(Guid.NewGuid(), parentId, 2, 0, "predicate",
                 null, input.Scalar?.Fact ?? input.TargetFact, input.Scalar?.Operator ?? input.ComparisonOperator,
-                input.IncludeDescendants, 0, input.Scalar);
+                input.IncludeDescendants, 0, null, null, input.Scalar);
             _node = node;
             return Task.FromResult(new PromotionConditionNodeReceipt(node, 8));
         }
