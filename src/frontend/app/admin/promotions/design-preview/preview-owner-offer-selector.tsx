@@ -225,7 +225,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
       )}
 
       <p className="text-[11px] text-muted" data-testid="promotion-offer-sample-note">
-        {fa ? "داده‌های این بخش صرفاً نمونه نمایشی هستند؛ در این مرحله هیچ API یا دیتابیسی فراخوانی نمی‌شود." : "This section uses display-only sample data; no API or database is called at this stage."}
+        {fa ? "فهرست و فیلترهای این انتخابگر دادهٔ نمونهٔ محلی هستند؛ خود انتخابگر هیچ API یا دیتابیسی را فراخوانی نمی‌کند." : "This selector uses local sample data; the selector itself makes no API or database calls."}
       </p>
 
       {open ? (
