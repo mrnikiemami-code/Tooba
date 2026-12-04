@@ -408,6 +408,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                                 && (node.PredicateFamily == "target" || node.PredicateFamily == "qualifying_quantity")
                             select new { Session = session, Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        if (result.Set.ReferenceKind != result.Node.MembershipReferenceFact)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         EnsureBaseRevision(result.Session, result.Version, result.Set);
         return (result.Session, result.Set, result.Version, result.Node, result.Owner);
     }

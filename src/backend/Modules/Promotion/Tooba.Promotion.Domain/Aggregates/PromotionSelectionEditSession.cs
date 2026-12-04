@@ -84,7 +84,7 @@ public sealed class PromotionSelectionEditSession
 
     private void RequireEditable(DateTimeOffset now)
     {
-        if (!IsActiveAt(now))
+        if (now < CreatedAt || !IsActiveAt(now))
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
     }
 }
