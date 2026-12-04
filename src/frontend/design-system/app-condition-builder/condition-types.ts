@@ -1,6 +1,6 @@
 import type { RuleGroupType, RuleType } from "react-querybuilder";
 
-/** App-owned structural aliases; React Query Builder is the implementation, not the domain contract. */
+/** Legacy query shape retained for customer-target persistence and evaluation. */
 export type AppConditionRule = RuleType<string, string, unknown>;
 export type AppConditionGroup = RuleGroupType<AppConditionRule>;
 
@@ -26,6 +26,25 @@ export type AppConditionValueEditorProps = {
   onChange: (value: unknown) => void;
   locale: "fa" | "en";
 };
+
+export type AppConditionTreeOperator = "all" | "any" | "not";
+
+export type AppConditionTreeCondition<TValue> = {
+  kind: "condition";
+  id: string;
+  value: TValue;
+};
+
+export type AppConditionTreeGroup<TValue> = {
+  kind: "group";
+  id: string;
+  operator: AppConditionTreeOperator;
+  children: AppConditionTreeNode<TValue>[];
+};
+
+export type AppConditionTreeNode<TValue> =
+  | AppConditionTreeGroup<TValue>
+  | AppConditionTreeCondition<TValue>;
 
 export function appEmptyCondition(id: string): AppConditionGroup {
   return { id, combinator: "and", not: false, rules: [] };
