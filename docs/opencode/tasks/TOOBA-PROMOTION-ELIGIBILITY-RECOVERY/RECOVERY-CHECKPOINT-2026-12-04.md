@@ -3,14 +3,15 @@
 **Status:** PARTIAL — committed backend candidate recovered; previous-session local/uncommitted UI diff not yet recoverable  
 **Repository:** `mrnikiemami-code/Tooba`  
 **Branch:** `opencode/iso-agents-002`  
-**Current HEAD:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
+**Implementation baseline before the recovery report:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
+**Initial recovery-report commit:** `cb87bb7a767c0382d25e02e41c05a8da41a97043`  
 **Recovery base:** `4edf107c5645638a5a1fb6fd04c215645392c5a6`  
 **Scope:** Promotion campaign tab — «شرایط دریافت»; scalable reference selection and durable draft editing  
 **Build / tests / migration:** NOT RUN in this recovery pass
 
 ## 1. What has been preserved in GitHub
 
-The active branch was behind the already-created candidate chain. It has now been fast-forwarded from `4edf107` to `fa3640d` using an expected-SHA guard and **without force push**. A subsequent compare confirmed the branch and candidate are identical (0 ahead / 0 behind).
+The active branch was behind the already-created candidate chain. It has now been fast-forwarded from `4edf107` to `fa3640d` using an expected-SHA guard and **without force push**. A subsequent compare confirmed the branch and candidate are identical (0 ahead / 0 behind). This checkpoint was then committed on the same branch as `cb87bb7a767c0382d25e02e41c05a8da41a97043`; no new branch was created.
 
 The recovered chain contains these 13 commits:
 
@@ -98,7 +99,7 @@ Known worktree to inspect when the Bridge is reachable:
 
 ## 7. Current truthful status
 
-- Branch recovery: **PASS** — branch points to `fa3640d`.
+- Branch recovery: **PASS** — implementation candidate `fa3640d` is preserved on the active branch, followed by the recovery-report commit `cb87bb7`.
 - Recovered committed backend candidate: **PRESENT** — 13 commits / 33 files.
 - Local uncommitted diff recovery: **BLOCKED / UNKNOWN** — Bridge unavailable; no local diff evidence.
 - React Conditions-tab completion: **NOT PROVEN** by the recovered 13-commit diff.
