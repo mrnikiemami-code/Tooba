@@ -67,7 +67,7 @@ function SelectorLeafEditor({
   const changeField = (field: SelectorField) => onChange(ownerNewSelectorLeaf(field, node.id));
 
   return (
-    <article className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid={"promotion-offer-filter-" + node.id}>
+    <article className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3 sm:p-4" data-testid={"promotion-offer-filter-" + node.id}>
       <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
         <label className="grid min-w-0 gap-1 text-sm">
           <span>{fa ? "ویژگی پیشنهاد" : "Offer attribute"}</span>
@@ -125,6 +125,7 @@ function SelectorLeafEditor({
 }
 
 function replaceSelectorNode(root: SelectorGroup, id: string, next: SelectorNode): SelectorGroup {
+  if (root.id === id) return next as SelectorGroup;
   const visit = (node: SelectorNode): SelectorNode => {
     if (node.id === id) return next;
     if (node.kind === "group") return { ...node, children: node.children.map(visit) };
@@ -134,6 +135,7 @@ function replaceSelectorNode(root: SelectorGroup, id: string, next: SelectorNode
 }
 
 function removeSelectorNode(root: SelectorGroup, id: string): SelectorGroup {
+  if (root.id === id) return root;
   const visit = (node: SelectorNode): SelectorNode => {
     if (node.kind === "leaf") return node;
     return { ...node, children: node.children.filter((child) => child.id !== id).map(visit) };
@@ -277,7 +279,7 @@ function SelectorGroupEditor({
 
   return (
     <section
-      className={"min-w-0 rounded-xl border p-3 sm:p-4 " + tone}
+      className={"min-w-0 rounded-xl border-s-4 border p-3 sm:p-4 " + tone}
       data-testid={"promotion-offer-filter-group-" + node.id}
       data-filter-depth={depth}
     >

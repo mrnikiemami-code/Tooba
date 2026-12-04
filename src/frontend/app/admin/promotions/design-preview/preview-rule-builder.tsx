@@ -45,8 +45,6 @@ import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type Previe
 
 const PaymentReferenceContext = createContext<{ rows: PaymentMethodRow[]; ready: boolean; languageId?: string }>({ rows: [], ready: false });
 
-const OPERATORS: readonly PreviewConditionOperator[] = ["all", "any", "not"];
-
 const OPERATOR_LABEL_KEYS = {
   all: "opAll",
   any: "opAny",
@@ -447,7 +445,7 @@ function NodeView({ node, root, depth, isRoot, locale, messages, ownerContext, o
 
   return (
     <section
-      className={"min-w-0 rounded-xl border p-3 sm:p-4 " + groupTone}
+      className={"min-w-0 rounded-xl border-s-4 border p-3 sm:p-4 " + groupTone}
       data-testid={"promotion-preview-group-" + node.id}
       data-condition-depth={depth}
     >
