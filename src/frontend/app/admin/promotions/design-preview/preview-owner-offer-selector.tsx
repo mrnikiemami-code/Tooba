@@ -92,7 +92,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
       reorderable: false,
       hideable: false,
     },
-[fa]);
+  ], [fa]);
 
   const queryAdapter = useCallback(async (query: GridServerQuery) => {
     const term = (query.search ?? "").trim().toLocaleLowerCase();
