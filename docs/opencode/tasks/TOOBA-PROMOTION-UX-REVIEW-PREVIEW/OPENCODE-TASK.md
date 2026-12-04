@@ -3,7 +3,7 @@
 Task-ID: TOOBA-PROMOTION-UX-REVIEW-PREVIEW
 Repository: mrnikiemami-code/Tooba
 Branch: opencode/iso-agents-002
-Expected-Remote-Base-SHA: 134abd2c52b55d089edfb6e259b63c5dd8c04e0e
+Expected-Remote-Base-SHA: ed8cf83ee611c2276eb0d04ef3cedaa02accd940
 Workspace: existing Tooba OpenCode worktree at \`D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\`
 Status: PREVIEW_ONLY — architect source committed; owner visual approval pending.
 Priority: make the revised «شرایط دریافت» design visible for owner review.
@@ -23,12 +23,12 @@ Use the existing Tooba Next preview on port \`:3000\` if it belongs to this work
 1. Confirm this is the Tooba repository and the current branch is exactly \`opencode/iso-agents-002\`.
 2. Record \`git status --short --branch\`, \`git rev-parse HEAD\`, and \`git remote -v\`.
 3. Preserve all user changes. If the worktree is dirty, inspect and report exact files before pulling. Do not stash, discard, reset, clean, or overwrite.
-4. Fetch origin. Use only \`git pull --ff-only\`. Remote must contain \`134abd2c52b55d089edfb6e259b63c5dd8c04e0e\` or a descendant. If branch identity or ancestry differs, STOP.
+4. Fetch origin. Use only \`git pull --ff-only\`. Remote must contain \`ed8cf83ee611c2276eb0d04ef3cedaa02accd940\` or a descendant. If branch identity or ancestry differs, STOP.
 5. No branch, worktree, merge, rebase, cherry-pick, force-push or history rewrite.
 
 ## Source scope already committed by the architect
 
-Latest shared-component source milestone: `134abd2c52b55d089edfb6e259b63c5dd8c04e0e` (same branch; no new branch/worktree).
+Latest shared-component source milestone: `ed8cf83ee611c2276eb0d04ef3cedaa02accd940` (same branch; no new branch/worktree). The architect has also corrected the exact compile-time issues reported by the first OpenCode typecheck: imported `AppConditionTreeNode` into the shared component, imported the existing Design System `Select` into the customer adapter, explicitly narrowed the customer all/any operator, and removed the nonexistent `AppConditionTreeLeaf` barrel export.
 
 - `src/frontend/design-system/app-condition-builder/AppConditionBuilder.tsx`: one generic, typed, reusable visual tree renderer. It owns recursive group layout, all/any controls, NOT wrapping/unwrapping, visible connectors, depth-aware color treatment, immediate condition rows, remove actions and bounded nesting/node counts.
 - `condition-tree.ts` and `condition-types.ts`: canonical UI tree contract plus immutable tree operations. NOT around multiple siblings preserves their previous all/any set when toggled on and off.
@@ -38,7 +38,7 @@ Latest shared-component source milestone: `134abd2c52b55d089edfb6e259b63c5dd8c04
 - `condition-tree.test.ts`: focused tests cover nested add/remove, NOT round-trip, preservation of all/any semantics, and NOT arity. `src/frontend/package.json` exposes `npm run test:condition-builder`.
 - The design-system barrel exports the generic component, tree types and immutable helpers.
 
-Architect source commits: `edec944b` (shared component), `30f5beac` (Offer migration), `2d75c8ec` (Rule migration), `6d9969f6` (Customer migration), `058ad37d` (NOT/limit semantics), `3a6ae90f` (nested capacity), and `d2454cce` (nested Rule selector budgets), and `134abd2c` (customer NOT group round-trip preservation).
+Architect source commits: `edec944b` (shared component), `30f5beac` (Offer migration), `2d75c8ec` (Rule migration), `6d9969f6` (Customer migration), `058ad37d` (NOT/limit semantics), `3a6ae90f` (nested capacity), and `d2454cce` (nested Rule selector budgets), and `134abd2c` (customer NOT group round-trip preservation), and `ed8cf83e` (TypeScript import, adapter operator typing and barrel-export corrections from OpenCode's first typecheck report).
 
 All three areas now use the same visual component. Domain-specific fields, value pickers, selection dialogs and data models remain owned by their respective feature adapters.
 

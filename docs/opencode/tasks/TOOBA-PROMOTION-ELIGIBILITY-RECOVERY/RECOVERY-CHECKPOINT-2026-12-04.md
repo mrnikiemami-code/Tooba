@@ -282,7 +282,7 @@ Run the updated preview-only task at [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOB
 
 **Status:** SHARED_COMPONENT_SOURCE_COMMITTED — PREVIEW_TESTS_BUILD_AND_OWNER_REVIEW_PENDING  
 **Branch:** `opencode/iso-agents-002`  
-**Source HEAD:** `134abd2c52b55d089edfb6e259b63c5dd8c04e0e`  
+**Source HEAD:** `ed8cf83ee611c2276eb0d04ef3cedaa02accd940`  
 **Scope:** Design System component plus preview adapters for Rule conditions, Offer dynamic filters and Customer targeting.
 
 ### 12.1 Architecture decision
@@ -306,7 +306,7 @@ Feature-specific code supplies only the condition label, editor slot, add-condit
 - `src/frontend/design-system/index.ts` — public exports.
 - `src/frontend/package.json` — `test:condition-builder` script.
 
-Source commits are on the same branch: `edec944b`, `30f5beac`, `2d75c8ec`, `6d9969f6`, `058ad37d`, `3a6ae90f`, `d2454cce`, `134abd2c`.
+Source commits are on the same branch: `edec944b`, `30f5beac`, `2d75c8ec`, `6d9969f6`, `058ad37d`, `3a6ae90f`, `d2454cce`, `134abd2c`, `ed8cf83e`.
 
 ### 12.4 Semantics and boundaries
 
@@ -320,3 +320,27 @@ Source commits are on the same branch: `edec944b`, `30f5beac`, `2d75c8ec`, `6d99
 ### 12.5 Next action
 
 Run the updated [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOBA-PROMOTION-UX-REVIEW-PREVIEW/OPENCODE-TASK.md). OpenCode may fast-forward, run `npm run test:condition-builder`, the two existing focused feature tests, `npm run typecheck`, and one build only if required; then prepare the existing `:3000` preview. OpenCode must not edit source, redesign, integrate APIs, migrate databases, restart Host `:5088` or allocate another port. Stop for owner visual review. Backend integration remains blocked on explicit owner approval.
+ 
+## 13. OpenCode typecheck blocker correction — architect source fix (2026-12-04)
+
+**Status:** SOURCE_FIX_COMMITTED — TYPECHECK_AND_PREVIEW_RETRY_PENDING  
+**Branch:** `opencode/iso-agents-002`  
+**Source commit:** `ed8cf83ee611c2276eb0d04ef3cedaa02accd940`
+
+OpenCode's first preview attempt correctly stopped after TypeScript failed. The reported failures were traced to four small source-contract issues:
+
+- `AppConditionBuilder.tsx` used `AppConditionTreeNode` without importing the already-defined type. The import is now present; this also restores contextual typing for recursive `children.map(child, index)`.
+- `preview-target-customers.tsx` used the existing Design System `Select` without importing it. It is now imported from the Design System barrel.
+- The customer adapter's all/any operator was inferred too broadly as `string`; it is now explicitly typed as `"all" | "any"`, matching `AppConditionTreeOperator`.
+- `design-system/index.ts` exported `AppConditionTreeLeaf`, which does not exist in `condition-types.ts` and has no consumer. The invalid export was removed; the actual `AppConditionTreeNode` and `AppConditionTreeGroup` exports remain.
+
+Only these three source files changed in this correction commit:
+- `src/frontend/design-system/app-condition-builder/AppConditionBuilder.tsx`
+- `src/frontend/app/admin/promotions/design-preview/preview-target-customers.tsx`
+- `src/frontend/design-system/index.ts`
+
+The architect verified the Git diff contains exactly those three files and re-read the committed files to confirm all four corrections are present. No local typecheck, focused test, build, browser test, or runtime preview was executed by the architect; therefore none is marked PASS.
+
+### 13.1 Next action
+
+OpenCode must fast-forward to the updated task base and rerun `npm run test:condition-builder`, the two focused Promotion preview tests, and `npm run typecheck`. If typecheck passes, continue with the one-build-if-needed and existing port-3000 preview checks already specified in the preview task. Do not edit source or attempt a local fix loop. If any failure remains, report exact diagnostics and stop for the architect. No API/CQRS integration, migration, database, Host, port, branch, or worktree changes are authorized.
