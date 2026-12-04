@@ -54,7 +54,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:value.length?count+(m.refSelectedSuffix):(m.refSelect)}</span><span aria-hidden>⌄</span>
     </Button>
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}
-    {value.some(row=>(options?row.source==="unavailable":row.source!=="reference"))?<p role="status" className="text-xs text-danger">{m.refInvalid}</p>:null}
+    {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{m.refInvalid}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={()=>setOpen(false)} title={label}
       description={m.refDescription}
       columns={columns} queryAdapter={queryAdapter} initialSelected={value} locale={resourceLocale} direction={direction} culture={culture}

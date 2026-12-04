@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { AppGridSelectionDialog, Badge, Button } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
-import { useLocale, useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { previewOfferRows } from "./preview-owner-offer-fixtures.ts";
 import type { OwnerCondition, OwnerOperator, OwnerRef } from "./preview-owner-conditions.ts";
@@ -48,9 +47,8 @@ const DIRECT_OPERATORS: readonly {
 
 export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, onChange }: Props) {
   const fa = locale === "fa";
-  const registry = useRegistryLocale();
-  const resourceLocale = useLocale();
-  const { culture, direction } = registry.locale;
+  const direction = fa ? "rtl" : "ltr";
+  const culture = fa ? "fa-IR" : "en-US";
   const [open, setOpen] = useState(false);
   const rows = useMemo(() => previewOfferRows(locale), [locale]);
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
@@ -71,14 +69,30 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
   );
 
   const columns = useMemo<GridColumnDef<(typeof rows)[number]>[]>(() => [
-    { id: "productTitle", header: fa ? "کالا" : "Product", accessor: (row) => row.productTitle, width: 210, minWidth: 150, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-    { id: "variantLabel", header: fa ? "واریانت" : "Variant", accessor: (row) => row.variantLabel, width: 150, minWidth: 110, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-    { id: "sellerName", header: fa ? "فروشنده" : "Seller", accessor: (row) => row.sellerName, width: 145, minWidth: 110, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-    { id: "sellerSku", header: fa ? "کد فروشنده" : "Seller SKU", accessor: (row) => row.sellerSku, width: 130, minWidth: 105, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-    { id: "priceLabel", header: fa ? "قیمت نمونه" : "Sample price", accessor: (row) => row.priceLabel, width: 145, minWidth: 115, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-    { id: "marketLabel", header: fa ? "بازار" : "Market", accessor: (row) => row.marketLabel, width: 145, minWidth: 115, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-    { id: "statusLabel", header: fa ? "وضعیت" : "Status", accessor: (row) => row.statusLabel, width: 95, minWidth: 80, sortable: false, filterable: false, resizable: false, reorderable: false, hideable: false },
-  ], [fa]);
+    {
+      id: "offer",
+      header: fa ? "پیشنهاد فروش" : "Sales Offer",
+      accessor: (row) => row.label,
+      cell: (row) => (
+        <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <span className="truncate text-sm font-semibold">{row.productTitle}</span>
+            <span className="shrink-0 text-xs text-muted">{row.variantLabel}</span>
+          </div>
+          <p className="truncate text-[11px] text-muted">
+            {row.sellerName} · {row.sellerSku} · {row.priceLabel} · {row.marketLabel} · {row.statusLabel}
+          </p>
+        </div>
+      ),
+      width: 320,
+      minWidth: 160,
+      sortable: false,
+      filterable: false,
+      resizable: false,
+      reorderable: false,
+      hideable: false,
+    },
+[fa]);
 
   const queryAdapter = useCallback(async (query: GridServerQuery) => {
     const term = (query.search ?? "").trim().toLocaleLowerCase();
@@ -237,7 +251,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
           columns={columns}
           queryAdapter={queryAdapter}
           initialSelected={selectedRows}
-          locale={resourceLocale}
+          locale={locale}
           direction={direction}
           culture={culture}
           gridId="promotion-condition-offer-selector"
