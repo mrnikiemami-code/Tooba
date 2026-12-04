@@ -10,9 +10,9 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>
 /// مسیر ذخیره‌سازی Promotion برای مجموعه‌های بزرگ. فعلاً عمداً به هیچ endpoint
-/// یا DI عملیاتی متصل نیست تا Use Case مجاز و پذیرش مراجع مالک کامل شود.
+/// عمومی متصل نیست تا جلسات و پذیرش مراجع مالک کامل شود.
 /// </summary>
-internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, IClock clock)
+internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
     : IPromotionConditionMembershipStore
 {
     private IQueryable<PromotionConditionMember> Members(Guid nodeId) =>
@@ -64,6 +64,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         ValidateIds(remove, 200);
         if (add.Count + remove.Count is < 1 or > 200 || add.Intersect(remove).Any()
             || expectedRevision < 1 || !PromotionConditionNode.IsTargetFact(expectedFact)) Invalid();
+
+        await guard.EnsureCanMutateAsync(token);
 
         // This persistence boundary owns its SaveChanges; never flush another pending use case.
         if (db.ChangeTracker.HasChanges()) Invalid();

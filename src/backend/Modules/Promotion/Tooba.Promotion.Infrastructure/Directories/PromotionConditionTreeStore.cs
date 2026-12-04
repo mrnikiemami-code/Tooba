@@ -1,0 +1,112 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Infrastructure.Persistence;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+/// <summary>Version-serialized tree operations; the root and membership are owned by the same Promotion context.</summary>
+internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
+    IPromotionUseCaseGuard guard) : IPromotionConditionTreeStore
+{
+    public async Task<PromotionConditionNodeReceipt> AppendAsync(PromotionMembershipScope scope,
+        Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
+    {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges() || input is null) Invalid();
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        PromotionVersion? version = null;
+        PromotionConditionNode? node = null;
+        try
+        {
+            version = await RequireVersionAsync(scope, versionId, true, token);
+            var parent = await RequireParentAsync(versionId, parentId, token);
+            var now = clock.UtcNow;
+            // Serialize all writers on the same version before examining sibling order/cardinality.
+            version.AdvanceRevision(expectedRevision, now);
+            await db.SaveChangesAsync(token);
+            var siblings = db.Set<PromotionConditionNode>().Where(x => x.PromotionVersionId == versionId
+                && x.ParentNodeId == parentId);
+            var last = await siblings.MaxAsync(x => (int?)x.SortOrder, token);
+            if (last == int.MaxValue || (parent.GroupOperator == "not" && last.HasValue)) Invalid();
+            var sort = last.GetValueOrDefault(-1) + 1;
+            if (input.GroupOperator is not null)
+            {
+                if (input.TargetFact is not null || input.ComparisonOperator is not null || input.IncludeDescendants) Invalid();
+                node = PromotionConditionNode.CreateGroup(ids.NewId(), versionId, parent, sort, input.GroupOperator, now);
+            }
+            else
+            {
+                if (input.TargetFact is null || input.ComparisonOperator is null) Invalid();
+                node = PromotionConditionNode.CreateDirectTarget(ids.NewId(), versionId, parent, sort,
+                    input.TargetFact!, input.ComparisonOperator!, input.IncludeDescendants, now);
+            }
+            db.Set<PromotionConditionNode>().Add(node);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return new(ToView(node), version.Revision);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally
+        {
+            if (node is not null) db.Entry(node).State = EntityState.Detached;
+            if (version is not null) db.Entry(version).State = EntityState.Detached;
+        }
+    }
+
+    public async Task<PromotionConditionNodePage> ReadChildrenAsync(PromotionMembershipScope scope,
+        Guid versionId, Guid parentId, int page, int pageSize, CancellationToken token)
+    {
+        if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var version = await RequireVersionAsync(scope, versionId, false, token);
+        await RequireParentAsync(versionId, parentId, token);
+        var query = db.Set<PromotionConditionNode>().AsNoTracking()
+            .Where(x => x.PromotionVersionId == versionId && x.ParentNodeId == parentId);
+        var total = await query.CountAsync(token);
+        var rows = await query.OrderBy(x => x.SortOrder).ThenBy(x => x.NodeId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new PromotionConditionNodeView(x.NodeId, x.ParentNodeId, x.Depth, x.SortOrder,
+                x.NodeKind, x.GroupOperator, x.PredicateFact, x.ComparisonOperator, x.IncludeDescendants, x.MemberCount))
+            .ToArrayAsync(token);
+        await tx.CommitAsync(token);
+        return new(rows, total, version.Revision);
+    }
+
+    private async Task<PromotionVersion> RequireVersionAsync(PromotionMembershipScope scope, Guid versionId,
+        bool tracked, CancellationToken token)
+    {
+        if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty || versionId == Guid.Empty) Invalid();
+        IQueryable<PromotionVersion> versions = db.Set<PromotionVersion>();
+        if (!tracked) versions = versions.AsNoTracking();
+        else
+        {
+            foreach (var entry in db.ChangeTracker.Entries<PromotionVersion>()
+                .Where(x => x.Entity.PromotionVersionId == versionId).ToArray())
+                entry.State = EntityState.Detached;
+        }
+        return await versions.SingleOrDefaultAsync(x => x.PromotionId == scope.PromotionId
+            && x.PromotionVersionId == versionId && x.State == "draft"
+            && db.Promotions.Any(p => p.PromotionId == x.PromotionId && p.RuleSchemaVersion == 1
+                && (scope.SellerPartyId == null || p.SellerPartyId == scope.SellerPartyId)), token)
+            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+    }
+
+    private async Task<PromotionConditionNode> RequireParentAsync(Guid versionId, Guid parentId, CancellationToken token) =>
+        await db.Set<PromotionConditionNode>().AsNoTracking().SingleOrDefaultAsync(x =>
+            x.PromotionVersionId == versionId && x.NodeId == parentId && x.NodeKind == "group", token)
+            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+
+    private static PromotionConditionNodeView ToView(PromotionConditionNode x) =>
+        new(x.NodeId, x.ParentNodeId, x.Depth, x.SortOrder, x.NodeKind, x.GroupOperator,
+            x.PredicateFact, x.ComparisonOperator, x.IncludeDescendants, x.MemberCount);
+
+    private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+}
