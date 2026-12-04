@@ -29,6 +29,10 @@ export type AppConditionBuilderProps = {
   operatorNotInLabel: string;
   valueEditors?: Partial<Record<AppConditionField["valueEditor"], React.ComponentType<AppConditionValueEditorProps>>>;
   disabled?: boolean;
+  /** Flat authoring mode: external quick-add, no nested groups or per-group NOT controls. */
+  simpleMode?: boolean;
+  /** Hide the root combinator when the caller owns a fixed all/any policy (for example exclusions). */
+  hideCombinator?: boolean;
 };
 
 function fieldLabel(field: AppConditionField, locale: "fa" | "en"): string {
@@ -62,12 +66,15 @@ export function AppConditionBuilder({
   operatorNotInLabel,
   valueEditors,
   disabled = false,
+  simpleMode = false,
+  hideCombinator = false,
 }: AppConditionBuilderProps) {
   const fieldMap = new Map(fields.map((field) => [field.name, field]));
   const query = value as unknown as RuleGroupType;
   const rqbFields = fields.map((field) => ({ name: field.name, label: fieldLabel(field, locale), valueEditorType: "text" as const }));
 
   const Action = ({ label, handleOnClick }: ActionProps) => {
+    if (simpleMode && (label === addRuleLabel || label === addGroupLabel)) return null;
     const remove = label === removeLabel;
     return (
       <Button type="button" tone="ghost" aria-label={remove ? removeLabel : undefined} className={cn("min-h-8 px-2 text-xs", remove && "text-danger")} onClick={(event) => handleOnClick(event)} disabled={disabled}>
@@ -107,7 +114,7 @@ export function AppConditionBuilder({
         query={query}
         onQueryChange={(next) => onChange(next as unknown as AppConditionGroup)}
         fields={rqbFields}
-        operators={[{ name: "in", label: operatorInLabel }, { name: "notIn", label: operatorNotInLabel }]}
+        operators={simpleMode ? [{ name: "in", label: operatorInLabel }] : [{ name: "in", label: operatorInLabel }, { name: "notIn", label: operatorNotInLabel }]}
         combinators={[{ name: "and", label: allLabel }, { name: "or", label: anyLabel }]}
         controlElements={{
           actionElement: Action,
@@ -132,20 +139,20 @@ export function AppConditionBuilder({
         showCloneButtons={false}
         showLockButtons={false}
         showShiftActions={false}
-        showNotToggle
+        showNotToggle={!simpleMode}
         controlClassnames={{
           queryBuilder: "min-w-0 space-y-2",
           ruleGroup: "min-w-0 rounded-ds border border-border bg-surface p-2 sm:p-3",
-          header: "flex min-w-0 flex-wrap items-center gap-1.5",
+          header: simpleMode && hideCombinator ? "hidden" : "flex min-w-0 flex-wrap items-center gap-1.5",
           body: "mt-2 min-w-0 space-y-2",
           rule: "grid min-w-0 gap-2 rounded-ds border border-border/70 bg-secondary/20 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_auto] sm:items-start",
           fields: "min-h-9 w-full min-w-0 rounded-ds border border-border bg-surface px-2 text-xs",
           operators: "min-h-9 w-full min-w-0 rounded-ds border border-border bg-surface px-2 text-xs",
           value: "min-w-0",
-          combinators: "min-h-8 rounded-ds border border-border bg-surface px-2 text-xs",
+          combinators: simpleMode && hideCombinator ? "hidden" : "min-h-8 rounded-ds border border-border bg-surface px-2 text-xs",
           notToggle: "inline-flex items-center gap-1 text-xs",
-          addRule: "min-h-8",
-          addGroup: "min-h-8",
+          addRule: simpleMode ? "hidden" : "min-h-8",
+          addGroup: simpleMode ? "hidden" : "min-h-8",
           removeRule: "min-h-8",
           removeGroup: "min-h-8",
         }}
