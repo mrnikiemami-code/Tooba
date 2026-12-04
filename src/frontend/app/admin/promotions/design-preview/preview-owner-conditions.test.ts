@@ -71,32 +71,17 @@ test("dynamic attribute requires canonical definition, reference product and val
   assert.equal(ownerConditionValid(v),true);
 });
 
-test("sample references are limited to the local Offer design preview; unavailable references remain invalid",()=>{
+test("sample and unavailable references cannot complete an authored condition",()=>{
   const sample={...ref,source:"sample" as const};
-  const unavailable={...ref,source:"unavailable" as const};
   const brand=ownerNewCondition("brand");brand.refs=[sample];
   assert.equal(ownerConditionValid(brand),false);
-  const market=ownerNewCondition("market");market.refs=[unavailable];
+  const market=ownerNewCondition("market");market.refs=[{...ref,source:"unavailable"}];
   assert.equal(ownerConditionValid(market),false);
   market.refs=[{id:"IR",label:"IR",source:"reference"}];
   assert.equal(ownerConditionValid(market),true);
-
-  const offerDirect=ownerNewCondition("offer");offerDirect.refs=[sample];
-  assert.equal(ownerConditionValid(offerDirect),true);
-  offerDirect.refs=[unavailable];
-  assert.equal(ownerConditionValid(offerDirect),false);
-
-  const offerDynamic=ownerNewCondition("offer");offerDynamic.mode="dynamic";
-  const marketLeaf=ownerNewSelectorLeaf("market");marketLeaf.refs=[sample];
-  offerDynamic.selector.children=[marketLeaf];
-  assert.equal(ownerConditionValid(offerDynamic),true);
-  marketLeaf.refs=[unavailable];
-  assert.equal(ownerConditionValid(offerDynamic),false);
-
-  const variantDynamic=ownerNewCondition("variant");variantDynamic.mode="dynamic";
-  const productLeaf=ownerNewSelectorLeaf("product");productLeaf.refs=[sample];
-  variantDynamic.selector.children=[productLeaf];
-  assert.equal(ownerConditionValid(variantDynamic),false);
+  const offer=ownerNewCondition("offer");offer.mode="dynamic";
+  const marketLeaf=ownerNewSelectorLeaf("market");marketLeaf.refs=[sample];offer.selector.children=[marketLeaf];
+  assert.equal(ownerConditionValid(offer),false);
 });
 
 test("SingleStore context rejects authored seller scope without silently rewriting the rule",()=>{
