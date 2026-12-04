@@ -3,25 +3,10 @@
  * از preview-i18n.ts جدا شد تا فایل واژه‌نامه کوچک و قابل‌نگهداری بماند.
  */
 
+import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
+
 export const previewMessagesFa = {
-  refColumn: "نام / کد",
-  refInvalidPage: "اندازه صفحه نامعتبر است.",
-  refRefineSearch: "نتایج زیاد است؛ جستجو را دقیق‌تر کنید.",
-  refMarketUnavailable: "مرجع بازارهای تعریف‌شده هنوز در دسترس نیست.",
-  refLoadFailed: "دریافت مرجع ناموفق بود.",
-  refUnavailablePrefix: "مرجع دیگر در دسترس نیست: ",
-  refSelectedSuffix: " انتخاب‌شده",
-  refSelect: "انتخاب…",
-  refMarketScope: "بازارهای مجاز فروشگاه جاری؛ بازارهای سایر محیط‌ها در دسترس نیستند.",
-  refInvalid: "مرجع نامعتبر است؛ انتخاب را اصلاح کنید.",
-  refDescription: "جستجو بر اساس نام یا کد؛ انتخاب‌ها در صفحات مختلف حفظ می‌شوند.",
-  refAll: "همه موارد",
-  refSelected: "انتخاب‌شده‌ها",
-  refConfirm: "تأیید انتخاب",
-  refCancel: "انصراف",
-  refEmpty: "موردی انتخاب نشده است.",
-  refClear: "پاک کردن انتخاب",
-  refFix: "انتخاب نامعتبر را حذف یا اصلاح کنید.",
+  ...promotionReferenceMessagesFor("fa-IR"),
   /* ————————————————— shell ————————————————— */
   pageTitle: "مدیریت کمپین تخفیف — پیش‌نمایش طراحی",
   previewBadge: "پیش‌نمایش طراحی",

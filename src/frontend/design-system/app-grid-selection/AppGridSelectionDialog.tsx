@@ -17,6 +17,9 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   queryAdapter: (query: GridServerQuery) => Promise<{ rows: T[]; total: number }>;
   initialSelected?: readonly T[];
   locale?: "fa" | "en";
+  /** Registry metadata is independent of the available text-resource fallback. */
+  direction?: "rtl" | "ltr";
+  culture?: string;
   gridId: string;
   testId: string;
   allLabel: string;
@@ -43,6 +46,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   queryAdapter,
   initialSelected = [],
   locale = "fa",
+  direction = locale === "fa" ? "rtl" : "ltr",
+  culture = locale === "fa" ? "fa-IR" : "en-US",
   gridId,
   testId,
   allLabel,
@@ -94,7 +99,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     columns,
     queryAdapter: allAdapter,
     locale,
-    direction: locale === "fa" ? "rtl" : "ltr",
+    direction,
     statusFilterOptions: [],
   });
   const selectedGrid = useLegacyAdminGridDirectProps({
@@ -102,7 +107,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     columns,
     queryAdapter: selectedAdapter,
     locale,
-    direction: locale === "fa" ? "rtl" : "ltr",
+    direction,
     statusFilterOptions: [],
   });
 
@@ -147,14 +152,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
 
   return (
     <Dialog open={open} onClose={onClose} title={title} showCloseButton={false} size="2xl">
-      <div className="min-w-0 space-y-3" data-testid={testId}>
+      <div className="min-w-0 space-y-3" data-testid={testId} dir={direction} lang={culture}>
         {description ? <p className="text-xs text-muted">{description}</p> : null}
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
           <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => { setTab("all"); userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
           <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" onClick={() => { setTab("selected"); userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
-            {selectedLabel} ({count})
+            {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
         </div>
         <div
@@ -196,7 +201,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         </div>
         {confirmationError?<p role="alert" className="text-sm text-danger">{confirmationError}</p>:null}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-          <span className="text-xs text-muted" data-testid={`${testId}-count`}>{selectedLabel}: {count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</span>
+          <span className="text-xs text-muted" data-testid={`${testId}-count`}>{selectedLabel}: {count.toLocaleString(culture)}</span>
           <div className="flex gap-2">
             {clearLabel && count > 0 ? <Button type="button" tone="ghost" onClick={()=>{setChecked(new Map());reread.current.clear();setConfirmationError(null);setTab("selected");}}>{clearLabel}</Button>:null}
             <Button type="button" tone="secondary" onClick={onClose} data-testid={`${testId}-cancel`}>{cancelLabel}</Button>

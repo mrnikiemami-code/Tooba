@@ -2,8 +2,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { AppGridSelectionDialog, Button } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
-import { previewMessages } from "./preview-i18n.ts";
-import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
+import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
+import { useLocale, useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { queryOwnerReferences, resolveOwnerReferencePage, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
@@ -14,9 +14,10 @@ type Props = {
   options?: readonly OwnerRef[];
 };
 export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options}:Props) {
-  const fa=locale==="fa";
-  const m=previewMessages(locale);
   const registry=useRegistryLocale();
+  const resourceLocale=useLocale();
+  const {culture,direction}=registry.locale;
+  const m=promotionReferenceMessagesFor(culture);
   const languageId=registry.locale.languageId;
   const [open,setOpen]=useState(false);
   const columns=useMemo<GridColumnDef<OwnerRef>[]>(()=>[{
@@ -46,8 +47,8 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
     const byId=new Map(fresh.map(row=>[row.id,row]));
     return rows.map(row=>byId.get(row.id)??{...row,source:"unavailable" as const,label:(m.refUnavailablePrefix)+row.label});
   },[kind,locale,languageId,options,m]);
-  const count=value.length.toLocaleString(fa?"fa-IR":"en-US");
-  return <div className="min-w-0 space-y-1">
+  const count=value.length.toLocaleString(culture);
+  return <div className="min-w-0 space-y-1" dir={direction} lang={culture}>
     <span className="block text-sm font-medium">{label}</span>
     <Button type="button" tone="secondary" className="min-h-11 w-full justify-between text-start" onClick={()=>setOpen(true)}>
       <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:value.length?count+(m.refSelectedSuffix):(m.refSelect)}</span><span aria-hidden>⌄</span>
@@ -56,12 +57,12 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
     {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{m.refInvalid}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={()=>setOpen(false)} title={label}
       description={m.refDescription}
-      columns={columns} queryAdapter={queryAdapter} initialSelected={value} locale={locale}
+      columns={columns} queryAdapter={queryAdapter} initialSelected={value} locale={resourceLocale} direction={direction} culture={culture}
       gridId={"promotion-condition-reference."+kind} testId={"promotion-reference-"+kind}
       allLabel={m.refAll} selectedLabel={m.refSelected}
       confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
       emptyLabel={m.refEmpty} clearLabel={m.refClear}
-      pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:"مورد",en:"items"}}
+      pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
       validateSelection={rows=>(single&&rows.length>1)||rows.some(row=>row.source!=="reference"||!row.label.trim())?(m.refFix):null}
       onConfirm={rows=>{onChange([...rows]);setOpen(false);}}/>:null}
   </div>;

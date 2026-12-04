@@ -3,25 +3,10 @@
  * Split out of preview-i18n.ts for the same reason as the Persian dictionary.
  */
 
+import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
+
 export const previewMessagesEn = {
-  refColumn: "Name / code",
-  refInvalidPage: "Invalid page size.",
-  refRefineSearch: "Too many matches; refine your search.",
-  refMarketUnavailable: "Configured market reference is unavailable.",
-  refLoadFailed: "Reference loading failed.",
-  refUnavailablePrefix: "Reference no longer available: ",
-  refSelectedSuffix: " selected",
-  refSelect: "Select…",
-  refMarketScope: "Allowed markets of this store; other environments are not selectable.",
-  refInvalid: "Invalid reference; replace the selection.",
-  refDescription: "Search by name or code; selections are retained across pages.",
-  refAll: "All items",
-  refSelected: "Selected",
-  refConfirm: "Confirm selection",
-  refCancel: "Cancel",
-  refEmpty: "No selection.",
-  refClear: "Clear selection",
-  refFix: "Remove or replace invalid selections.",
+  ...promotionReferenceMessagesFor("en-US"),
   pageTitle: "Promotion campaign management — design preview",
   previewBadge: "Design preview",
   sampleBadge: "Sample data",
