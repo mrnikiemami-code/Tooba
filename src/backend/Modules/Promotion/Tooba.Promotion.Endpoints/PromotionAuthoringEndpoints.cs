@@ -227,10 +227,9 @@ public static class PromotionAuthoringEndpoints
         return result.IsFailure ? api.From(result) : api.Created($"{route}/{result.Value.PromotionId}/authoring-draft", result);
     }
 
-    private static Task<IResult> GetDraft(ISender sender, ApiResponseFactory api, PromotionMembershipScope scope,
+    private static async Task<IResult> GetDraft(ISender sender, ApiResponseFactory api, PromotionMembershipScope scope,
         CancellationToken token) =>
-        sender.Send(new GetPromotionAuthoringDraftQuery(scope), token).ContinueWith(
-            task => api.From(task.GetAwaiter().GetResult()), token, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        api.From(await sender.Send(new GetPromotionAuthoringDraftQuery(scope), token));
 
     private static async Task<IResult> AppendNode(ISender sender, ApiResponseFactory api, PromotionMembershipScope scope,
         AppendPromotionConditionNodeBody body, CancellationToken token) =>

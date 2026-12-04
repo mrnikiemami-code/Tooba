@@ -429,6 +429,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
                                 && promotion.RuleSchemaVersion == 1
                                 && (scope.SellerPartyId == null || promotion.SellerPartyId == scope.SellerPartyId)
                                 && node.PromotionVersionId == version.PromotionVersionId
+                                && node.NodeKind == "predicate"
+                                && (node.PredicateFamily == "target" || node.PredicateFamily == "qualifying_quantity")
                             select new { Set = set, Version = version, Node = node, Owner = promotion.SellerPartyId })
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         if (result.Set.ReferenceKind != result.Node.MembershipReferenceFact)
@@ -462,10 +464,29 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
     private void DetachTracked(PromotionSelectionEditSession? session, PromotionConditionSelectionSet? set,
         PromotionVersion? version, PromotionConditionNode? node, Guid sessionId)
     {
+        var selectionSetId = session?.SelectionSetId ?? set?.SelectionSetId;
+        var trackedSet = set ?? (selectionSetId is Guid sid
+            ? db.ChangeTracker.Entries<PromotionConditionSelectionSet>()
+                .FirstOrDefault(x => x.Entity.SelectionSetId == sid)?.Entity
+            : null);
         if (session is not null) db.Entry(session).State = EntityState.Detached;
-        if (set is not null) db.Entry(set).State = EntityState.Detached;
+        if (trackedSet is not null) db.Entry(trackedSet).State = EntityState.Detached;
+        var versionId = version?.PromotionVersionId ?? trackedSet?.PromotionVersionId;
+        var nodeId = node?.NodeId ?? trackedSet?.NodeId;
         if (version is not null) db.Entry(version).State = EntityState.Detached;
+        else if (versionId is Guid vid)
+        {
+            foreach (var entry in db.ChangeTracker.Entries<PromotionVersion>()
+                .Where(x => x.Entity.PromotionVersionId == vid).ToArray())
+                entry.State = EntityState.Detached;
+        }
         if (node is not null) db.Entry(node).State = EntityState.Detached;
+        else if (nodeId is Guid nid)
+        {
+            foreach (var entry in db.ChangeTracker.Entries<PromotionConditionNode>()
+                .Where(x => x.Entity.NodeId == nid).ToArray())
+                entry.State = EntityState.Detached;
+        }
         foreach (var entry in db.ChangeTracker.Entries<PromotionSelectionEditMember>()
             .Where(x => x.Entity.SessionId == sessionId).ToArray())
             entry.State = EntityState.Detached;
