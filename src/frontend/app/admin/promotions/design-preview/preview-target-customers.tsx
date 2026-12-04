@@ -167,7 +167,7 @@ function isGroup(node: PreviewCustomerCondition["rules"][number]): node is Previ
 }
 
 function directRules(condition: PreviewCustomerCondition): CustomerRule[] {
-  return condition.rules.filter((node) => !isGroup(node)) as CustomerRule[];
+  return condition.rules.flatMap((node) => isGroup(node) ? directRules(node) : [node as CustomerRule]);
 }
 
 function hasNestedGroups(condition: PreviewCustomerCondition): boolean {
@@ -185,7 +185,7 @@ function isComplete(rule: CustomerRule): boolean {
 function hasUnsupportedSimpleCriteria(condition: PreviewCustomerCondition): boolean {
   return directRules(condition).some((rule) =>
     (rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier && rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId) ||
-    rule.operator !== "in",
+    rule.operator !== "in" && rule.operator !== "notIn",
   );
 }
 
@@ -207,9 +207,7 @@ export function PreviewTargetCustomers({
   const includeRules = directRules(target.include);
   const excludeRules = directRules(target.exclude);
   const legacyComplex =
-    target.include.not ||
     target.exclude.not ||
-    hasNestedGroups(target.include) ||
     hasNestedGroups(target.exclude) ||
     hasUnsupportedSimpleCriteria(target.include) ||
     hasUnsupportedSimpleCriteria(target.exclude) ||
@@ -366,27 +364,12 @@ export function PreviewTargetCustomers({
                 removeLabel={messages.customerConditionRemove}
                 notLabel={messages.customerConditionNot}
                 emptyLabel={fa ? "هنوز معیاری اضافه نشده است." : "No audience criteria added yet."}
-                allLabel={fa ? "همه معیارها" : "All criteria"}
-                anyLabel={fa ? "حداقل یکی" : "Any criterion"}
+                allLabel={fa ? "همه این موارد" : "All of these"}
+                anyLabel={fa ? "حداقل یکی از این موارد" : "Any of these"}
                 operatorInLabel={fa ? "شامل باشد" : "Includes"}
                 operatorNotInLabel={fa ? "شامل نباشد" : "Does not include"}
                 valueEditors={valueEditors}
-                simpleMode
               />
-              <div className="mt-3">
-                <SearchableSelect
-                  label={fa ? "افزودن معیار" : "Add a criterion"}
-                  placeholder={fa ? "نوع معیار را انتخاب کنید…" : "Choose a criterion…"}
-                  searchLabel={fa ? "جستجوی معیار" : "Search criteria"}
-                  emptyLabel={fa ? "معیار دیگری موجود نیست" : "No other criteria available"}
-                  fitViewport
-                  value=""
-                  options={includeOptions}
-                  onChange={(field) => {
-                    if (field) addCriterion("include", field as CustomerCriterionField);
-                  }}
-                />
-              </div>
             </>
           )}
           {issue || incompleteInclude ? (

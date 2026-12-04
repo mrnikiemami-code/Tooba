@@ -41,9 +41,13 @@ function fieldLabel(field: AppConditionField, locale: "fa" | "en"): string {
 
 function StyledRuleGroup(props: RuleGroupProps) {
   const depth = props.path?.length ?? 0;
-  const tint = depth === 0 ? "" : depth % 2 === 1 ? "border-s-4 border-s-info bg-info/5" : "border-s-4 border-s-warning bg-warning/5";
+  const tint = depth === 0
+    ? "border-border bg-surface"
+    : depth % 2 === 1
+      ? "border-primary/35 border-s-4 border-s-primary bg-primary/5"
+      : "border-success/35 border-s-4 border-s-success bg-success/5";
   return (
-    <div className={cn("min-w-0 rounded-ds", tint)} data-condition-depth={depth}>
+    <div className={cn("min-w-0 rounded-xl border p-2 sm:p-3", tint)} data-condition-depth={depth}>
       <RqbRuleGroup {...props} />
     </div>
   );
@@ -142,14 +146,14 @@ export function AppConditionBuilder({
         showNotToggle={!simpleMode}
         controlClassnames={{
           queryBuilder: "min-w-0 space-y-2",
-          ruleGroup: "min-w-0 rounded-ds border border-border bg-surface p-2 sm:p-3",
+          ruleGroup: "min-w-0 rounded-ds p-1 sm:p-2",
           header: simpleMode && hideCombinator ? "hidden" : "flex min-w-0 flex-wrap items-center gap-1.5",
-          body: "mt-2 min-w-0 space-y-2",
-          rule: "grid min-w-0 gap-2 rounded-ds border border-border/70 bg-secondary/20 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_auto] sm:items-start",
+          body: "mt-3 min-w-0 space-y-2",
+          rule: "grid min-w-0 gap-2 rounded-xl border border-border/70 bg-surface p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_auto] sm:items-start",
           fields: "min-h-9 w-full min-w-0 rounded-ds border border-border bg-surface px-2 text-xs",
           operators: "min-h-9 w-full min-w-0 rounded-ds border border-border bg-surface px-2 text-xs",
           value: "min-w-0",
-          combinators: simpleMode && hideCombinator ? "hidden" : "min-h-8 rounded-ds border border-border bg-surface px-2 text-xs",
+          combinators: simpleMode && hideCombinator ? "hidden" : "min-h-9 rounded-full border border-info/30 bg-info/10 px-3 text-xs font-semibold text-info",
           notToggle: "inline-flex items-center gap-1 text-xs",
           addRule: simpleMode ? "hidden" : "min-h-8",
           addGroup: simpleMode ? "hidden" : "min-h-8",
