@@ -1,5 +1,6 @@
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Aggregates;
 
@@ -27,6 +28,18 @@ public sealed class PromotionConditionNode
     public int MemberCount { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public Guid? ScopeSellerId { get; private set; }
+    public decimal? ValueAmount { get; private set; }
+    public decimal? ValueAmountUpper { get; private set; }
+    public string? ValueCurrency { get; private set; }
+    public string? ValueUnit { get; private set; }
+    public string? HistoryWindow { get; private set; }
+    public int? ValueWindowDays { get; private set; }
+    public DateOnly? ValueDateFrom { get; private set; }
+    public DateOnly? ValueDateTo { get; private set; }
+    public TimeOnly? ValueTimeFrom { get; private set; }
+    public TimeOnly? ValueTimeTo { get; private set; }
+
     public bool IsDirectTarget => NodeKind == "predicate" && PredicateFamily == "target";
     public bool IsSingleton => ComparisonOperator is "eq" or "neq";
 
@@ -52,6 +65,30 @@ public sealed class PromotionConditionNode
         node.PredicateFact = fact;
         node.ComparisonOperator = op;
         node.IncludeDescendants = includeDescendants;
+        return node;
+    }
+
+    public static PromotionConditionNode CreateScalar(Guid id, Guid versionId, PromotionConditionNode parent,
+        int sortOrder, PromotionScalarOperands operands, DateTimeOffset now)
+    {
+        if (parent is null || operands is null) Reject();
+        var family = operands!.RequireValid();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = family;
+        node.PredicateFact = operands.Fact;
+        node.ComparisonOperator = operands.Operator;
+        node.ScopeSellerId = operands.SellerId;
+        node.ValueAmount = operands.Value;
+        node.ValueAmountUpper = operands.UpperValue;
+        node.ValueCurrency = operands.Currency;
+        node.ValueUnit = operands.Unit;
+        node.HistoryWindow = operands.HistoryWindow;
+        node.ValueWindowDays = operands.WindowDays;
+        node.ValueDateFrom = operands.DateFrom;
+        node.ValueDateTo = operands.DateTo;
+        node.ValueTimeFrom = operands.TimeFrom;
+        node.ValueTimeTo = operands.TimeTo;
         return node;
     }
 

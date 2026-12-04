@@ -7,7 +7,7 @@ using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Application.Promotions.Commands;
 
-/// <summary>Appends a group or a direct target to the current working version, not a published rule.</summary>
+/// <summary>Appends a group or a typed predicate to the current working version, not a published rule.</summary>
 public sealed record AppendPromotionConditionNodeCommand(PromotionMembershipScope Scope, Guid VersionId,
     Guid ParentId, long ExpectedRevision, PromotionConditionNodeInput Input)
     : IRequest<Result<PromotionConditionNodeReceipt>>;
@@ -21,6 +21,13 @@ public sealed class AppendPromotionConditionNodeCommandHandler(IPromotionConditi
             if (r.Scope.PromotionId == Guid.Empty || r.Scope.SellerPartyId == Guid.Empty
                 || r.VersionId == Guid.Empty || r.ParentId == Guid.Empty || r.ExpectedRevision < 1 || r.Input is null)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+            if (r.Input.Scalar is { } scalar)
+            {
+                if (r.Input.GroupOperator is not null || r.Input.TargetFact is not null
+                    || r.Input.ComparisonOperator is not null || r.Input.IncludeDescendants)
+                    throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+                scalar.RequireValid();
+            }
             return await store.AppendAsync(r.Scope, r.VersionId, r.ParentId, r.ExpectedRevision, r.Input, token);
         });
 }

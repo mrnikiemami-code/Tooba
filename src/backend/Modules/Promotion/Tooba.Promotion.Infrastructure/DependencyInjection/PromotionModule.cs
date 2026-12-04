@@ -45,6 +45,7 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionConditionTreeStore, PromotionConditionTreeStore>();
         services.AddScoped<IPromotionConditionMembershipStore, PromotionConditionMembershipStore>();
         services.AddScoped<IPromotionDirectReferenceAdmission, PromotionDirectReferenceAdmission>();
+        services.AddScoped<IPromotionScalarReferenceAdmission, PromotionScalarReferenceAdmission>();
         services.AddScoped<IPromotionCandidateSource, ScopedPromotionCandidateSource>();
         services.AddScoped<IPromotionEvaluator>(sp => sp.GetRequiredService<IPromotionDirectory>());
         services.AddScoped<ICheckoutPromotionPort, CheckoutPromotionAdapter>();

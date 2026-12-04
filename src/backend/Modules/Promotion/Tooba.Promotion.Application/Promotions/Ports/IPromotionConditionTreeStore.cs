@@ -1,3 +1,5 @@
+using Tooba.Promotion.Domain.ValueObjects;
+
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
 /// <summary>Owner-local tree changes. All requests carry an already authorized draft scope.</summary>
@@ -10,11 +12,11 @@ public interface IPromotionConditionTreeStore
 }
 
 public sealed record PromotionConditionNodeInput(string? GroupOperator, string? TargetFact,
-    string? ComparisonOperator, bool IncludeDescendants);
+    string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null);
 
 public sealed record PromotionConditionNodeView(Guid NodeId, Guid? ParentNodeId, short Depth,
     int SortOrder, string NodeKind, string? GroupOperator, string? PredicateFact,
-    string? ComparisonOperator, bool IncludeDescendants, int MemberCount);
+    string? ComparisonOperator, bool IncludeDescendants, int MemberCount, PromotionScalarOperands? Scalar = null);
 
 public sealed record PromotionConditionNodeReceipt(PromotionConditionNodeView Node, long Revision);
 public sealed record PromotionConditionNodePage(IReadOnlyList<PromotionConditionNodeView> Rows, int TotalCount, long Revision);

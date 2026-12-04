@@ -79,6 +79,21 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("Cannot downgrade while commercial campaign drafts exist", down);
     }
 
+    [Fact]
+    public void Scalar_migration_adds_typed_operands_without_rewriting_existing_nodes()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261204123000_CommercialCampaignAuthoring", "20261204124000_PromotionScalarConditions");
+        Assert.Contains("value_amount", up);
+        Assert.Contains("numeric(19,4)", up);
+        Assert.Contains("value_time_from", up);
+        Assert.Contains("ck_promotion_condition_nodes_shape", up);
+        Assert.DoesNotContain("UPDATE promotion.promotion_condition_nodes", up);
+        var down = migrator.GenerateScript("20261204124000_PromotionScalarConditions", "20261204123000_CommercialCampaignAuthoring");
+        Assert.Contains("Cannot downgrade while scalar promotion conditions exist", down);
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };
