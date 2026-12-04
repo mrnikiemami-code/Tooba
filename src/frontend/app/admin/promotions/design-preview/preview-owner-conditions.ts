@@ -145,7 +145,7 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
   if (family === "reference") {
     if ((value.type === "offer" || value.type === "variant") && value.mode === "dynamic") {
       const stats=ownerSelectorStats(value.selector);
-      return stats.depth<=8 && stats.count<=256 && selectorValid(value.selector, value.type, value.type==="offer");
+      return stats.depth<=8 && stats.count<=256 && selectorValid(value.selector, value.type, false);
     }
     return validRefs(value.refs, ownerIsSingle(value.operator), value.type==="offer");
   }

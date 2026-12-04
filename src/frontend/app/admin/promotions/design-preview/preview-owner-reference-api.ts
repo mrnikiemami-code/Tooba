@@ -34,7 +34,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     // (the latter requires responsibility AND a shipping type). Scope is an
     // independent condition; the future engine must resolve actual method facts.
     const result=await loadOneLevelCatalog();
-    if(result.state!=="ok") throw new Error("reference-unavailable");
+    if(result.state!=="ok" || !result.data) throw new Error("reference-unavailable");
     const activeLanguage=languageId??result.data.activeLanguageId;
     return localPage(result.data.methods.filter(row=>row.isActive).flatMap(row=>{
       const name=row.translations.find(t=>t.languageId===activeLanguage)?.name;
@@ -63,7 +63,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
 /** A source product is only used to browse canonical axis definitions/options, not as a hidden predicate. */
 export async function loadOwnerVariantAxes(productId:string, locale:"fa"|"en") {
   const result=await getProductVariantEditorState(productId,locale==="fa"?"fa-IR":"en-US");
-  if(result.state!=="ok") throw new Error("reference-unavailable");
+  if(result.state!=="ok" || !result.data) throw new Error("reference-unavailable");
   return result.data.axes.map(axis=>({
     definition:ref(axis.definitionId,axis.localizedName),
     options:axis.options.filter(option=>option.isActive).map(option=>ref(option.optionId,option.localizedLabel+" · "+option.code)),
@@ -94,9 +94,10 @@ export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly 
   }
   if(kind==="shipping"){
     const result=await loadOneLevelCatalog();
-    if(result.state!=="ok")throw new Error("reference-unavailable");
-    return result.data.methods.filter(row=>row.isActive&&ids.includes(row.methodCode)).flatMap(row=>{
-      const name=row.translations.find(t=>t.languageId===(languageId??result.data.activeLanguageId))?.name;
+    if(result.state!=="ok" || !result.data)throw new Error("reference-unavailable");
+    const data=result.data;
+    return data.methods.filter(row=>row.isActive&&ids.includes(row.methodCode)).flatMap(row=>{
+      const name=row.translations.find(t=>t.languageId===(languageId??data.activeLanguageId))?.name;
       return name?[ref(row.methodCode,name+" · "+row.methodCode)]:[];
     });
   }
