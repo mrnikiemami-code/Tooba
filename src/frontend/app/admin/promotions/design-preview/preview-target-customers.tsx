@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, type ComponentType } from "react";
+import { useCallback, useMemo, useRef, useState, type ComponentType } from "react";
 import type { RuleType } from "react-querybuilder";
 import {
   AppConditionBuilder,
@@ -14,7 +14,7 @@ import {
   type AppConditionValueEditorProps,
 } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
-import { useLocale, useRegistryLocale } from "../../../../lib/i18n/locale-context";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { loadAdminCustomers, queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
 import { PREVIEW_CUSTOMER_GROUPS, PREVIEW_MEMBERSHIP_LEVELS } from "./preview-fixtures.ts";
 import {
@@ -62,7 +62,7 @@ function customerColumns(locale: PreviewLocale): GridColumnDef<CustomerTableRow>
   ];
 }
 
-async function queryCustomers(query: GridServerQuery, locale: PreviewLocale, columns: GridColumnDef<CustomerTableRow>[]) {
+async function queryCustomers(query: GridServerQuery, columns: GridColumnDef<CustomerTableRow>[]) {
   const page = (await queryAdminCustomersGrid(query)).page;
   if (page.rows.length > 0 || page.total > 0) {
     return { ...page, rows: page.rows.map(enrichCustomer) };
@@ -115,11 +115,11 @@ function CustomerPicker({
   label: string;
 }) {
   const registry = useRegistryLocale();
-  const resourceLocale = useLocale();
   const { culture, direction } = registry.locale;
   const rows = useMemo(() => selectedRows(value), [value]);
   const columns = useMemo(() => customerColumns(locale), [locale]);
-  const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query, locale, columns), [locale, columns]);
+  const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query, columns), [columns]);
+  const [open, setOpen] = useState(false);
   const selectedPageResolver = useCallback(async (selected: readonly CustomerTableRow[]) => selected.map(enrichCustomer), []);
   const fa = locale === "fa";
 
@@ -136,7 +136,7 @@ function CustomerPicker({
         open={open}
         onClose={() => setOpen(false)}
         onConfirm={(next) => {
-          onChange(next);
+          onChange([...next]);
           setOpen(false);
         }}
         title={label}
@@ -145,7 +145,7 @@ function CustomerPicker({
         queryAdapter={queryAdapter}
         initialSelected={rows}
         selectedPageResolver={selectedPageResolver}
-        locale={resourceLocale}
+        locale={locale}
         direction={direction}
         culture={culture}
       />
@@ -169,14 +169,14 @@ function CustomerPickerDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: (rows: CustomerTableRow[]) => void;
+  onConfirm: (rows: readonly CustomerTableRow[]) => void;
   title: string;
   description: string;
   columns: GridColumnDef<CustomerTableRow>[];
   queryAdapter: (query: GridServerQuery) => Promise<{ rows: CustomerTableRow[]; total: number }>;
   initialSelected: CustomerTableRow[];
   selectedPageResolver: (rows: readonly CustomerTableRow[]) => Promise<CustomerTableRow[]>;
-  locale: string;
+  locale: "fa" | "en";
   direction: "rtl" | "ltr";
   culture: string;
 }) {
