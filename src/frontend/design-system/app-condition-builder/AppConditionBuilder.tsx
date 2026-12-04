@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -287,7 +287,7 @@ export function AppConditionBuilder<TValue>({
               <div key={child.id} className="min-w-0">
                 {index > 0 && !isNot ? (
                   <Connector
-                    operator={node.operator}
+                    operator={node.operator === "all" ? "all" : "any"}
                     label={node.operator === "all" ? labels.connectorAll : labels.connectorAny}
                   />
                 ) : null}
