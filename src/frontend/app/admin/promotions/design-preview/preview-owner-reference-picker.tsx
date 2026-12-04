@@ -63,7 +63,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
       emptyLabel={m.refEmpty} clearLabel={m.refClear}
       pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
-      validateSelection={rows=>(single&&rows.length>1)||rows.some(row=>row.source!=="reference"||!row.label.trim())?(m.refFix):null}
+      validateSelection={rows=>(single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):null}
       onConfirm={rows=>{onChange([...rows]);setOpen(false);}}/>:null}
   </div>;
 }

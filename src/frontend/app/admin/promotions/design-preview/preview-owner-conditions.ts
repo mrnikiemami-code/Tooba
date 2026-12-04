@@ -96,9 +96,9 @@ export function ownerNextSelectorId(group: SelectorGroup): string {
   return "s-" + index;
 }
 export const ownerIsSingle = (operator: OwnerOperator) => operator === "eq" || operator === "ne";
-const validRef = (ref: OwnerRef | null) => Boolean(ref?.source === "reference" && ref.id.trim() && ref.label.trim());
-const validRefs = (refs: readonly OwnerRef[], single: boolean) =>
-  refs.length > 0 && (!single || refs.length === 1) && refs.every(validRef) && new Set(refs.map(r => r.id)).size === refs.length;
+const validRef = (ref: OwnerRef | null, allowSample = false) => Boolean(ref && (ref.source === "reference" || (allowSample && ref.source === "sample")) && ref.id.trim() && ref.label.trim());
+const validRefs = (refs: readonly OwnerRef[], single: boolean, allowSample = false) =>
+  refs.length > 0 && (!single || refs.length === 1) && refs.every(ref => validRef(ref, allowSample)) && new Set(refs.map(r => r.id)).size === refs.length;
 const decimal = /^\d+(?:\.\d+)?$/;
 const integer = /^\d+$/;
 function compareDecimal(a: string, b: string): number {
@@ -126,15 +126,15 @@ export function ownerSelectorStats(node: SelectorNode): { count: number; depth: 
   const stats = node.children.map(ownerSelectorStats);
   return { count: 1 + stats.reduce((a, x) => a + x.count, 0), depth: 1 + Math.max(0, ...stats.map(x => x.depth)) };
 }
-function selectorValid(node: SelectorNode, type: "offer" | "variant"): boolean {
+function selectorValid(node: SelectorNode, type: "offer" | "variant", allowSample = false): boolean {
   if (node.kind === "group") return node.children.length > 0 &&
     (node.operator !== "not" || node.children.length === 1) &&
-    node.children.every(child => selectorValid(child, type));
+    node.children.every(child => selectorValid(child, type, allowSample));
   if (!ownerSelectorFields(type).includes(node.field)) return false;
-  if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null) || !validRef(node.attributeSourceProduct ?? null))) return false;
+  if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null, allowSample) || !validRef(node.attributeSourceProduct ?? null, allowSample))) return false;
   return node.field === "salePrice"
-    ? validRef(node.currency) && ownerNumericValid(node.operator, node.from, node.to)
-    : (SELECTION_OPERATORS as readonly OwnerOperator[]).includes(node.operator) && validRefs(node.refs, ownerIsSingle(node.operator));
+    ? validRef(node.currency, allowSample) && ownerNumericValid(node.operator, node.from, node.to)
+    : (SELECTION_OPERATORS as readonly OwnerOperator[]).includes(node.operator) && validRefs(node.refs, ownerIsSingle(node.operator), allowSample);
 }
 export function ownerConditionValid(value: OwnerCondition): boolean {
   const family = ownerMeta(value.type)[4];
@@ -145,9 +145,9 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
   if (family === "reference") {
     if ((value.type === "offer" || value.type === "variant") && value.mode === "dynamic") {
       const stats=ownerSelectorStats(value.selector);
-      return stats.depth<=8 && stats.count<=256 && selectorValid(value.selector, value.type);
+      return stats.depth<=8 && stats.count<=256 && selectorValid(value.selector, value.type, value.type==="offer");
     }
-    return validRefs(value.refs, ownerIsSingle(value.operator));
+    return validRefs(value.refs, ownerIsSingle(value.operator), value.type==="offer");
   }
   if (family === "history") {
     if (value.history === "days" && (!integer.test(value.days) || !/[1-9]/.test(value.days))) return false;

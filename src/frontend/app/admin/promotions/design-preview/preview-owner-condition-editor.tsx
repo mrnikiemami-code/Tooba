@@ -4,6 +4,7 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
+import { PreviewOwnerOfferSelector } from "./preview-owner-offer-selector.tsx";
 import { OWNER_CONDITIONS, ownerMeta, ownerConditionLabel, ownerNewCondition, ownerOperators, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
 
 export function OwnerConditionSelect({value,locale,onChange}:{value:OwnerConditionType|"";locale:Locale;onChange:(value:OwnerConditionType)=>void}) {
@@ -24,7 +25,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       <div className="grid min-w-0 gap-1"><span className="text-sm">{fa?"نوع شرط":"Condition type"}</span>
         <OwnerConditionSelect value={value.type} locale={locale} onChange={type=>onChange(ownerNewCondition(type))}/>
       </div>
-      {operators.length>0 && !(value.type==="offer"&&value.mode==="dynamic")?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
+      {operators.length>0 && value.type!=="offer"?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
     </div>
     {ownerHasScope(value.type)?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"محدوده شرط":"Condition scope"}</span>
@@ -36,14 +37,16 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       {value.scope==="seller"&&ownerContext.kind==="single-store"?<p role="alert" className="text-xs text-danger">{fa?"این محدوده در فروشگاه تک‌فروشنده معتبر نیست؛ کل فروشگاه را انتخاب کنید.":"Seller scope is invalid in SingleStore; select the entire store."}</p>:null}
       {value.scope==="seller"&&ownerContext.kind!=="single-store"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
     </div>:null}
+    {value.type==="offer"?<PreviewOwnerOfferSelector value={value} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={onChange}/>:<>
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>
       <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{fa?"مستقیم":"Direct"}</Button>
-      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic",...(value.type==="offer"?{operator:"any" as const}:{})})}>{fa?"پویا":"Dynamic"}</Button>
+      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{fa?"پویا":"Dynamic"}</Button>
     </div>:null}
     {family==="reference"?(dynamic&&value.mode==="dynamic"?
       <OwnerDynamicSelector value={value.selector} type={value.type as "offer"|"variant"} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={selector=>patch({selector})}/>:
       <OwnerReferencePicker key={value.type+":"+value.scope+":"+(value.seller?.id??"")} kind={value.type as ReferenceKind} sellerId={value.type==="shipping"&&value.scope==="seller"?value.seller?.id:undefined} label={label} value={value.refs} single={ownerIsSingle(value.operator)} locale={locale} onChange={refs=>patch({refs})}/>):null}
+    </>}
     {value.type==="category"?<Checkbox label={fa?"شامل زیردسته‌ها نیز باشد":"Include descendants"} checked={value.includeDescendants} onChange={event=>patch({includeDescendants:event.target.checked})}/>:null}
     {family==="history"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"بازه سابقه خرید":"Purchase history period"}</span>
