@@ -282,7 +282,7 @@ Run the updated preview-only task at [TOOBA-PROMOTION-UX-REVIEW-PREVIEW](../TOOB
 
 **Status:** SHARED_COMPONENT_SOURCE_COMMITTED — PREVIEW_TESTS_BUILD_AND_OWNER_REVIEW_PENDING  
 **Branch:** `opencode/iso-agents-002`  
-**Source HEAD:** `d2454cceafcc814aa2f3cb05fadfbb121ccd5ebf`  
+**Source HEAD:** `134abd2c52b55d089edfb6e259b63c5dd8c04e0e`  
 **Scope:** Design System component plus preview adapters for Rule conditions, Offer dynamic filters and Customer targeting.
 
 ### 12.1 Architecture decision
@@ -306,12 +306,12 @@ Feature-specific code supplies only the condition label, editor slot, add-condit
 - `src/frontend/design-system/index.ts` — public exports.
 - `src/frontend/package.json` — `test:condition-builder` script.
 
-Source commits are on the same branch: `edec944b`, `30f5beac`, `2d75c8ec`, `6d9969f6`, `058ad37d`, `3a6ae90f`, `d2454cce`.
+Source commits are on the same branch: `edec944b`, `30f5beac`, `2d75c8ec`, `6d9969f6`, `058ad37d`, `3a6ae90f`, `d2454cce`, `134abd2c`.
 
 ### 12.4 Semantics and boundaries
 
 - No AND/OR/NOT controls were added between separate Rule cards.
-- NOT over multiple children preserves the previous all/any inner set; toggling NOT off restores that set.
+- NOT over multiple children preserves the previous all/any inner set; toggling NOT off restores that set. Customer NOT groups retain their nested RQB structure through the UI adapter.
 - The customer adapter converts only at the UI boundary; the existing customer persistence/evaluation model remains intact.
 - No API/CQRS/durable selection-session integration, Domain/Application/Contracts/Infrastructure/API changes, database schema, migration, Host, edition, port, branch or worktree change was made.
 - This is still a design preview. Offer/customer selection state is not claimed to be server-owned or proven at 500,000-record scale.
