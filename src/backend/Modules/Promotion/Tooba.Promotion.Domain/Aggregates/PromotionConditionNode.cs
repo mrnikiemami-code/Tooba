@@ -40,6 +40,9 @@ public sealed class PromotionConditionNode
     public TimeOnly? ValueTimeFrom { get; private set; }
     public TimeOnly? ValueTimeTo { get; private set; }
 
+    public string[]? ReferenceCodes { get; private set; }
+    public Guid[]? PaymentMethodIds { get; private set; }
+
     public bool IsDirectTarget => NodeKind == "predicate" && PredicateFamily == "target";
     public bool IsSingleton => ComparisonOperator is "eq" or "neq";
 
@@ -89,6 +92,22 @@ public sealed class PromotionConditionNode
         node.ValueDateTo = operands.DateTo;
         node.ValueTimeFrom = operands.TimeFrom;
         node.ValueTimeTo = operands.TimeTo;
+        return node;
+    }
+
+    public static PromotionConditionNode CreateReferenceSet(Guid id, Guid versionId, PromotionConditionNode parent,
+        int sortOrder, PromotionReferenceSetOperands operands, DateTimeOffset now)
+    {
+        if (parent is null || operands is null) Reject();
+        var family = operands!.RequireValid();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = family;
+        node.PredicateFact = operands.Fact;
+        node.ComparisonOperator = operands.Operator;
+        node.ScopeSellerId = operands.SellerId;
+        node.ReferenceCodes = operands.Codes?.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        node.PaymentMethodIds = operands.PaymentMethodIds?.OrderBy(x => x).ToArray();
         return node;
     }
 

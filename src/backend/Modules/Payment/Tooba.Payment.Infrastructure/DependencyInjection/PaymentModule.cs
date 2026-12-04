@@ -14,6 +14,7 @@ using Tooba.Payment.Contracts.Storefront;
 using Tooba.Payment.Contracts.Returns;
 using Tooba.Payment.Infrastructure.Persistence;
 using Tooba.Payment.Contracts.Admin;
+using Tooba.Payment.Contracts.Ports;
 using Tooba.Payment.Contracts.Customer;
 using Tooba.Payment.Contracts.Hold;
 using Tooba.Persistence;
@@ -102,6 +103,7 @@ public sealed class PaymentModule : IToobaModule
         services.AddScoped<IPaymentProviderSelectionPort, PaymentProviderSelectionAdapter>();
         services.AddScoped<IPaymentHoldSettingsDirectory, PaymentHoldSettingsDirectory>();
         services.AddScoped<IPaymentMethodStore, PaymentMethodStore>();
+        services.AddScoped<IPaymentMethodReferenceLookup, PaymentMethodReferenceLookup>();
         services.AddScoped<IPaymentQueryDirectory, PaymentQueryDirectory>();
         services.AddScoped<IPendingPaymentReader, PendingPaymentBridge>();
         services.AddScoped<PaymentContractBridge>();

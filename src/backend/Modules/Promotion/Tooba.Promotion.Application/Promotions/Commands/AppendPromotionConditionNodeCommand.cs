@@ -21,6 +21,13 @@ public sealed class AppendPromotionConditionNodeCommandHandler(IPromotionConditi
             if (r.Scope.PromotionId == Guid.Empty || r.Scope.SellerPartyId == Guid.Empty
                 || r.VersionId == Guid.Empty || r.ParentId == Guid.Empty || r.ExpectedRevision < 1 || r.Input is null)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+            if (r.Input.ReferenceSet is { } refs)
+            {
+                if (r.Input.GroupOperator is not null || r.Input.TargetFact is not null || r.Input.ComparisonOperator is not null
+                    || r.Input.IncludeDescendants || r.Input.Scalar is not null)
+                    throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+                refs.RequireValid();
+            }
             if (r.Input.Scalar is { } scalar)
             {
                 if (r.Input.GroupOperator is not null || r.Input.TargetFact is not null

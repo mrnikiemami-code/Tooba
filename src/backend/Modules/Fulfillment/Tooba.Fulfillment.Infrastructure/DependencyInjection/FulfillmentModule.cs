@@ -110,6 +110,7 @@ public sealed class FulfillmentModule : IToobaModule
         services.AddScoped<IShippingServiceLanguageGate, ShippingServiceLanguageGate>();
         services.AddScoped<IShippingCatalogReader, ShippingCatalogReader>();
         services.AddScoped<IShippingOneLevelCatalogReader, ShippingOneLevelCatalogReader>();
+        services.AddScoped<IShippingMethodReferenceLookup, ShippingMethodReferenceLookup>();
         services.AddScoped<IShippingOneLevelCatalogAdminRead, ShippingOneLevelCatalogAdminRead>();
         // TB-SHIPPING-ONE-LEVEL-TABS-100: درز فقط-خواندنی برچسب فروشگاه؛ دروازهٔ خاموش ⇒ نگاشت خالی و برچسب قدیمی.
         services.AddScoped<IShippingOneLevelStorefrontLabelReader, ShippingOneLevelStorefrontLabelRead>();

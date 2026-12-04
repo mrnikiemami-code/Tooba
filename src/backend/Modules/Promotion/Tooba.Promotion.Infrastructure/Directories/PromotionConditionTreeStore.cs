@@ -11,7 +11,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Version-serialized tree operations; the root and membership are owned by the same Promotion context.</summary>
 internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
-    IPromotionUseCaseGuard guard, IPromotionScalarReferenceAdmission scalarAdmission) : IPromotionConditionTreeStore
+    IPromotionUseCaseGuard guard, IPromotionScalarReferenceAdmission scalarAdmission, IPromotionReferenceSetAdmission setAdmission) : IPromotionConditionTreeStore
 {
     public async Task<PromotionConditionNodeReceipt> AppendAsync(PromotionMembershipScope scope,
         Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
@@ -38,7 +38,17 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             parent.RequireAppendChild(last.HasValue);
             if (last == int.MaxValue) Invalid();
             var sort = last.GetValueOrDefault(-1) + 1;
-            if (input.Scalar is { } scalar)
+            if (input.ReferenceSet is { } refs)
+            {
+                if (input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
+                    || input.IncludeDescendants || input.Scalar is not null) Invalid();
+                var owner = await db.Promotions.AsNoTracking()
+                    .Where(x => x.PromotionId == scope.PromotionId && x.RuleSchemaVersion == 1)
+                    .Select(x => new { x.SellerPartyId }).SingleAsync(token);
+                node = PromotionConditionNode.CreateReferenceSet(ids.NewId(), versionId, parent, sort, refs, now);
+                await setAdmission.RequireEligibleAsync(refs, owner.SellerPartyId, token);
+            }
+            else if (input.Scalar is { } scalar)
             {
                 if (input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
                     || input.IncludeDescendants) Invalid();
@@ -92,7 +102,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 x.PredicateFamily == "history" || x.PredicateFamily == "money" || x.PredicateFamily == "time"
                     ? new PromotionScalarOperands(x.PredicateFact!, x.ComparisonOperator!, x.ScopeSellerId,
                         x.ValueAmount, x.ValueAmountUpper, x.ValueCurrency, x.ValueUnit, x.HistoryWindow, x.ValueWindowDays,
-                        x.ValueDateFrom, x.ValueDateTo, x.ValueTimeFrom, x.ValueTimeTo) : null))
+                        x.ValueDateFrom, x.ValueDateTo, x.ValueTimeFrom, x.ValueTimeTo) : null, x.PredicateFamily == "context_set" || x.PredicateFamily == "logistics_set"
+                    || x.PredicateFamily == "payment_set" || x.PredicateFamily == "weekday_set"
+                    ? new PromotionReferenceSetOperands(x.PredicateFact!, x.ComparisonOperator!,
+                        x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null))
             .ToArrayAsync(token);
         await tx.CommitAsync(token);
         return new(rows, total, version.Revision);
@@ -128,7 +141,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 x.PredicateFamily == "history" || x.PredicateFamily == "money" || x.PredicateFamily == "time"
                     ? new PromotionScalarOperands(x.PredicateFact!, x.ComparisonOperator!, x.ScopeSellerId,
                         x.ValueAmount, x.ValueAmountUpper, x.ValueCurrency, x.ValueUnit, x.HistoryWindow, x.ValueWindowDays,
-                        x.ValueDateFrom, x.ValueDateTo, x.ValueTimeFrom, x.ValueTimeTo) : null);
+                        x.ValueDateFrom, x.ValueDateTo, x.ValueTimeFrom, x.ValueTimeTo) : null, x.PredicateFamily == "context_set" || x.PredicateFamily == "logistics_set"
+                    || x.PredicateFamily == "payment_set" || x.PredicateFamily == "weekday_set"
+                    ? new PromotionReferenceSetOperands(x.PredicateFact!, x.ComparisonOperator!,
+                        x.ReferenceCodes, x.PaymentMethodIds, x.ScopeSellerId) : null);
 
     private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 }
