@@ -50,23 +50,36 @@ export async function postAdminGridQuery<TItem, TRow extends { id: string }, TMe
       page?: number;
       pageSize?: number;
     };
+    if (!Array.isArray(payload.items)) {
+      throw new Error("admin-grid-items-invalid");
+    }
+    if (typeof payload.totalCount !== "number" || !Number.isFinite(payload.totalCount) || payload.totalCount < 0) {
+      throw new Error("admin-grid-total-invalid");
+    }
+    const mappedItems = payload.items.map((item, index) => {
+      const row = mapRow(item);
+      if (!row) {
+        throw new Error(`admin-grid-row-map-failed:${index}`);
+      }
+      if (typeof row.id !== "string" || row.id.trim().length === 0) {
+        throw new Error(`admin-grid-row-id-invalid:${index}`);
+      }
+      return row;
+    });
     const page = fromHostGridPage(
       {
-        items: payload.items ?? [],
+        items: mappedItems,
         page: payload.page ?? query.page,
         pageSize: payload.pageSize ?? query.pageSize,
-        totalCount: payload.totalCount ?? 0,
+        totalCount: payload.totalCount,
       },
-      (item) => {
-        const row = mapRow(item);
-        if (!row) {
-          throw new Error("admin-grid-row-map-failed");
-        }
-        return row;
-      },
+      (item) => item,
     );
     return { source: "host", page, meta: mapMeta ? mapMeta(payload) : undefined };
-  } catch {
-    return { source: "error", page: { rows: [], total: 0 }, message: "host-unreachable" };
+  } catch (error) {
+    const message = error instanceof Error && /^(admin-grid|admin-customer)-/.test(error.message)
+      ? error.message
+      : "host-unreachable";
+    return { source: "error", page: { rows: [], total: 0 }, message };
   }
 }
