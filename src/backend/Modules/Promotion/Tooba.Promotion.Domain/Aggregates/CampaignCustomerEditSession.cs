@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.Aggregates;
@@ -7,21 +7,36 @@ namespace Tooba.Promotion.Domain.Aggregates;
 public sealed class CampaignCustomerEditSession
 {
     private CampaignCustomerEditSession() { }
+/// <summary>Promotion domain public member.</summary>
     public Guid SessionId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid CampaignId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid ActorUserId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid CriterionId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string Side { get; private set; } = "";
+/// <summary>Promotion domain public member.</summary>
     public Guid SelectionSetId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public long BaseCampaignRevision { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public long BaseSetRevision { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public long Revision { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public int MemberCount { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string State { get; private set; } = "editing";
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset ExpiresAt { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset? ClosedAt { get; private set; }
 
+/// <summary>Promotion domain public member.</summary>
     public static CampaignCustomerEditSession Create(Guid sessionId, Guid actorUserId,
         CommercialCampaign campaign, string side, Guid criterionId, CampaignCustomerSelectionSet? set,
         DateTimeOffset now)
@@ -40,8 +55,10 @@ public sealed class CampaignCustomerEditSession
         };
     }
 
+/// <summary>Promotion domain public member.</summary>
     public bool IsActiveAt(DateTimeOffset now) => State == "editing" && now >= CreatedAt && now < ExpiresAt;
 
+/// <summary>Promotion domain public member.</summary>
     public void RequireBase(CommercialCampaign campaign, CampaignCustomerSelectionSet? set)
     {
         if (campaign.CampaignId != CampaignId || campaign.Revision != BaseCampaignRevision
@@ -51,6 +68,7 @@ public sealed class CampaignCustomerEditSession
             Conflict();
     }
 
+/// <summary>Promotion domain public member.</summary>
     public void ApplyDelta(long expectedRevision, int added, int removed, DateTimeOffset now)
     {
         RequireActive(expectedRevision, now);
@@ -60,6 +78,7 @@ public sealed class CampaignCustomerEditSession
         Revision++;
     }
 
+/// <summary>Promotion domain public member.</summary>
     public void Confirm(long expectedRevision, CommercialCampaign campaign,
         CampaignCustomerSelectionSet? set, int actualAdded, int actualRemoved, DateTimeOffset now)
     {
@@ -70,12 +89,14 @@ public sealed class CampaignCustomerEditSession
         Close("confirmed", now);
     }
 
+/// <summary>Promotion domain public member.</summary>
     public void Cancel(long expectedRevision, DateTimeOffset now)
     {
         RequireActive(expectedRevision, now);
         Close("cancelled", now);
     }
 
+/// <summary>Promotion domain public member.</summary>
     public void Expire(DateTimeOffset now)
     {
         if (State != "editing" || now < ExpiresAt) return;
@@ -83,6 +104,7 @@ public sealed class CampaignCustomerEditSession
         Close("expired", now);
     }
 
+/// <summary>Promotion domain public member.</summary>
     public bool IsReplay(string state, long expectedRevision) =>
         State == state && expectedRevision >= 1 && Revision - 1 == expectedRevision;
 

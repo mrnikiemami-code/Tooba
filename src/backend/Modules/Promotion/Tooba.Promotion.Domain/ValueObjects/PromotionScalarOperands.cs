@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.ValueObjects;
@@ -9,8 +9,10 @@ public sealed record PromotionScalarOperands(string Fact, string Operator, Guid?
     string? HistoryWindow = null, int? WindowDays = null, DateOnly? DateFrom = null, DateOnly? DateTo = null,
     TimeOnly? TimeFrom = null, TimeOnly? TimeTo = null)
 {
+/// <summary>Promotion customer selection public member.</summary>
     public const decimal MaxStoredValue = 999999999999999.9999m;
 
+/// <summary>Promotion customer selection public member.</summary>
     public string RequireValid()
     {
         if (SellerId == Guid.Empty) Reject();

@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.Aggregates;
@@ -9,20 +9,31 @@ namespace Tooba.Promotion.Domain.Aggregates;
 /// </summary>
 public sealed class PromotionConditionSelectionSet
 {
+/// <summary>Promotion customer selection public member.</summary>
     public const int MaximumStaticMembers = 500_000;
 
     private PromotionConditionSelectionSet() { }
 
+/// <summary>Promotion customer selection public member.</summary>
     public Guid SelectionSetId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public Guid PromotionVersionId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public Guid NodeId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public short NodeDepth { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public string ReferenceKind { get; private set; } = string.Empty;
+/// <summary>Promotion customer selection public member.</summary>
     public int MemberCount { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public long Revision { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public int MaximumMembers { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
 
+/// <summary>Promotion customer selection public member.</summary>
     public static PromotionConditionSelectionSet Create(Guid id, PromotionConditionNode node, DateTimeOffset now)
     {
         if (id == Guid.Empty || node is null || !node.IsMembershipPredicate
@@ -44,6 +55,7 @@ public sealed class PromotionConditionSelectionSet
         };
     }
 
+/// <summary>Promotion customer selection public member.</summary>
     public void ApplyDelta(long expectedRevision, int added, int removed)
     {
         if (Revision != expectedRevision || Revision == long.MaxValue || added < 0 || removed < 0

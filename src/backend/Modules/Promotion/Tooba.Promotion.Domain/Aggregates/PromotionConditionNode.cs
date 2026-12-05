@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.ValueObjects;
 
@@ -12,43 +12,75 @@ public sealed class PromotionConditionNode
 {
     private PromotionConditionNode() { }
 
+/// <summary>Promotion domain public member.</summary>
     public Guid NodeId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid PromotionVersionId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid? ParentNodeId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public short? ParentDepth { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public short Depth { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public int SortOrder { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string NodeKind { get; private set; } = "";
+/// <summary>Promotion domain public member.</summary>
     public string? GroupOperator { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? PredicateFamily { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? PredicateFact { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? ComparisonOperator { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public bool IncludeDescendants { get; private set; }
     /// <summary>تعداد اعضای مستقیم؛ فقط همراه با تغییر واقعی عضویت در همان تراکنش تغییر می‌کند.</summary>
     public int MemberCount { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
 
+/// <summary>Promotion domain public member.</summary>
     public Guid? ScopeSellerId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public decimal? ValueAmount { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public decimal? ValueAmountUpper { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? ValueCurrency { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? ValueUnit { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? HistoryWindow { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public int? ValueWindowDays { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateOnly? ValueDateFrom { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateOnly? ValueDateTo { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public TimeOnly? ValueTimeFrom { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public TimeOnly? ValueTimeTo { get; private set; }
 
+/// <summary>Promotion domain public member.</summary>
     public string[]? ReferenceCodes { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string? ReferenceKind { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid[]? PaymentMethodIds { get; private set; }
 
+/// <summary>Promotion domain public member.</summary>
     public bool IsDirectTarget => NodeKind == "predicate" && PredicateFamily == "target";
+/// <summary>Promotion domain public member.</summary>
     public bool IsMembershipPredicate => NodeKind == "predicate" && (PredicateFamily is "target" or "qualifying_quantity");
+/// <summary>Promotion domain public member.</summary>
     public string? MembershipReferenceFact => PredicateFamily == "qualifying_quantity" ? ReferenceKind : IsDirectTarget ? PredicateFact : null;
+/// <summary>Promotion domain public member.</summary>
     public bool IsSingleton => ComparisonOperator is "eq" or "neq";
 
+/// <summary>Promotion domain public member.</summary>
     public static PromotionConditionNode CreateGroup(
         Guid id, Guid versionId, PromotionConditionNode? parent, int sortOrder, string op, DateTimeOffset now)
     {
@@ -59,6 +91,7 @@ public sealed class PromotionConditionNode
         return node;
     }
 
+/// <summary>Promotion domain public member.</summary>
     public static PromotionConditionNode CreateDirectTarget(
         Guid id, Guid versionId, PromotionConditionNode parent, int sortOrder, string fact, string op,
         bool includeDescendants, DateTimeOffset now)
@@ -74,6 +107,7 @@ public sealed class PromotionConditionNode
         return node;
     }
 
+/// <summary>Promotion domain public member.</summary>
     public static PromotionConditionNode CreateScalar(Guid id, Guid versionId, PromotionConditionNode parent,
         int sortOrder, PromotionScalarOperands operands, DateTimeOffset now)
     {
@@ -98,6 +132,7 @@ public sealed class PromotionConditionNode
         return node;
     }
 
+/// <summary>Promotion domain public member.</summary>
     public static PromotionConditionNode CreateReferenceSet(Guid id, Guid versionId, PromotionConditionNode parent,
         int sortOrder, PromotionReferenceSetOperands operands, DateTimeOffset now)
     {
@@ -114,6 +149,7 @@ public sealed class PromotionConditionNode
         return node;
     }
 
+/// <summary>Promotion domain public member.</summary>
     public static PromotionConditionNode CreateQualifyingQuantity(Guid id, Guid versionId,
         PromotionConditionNode parent, int sortOrder, PromotionQualifyingQuantityOperands operands, DateTimeOffset now)
     {
@@ -130,6 +166,7 @@ public sealed class PromotionConditionNode
         return node;
     }
 
+/// <summary>Promotion domain public member.</summary>
     public static bool IsTargetFact(string fact) => fact is
         "offer_id" or "product_id" or "variant_id" or "brand_id" or "category_id" or "seller_party_id";
 
@@ -158,6 +195,7 @@ public sealed class PromotionConditionNode
         if (NodeKind != "group" || (GroupOperator == "not" && hasExistingChild)) Reject();
     }
 
+/// <summary>Promotion domain public member.</summary>
     public void RequireMembershipCount(int resultingCount)
     {
         // صفر فقط به‌عنوان پیش‌نویس ناقص مجاز است؛ انتشار در این مرحله وجود ندارد.

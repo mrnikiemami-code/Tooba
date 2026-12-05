@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -8,6 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     /// <summary>Additive campaign customer selection storage.</summary>
     public partial class CampaignCustomerSelectionFoundation : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -55,6 +56,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 name: "ix_campaign_customer_members_user", schema: "promotion", table: "campaign_customer_selection_members", column: "customer_user_id");
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""

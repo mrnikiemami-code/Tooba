@@ -1,4 +1,4 @@
-namespace Tooba.Promotion.Domain.Policies;
+﻿namespace Tooba.Promotion.Domain.Policies;
 
 /// <summary>
 /// نرمال‌سازی کد کوپن. داشتن کد به‌تنهایی مجوز اعمال نیست.

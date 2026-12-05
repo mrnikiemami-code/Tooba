@@ -15,6 +15,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     [Migration("20261205164000_CampaignCustomerEditSessions")]
     partial class CampaignCustomerEditSessions
     {
+/// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618

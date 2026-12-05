@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Domain.Events;

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -7,6 +7,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     /// <summary>تعداد پایدار عضویت برای جلوگیری از شمارش کامل مجموعه در هر ویرایش.</summary>
     public partial class PromotionConditionMembershipCount : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<int>("member_count", "promotion_condition_nodes", schema: "promotion",
@@ -22,6 +23,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 "promotion_condition_nodes", "member_count >= 0 AND (node_kind <> 'group' OR member_count = 0) AND (comparison_operator IS NULL OR comparison_operator NOT IN ('eq','neq') OR member_count <= 1)", schema: "promotion");
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropCheckConstraint("ck_promotion_condition_nodes_member_count", "promotion_condition_nodes", schema: "promotion");

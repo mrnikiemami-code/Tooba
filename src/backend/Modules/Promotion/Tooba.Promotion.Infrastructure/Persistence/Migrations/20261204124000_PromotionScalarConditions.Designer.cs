@@ -15,6 +15,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     [Migration("20261204124000_PromotionScalarConditions")]
     partial class PromotionScalarConditions
     {
+/// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618

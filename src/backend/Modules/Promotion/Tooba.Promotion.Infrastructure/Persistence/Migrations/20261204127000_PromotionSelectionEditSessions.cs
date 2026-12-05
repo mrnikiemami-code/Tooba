@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -8,6 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     /// <summary>Version-owned normalized selection sets and durable, cancellable edit overlays.</summary>
     public partial class PromotionSelectionEditSessions : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -192,6 +193,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 columns: new[] { "session_id", "is_selected", "reference_id" });
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""

@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -12,6 +12,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard) : IPromotionCampaignDraftStore
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
         DateTimeOffset from, DateTimeOffset? to, CancellationToken token)
     {
@@ -27,9 +28,11 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         finally { db.Entry(campaign).State = EntityState.Detached; }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionCampaignDraft> GetAsync(PromotionCampaignScope scope, CancellationToken token) =>
         ToView(await RequireCampaignAsync(scope, false, token));
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionCampaignRuleReceipt> AppendRuleAsync(PromotionCampaignScope scope, string name,
         long expectedRevision, CancellationToken token)
     {
@@ -76,6 +79,7 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionCampaignRulePage> ReadRulesAsync(PromotionCampaignScope scope, int page,
         int pageSize, CancellationToken token)
     {

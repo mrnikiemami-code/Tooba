@@ -1,4 +1,4 @@
-using Tooba.Promotion.Contracts.Merchandising;
+﻿using Tooba.Promotion.Contracts.Merchandising;
 
 namespace Tooba.Promotion.Domain.Merchandising;
 

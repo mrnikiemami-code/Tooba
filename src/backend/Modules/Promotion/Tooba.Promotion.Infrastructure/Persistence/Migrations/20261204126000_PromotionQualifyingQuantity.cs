@@ -1,12 +1,14 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public partial class PromotionQualifyingQuantity : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
@@ -38,6 +40,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 schema: "promotion");
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""

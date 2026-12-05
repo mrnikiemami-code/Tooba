@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Observability.Tracing;
 using Tooba.Catalog.Contracts;
 using Tooba.Catalog.Contracts.Ports;
@@ -35,6 +35,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
     private readonly IModuleCallTracer _tracer;
     private readonly IClock _clock;
 
+/// <summary>Promotion infrastructure public member.</summary>
     public MerchandisingCampaignAdminComposer(
         IMerchandisingCampaignDirectory campaigns,
         IPriceDirectory prices,
@@ -61,6 +62,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         _clock = clock;
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public Guid ResolveStoreId()
     {
         var tenantId = _commerce.Current?.Tenant?.TenantId.Value;
@@ -77,6 +79,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return MerchandisingDevelopmentIds.StoreAlphaId;
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignListResponse> ListAsync(
         string? search,
         string? lifecycle,
@@ -121,6 +124,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return new AdminMerchCampaignListResponse(items, total);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignTypesResponse> ListTypesAsync(string? locale, CancellationToken cancellationToken)
     {
         var options = await _campaigns.ListPromotionTypeOptionsAsync(locale ?? "fa-IR", cancellationToken);
@@ -128,6 +132,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
             options.Select(o => new AdminMerchCampaignTypeOption(o.Id, o.DisplayName)).ToList());
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail?> GetAsync(Guid campaignId, string? locale, CancellationToken cancellationToken)
     {
         var storeId = ResolveStoreId();
@@ -158,6 +163,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
             enriched);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail> CreateAsync(
         AdminMerchCampaignWriteRequest body,
         CancellationToken cancellationToken)
@@ -186,6 +192,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return (await GetAsync(created.Id, "fa-IR", cancellationToken))!;
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail?> UpdateAsync(
         Guid campaignId,
         AdminMerchCampaignUpdateRequest body,
@@ -215,6 +222,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return await GetAsync(campaignId, "fa-IR", cancellationToken);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<bool> PublishAsync(Guid campaignId, CancellationToken cancellationToken)
     {
         var storeId = ResolveStoreId();
@@ -239,6 +247,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return true;
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<bool> ArchiveAsync(Guid campaignId, CancellationToken cancellationToken)
     {
         var storeId = ResolveStoreId();
@@ -252,6 +261,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return true;
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail?> AddMemberAsync(
         Guid campaignId,
         Guid sellerOfferId,
@@ -282,6 +292,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return await GetAsync(campaignId, "fa-IR", cancellationToken);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail?> RemoveMemberAsync(
         Guid campaignId,
         Guid sellerOfferId,
@@ -297,6 +308,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return await GetAsync(campaignId, "fa-IR", cancellationToken);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail?> ReorderMembersAsync(
         Guid campaignId,
         IReadOnlyList<Guid> orderedSellerOfferIds,
@@ -312,6 +324,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return await GetAsync(campaignId, "fa-IR", cancellationToken);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchCampaignDetail?> SetMemberPriceAsync(
         Guid campaignId,
         Guid sellerOfferId,
@@ -373,6 +386,7 @@ public sealed class MerchandisingCampaignAdminComposer : IMerchandisingCampaignA
         return await GetAsync(campaignId, "fa-IR", cancellationToken);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<AdminMerchOfferCandidateResponse> ListOfferCandidatesAsync(
         string? search,
         int skip,

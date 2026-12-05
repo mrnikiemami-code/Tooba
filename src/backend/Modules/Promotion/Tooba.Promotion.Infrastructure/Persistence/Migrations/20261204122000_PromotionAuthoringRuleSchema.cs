@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -7,6 +7,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     /// <summary>Additive discriminator; no conversion of existing legacy rows.</summary>
     public partial class PromotionAuthoringRuleSchema : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<short>("rule_schema_version", "promotions", schema: "promotion",
@@ -15,6 +16,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 "rule_schema_version IN (0,1) AND (rule_schema_version = 0 OR status = 'Draft')", schema: "promotion");
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""

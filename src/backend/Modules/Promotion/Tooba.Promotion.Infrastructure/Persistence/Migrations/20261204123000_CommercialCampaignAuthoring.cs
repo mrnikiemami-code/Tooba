@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -8,6 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     /// <summary>Adds the economic campaign parent without reparenting legacy or standalone rules.</summary>
     public partial class CommercialCampaignAuthoring : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -42,6 +43,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 schema: "promotion", onDelete: ReferentialAction.Restrict);
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""

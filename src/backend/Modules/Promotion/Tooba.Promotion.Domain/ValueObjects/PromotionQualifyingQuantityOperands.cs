@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.ValueObjects;
@@ -7,8 +7,10 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record PromotionQualifyingQuantityOperands(string ReferenceKind, string Operator,
     decimal Value, decimal? UpperValue = null)
 {
+/// <summary>Promotion customer selection public member.</summary>
     public const decimal MaxValue = 999999999999999.9999m;
 
+/// <summary>Promotion customer selection public member.</summary>
     public void RequireValid()
     {
         if (ReferenceKind is not ("product_id" or "variant_id")

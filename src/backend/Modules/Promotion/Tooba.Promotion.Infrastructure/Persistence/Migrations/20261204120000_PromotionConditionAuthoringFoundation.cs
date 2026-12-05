@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -8,6 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     /// <summary>افزودن زیرساخت تألیف نسخه‌دار بدون تغییر پروموشن‌های موجود.</summary>
     public partial class PromotionConditionAuthoringFoundation : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -81,6 +82,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
             migrationBuilder.CreateIndex("ix_promotion_condition_members_reference", "promotion_condition_members", "reference_id", schema: "promotion");
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable("promotion_condition_members", schema: "promotion");

@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.Aggregates;
@@ -11,12 +11,19 @@ public sealed class PromotionVersion
 {
     private PromotionVersion() { }
 
+/// <summary>Promotion customer selection public member.</summary>
     public Guid PromotionVersionId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public Guid PromotionId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public int VersionNumber { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public string State { get; private set; } = "draft";
+/// <summary>Promotion customer selection public member.</summary>
     public long Revision { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>شناسه‌ها از مرز مالک و شماره نسخه از تاریخچهٔ همان پروموشن می‌آیند.</summary>
@@ -44,6 +51,7 @@ public sealed class PromotionVersion
     /// <summary>Bound per rule version, including the root; membership rows are not tree nodes.</summary>
     public const int MaxConditionNodes = 256;
 
+/// <summary>Promotion customer selection public member.</summary>
     public void RequireConditionNodeCapacity(int existingNodes, int additionalNodes)
     {
         if (State != "draft" || existingNodes < 0 || existingNodes > MaxConditionNodes
@@ -51,6 +59,7 @@ public sealed class PromotionVersion
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
     }
 
+/// <summary>Promotion customer selection public member.</summary>
     public void Abandon(long expectedRevision, DateTimeOffset now)
     {
         AdvanceRevision(expectedRevision, now);

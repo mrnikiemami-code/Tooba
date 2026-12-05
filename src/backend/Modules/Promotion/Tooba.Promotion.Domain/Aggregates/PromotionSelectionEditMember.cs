@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.Aggregates;
@@ -8,10 +8,14 @@ public sealed class PromotionSelectionEditMember
 {
     private PromotionSelectionEditMember() { }
 
+/// <summary>Promotion customer selection public member.</summary>
     public Guid SessionId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public Guid ReferenceId { get; private set; }
+/// <summary>Promotion customer selection public member.</summary>
     public bool IsSelected { get; private set; }
 
+/// <summary>Promotion customer selection public member.</summary>
     public static PromotionSelectionEditMember Create(Guid sessionId, Guid referenceId, bool isSelected)
     {
         if (sessionId == Guid.Empty || referenceId == Guid.Empty)
@@ -19,5 +23,6 @@ public sealed class PromotionSelectionEditMember
         return new PromotionSelectionEditMember { SessionId = sessionId, ReferenceId = referenceId, IsSelected = isSelected };
     }
 
+/// <summary>Promotion customer selection public member.</summary>
     public void SetSelected(bool value) => IsSelected = value;
 }

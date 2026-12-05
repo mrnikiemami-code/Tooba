@@ -1,4 +1,4 @@
-using Tooba.Promotion.Contracts.Merchandising;
+﻿using Tooba.Promotion.Contracts.Merchandising;
 using Microsoft.EntityFrameworkCore;
 using Tooba.Promotion.Contracts.Checkout;
 using Tooba.Promotion.Infrastructure.Persistence;

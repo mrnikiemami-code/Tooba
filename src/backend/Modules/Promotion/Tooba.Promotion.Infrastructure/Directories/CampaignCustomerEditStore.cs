@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
@@ -13,6 +13,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
     : ICampaignCustomerEditStore
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, Guid requestId,
         string side, Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token)
     {
@@ -52,6 +53,7 @@ internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock cl
         finally { db.Entry(session).State = EntityState.Detached; }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, Guid sessionId, CancellationToken token)
     {
         Validate(scope, sessionId);
@@ -59,6 +61,7 @@ internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock cl
         return Snapshot(await RequireSessionAsync(scope, sessionId, token));
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
         long expectedRevision, CancellationToken token)
     {
@@ -124,6 +127,7 @@ internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock cl
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,
         long expectedRevision, CancellationToken token)
     {

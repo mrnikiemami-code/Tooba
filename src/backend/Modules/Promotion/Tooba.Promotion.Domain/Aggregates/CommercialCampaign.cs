@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.Aggregates;
@@ -8,15 +8,24 @@ public sealed class CommercialCampaign
 {
     private CommercialCampaign() { }
 
+/// <summary>Promotion domain public member.</summary>
     public Guid CampaignId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public Guid? SellerPartyId { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public string Name { get; private set; } = "";
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset EffectiveFrom { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset? EffectiveTo { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public long Revision { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
+/// <summary>Promotion domain public member.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
+/// <summary>Promotion domain public member.</summary>
     public static CommercialCampaign CreateDraft(Guid id, Guid? owner, string name,
         DateTimeOffset from, DateTimeOffset? to, DateTimeOffset now)
     {
@@ -31,6 +40,7 @@ public sealed class CommercialCampaign
         };
     }
 
+/// <summary>Promotion domain public member.</summary>
     public void AdvanceRevision(long expectedRevision, DateTimeOffset now)
     {
         if (expectedRevision != Revision || Revision == long.MaxValue)

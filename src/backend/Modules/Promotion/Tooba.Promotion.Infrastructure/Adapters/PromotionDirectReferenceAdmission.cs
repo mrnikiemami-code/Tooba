@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Catalog.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
@@ -15,6 +15,7 @@ internal sealed class PromotionDirectReferenceAdmission(
     ICatalogReferenceLookup catalog, ISellerReferenceLookup sellers, IOfferLookupGateway offers)
     : IPromotionDirectReferenceAdmission
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task RequireEligibleAsync(string fact, string locale, Guid? sellerPartyId,
         IReadOnlyCollection<Guid> ids, CancellationToken token)
     {

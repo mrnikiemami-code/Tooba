@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Party.Contracts.Ports;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -11,6 +11,7 @@ namespace Tooba.Promotion.Infrastructure.Adapters;
 internal sealed class PromotionScalarReferenceAdmission(ICurrentCommerceContext commerce, ISellerReferenceLookup sellers,
     ICurrencyReferenceReader currencies) : IPromotionScalarReferenceAdmission
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task RequireEligibleAsync(PromotionScalarOperands operands, Guid? actualOwnerSellerId, CancellationToken token)
     {
         operands.RequireValid();

@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Fulfillment.Contracts.Shipping;
 using Tooba.Party.Contracts.Ports;
 using Tooba.Payment.Contracts.Ports;
@@ -15,6 +15,7 @@ internal sealed class PromotionReferenceSetAdmission(ICurrentCommerceContext com
     ICurrentStoreCommerceContext storeCommerce, ISellerReferenceLookup sellers, ICurrencyReferenceReader currencies,
     IShippingMethodReferenceLookup shipping, IPaymentMethodReferenceLookup payment) : IPromotionReferenceSetAdmission
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task RequireEligibleAsync(PromotionReferenceSetOperands operands, Guid? actualOwnerSellerId, CancellationToken token)
     {
         operands.RequireValid();

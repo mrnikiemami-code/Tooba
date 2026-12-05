@@ -1,12 +1,14 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public partial class CampaignCustomerEditSessions : Migration
     {
+/// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -64,6 +66,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                 columns: new[] { "session_id", "is_selected", "customer_user_id" });
         }
 
+/// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql("""

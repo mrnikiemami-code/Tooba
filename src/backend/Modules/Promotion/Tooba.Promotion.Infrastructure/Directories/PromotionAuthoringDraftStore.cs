@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
@@ -11,6 +11,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class PromotionAuthoringDraftStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard) : IPromotionAuthoringDraftStore
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionAuthoringDraft> CreateAsync(Guid? authorizedSellerId, string name,
         DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo, CancellationToken token)
     {
@@ -41,6 +42,7 @@ internal sealed class PromotionAuthoringDraftStore(PromotionDbContext db, IClock
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionAuthoringDraft> GetAsync(PromotionMembershipScope scope, CancellationToken token)
     {
         if (scope.PromotionId == Guid.Empty || scope.SellerPartyId == Guid.Empty)

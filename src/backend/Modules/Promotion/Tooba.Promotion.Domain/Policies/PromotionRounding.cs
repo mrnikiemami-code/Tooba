@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 
 namespace Tooba.Promotion.Domain.Policies;
 

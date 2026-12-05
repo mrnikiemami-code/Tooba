@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Tooba.Persistence;
 using Tooba.Promotion.Infrastructure.Persistence;
 

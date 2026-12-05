@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -13,6 +13,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, IPromotionScalarReferenceAdmission scalarAdmission, IPromotionReferenceSetAdmission setAdmission) : IPromotionConditionTreeStore
 {
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionConditionNodeReceipt> AppendAsync(PromotionMembershipScope scope,
         Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
     {
@@ -97,6 +98,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionConditionNodePage> ReadChildrenAsync(PromotionMembershipScope scope,
         Guid versionId, Guid parentId, int page, int pageSize, CancellationToken token)
     {

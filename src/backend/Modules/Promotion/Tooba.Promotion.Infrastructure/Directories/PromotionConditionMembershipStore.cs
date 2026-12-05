@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -17,6 +17,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
 {
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(2);
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionMembershipTarget> InspectAsync(PromotionMembershipScope scope, Guid versionId,
         Guid selectionSetId, CancellationToken token)
     {
@@ -25,6 +26,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             context.Version.Revision, context.Set.Revision, context.Set.MaximumMembers, context.OwnerSellerId);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionMembershipPage> ReadPageAsync(PromotionMembershipScope scope, Guid versionId,
         Guid selectionSetId, Guid? afterReferenceId, int pageSize, CancellationToken token)
     {
@@ -43,6 +45,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         return new(page, context.Set.MemberCount, context.Set.Revision, hasMore && page.Length > 0 ? page[^1] : null);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionMembershipPage> ProbeAsync(PromotionMembershipScope scope, Guid versionId,
         Guid selectionSetId, IReadOnlyCollection<Guid> ids, CancellationToken token)
     {
@@ -55,6 +58,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         return new(present, context.Set.MemberCount, context.Set.Revision, null);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionSelectionEditSessionSnapshot> BeginEditAsync(PromotionMembershipScope scope,
         Guid versionId, Guid selectionSetId, long expectedVersionRevision, long expectedSetRevision, CancellationToken token)
     {
@@ -76,6 +80,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         return snapshot;
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionSelectionEditSessionSnapshot> GetEditSessionAsync(PromotionMembershipScope scope,
         Guid sessionId, CancellationToken token)
     {
@@ -83,6 +88,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         return ToSnapshot(session.Session);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionSelectionEditPage> ReadEditPageAsync(PromotionMembershipScope scope,
         Guid sessionId, Guid? afterReferenceId, int pageSize, CancellationToken token)
     {
@@ -123,6 +129,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             hasMore && page.Length > 0 ? page[^1] : null);
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<IReadOnlyList<Guid>> ProbeEditAsync(PromotionMembershipScope scope, Guid sessionId,
         IReadOnlyCollection<Guid> ids, CancellationToken token)
     {
@@ -140,6 +147,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             .OrderBy(x => x).ToArray();
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionSelectionEditSessionSnapshot> ApplyEditDeltaAsync(PromotionMembershipScope scope,
         Guid sessionId, long expectedSessionRevision, string locale, IReadOnlyCollection<Guid> add,
         IReadOnlyCollection<Guid> remove, CancellationToken token)
@@ -226,6 +234,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionMembershipReceipt> ConfirmEditAsync(PromotionMembershipScope scope,
         Guid sessionId, long expectedSessionRevision, CancellationToken token)
     {
@@ -296,6 +305,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionSelectionEditSessionSnapshot> CancelEditAsync(PromotionMembershipScope scope,
         Guid sessionId, long expectedSessionRevision, CancellationToken token)
     {
@@ -330,6 +340,7 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
         }
     }
 
+/// <summary>Promotion infrastructure public member.</summary>
     public async Task<int> CleanupExpiredAsync(DateTimeOffset now, int batchSize, CancellationToken token)
     {
         if (batchSize is < 1 or > 1000) Invalid();

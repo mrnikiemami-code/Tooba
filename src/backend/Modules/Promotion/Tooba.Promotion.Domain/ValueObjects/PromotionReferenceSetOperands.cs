@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Domain.ValueObjects;
@@ -7,8 +7,10 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 public sealed record PromotionReferenceSetOperands(string Fact, string Operator, string[]? Codes = null,
     Guid[]? PaymentMethodIds = null, Guid? SellerId = null)
 {
+/// <summary>Promotion customer selection public member.</summary>
     public const int MaxReferences = 200;
 
+/// <summary>Promotion customer selection public member.</summary>
     public string RequireValid()
     {
         if (Operator is not ("eq" or "neq" or "in" or "not_in") || SellerId == Guid.Empty

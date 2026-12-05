@@ -1,4 +1,4 @@
-
+﻿
 
 namespace Tooba.Promotion.Domain.ValueObjects;
 

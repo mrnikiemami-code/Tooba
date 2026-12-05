@@ -1,4 +1,4 @@
-using Tooba.Promotion.Domain.Merchandising;
+﻿using Tooba.Promotion.Domain.Merchandising;
 using Tooba.Promotion.Contracts.Merchandising;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
