@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GridColumnDef, GridServerQuery } from "../data-grid/types.ts";
 import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
 import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
@@ -62,6 +62,7 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   confirmLabel: string;
   cancelLabel: string;
   emptyLabel: string;
+  invalidInitialSelectionLabel?: (count: number) => string;
   rowNoun?: { fa: string; en: string };
   /** Opt-in bounded reference picker. Other existing dialogs keep their original defaults. */
   pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
@@ -107,6 +108,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   confirmLabel,
   cancelLabel,
   emptyLabel,
+  invalidInitialSelectionLabel = (count) => `${count} invalid selected rows were ignored because they have no stable ID.`,
   rowNoun,
   pickerOptions,
   clearLabel,
@@ -307,7 +309,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       return;
     }
     if (allMatching) {
-      setConfirmationError(allMatchingAction?.previewOnlyLabel ?? allMatchingAction?.errorLabel ?? "Bulk selection requires a selection handler.");
+      setConfirmationError(allMatchingAction?.previewOnlyLabel ?? emptyLabel);
       return;
     }
     onConfirm(rows);
@@ -380,7 +382,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         {allMatchingError ? <p role="alert" className="text-sm text-danger">{allMatchingError}</p> : null}
         {invalidInitialSelectionCount > 0 ? (
           <p role="alert" className="text-xs text-danger">
-            {invalidInitialSelectionCount} invalid selected rows were ignored because they have no stable ID.
+            {invalidInitialSelectionLabel(invalidInitialSelectionCount)}
           </p>
         ) : null}
 
