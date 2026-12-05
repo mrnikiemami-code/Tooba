@@ -1,0 +1,69 @@
+{
+  "taskId": "TOOBA-CAMPAIGN-CUSTOMER-CHECKPOINT-A",
+  "base": "2180b3a5aeb94bc4301b19d7bc1e026081cbc546",
+  "requirements": [
+    {
+      "id": "A01",
+      "title": "Build exact pushed source",
+      "requirement": "Build exact pushed source",
+      "proven_by": [
+        "A01-source-build-T"
+      ]
+    },
+    {
+      "id": "A02",
+      "title": "Execute S02 domain source tests",
+      "requirement": "Execute S02 domain source tests",
+      "proven_by": [
+        "A02-selection-domain-T",
+        "A02-selection-invalid-T",
+        "A02-selection-limit-T"
+      ]
+    },
+    {
+      "id": "A03",
+      "title": "Execute S03 domain lifecycle tests",
+      "requirement": "Execute S03 domain lifecycle tests",
+      "proven_by": [
+        "A03-session-lifecycle-T",
+        "A03-session-conflict-T",
+        "A03-session-expiry-T"
+      ]
+    },
+    {
+      "id": "A04",
+      "title": "Execute migration metadata tests and inspect additive SQL",
+      "requirement": "Execute migration metadata tests and inspect additive SQL",
+      "proven_by": [
+        "A04-metadata-parity-T",
+        "A04-migration-guard-T"
+      ]
+    },
+    {
+      "id": "A05",
+      "title": "Safely apply and independently verify both DEV migrations",
+      "requirement": "Safely apply and independently verify both DEV migrations",
+      "proven_by": [
+        "A05-singlestore-migration-T",
+        "A05-marketplace-migration-T",
+        "A05-unsafe-target-T"
+      ]
+    },
+    {
+      "id": "A06",
+      "title": "Existing visual smoke, not connected UI",
+      "requirement": "Existing visual smoke, not connected UI",
+      "proven_by": [
+        "A06-preview-smoke-T"
+      ]
+    },
+    {
+      "id": "A07",
+      "title": "Report gaps and stop; no false runtime claim",
+      "requirement": "Report gaps and stop; no false runtime claim",
+      "proven_by": [
+        "A07-source-gaps-T"
+      ]
+    }
+  ]
+}
