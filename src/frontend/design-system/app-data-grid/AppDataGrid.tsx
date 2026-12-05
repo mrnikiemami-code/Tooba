@@ -63,6 +63,7 @@ import type { StatusFilterOption } from "./status-header-filter-panel";
 import { AppColumnHeader } from "./app-column-header";
 import { gridTooltipText } from "./use-overflow-tooltip";
 import { resolveAppGridCapabilities, type AppGridCapabilities } from "./app-grid-capabilities";
+import { assertGridServerPage } from "./grid-page-contract";
 import type { LocaleKey } from "./locale-text";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -315,7 +316,7 @@ export function AppDataGrid<T extends { id: string }>({
       setLoading(true);
       setError(undefined);
       try {
-        const page = await queryAdapter(nextQuery);
+        const page = assertGridServerPage<T>(await queryAdapter(nextQuery));
         if (controller.signal.aborted) return;
         const totalPages = Math.max(1, Math.ceil(page.total / Math.max(1, nextQuery.pageSize)));
         if (nextQuery.page > totalPages) {
