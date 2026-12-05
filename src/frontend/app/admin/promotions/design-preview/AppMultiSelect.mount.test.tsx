@@ -12,7 +12,8 @@ import {
   qq,
   setInputValue,
 } from "../../../../features/order-carrier-execution/test-dom-harness.ts";
-import { AppMultiSelect } from "../../../../design-system";
+import { AppMultiSelect, type AppMultiSelectServerProps } from "../../../../design-system";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const OPTIONS = [
   { value: "bronze", label: "Bronze" },
@@ -111,4 +112,41 @@ test("shared AppMultiSelect closes with Escape and outside pointer interaction",
   } finally {
     await tree.unmount();
   }
+});
+
+test("shared AppMultiSelect server mode renders 15,000 selections as a count, not IDs or options", () => {
+  let calls = 0;
+  const unavailable = async (): Promise<never> => { calls++; throw new Error("unexpected closed-dialog request"); };
+  const props: AppMultiSelectServerProps<{ id: string }> = {
+    mode: "server",
+    value: { selectionId: "durable-selection-15000", selectedCount: 15000 },
+    onChange: () => { throw new Error("unexpected change"); },
+    label: "Customers",
+    selectedCountLabel: (count) => `${count} selected`,
+    formatCount: String,
+    testId: "large-select",
+    dialog: {
+      columns: [], queryAdapter: unavailable, gridId: "test.large", testId: "large-dialog",
+      allLabel: "All", selectedLabel: "Selected", confirmLabel: "Confirm", cancelLabel: "Cancel",
+      emptyLabel: "Empty",
+      serverSelection: {
+        adapter: {
+          begin: unavailable, readSelectedPage: unavailable, probe: unavailable,
+          applyDelta: unavailable, selectAllMatching: unavailable, clear: unavailable,
+          commit: unavailable, cancel: unavailable,
+        },
+        labels: {
+          selectAllMatchingLabel: "Select all", resultCountLabel: String,
+          description: String, confirmationTitle: "Confirm all", confirmationDescription: String,
+          confirmLabel: "Confirm", cancelLabel: "Cancel", processingLabel: "Working",
+          completedLabel: String, clearLabel: "Clear", errorLabel: "Error", sessionErrorLabel: "Session error",
+        },
+      },
+    },
+  };
+  const html = renderToStaticMarkup(createElement(AppMultiSelect<{ id: string }>, props));
+  assert.match(html, /15000 selected/);
+  assert.match(html, /aria-haspopup="dialog"/);
+  assert.doesNotMatch(html, /durable-selection-15000|type="checkbox"|selected-summary/);
+  assert.equal(calls, 0);
 });

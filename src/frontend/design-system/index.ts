@@ -51,7 +51,7 @@ export { appConditionTreeAddChild, appConditionTreeCount, appConditionTreeDepth,
 export { AppGridSelectionDialog } from "./app-grid-selection/AppGridSelectionDialog.tsx";
 export type { AppGridSelectionDialogProps, AppGridSelectionFilterSnapshot, AppGridSelectionSnapshot, AppGridSelectionConfirmation, AppGridSelectionAllMatchingAction, AppGridServerSelectionAdapter, AppGridServerSelectionCommit, AppGridServerSelectionLabels, AppGridServerSelectionSnapshot } from "./app-grid-selection/AppGridSelectionDialog.tsx";
 export { AppMultiSelect } from "./app-multi-select/AppMultiSelect.tsx";
-export type { AppMultiSelectOption, AppMultiSelectProps } from "./app-multi-select/AppMultiSelect.tsx";
+export type { AppMultiSelectOption, AppMultiSelectProps, AppMultiSelectLocalProps, AppMultiSelectServerProps } from "./app-multi-select/AppMultiSelect.tsx";
 export {
   AppCategoryTree,
   buildCategoryForest,
