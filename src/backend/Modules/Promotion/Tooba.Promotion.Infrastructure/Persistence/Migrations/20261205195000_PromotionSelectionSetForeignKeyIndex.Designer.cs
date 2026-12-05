@@ -15,6 +15,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
     [Migration("20261205195000_PromotionSelectionSetForeignKeyIndex")]
     partial class PromotionSelectionSetForeignKeyIndex
     {
+/// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
