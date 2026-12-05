@@ -1,7 +1,7 @@
-import { cloneElement, isValidElement, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+﻿import { cloneElement, isValidElement, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "../cn";
 
-type ButtonTone = "primary" | "secondary" | "danger" | "ghost";
+type ButtonTone = "primary" | "secondary" | "danger" | "ghost" | "warning";
 
 /**
  * دکمهٔ معنایی با واریانت کنترل‌شده. رنگ خام در مصرف‌کننده نباید اضافه شود.
@@ -15,6 +15,7 @@ export function Button({
     primary: "bg-primary text-primary-foreground",
     secondary: "bg-secondary text-secondary-foreground",
     danger: "bg-danger text-white",
+    warning: "bg-warning text-white",
     ghost: "bg-transparent text-foreground",
   };
   return (
@@ -253,3 +254,4 @@ export function Field({
     </div>
   );
 }
+

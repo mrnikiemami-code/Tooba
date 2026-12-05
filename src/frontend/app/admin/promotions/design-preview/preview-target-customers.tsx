@@ -614,8 +614,8 @@ export function PreviewTargetCustomers({
             id="promotion-target-tab-all"
             type="button"
             role="tab"
-            tone="ghost"
-            className={`min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm ${activePanel === "all" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            tone={activePanel === "all" ? "primary" : "secondary"}
+            className="min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm"
             aria-selected={activePanel === "all"}
             aria-controls="promotion-target-panel-all"
             tabIndex={activePanel === "all" ? 0 : -1}
@@ -629,8 +629,8 @@ export function PreviewTargetCustomers({
             id="promotion-target-tab-dynamic"
             type="button"
             role="tab"
-            tone="ghost"
-            className={`min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm ${activePanel === "dynamic" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            tone={activePanel === "dynamic" ? "primary" : "secondary"}
+            className="min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm"
             aria-selected={activePanel === "dynamic"}
             aria-controls="promotion-target-panel-dynamic"
             tabIndex={activePanel === "dynamic" ? 0 : -1}
@@ -644,12 +644,8 @@ export function PreviewTargetCustomers({
             id="promotion-target-tab-exclude"
             type="button"
             role="tab"
-            tone="ghost"
-            className={`min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm ${activePanel === "exclude"
-              ? "bg-warning text-white"
-              : hasExclusionCriteria
-                ? "border border-warning/50 bg-warning/10 text-warning"
-                : "bg-secondary text-secondary-foreground"}`}
+            tone={activePanel === "exclude" || hasExclusionCriteria ? "warning" : "secondary"}
+            className="min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm"
             aria-selected={activePanel === "exclude"}
             aria-controls="promotion-target-panel-exclude"
             tabIndex={activePanel === "exclude" ? 0 : -1}
@@ -785,4 +781,5 @@ export function PreviewTargetCustomers({
     </section>
   );
 }
+
 
