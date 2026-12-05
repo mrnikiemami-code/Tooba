@@ -173,3 +173,115 @@ Return:
 - explicit confirmation that no backend/API, migration, database, Host, port, branch or worktree was changed.
 
 Stop at `STOP_FOR_OWNER_VISUAL_REVIEW`. Do not proceed to the next campaign tab until the owner approves this revised customer-target design.
+
+
+## Owner follow-up — full advanced search and server-side “select all matching” (2026-12-05)
+
+**Authority:** This section extends the owner-approved requirements above and is mandatory.  
+**Repository inspection:** the current shared `AppGridSelectionDialog` explicitly configures `pickerCapabilities.advancedFilter = false`; therefore its modal currently suppresses the existing `AdvancedFilterDrawer`. Its `checked` state is a browser `Map<string,T>` and `onConfirm` returns every selected row. This is not acceptable for 15,000+ selected customers. `GridServerQuery` already carries `search`, column `filters`, `advancedFilter`, `sorts`, `page` and `pageSize`; `toHostGridQuery` already maps the advanced expression to the existing server contract. `AppDataGrid` defaults to page-only selection; preserve that behavior.
+
+### A. Full existing grid search in the modal
+
+The customer picker must reuse the exact existing AppDataGrid search path, not implement a second filter UI or a reduced query dialect:
+
+- Global search.
+- Existing per-column/header filters.
+- Existing AdvancedFilterDrawer + AdvancedFilterBuilder, including the existing field/operator/value controls and AND/OR connectors.
+- The same `GridServerQuery` and `toHostGridQuery` serialization used by the regular table.
+- Search/filter fields must be explicitly defined for the customer columns and validated by the owning server query handler.
+- Enable `advancedFilter` in picker capabilities and pass the existing advanced filter column metadata through the existing legacy-grid bridge.
+- Do not add export, column manager or saved-view functionality solely to satisfy “advanced search”; those are separate grid capabilities and remain opt-in.
+
+### B. Distinguish page selection from all matching results
+
+Keep the grid header checkbox semantics honest and unchanged: it selects only the currently loaded page (normally 20 rows). Do not reinterpret AG Grid “select all filtered” events as selecting every server page.
+
+Add a separate, explicit action near the result count:
+
+**Persian label:** `انتخاب همه نتایج مطابق فیلتر`  
+**English label:** `Select all results matching filters`
+
+The action applies to the complete result set across all pages, not just the current page. Show the exact server result count and a confirmation before applying. The action must also work when the matching set spans 100+ pages. When no filter is active, clearly show that it means all records in the current authorized picker scope and require the same explicit confirmation.
+
+### C. Server-owned selection; never transfer 15,000 IDs through the browser
+
+The browser must not:
+- fetch all matching IDs;
+- keep all selected rows in a `Map<string,T>`;
+- post `ids: string[]` containing 15,000 IDs;
+- receive 15,000 row objects in `onConfirm`.
+
+Introduce/reuse a generic server-backed selection adapter for `AppGridSelectionDialog` (no Promotion-specific imports in Design System). The adapter contract should support opening a temporary selection session, adding/removing individual IDs or bounded explicit batches (maximum 200 IDs per API request), adding all results matching a filter, paging through selected rows, reading count/status, committing and cancelling the session.
+
+For explicit checkbox selection on the current page, send only changed IDs (bounded to 200 per request). For “Select all results matching filters”, send one server command containing the normalized filter/query snapshot and selection-session reference — **not an IDs array**.
+
+The filter snapshot must include:
+- global search text;
+- all active column/header filters;
+- the complete normalized advanced-filter expression (including connectors);
+- the authorized fixed context/scope (tenant, market, store, ownership and any customer visibility boundary).
+
+It must exclude:
+- current page number and page size;
+- sort order;
+- column layout and presentation-only state.
+
+The same filter predicate must drive the visible grid result count and the bulk selection operation. Never rebuild or approximate the filter in the browser.
+
+### D. Server-side resolution and persistence
+
+The server must:
+1. Authenticate/authorize the actor and revalidate the campaign/version and the complete customer scope.
+2. Validate allowed fields/operators and normalize the submitted filter using the existing query contract.
+3. Ask the owning customer-data module through its Contracts/read gateway for a stable snapshot of matching customer IDs. Do not access a foreign DbContext, cross-schema join, or foreign Infrastructure/Application implementation.
+4. Resolve IDs server-side using a bounded cursor/stream and bounded internal batches (maximum 200 IDs per batch unless an existing, measured contract explicitly supports a different safe bound). Do not load the full 15,000+ ID set into application memory.
+5. Persist the resolved IDs in the Promotion-owned temporary selection session, with a unique key/deduplication rule so previously selected customers are not counted twice.
+6. Return only operation/session ID, exact matched/added/selected counts, state and progress metadata. Never return the full ID set.
+
+Use an immutable query snapshot/cursor (or equivalent source-module snapshot contract) so a customer entering/leaving the filter while the operation is running cannot produce an ambiguous half-old/half-new result. The final selected set is a fixed snapshot of customer IDs at the time the user confirmed the action; it must not silently become a live query that changes when customer names or attributes change.
+
+For large operations, use the repository's existing background execution mechanism if one is already available; otherwise first verify that a bounded server-side command safely fits the existing request budget. Do not introduce a new queue/worker infrastructure without architect approval. The operation must be idempotent and resumable or safely discardable on failure; do not expose partial results as completed selection.
+
+### E. Session, union and edit semantics
+
+- The modal works against a temporary server-side selection session. Cancel discards the uncommitted session; confirm commits/attaches its reference to the campaign version. Do not mutate the saved campaign selection before confirmation.
+- Manual selections and all-matching selections form a deduplicated union.
+- Selecting all current matches must not remove selections outside the current filter.
+- Changing the filter after selecting all must not retroactively change the already selected snapshot.
+- A user can deselect individual rows from the selected-items tab; selected items are read from the server with normal pagination.
+- Clearing the selection is an explicit session operation.
+- On completion, the caller receives a small reference such as `{ selectionId, selectedCount }`, not `readonly T[]`.
+- Existing bounded page-selection behavior remains unchanged for other AppDataGrid consumers.
+
+### F. Required UI states
+
+Show:
+- exact match count from the server;
+- selected count from the selection session;
+- confirmation text that explicitly says all matching records across all pages will be selected;
+- processing/progress state while server resolves the snapshot;
+- completed state with the exact added count;
+- distinct empty, denied, failed and cancelled states;
+- a safe retry path using the same idempotency/operation reference.
+
+The selected-items tab must page from the server; it must never download the entire selected set to render the count or list.
+
+### G. Acceptance tests for 15,000+ records
+
+At minimum prove:
+- A search yielding 15,000 records across 750 pages at page size 20 can be selected with one all-matching command.
+- The browser request contains normalized filters + session reference and contains no 15,000-ID array.
+- Browser memory/state contains only current page rows plus selection reference/count, not all selected rows.
+- The exact matching count and final selected count agree.
+- Existing manually selected IDs outside the filter remain selected.
+- Duplicate IDs are not double-counted.
+- Changing the filter after bulk selection does not change the saved snapshot.
+- Deselecting one row after bulk selection works.
+- Cancel does not commit the temporary selection.
+- Failure midway does not report success or expose a partial set as complete; retry is idempotent.
+- Authorization and tenant/market/store scope cannot be bypassed by crafting a filter.
+- Existing page-only header checkbox still selects only the current page.
+- Advanced search (global search, header filters and advanced drawer) reaches the same backend predicate as the normal grid.
+- Empty and denied results remain distinguishable.
+
+The previous task's general verification, visual review, branch/worktree safety and stop conditions remain in force.
