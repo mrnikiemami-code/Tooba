@@ -39,9 +39,7 @@ function MultiSelectFixture() {
       searchLabel: "Search levels",
       emptyLabel: "No matching levels",
       selectedCountLabel: (count) => `${count} selected`,
-      moreSelectedLabel: (count) => `+${count} more`,
-      formatCount: String,
-      selectedPreviewLimit: 4,
+      filterLabels: { all: "All items", selected: "Selected" },
       testId: "shared-membership-select",
     }),
   );
@@ -52,13 +50,11 @@ ensureDom();
 test("shared AppMultiSelect keeps selection bounded, searchable and vertical", async () => {
   const tree = await mount(createElement(MultiSelectFixture));
   try {
-    const summary = q(tree.container, '[data-testid="shared-membership-select-selected-summary"]');
-    const summaryItems = qq(summary, "li");
-    assert.equal(summaryItems.length, 5, "four labels plus one remaining-count line");
-    assert.match(summaryItems[4]?.textContent ?? "", /\+1 more/);
-    assert.doesNotMatch(summary.textContent ?? "", /Platinum/);
-
     const trigger = q(tree.container, '[data-testid="shared-membership-select"]');
+    assert.equal(trigger.textContent, "5 selected");
+    assert.match(trigger.className, /\bh-11\b/);
+    assert.equal(tree.container.querySelector('[data-testid="shared-membership-select-selected-summary"]'), null);
+    assert.equal(trigger.parentElement?.children.length, 1);
     await click(trigger);
     const dropdown = q(tree.container, '[data-testid="shared-membership-select-dropdown"]');
     const optionList = q(dropdown, '[data-testid="shared-membership-select-options"]');
@@ -82,7 +78,20 @@ test("shared AppMultiSelect keeps selection bounded, searchable and vertical", a
 
     const selectedIds = q(tree.container, '[data-testid="selected-ids"]').textContent ?? "";
     assert.deepEqual(selectedIds.split(","), ["bronze", "silver", "gold", "diamond", "platinum", "copper"]);
-    assert.match(q(tree.container, '[data-testid="shared-membership-select-selected-summary"]').textContent ?? "", /\+2 more/);
+    assert.equal(trigger.textContent, "6 selected");
+    assert.equal(trigger.parentElement?.children.length, 2);
+    assert.equal(dropdown.parentElement, trigger.parentElement);
+    assert.match(dropdown.className, /top-full/);
+    assert.equal(tree.container.querySelector('[data-testid="shared-membership-select-selected-summary"]'), null);
+    await setInputValue(search, "");
+    await click(q(dropdown, '[data-testid="shared-membership-select-filter-selected"]'));
+    assert.equal(qq(optionList, "label").length, 6);
+    await click(q(qq(optionList, "label")[0]!, 'input[type="checkbox"]'));
+    assert.equal(trigger.textContent, "5 selected");
+    assert.equal(qq(optionList, "label").length, 5);
+    await click(q(dropdown, '[data-testid="shared-membership-select-filter-all"]'));
+    assert.equal(qq(optionList, "label").length, 6);
+    assert.equal((q(qq(optionList, "label")[0]!, 'input[type="checkbox"]') as HTMLInputElement).checked, false);
   } finally {
     await tree.unmount();
   }
@@ -146,6 +155,7 @@ test("shared AppMultiSelect server mode renders 15,000 selections as a count, no
   };
   const html = renderToStaticMarkup(createElement(AppMultiSelect<{ id: string }>, props));
   assert.match(html, /15000 selected/);
+  assert.equal((html.match(/15000/g) ?? []).length, 1, "count appears once");
   assert.match(html, /aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /durable-selection-15000|type="checkbox"|selected-summary/);
   assert.equal(calls, 0);

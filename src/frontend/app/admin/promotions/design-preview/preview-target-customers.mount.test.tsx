@@ -92,8 +92,8 @@ test("dynamic selection exposes only direct customers, membership and customer g
     assert.ok(membershipRows[0]?.className.includes("min-h-11"));
     await click(q(membershipRows[0]!, 'input[type="checkbox"]'));
     assert.match(
-      q(tree.container, '[data-testid="promotion-customer-value-membershipTier-selected-summary"]').textContent ?? "",
-      /Gold/,
+      q(tree.container, '[data-testid="promotion-customer-value-membershipTier"]').textContent ?? "",
+      /1 selected/,
     );
 
     await click(membershipTrigger);
@@ -108,21 +108,35 @@ test("dynamic selection exposes only direct customers, membership and customer g
     assert.equal(groupRows.length, 1);
     await click(q(groupRows[0]!, 'input[type="checkbox"]'));
     assert.match(
-      q(tree.container, '[data-testid="promotion-customer-value-customerSegment-selected-summary"]').textContent ?? "",
-      /Wholesale/,
+      q(tree.container, '[data-testid="promotion-customer-value-customerSegment"]').textContent ?? "",
+      /1 selected/,
     );
 
     await click(q(tree.container, '[data-testid="promotion-target-mode-exclude"]'));
     assert.equal(tree.container.querySelector('[data-testid="promotion-target-include-builder"]'), null);
     await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));
     assert.match(
-      q(tree.container, '[data-testid="promotion-customer-value-membershipTier-selected-summary"]').textContent ?? "",
-      /Gold/,
+      q(tree.container, '[data-testid="promotion-customer-value-membershipTier"]').textContent ?? "",
+      /1 selected/,
     );
     assert.match(
-      q(tree.container, '[data-testid="promotion-customer-value-customerSegment-selected-summary"]').textContent ?? "",
-      /Wholesale/,
+      q(tree.container, '[data-testid="promotion-customer-value-customerSegment"]').textContent ?? "",
+      /1 selected/,
     );
+    assert.equal(tree.container.querySelector('[data-testid$="-selected-summary"]'), null);
+    await click(q(tree.container, '[data-testid="promotion-customer-value-membershipTier"]'));
+    const reopened = q(tree.container, '[data-testid="promotion-customer-value-membershipTier-dropdown"]');
+    await click(q(reopened, '[data-testid="promotion-customer-value-membershipTier-filter-selected"]'));
+    assert.equal(qq(reopened, "label").length, 1);
+    assert.match(qq(reopened, "label")[0]?.textContent ?? "", /Gold/);
+    assert.equal((q(reopened, 'input[type="checkbox"]') as HTMLInputElement).checked, true);
+    await click(q(tree.container, '[data-testid="promotion-customer-value-membershipTier"]'));
+    await click(q(tree.container, '[data-testid="promotion-customer-value-customerSegment"]'));
+    const reopenedGroup = q(tree.container, '[data-testid="promotion-customer-value-customerSegment-dropdown"]');
+    await click(q(reopenedGroup, '[data-testid="promotion-customer-value-customerSegment-filter-selected"]'));
+    assert.equal(qq(reopenedGroup, "label").length, 1);
+    assert.match(qq(reopenedGroup, "label")[0]?.textContent ?? "", /Wholesale/);
+    assert.equal((q(reopenedGroup, 'input[type="checkbox"]') as HTMLInputElement).checked, true);
   } finally {
     await tree.unmount();
   }

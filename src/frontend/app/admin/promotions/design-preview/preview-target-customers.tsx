@@ -29,7 +29,9 @@ import {
   type PreviewCustomerTarget,
   type PreviewCustomerCondition,
 } from "./preview-model-customers.ts";
-import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
+import { previewLanguageById, previewLocaleLanguageId, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
+import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 
 type CustomerTableRow = AdminCustomerRow;
@@ -312,6 +314,10 @@ function CustomerRuleEditor({
   onChange: (rule: CustomerRule) => void;
 }) {
   const fa = locale === "fa";
+  const registry = useRegistryLocale();
+  const metadata = registry.available ? registry.locale : previewLanguageById(previewLocaleLanguageId(locale));
+  const referenceCopy = promotionReferenceMessagesFor(metadata.culture);
+  const formatCount = new Intl.NumberFormat(metadata.culture);
   const field = fields.find((item) => item.name === rule.field);
   if (!field) return <p className="text-xs text-danger">{String(rule.field)}</p>;
   const fieldLabel = fa ? field.labelFa : field.labelEn;
@@ -337,6 +343,7 @@ function CustomerRuleEditor({
           label={fieldLabel}
         />
       ) : field.valueEditor === "multi" ? (
+        <div className="min-w-0 w-full sm:max-w-sm" dir={metadata.direction} lang={metadata.culture}>
         <AppMultiSelect
           options={(field.options ?? []).map((option) => ({
             value: option.value,
@@ -349,12 +356,11 @@ function CustomerRuleEditor({
           placeholder={fa ? `انتخاب ${fieldLabel}` : `Select ${fieldLabel}`}
           searchLabel={fa ? "جستجوی مقدار" : "Search values"}
           emptyLabel={fa ? "موردی یافت نشد" : "No results"}
-          selectedCountLabel={(count) => fa ? `${count.toLocaleString("fa-IR")} مورد انتخاب‌شده` : `${count.toLocaleString("en-US")} selected`}
-          moreSelectedLabel={(count) => fa ? `${count.toLocaleString("fa-IR")} مورد دیگر` : `${count.toLocaleString("en-US")} more`}
-          selectedPreviewLimit={4}
-          formatCount={(count) => count.toLocaleString(fa ? "fa-IR" : "en-US")}
+          selectedCountLabel={(count) => `${formatCount.format(count)}${referenceCopy.refSelectedSuffix}`}
+          filterLabels={{ all: referenceCopy.refAll, selected: referenceCopy.refSelected }}
           testId={"promotion-customer-value-" + field.name}
         />
+        </div>
       ) : null}
     </div>
   );
