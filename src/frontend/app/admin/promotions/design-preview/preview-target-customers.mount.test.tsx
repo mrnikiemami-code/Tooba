@@ -1,0 +1,162 @@
+import "../../../../features/order-carrier-execution/install-jsdom-globals.ts";
+import assert from "node:assert/strict";
+import { createElement, useState } from "react";
+import test from "node:test";
+import {
+  click,
+  ensureDom,
+  mount,
+  q,
+  qq,
+  setInputValue,
+  setSelectValue,
+} from "../../../../features/order-carrier-execution/test-dom-harness.ts";
+import { previewMessages } from "./preview-i18n.ts";
+import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
+import { previewEmptyCustomerTarget } from "./preview-model-customers.ts";
+import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
+
+function TargetFixture({ locale }: { locale: PreviewLocale }) {
+  const [target, setTarget] = useState(previewEmptyCustomerTarget);
+  const campaign = { targetCustomers: target } as PreviewCampaign;
+  return createElement(
+    "div",
+    { dir: locale === "fa" ? "rtl" : "ltr" },
+    createElement("output", { "data-testid": "target-mode" }, target.mode),
+    createElement(PreviewTargetCustomers, {
+      campaign,
+      locale,
+      messages: previewMessages(locale),
+      onChange: setTarget,
+    }),
+  );
+}
+
+ensureDom();
+
+test("customer targeting is one accessible three-tab row and exclusions do not change inclusion mode", async () => {
+  const tree = await mount(createElement(TargetFixture, { locale: "fa" }));
+  try {
+    const tabs = qq(tree.container, '[role="tab"]');
+    assert.equal(tabs.length, 3);
+    assert.deepEqual(
+      tabs.map((tab) => tab.id),
+      ["promotion-target-tab-all", "promotion-target-tab-dynamic", "promotion-target-tab-exclude"],
+    );
+    assert.ok(tree.container.querySelector('[role="tablist"][aria-orientation="horizontal"]'));
+    assert.equal(q(tree.container, '[data-testid="promotion-target-mode-all"]').getAttribute("aria-selected"), "true");
+
+    await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));
+    assert.equal(q(tree.container, '[data-testid="target-mode"]').textContent, "selected");
+    assert.ok(tree.container.querySelector('[role="tabpanel"][aria-labelledby="promotion-target-tab-dynamic"]'));
+    assert.ok(tree.container.querySelector('[data-testid="promotion-target-include-builder"]'));
+
+    await click(q(tree.container, '[data-testid="promotion-target-mode-exclude"]'));
+    assert.equal(q(tree.container, '[data-testid="target-mode"]').textContent, "selected");
+    assert.ok(tree.container.querySelector('[role="tabpanel"][aria-labelledby="promotion-target-tab-exclude"]'));
+    assert.ok(tree.container.querySelector('[data-testid="promotion-target-exclude-builder"]'));
+    assert.equal(tree.container.querySelector('[data-testid="promotion-target-include-builder"]'), null);
+
+    await click(q(tree.container, '[data-testid="promotion-target-mode-all"]'));
+    assert.equal(q(tree.container, '[data-testid="target-mode"]').textContent, "all");
+    await click(q(tree.container, '[data-testid="promotion-target-mode-exclude"]'));
+    assert.equal(q(tree.container, '[data-testid="target-mode"]').textContent, "all");
+    await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));
+    assert.equal(q(tree.container, '[data-testid="target-mode"]').textContent, "selected");
+  } finally {
+    await tree.unmount();
+  }
+});
+
+test("dynamic selection exposes only direct customers, membership and customer groups through shared controls", async () => {
+  const tree = await mount(createElement(TargetFixture, { locale: "en" }));
+  try {
+    await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));
+
+    const addCondition = q(tree.container, '[data-testid="promotion-target-include-builder-add-condition"]') as HTMLSelectElement;
+    assert.deepEqual(
+      Array.from(addCondition.options).slice(1).map((option) => option.value),
+      ["customerPartyId", "membershipTier", "customerSegment"],
+    );
+
+    await setSelectValue(addCondition, "membershipTier");
+    const membershipTrigger = q(tree.container, '[data-testid="promotion-customer-value-membershipTier"]');
+    await click(membershipTrigger);
+    const membershipDropdown = q(tree.container, '[data-testid="promotion-customer-value-membershipTier-dropdown"]');
+    const membershipSearch = q(membershipDropdown, '[data-testid="promotion-customer-value-membershipTier-search"]');
+    await setInputValue(membershipSearch, "Gold");
+    const membershipRows = qq(membershipDropdown, "label");
+    assert.equal(membershipRows.length, 1);
+    assert.match(membershipRows[0]?.textContent ?? "", /Gold/);
+    assert.ok(membershipRows[0]?.className.includes("min-h-11"));
+    await click(q(membershipRows[0]!, 'input[type="checkbox"]'));
+    assert.match(
+      q(tree.container, '[data-testid="promotion-customer-value-membershipTier-selected-summary"]').textContent ?? "",
+      /Gold/,
+    );
+
+    await click(membershipTrigger);
+    const addGroupCondition = q(tree.container, '[data-testid="promotion-target-include-builder-add-condition"]') as HTMLSelectElement;
+    await setSelectValue(addGroupCondition, "customerSegment");
+    const groupTrigger = q(tree.container, '[data-testid="promotion-customer-value-customerSegment"]');
+    await click(groupTrigger);
+    const groupDropdown = q(tree.container, '[data-testid="promotion-customer-value-customerSegment-dropdown"]');
+    const groupSearch = q(groupDropdown, '[data-testid="promotion-customer-value-customerSegment-search"]');
+    await setInputValue(groupSearch, "Wholesale");
+    const groupRows = qq(groupDropdown, "label");
+    assert.equal(groupRows.length, 1);
+    await click(q(groupRows[0]!, 'input[type="checkbox"]'));
+    assert.match(
+      q(tree.container, '[data-testid="promotion-customer-value-customerSegment-selected-summary"]').textContent ?? "",
+      /Wholesale/,
+    );
+
+    await click(q(tree.container, '[data-testid="promotion-target-mode-exclude"]'));
+    assert.equal(tree.container.querySelector('[data-testid="promotion-target-include-builder"]'), null);
+    await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));
+    assert.match(
+      q(tree.container, '[data-testid="promotion-customer-value-membershipTier-selected-summary"]').textContent ?? "",
+      /Gold/,
+    );
+    assert.match(
+      q(tree.container, '[data-testid="promotion-customer-value-customerSegment-selected-summary"]').textContent ?? "",
+      /Wholesale/,
+    );
+  } finally {
+    await tree.unmount();
+  }
+});
+
+test("excluded tab warns on incomplete criteria, counts selected values and keeps the exclusion editor separate", async () => {
+  const tree = await mount(createElement(TargetFixture, { locale: "fa" }));
+  try {
+    await click(q(tree.container, '[data-testid="promotion-target-mode-exclude"]'));
+    const addCondition = q(tree.container, '[data-testid="promotion-target-exclude-builder-add-condition"]') as HTMLSelectElement;
+    await setSelectValue(addCondition, "customerSegment");
+
+    const excludeTab = q(tree.container, '[data-testid="promotion-target-mode-exclude"]');
+    assert.match(excludeTab.className, /bg-warning|border-warning/);
+    assert.equal(excludeTab.querySelector("span:last-child")?.textContent, "۰");
+    assert.match(q(tree.container, '[data-testid="promotion-target-exclude-builder"]').textContent ?? "", /نوع مورد استثنا/);
+    assert.equal(tree.container.querySelector('[data-testid="promotion-target-include-builder"]'), null);
+    assert.match(tree.container.textContent ?? "", /استثنای ناقص ثبت شده است/);
+
+    const groupTrigger = q(tree.container, '[data-testid="promotion-customer-value-customerSegment"]');
+    await click(groupTrigger);
+    const dropdown = q(tree.container, '[data-testid="promotion-customer-value-customerSegment-dropdown"]');
+    const search = q(dropdown, '[data-testid="promotion-customer-value-customerSegment-search"]');
+    await setInputValue(search, "VIP");
+    const rows = qq(dropdown, "label");
+    assert.equal(rows.length, 1);
+    await click(q(rows[0]!, 'input[type="checkbox"]'));
+
+    const selectedExcludeTab = q(tree.container, '[data-testid="promotion-target-mode-exclude"]');
+    assert.equal(selectedExcludeTab.querySelector("span:last-child")?.textContent, "۱");
+    assert.match(selectedExcludeTab.className, /bg-warning|border-warning/);
+    await click(q(tree.container, '[data-testid="promotion-target-mode-all"]'));
+    await click(q(tree.container, '[data-testid="promotion-target-mode-exclude"]'));
+    assert.equal(q(tree.container, '[data-testid="promotion-target-mode-exclude"]').querySelector("span:last-child")?.textContent, "۱");
+  } finally {
+    await tree.unmount();
+  }
+});
