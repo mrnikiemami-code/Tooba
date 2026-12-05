@@ -1,6 +1,6 @@
 # TOOBA Promotion Eligibility — Recovery Checkpoint (2026-12-04)
 
-**Status:** PARTIAL — the reusable shared visual condition builder is committed and wired into Rule, Offer and Customer preview flows; preview verification and owner approval are pending; backend/API integration remains deferred; architect continues via GitHub  
+**Status:** PARTIAL — the reusable shared visual condition builder is wired into Rule, Offer and Customer preview flows; the customer-target UX redesign and shared vertical multi-select are committed; the customer-specific preview and owner visual approval are pending; Promotion backend/API integration remains deferred; architect continues via GitHub  
 **Repository:** `mrnikiemami-code/Tooba`  
 **Branch:** `opencode/iso-agents-002`  
 **Recovered implementation baseline:** `fa3640d2403d31d7eb4325e523d46e25e909db26`  
@@ -344,3 +344,62 @@ The architect verified the Git diff contains exactly those three files and re-re
 ### 13.1 Next action
 
 OpenCode must fast-forward to the updated task base and rerun `npm run test:condition-builder`, the two focused Promotion preview tests, and `npm run typecheck`. If typecheck passes, continue with the one-build-if-needed and existing port-3000 preview checks already specified in the preview task. Do not edit source or attempt a local fix loop. If any failure remains, report exact diagnostics and stop for the architect. No API/CQRS integration, migration, database, Host, port, branch, or worktree changes are authorized.
+
+
+## 14. Customer target UX redesign — shared dynamic selector and separate exclusions tab (2026-12-05)
+
+**Status:** DESIGN_SOURCE_COMMITTED — CUSTOMER_PREVIEW_AND_OWNER_REVIEW_PENDING  
+**Repository:** `mrnikiemami-code/Tooba`  
+**Branch:** `opencode/iso-agents-002`  
+**Source HEAD:** `5dcaba7a5f4b2e40eda35c38291d2fbc6122409d`  
+**Previous source baseline:** `823804da258e15922bd6f8500f30732d9b9a0528`  
+**Source commits:** `e2200db26ec1df8ac5591fff3edaec21e38b07c7`, `45db18b1953f59c9bbfc5faba0bb1a0e368ac14a`, `5dcaba7a5f4b2e40eda35c38291d2fbc6122409d`
+
+### 14.1 Owner-approved customer targeting interaction
+
+The old top-level separate buttons for Direct selection and Membership levels are removed. The inclusion mode now has exactly two choices:
+
+- **All customers** — every customer is eligible except anyone matched by the separate exclusions tab.
+- **Dynamic selection** — one shared condition builder lets the owner add the customer selection type from a single selector.
+
+The dynamic selector offers three customer criteria:
+1. Direct customer selection — uses the existing paged customer grid dialog.
+2. Membership level — searchable multi-select.
+3. Customer group — searchable multi-select.
+
+Each selected type immediately creates an editable condition row inside the same generic Design System `AppConditionBuilder` used by Offer/Variant dynamic filters and Rule conditions. The customer feature retains its own field/value editors and its existing React Query Builder data contract.
+
+### 14.2 Shared vertical multi-select
+
+`src/frontend/design-system/app-multi-select/AppMultiSelect.tsx` was extended as a reusable Design System component:
+- searchable checkable options;
+- selected count in the control;
+- selected values rendered as a compact vertical list, not comma-separated inline labels;
+- maximum four visible selected labels by default, followed by a remaining-count summary;
+- optional localized selected-count and overflow labels.
+
+Customer membership and group selectors use this shared component. Direct customer selection remains in the existing `AppGridSelectionDialog`; it must not render one tag or row per customer.
+
+### 14.3 Separate included/excluded tabs
+
+The former vertically stacked exclusions card is now a separate accessible tab. The tab shows a count derived from selected values (and still signals an incomplete criterion), and changes to warning styling whenever any exclusion item/criterion exists. The exclusion panel remains fixed-OR, with nested groups and group NOT disabled. Exclusions continue to override inclusion, including in All customers mode.
+
+### 14.4 Source files changed
+
+- `src/frontend/app/admin/promotions/design-preview/preview-target-customers.tsx`
+- `src/frontend/design-system/app-multi-select/AppMultiSelect.tsx`
+- `src/frontend/app/admin/promotions/design-preview/preview-model-customers.test.ts`
+
+No new parallel condition-builder was created. The existing generic `AppConditionBuilder` remains the shared recursive condition UI. The shared `AppMultiSelect` is the single multi-select implementation; feature-specific options and localized labels are supplied by the customer adapter.
+
+### 14.5 Boundaries and verification status
+
+- Design-preview/source only. No Promotion API/CQRS/durable selection-session integration or backend source changes.
+- No Domain/Application/Contracts/Infrastructure, schema, migration, database, Host, edition, port, branch or worktree changes.
+- Existing customer grid read integration and the existing preview data contract were not replaced.
+- The architect committed and re-read the source via GitHub, but did **not** run tests, typecheck, build, browser checks or visual verification. No PASS is claimed.
+- This design preview does not prove durable server-owned selection state or performance at 500,000 customers.
+
+### 14.6 Next action
+
+Execute [TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW](../TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/OPENCODE-TASK.md). OpenCode may fast-forward, run the focused customer/model and shared condition-builder tests, run typecheck, and prepare the preview on the existing port `:3000` (build once only if required). It must not edit source, integrate Promotion APIs, migrate databases, restart Host `:5088`, or allocate a new port/branch/worktree. Stop for owner visual review before moving to the next tab.
