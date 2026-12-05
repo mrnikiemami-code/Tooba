@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RuleType } from "react-querybuilder";
 import {
   AppConditionBuilder,
   AppGridSelectionDialog,
   AppMultiSelect,
   Button,
+  type AppGridSelectionSnapshot,
   Card,
   Select,
-  createClientGridQueryAdapter,
   formatJalaliDate,
   type AppConditionField,
   type AppConditionTreeCondition,
@@ -17,7 +17,7 @@ import {
   type AppConditionTreeNode,
 } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
-import { loadAdminCustomers, queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
+import { queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
 import { PREVIEW_CUSTOMER_GROUPS, PREVIEW_MEMBERSHIP_LEVELS } from "./preview-fixtures.ts";
 import {
   PREVIEW_CUSTOMER_FIELD_NAMES,
@@ -29,56 +29,46 @@ import {
 import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 
-type CustomerTableRow = AdminCustomerRow & {
-  customerCode: string;
-  customerGroup: string;
-  membershipTier: string;
-};
+type CustomerTableRow = AdminCustomerRow;
 type CustomerRule = RuleType<string, string, unknown>;
-
-function stableSeed(id: string): number {
-  return [...id].reduce((seed, char) => (seed * 31 + char.charCodeAt(0)) >>> 0, 7);
-}
-
-function enrichCustomer(row: AdminCustomerRow): CustomerTableRow {
-  const seed = stableSeed(row.id);
-  return {
-    ...row,
-    customerCode: (row as Partial<CustomerTableRow>).customerCode ?? "C-" + (seed % 900000 + 100000).toString(),
-    customerGroup: (row as Partial<CustomerTableRow>).customerGroup ?? PREVIEW_CUSTOMER_GROUPS[seed % PREVIEW_CUSTOMER_GROUPS.length]!.id,
-    membershipTier: (row as Partial<CustomerTableRow>).membershipTier ?? PREVIEW_MEMBERSHIP_LEVELS[(seed >> 3) % PREVIEW_MEMBERSHIP_LEVELS.length]!.id,
-  };
-}
+type CustomerBulkSelectionPreview = AppGridSelectionSnapshot & {
+  kind: "serverSelectionPreview";
+};
 
 function customerColumns(locale: PreviewLocale): GridColumnDef<CustomerTableRow>[] {
   const fa = locale === "fa";
   return [
     { id: "name", header: fa ? "مشتری" : "Customer", accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 230, minWidth: 180, filterKind: "text", sortable: true, resizable: true },
-    { id: "customerCode", header: fa ? "کد مشتری" : "Customer code", accessor: (row) => row.customerCode, width: 145, minWidth: 110, filterKind: "text", sortable: true, resizable: true },
-    { id: "contact", header: fa ? "راه ارتباطی" : "Contact", accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text" },
-    { id: "orders", header: fa ? "تعداد سفارش" : "Orders", accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString(fa ? "fa-IR" : "en-US"), width: 120, minWidth: 95, maxWidth: 150, sortable: true },
-    { id: "activity", header: fa ? "آخرین فعالیت" : "Last activity", accessor: (row) => row.lastActivityAt ?? "", cell: (row) => row.lastActivityAt ? formatJalaliDate(row.lastActivityAt, fa ? "fa" : "en") : "—", width: 140, minWidth: 110, sortable: true },
-    { id: "membershipTier", header: fa ? "سطح عضویت" : "Membership", accessor: (row) => row.membershipTier, width: 145, minWidth: 110 },
+    { id: "contact", header: fa ? "راه ارتباطی" : "Contact", accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text", sortable: true },
+    { id: "orders", header: fa ? "تعداد سفارش" : "Orders", accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString(fa ? "fa-IR" : "en-US"), width: 120, minWidth: 95, maxWidth: 150, filterKind: "number", sortable: true },
+    { id: "activity", header: fa ? "آخرین فعالیت" : "Last activity", accessor: (row) => row.lastActivityAt ?? "", cell: (row) => row.lastActivityAt ? formatJalaliDate(row.lastActivityAt, fa ? "fa" : "en") : "—", width: 140, minWidth: 110, filterKind: "date", sortable: true },
+    { id: "status", header: fa ? "وضعیت" : "Status", accessor: (row) => row.status, width: 110, minWidth: 90, filterKind: "status", enumOptions: [{ value: "Active", label: fa ? "فعال" : "Active" }] },
   ];
 }
 
-async function queryCustomers(query: GridServerQuery, columns: GridColumnDef<CustomerTableRow>[]) {
-  const page = (await queryAdminCustomersGrid(query)).page;
-  if (page.rows.length > 0 || page.total > 0) {
-    return { ...page, rows: page.rows.map(enrichCustomer) };
+/** Customer query must remain server-owned; empty, denied and failed results are never replaced by a client-side full-list fallback. */
+async function queryCustomers(query: GridServerQuery): Promise<{ rows: CustomerTableRow[]; total: number }> {
+  const result = await queryAdminCustomersGrid(query);
+  if (result.source === "error") {
+    throw new Error(result.message ?? "admin-customer-grid-query-failed");
   }
-  const listed = await loadAdminCustomers();
-  if (listed.state === "ok" && listed.data) {
-    return createClientGridQueryAdapter(listed.data.map(enrichCustomer), columns)(query);
+  if (!Array.isArray(result.page.rows)) {
+    throw new Error("admin-customer-grid-rows-invalid");
   }
-  return { ...page, rows: [] as CustomerTableRow[] };
+  const invalidIndex = result.page.rows.findIndex((row) =>
+    !row || typeof row.id !== "string" || row.id.trim().length === 0,
+  );
+  if (invalidIndex >= 0) {
+    throw new Error(`admin-customer-grid-row-id-invalid:${invalidIndex}`);
+  }
+  return { rows: result.page.rows, total: result.page.total };
 }
 
 function selectedRows(value: unknown): CustomerTableRow[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
+  return value.flatMap((item): CustomerTableRow[] => {
     if (typeof item === "string" && item.trim()) {
-      return [enrichCustomer({
+      return [{
         id: item,
         actorUserId: item,
         displayName: item,
@@ -86,21 +76,41 @@ function selectedRows(value: unknown): CustomerTableRow[] {
         orderCount: 0,
         lastActivityAt: null,
         status: "Active",
-      })];
+      }];
     }
-    if (!item || typeof item !== "object") return [];
+    if (!item || typeof item !== "object" || "kind" in item) return [];
     const row = item as Partial<AdminCustomerRow>;
-    if (!row.id) return [];
-    return [enrichCustomer({
+    if (typeof row.id !== "string" || !row.id.trim()) return [];
+    return [{
       id: row.id,
-      actorUserId: row.actorUserId ?? row.id,
-      displayName: row.displayName ?? row.id,
-      contact: row.contact ?? "—",
-      orderCount: row.orderCount ?? 0,
-      lastActivityAt: row.lastActivityAt ?? null,
-      status: row.status ?? "Active",
-    })];
+      actorUserId: typeof row.actorUserId === "string" && row.actorUserId.trim() ? row.actorUserId : row.id,
+      displayName: typeof row.displayName === "string" && row.displayName.trim() ? row.displayName : row.id,
+      contact: typeof row.contact === "string" ? row.contact : "—",
+      orderCount: typeof row.orderCount === "number" && Number.isFinite(row.orderCount) ? row.orderCount : 0,
+      lastActivityAt: typeof row.lastActivityAt === "string" ? row.lastActivityAt : null,
+      status: typeof row.status === "string" ? row.status : "Active",
+    }];
   });
+}
+
+function selectedBulkSelection(value: unknown): CustomerBulkSelectionPreview | null {
+  if (!Array.isArray(value)) return null;
+  const marker = value.find((item) =>
+    item && typeof item === "object" &&
+    (item as { kind?: unknown }).kind === "serverSelectionPreview",
+  ) as Partial<CustomerBulkSelectionPreview> | undefined;
+  if (
+    !marker ||
+    typeof marker.selectionId !== "string" ||
+    typeof marker.selectedCount !== "number" ||
+    !marker.query
+  ) return null;
+  return {
+    kind: "serverSelectionPreview",
+    selectionId: marker.selectionId,
+    selectedCount: marker.selectedCount,
+    query: marker.query,
+  };
 }
 
 function CustomerPicker({
@@ -118,16 +128,53 @@ function CustomerPicker({
   const culture = fa ? "fa-IR" : "en-US";
   const direction = fa ? "rtl" : "ltr";
   const rows = useMemo(() => selectedRows(value), [value]);
+  const bulkSelection = useMemo(() => selectedBulkSelection(value), [value]);
   const columns = useMemo(() => customerColumns(locale), [locale]);
-  const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query, columns), [columns]);
+  const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query), []);
   const [open, setOpen] = useState(false);
-  const selectedPageResolver = useCallback(async (selected: readonly CustomerTableRow[]) => selected.map(enrichCustomer), []);
+  const createPreviewSelection = useCallback(async (_query: GridServerQuery, total: number) => ({
+    selectionId: `preview-customer-selection-${Date.now()}`,
+    selectedCount: total,
+  }), []);
+  const allMatchingAction = useMemo(() => ({
+    label: fa ? "انتخاب همه نتایج مطابق فیلتر" : "Select all results matching filters",
+    resultCountLabel: (count: number) => fa
+      ? `${count.toLocaleString(culture)} مشتری مطابق فیلتر پیدا شد`
+      : `${count.toLocaleString(culture)} customers match the filters`,
+    description: (count: number) => fa
+      ? "این عملیات همه نتایج در تمام صفحات را انتخاب می‌کند، نه فقط صفحه فعلی."
+      : "This selects matching results across every page, not only the current page.",
+    confirmationTitle: fa ? "تأیید انتخاب همه نتایج" : "Confirm selection of all matching results",
+    confirmationDescription: (count: number) => fa
+      ? `تمام ${count.toLocaleString(culture)} نتیجه مطابق فیلترهای فعلی انتخاب می‌شوند.`
+      : `All ${count.toLocaleString(culture)} results matching the current filters will be selected.`,
+    confirmLabel: fa ? "بله، همه نتایج انتخاب شود" : "Select all matching results",
+    cancelLabel: fa ? "بازگشت" : "Go back",
+    processingLabel: fa ? "در حال آماده‌سازی..." : "Preparing selection...",
+    completedLabel: (count: number) => fa
+      ? `${count.toLocaleString(culture)} نتیجه مطابق فیلتر انتخاب شد`
+      : `${count.toLocaleString(culture)} matching results selected`,
+    previewOnlyLabel: fa
+      ? "این فقط پیش‌نمایش است؛ شناسه‌ای به مرورگر منتقل یا در سرور ذخیره نشده است. اتصال Session سرور پس از تأیید طراحی انجام می‌شود."
+      : "Preview only: no IDs were sent to the browser or persisted. Server selection sessions will be connected after design approval.",
+    errorLabel: fa ? "پیش‌نمایش انتخاب همه نتایج انجام نشد." : "Could not prepare the all-matching selection preview.",
+    clearLabel: fa ? "لغو انتخاب نتایج فیلترشده" : "Clear filtered selection",
+    onSelect: createPreviewSelection,
+  }), [createPreviewSelection, culture, fa]);
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/30 p-2">
       <div className="min-w-0">
-        <p className="text-sm font-medium">{rows.length.toLocaleString(culture)} {fa ? "مشتری انتخاب‌شده" : "selected customers"}</p>
-        {rows.length === 0 ? <p className="mt-0.5 text-xs text-muted">{fa ? "هنوز مشتری‌ای انتخاب نشده است." : "No customers selected yet."}</p> : null}
+        <p className="text-sm font-medium">
+          {rows.length.toLocaleString(culture)} {fa ? "انتخاب دستی" : "manually selected"}
+        </p>
+        {bulkSelection ? (
+          <p className="mt-1 text-xs text-info">
+            {allMatchingAction.completedLabel(bulkSelection.selectedCount)} · {fa ? "پیش‌نمایش" : "preview"}
+          </p>
+        ) : rows.length === 0 ? (
+          <p className="mt-0.5 text-xs text-muted">{fa ? "هنوز مشتری‌ای انتخاب نشده است." : "No customers selected yet."}</p>
+        ) : null}
       </div>
       <Button type="button" tone="secondary" onClick={() => setOpen(true)} data-testid="promotion-customer-open-picker">
         {fa ? "مدیریت انتخاب مشتریان" : "Manage customers"}
@@ -139,25 +186,41 @@ function CustomerPicker({
           onChange([...next]);
           setOpen(false);
         }}
+        onConfirmSelection={(selection) => {
+          const next: unknown[] = [...selection.rows];
+          if (selection.allMatching) {
+            next.push({
+              kind: "serverSelectionPreview",
+              selectionId: selection.allMatching.selectionId,
+              selectedCount: selection.allMatching.selectedCount,
+              query: selection.allMatching.query,
+            } satisfies CustomerBulkSelectionPreview);
+          }
+          onChange(next);
+          setOpen(false);
+        }}
         title={label}
-        description={fa ? "جستجو، انتخاب چند مشتری در صفحه‌های مختلف و بازبینی فهرست انتخاب‌شده‌ها در همین پنجره." : "Search, select customers across pages, and review the selected list in this dialog."}
+        description={fa
+          ? "جستجوی سریع و پیشرفته، انتخاب در صفحه‌های مختلف و بازبینی انتخاب‌ها در همین پنجره."
+          : "Use quick and advanced search, select across pages, and review selections in this dialog."}
         columns={columns}
         queryAdapter={queryAdapter}
         initialSelected={rows}
-        selectedPageResolver={selectedPageResolver}
+        initialAllMatchingSelection={bulkSelection}
         locale={locale}
         direction={direction}
         culture={culture}
         gridId="grid.promotion.customer-target"
         testId="promotion-customer-picker"
         allLabel={fa ? "همه مشتریان" : "All customers"}
-        selectedLabel={fa ? "انتخاب‌شده‌ها" : "Selected"}
+        selectedLabel={fa ? "انتخاب‌شده‌های دستی" : "Manual selections"}
         confirmLabel={fa ? "تأیید انتخاب" : "Confirm selection"}
         cancelLabel={fa ? "انصراف" : "Cancel"}
-        emptyLabel={fa ? "مشتری‌ای انتخاب نشده است." : "No customers selected."}
-        clearLabel={fa ? "پاک‌کردن انتخاب‌ها" : "Clear selection"}
+        emptyLabel={fa ? "مشتری‌ای به‌صورت دستی انتخاب نشده است." : "No customers selected manually."}
+        clearLabel={fa ? "پاک‌کردن همه انتخاب‌ها" : "Clear all selections"}
         rowNoun={{ fa: "مشتری", en: "customers" }}
         pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
+        allMatchingAction={allMatchingAction}
       />
     </div>
   );
@@ -285,6 +348,7 @@ function CustomerRuleEditor({
           selectedCountLabel={(count) => fa ? `${count.toLocaleString("fa-IR")} مورد انتخاب‌شده` : `${count.toLocaleString("en-US")} selected`}
           moreSelectedLabel={(count) => fa ? `${count.toLocaleString("fa-IR")} مورد دیگر` : `${count.toLocaleString("en-US")} more`}
           selectedPreviewLimit={4}
+          formatCount={(count) => count.toLocaleString(fa ? "fa-IR" : "en-US")}
           testId={"promotion-customer-value-" + field.name}
         />
       ) : null}
