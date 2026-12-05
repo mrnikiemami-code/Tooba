@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
@@ -30,6 +31,9 @@ internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock cl
             await tx.CommitAsync(token);
             return Snapshot(prior);
         }
+        // A request ID is an idempotency key, never a bearer credential. Do not return another actor's receipt.
+        if (await db.Set<CampaignCustomerEditSession>().AsNoTracking().AnyAsync(x => x.SessionId == requestId, token))
+            Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, side, criterionId, token);
         if (campaign.Revision != expectedCampaignRevision || (set?.Revision ?? 0) != expectedSetRevision) Conflict();
         var session = CampaignCustomerEditSession.Create(requestId, scope.ActorUserId, campaign, side, criterionId, set, clock.UtcNow);
@@ -39,6 +43,11 @@ internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock cl
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
             return Snapshot(session);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Covers races on a request ID across different campaign locks.
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
         finally { db.Entry(session).State = EntityState.Detached; }
     }
