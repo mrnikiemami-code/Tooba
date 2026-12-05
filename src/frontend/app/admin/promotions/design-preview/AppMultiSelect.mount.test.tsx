@@ -1,4 +1,4 @@
-import "../../features/order-carrier-execution/install-jsdom-globals.ts";
+import "../../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement, useState } from "react";
 import test from "node:test";
@@ -10,8 +10,8 @@ import {
   q,
   qq,
   setInputValue,
-} from "../../features/order-carrier-execution/test-dom-harness.ts";
-import { AppMultiSelect } from "./AppMultiSelect.tsx";
+} from "../../../../features/order-carrier-execution/test-dom-harness.ts";
+import { AppMultiSelect } from "../../../../design-system";
 
 const OPTIONS = [
   { value: "bronze", label: "Bronze" },
