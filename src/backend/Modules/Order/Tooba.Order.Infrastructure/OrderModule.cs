@@ -17,6 +17,7 @@ using Tooba.Order.Application.ReservationCycle.Policies;
 using Tooba.Order.Application.ReservationCycle.Services;
 using Tooba.Order.Application.Seller.Policies;
 using Tooba.Order.Contracts.Fulfillment;
+using Tooba.Order.Contracts.Admin;
 using Tooba.Order.Contracts.Notifications;
 using Tooba.Order.Contracts.Payments;
 using Tooba.Order.Contracts.Returns;
@@ -62,7 +63,11 @@ public sealed class OrderModule : IToobaModule
         services.AddScoped<IAdminOrderCompletenessStore, AdminOrderCompletenessStore>();
         services.AddScoped<Application.Admin.OrdersGrid.Ports.IAdminOrdersGridReader, Admin.OrdersGrid.AdminOrdersGridReader>();
         services.AddScoped<Application.Admin.LegacyList.Ports.IAdminOrderListStore, Admin.LegacyList.AdminOrderListStore>();
-        services.AddScoped<Application.Admin.Customers.Ports.IAdminCustomersGridReader, Admin.Customers.AdminCustomersGridReader>();
+        services.AddScoped<Admin.Customers.AdminCustomersGridReader>();
+        services.AddScoped<Application.Admin.Customers.Ports.IAdminCustomersGridReader>(
+            sp => sp.GetRequiredService<Admin.Customers.AdminCustomersGridReader>());
+        services.AddScoped<IAdminCustomerSelectionSource>(
+            sp => sp.GetRequiredService<Admin.Customers.AdminCustomersGridReader>());
         services.AddScoped<Application.Admin.Dashboard.Ports.IAdminOrderDashboardMetricsStore, Admin.Dashboard.AdminOrderDashboardMetricsStore>();
         services.AddScoped<Application.Admin.Sellers.Ports.ISellerOrderCountReader, Admin.Sellers.SellerOrderCountReader>();
         services.AddScoped<Tooba.Order.Contracts.Admin.IAdminOrderDashboardMetricsPort, Admin.AdminOrderDashboardMetricsPort>();
