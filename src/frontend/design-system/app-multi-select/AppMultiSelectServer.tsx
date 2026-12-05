@@ -22,7 +22,8 @@ export type AppMultiSelectServerProps<T extends { id: string }> = {
   disabled?: boolean;
   testId?: string;
   selectedCountLabel: (count: number) => string;
-  formatCount: (count: number) => string;
+  /** @deprecated selectedCountLabel supplies the entire localized count. */
+  formatCount?: (count: number) => string;
   dialog: Pick<AppGridSelectionDialogProps<T>,
     "description" | "columns" | "queryAdapter" | "locale" | "direction" |
     "culture" | "gridId" | "testId" | "allLabel" | "selectedLabel" |
@@ -35,7 +36,7 @@ export type AppMultiSelectServerProps<T extends { id: string }> = {
 /** Internal large-selection presentation; reuse the canonical grid dialog and its session lifecycle. */
 export function AppMultiSelectServer<T extends { id: string }>({
   value, onChange, label, placeholder, disabled = false, testId,
-  selectedCountLabel, formatCount, dialog,
+  selectedCountLabel, dialog,
 }: AppMultiSelectServerProps<T>) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -56,16 +57,11 @@ export function AppMultiSelectServer<T extends { id: string }>({
         disabled={disabled}
         onClick={() => setOpen(true)}
         data-testid={testId}
-        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 flex-1 truncate">
           {count > 0 ? selectedCountLabel(count) : placeholder ?? label}
         </span>
-        {count > 0 ? (
-          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs tabular-nums">
-            {formatCount(count)}
-          </span>
-        ) : null}
         <ChevronDown size={16} className="shrink-0" aria-hidden />
       </button>
       <AppGridSelectionDialog<T>

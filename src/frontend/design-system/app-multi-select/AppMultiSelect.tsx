@@ -6,7 +6,6 @@ import { AppMultiSelectServer, type AppMultiSelectServerProps } from "./AppMulti
 export type { AppMultiSelectServerProps } from "./AppMultiSelectServer.tsx";
 import {
   filterAppMultiSelectOptions,
-  summarizeAppMultiSelectSelection,
   type AppMultiSelectOption,
 } from "./model.ts";
 
@@ -23,12 +22,16 @@ export type AppMultiSelectLocalProps = {
   emptyLabel: string;
   disabled?: boolean;
   testId?: string;
-  /** Maximum number of selected labels shown in the compact vertical summary. */
+  /** @deprecated No external selected rows are rendered. */
   selectedPreviewLimit?: number;
   selectedCountLabel: (count: number) => string;
-  moreSelectedLabel: (count: number) => string;
+  /** @deprecated Retained for source compatibility. */
+  moreSelectedLabel?: (count: number) => string;
+  /** Caller-provided localized filter labels. */
+  filterLabels?: { all: string; selected: string };
   /** Locale-aware number formatting remains owned by the caller. */
-  formatCount: (count: number) => string;
+  /** @deprecated selectedCountLabel supplies the entire localized count. */
+  formatCount?: (count: number) => string;
 };
 
 export type AppMultiSelectProps<T extends { id: string } = { id: string }> =
@@ -51,28 +54,23 @@ function AppMultiSelectLocal({
   emptyLabel,
   disabled = false,
   testId,
-  selectedPreviewLimit = 4,
   selectedCountLabel,
-  moreSelectedLabel,
-  formatCount,
+  filterLabels,
 }: AppMultiSelectLocalProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
   const selectedValues = useMemo(() => [...new Set(value)], [value]);
-  const summary = useMemo(
-    () => summarizeAppMultiSelectSelection(options, selectedValues, selectedPreviewLimit),
-    [options, selectedValues, selectedPreviewLimit],
-  );
-  const filteredOptions = useMemo(
-    () => filterAppMultiSelectOptions(options, query),
-    [options, query],
-  );
   const selected = useMemo(() => new Set(selectedValues), [selectedValues]);
+  const filteredOptions = useMemo(
+    () => filterAppMultiSelectOptions(options, query).filter((option) => !selectedOnly || selected.has(option.value)),
+    [options, query, selectedOnly, selected],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -82,6 +80,7 @@ function AppMultiSelectLocal({
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
         setOpen(false);
         setQuery("");
+        setSelectedOnly(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -89,6 +88,7 @@ function AppMultiSelectLocal({
       event.preventDefault();
       setOpen(false);
       setQuery("");
+      setSelectedOnly(false);
       triggerRef.current?.focus();
     };
 
@@ -115,48 +115,21 @@ function AppMultiSelectLocal({
         type="button"
         aria-label={label}
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={open ? listId : undefined}
+        aria-describedby={`${listId}-summary`}
         disabled={disabled}
         onClick={() => {
           setOpen((current) => !current);
-          if (open) setQuery("");
+          if (open) { setQuery(""); setSelectedOnly(false); }
         }}
         data-testid={testId}
-        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <span className="min-w-0 truncate">
-          {summary.selectedCount > 0 ? selectedCountLabel(summary.selectedCount) : placeholder ?? label}
+        <span id={`${listId}-summary`} className="min-w-0 flex-1 truncate" aria-live="polite">
+          {selectedValues.length > 0 ? selectedCountLabel(selectedValues.length) : placeholder ?? label}
         </span>
-        {summary.selectedCount > 0 ? (
-          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs tabular-nums">
-            {formatCount(summary.selectedCount)}
-          </span>
-        ) : null}
         <ChevronDown size={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-
-      {summary.visible.length > 0 ? (
-        <ul
-          className="mt-2 grid min-w-0 gap-1"
-          aria-label={`${label} selected values`}
-          data-testid={testId ? `${testId}-selected-summary` : undefined}
-        >
-          {summary.visible.map((item) => (
-            <li
-              key={item.value}
-              className="flex min-w-0 items-start gap-2 rounded-ds border border-border/70 bg-secondary/40 px-3 py-2 text-sm"
-            >
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-              <span className="min-w-0 break-words">{item.label}</span>
-            </li>
-          ))}
-          {summary.hiddenCount > 0 ? (
-            <li className="px-3 py-1 text-xs text-muted">
-              {moreSelectedLabel(summary.hiddenCount)}
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
 
       {open ? (
         <div
@@ -178,6 +151,18 @@ function AppMultiSelectLocal({
             className="min-h-11 w-full rounded-ds border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
 
+          {filterLabels ? (
+            <div className="mt-2 grid grid-cols-2 gap-1 rounded-ds bg-secondary/50 p-1" role="group" aria-label={label}>
+              {([false, true] as const).map((only) => (
+                <button key={String(only)} type="button" aria-pressed={selectedOnly === only}
+                  disabled={disabled} onClick={() => setSelectedOnly(only)}
+                  data-testid={testId ? `${testId}-filter-${only ? "selected" : "all"}` : undefined}
+                  className={`min-h-9 min-w-0 rounded-ds px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-primary ${selectedOnly === only ? "bg-surface text-primary font-medium shadow-sm" : "text-muted hover:bg-surface/70"}`}>
+                  {only ? filterLabels.selected : filterLabels.all}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="mt-2 max-h-60 min-w-0 overflow-y-auto overscroll-contain" data-testid={testId ? `${testId}-options` : undefined}>
             {filteredOptions.length > 0 ? (
               <div className="grid w-full gap-1">
@@ -186,7 +171,7 @@ function AppMultiSelectLocal({
                   return (
                     <label
                       key={option.value}
-                      className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-ds px-3 py-2 text-sm transition-colors hover:bg-secondary/70 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                      className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-ds px-3 py-2 text-sm transition-colors hover:bg-secondary/70 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${selected.has(option.value) ? "bg-secondary/40" : ""}`}
                     >
                       <input
                         type="checkbox"
