@@ -7,10 +7,16 @@ import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../
 import { Button } from "../primitives/core.tsx";
 import { Dialog } from "../primitives/overlays.tsx";
 
+export type AppGridSelectionFilterSnapshot = {
+  search?: string;
+  filters: GridServerQuery["filters"];
+  advancedFilter?: GridServerQuery["advancedFilter"];
+};
+
 export type AppGridSelectionSnapshot = {
   selectionId: string;
   selectedCount: number;
-  query: GridServerQuery;
+  filterSnapshot: AppGridSelectionFilterSnapshot;
 };
 
 export type AppGridSelectionConfirmation<T> = {
@@ -31,7 +37,7 @@ export type AppGridSelectionAllMatchingAction = {
   previewOnlyLabel: string;
   errorLabel: string;
   clearLabel: string;
-  onSelect: (query: GridServerQuery, total: number) => Promise<{ selectionId: string; selectedCount: number }>;
+  onSelect: (filterSnapshot: AppGridSelectionFilterSnapshot, total: number) => Promise<{ selectionId: string; selectedCount: number }>;
 };
 
 export type AppGridSelectionDialogProps<T extends { id: string }> = {
@@ -259,14 +265,27 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     setAllMatchingLoading(true);
     setAllMatchingError(null);
     try {
-      const result = await allMatchingAction.onSelect(currentQuery, resultTotal);
+      const filterSnapshot: AppGridSelectionFilterSnapshot = {
+        search: currentQuery.search?.trim() || undefined,
+        filters: { ...currentQuery.filters },
+        advancedFilter: currentQuery.advancedFilter
+          ? {
+              conditions: currentQuery.advancedFilter.conditions.map((condition) => ({
+                ...condition,
+                value: { ...condition.value },
+              })),
+              connectors: [...currentQuery.advancedFilter.connectors],
+            }
+          : undefined,
+      };
+      const result = await allMatchingAction.onSelect(filterSnapshot, resultTotal);
       if (!result.selectionId.trim() || !Number.isFinite(result.selectedCount) || result.selectedCount < 0) {
         throw new Error("invalid-selection-preview-result");
       }
       setAllMatching({
         selectionId: result.selectionId,
         selectedCount: result.selectedCount,
-        query: currentQuery,
+        filterSnapshot,
       });
       setAllMatchingConfirmOpen(false);
     } catch {
