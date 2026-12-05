@@ -279,9 +279,12 @@ function CustomerRuleEditor({
           value={value}
           onChange={(next) => onChange({ ...rule, value: next })}
           label={fieldLabel}
-          placeholder={fa ? "انتخاب مقادیر" : "Select values"}
+          placeholder={fa ? `انتخاب ${fieldLabel}` : `Select ${fieldLabel}`}
           searchLabel={fa ? "جستجوی مقدار" : "Search values"}
           emptyLabel={fa ? "موردی یافت نشد" : "No results"}
+          selectedCountLabel={(count) => fa ? `${count.toLocaleString("fa-IR")} مورد انتخاب‌شده` : `${count.toLocaleString("en-US")} selected`}
+          moreSelectedLabel={(count) => fa ? `${count.toLocaleString("fa-IR")} مورد دیگر` : `${count.toLocaleString("en-US")} more`}
+          selectedPreviewLimit={4}
           testId={"promotion-customer-value-" + field.name}
         />
       ) : null}
