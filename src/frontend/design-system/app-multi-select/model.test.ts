@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  filterAppMultiSelectOptions,
+  summarizeAppMultiSelectSelection,
+  type AppMultiSelectOption,
+} from "./model.ts";
+
+const options: AppMultiSelectOption[] = [
+  { value: "bronze", label: "Bronze", searchText: "برنز" },
+  { value: "silver", label: "Silver", searchText: "نقره‌ای" },
+  { value: "gold", label: "Gold", searchText: "طلایی" },
+  { value: "diamond", label: "Diamond", searchText: "الماسی" },
+  { value: "disabled", label: "Disabled", disabled: true },
+];
+
+test("search matches labels and caller-supplied search text without case sensitivity", () => {
+  assert.deepEqual(filterAppMultiSelectOptions(options, "SIL"), [options[1]]);
+  assert.deepEqual(filterAppMultiSelectOptions(options, "نقره"), [options[1]]);
+  assert.deepEqual(filterAppMultiSelectOptions(options, "  "), options);
+});
+
+test("selection summary is vertical and bounded to the requested number of labels", () => {
+  const summary = summarizeAppMultiSelectSelection(
+    options,
+    ["bronze", "silver", "gold", "diamond", "bronze"],
+    3,
+  );
+  assert.equal(summary.selectedCount, 4);
+  assert.deepEqual(summary.visible.map((item) => item.value), ["bronze", "silver", "gold"]);
+  assert.equal(summary.hiddenCount, 1);
+});
+
+test("unknown selected IDs remain counted instead of being silently discarded", () => {
+  const summary = summarizeAppMultiSelectSelection(options, ["bronze", "deleted-id"], 4);
+  assert.equal(summary.selectedCount, 2);
+  assert.deepEqual(summary.visible, [{ value: "bronze", label: "Bronze" }]);
+  assert.equal(summary.hiddenCount, 1);
+});
+
+test("preview limit is clamped to a non-negative integer", () => {
+  const summary = summarizeAppMultiSelectSelection(options, ["bronze", "silver"], -2);
+  assert.equal(summary.visible.length, 0);
+  assert.equal(summary.hiddenCount, 2);
+});
