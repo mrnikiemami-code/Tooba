@@ -34,12 +34,7 @@ type CustomerTableRow = AdminCustomerRow & {
   customerGroup: string;
   membershipTier: string;
 };
-type CustomerCriterionField =
-  | typeof PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier
-  | typeof PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId
-  | typeof PREVIEW_CUSTOMER_FIELD_NAMES.customerSegment;
 type CustomerRule = RuleType<string, string, unknown>;
-type CriterionBucket = "include" | "exclude";
 
 function stableSeed(id: string): number {
   return [...id].reduce((seed, char) => (seed * 31 + char.charCodeAt(0)) >>> 0, 7);
@@ -453,7 +448,6 @@ export function PreviewTargetCustomers({
   onChange: (target: PreviewCustomerTarget) => void;
 }) {
   const fa = locale === "fa";
-  const serial = useRef(0);
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
   const includeRules = directRules(target.include);
@@ -497,28 +491,6 @@ export function PreviewTargetCustomers({
   ], []);
 
   const patch = (next: Partial<PreviewCustomerTarget>) => onChange({ ...target, ...next });
-  const nextId = () => {
-    serial.current += 1;
-    return "customer-criterion-" + serial.current;
-  };
-
-  const addCriterion = (bucket: CriterionBucket, field: CustomerCriterionField) => {
-    const current = bucket === "include" ? target.include : target.exclude;
-    if (hasCriterion(current, field)) {
-      if (bucket === "include" && target.mode !== "selected") patch({ mode: "selected" });
-      return;
-    }
-    const rule: CustomerRule = { id: nextId(), field, operator: "in", value: [] };
-    const next: PreviewCustomerCondition = {
-      ...current,
-      combinator: bucket === "include" ? current.combinator : "or",
-      not: false,
-      rules: [...current.rules, rule],
-    };
-    if (bucket === "include") patch({ mode: "selected", include: next });
-    else patch({ exclude: next });
-  };
-
   const [activeTab, setActiveTab] = useState<"include" | "exclude">("include");
   const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const exclusionCount = countConditionItems(target.exclude);
