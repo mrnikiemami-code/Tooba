@@ -4,6 +4,8 @@ import {
   previewCloneCustomerTarget,
   previewCustomerTargetIssue,
   previewCustomerTargetMatches,
+  previewCustomerConditionSelectedCount,
+  previewCustomerConditionHasCriteria,
   previewEmptyCustomerTarget,
   previewSelectedCustomers,
   type PreviewCustomerCondition,
@@ -93,4 +95,25 @@ test("customer groups can be selected dynamically and exclusions remain higher p
     previewCustomerTargetMatches(target(include, empty), { ...facts, customerGroups: ["retail"] }),
     true,
   );
+});
+
+
+test("server-selection preview metadata never masquerades as customer IDs", () => {
+  const marker = {
+    kind: "serverSelectionPreview",
+    selectionId: "preview-session-1",
+    selectedCount: 15000,
+    query: { page: 1, pageSize: 20, sorts: [], filters: {} },
+  };
+  const include = condition([rule("customerPartyId", "in", [marker])]);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), facts), false);
+  assert.deepEqual(previewSelectedCustomers(target(include, empty)), []);
+  assert.equal(previewCustomerConditionSelectedCount(include), 15000);
+  assert.equal(previewCustomerConditionHasCriteria(include), true);
+});
+
+test("an authored incomplete exclusion warns but contributes zero selected customers", () => {
+  const incomplete = condition([rule("customerPartyId", "in", [])]);
+  assert.equal(previewCustomerConditionHasCriteria(incomplete), true);
+  assert.equal(previewCustomerConditionSelectedCount(incomplete), 0);
 });
