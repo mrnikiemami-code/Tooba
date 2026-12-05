@@ -23,6 +23,8 @@ import {
   PREVIEW_CUSTOMER_FIELD_NAMES,
   previewEmptyCustomerTarget,
   previewCustomerTargetIssue,
+  previewCustomerConditionSelectedCount,
+  previewCustomerConditionHasCriteria,
   type PreviewCustomerTarget,
   type PreviewCustomerCondition,
 } from "./preview-model-customers.ts";
@@ -479,19 +481,6 @@ function isComplete(rule: CustomerRule): boolean {
   return Array.isArray(rule.value) && rule.value.length > 0;
 }
 
-function countConditionItems(condition: PreviewCustomerCondition): number {
-  return condition.rules.reduce((total, node) => {
-    if (isGroup(node)) return total + countConditionItems(node);
-    const rule = node as CustomerRule;
-    const selectedCount = Array.isArray(rule.value)
-      ? rule.value.length
-      : rule.value == null || rule.value === ""
-        ? 0
-        : 1;
-    return total + Math.max(1, selectedCount);
-  }, 0);
-}
-
 function hasUnsupportedSimpleCriteria(condition: PreviewCustomerCondition): boolean {
   return directRules(condition).some((rule) =>
     (
@@ -515,6 +504,7 @@ export function PreviewTargetCustomers({
   onChange: (target: PreviewCustomerTarget) => void;
 }) {
   const fa = locale === "fa";
+  const culture = fa ? "fa-IR" : "en-US";
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
   const includeRules = directRules(target.include);
@@ -558,9 +548,16 @@ export function PreviewTargetCustomers({
   ], []);
 
   const patch = (next: Partial<PreviewCustomerTarget>) => onChange({ ...target, ...next });
-  const [activeTab, setActiveTab] = useState<"include" | "exclude">("include");
-  const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
-  const exclusionCount = countConditionItems(target.exclude);
+  const [activePanel, setActivePanel] = useState<"all" | "dynamic" | "exclude">(
+    () => target.mode === "selected" ? "dynamic" : "all",
+  );
+  useEffect(() => {
+    if (activePanel === "exclude") return;
+    setActivePanel(target.mode === "selected" ? "dynamic" : "all");
+  }, [activePanel, target.mode]);
+
+  const exclusionCount = previewCustomerConditionSelectedCount(target.exclude);
+  const hasExclusionCriteria = previewCustomerConditionHasCriteria(target.exclude);
   const incompleteInclude = includeRules.some((rule) => !isComplete(rule));
   const incompleteExclude = excludeRules.some((rule) => !isComplete(rule));
 
@@ -570,128 +567,123 @@ export function PreviewTargetCustomers({
         <div>
           <h3 className="text-sm font-semibold">{messages.customerTargetTitle}</h3>
           <p className="mt-1 text-xs text-muted">
-            {fa ? "ابتدا مشخص کنید همه مشتریان مشمول باشند یا مخاطب را به‌صورت پویا تعیین کنید." : "Choose whether all customers are included or define the audience dynamically."}
+            {fa
+              ? "مشتریان مشمول و مستثنی را از همین بخش مدیریت کنید."
+              : "Manage included and excluded customers from this single section."}
           </p>
         </div>
 
-        <div className="grid min-w-0 grid-cols-2 gap-2" role="group" aria-label={fa ? "نحوه شمول مشتریان" : "Customer inclusion mode"}>
+        <div
+          className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3"
+          role="group"
+          aria-label={fa ? "انتخاب نحوه هدف‌گیری مشتریان" : "Customer targeting mode"}
+        >
           <Button
             type="button"
-            tone={target.mode === "all" ? "primary" : "secondary"}
-            className="min-h-11 px-3 text-sm"
-            aria-pressed={target.mode === "all"}
-            onClick={() => patch({ mode: "all" })}
+            tone="ghost"
+            className={`min-h-11 w-full px-3 text-sm ${activePanel === "all" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            aria-pressed={activePanel === "all"}
+            onClick={() => {
+              patch({ mode: "all" });
+              setActivePanel("all");
+            }}
             data-testid="promotion-target-mode-all"
           >
             {fa ? "همه مشتریان" : "All customers"}
           </Button>
           <Button
             type="button"
-            tone={target.mode === "selected" ? "primary" : "secondary"}
-            className="min-h-11 px-3 text-sm"
-            aria-pressed={target.mode === "selected"}
-            onClick={() => patch({ mode: "selected" })}
+            tone="ghost"
+            className={`min-h-11 w-full px-3 text-sm ${activePanel === "dynamic" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            aria-pressed={activePanel === "dynamic"}
+            onClick={() => {
+              patch({ mode: "selected" });
+              setActivePanel("dynamic");
+            }}
             data-testid="promotion-target-mode-dynamic"
           >
             {fa ? "انتخاب پویا" : "Dynamic selection"}
           </Button>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label={fa ? "بخش‌های هدف‌گیری مشتری" : "Customer targeting sections"}
-          className="flex min-w-0 flex-wrap gap-2 border-b border-border pb-2"
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
-            event.preventDefault();
-            const next = event.key === "Home"
-              ? "include"
-              : event.key === "End"
-                ? "exclude"
-                : activeTab === "include" ? "exclude" : "include";
-            setActiveTab(next);
-            tabButtons.current[next === "include" ? 0 : 1]?.focus();
-          }}
-        >
-          <button
-            ref={(element) => { tabButtons.current[0] = element; }}
-            id="promotion-target-tab-include"
+          <Button
             type="button"
-            role="tab"
-            aria-selected={activeTab === "include"}
-            aria-controls="promotion-target-panel-include"
-            tabIndex={activeTab === "include" ? 0 : -1}
-            onClick={() => setActiveTab("include")}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-ds px-4 text-sm font-medium transition-colors ${activeTab === "include" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
-            data-testid="promotion-target-tab-include"
+            tone="ghost"
+            className={`min-h-11 w-full px-3 text-sm ${activePanel === "exclude"
+              ? "bg-warning text-white"
+              : hasExclusionCriteria
+                ? "border border-warning/50 bg-warning/10 text-warning"
+                : "bg-secondary text-secondary-foreground"}`}
+            aria-pressed={activePanel === "exclude"}
+            onClick={() => setActivePanel("exclude")}
+            data-testid="promotion-target-mode-exclude"
           >
-            {fa ? "مشتریان مشمول" : "Included customers"}
-          </button>
-          <button
-            ref={(element) => { tabButtons.current[1] = element; }}
-            id="promotion-target-tab-exclude"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "exclude"}
-            aria-controls="promotion-target-panel-exclude"
-            tabIndex={activeTab === "exclude" ? 0 : -1}
-            onClick={() => setActiveTab("exclude")}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-ds px-4 text-sm font-medium transition-colors ${activeTab === "exclude" ? "bg-warning text-white" : exclusionCount > 0 ? "border border-warning/50 bg-warning/10 text-warning" : "bg-secondary text-secondary-foreground"}`}
-            data-testid="promotion-target-tab-exclude"
-          >
-            {fa ? "مشتریان مستثنی" : "Excluded customers"}
-            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activeTab === "exclude" ? "bg-white/20 text-white" : exclusionCount > 0 ? "bg-warning/15 text-warning" : "bg-surface text-muted"}`}>
-              {exclusionCount.toLocaleString(fa ? "fa-IR" : "en-US")}
+            <span>{fa ? "مشتریان مستثنی" : "Excluded customers"}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activePanel === "exclude" ? "bg-white/20 text-white" : hasExclusionCriteria ? "bg-warning/15 text-warning" : "bg-surface text-muted"}`}>
+              {exclusionCount.toLocaleString(culture)}
             </span>
-          </button>
+          </Button>
         </div>
 
-        {activeTab === "include" ? (
+        {activePanel === "all" ? (
           <div
-            id="promotion-target-panel-include"
-            role="tabpanel"
-            aria-labelledby="promotion-target-tab-include"
+            id="promotion-target-panel-all"
+            role="region"
+            aria-label={fa ? "همه مشتریان" : "All customers"}
             className="min-w-0"
           >
-            {target.mode === "selected" ? (
-              <Card className="min-w-0 !p-3 sm:!p-4">
-                <div className="mb-3">
-                  <h4 className="text-sm font-semibold">{fa ? "تعریف مخاطب پویا" : "Define a dynamic audience"}</h4>
-                  <p className="mt-1 text-xs text-muted">
-                    {fa ? "نوع انتخاب را اضافه کنید؛ هر انتخاب در همان سازنده مشترک نمایش داده می‌شود." : "Add a selection type; each selection uses the same shared builder."}
-                  </p>
+            <Card className="min-w-0 !p-3 sm:!p-4">
+              <p className="text-sm">
+                {fa
+                  ? "تمام مشتریان در محدوده مجاز کمپین مشمول هستند؛ هر مشتری ثبت‌شده در «مشتریان مستثنی» از دریافت تخفیف خارج می‌شود."
+                  : "All customers in the campaign's authorized scope are included; anyone matching an exclusion is still left out."}
+              </p>
+            </Card>
+          </div>
+        ) : activePanel === "dynamic" ? (
+          <div
+            id="promotion-target-panel-dynamic"
+            role="region"
+            aria-label={fa ? "انتخاب پویا" : "Dynamic selection"}
+            className="min-w-0"
+          >
+            <Card className="min-w-0 !p-3 sm:!p-4">
+              <div className="mb-3">
+                <h4 className="text-sm font-semibold">{fa ? "تعریف مخاطب پویا" : "Define a dynamic audience"}</h4>
+                <p className="mt-1 text-xs text-muted">
+                  {fa
+                    ? "نوع انتخاب را اضافه کنید؛ انتخاب مستقیم، سطح عضویت و گروه مشتریان از سازنده مشترک استفاده می‌کنند."
+                    : "Add a selection type; direct customers, membership levels and customer groups use the shared builder."}
+                </p>
+              </div>
+              {legacyComplex ? (
+                <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-muted">
+                  {fa
+                    ? "شرایط ترکیبی قبلی حفظ شده‌اند؛ برای ویرایش آن‌ها از بخش سازگاری پایین صفحه استفاده کنید."
+                    : "Legacy combined criteria are preserved; use the compatibility editor below to edit them."}
                 </div>
-                {legacyComplex ? (
-                  <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-muted">
-                    {fa ? "شرایط ترکیبی قبلی حفظ شده‌اند؛ برای ویرایش آن‌ها از بخش سازگاری پایین صفحه استفاده کنید." : "Legacy combined criteria are preserved; use the compatibility editor below to edit them."}
-                  </div>
-                ) : (
-                  <CustomerConditionTreeEditor
-                    value={target.include}
-                    onChange={(include) => patch({ include })}
-                    fields={fields}
-                    locale={locale}
-                    testId="promotion-target-include-builder"
-                    addConditionLabel={fa ? "نوع انتخاب پویا" : "Dynamic selection type"}
-                  />
-                )}
-                {issue || incompleteInclude ? (
-                  <p role="alert" className="mt-2 text-xs text-danger">
-                    {fa ? "برای تکمیل مخاطبان، نوع انتخاب و حداقل یک مقدار را مشخص کنید." : "Choose a selection type and at least one value to complete the audience."}
-                  </p>
-                ) : null}
-              </Card>
-            ) : (
-              <Card className="min-w-0 !p-3 sm:!p-4">
-                <p className="text-sm">{fa ? "تمام مشتریان مشمول کمپین هستند؛ مشتریان ثبت‌شده در تب «مشتریان مستثنی» از دریافت تخفیف خارج می‌شوند." : "All customers are included; customers listed in the Excluded customers tab are left out."}</p>
-              </Card>
-            )}
+              ) : (
+                <CustomerConditionTreeEditor
+                  value={target.include}
+                  onChange={(include) => patch({ include })}
+                  fields={fields}
+                  locale={locale}
+                  testId="promotion-target-include-builder"
+                  addConditionLabel={fa ? "نوع انتخاب پویا" : "Dynamic selection type"}
+                />
+              )}
+              {issue || incompleteInclude ? (
+                <p role="alert" className="mt-2 text-xs text-danger">
+                  {fa
+                    ? "برای تکمیل مخاطبان، نوع انتخاب و حداقل یک مقدار را مشخص کنید."
+                    : "Choose a selection type and at least one value to complete the audience."}
+                </p>
+              ) : null}
+            </Card>
           </div>
         ) : (
           <div
             id="promotion-target-panel-exclude"
-            role="tabpanel"
-            aria-labelledby="promotion-target-tab-exclude"
+            role="region"
+            aria-label={fa ? "مشتریان مستثنی" : "Excluded customers"}
             className="min-w-0"
           >
             <Card className="min-w-0 !p-3 sm:!p-4">
@@ -699,15 +691,21 @@ export function PreviewTargetCustomers({
                 <div>
                   <h4 className="text-sm font-semibold">{fa ? "مشتریان مستثنی" : "Excluded customers"}</h4>
                   <p className="mt-1 text-xs text-muted">
-                    {fa ? "هر مشتری که با یکی از موارد زیر تطبیق داشته باشد، حتی اگر مشمول باشد، تخفیف نمی‌گیرد." : "Anyone matching an exclusion is left out, even if they match the inclusion criteria."}
+                    {fa
+                      ? "هر مشتری که با یکی از موارد زیر تطبیق داشته باشد، حتی اگر مشمول باشد، تخفیف نمی‌گیرد."
+                      : "Anyone matching an exclusion is left out, even if they match the inclusion criteria."}
                   </p>
                 </div>
                 <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-warning">
-                  {exclusionCount.toLocaleString(fa ? "fa-IR" : "en-US")} {fa ? "مورد" : "items"}
+                  {exclusionCount.toLocaleString(culture)} {fa ? "مورد انتخاب‌شده" : "selected"}
                 </span>
               </div>
               {legacyComplex ? (
-                <p className="text-xs text-muted">{fa ? "استثناهای ترکیبی قبلی در بخش سازگاری پایین صفحه حفظ شده‌اند." : "Legacy combined exclusions are preserved in the compatibility editor below."}</p>
+                <p className="text-xs text-muted">
+                  {fa
+                    ? "استثناهای ترکیبی قبلی در بخش سازگاری پایین صفحه حفظ شده‌اند."
+                    : "Legacy combined exclusions are preserved in the compatibility editor below."}
+                </p>
               ) : (
                 <CustomerConditionTreeEditor
                   value={target.exclude}
@@ -723,7 +721,11 @@ export function PreviewTargetCustomers({
                 />
               )}
               {incompleteExclude ? (
-                <p className="mt-2 text-xs text-warning">{fa ? "استثنای ناقص هنوز هیچ مشتری‌ای را حذف نمی‌کند." : "An incomplete exclusion does not exclude any customers yet."}</p>
+                <p className="mt-2 text-xs text-warning">
+                  {fa
+                    ? "استثنای ناقص ثبت شده است؛ تا زمان انتخاب مقدار، هیچ مشتری‌ای حذف نمی‌شود."
+                    : "An incomplete exclusion has been authored; no customers are excluded until a value is selected."}
+                </p>
               ) : null}
             </Card>
           </div>
@@ -731,7 +733,9 @@ export function PreviewTargetCustomers({
 
         {legacyComplex ? (
           <details className="rounded-lg border border-border bg-secondary/20 p-3">
-            <summary className="cursor-pointer text-xs font-semibold">{fa ? "ویرایش ساختار ترکیبی قبلی" : "Edit legacy combined criteria"}</summary>
+            <summary className="cursor-pointer text-xs font-semibold">
+              {fa ? "ویرایش ساختار ترکیبی قبلی" : "Edit legacy combined criteria"}
+            </summary>
             <div className="mt-3 space-y-3">
               <CustomerConditionTreeEditor
                 value={target.include}
@@ -754,7 +758,9 @@ export function PreviewTargetCustomers({
         ) : null}
 
         <p className="text-[11px] text-muted">
-          {fa ? "فهرست مشتریان انتخاب‌شده فقط داخل پنجره جدول بازبینی می‌شود؛ در فرم اصلی تگ یا ردیف جداگانه برای هر مشتری نمایش داده نمی‌شود." : "Selected customers are reviewed inside the grid dialog; the main form never renders one tag or row per customer."}
+          {fa
+            ? "فهرست مشتریان انتخاب‌شده فقط داخل پنجره جدول بازبینی می‌شود؛ در فرم اصلی تگ یا ردیف جداگانه برای هر مشتری نمایش داده نمی‌شود."
+            : "Selected customers are reviewed inside the grid dialog; the main form never renders one tag or row per customer."}
         </p>
       </div>
     </section>
