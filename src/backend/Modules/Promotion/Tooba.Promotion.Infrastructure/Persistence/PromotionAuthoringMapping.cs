@@ -97,6 +97,9 @@ internal static class PromotionAuthoringMapping
             b.Property(x => x.SelectionSetId).ValueGeneratedNever();
             b.Property(x => x.ReferenceKind).HasMaxLength(32).IsRequired();
             b.HasIndex(x => x.NodeId).IsUnique().HasDatabaseName("ux_promotion_condition_selection_sets_node");
+            // Explicitly freeze the composite FK index instead of relying on provider conventions.
+            b.HasIndex(x => new { x.PromotionVersionId, x.NodeId, x.NodeDepth })
+                .HasDatabaseName("ix_promotion_condition_selection_sets_version_node");
             b.HasOne<PromotionConditionNode>().WithMany()
                 .HasForeignKey(x => new { x.PromotionVersionId, x.NodeId, x.NodeDepth })
                 .HasPrincipalKey(x => new { x.PromotionVersionId, x.NodeId, x.Depth })

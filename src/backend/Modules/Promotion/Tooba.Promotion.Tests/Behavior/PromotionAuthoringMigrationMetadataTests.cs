@@ -127,6 +127,28 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.Contains("Cannot downgrade while campaign customer selections exist", down);
     }
 
+    [Fact]
+    public void Rule_selection_set_composite_foreign_key_index_is_explicit_and_additive()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var actual = db.GetService<IDesignTimeModel>().Model;
+        var entity = actual.FindEntityType(typeof(PromotionConditionSelectionSet))!;
+        var index = Assert.Single(entity.GetIndexes().Where(x => x.GetDatabaseName() == "ix_promotion_condition_selection_sets_version_node"));
+        Assert.False(index.IsUnique);
+        Assert.Equal(new[] { "PromotionVersionId", "NodeId", "NodeDepth" }, index.Properties.Select(x => x.Name).ToArray());
+        var unique = Assert.Single(entity.GetIndexes().Where(x => x.GetDatabaseName() == "ux_promotion_condition_selection_sets_node"));
+        Assert.True(unique.IsUnique);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261205164000_CampaignCustomerEditSessions", "20261205195000_PromotionSelectionSetForeignKeyIndex");
+        Assert.Contains("CREATE INDEX ix_promotion_condition_selection_sets_version_node ON promotion.promotion_condition_selection_sets (promotion_version_id, node_id, node_depth)", up);
+        Assert.DoesNotContain("ALTER TABLE", up);
+        Assert.DoesNotContain("DROP TABLE", up);
+        Assert.DoesNotContain("DELETE FROM", up);
+        var down = migrator.GenerateScript("20261205195000_PromotionSelectionSetForeignKeyIndex", "20261205164000_CampaignCustomerEditSessions");
+        Assert.Contains("DROP INDEX promotion.ix_promotion_condition_selection_sets_version_node", down);
+        Assert.DoesNotContain("DROP TABLE", down);
+    }
+
     private static string[] Describe(IEntityType entity)
     {
         var lines = new List<string> { $"table:{entity.GetSchema()}.{entity.GetTableName()}" };
