@@ -7,6 +7,8 @@ internal static class CampaignCustomerSelectionMapping
 {
     internal static void Map(ModelBuilder modelBuilder)
     {
+        CampaignCustomerEditMapping.Map(modelBuilder);
+
         modelBuilder.Entity<CampaignCustomerSelectionSet>(b =>
         {
             b.ToTable("campaign_customer_selection_sets", t =>

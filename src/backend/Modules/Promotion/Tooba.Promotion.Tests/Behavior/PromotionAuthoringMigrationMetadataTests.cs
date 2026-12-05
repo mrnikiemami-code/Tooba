@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed class PromotionAuthoringMigrationMetadataTests
 {
     private static readonly Type[] AuthoringTypes =
-        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign), typeof(CampaignCustomerSelectionSet), typeof(CampaignCustomerSelectionMember)];
+        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign), typeof(CampaignCustomerSelectionSet), typeof(CampaignCustomerSelectionMember), typeof(CampaignCustomerEditSession), typeof(CampaignCustomerEditMember)];
 
     [Fact]
     public void New_authoring_tables_match_the_frozen_snapshot()

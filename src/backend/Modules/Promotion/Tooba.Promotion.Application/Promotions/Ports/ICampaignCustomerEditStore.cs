@@ -1,0 +1,19 @@
+namespace Tooba.Promotion.Application.Promotions.Ports;
+
+/// <summary>Internal trusted caller context; endpoints must resolve actor and seller from authorization, never JSON.</summary>
+public sealed record CampaignCustomerEditScope(PromotionCampaignScope Campaign, Guid ActorUserId);
+
+public sealed record CampaignCustomerEditSnapshot(Guid SessionId, Guid SelectionSetId, Guid CriterionId,
+    string Side, long BaseCampaignRevision, long BaseSetRevision, long Revision, int MemberCount,
+    string State, DateTimeOffset ExpiresAt, long? CommittedCampaignRevision, long? CommittedSetRevision);
+
+public interface ICampaignCustomerEditStore
+{
+    Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, Guid requestId, string side,
+        Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token);
+    Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, Guid sessionId, CancellationToken token);
+    Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
+        long expectedRevision, CancellationToken token);
+    Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,
+        long expectedRevision, CancellationToken token);
+}

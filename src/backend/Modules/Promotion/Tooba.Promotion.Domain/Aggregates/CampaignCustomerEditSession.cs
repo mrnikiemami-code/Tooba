@@ -1,0 +1,103 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Contracts.Errors;
+
+namespace Tooba.Promotion.Domain.Aggregates;
+
+/// <summary>Actor-owned sparse edit over a campaign criterion. BaseSetRevision zero means a new criterion.</summary>
+public sealed class CampaignCustomerEditSession
+{
+    private CampaignCustomerEditSession() { }
+    public Guid SessionId { get; private set; }
+    public Guid CampaignId { get; private set; }
+    public Guid ActorUserId { get; private set; }
+    public Guid CriterionId { get; private set; }
+    public string Side { get; private set; } = "";
+    public Guid SelectionSetId { get; private set; }
+    public long BaseCampaignRevision { get; private set; }
+    public long BaseSetRevision { get; private set; }
+    public long Revision { get; private set; }
+    public int MemberCount { get; private set; }
+    public string State { get; private set; } = "editing";
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    public static CampaignCustomerEditSession Create(Guid sessionId, Guid actorUserId,
+        CommercialCampaign campaign, string side, Guid criterionId, CampaignCustomerSelectionSet? set,
+        DateTimeOffset now)
+    {
+        if (sessionId == Guid.Empty || actorUserId == Guid.Empty || campaign is null
+            || criterionId == Guid.Empty || (side != CampaignCustomerSelectionSet.Include && side != CampaignCustomerSelectionSet.Exclude)
+            || (set is not null && (set.CampaignId != campaign.CampaignId || set.Side != side || set.CriterionId != criterionId)))
+            Invalid();
+        return new CampaignCustomerEditSession
+        {
+            SessionId = sessionId, ActorUserId = actorUserId, CampaignId = campaign.CampaignId,
+            Side = side, CriterionId = criterionId, SelectionSetId = set?.SelectionSetId ?? sessionId,
+            BaseCampaignRevision = campaign.Revision, BaseSetRevision = set?.Revision ?? 0,
+            Revision = 1, MemberCount = set?.MemberCount ?? 0, State = "editing",
+            CreatedAt = now, ExpiresAt = now.AddHours(2)
+        };
+    }
+
+    public bool IsActiveAt(DateTimeOffset now) => State == "editing" && now >= CreatedAt && now < ExpiresAt;
+
+    public void RequireBase(CommercialCampaign campaign, CampaignCustomerSelectionSet? set)
+    {
+        if (campaign.CampaignId != CampaignId || campaign.Revision != BaseCampaignRevision
+            || (set?.Revision ?? 0) != BaseSetRevision
+            || (set is not null && (set.SelectionSetId != SelectionSetId || set.CampaignId != CampaignId
+                || set.Side != Side || set.CriterionId != CriterionId)))
+            Conflict();
+    }
+
+    public void ApplyDelta(long expectedRevision, int added, int removed, DateTimeOffset now)
+    {
+        RequireActive(expectedRevision, now);
+        if (added < 0 || removed < 0 || removed > MemberCount
+            || (long)MemberCount - removed + added > CampaignCustomerSelectionSet.MaximumMembers) Invalid();
+        MemberCount = MemberCount - removed + added;
+        Revision++;
+    }
+
+    public void Confirm(long expectedRevision, CommercialCampaign campaign,
+        CampaignCustomerSelectionSet? set, int actualAdded, int actualRemoved, DateTimeOffset now)
+    {
+        RequireActive(expectedRevision, now);
+        RequireBase(campaign, set);
+        if (actualAdded < 0 || actualRemoved < 0 || actualRemoved > (set?.MemberCount ?? 0)
+            || (long)(set?.MemberCount ?? 0) + actualAdded - actualRemoved != MemberCount) Invalid();
+        Close("confirmed", now);
+    }
+
+    public void Cancel(long expectedRevision, DateTimeOffset now)
+    {
+        RequireActive(expectedRevision, now);
+        Close("cancelled", now);
+    }
+
+    public void Expire(DateTimeOffset now)
+    {
+        if (State != "editing" || now < ExpiresAt) return;
+        if (Revision == long.MaxValue) Conflict();
+        Close("expired", now);
+    }
+
+    public bool IsReplay(string state, long expectedRevision) =>
+        State == state && expectedRevision >= 1 && Revision - 1 == expectedRevision;
+
+    private void RequireActive(long expectedRevision, DateTimeOffset now)
+    {
+        if (!IsActiveAt(now) || Revision != expectedRevision || Revision == long.MaxValue) Conflict();
+    }
+
+    private void Close(string state, DateTimeOffset now)
+    {
+        State = state;
+        ClosedAt = now;
+        Revision++;
+    }
+
+    private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+    private static void Conflict() => throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+}

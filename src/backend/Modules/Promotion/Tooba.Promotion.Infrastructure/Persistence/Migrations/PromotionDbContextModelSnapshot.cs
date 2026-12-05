@@ -337,6 +337,46 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     });
                 });
 
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditSession", b =>
+                {
+                    b.Property<Guid>("SessionId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("session_id");
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<Guid>("CriterionId").HasColumnType("uuid").HasColumnName("criterion_id");
+                    b.Property<string>("Side").IsRequired().HasMaxLength(7).HasColumnType("character varying(7)").HasColumnName("side");
+                    b.Property<Guid>("SelectionSetId").HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<long>("BaseCampaignRevision").HasColumnType("bigint").HasColumnName("base_campaign_revision");
+                    b.Property<long>("BaseSetRevision").HasColumnType("bigint").HasColumnName("base_set_revision");
+                    b.Property<long>("Revision").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<int>("MemberCount").HasColumnType("integer").HasColumnName("member_count");
+                    b.Property<string>("State").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("state");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.Property<DateTimeOffset>("ExpiresAt").HasColumnType("timestamp with time zone").HasColumnName("expires_at");
+                    b.Property<DateTimeOffset?>("ClosedAt").HasColumnType("timestamp with time zone").HasColumnName("closed_at");
+                    b.HasKey("SessionId").HasName("pk_campaign_customer_edit_sessions");
+                    b.HasIndex("CampaignId", "ActorUserId", "CriterionId", "Side").HasDatabaseName("ix_campaign_customer_edit_scope");
+                    b.HasIndex("State", "ExpiresAt").HasDatabaseName("ix_campaign_customer_edit_expiry");
+                    b.ToTable("campaign_customer_edit_sessions", "promotion", x =>
+                    {
+                        x.HasCheckConstraint("ck_campaign_customer_edit_identity", "session_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid AND criterion_id <> '00000000-0000-0000-0000-000000000000'::uuid AND selection_set_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        x.HasCheckConstraint("ck_campaign_customer_edit_side", "side IN ('include','exclude')");
+                        x.HasCheckConstraint("ck_campaign_customer_edit_revision", "base_campaign_revision >= 1 AND base_set_revision >= 0 AND revision >= 1 AND member_count BETWEEN 0 AND 500000");
+                        x.HasCheckConstraint("ck_campaign_customer_edit_state", "(state = 'editing' AND closed_at IS NULL) OR (state IN ('confirmed','cancelled','expired') AND closed_at IS NOT NULL)");
+                        x.HasCheckConstraint("ck_campaign_customer_edit_window", "expires_at > created_at AND (closed_at IS NULL OR closed_at >= created_at)");
+                        x.HasCheckConstraint("ck_campaign_customer_edit_new", "base_set_revision > 0 OR selection_set_id = session_id");
+                    });
+                });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditMember", b =>
+                {
+                    b.Property<Guid>("SessionId").HasColumnType("uuid").HasColumnName("session_id");
+                    b.Property<Guid>("CustomerUserId").HasColumnType("uuid").HasColumnName("customer_user_id");
+                    b.Property<bool>("IsSelected").HasColumnType("boolean").HasColumnName("is_selected");
+                    b.HasKey("SessionId", "CustomerUserId").HasName("pk_campaign_customer_edit_members");
+                    b.HasIndex("SessionId", "IsSelected", "CustomerUserId").HasDatabaseName("ix_campaign_customer_edit_member_effective");
+                    b.ToTable("campaign_customer_edit_members", "promotion", x => x.HasCheckConstraint("ck_campaign_customer_edit_member_user", "customer_user_id <> '00000000-0000-0000-0000-000000000000'::uuid"));
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", b =>
                 {
                     b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
@@ -804,6 +844,18 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignCustomerSelectionSet", null).WithMany()
                         .HasForeignKey("SelectionSetId").OnDelete(DeleteBehavior.Cascade).IsRequired()
                         .HasConstraintName("fk_campaign_customer_members_set");
+                });
+
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditSession", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany()
+                        .HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired().HasConstraintName("fk_campaign_customer_edit_campaign");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditMember", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditSession", null).WithMany()
+                        .HasForeignKey("SessionId").OnDelete(DeleteBehavior.Cascade).IsRequired().HasConstraintName("fk_campaign_customer_edit_members_session");
                 });
 
 #pragma warning restore 612, 618
