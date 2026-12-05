@@ -1,14 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Checkbox, Input } from "../primitives/core";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import {
+  filterAppMultiSelectOptions,
+  summarizeAppMultiSelectSelection,
+  type AppMultiSelectOption,
+} from "./model.ts";
 
-export type AppMultiSelectOption = {
-  value: string;
-  label: string;
-  searchText?: string;
-};
+export type { AppMultiSelectOption } from "./model.ts";
 
 export type AppMultiSelectProps = {
   options: readonly AppMultiSelectOption[];
@@ -24,9 +24,16 @@ export type AppMultiSelectProps = {
   selectedPreviewLimit?: number;
   selectedCountLabel?: (count: number) => string;
   moreSelectedLabel?: (count: number) => string;
+  /** Locale-aware number formatting remains owned by the caller. */
+  formatCount?: (count: number) => string;
 };
 
-/** Public searchable multi-select with a stable value array; reusable outside the condition builder. */
+/**
+ * Shared searchable multi-select.
+ *
+ * The selected value is always an ID array; the UI only renders a bounded
+ * vertical summary and never creates one chip per selected value.
+ */
 export function AppMultiSelect({
   options,
   value,
@@ -40,68 +47,155 @@ export function AppMultiSelect({
   selectedPreviewLimit = 4,
   selectedCountLabel = (count) => `${count} selected`,
   moreSelectedLabel = (count) => `+ ${count} more`,
+  formatCount = (count) => String(count),
 }: AppMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const selected = useMemo(() => new Set(value), [value]);
-  const selectedLabels = options.filter((option) => selected.has(option.value)).map((option) => option.label);
-  const visibleSelectedLabels = selectedLabels.slice(0, Math.max(0, selectedPreviewLimit));
-  const hiddenSelectedCount = Math.max(0, selectedLabels.length - visibleSelectedLabels.length);
-  const filtered = options.filter((option) => (option.searchText ?? option.label).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+
+  const selectedValues = useMemo(() => [...new Set(value)], [value]);
+  const summary = useMemo(
+    () => summarizeAppMultiSelectSelection(options, selectedValues, selectedPreviewLimit),
+    [options, selectedValues, selectedPreviewLimit],
+  );
+  const filteredOptions = useMemo(
+    () => filterAppMultiSelectOptions(options, query),
+    [options, query],
+  );
+  const selected = useMemo(() => new Set(selectedValues), [selectedValues]);
+
+  useEffect(() => {
+    if (!open) return;
+    searchRef.current?.focus();
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      setQuery("");
+      triggerRef.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const toggleValue = (option: AppMultiSelectOption, checked: boolean) => {
+    if (disabled || option.disabled) return;
+    const next = new Set(selectedValues);
+    if (checked) next.add(option.value);
+    else next.delete(option.value);
+    onChange([...next]);
+  };
 
   return (
-    <div
-      className="relative min-w-0 w-full"
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}
-    >
+    <div ref={rootRef} className="relative min-w-0 w-full">
       <button
+        ref={triggerRef}
         type="button"
         aria-label={label}
-        aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={listId}
         disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          setOpen((current) => !current);
+          if (open) setQuery("");
+        }}
         data-testid={testId}
-        className="flex min-h-9 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-2 text-start text-xs disabled:opacity-50"
+        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <span className="min-w-0 truncate">{selected.size > 0 ? selectedCountLabel(selected.size) : placeholder ?? label}</span>
-        {selected.size > 0 ? <span className="shrink-0 rounded-full bg-secondary px-1.5 text-[10px] tabular-nums">{selected.size}</span> : null}
-        <ChevronDown size={14} className="shrink-0" aria-hidden />
+        <span className="min-w-0 truncate">
+          {summary.selectedCount > 0 ? selectedCountLabel(summary.selectedCount) : placeholder ?? label}
+        </span>
+        {summary.selectedCount > 0 ? (
+          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs tabular-nums">
+            {formatCount(summary.selectedCount)}
+          </span>
+        ) : null}
+        <ChevronDown size={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {visibleSelectedLabels.length > 0 ? (
-        <ul className="mt-2 grid min-w-0 gap-1" aria-label={label + " selected values"} data-testid={testId ? `${testId}-selected-summary` : undefined}>
-          {visibleSelectedLabels.map((selectedLabel, index) => (
-            <li key={selectedLabel + "-" + index} className="flex min-w-0 items-start gap-2 rounded-ds border border-border/70 bg-secondary/40 px-2 py-1.5 text-xs">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-              <span className="min-w-0 break-words">{selectedLabel}</span>
+
+      {summary.visible.length > 0 ? (
+        <ul
+          className="mt-2 grid min-w-0 gap-1"
+          aria-label={`${label} selected values`}
+          data-testid={testId ? `${testId}-selected-summary` : undefined}
+        >
+          {summary.visible.map((item) => (
+            <li
+              key={item.value}
+              className="flex min-w-0 items-start gap-2 rounded-ds border border-border/70 bg-secondary/40 px-3 py-2 text-sm"
+            >
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+              <span className="min-w-0 break-words">{item.label}</span>
             </li>
           ))}
-          {hiddenSelectedCount > 0 ? (
-            <li className="px-2 py-1 text-xs text-muted">{moreSelectedLabel(hiddenSelectedCount)}</li>
+          {summary.hiddenCount > 0 ? (
+            <li className="px-3 py-1 text-xs text-muted">
+              {moreSelectedLabel(summary.hiddenCount)}
+            </li>
           ) : null}
         </ul>
       ) : null}
+
       {open ? (
-        <div role="listbox" aria-label={label} className="absolute inset-x-0 top-full z-[var(--z-overlay)] mt-1 min-w-48 rounded-ds border border-border bg-surface-elevated p-2 shadow-ds">
-          <Input
+        <div
+          id={listId}
+          role="group"
+          aria-label={label}
+          className="absolute inset-x-0 top-full z-[var(--z-overlay)] mt-1 min-w-0 rounded-ds border border-border bg-surface-elevated p-2 shadow-ds"
+          data-testid={testId ? `${testId}-dropdown` : undefined}
+        >
+          <input
+            ref={searchRef}
             type="search"
             aria-label={searchLabel}
             placeholder={searchLabel}
+            autoComplete="off"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             data-testid={testId ? `${testId}-search` : undefined}
+            className="min-h-11 w-full rounded-ds border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
-          <div className="mt-2 max-h-52 overflow-y-auto">
-            {filtered.map((option) => (
-              <Checkbox
-                key={option.value}
-                label={option.label}
-                checked={selected.has(option.value)}
-                disabled={disabled}
-                onChange={(event) => onChange(event.target.checked ? [...value, option.value] : value.filter((item) => item !== option.value))}
-              />
-            ))}
-            {filtered.length === 0 ? <p className="px-2 py-1 text-xs text-muted">{emptyLabel}</p> : null}
+
+          <div className="mt-2 max-h-60 min-w-0 overflow-y-auto overscroll-contain" data-testid={testId ? `${testId}-options` : undefined}>
+            {filteredOptions.length > 0 ? (
+              <div className="grid w-full gap-1">
+                {filteredOptions.map((option) => {
+                  const optionDisabled = disabled || Boolean(option.disabled);
+                  return (
+                    <label
+                      key={option.value}
+                      className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-ds px-3 py-2 text-sm transition-colors hover:bg-secondary/70 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected.has(option.value)}
+                        disabled={optionDisabled}
+                        onChange={(event) => toggleValue(option, event.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-primary"
+                      />
+                      <span className="min-w-0 break-words">{option.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="px-3 py-3 text-sm text-muted" role="status">{emptyLabel}</p>
+            )}
           </div>
         </div>
       ) : null}
