@@ -79,3 +79,18 @@ test("not-in never grants an empty selection and clone is independent", () => {
   assert.deepEqual(copy, original);
   assert.equal(previewCustomerTargetMatches(previewEmptyCustomerTarget(), facts), true);
 });
+
+test("customer groups can be selected dynamically and exclusions remain higher priority", () => {
+  const include = condition([
+    rule("customerSegment", "in", ["retail", "wholesale"]),
+  ]);
+  const exclude = condition([
+    rule("customerSegment", "in", ["wholesale"]),
+  ]);
+  assert.equal(previewCustomerTargetMatches(target(include, empty), facts), true);
+  assert.equal(previewCustomerTargetMatches(target(include, exclude), facts), false);
+  assert.equal(
+    previewCustomerTargetMatches(target(include, empty), { ...facts, customerGroups: ["retail"] }),
+    true,
+  );
+});

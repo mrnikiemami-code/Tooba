@@ -8,7 +8,6 @@ import {
   AppMultiSelect,
   Button,
   Card,
-  SearchableSelect,
   Select,
   createClientGridQueryAdapter,
   formatJalaliDate,
@@ -35,7 +34,10 @@ type CustomerTableRow = AdminCustomerRow & {
   customerGroup: string;
   membershipTier: string;
 };
-type CustomerCriterionField = typeof PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier | typeof PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId;
+type CustomerCriterionField =
+  | typeof PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier
+  | typeof PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId
+  | typeof PREVIEW_CUSTOMER_FIELD_NAMES.customerSegment;
 type CustomerRule = RuleType<string, string, unknown>;
 type CriterionBucket = "include" | "exclude";
 
@@ -298,6 +300,7 @@ function CustomerConditionTreeEditor({
   fields,
   locale,
   testId,
+  addConditionLabel,
   allowGroups = true,
   allowNegation = true,
   allowOperatorChange = true,
@@ -308,6 +311,7 @@ function CustomerConditionTreeEditor({
   fields: readonly AppConditionField[];
   locale: PreviewLocale;
   testId: string;
+  addConditionLabel: string;
   allowGroups?: boolean;
   allowNegation?: boolean;
   allowOperatorChange?: boolean;
@@ -341,30 +345,35 @@ function CustomerConditionTreeEditor({
         <CustomerRuleEditor rule={rule} fields={fields} locale={locale} onChange={update} />
       )}
       renderAddCondition={({ onAdd, disabled }) => (
-        <SearchableSelect
-          label={fa ? "افزودن معیار" : "Add a criterion"}
-          placeholder={fa ? "نوع معیار را انتخاب کنید…" : "Choose a criterion…"}
-          searchLabel={fa ? "جستجوی معیار" : "Search criteria"}
-          emptyLabel={fa ? "معیار دیگری موجود نیست" : "No other criteria available"}
-          fitViewport
-          value=""
-          options={availableFields.map((field) => ({
-            value: field.name,
-            label: fa ? field.labelFa : field.labelEn,
-            searchText: field.labelFa + " " + field.labelEn + " " + field.name,
-          }))}
-          onChange={(fieldName) => {
-            if (!fieldName || disabled) return;
-            const id = nextCustomerConditionId(value, "customer-criterion");
-            const rule: CustomerRule = { id, field: fieldName, operator: "in", value: [] };
-            const condition: AppConditionTreeCondition<CustomerRule> = {
-              kind: "condition",
-              id,
-              value: rule,
-            };
-            onAdd(condition);
-          }}
-        />
+        <label className="grid min-w-0 gap-1 text-sm">
+          <span>{addConditionLabel}</span>
+          <Select
+            value=""
+            disabled={disabled || availableFields.length === 0}
+            onChange={(event) => {
+              const fieldName = event.target.value;
+              if (!fieldName || disabled) return;
+              const id = nextCustomerConditionId(value, "customer-criterion");
+              const rule: CustomerRule = { id, field: fieldName, operator: "in", value: [] };
+              const condition: AppConditionTreeCondition<CustomerRule> = {
+                kind: "condition",
+                id,
+                value: rule,
+              };
+              onAdd(condition);
+            }}
+            data-testid={testId + "-add-condition"}
+          >
+            <option value="">
+              {availableFields.length === 0
+                ? (fa ? "همه گزینه‌ها اضافه شده‌اند" : "All options have been added")
+                : (fa ? "نوع انتخاب را انتخاب کنید…" : "Choose a selection type…")}
+            </option>
+            {availableFields.map((field) => (
+              <option key={field.name} value={field.name}>{fa ? field.labelFa : field.labelEn}</option>
+            ))}
+          </Select>
+        </label>
       )}
       labels={{
         all: fa ? "همه این موارد" : "All of these",
@@ -408,9 +417,26 @@ function isComplete(rule: CustomerRule): boolean {
   return Array.isArray(rule.value) && rule.value.length > 0;
 }
 
+function countConditionItems(condition: PreviewCustomerCondition): number {
+  return condition.rules.reduce((total, node) => {
+    if (isGroup(node)) return total + countConditionItems(node);
+    const rule = node as CustomerRule;
+    const selectedCount = Array.isArray(rule.value)
+      ? rule.value.length
+      : rule.value == null || rule.value === ""
+        ? 0
+        : 1;
+    return total + Math.max(1, selectedCount);
+  }, 0);
+}
+
 function hasUnsupportedSimpleCriteria(condition: PreviewCustomerCondition): boolean {
   return directRules(condition).some((rule) =>
-    (rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier && rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId) ||
+    (
+      rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier &&
+      rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId &&
+      rule.field !== PREVIEW_CUSTOMER_FIELD_NAMES.customerSegment
+    ) ||
     rule.operator !== "in" && rule.operator !== "notIn",
   );
 }
@@ -441,6 +467,12 @@ export function PreviewTargetCustomers({
 
   const fields = useMemo((): AppConditionField[] => [
     {
+      name: PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId,
+      labelFa: "انتخاب مستقیم مشتری",
+      labelEn: "Direct customer selection",
+      valueEditor: "customer-picker",
+    },
+    {
       name: PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier,
       labelFa: "سطح عضویت",
       labelEn: "Membership level",
@@ -452,19 +484,9 @@ export function PreviewTargetCustomers({
       })),
     },
     {
-      name: PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId,
-      labelFa: "انتخاب مستقیم مشتری",
-      labelEn: "Direct customer selection",
-      valueEditor: "customer-picker",
-    },
-  ], []);
-
-  const legacyFields = useMemo((): AppConditionField[] => [
-    ...fields,
-    {
-      name: "customerSegment",
-      labelFa: messages.customerFieldGroup,
-      labelEn: messages.customerFieldGroup,
+      name: PREVIEW_CUSTOMER_FIELD_NAMES.customerSegment,
+      labelFa: "گروه مشتریان",
+      labelEn: "Customer groups",
       valueEditor: "multi",
       options: PREVIEW_CUSTOMER_GROUPS.map((entry) => ({
         value: entry.id,
@@ -472,7 +494,7 @@ export function PreviewTargetCustomers({
         labelEn: entry.labels["lang-en"],
       })),
     },
-  ], [fields, messages]);
+  ], []);
 
   const patch = (next: Partial<PreviewCustomerTarget>) => onChange({ ...target, ...next });
   const nextId = () => {
@@ -497,21 +519,27 @@ export function PreviewTargetCustomers({
     else patch({ exclude: next });
   };
 
-  const membershipActive = target.mode === "selected" && hasCriterion(target.include, PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier);
-  const directActive = target.mode === "selected" && hasCriterion(target.include, PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId);
+  const [activeTab, setActiveTab] = useState<"include" | "exclude">("include");
+  const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
+  const exclusionCount = countConditionItems(target.exclude);
   const incompleteInclude = includeRules.some((rule) => !isComplete(rule));
   const incompleteExclude = excludeRules.some((rule) => !isComplete(rule));
 
-
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-target-customers">
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{messages.customerTargetTitle}</h3>
-        <div className="grid min-w-0 gap-2 sm:grid-cols-3" role="group" aria-label={messages.customerTargetTitle}>
+      <div className="space-y-3">
+        <div>
+          <h3 className="text-sm font-semibold">{messages.customerTargetTitle}</h3>
+          <p className="mt-1 text-xs text-muted">
+            {fa ? "ابتدا مشخص کنید همه مشتریان مشمول باشند یا مخاطب را به‌صورت پویا تعیین کنید." : "Choose whether all customers are included or define the audience dynamically."}
+          </p>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-2 gap-2" role="group" aria-label={fa ? "نحوه شمول مشتریان" : "Customer inclusion mode"}>
           <Button
             type="button"
             tone={target.mode === "all" ? "primary" : "secondary"}
-            className="min-h-12 justify-start px-3 text-start text-sm"
+            className="min-h-11 px-3 text-sm"
             aria-pressed={target.mode === "all"}
             onClick={() => patch({ mode: "all" })}
             data-testid="promotion-target-mode-all"
@@ -520,122 +548,176 @@ export function PreviewTargetCustomers({
           </Button>
           <Button
             type="button"
-            tone={membershipActive ? "primary" : "secondary"}
-            className="min-h-12 justify-start px-3 text-start text-sm"
-            aria-pressed={membershipActive}
-            onClick={() => addCriterion("include", PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier)}
-            data-testid="promotion-target-mode-membership"
+            tone={target.mode === "selected" ? "primary" : "secondary"}
+            className="min-h-11 px-3 text-sm"
+            aria-pressed={target.mode === "selected"}
+            onClick={() => patch({ mode: "selected" })}
+            data-testid="promotion-target-mode-dynamic"
           >
-            {fa ? "سطوح عضویت" : "Membership levels"}
-          </Button>
-          <Button
-            type="button"
-            tone={directActive ? "primary" : "secondary"}
-            className="min-h-12 justify-start px-3 text-start text-sm"
-            aria-pressed={directActive}
-            onClick={() => addCriterion("include", PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId)}
-            data-testid="promotion-target-mode-direct"
-          >
-            {fa ? "انتخاب مستقیم" : "Direct selection"}
+            {fa ? "انتخاب پویا" : "Dynamic selection"}
           </Button>
         </div>
-        <p className="text-xs text-muted">
-          {fa
-            ? "سطوح عضویت و انتخاب مستقیم را می‌توانید با هم ترکیب کنید؛ استثناها همیشه اولویت دارند."
-            : "Membership levels and direct selection can be combined; exclusions always take priority."}
-        </p>
-      </div>
 
-      {target.mode === "selected" ? (
-        <Card className="min-w-0 !p-3 sm:!p-4">
-          <div className="mb-3">
-            <h4 className="text-sm font-semibold">{fa ? "مشتریان مشمول" : "Included customers"}</h4>
-            <p className="mt-0.5 text-xs text-muted">{fa ? "همه معیارها یا حداقل یکی از آن‌ها می‌تواند برقرار باشد." : "All criteria, or at least one criterion, can be required."}</p>
+        <div
+          role="tablist"
+          aria-label={fa ? "بخش‌های هدف‌گیری مشتری" : "Customer targeting sections"}
+          className="flex min-w-0 flex-wrap gap-2 border-b border-border pb-2"
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+            event.preventDefault();
+            const next = event.key === "Home"
+              ? "include"
+              : event.key === "End"
+                ? "exclude"
+                : activeTab === "include" ? "exclude" : "include";
+            setActiveTab(next);
+            tabButtons.current[next === "include" ? 0 : 1]?.focus();
+          }}
+        >
+          <button
+            ref={(element) => { tabButtons.current[0] = element; }}
+            id="promotion-target-tab-include"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "include"}
+            aria-controls="promotion-target-panel-include"
+            tabIndex={activeTab === "include" ? 0 : -1}
+            onClick={() => setActiveTab("include")}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-ds px-4 text-sm font-medium transition-colors ${activeTab === "include" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            data-testid="promotion-target-tab-include"
+          >
+            {fa ? "مشتریان مشمول" : "Included customers"}
+          </button>
+          <button
+            ref={(element) => { tabButtons.current[1] = element; }}
+            id="promotion-target-tab-exclude"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "exclude"}
+            aria-controls="promotion-target-panel-exclude"
+            tabIndex={activeTab === "exclude" ? 0 : -1}
+            onClick={() => setActiveTab("exclude")}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-ds px-4 text-sm font-medium transition-colors ${activeTab === "exclude" ? "bg-warning text-white" : exclusionCount > 0 ? "border border-warning/50 bg-warning/10 text-warning" : "bg-secondary text-secondary-foreground"}`}
+            data-testid="promotion-target-tab-exclude"
+          >
+            {fa ? "مشتریان مستثنی" : "Excluded customers"}
+            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activeTab === "exclude" ? "bg-white/20 text-white" : exclusionCount > 0 ? "bg-warning/15 text-warning" : "bg-surface text-muted"}`}>
+              {exclusionCount.toLocaleString(fa ? "fa-IR" : "en-US")}
+            </span>
+          </button>
+        </div>
+
+        {activeTab === "include" ? (
+          <div
+            id="promotion-target-panel-include"
+            role="tabpanel"
+            aria-labelledby="promotion-target-tab-include"
+            className="min-w-0"
+          >
+            {target.mode === "selected" ? (
+              <Card className="min-w-0 !p-3 sm:!p-4">
+                <div className="mb-3">
+                  <h4 className="text-sm font-semibold">{fa ? "تعریف مخاطب پویا" : "Define a dynamic audience"}</h4>
+                  <p className="mt-1 text-xs text-muted">
+                    {fa ? "نوع انتخاب را اضافه کنید؛ هر انتخاب در همان سازنده مشترک نمایش داده می‌شود." : "Add a selection type; each selection uses the same shared builder."}
+                  </p>
+                </div>
+                {legacyComplex ? (
+                  <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-muted">
+                    {fa ? "شرایط ترکیبی قبلی حفظ شده‌اند؛ برای ویرایش آن‌ها از بخش سازگاری پایین صفحه استفاده کنید." : "Legacy combined criteria are preserved; use the compatibility editor below to edit them."}
+                  </div>
+                ) : (
+                  <CustomerConditionTreeEditor
+                    value={target.include}
+                    onChange={(include) => patch({ include })}
+                    fields={fields}
+                    locale={locale}
+                    testId="promotion-target-include-builder"
+                    addConditionLabel={fa ? "نوع انتخاب پویا" : "Dynamic selection type"}
+                  />
+                )}
+                {issue || incompleteInclude ? (
+                  <p role="alert" className="mt-2 text-xs text-danger">
+                    {fa ? "برای تکمیل مخاطبان، نوع انتخاب و حداقل یک مقدار را مشخص کنید." : "Choose a selection type and at least one value to complete the audience."}
+                  </p>
+                ) : null}
+              </Card>
+            ) : (
+              <Card className="min-w-0 !p-3 sm:!p-4">
+                <p className="text-sm">{fa ? "تمام مشتریان مشمول کمپین هستند؛ مشتریان ثبت‌شده در تب «مشتریان مستثنی» از دریافت تخفیف خارج می‌شوند." : "All customers are included; customers listed in the Excluded customers tab are left out."}</p>
+              </Card>
+            )}
           </div>
-          {legacyComplex ? (
-            <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-muted">
-              {fa ? "شرایط ترکیبی قبلی حفظ شده‌اند؛ برای ویرایش آن‌ها از بخش سازگاری پایین صفحه استفاده کنید." : "Legacy combined criteria are preserved; use the compatibility editor below to edit them."}
-            </div>
-          ) : (
-            <>
+        ) : (
+          <div
+            id="promotion-target-panel-exclude"
+            role="tabpanel"
+            aria-labelledby="promotion-target-tab-exclude"
+            className="min-w-0"
+          >
+            <Card className="min-w-0 !p-3 sm:!p-4">
+              <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold">{fa ? "مشتریان مستثنی" : "Excluded customers"}</h4>
+                  <p className="mt-1 text-xs text-muted">
+                    {fa ? "هر مشتری که با یکی از موارد زیر تطبیق داشته باشد، حتی اگر مشمول باشد، تخفیف نمی‌گیرد." : "Anyone matching an exclusion is left out, even if they match the inclusion criteria."}
+                  </p>
+                </div>
+                <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-warning">
+                  {exclusionCount.toLocaleString(fa ? "fa-IR" : "en-US")} {fa ? "مورد" : "items"}
+                </span>
+              </div>
+              {legacyComplex ? (
+                <p className="text-xs text-muted">{fa ? "استثناهای ترکیبی قبلی در بخش سازگاری پایین صفحه حفظ شده‌اند." : "Legacy combined exclusions are preserved in the compatibility editor below."}</p>
+              ) : (
+                <CustomerConditionTreeEditor
+                  value={target.exclude}
+                  onChange={(exclude) => patch({ exclude: { ...exclude, combinator: "or", not: false } })}
+                  fields={fields}
+                  locale={locale}
+                  testId="promotion-target-exclude-builder"
+                  addConditionLabel={fa ? "نوع مورد استثنا" : "Exclusion type"}
+                  allowGroups={false}
+                  allowNegation={false}
+                  allowOperatorChange={false}
+                  fixedRootOperator="any"
+                />
+              )}
+              {incompleteExclude ? (
+                <p className="mt-2 text-xs text-warning">{fa ? "استثنای ناقص هنوز هیچ مشتری‌ای را حذف نمی‌کند." : "An incomplete exclusion does not exclude any customers yet."}</p>
+              ) : null}
+            </Card>
+          </div>
+        )}
+
+        {legacyComplex ? (
+          <details className="rounded-lg border border-border bg-secondary/20 p-3">
+            <summary className="cursor-pointer text-xs font-semibold">{fa ? "ویرایش ساختار ترکیبی قبلی" : "Edit legacy combined criteria"}</summary>
+            <div className="mt-3 space-y-3">
               <CustomerConditionTreeEditor
                 value={target.include}
                 onChange={(include) => patch({ include })}
                 fields={fields}
                 locale={locale}
-                testId="promotion-target-include-builder"
+                testId="promotion-target-legacy-include"
+                addConditionLabel={fa ? "نوع معیار" : "Criterion type"}
               />
-            </>
-          )}
-          {issue || incompleteInclude ? (
-            <p role="alert" className="mt-2 text-xs text-danger">
-              {fa ? "برای تکمیل مخاطبان، نوع معیار و حداقل یک مقدار را انتخاب کنید." : "Choose a criterion and at least one value to complete the audience."}
-            </p>
-          ) : null}
-        </Card>
-      ) : (
-        <Card className="!p-3">
-          <p className="text-sm">{fa ? "تمام مشتریان مشمول کمپین هستند؛ فقط مشتریان بخش استثنا از دریافت تخفیف خارج می‌شوند." : "All customers are included; only customers listed under exclusions are left out."}</p>
-        </Card>
-      )}
-
-      <Card className="min-w-0 !p-3 sm:!p-4">
-        <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-semibold">{fa ? "مشتریان مستثنا" : "Excluded customers"}</h4>
-            <p className="mt-0.5 text-xs text-muted">
-              {fa ? "هر مشتری که با یکی از موارد زیر تطبیق داشته باشد، حتی در صورت شمول، تخفیف نمی‌گیرد." : "Anyone matching an exclusion is left out, even if they match the inclusion criteria."}
-            </p>
-          </div>
-          <span className="rounded-full bg-secondary px-2 py-1 text-xs tabular-nums">{excludeRules.length.toLocaleString(fa ? "fa-IR" : "en-US")}</span>
-        </div>
-        {legacyComplex ? (
-          <p className="text-xs text-muted">{fa ? "استثناهای قبلی در بخش سازگاری حفظ شده‌اند." : "Legacy exclusions are preserved in the compatibility editor."}</p>
-        ) : (
-          <>
-            <CustomerConditionTreeEditor
-              value={target.exclude}
-              onChange={(exclude) => patch({ exclude: { ...exclude, combinator: "or", not: false } })}
-              fields={fields}
-              locale={locale}
-              testId="promotion-target-exclude-builder"
-              allowGroups={false}
-              allowNegation={false}
-              allowOperatorChange={false}
-              fixedRootOperator="any"
-            />
-          </>
-        )}
-        {incompleteExclude ? (
-          <p className="mt-2 text-xs text-warning">{fa ? "استثنای ناقص هنوز هیچ مشتری‌ای را حذف نمی‌کند." : "An incomplete exclusion does not exclude any customers yet."}</p>
+              <CustomerConditionTreeEditor
+                value={target.exclude}
+                onChange={(exclude) => patch({ exclude })}
+                fields={fields}
+                locale={locale}
+                testId="promotion-target-legacy-exclude"
+                addConditionLabel={fa ? "نوع معیار" : "Criterion type"}
+              />
+            </div>
+          </details>
         ) : null}
-      </Card>
 
-      {legacyComplex ? (
-        <details className="rounded-lg border border-border bg-secondary/20 p-3">
-          <summary className="cursor-pointer text-xs font-semibold">{fa ? "ویرایش ساختار ترکیبی قبلی" : "Edit legacy combined criteria"}</summary>
-          <div className="mt-3 space-y-3">
-            <CustomerConditionTreeEditor
-              value={target.include}
-              onChange={(include) => patch({ include })}
-              fields={legacyFields}
-              locale={locale}
-              testId="promotion-target-legacy-include"
-            />
-            <CustomerConditionTreeEditor
-              value={target.exclude}
-              onChange={(exclude) => patch({ exclude })}
-              fields={legacyFields}
-              locale={locale}
-              testId="promotion-target-legacy-exclude"
-            />
-          </div>
-        </details>
-      ) : null}
-
-      <p className="text-[11px] text-muted">
-        {fa ? "فهرست مشتریان انتخاب‌شده فقط داخل پنجره جدول بازبینی می‌شود؛ در فرم اصلی تگ یا ردیف جداگانه نمایش داده نمی‌شود." : "Selected customers are reviewed inside the grid dialog; the main form never renders one tag or row per customer."}
-      </p>
+        <p className="text-[11px] text-muted">
+          {fa ? "فهرست مشتریان انتخاب‌شده فقط داخل پنجره جدول بازبینی می‌شود؛ در فرم اصلی تگ یا ردیف جداگانه برای هر مشتری نمایش داده نمی‌شود." : "Selected customers are reviewed inside the grid dialog; the main form never renders one tag or row per customer."}
+        </p>
+      </div>
     </section>
   );
 }
