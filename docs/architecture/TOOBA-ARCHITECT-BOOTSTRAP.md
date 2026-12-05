@@ -772,3 +772,18 @@ OpenCode's next action is to fast-forward to this source HEAD and rerun `npm run
 The owner approved a unified dynamic-selection approach. Customer inclusion now exposes only All customers / Dynamic selection. Dynamic selection adds Direct customer, Membership level or Customer group through the shared condition builder. Membership/group values use the shared searchable `AppMultiSelect`, which shows selected labels vertically and caps the visible summary. Excluded customers is a separate tab with a selected-item count and warning styling when populated. Exclusion semantics remain fixed-OR and higher priority.
 
 OpenCode's next task is strictly preview-only: fast-forward to the source HEAD, run `npm run test:condition-builder`, `node --experimental-strip-types --test app/admin/promotions/design-preview/preview-model-customers.test.ts`, and `npm run typecheck`. If all pass, prepare the existing port `:3000` preview; build once only if needed. Do not change source, add a parallel component, integrate Promotion API/CQRS/durable selections, apply migrations, change databases, restart Host `:5088`, or create a branch/worktree/port. Preserve any pre-existing untracked evidence. Stop for owner visual review; do not continue to the next tab without approval.
+
+
+## Latest owner override — customer-targeting visual correction (2026-12-05)
+
+**Authority:** `docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-REVISION/OPENCODE-TASK.md`.  
+**Expected base:** `56f936ed81121f49045ca91e097dc4696eacad77` on `opencode/iso-agents-002`.  
+**Status:** owner reviewed the first customer-targeting preview and requested a UX revision; implementation and visual verification are pending.
+
+Owner screenshots revealed that the existing shared `AppMultiSelect` renders its option checkboxes inline because the shared Checkbox primitive is inline-flex. The component must be corrected in place in the Design System: searchable, one full-width option per vertical row, bounded scroll, vertically bounded selected summary (maximum four labels plus remaining count), locale-neutral props, reusable by all features. Do not create a second multi-select. Membership level and Customer group must both use this one component. Large/direct customer selection remains on the existing paginated `AppGridSelectionDialog`.
+
+The owner also requested one peer navigation row containing exactly **All customers**, **Dynamic selection**, and **Excluded customers**. Remove the existing two-layer navigation. Switching to Excluded customers must not alter the stored inclusion mode or either condition tree. Exclusion semantics remain fixed-OR, without nested groups or group NOT, and exclusions override both All customers and Dynamic selection. An incomplete exclusion criterion must visibly warn but must not inflate the actual selected-value count.
+
+The supplied direct-customer picker screenshot shows `Cannot read properties of undefined (reading 'id')`. OpenCode must reproduce and trace the actual root cause through CustomerPicker, customer query mapping, AppGridSelectionDialog and AppDataGrid row identity. Fix the root cause, preserve stable non-empty row IDs, and distinguish empty, denied and failed results; do not fabricate rows or mask errors.
+
+OpenCode must execute the revision task on the same existing branch/worktree, commit and push validated source changes, run focused tests/typecheck, and prepare the preview on the existing `:3000` only. No new branch/worktree/port/package; no Promotion API/CQRS/durable selection integration; no migration/database/Host changes. Capture FA/RTL and EN/LTR screenshots at desktop and mobile widths and stop at `STOP_FOR_OWNER_VISUAL_REVIEW`. Do not proceed to the next campaign tab until the owner approves.
