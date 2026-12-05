@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { RuleType } from "react-querybuilder";
@@ -755,7 +755,7 @@ export function PreviewTargetCustomers({
               ) : null}
               <CustomerConditionTreeEditor
                 value={target.exclude}
-                onChange={(exclude) => patch({ ...exclude, combinator: "or", not: false })}
+                onChange={(exclude) => patch({ exclude: { ...exclude, combinator: "or", not: false } })}
                 fields={fields}
                 locale={locale}
                 testId="promotion-target-exclude-builder"
@@ -785,3 +785,4 @@ export function PreviewTargetCustomers({
     </section>
   );
 }
+
