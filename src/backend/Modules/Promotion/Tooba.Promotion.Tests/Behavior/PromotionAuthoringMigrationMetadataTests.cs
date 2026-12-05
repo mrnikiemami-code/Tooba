@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed class PromotionAuthoringMigrationMetadataTests
 {
     private static readonly Type[] AuthoringTypes =
-        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign)];
+        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign), typeof(CampaignCustomerSelectionSet), typeof(CampaignCustomerSelectionMember)];
 
     [Fact]
     public void New_authoring_tables_match_the_frozen_snapshot()
@@ -100,6 +100,31 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         Assert.DoesNotContain("UPDATE promotion.promotion_condition_nodes", up);
         var down = migrator.GenerateScript("20261204124000_PromotionScalarConditions", "20261204123000_CommercialCampaignAuthoring");
         Assert.Contains("Cannot downgrade while scalar promotion conditions exist", down);
+    }
+
+    [Fact]
+    public void Campaign_customer_selection_schema_is_additive_and_scoped()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var actual = db.GetService<IDesignTimeModel>().Model;
+        var set = actual.FindEntityType(typeof(CampaignCustomerSelectionSet))!;
+        var member = actual.FindEntityType(typeof(CampaignCustomerSelectionMember))!;
+        Assert.True(set.FindProperty(nameof(CampaignCustomerSelectionSet.Revision))!.IsConcurrencyToken);
+        var identity = Assert.Single(set.GetIndexes().Where(x => x.IsUnique));
+        Assert.Equal(new[] { "CampaignId", "Side", "CriterionId" }, identity.Properties.Select(x => x.Name).ToArray());
+        Assert.Equal(new[] { "SelectionSetId", "CustomerUserId" }, member.FindPrimaryKey()!.Properties.Select(x => x.Name).ToArray());
+        Assert.Equal(typeof(CommercialCampaign), Assert.Single(set.GetForeignKeys()).PrincipalEntityType.ClrType);
+        Assert.Equal(typeof(CampaignCustomerSelectionSet), Assert.Single(member.GetForeignKeys()).PrincipalEntityType.ClrType);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261204127000_PromotionSelectionEditSessions", "20261205153000_CampaignCustomerSelectionFoundation");
+        Assert.Contains("CREATE TABLE promotion.campaign_customer_selection_sets", up);
+        Assert.Contains("CREATE TABLE promotion.campaign_customer_selection_members", up);
+        Assert.Contains("ux_campaign_customer_sets_criterion", up);
+        Assert.DoesNotContain("ALTER TABLE promotion.promotion_condition_", up);
+        Assert.DoesNotContain("ALTER TABLE promotion.commercial_campaigns", up);
+        Assert.DoesNotContain("DROP TABLE", up);
+        var down = migrator.GenerateScript("20261205153000_CampaignCustomerSelectionFoundation", "20261204127000_PromotionSelectionEditSessions");
+        Assert.Contains("Cannot downgrade while campaign customer selections exist", down);
     }
 
     private static string[] Describe(IEntityType entity)

@@ -8,6 +8,8 @@ internal static class PromotionAuthoringMapping
 {
     internal static void Map(ModelBuilder modelBuilder)
     {
+        CampaignCustomerSelectionMapping.Map(modelBuilder);
+
         modelBuilder.Entity<CommercialCampaign>(b =>
         {
             b.ToTable("commercial_campaigns", t =>

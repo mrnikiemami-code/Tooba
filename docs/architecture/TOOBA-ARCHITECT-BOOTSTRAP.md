@@ -933,3 +933,18 @@ Add Promotion-owned campaign customer selection set/member aggregates, with camp
 
 #### Execution status
 S01 SOURCE_AUDIT_COMPLETE; S02–S10 PENDING. No code/build/migration/test was run. No new branch/port/host/database. Remaining risks explicitly tracked: customer directory authorization semantics, UserId naming, selected-search before paging, multi-criterion ownership, provider-scale and registry-driven UI. A/B/C/D gates unchanged. Next architect action S02; first review checkpoint remains end of S03. The Git commit containing this receipt is the durable S01 receipt; verify branch SHA after write and report it to owner.
+
+
+### S02 — campaign customer storage foundation (2026-12-05)
+
+**Plan:** TOOBA-CAMPAIGN-CUSTOMER-SELECTION-10 / S02
+**Base:** a1daf59c50327a38396ebbac9affb52716c612fa
+**Status:** SOURCE_IMPLEMENTED; build, tests, DB migration and runtime verification NOT_RUN. Next S03.
+
+- CampaignCustomerSelectionSet and CampaignCustomerSelectionMember: Promotion-owned, unique (CampaignId, Side, CriterionId), distinct CustomerUserId membership PK (SelectionSetId, CustomerUserId), no foreign module FK. Empty initial count, maximum 500,000 distinct members per criterion, optimistic revision and overflow-safe count delta. Include/exclude and multiple direct criteria remain isolated. Store must apply actual inserted/deleted counts and advance campaign revision atomically in S03. Count arithmetic tests do not prove scale persistence.
+- Cohesive CampaignCustomerSelectionMapping invoked by existing PromotionAuthoringMapping; campaign deletion restricted while sets exist, cascade only from set to own members. Composite scope index, bounded keyset membership PK, reverse customer index, check constraints for IDs, side, count/revision. Existing rule-selection tables untouched.
+- Additive migration 20261205153000_CampaignCustomerSelectionFoundation, frozen designer and model snapshot authored from existing frozen baseline (not dotnet-generated here). Downgrade locks owned tables and rejects any retained sets/members. Verify actual EF model parity/provider SQL in OpenCode. No migration applied.
+- New CampaignCustomerSelectionSetTests and expanded PromotionAuthoringMigrationMetadataTests: invalid identities/side, stale revision, 15k/500k count boundary, rejection without mutation, schema uniqueness, FK ownership, frozen snapshot parity and migration SQL/downgrade. NOT_RUN; database uniqueness, isolation and real scale still require provider evidence.
+- AQ-01 existing localized CampaignValidation/AuthoringRevisionConflict error codes reused; no language-specific logic or user text added. AQ-02/06/07/08 source separation and cohesive mapping, no foreign DB or Host changes. AQ-03/04/05 integration outside this slice; no full AQ certification.
+- S03 must bind stable criterion to campaign authoring tree, authenticated actor/owner and campaign/set revision, sparse edit lifecycle, atomic confirm/cancel including new criteria. No API, session, campaign tree persistence or checkout eligibility claim yet. Resolve Order source authorization before S04/S06. Central registry remains binding.
+- S01 SOURCE_AUDIT_COMPLETE; S02 SOURCE_IMPLEMENTED / verification NOT_RUN; S03–S10 PENDING. Checkpoint A requires S03. No new infrastructure. The atomic source/migration/test/recovery commit is this receipt.

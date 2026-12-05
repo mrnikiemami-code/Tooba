@@ -305,6 +305,38 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("merchandising_promotion_type_translations", "promotion");
                 });
 
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerSelectionSet", b =>
+                {
+                    b.Property<Guid>("SelectionSetId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<Guid>("CriterionId").HasColumnType("uuid").HasColumnName("criterion_id");
+                    b.Property<string>("Side").IsRequired().HasMaxLength(7).HasColumnType("character varying(7)").HasColumnName("side");
+                    b.Property<int>("MemberCount").HasColumnType("integer").HasColumnName("member_count");
+                    b.Property<long>("Revision").IsConcurrencyToken().HasColumnType("bigint").HasColumnName("revision");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+                    b.HasKey("SelectionSetId").HasName("pk_campaign_customer_selection_sets");
+                    b.HasIndex("CampaignId", "Side", "CriterionId").IsUnique().HasDatabaseName("ux_campaign_customer_sets_criterion");
+                    b.ToTable("campaign_customer_selection_sets", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_campaign_customer_sets_identity", "selection_set_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND criterion_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        t.HasCheckConstraint("ck_campaign_customer_sets_side", "side IN ('include','exclude')");
+                        t.HasCheckConstraint("ck_campaign_customer_sets_counts", "member_count BETWEEN 0 AND 500000 AND revision >= 1");
+                    });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerSelectionMember", b =>
+                {
+                    b.Property<Guid>("SelectionSetId").HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<Guid>("CustomerUserId").HasColumnType("uuid").HasColumnName("customer_user_id");
+                    b.HasKey("SelectionSetId", "CustomerUserId").HasName("pk_campaign_customer_selection_members");
+                    b.HasIndex("CustomerUserId").HasDatabaseName("ix_campaign_customer_members_user");
+                    b.ToTable("campaign_customer_selection_members", "promotion", t =>
+                    {
+                        t.HasCheckConstraint("ck_campaign_customer_members_user", "customer_user_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                    });
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", b =>
                 {
                     b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
@@ -758,6 +790,20 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany()
                         .HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_promotions_commercial_campaigns");
+                });
+
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerSelectionSet", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithMany()
+                        .HasForeignKey("CampaignId").OnDelete(DeleteBehavior.Restrict).IsRequired()
+                        .HasConstraintName("fk_campaign_customer_sets_campaign");
+                });
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerSelectionMember", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignCustomerSelectionSet", null).WithMany()
+                        .HasForeignKey("SelectionSetId").OnDelete(DeleteBehavior.Cascade).IsRequired()
+                        .HasConstraintName("fk_campaign_customer_members_set");
                 });
 
 #pragma warning restore 612, 618
