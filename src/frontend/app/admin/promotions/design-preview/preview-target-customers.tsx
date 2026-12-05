@@ -220,6 +220,7 @@ function CustomerPicker({
         confirmLabel={fa ? "تأیید انتخاب" : "Confirm selection"}
         cancelLabel={fa ? "انصراف" : "Cancel"}
         emptyLabel={fa ? "مشتری‌ای به‌صورت دستی انتخاب نشده است." : "No customers selected manually."}
+        invalidInitialSelectionLabel={(count) => fa ? `${count.toLocaleString(culture)} ردیف نامعتبر به‌دلیل نداشتن شناسه پایدار نادیده گرفته شد.` : `${count.toLocaleString(culture)} invalid rows without a stable ID were ignored.`}
         clearLabel={fa ? "پاک‌کردن همه انتخاب‌ها" : "Clear all selections"}
         rowNoun={{ fa: "مشتری", en: "customers" }}
         pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
