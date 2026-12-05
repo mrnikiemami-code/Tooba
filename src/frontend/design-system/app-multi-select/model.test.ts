@@ -43,3 +43,16 @@ test("preview limit is clamped to a non-negative integer", () => {
   assert.equal(summary.visible.length, 0);
   assert.equal(summary.hiddenCount, 2);
 });
+
+
+test("a 15,000-value selection stays bounded to four visible labels", () => {
+  const largeOptions = Array.from({ length: 15000 }, (_, index) => ({
+    value: `customer-${index + 1}`,
+    label: `Customer ${index + 1}`,
+  }));
+  const selectedIds = largeOptions.map((option) => option.value);
+  const summary = summarizeAppMultiSelectSelection(largeOptions, selectedIds, 4);
+  assert.equal(summary.selectedCount, 15000);
+  assert.equal(summary.visible.length, 4);
+  assert.equal(summary.hiddenCount, 14996);
+});
