@@ -1,3 +1,6 @@
+> **SUPERSEDED — DO NOT EXECUTE THIS TASK.**  
+> The owner reviewed the preview screenshots on 2026-12-05 and requested a revised shared MultiSelect and unified customer-target navigation. Execute only `docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-REVISION/OPENCODE-TASK.md`. This older task remains for historical traceability.
+
 # TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW
 
 Task-ID: TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW  
