@@ -7,6 +7,7 @@ import {
   AppGridSelectionDialog,
   AppMultiSelect,
   Button,
+  type AppGridSelectionFilterSnapshot,
   type AppGridSelectionSnapshot,
   Card,
   Select,
@@ -105,13 +106,13 @@ function selectedBulkSelection(value: unknown): CustomerBulkSelectionPreview | n
     !marker ||
     typeof marker.selectionId !== "string" ||
     typeof marker.selectedCount !== "number" ||
-    !marker.query
+    !marker.filterSnapshot
   ) return null;
   return {
     kind: "serverSelectionPreview",
     selectionId: marker.selectionId,
     selectedCount: marker.selectedCount,
-    query: marker.query,
+    filterSnapshot: marker.filterSnapshot,
   };
 }
 
@@ -134,7 +135,7 @@ function CustomerPicker({
   const columns = useMemo(() => customerColumns(locale), [locale]);
   const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query), []);
   const [open, setOpen] = useState(false);
-  const createPreviewSelection = useCallback(async (_query: GridServerQuery, total: number) => ({
+  const createPreviewSelection = useCallback(async (_filterSnapshot: AppGridSelectionFilterSnapshot, total: number) => ({
     selectionId: `preview-customer-selection-${Date.now()}`,
     selectedCount: total,
   }), []);
@@ -195,7 +196,7 @@ function CustomerPicker({
               kind: "serverSelectionPreview",
               selectionId: selection.allMatching.selectionId,
               selectedCount: selection.allMatching.selectedCount,
-              query: selection.allMatching.query,
+              filterSnapshot: selection.allMatching.filterSnapshot,
             } satisfies CustomerBulkSelectionPreview);
           }
           onChange(next);
