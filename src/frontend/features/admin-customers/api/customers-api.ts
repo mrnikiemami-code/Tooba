@@ -56,7 +56,12 @@ export function mapAdminCustomers(value: unknown): AdminCustomerRow[] {
   return array(value).flatMap((raw): AdminCustomerRow[] => {
     const item = record(raw);
     if (!item) return [];
-    const actorUserId = text(prop(item, "actorUserId", "ActorUserId"), text(prop(item, "customerUserId", "CustomerUserId"), text(prop(item, "customerId", "CustomerId"))));
+    const rawActorUserId =
+      prop(item, "actorUserId", "ActorUserId") ??
+      prop(item, "customerUserId", "CustomerUserId") ??
+      prop(item, "customerId", "CustomerId");
+    // CustomerUserId is the stable backend identity; never stringify arbitrary objects into a fake ID.
+    const actorUserId = typeof rawActorUserId === "string" ? rawActorUserId.trim() : "";
     if (!actorUserId) return [];
     return [{
       id: actorUserId,
