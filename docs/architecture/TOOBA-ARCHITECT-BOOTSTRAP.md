@@ -787,3 +787,20 @@ The owner also requested one peer navigation row containing exactly **All custom
 The supplied direct-customer picker screenshot shows `Cannot read properties of undefined (reading 'id')`. OpenCode must reproduce and trace the actual root cause through CustomerPicker, customer query mapping, AppGridSelectionDialog and AppDataGrid row identity. Fix the root cause, preserve stable non-empty row IDs, and distinguish empty, denied and failed results; do not fabricate rows or mask errors.
 
 OpenCode must execute the revision task on the same existing branch/worktree, commit and push validated source changes, run focused tests/typecheck, and prepare the preview on the existing `:3000` only. No new branch/worktree/port/package; no Promotion API/CQRS/durable selection integration; no migration/database/Host changes. Capture FA/RTL and EN/LTR screenshots at desktop and mobile widths and stop at `STOP_FOR_OWNER_VISUAL_REVIEW`. Do not proceed to the next campaign tab until the owner approves.
+
+
+## Latest owner override — advanced search and all-matching customer selection (2026-12-05)
+
+**Authority:** `docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-REVISION/OPENCODE-TASK.md`.  
+**Expected base:** `6ca76a836f5613ed5c365d80b4ca9326346d5cad` on `opencode/iso-agents-002`.  
+**Status:** requirements recorded; source implementation and verification pending.
+
+The owner requires the customer picker modal to reuse the full existing AppDataGrid search contract, including global search, column/header filters and the existing AdvancedFilterDrawer/AdvancedFilterBuilder. Repository inspection found that `AppGridSelectionDialog` currently sets `pickerCapabilities.advancedFilter = false`, even though `GridServerQuery` and `toHostGridQuery` already support the advanced-filter expression. Enable and wire the existing feature; do not implement a second search language.
+
+The owner also requires an explicit **“انتخاب همه نتایج مطابق فیلتر”** action. Keep the grid header checkbox strictly page-only; all-matching is a separate action that selects across every server page after showing the exact match count and explicit confirmation.
+
+A result set of 15,000+ customers must never be transferred as 15,000 IDs or row objects to the browser. The browser sends the normalized search/filter snapshot plus a server-side selection-session reference. The server validates the filter and authorization scope, resolves a stable snapshot of IDs through the owning customer-data module's Contracts/read gateway, and persists the IDs in bounded batches (maximum 200 IDs per request/batch unless an existing measured contract authorizes another bound). Do not use foreign DbContexts, foreign Application/Infrastructure references, or cross-schema joins. The server returns only operation/session reference, exact counts and progress state.
+
+Selection must be staged in a temporary server-side session: explicit page selections and all-matching results form a deduplicated union; filter changes do not retroactively alter prior selection snapshots; deselection and selected-items paging are server-backed; Cancel discards staged work and Confirm attaches the resulting selection reference to the campaign version. The current `AppGridSelectionDialog` client `Map<string,T>` and `onConfirm(rows)` contract must not be used for unbounded selection.
+
+Use an immutable source query snapshot/cursor so records changing during resolution do not create an ambiguous result. Use existing background execution infrastructure only if available; do not add a new queue/worker without architect approval. Operations must be idempotent and safely retryable; partial work must not be reported as completed. Required acceptance cases are specified in the authoritative task, including 15,000 rows across 750 pages of 20, no IDs array in browser requests, page-only checkbox semantics, filter snapshot stability, cancel, deduplication, failure/retry and authorization scope.
