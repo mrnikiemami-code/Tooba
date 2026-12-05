@@ -43,7 +43,8 @@ test("customer targeting is one accessible three-tab row and exclusions do not c
       tabs.map((tab) => tab.id),
       ["promotion-target-tab-all", "promotion-target-tab-dynamic", "promotion-target-tab-exclude"],
     );
-    assert.ok(tree.container.querySelector('[role="tablist"][aria-orientation="horizontal"]'));
+    const tabList = q(tree.container, '[role="tablist"][aria-orientation="horizontal"]');
+    assert.match(tabList.className, /grid-cols-3/);
     assert.equal(q(tree.container, '[data-testid="promotion-target-mode-all"]').getAttribute("aria-selected"), "true");
 
     await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));

@@ -605,7 +605,7 @@ export function PreviewTargetCustomers({
         </div>
 
         <div
-          className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3"
+          className="grid min-w-0 grid-cols-3 gap-1 sm:gap-2"
           role="tablist"
           aria-orientation="horizontal"
           aria-label={fa ? "هدف‌گیری مشتریان" : "Customer targeting"}
@@ -615,7 +615,7 @@ export function PreviewTargetCustomers({
             type="button"
             role="tab"
             tone="ghost"
-            className={`min-h-11 w-full px-3 text-sm ${activePanel === "all" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            className={`min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm ${activePanel === "all" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
             aria-selected={activePanel === "all"}
             aria-controls="promotion-target-panel-all"
             tabIndex={activePanel === "all" ? 0 : -1}
@@ -630,7 +630,7 @@ export function PreviewTargetCustomers({
             type="button"
             role="tab"
             tone="ghost"
-            className={`min-h-11 w-full px-3 text-sm ${activePanel === "dynamic" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+            className={`min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm ${activePanel === "dynamic" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
             aria-selected={activePanel === "dynamic"}
             aria-controls="promotion-target-panel-dynamic"
             tabIndex={activePanel === "dynamic" ? 0 : -1}
@@ -645,7 +645,7 @@ export function PreviewTargetCustomers({
             type="button"
             role="tab"
             tone="ghost"
-            className={`min-h-11 w-full px-3 text-sm ${activePanel === "exclude"
+            className={`min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm ${activePanel === "exclude"
               ? "bg-warning text-white"
               : hasExclusionCriteria
                 ? "border border-warning/50 bg-warning/10 text-warning"
@@ -657,8 +657,8 @@ export function PreviewTargetCustomers({
             onKeyDown={(event) => handlePanelKeyDown(event, "exclude")}
             data-testid="promotion-target-mode-exclude"
           >
-            <span>{fa ? "مشتریان مستثنی" : "Excluded customers"}</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activePanel === "exclude" ? "bg-white/20 text-white" : hasExclusionCriteria ? "bg-warning/15 text-warning" : "bg-surface text-muted"}`}>
+            <span className="min-w-0">{fa ? "مشتریان مستثنی" : "Excluded customers"}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums ${activePanel === "exclude" ? "bg-white/20 text-white" : hasExclusionCriteria ? "bg-warning/15 text-warning" : "bg-surface text-muted"}`}>
               {exclusionCount.toLocaleString(culture)}
             </span>
           </Button>

@@ -2,6 +2,7 @@ import "../../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement, useState } from "react";
 import test from "node:test";
+import { act } from "react-dom/test-utils";
 import {
   click,
   ensureDom,
@@ -93,14 +94,18 @@ test("shared AppMultiSelect closes with Escape and outside pointer interaction",
     await click(trigger);
     assert.ok(tree.container.querySelector('[data-testid="shared-membership-select-dropdown"]'));
 
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
     await flush();
     assert.equal(tree.container.querySelector('[data-testid="shared-membership-select-dropdown"]'), null);
     assert.equal(document.activeElement, trigger);
 
     await click(trigger);
     assert.ok(tree.container.querySelector('[data-testid="shared-membership-select-dropdown"]'));
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
     await flush();
     assert.equal(tree.container.querySelector('[data-testid="shared-membership-select-dropdown"]'), null);
   } finally {
