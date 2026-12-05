@@ -285,3 +285,27 @@ At minimum prove:
 - Empty and denied results remain distinguishable.
 
 The previous task's general verification, visual review, branch/worktree safety and stop conditions remain in force.
+
+
+## Execution-scope clarification — preview first, backend only after owner approval
+
+The sections above define the mandatory **target UX and server-side architecture contract**. They do not override the original owner-approved design-only boundary for this task.
+
+For this current revision task, OpenCode may implement only:
+- the shared AppMultiSelect visual/interaction correction;
+- the single-row customer target navigation;
+- enabling the existing advanced-search UI in the customer picker;
+- the explicit “Select all results matching filters” preview interaction and confirmation/count/progress/error states;
+- a generic TypeScript selection-adapter interface in the Design System, if required to keep the UI contract honest;
+- a deterministic preview-only adapter/fixture that returns operation/session references and counts, never a 15,000-ID array;
+- the direct-customer picker runtime bug fix if its root cause is entirely in the current frontend preview path;
+- focused frontend tests, typecheck, preview and evidence.
+
+For this task, the preview adapter is not a production implementation and must be clearly isolated from runtime APIs. Do not add or call Promotion/Party endpoints, CQRS handlers, durable selection-session storage, background jobs, SQL, migrations, or database changes. Do not imply that the 15,000 IDs were actually persisted by the preview fixture.
+
+The server-side snapshot, Contracts/read-gateway, bounded streaming, idempotency, temporary selection session, commit/cancel and progress behavior in sections C–F are the **architectural acceptance contract for a separate implementation task**. After the owner approves the visual preview, the architect will issue that backend task. This preserves the owner's “design first, integration later” decision and prevents OpenCode from expanding scope.
+
+Final status for this task must distinguish:
+- PREVIEW_VERIFIED (UI and preview adapter only);
+- BACKEND_NOT_IMPLEMENTED_BY_DESIGN (expected, not a defect);
+- STOP_FOR_OWNER_VISUAL_REVIEW.
