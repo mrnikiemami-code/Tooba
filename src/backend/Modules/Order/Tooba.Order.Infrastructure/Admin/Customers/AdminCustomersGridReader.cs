@@ -1,19 +1,23 @@
+using System.Data;
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks.Grid;
+using Tooba.Order.Application.Admin.Customers;
 using Tooba.Order.Application.Admin.Customers.Models;
 using Tooba.Order.Application.Admin.Customers.Ports;
 using Tooba.Order.Application.Storefront.Services;
+using Tooba.Order.Contracts.Admin;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.Persistence.Grid;
 
 namespace Tooba.Order.Infrastructure.Admin.Customers;
 
 /// <summary>
-/// پرس‌وجوی DB-native مشتریان Admin — گروه روی PlacedByUserId با Count/Max؛
-/// نام/موبایل آخرین checkout فقط برای صفحه.
-/// Status همیشه Active (فیلتر status=Active عبوری است).
+/// پرس‌وجوی DB-native مشتریان Admin بر پایهٔ PlacedByUserId.
+/// فیلترها به‌صورت subquery در دیتابیس می‌مانند؛ مصرف انتخاب حجیم با stream و snapshot تراکنشی است.
 /// </summary>
-internal sealed class AdminCustomersGridReader(OrderDbContext orders) : IAdminCustomersGridReader
+internal sealed class AdminCustomersGridReader(OrderDbContext orders)
+    : IAdminCustomersGridReader, IAdminCustomerSelectionSource
 {
     public async Task<IReadOnlyList<AdminCustomerListItem>> ListAsync(CancellationToken cancellationToken)
     {
@@ -51,39 +55,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders) : IAdminCu
         GridQueryRequest request,
         CancellationToken cancellationToken)
     {
-        var aggregates = orders.Checkouts.AsNoTracking()
-            .GroupBy(x => x.PlacedByUserId)
-            .Select(g => new CustomerAgg
-            {
-                UserId = g.Key,
-                OrderCount = g.Count(),
-                LastOrderAt = g.Max(x => x.SubmittedAt),
-            });
-
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var term = request.Search.Trim().ToLower();
-            var matchingUserIds = await orders.Checkouts.AsNoTracking()
-                .Where(c =>
-                    c.RecipientName.ToLower().Contains(term)
-                    || c.ContactMobile.ToLower().Contains(term))
-                .Select(c => c.PlacedByUserId)
-                .Distinct()
-                .ToListAsync(cancellationToken);
-            aggregates = aggregates.Where(a => matchingUserIds.Contains(a.UserId));
-        }
-
-        foreach (var filter in request.Filters)
-        {
-            aggregates = await ApplyFilterAsync(aggregates, filter, cancellationToken);
-        }
-
-        var advancedIds = await EvaluateAdvancedAsync(request.AdvancedFilter, cancellationToken);
-        if (advancedIds is not null)
-        {
-            aggregates = aggregates.Where(a => advancedIds.Contains(a.UserId));
-        }
-
+        var aggregates = BuildFilteredAggregates(request);
         var total = await aggregates.CountAsync(cancellationToken);
         if (total == 0)
         {
@@ -101,16 +73,124 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders) : IAdminCu
         return new GridPageResponse<AdminCustomerListItem>(items, request.Page, request.PageSize, total);
     }
 
-    private async Task<HashSet<Guid>?> EvaluateAdvancedAsync(
-        GridAdvancedFilterExpression? expression,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// Streams the complete matching identity set in stable UserId order.
+    /// The repeatable-read transaction keeps the source population fixed for the whole enumeration.
+    /// No customer IDs are materialized as an unbounded application collection.
+    /// </summary>
+    public async IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(
+        GridQueryRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        if (expression?.Conditions is not { Count: > 0 })
+        ArgumentNullException.ThrowIfNull(request);
+        var normalized = AdminCustomersGridPolicy.Normalize(request with
         {
-            return null;
+            Page = 1,
+            PageSize = GridQueryPolicyBase.DefaultMaxPageSize,
+            Sort = [],
+        });
+
+        await using var transaction = await orders.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
+        var matchingIds = BuildFilteredAggregates(normalized)
+            .Select(x => x.UserId)
+            .OrderBy(x => x);
+
+        await foreach (var userId in matchingIds
+            .AsAsyncEnumerable()
+            .WithCancellation(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return userId;
         }
 
-        var baseAgg = orders.Checkouts.AsNoTracking()
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Hydrates only a visible selected page; the cross-module contract is capped at 20 IDs.</summary>
+    public async Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(
+        IReadOnlyCollection<Guid> customerUserIds,
+        CancellationToken cancellationToken)
+    {
+        if (customerUserIds is null || customerUserIds.Count is < 1 or > 20
+            || customerUserIds.Any(x => x == Guid.Empty)
+            || customerUserIds.Distinct().Count() != customerUserIds.Count)
+        {
+            throw new ArgumentException("Customer selection hydration accepts 1 to 20 unique user IDs.", nameof(customerUserIds));
+        }
+
+        var ids = customerUserIds.ToArray();
+        var rows = await BuildBaseAggregates()
+            .Where(x => ids.Contains(x.UserId))
+            .OrderBy(x => x.UserId)
+            .ToListAsync(cancellationToken);
+        var materialized = await MaterializePageAsync(rows, cancellationToken);
+        return materialized.Select(x => new AdminCustomerSelectionCandidate(
+            x.CustomerUserId,
+            x.DisplayName,
+            x.ContactMobile,
+            x.OrderCount,
+            x.LastOrderAt,
+            x.Status)).ToArray();
+    }
+
+    private IQueryable<CustomerAgg> BuildFilteredAggregates(GridQueryRequest request)
+    {
+        var baseAggregates = BuildBaseAggregates();
+        var filtered = baseAggregates;
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLower();
+            var matchingUserIds = orders.Checkouts.AsNoTracking()
+                .Where(c =>
+                    c.RecipientName.ToLower().Contains(term)
+                    || c.ContactMobile.ToLower().Contains(term))
+                .Select(c => c.PlacedByUserId)
+                .Distinct();
+            filtered = filtered.Where(a => matchingUserIds.Contains(a.UserId));
+        }
+
+        foreach (var filter in request.Filters)
+        {
+            filtered = ApplyFilter(filtered, filter);
+        }
+
+        if (request.AdvancedFilter?.Conditions is { Count: > 0 } advanced)
+        {
+            IQueryable<Guid>? advancedIds = null;
+            for (var index = 0; index < advanced.Count; index++)
+            {
+                var condition = advanced[index];
+                var filter = new GridFilterRequest(
+                    condition.Field,
+                    condition.Operator,
+                    condition.Value,
+                    condition.ValueTo,
+                    condition.Values);
+                var conditionIds = ApplyFilter(baseAggregates, filter).Select(x => x.UserId);
+                if (advancedIds is null)
+                {
+                    advancedIds = conditionIds;
+                    continue;
+                }
+
+                advancedIds = request.AdvancedFilter.Connectors[index - 1] == "and"
+                    ? advancedIds.Intersect(conditionIds)
+                    : advancedIds.Union(conditionIds);
+            }
+
+            if (advancedIds is not null)
+            {
+                filtered = filtered.Where(x => advancedIds.Contains(x.UserId));
+            }
+        }
+
+        return filtered;
+    }
+
+    private IQueryable<CustomerAgg> BuildBaseAggregates() =>
+        orders.Checkouts.AsNoTracking()
             .GroupBy(x => x.PlacedByUserId)
             .Select(g => new CustomerAgg
             {
@@ -119,34 +199,16 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders) : IAdminCu
                 LastOrderAt = g.Max(x => x.SubmittedAt),
             });
 
-        var sets = new List<HashSet<Guid>>();
-        foreach (var condition in expression.Conditions)
-        {
-            var filter = new GridFilterRequest(
-                condition.Field,
-                condition.Operator,
-                condition.Value,
-                condition.ValueTo,
-                condition.Values);
-            var filtered = await ApplyFilterAsync(baseAgg, filter, cancellationToken);
-            var ids = await filtered.Select(x => x.UserId).ToListAsync(cancellationToken);
-            sets.Add(ids.ToHashSet());
-        }
-
-        return GridAdvancedFilterEvaluator.EvaluateLeftToRight(sets, expression.Connectors);
-    }
-
-    private async Task<IQueryable<CustomerAgg>> ApplyFilterAsync(
+    private IQueryable<CustomerAgg> ApplyFilter(
         IQueryable<CustomerAgg> source,
-        GridFilterRequest filter,
-        CancellationToken cancellationToken)
+        GridFilterRequest filter)
     {
         switch (filter.Field)
         {
             case "name":
             case "contact":
             {
-                var ids = await ResolveUserIdsByCheckoutTextAsync(filter, cancellationToken);
+                var ids = ResolveUserIdsByCheckoutText(filter);
                 return source.Where(a => ids.Contains(a.UserId));
             }
             case "orders":
@@ -191,16 +253,14 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders) : IAdminCu
         };
     }
 
-    private async Task<HashSet<Guid>> ResolveUserIdsByCheckoutTextAsync(
-        GridFilterRequest filter,
-        CancellationToken cancellationToken)
+    private IQueryable<Guid> ResolveUserIdsByCheckoutText(GridFilterRequest filter)
     {
         var fieldIsName = filter.Field == "name";
-        IQueryable<Tooba.Order.Domain.Aggregates.CheckoutGroup> q = orders.Checkouts.AsNoTracking();
-        q = fieldIsName
-            ? EfGridQuery.ApplyTextFilter(q, x => x.RecipientName, filter)
-            : EfGridQuery.ApplyTextFilter(q, x => x.ContactMobile, filter);
-        return (await q.Select(x => x.PlacedByUserId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        IQueryable<Tooba.Order.Domain.Aggregates.CheckoutGroup> query = orders.Checkouts.AsNoTracking();
+        query = fieldIsName
+            ? EfGridQuery.ApplyTextFilter(query, x => x.RecipientName, filter)
+            : EfGridQuery.ApplyTextFilter(query, x => x.ContactMobile, filter);
+        return query.Select(x => x.PlacedByUserId).Distinct();
     }
 
     private static IQueryable<CustomerAgg> Order(IQueryable<CustomerAgg> source, GridSortRequest sort)
@@ -260,9 +320,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders) : IAdminCu
 
     private sealed class CustomerAgg
     {
-        // Member-init projection is required: EF Core 8 can push ordering/aggregate filters down
-        // over a member-initialized projection, but a positional-record ('new CustomerAgg(...)')
-        // projection makes the aggregate opaque and fails translation with InvalidOperationException.
+        // EF Core 8 translates ordering and aggregate filters over this member-initialized projection.
         public Guid UserId { get; init; }
 
         public int OrderCount { get; init; }

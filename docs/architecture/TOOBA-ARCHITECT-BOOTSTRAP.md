@@ -7,7 +7,7 @@
 
 **Owner decision (2026-12-04):** The ChatGPT architect does **not** have a usable OpenCode Bridge in this environment. Do not make Bridge access a prerequisite, do not keep retrying Bridge, and do not claim access to the prior local working tree or its uncommitted diff. GitHub repository access is available and is the source of truth for the work the architect can inspect and preserve.
 
-**Immediate current work (latest owner override 2026-12-05):** the owner requested a design-only redesign of Promotion customer targeting. Source is committed on the existing branch at `5dcaba7a5f4b2e40eda35c38291d2fbc6122409d`: two inclusion modes (All customers / Dynamic selection), one dynamic selector for Direct customer / Membership level / Customer group, shared `AppConditionBuilder`, shared searchable vertical-summary `AppMultiSelect`, and a separate counted/warning-styled Excluded customers tab. The next step is the bounded preview-only task `TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW` to pull, run focused checks and show this design on the existing `:3000` preview. OpenCode must not edit source or integrate APIs. Stop for owner visual review before moving to the next tab. **Later stage:** only after owner visual approval does the architect continue Promotion API/CQRS/durable selection-session integration, all-language localization and source review; only then issue the separate final OpenCode build/test/migration task for the two existing DEV databases.
+**Historical preview checkpoint (2026-12-05; superseded for large-selection implementation by the final section):** the owner requested a design-only redesign of Promotion customer targeting. Source is committed on the existing branch at `5dcaba7a5f4b2e40eda35c38291d2fbc6122409d`: two inclusion modes (All customers / Dynamic selection), one dynamic selector for Direct customer / Membership level / Customer group, shared `AppConditionBuilder`, shared searchable vertical-summary `AppMultiSelect`, and a separate counted/warning-styled Excluded customers tab. The next step is the bounded preview-only task `TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW` to pull, run focused checks and show this design on the existing `:3000` preview. OpenCode must not edit source or integrate APIs. Stop for owner visual review before moving to the next tab. **Later stage:** only after owner visual approval does the architect continue Promotion API/CQRS/durable selection-session integration, all-language localization and source review; only then issue the separate final OpenCode build/test/migration task for the two existing DEV databases.
 
 **Recovery truth:** The prior chat activity log records that the architect inspected branches and Promotion sources, designed remote selection, repaired selection architecture, advanced the redesign, implemented validation coverage and worked on the conditions authoring path. These activity records establish the workstream and intent, but do not contain a recoverable source diff. The recovered backend chain is preserved through `fa3640d`; recovery/checkpoint commits are `cb87bb7` and `b71e5fa`. The 13-commit implementation chain changes 33 files (+2,491/-259) but has no changed `src/frontend/**` paths. Therefore the exact final React changes from the previous chat remain **unverified / not recovered**. Never claim they were recovered or silently discard the gap. Reconstruct missing UI work from the existing source, requirements and previous activity descriptions as new, reviewed commits.
 
@@ -811,3 +811,47 @@ Use an immutable source query snapshot/cursor so records changing during resolut
 The full advanced-search and all-matching selection architecture above is approved as the target contract. The current `TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-REVISION` remains **design/preview only**. OpenCode may implement the shared frontend component, enable the existing advanced filter in the picker, add the all-matching action and its preview-only adapter/states, and fix a frontend-only picker runtime bug. It must not implement Promotion/Party API/CQRS, durable selection sessions, background workers, SQL, migrations or database changes in this task. The preview fixture must return only an operation/session reference and counts; it must not fabricate or move 15,000 IDs.
 
 After owner visual approval, issue a separate backend implementation task for immutable query snapshots, module-owned Contracts/read gateway, bounded ID streaming/persistence, deduplication, idempotency, progress, cancel and commit. Report the preview as `PREVIEW_VERIFIED` and backend as `BACKEND_NOT_IMPLEMENTED_BY_DESIGN`; stop at `STOP_FOR_OWNER_VISUAL_REVIEW`.
+
+
+## Latest owner override — shared large selection, implementation stage (2026-12-05)
+
+Owner requests actual server-backed selection implementation (supersedes the preview-only restriction for this workstream) and incremental verified commit/push receipts in chat. Existing branch: `opencode/iso-agents-002`. Base `89c61bab66fad30ee025513b86c5fd0838d9b716` contains the generic AppGridSelectionDialog server-session contract; Promotion already has version-owned selection sets and edit overlays, but the all-matching operation and customer reference admission are missing.
+
+Current checkpoint: AppMultiSelect now exposes an opt-in server mode using the same shared grid selection dialog. Its public value is only { selectionId, selectedCount }; no option list, ID array or row-returning confirmation in this mode. Page size is fixed at 20. The existing local dropdown remains for small membership/group reference lists. Caller-provided labels/culture/direction retain localization authority. Added a 15,000-count rendering regression; runtime/TypeScript/architecture checks are NOT_RUN in this source-only checkpoint.
+
+Next architect work (not OpenCode implementation): complete owner-scoped customer identity/query contract, stable server-side snapshot and bulk edit persistence/idempotency, selected-page read/search and group removal, real API adapter, wiring direct customer include/exclude to server mode, and complete lifecycle/regression tests. The existing preview-only fake marker is not durable evidence. Existing customer grid is Order-owned known buyers (actor-user identity), not a Party ID directory; do not conflate these or silently change customer eligibility scope. No new branch/port/host/database. After source completion, OpenCode validates and builds against exact pushed HEAD; migrations on both existing DEV databases if needed. Do not claim end-to-end completion before evidence.
+
+---
+
+## 2026-12-05 — large customer selection recovery checkpoint
+
+**Branch:** `opencode/iso-agents-002`  
+**Source checkpoint:** `a14ab34bd8dfa647abff5a2851e97d48e78db09d`  
+**Latest pushed checkpoint:** `f8a5abc91ad874a033237195f035b2198566f241`
+
+### Completed in this checkpoint
+
+- `AppMultiSelect` now exposes an opt-in `mode="server"` presentation that accepts only a durable selection reference and count; the local mode remains unchanged for small lists. Its implementation was pushed in `a14ab34bd8dfa647abff5a2851e97d48e78db09d`.
+- Order now exposes `IAdminCustomerSelectionSource` from its Contracts boundary.
+- `ReadMatchingCustomerUserIdsAsync` streams stable customer User IDs in ascending order under a repeatable-read source transaction. Search, basic filters and advanced-filter set composition remain queryable in the database; the reader no longer materializes unbounded matching-ID HashSets.
+- `ReadByUserIdsAsync` hydrates only a selected page and rejects more than 20 IDs.
+- The Order module registers the same scoped reader instance for the grid and the selection-source contract.
+- A source-level architecture guard protects the streaming and bounded-hydration contract.
+- The Order source seam was pushed in `f8a5abc91ad874a033237195f035b2198566f241`.
+
+### Important ownership boundary
+
+The current Admin customer directory is an Order-owned **known-buyer** directory derived from Checkout and keyed by `PlacedByUserId` (customer User ID). It is not a Party directory and those IDs must not be mislabeled as Party IDs.
+
+The existing `PromotionConditionSelectionSet` and `PromotionSelectionEditSession` belong to a PromotionVersion condition node. The Campaign-level Customers tab belongs to `CommercialCampaign`; do not attach campaign include/exclude customer sets to a rule node merely to reuse the existing tables. The campaign-level target persistence needs its own Promotion-owned relation and edit-session scope.
+
+### Remaining work — continue from this exact HEAD
+
+1. Add Promotion-owned campaign customer include/exclude selection sets and sparse edit sessions, scoped to `CommercialCampaign`, with revision/concurrency, expiry and idempotency.
+2. Implement `selectAllMatching` by consuming `IAdminCustomerSelectionSource.ReadMatchingCustomerUserIdsAsync` in bounded batches and persisting IDs server-side; do not return full IDs to the browser.
+3. Implement bounded page read/hydration, probe (max 20), delta add/remove (max 200), clear, confirm and cancel through Promotion CQRS and authorized endpoints.
+4. Add the frontend adapter/API and connect the customer direct-picker to `AppMultiSelect` server mode. Keep membership-tier and customer-group selectors in local mode when their option sets are small.
+5. Verify 15,000 and 500,000 selection cases, stable snapshots, retry/idempotency, concurrent edits, include/exclude isolation, and unaffected existing selectors.
+6. Update the Promotion migration and model snapshot; OpenCode must build and apply the migration to the two existing DEV databases, then run tests and owner preview.
+
+**Evidence status:** GitHub branch ref verified at `f8a5abc91ad874a033237195f035b2198566f241`. Build, test execution and migrations are **NOT_RUN** in this source-only phase. GitHub status currently has no check runs for this commit; do not describe it as CI/build PASS.

@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { AppMultiSelectServer, type AppMultiSelectServerProps } from "./AppMultiSelectServer.tsx";
+export type { AppMultiSelectServerProps } from "./AppMultiSelectServer.tsx";
 import {
   filterAppMultiSelectOptions,
   summarizeAppMultiSelectSelection,
@@ -10,7 +12,8 @@ import {
 
 export type { AppMultiSelectOption } from "./model.ts";
 
-export type AppMultiSelectProps = {
+export type AppMultiSelectLocalProps = {
+  mode?: "local";
   options: readonly AppMultiSelectOption[];
   value: readonly string[];
   onChange: (value: string[]) => void;
@@ -28,13 +31,17 @@ export type AppMultiSelectProps = {
   formatCount: (count: number) => string;
 };
 
-/**
- * Shared searchable multi-select.
- *
- * The selected value is always an ID array; the UI only renders a bounded
- * vertical summary and never creates one chip per selected value.
- */
-export function AppMultiSelect({
+export type AppMultiSelectProps<T extends { id: string } = { id: string }> =
+  AppMultiSelectLocalProps | AppMultiSelectServerProps<T>;
+
+/** One public selector: bounded local options or a server-owned selection session. */
+export function AppMultiSelect<T extends { id: string } = { id: string }>(props: AppMultiSelectProps<T>) {
+  if (props.mode === "server") return <AppMultiSelectServer {...props} />;
+  return <AppMultiSelectLocal {...props} />;
+}
+
+/** Local mode is reserved for small reference lists, not customer/catalog collections. */
+function AppMultiSelectLocal({
   options,
   value,
   onChange,
@@ -48,7 +55,7 @@ export function AppMultiSelect({
   selectedCountLabel,
   moreSelectedLabel,
   formatCount,
-}: AppMultiSelectProps) {
+}: AppMultiSelectLocalProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);

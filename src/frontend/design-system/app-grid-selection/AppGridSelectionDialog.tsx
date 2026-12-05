@@ -1,17 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GridColumnDef, GridServerQuery } from "../data-grid/types.ts";
 import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
 import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
 import { Button } from "../primitives/core.tsx";
 import { Dialog } from "../primitives/overlays.tsx";
+import {
+  chunkAppGridSelectionDelta,
+  createAppGridSelectionFilterSnapshot,
+  createAppGridSelectionOperationKey,
+  getAppGridSelectionPageDelta,
+  hasAppGridSelectionFilters,
+  type AppGridSelectionFilterSnapshot,
+  type AppGridServerSelectionAdapter,
+  type AppGridServerSelectionCommit,
+  type AppGridServerSelectionLabels,
+  type AppGridServerSelectionSnapshot,
+} from "./server-selection.ts";
 
-export type AppGridSelectionFilterSnapshot = {
-  search?: string;
-  filters: GridServerQuery["filters"];
-  advancedFilter?: GridServerQuery["advancedFilter"];
-};
+export type { AppGridSelectionFilterSnapshot } from "./server-selection.ts";
+export type {
+  AppGridServerSelectionAdapter,
+  AppGridServerSelectionCommit,
+  AppGridServerSelectionLabels,
+  AppGridServerSelectionSnapshot,
+} from "./server-selection.ts";
 
 export type AppGridSelectionSnapshot = {
   selectionId: string;
@@ -69,8 +83,15 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   clearLabel?: string;
   selectedPageResolver?: (rows: readonly T[]) => Promise<readonly T[]>;
   validateSelection?: (rows: readonly T[]) => string | null;
-  /** Optional server-selection UX. The caller owns the adapter and may keep it preview-only. */
+  /** Legacy preview-only all-matching action. Prefer serverSelection for real large selections. */
   allMatchingAction?: AppGridSelectionAllMatchingAction;
+  /** Generic server-owned selection session. The dialog never downloads the complete selected ID set. */
+  serverSelection?: {
+    adapter: AppGridServerSelectionAdapter<T>;
+    labels: AppGridServerSelectionLabels;
+  };
+  /** Receives only the committed server selection reference and count, never all selected rows. */
+  onConfirmServerSelection?: (selection: AppGridServerSelectionCommit) => void | Promise<void>;
 };
 
 function selectionMap<T extends { id: string }>(rows: readonly T[]): { map: Map<string, T>; invalidCount: number } {
@@ -115,6 +136,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   selectedPageResolver,
   validateSelection,
   allMatchingAction,
+  serverSelection,
+  onConfirmServerSelection,
 }: AppGridSelectionDialogProps<T>) {
   const [tab, setTab] = useState<"all" | "selected">("all");
   const [checked, setChecked] = useState<Map<string, T>>(() => new Map());
@@ -135,11 +158,26 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const userSelection = useRef(false);
   const reread = useRef(new Map<string, T>());
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
+  const [serverSession, setServerSession] = useState<AppGridServerSelectionSnapshot | null>(null);
+  const [serverPageSelectedIds, setServerPageSelectedIds] = useState<string[]>([]);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverAllMatchingCompleted, setServerAllMatchingCompleted] = useState(false);
+  const serverSessionRef = useRef<AppGridServerSelectionSnapshot | null>(null);
+  const serverAdapter = serverSelection?.adapter;
+  const serverErrorLabel = serverSelection?.labels.errorLabel;
+  const serverCommittedRef = useRef(false);
+  const serverOpenRef = useRef(open);
+  const serverProbeRevision = useRef(0);
+  serverSessionRef.current = serverSession;
+  serverOpenRef.current = open;
 
   useEffect(() => {
     if (open && !wasOpen.current) {
       setTab("all");
-      const initial = selectionMap(initialSelected);
+      const initial = serverSelection
+        ? { map: new Map<string, T>(), invalidCount: 0 }
+        : selectionMap(initialSelected);
       setChecked(initial.map);
       setInvalidInitialSelectionCount(initial.invalidCount);
       pageIds.current = new Set();
@@ -150,15 +188,44 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       setAllMatchingLoading(false);
       setAllMatchingError(null);
       setResultTotal(0);
+      setServerSession(null);
+      setServerPageSelectedIds([]);
+      setServerError(null);
+      setServerBusy(Boolean(serverSelection));
+      setServerAllMatchingCompleted(false);
+      serverCommittedRef.current = false;
       setCurrentQuery({
         page: 1,
         pageSize: pickerOptions?.pageSize ?? 20,
         sorts: [],
         filters: {},
       });
+      if (serverSelection) {
+        const adapter = serverSelection.adapter;
+        void adapter.begin().then((snapshot) => {
+          if (!serverOpenRef.current) {
+            void adapter.cancel(snapshot.selectionId, snapshot.revision).catch(() => undefined);
+            return;
+          }
+          setServerSession(snapshot);
+          setServerBusy(false);
+        }).catch(() => {
+          setServerError(serverSelection.labels.sessionErrorLabel);
+          setServerBusy(false);
+        });
+      }
+    }
+    if (!open && wasOpen.current) {
+      const active = serverSessionRef.current;
+      if (serverSelection && active && !serverCommittedRef.current) {
+        void serverSelection.adapter.cancel(active.selectionId, active.revision).catch(() => undefined);
+      }
+      setServerSession(null);
+      setServerPageSelectedIds([]);
+      setServerBusy(false);
     }
     wasOpen.current = open;
-  }, [open, initialSelected, initialAllMatchingSelection, pickerOptions?.pageSize]);
+  }, [open, initialSelected, initialAllMatchingSelection, pickerOptions?.pageSize, serverSelection?.adapter, serverSelection?.labels.sessionErrorLabel]);
 
   const allAdapter = useMemo(
     () => async (query: GridServerQuery) => {
@@ -169,15 +236,27 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     },
     [queryAdapter],
   );
+  useEffect(() => () => {
+    const active = serverSessionRef.current;
+    if (serverAdapter && active && !serverCommittedRef.current) {
+      void serverAdapter.cancel(active.selectionId, active.revision).catch(() => undefined);
+    }
+  }, [serverAdapter]);
+
   const selectedRows = useMemo(() => [...checked.values()], [checked]);
   const selectedAdapter = useMemo(
     () => async (query: GridServerQuery) => {
+      if (serverSelection) {
+        const session = serverSession;
+        if (!session) return { rows: [], total: 0 };
+        return serverSelection.adapter.readSelectedPage(session.selectionId, query);
+      }
       const page = await createClientGridQueryAdapter(selectedRows, columns)(query);
       if (!selectedPageResolver) return page;
       const rows = await selectedPageResolver(page.rows);
       return { ...page, rows: [...rows] };
     },
-    [columns, selectedRows, selectedPageResolver],
+    [columns, selectedRows, selectedPageResolver, serverSelection?.adapter, serverSession],
   );
   const allGrid = useLegacyAdminGridDirectProps({
     gridId: `${gridId}.all`,
@@ -207,14 +286,34 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     setChecked(selected);
   };
 
-  const onRowsChanged = (rows: T[]) => {
-    pageIds.current = new Set(rows.flatMap((row) => row && typeof row.id === "string" && row.id.trim() ? [row.id] : []));
+  const onRowsChanged = useCallback((rows: T[]) => {
+    const rowIds = rows.flatMap((row) => row && typeof row.id === "string" && row.id.trim() ? [row.id] : []);
+    pageIds.current = new Set(rowIds);
+    if (serverAdapter && serverSession) {
+      const probeRevision = ++serverProbeRevision.current;
+      if (tab === "selected") {
+        setServerPageSelectedIds(rowIds);
+      } else if (rowIds.length > 0) {
+        void serverAdapter.probe(serverSession.selectionId, rowIds).then((selectedIds) => {
+          if (probeRevision === serverProbeRevision.current) {
+            setServerPageSelectedIds([...new Set(selectedIds)]);
+          }
+        }).catch(() => {
+          if (probeRevision === serverProbeRevision.current && serverErrorLabel) {
+            setServerError(serverErrorLabel);
+          }
+        });
+      } else {
+        setServerPageSelectedIds([]);
+      }
+      return;
+    }
     if (selectedPageResolver) {
       for (const row of rows) {
         if (row && typeof row.id === "string" && row.id.trim()) reread.current.set(row.id, row);
       }
     }
-  };
+  }, [selectedPageResolver, serverAdapter, serverErrorLabel, serverSession?.selectionId, tab]);
 
   const pickerQuery = useMemo<GridServerQuery>(
     () => ({ page: 1, pageSize: pickerOptions?.pageSize ?? 20, sorts: [], filters: {} }),
@@ -232,10 +331,46 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     }),
     [],
   );
-  const selectedIds = useMemo(() => [...checked.keys()], [checked]);
+  const selectedIds = useMemo(
+    () => serverSelection ? serverPageSelectedIds : [...checked.keys()],
+    [checked, serverPageSelectedIds, serverSelection],
+  );
 
   const onQueryPageSelection = (rows: T[], pageRows: T[]) => {
     setConfirmationError(null);
+    if (serverSelection) {
+      const session = serverSessionRef.current;
+      if (!session || serverBusy) return;
+      const delta = getAppGridSelectionPageDelta(serverPageSelectedIds, rows, pageRows);
+      const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
+      if (batches.length === 0) return;
+      setServerBusy(true);
+      setServerError(null);
+      void (async () => {
+        try {
+          let next = session;
+          for (const batch of batches) {
+            next = await serverSelection.adapter.applyDelta(
+              next.selectionId,
+              next.revision,
+              batch.add,
+              batch.remove,
+            );
+          }
+          setServerSession(next);
+          const visiblePageIds = new Set(pageRows.map((row) => row.id));
+          if ([...pageIds.current].every((id) => visiblePageIds.has(id))) {
+            setServerPageSelectedIds(rows.map((row) => row.id).filter((id) => visiblePageIds.has(id)));
+          }
+        } catch {
+          setServerError(serverSelection.labels.errorLabel);
+          serverProbeRevision.current += 1;
+        } finally {
+          setServerBusy(false);
+        }
+      })();
+      return;
+    }
     for (const row of pageRows) {
       if (row && typeof row.id === "string" && row.id.trim()) reread.current.delete(row.id);
     }
@@ -260,26 +395,52 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     });
   };
 
-  const count = checked.size;
+  const count = serverSelection ? serverSession?.selectedCount ?? 0 : checked.size;
 
   const selectAllMatching = async () => {
-    if (!allMatchingAction || resultTotal <= 0 || allMatchingLoading) return;
+    if (resultTotal <= 0 || allMatchingLoading || serverBusy) return;
+    if (serverSelection) {
+      const session = serverSessionRef.current;
+      if (!session) {
+        setServerError(serverSelection.labels.sessionErrorLabel);
+        return;
+      }
+      setServerBusy(true);
+      setServerError(null);
+      try {
+        const filterSnapshot = createAppGridSelectionFilterSnapshot(currentQuery);
+        const idempotencyKey = createAppGridSelectionOperationKey(session.selectionId, session.revision, filterSnapshot);
+        const next = await serverSelection.adapter.selectAllMatching(
+          session.selectionId,
+          session.revision,
+          filterSnapshot,
+          idempotencyKey,
+        );
+        setServerSession(next);
+        setServerPageSelectedIds([]);
+        setServerAllMatchingCompleted(true);
+        setAllMatchingConfirmOpen(false);
+        const visibleIds = [...pageIds.current];
+        const probeRevision = ++serverProbeRevision.current;
+        if (visibleIds.length > 0) {
+          void serverSelection.adapter.probe(next.selectionId, visibleIds).then((selectedIds) => {
+            if (probeRevision === serverProbeRevision.current) setServerPageSelectedIds([...new Set(selectedIds)]);
+          }).catch(() => {
+            if (probeRevision === serverProbeRevision.current) setServerError(serverSelection.labels.errorLabel);
+          });
+        }
+      } catch {
+        setServerError(serverSelection.labels.errorLabel);
+      } finally {
+        setServerBusy(false);
+      }
+      return;
+    }
+    if (!allMatchingAction) return;
     setAllMatchingLoading(true);
     setAllMatchingError(null);
     try {
-      const filterSnapshot: AppGridSelectionFilterSnapshot = {
-        search: currentQuery.search?.trim() || undefined,
-        filters: { ...currentQuery.filters },
-        advancedFilter: currentQuery.advancedFilter
-          ? {
-              conditions: currentQuery.advancedFilter.conditions.map((condition) => ({
-                ...condition,
-                value: { ...condition.value },
-              })),
-              connectors: [...currentQuery.advancedFilter.connectors],
-            }
-          : undefined,
-      };
+      const filterSnapshot = createAppGridSelectionFilterSnapshot(currentQuery);
       const result = await allMatchingAction.onSelect(filterSnapshot, resultTotal);
       if (!result.selectionId.trim() || !Number.isFinite(result.selectedCount) || result.selectedCount < 0) {
         throw new Error("invalid-selection-preview-result");
@@ -297,7 +458,54 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     }
   };
 
-  const confirm = () => {
+  const clearSelection = async () => {
+    if (serverSelection) {
+      const session = serverSessionRef.current;
+      if (!session || serverBusy) return;
+      setServerBusy(true);
+      setServerError(null);
+      try {
+        const next = await serverSelection.adapter.clear(session.selectionId, session.revision);
+        setServerSession(next);
+        setServerPageSelectedIds([]);
+        setServerAllMatchingCompleted(false);
+        serverProbeRevision.current += 1;
+      } catch {
+        setServerError(serverSelection.labels.errorLabel);
+      } finally {
+        setServerBusy(false);
+      }
+      return;
+    }
+    setChecked(new Map());
+    reread.current.clear();
+    setAllMatching(null);
+    setConfirmationError(null);
+    setAllMatchingError(null);
+    setTab("selected");
+  };
+
+  const confirm = async () => {
+    if (serverSelection) {
+      const session = serverSessionRef.current;
+      if (!session || !onConfirmServerSelection || serverBusy) {
+        setServerError(serverSelection.labels.sessionErrorLabel);
+        return;
+      }
+      setServerBusy(true);
+      setServerError(null);
+      try {
+        const committed = await serverSelection.adapter.commit(session.selectionId, session.revision);
+        serverCommittedRef.current = true;
+        await onConfirmServerSelection(committed);
+        onClose();
+      } catch {
+        setServerError(serverSelection.labels.errorLabel);
+      } finally {
+        setServerBusy(false);
+      }
+      return;
+    }
     const rows = selectedRows.map((row) => reread.current.get(row.id) ?? row);
     const error = validateSelection?.(rows) ?? null;
     if (error) {
@@ -329,7 +537,64 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           </Button>
         </div>
 
-        {allMatchingAction && onConfirmSelection && tab === "all" ? (
+        {serverSelection && onConfirmServerSelection && tab === "all" ? (
+          <section className="rounded-ds border border-primary/30 bg-primary/5 p-3" data-testid={`${testId}-server-all-matching-action`}>
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{serverSelection.labels.resultCountLabel(resultTotal)}</p>
+                <p className="mt-1 text-xs text-muted">
+                  {serverSelection.labels.description(
+                    resultTotal,
+                    hasAppGridSelectionFilters(createAppGridSelectionFilterSnapshot(currentQuery)),
+                  )}
+                </p>
+              </div>
+              <Button
+                type="button"
+                tone="secondary"
+                disabled={resultTotal <= 0 || serverBusy || !serverSession}
+                className="shrink-0 text-sm"
+                onClick={() => { setAllMatchingConfirmOpen(true); setServerError(null); }}
+                data-testid={`${testId}-server-select-all-matching`}
+              >
+                {serverSelection.labels.selectAllMatchingLabel}
+              </Button>
+            </div>
+          </section>
+        ) : null}
+
+        {allMatchingConfirmOpen && serverSelection ? (
+          <section className="rounded-ds border border-warning/40 bg-warning/5 p-3" data-testid={`${testId}-server-all-matching-confirmation`}>
+            <p className="text-sm font-semibold">{serverSelection.labels.confirmationTitle}</p>
+            <p className="mt-1 text-xs text-muted">
+              {serverSelection.labels.confirmationDescription(
+                resultTotal,
+                hasAppGridSelectionFilters(createAppGridSelectionFilterSnapshot(currentQuery)),
+              )}
+            </p>
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              <Button type="button" tone="ghost" disabled={serverBusy} onClick={() => setAllMatchingConfirmOpen(false)}>
+                {serverSelection.labels.cancelLabel}
+              </Button>
+              <Button type="button" disabled={serverBusy || !serverSession} onClick={() => void selectAllMatching()}>
+                {serverBusy ? serverSelection.labels.processingLabel : serverSelection.labels.confirmLabel}
+              </Button>
+            </div>
+          </section>
+        ) : null}
+
+        {serverSelection && serverAllMatchingCompleted && serverSession ? (
+          <section className="rounded-ds border border-success/30 bg-success/5 p-3" role="status" data-testid={`${testId}-server-all-matching-completed`}>
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <p className="text-sm font-semibold">{serverSelection.labels.completedLabel(serverSession.selectedCount)}</p>
+              <Button type="button" tone="ghost" className="shrink-0 text-xs" disabled={serverBusy} onClick={() => void clearSelection()}>
+                {serverSelection.labels.clearLabel}
+              </Button>
+            </div>
+          </section>
+        ) : null}
+
+        {!serverSelection && allMatchingAction && onConfirmSelection && tab === "all" ? (
           <section className="rounded-ds border border-primary/30 bg-primary/5 p-3" data-testid={`${testId}-all-matching-action`}>
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -379,6 +644,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           </section>
         ) : null}
 
+        {serverError ? <p role="alert" className="text-sm text-danger">{serverError}</p> : null}
         {allMatchingError ? <p role="alert" className="text-sm text-danger">{allMatchingError}</p> : null}
         {invalidInitialSelectionCount > 0 ? (
           <p role="alert" className="text-xs text-danger">
@@ -407,8 +673,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
               onRowsChanged={onRowsChanged}
             />
-          ) : selectedRows.length === 0 ? (
-            allMatching ? (
+          ) : (serverSelection ? count === 0 : selectedRows.length === 0) ? (
+            !serverSelection && allMatching ? (
               <p className="rounded-ds border border-border p-4 text-sm text-muted">
                 {allMatchingAction?.completedLabel(allMatching.selectedCount)} — {allMatchingAction?.previewOnlyLabel}
               </p>
@@ -436,30 +702,29 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>
             {selectedLabel}: {count.toLocaleString(culture)}
-            {allMatching ? ` · ${allMatching.selectedCount.toLocaleString(culture)} ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}
+            {!serverSelection && allMatching ? ` · ${allMatching.selectedCount.toLocaleString(culture)} ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}
           </span>
           <div className="flex gap-2">
-            {clearLabel && (count > 0 || allMatching) ? (
+            {(serverSelection ? count > 0 : Boolean(clearLabel && (count > 0 || allMatching))) ? (
               <Button
                 type="button"
                 tone="ghost"
-                onClick={() => {
-                  setChecked(new Map());
-                  reread.current.clear();
-                  setAllMatching(null);
-                  setConfirmationError(null);
-                  setAllMatchingError(null);
-                  setTab("selected");
-                }}
+                disabled={serverBusy}
+                onClick={() => void clearSelection()}
               >
-                {clearLabel}
+                {serverSelection ? serverSelection.labels.clearLabel : clearLabel}
               </Button>
             ) : null}
             <Button type="button" tone="secondary" onClick={onClose} data-testid={`${testId}-cancel`}>
               {cancelLabel}
             </Button>
-            <Button type="button" disabled={Boolean(pickerOptions?.single && count > 1)} onClick={confirm} data-testid={`${testId}-confirm`}>
-              {confirmLabel}
+            <Button
+              type="button"
+              disabled={Boolean(pickerOptions?.single && count > 1) || serverBusy || Boolean(serverSelection && (!serverSession || !onConfirmServerSelection))}
+              onClick={() => void confirm()}
+              data-testid={`${testId}-confirm`}
+            >
+              {serverBusy && serverSelection ? serverSelection.labels.processingLabel : confirmLabel}
             </Button>
           </div>
         </div>
