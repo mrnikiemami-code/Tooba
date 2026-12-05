@@ -22,10 +22,10 @@ export type AppMultiSelectProps = {
   testId?: string;
   /** Maximum number of selected labels shown in the compact vertical summary. */
   selectedPreviewLimit?: number;
-  selectedCountLabel?: (count: number) => string;
-  moreSelectedLabel?: (count: number) => string;
+  selectedCountLabel: (count: number) => string;
+  moreSelectedLabel: (count: number) => string;
   /** Locale-aware number formatting remains owned by the caller. */
-  formatCount?: (count: number) => string;
+  formatCount: (count: number) => string;
 };
 
 /**
@@ -45,9 +45,9 @@ export function AppMultiSelect({
   disabled = false,
   testId,
   selectedPreviewLimit = 4,
-  selectedCountLabel = (count) => `${count} selected`,
-  moreSelectedLabel = (count) => `+ ${count} more`,
-  formatCount = (count) => String(count),
+  selectedCountLabel,
+  moreSelectedLabel,
+  formatCount,
 }: AppMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
