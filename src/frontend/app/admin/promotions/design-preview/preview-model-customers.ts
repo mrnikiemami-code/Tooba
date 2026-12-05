@@ -56,11 +56,47 @@ export function previewCloneCustomerTarget(target: PreviewCustomerTarget): Previ
 }
 
 function previewCustomerValueIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return value == null ? [] : [String(value)];
+  if (!Array.isArray(value)) {
+    if (value && typeof value === "object" && (value as { kind?: unknown }).kind === "serverSelectionPreview") return [];
+    return value == null ? [] : [String(value)];
+  }
   return value.flatMap((item) => {
-    if (item && typeof item === "object" && "id" in item) return [String((item as { id: unknown }).id)];
-    return item == null ? [] : [String(item)];
+    if (typeof item === "string") return item.trim() ? [item] : [];
+    if (item && typeof item === "object" && "id" in item) {
+      const id = (item as { id: unknown }).id;
+      return typeof id === "string" && id.trim() ? [id] : [];
+    }
+    return [];
   });
+}
+
+/** Count actual selected values; an authored but incomplete rule contributes zero. */
+export function previewCustomerConditionSelectedCount(condition: PreviewCustomerCondition): number {
+  return condition.rules.reduce((total, node) => {
+    if ("rules" in node) {
+      return total + previewCustomerConditionSelectedCount(node as PreviewCustomerCondition);
+    }
+    const value = (node as RuleType<string, string, unknown>).value;
+    if (!Array.isArray(value)) {
+      return total + (value == null || value === "" ? 0 : 1);
+    }
+    const selectedCount = value.reduce((count, item) => {
+      if (typeof item === "string") return count + (item.trim() ? 1 : 0);
+      if (!item || typeof item !== "object") return count;
+      const preview = item as { kind?: unknown; selectedCount?: unknown; id?: unknown };
+      if (preview.kind === "serverSelectionPreview") {
+        const amount = Number(preview.selectedCount);
+        return count + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+      }
+      return typeof preview.id === "string" && preview.id.trim() ? count + 1 : count;
+    }, 0);
+    return total + selectedCount;
+  }, 0);
+}
+
+/** True when any exclusion criterion has been authored, even if its value is incomplete. */
+export function previewCustomerConditionHasCriteria(condition: PreviewCustomerCondition): boolean {
+  return condition.rules.length > 0;
 }
 
 function previewCustomerRuleMatches(rule: RuleType<string, string, unknown>, facts: PreviewCustomerFacts): boolean {
