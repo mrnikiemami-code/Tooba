@@ -90,9 +90,7 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
 
         await using var transaction = await orders.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
-        var matchingIds = BuildFilteredAggregates(normalized, scope)
-            .Select(x => x.UserId)
-            .OrderBy(x => x);
+        var matchingIds = BuildMatchingIds(normalized, scope).OrderBy(x => x);
 
         await foreach (var userId in matchingIds
             .AsAsyncEnumerable()
@@ -128,7 +126,22 @@ internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
         AdminCustomerMatchingQueryPolicy.Prepare(request, scope);
 
     public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) =>
-        BuildFilteredAggregates(PrepareMatchingQuery(request, scope).Query, scope).CountAsync(cancellationToken);
+        BuildMatchingIds(PrepareMatchingQuery(request, scope).Query, scope).CountAsync(cancellationToken);
+
+    // An unfiltered identity query needs only the distinct authorized checkout users.
+    // Keep aggregate/search/advanced-filter semantics on the canonical filtered path.
+    private IQueryable<Guid> BuildMatchingIds(GridQueryRequest normalized, AdminCustomerSelectionScope? scope,
+        Guid[]? selectedIds = null)
+    {
+        if (string.IsNullOrWhiteSpace(normalized.Search) && normalized.Filters.Count == 0
+            && normalized.AdvancedFilter?.Conditions is not { Count: > 0 })
+        {
+            var checkouts = ScopedCheckouts(scope);
+            if (selectedIds is not null) checkouts = checkouts.Where(x => selectedIds.Contains(x.PlacedByUserId));
+            return checkouts.Select(x => x.PlacedByUserId).Distinct();
+        }
+        return BuildFilteredAggregates(normalized, scope, selectedIds).Select(x => x.UserId);
+    }
 
     public async Task<IReadOnlyList<Guid>> ReadAdmittedUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds,
         AdminCustomerSelectionScope scope, CancellationToken cancellationToken)
