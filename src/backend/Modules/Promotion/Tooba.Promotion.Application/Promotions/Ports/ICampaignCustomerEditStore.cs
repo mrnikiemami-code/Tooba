@@ -9,6 +9,9 @@ public sealed record CampaignCustomerEditSnapshot(Guid SessionId, Guid Selection
 
 public interface ICampaignCustomerEditStore
 {
+    Task<CampaignCustomerTreeReceipt> SaveTreeAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
+        long expectedCampaignRevision, Tooba.Promotion.Domain.Aggregates.CampaignCustomerTreeDefinition definition, CancellationToken token);
+    Task<CampaignCustomerTreeReceipt> ReadTreeAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid requestId, string side,
         Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId, CancellationToken token);

@@ -8,6 +8,7 @@ internal static class CampaignCustomerSelectionMapping
     internal static void Map(ModelBuilder modelBuilder)
     {
         CampaignCustomerEditMapping.Map(modelBuilder);
+        CampaignCustomerTargetTreeMapping.Map(modelBuilder);
 
         modelBuilder.Entity<CampaignCustomerSelectionSet>(b =>
         {

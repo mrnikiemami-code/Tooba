@@ -88,6 +88,7 @@ internal sealed partial class CampaignCustomerEditStore
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         session.RequireBase(campaign, set);
+        await RequireDirectCriterionAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         return session;
     }
 

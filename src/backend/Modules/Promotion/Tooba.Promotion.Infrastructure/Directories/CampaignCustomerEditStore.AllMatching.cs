@@ -37,6 +37,7 @@ internal sealed partial class CampaignCustomerEditStore
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         session.RequireBase(campaign, set);
+        await RequireDirectCriterionAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
 
         var added = await CampaignCustomerMatchingBatch.StageAsync(plan!.Matches, expectedMatchingCount,
             session.MemberCount, (ids, ct) => StageMatchingBatchAsync(session, ids, ct), token);

@@ -401,6 +401,14 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     });
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerTargetTree", b =>
+                {
+                    b.Property<Guid>("CampaignId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("campaign_id");
+                    b.Property<string>("DefinitionJson").IsRequired().HasColumnType("jsonb").HasColumnName("definition_json");
+                    b.HasKey("CampaignId").HasName("pk_campaign_customer_target_trees");
+                    b.ToTable("campaign_customer_target_trees", "promotion");
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", b =>
                 {
                     b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
@@ -888,6 +896,14 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditSession", null).WithMany()
                         .HasForeignKey("SessionId").OnDelete(DeleteBehavior.Cascade).IsRequired()
                         .HasConstraintName("fk_campaign_customer_matching_session");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerTargetTree", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null).WithOne()
+                        .HasForeignKey("Tooba.Promotion.Domain.Aggregates.CampaignCustomerTargetTree", "CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired()
+                        .HasConstraintName("fk_campaign_customer_target_tree_campaign");
                 });
 
 #pragma warning restore 612, 618
