@@ -16,6 +16,12 @@ public interface IAdminCustomerSelectionSource
         GridQueryRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Normalizes a matching query and produces its versioned, page-independent fingerprint.</summary>
+    AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request);
+
+    /// <summary>Counts the full normalized population without materializing customer IDs.</summary>
+    Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken);
+
     /// <summary>Resolves display data for one selected grid page only (maximum 20 identities).</summary>
     Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(
         IReadOnlyCollection<Guid> customerUserIds,
@@ -30,3 +36,6 @@ public sealed record AdminCustomerSelectionCandidate(
     int OrderCount,
     DateTimeOffset LastOrderAt,
     string Status);
+
+/// <summary>Order-owned matching definition; fingerprint excludes paging, sorting and UI condition IDs.</summary>
+public sealed record AdminCustomerMatchingQuery(GridQueryRequest Query, string Fingerprint);

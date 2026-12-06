@@ -14,8 +14,8 @@ public interface ICampaignCustomerEditStore
     Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, Guid sessionId, CancellationToken token);
     /// <summary>Stages the union with an already-authorized, distinct customer stream; never commits campaign membership.</summary>
     Task<CampaignCustomerAllMatchingReceipt> SelectAllMatchingAsync(CampaignCustomerEditScope scope,
-        CampaignCustomerAdminDirectoryGrant grant, Guid sessionId, long expectedRevision, int expectedMatchingCount,
-        IAsyncEnumerable<Guid> authorizedMatches, CancellationToken token);
+        CampaignCustomerAdminDirectoryGrant grant, Guid sessionId, Guid operationId, long expectedRevision,
+        int expectedMatchingCount, string confirmedFingerprint, CampaignCustomerMatchingPlan plan, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
         long expectedRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,

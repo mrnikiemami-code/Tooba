@@ -12,7 +12,7 @@ namespace Tooba.Promotion.Tests.Behavior;
 public sealed class PromotionAuthoringMigrationMetadataTests
 {
     private static readonly Type[] AuthoringTypes =
-        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign), typeof(CampaignCustomerSelectionSet), typeof(CampaignCustomerSelectionMember), typeof(CampaignCustomerEditSession), typeof(CampaignCustomerEditMember)];
+        [typeof(PromotionVersion), typeof(PromotionConditionNode), typeof(PromotionConditionMember), typeof(PromotionConditionSelectionSet), typeof(PromotionSelectionEditSession), typeof(PromotionSelectionEditMember), typeof(PromotionDefinition), typeof(CommercialCampaign), typeof(CampaignCustomerSelectionSet), typeof(CampaignCustomerSelectionMember), typeof(CampaignCustomerEditSession), typeof(CampaignCustomerEditMember), typeof(CampaignCustomerMatchingOperation)];
 
     [Fact]
     public void New_authoring_tables_match_the_frozen_snapshot()
@@ -147,6 +147,22 @@ public sealed class PromotionAuthoringMigrationMetadataTests
         var down = migrator.GenerateScript("20261205195000_PromotionSelectionSetForeignKeyIndex", "20261205164000_CampaignCustomerEditSessions");
         Assert.Contains("DROP INDEX promotion.ix_promotion_condition_selection_sets_version_node", down);
         Assert.DoesNotContain("DROP TABLE", down);
+    }
+
+    [Fact]
+    public void Campaign_matching_receipt_migration_is_additive_and_session_owned()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var entity = db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(CampaignCustomerMatchingOperation))!;
+        Assert.Equal(new[] { "SessionId", "OperationId" }, entity.FindPrimaryKey()!.Properties.Select(x => x.Name).ToArray());
+        Assert.Equal(typeof(CampaignCustomerEditSession), Assert.Single(entity.GetForeignKeys()).PrincipalEntityType.ClrType);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261205195000_PromotionSelectionSetForeignKeyIndex", "20261206040000_CampaignCustomerMatchingOperations");
+        Assert.Contains("CREATE TABLE promotion.campaign_customer_matching_operations", up);
+        Assert.DoesNotContain("ALTER TABLE", up);
+        Assert.DoesNotContain("DROP TABLE", up);
+        Assert.Contains("Cannot downgrade while campaign customer matching receipts exist",
+            migrator.GenerateScript("20261206040000_CampaignCustomerMatchingOperations", "20261205195000_PromotionSelectionSetForeignKeyIndex"));
     }
 
     private static string[] Describe(IEntityType entity)

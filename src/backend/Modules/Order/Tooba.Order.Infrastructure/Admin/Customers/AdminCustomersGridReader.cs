@@ -83,12 +83,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var normalized = AdminCustomersGridPolicy.Normalize(request with
-        {
-            Page = 1,
-            PageSize = GridQueryPolicyBase.DefaultMaxPageSize,
-            Sort = [],
-        });
+        var normalized = PrepareMatchingQuery(request).Query;
 
         await using var transaction = await orders.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
@@ -106,6 +101,13 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
 
         await transaction.CommitAsync(cancellationToken);
     }
+
+    /// <summary>Uses the same normalized predicate as the matching stream.</summary>
+    public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request) =>
+        AdminCustomerMatchingQueryPolicy.Prepare(request);
+
+    public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken) =>
+        BuildFilteredAggregates(PrepareMatchingQuery(request).Query).CountAsync(cancellationToken);
 
     /// <summary>Hydrates only a visible selected page; the cross-module contract is capped at 20 IDs.</summary>
     public async Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(

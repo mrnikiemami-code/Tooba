@@ -7,6 +7,7 @@ internal static class CampaignCustomerEditMapping
 {
     internal static void Map(ModelBuilder modelBuilder)
     {
+        CampaignCustomerMatchingOperationMapping.Map(modelBuilder);
         modelBuilder.Entity<CampaignCustomerEditSession>(b =>
         {
             b.ToTable("campaign_customer_edit_sessions", x =>

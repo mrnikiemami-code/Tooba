@@ -9,12 +9,29 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 /// <summary>Cross-module read through Order Contracts only; Order owns the normalized query and source transaction.</summary>
 internal sealed class CampaignCustomerMatchingSource(IAdminCustomerSelectionSource source) : ICampaignCustomerMatchingSource
 {
-    public IAsyncEnumerable<Guid> ReadAdminMatches(CampaignCustomerEditScope scope,
+    public CampaignCustomerMatchingPlan PrepareAdminMatches(CampaignCustomerEditScope scope,
         CampaignCustomerAdminDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
     {
         RequireAdminGrant(scope, grant);
+        var prepared = Prepare(request);
+        return new CampaignCustomerMatchingPlan(prepared.Fingerprint,
+            source.ReadMatchingCustomerUserIdsAsync(prepared.Query, token));
+    }
+
+    public async Task<CampaignCustomerMatchingPreview> PreviewAdminMatchesAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerAdminDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
+    {
+        RequireAdminGrant(scope, grant);
+        var prepared = Prepare(request);
+        return new CampaignCustomerMatchingPreview(prepared.Fingerprint,
+            await source.CountMatchingAsync(prepared.Query, token));
+    }
+
+    private AdminCustomerMatchingQuery Prepare(GridQueryRequest request)
+    {
         if (request is null) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        return source.ReadMatchingCustomerUserIdsAsync(request, token);
+        try { return source.PrepareMatchingQuery(request); }
+        catch (GridQueryValidationException) { throw new ContractOperationException(PromotionErrorCodes.CampaignValidation); }
     }
 
     internal static void RequireAdminGrant(CampaignCustomerEditScope scope, CampaignCustomerAdminDirectoryGrant grant)
