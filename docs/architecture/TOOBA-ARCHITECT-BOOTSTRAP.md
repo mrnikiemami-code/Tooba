@@ -1106,3 +1106,8 @@ Base 9ac437e270c0cf6df595af137f50ac56bdc0400a. Added internal CQRS inspect of on
 ### S01–S05 repair checkpoint — before S06
 
 Source candidate 6002d7ac1732eaadc94a4d9fb4f73765323b65ff; 9 repair commits after 60b84dd. [Independent audit and repair follow-up](../opencode/tasks/TOOBA-CAMPAIGN-CUSTOMER-S01-S05-AUDIT/ARCHITECT-REVIEW.md). Main source repairs recorded; formal verification NOT_RUN and remaining limitations explicit. No S06 started. Existing branch only. Next: exact candidate validation and architecture review; do not claim acceptance before evidence.
+
+
+### S01–S05 second validation and provider harness — 2026-12-06
+
+Worker evidence f627e25bf01d09a32fcd1368df326f700fc16754: raw Grid 101/101, customer-targeting 29/29, Promotion 120/120, Promotion guards 3/3, Host focused 24/25 (unrelated media-DAM assertion), typecheck clean and prior Next build success. Reported four migrations current in both DEV databases. Architect compared 189 changed paths against pre-S01; reported 23 flat paths, nine admin-api exports and 13 size identities are outside changed source scope, not global PASS. Architect created opt-in real Promotion PostgreSQL harness a27a59239d6b17a562594d95ed75fcf7469c19d2 / 827d88b92825fe322a24a94db429c71e194c7698 to replace missing executable relational tests. Four tests, controlled Order seam; not compiled or run yet. [Exact review and targeted command](../opencode/tasks/TOOBA-CAMPAIGN-CUSTOMER-S01-S05-AUDIT/ARCHITECT-REVIEW.md) at e0afaec210cb409ae384d666b01464f9b7d112a9. No repeat frontend build/migrations; no new infrastructure. Status BLOCKED_EVIDENCE, not accepted; real Order/provider plans, auth/connected locale and remaining proof explicitly open. S06 not started. 
