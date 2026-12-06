@@ -93,14 +93,24 @@ public sealed class AdminCustomerSelectionProviderTests(ITestOutputHelper output
         Assert.True(expected.Sample.SequenceEqual(hydrated.Select(x => x.CustomerUserId).OrderBy(x => x)), "Hydration identities differ.");
         var absent = Guid.NewGuid();
         var candidates = expected.Sample.Append(absent).ToArray();
+        capture.Start();
+        watch.Restart();
         var admitted = await reader.ReadAdmittedUserIdsAsync(candidates, scope, ct);
+        var admissionSql = capture.StopSingle();
+        output.WriteLine($"Real Order explicit admission: {candidates.Length} requested; {watch.ElapsedMilliseconds} ms; SQL readers 1.");
         Assert.True(expected.Sample.SequenceEqual(admitted), "Explicit admission identities differ.");
+        await ExplainAsync(db, admissionSql, "explicit-admission", ct);
         Assert.True((await reader.ReadAdmittedUserIdsAsync(expected.Sample,
             scope with { SellerPartyId = Guid.NewGuid() }, ct)).Count == 0, "Unrelated seller admitted a customer.");
 
         // Verify actual bounded selected-first SQL, without scanning the whole population on the client.
+        capture.Start();
+        watch.Restart();
         var matched = await DigestAsync(reader.ReadMatchingSelectedUserIdsAsync(query, scope,
             Batches(candidates.OrderBy(x => x).ToArray(), ct), ct), ct);
+        var selectedSql = capture.StopSingle();
+        output.WriteLine($"Real Order selected-first: {matched.Count} matched; {watch.ElapsedMilliseconds} ms; SQL readers 1.");
+        await ExplainAsync(db, selectedSql, "selected-first", ct);
         Assert.True(expected.Sample.SequenceEqual(matched.Sample), "Selected-first identities differ.");
         Assert.Equal(expected.Sample.Length, matched.Count);
         await Assert.ThrowsAsync<ArgumentException>(() => reader.ReadCandidatePageAsync(
