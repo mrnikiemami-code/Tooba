@@ -9,9 +9,9 @@ public sealed record CampaignCustomerEditSnapshot(Guid SessionId, Guid Selection
 
 public interface ICampaignCustomerEditStore
 {
-    Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, Guid requestId, string side,
+    Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid requestId, string side,
         Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token);
-    Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, Guid sessionId, CancellationToken token);
+    Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId, CancellationToken token);
     /// <summary>Stages the union with an already-authorized, distinct customer stream; never commits campaign membership.</summary>
     Task<CampaignCustomerAllMatchingReceipt> SelectAllMatchingAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, Guid sessionId, Guid operationId, long expectedRevision,
@@ -30,8 +30,8 @@ public interface ICampaignCustomerEditStore
         Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> ids, CancellationToken token);
     /// <summary>Internal bounded maintenance, never a customer-facing endpoint. Keeps terminal receipts.</summary>
     Task<int> CleanupExpiredAsync(int batchSize, CancellationToken token);
-    Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
+    Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId,
         long expectedRevision, CancellationToken token);
-    Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,
+    Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId,
         long expectedRevision, CancellationToken token);
 }

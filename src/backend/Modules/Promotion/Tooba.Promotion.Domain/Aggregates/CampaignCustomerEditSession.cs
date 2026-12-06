@@ -13,6 +13,8 @@ public sealed class CampaignCustomerEditSession
     public Guid CampaignId { get; private set; }
 /// <summary>Promotion domain public member.</summary>
     public Guid ActorUserId { get; private set; }
+    /// <summary>Immutable authorization population identity; null only for legacy unbound sessions.</summary>
+    public string? DirectoryScopeFingerprint { get; private set; }
 /// <summary>Promotion domain public member.</summary>
     public Guid CriterionId { get; private set; }
 /// <summary>Promotion domain public member.</summary>
@@ -107,6 +109,21 @@ public sealed class CampaignCustomerEditSession
 /// <summary>Promotion domain public member.</summary>
     public bool IsReplay(string state, long expectedRevision) =>
         State == state && expectedRevision >= 1 && Revision - 1 == expectedRevision;
+
+    /// <summary>Bind only a freshly created session; never upgrade a persisted legacy session.</summary>
+    public void BindDirectoryScope(string fingerprint)
+    {
+        if (DirectoryScopeFingerprint is not null || Revision != 1 || State != "editing"
+            || !CampaignCustomerMatchingOperation.IsFingerprint(fingerprint)) Invalid();
+        DirectoryScopeFingerprint = fingerprint;
+    }
+
+    /// <summary>Reject unknown or changed directory population without returning session data.</summary>
+    public void RequireDirectoryScope(string fingerprint)
+    {
+        if (DirectoryScopeFingerprint is null || !string.Equals(DirectoryScopeFingerprint, fingerprint, StringComparison.Ordinal))
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+    }
 
     private void RequireActive(long expectedRevision, DateTimeOffset now)
     {

@@ -96,7 +96,7 @@ internal sealed partial class CampaignCustomerEditStore
         if (expectedRevision < 1) Invalid();
         var campaign = await RequireCampaignAsync(scope, false, token);
         CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
-        var session = await RequireSessionAsync(scope, sessionId, token);
+        var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         session.RequireBase(campaign, set);

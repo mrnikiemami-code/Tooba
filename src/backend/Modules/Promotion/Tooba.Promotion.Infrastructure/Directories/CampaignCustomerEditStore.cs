@@ -29,21 +29,24 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     }
 
 /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, Guid requestId,
+    public async Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid requestId,
         string side, Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token)
     {
         Validate(scope, requestId);
+        var fingerprint = CampaignCustomerSessionScopePolicy.Fingerprint(scope, grant);
         if (criterionId == Guid.Empty || expectedCampaignRevision < 1 || expectedSetRevision < 0
             || (side != CampaignCustomerSelectionSet.Include && side != CampaignCustomerSelectionSet.Exclude)) Invalid();
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
         // Opportunistic cleanup of at most one expired edit, in the already locked campaign.
         await CleanupExpiredInLockedCampaignsAsync([campaign.CampaignId], clock.UtcNow, 1, token);
         var prior = await Sessions(scope).SingleOrDefaultAsync(x => x.SessionId == requestId, token);
         if (prior is not null)
         {
+            prior.RequireDirectoryScope(fingerprint);
             if (prior.Side != side || prior.CriterionId != criterionId
                 || prior.BaseCampaignRevision != expectedCampaignRevision || prior.BaseSetRevision != expectedSetRevision) Conflict();
             await tx.CommitAsync(token);
@@ -55,6 +58,8 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         var set = await ReadSetAsync(campaign.CampaignId, side, criterionId, token);
         if (campaign.Revision != expectedCampaignRevision || (set?.Revision ?? 0) != expectedSetRevision) Conflict();
         var session = CampaignCustomerEditSession.Create(requestId, scope.ActorUserId, campaign, side, criterionId, set, clock.UtcNow);
+        session.BindDirectoryScope(fingerprint);
+        if (IsRestricted(grant)) await RequireWholeEffectiveSelectionAdmittedAsync(session, grant, token);
         db.Add(session);
         try
         {
@@ -71,15 +76,16 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     }
 
 /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, Guid sessionId, CancellationToken token)
+    public async Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId, CancellationToken token)
     {
         Validate(scope, sessionId);
-        await RequireCampaignAsync(scope, false, token);
-        return Snapshot(await RequireSessionAsync(scope, sessionId, token));
+        var campaign = await RequireCampaignAsync(scope, false, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        return Snapshot(await RequireBoundSessionAsync(scope, grant, sessionId, token));
     }
 
 /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
+    public async Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId,
         long expectedRevision, CancellationToken token)
     {
         Validate(scope, sessionId);
@@ -88,7 +94,8 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        var session = await RequireSessionAsync(scope, sessionId, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         if (session.IsReplay("confirmed", expectedRevision))
         {
             await tx.CommitAsync(token);
@@ -97,6 +104,11 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         session.RequireBase(campaign, set);
+        if (IsRestricted(grant))
+        {
+            await RequireWholeEffectiveSelectionAdmittedAsync(session, grant, token);
+            await RequireRemovedMembersAdmittedAsync(session, grant, token);
+        }
         var added = await db.Set<CampaignCustomerEditMember>().CountAsync(x => x.SessionId == sessionId && x.IsSelected, token);
         var removed = await db.Set<CampaignCustomerEditMember>().CountAsync(x => x.SessionId == sessionId && !x.IsSelected, token);
         var now = clock.UtcNow;
@@ -145,7 +157,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     }
 
 /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,
+    public async Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId,
         long expectedRevision, CancellationToken token)
     {
         Validate(scope, sessionId);
@@ -153,8 +165,9 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
-        await RequireCampaignAsync(scope, true, token);
-        var session = await RequireSessionAsync(scope, sessionId, token);
+        var campaign = await RequireCampaignAsync(scope, true, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         if (session.IsReplay("cancelled", expectedRevision))
         {
             await tx.CommitAsync(token);
@@ -180,6 +193,17 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     private async Task<CampaignCustomerEditSession> RequireSessionAsync(CampaignCustomerEditScope scope, Guid id, CancellationToken token) =>
         await Sessions(scope).SingleOrDefaultAsync(x => x.SessionId == id, token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+
+    private async Task<CampaignCustomerEditSession> RequireBoundSessionAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerDirectoryGrant grant, Guid id, CancellationToken token)
+    {
+        var fingerprint = CampaignCustomerSessionScopePolicy.Fingerprint(scope, grant);
+        var session = await RequireSessionAsync(scope, id, token);
+        session.RequireDirectoryScope(fingerprint);
+        return session;
+    }
+
+    private static bool IsRestricted(CampaignCustomerDirectoryGrant grant) => grant.SellerPartyId is not null || grant.Market is not null;
 
     private Task<CampaignCustomerSelectionSet?> ReadSetAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token) =>
         db.Set<CampaignCustomerSelectionSet>().AsNoTracking()

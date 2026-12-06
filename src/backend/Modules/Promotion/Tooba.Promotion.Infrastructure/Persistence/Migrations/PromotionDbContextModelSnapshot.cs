@@ -343,6 +343,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SessionId").ValueGeneratedNever().HasColumnType("uuid").HasColumnName("session_id");
                     b.Property<Guid>("CampaignId").HasColumnType("uuid").HasColumnName("campaign_id");
                     b.Property<Guid>("ActorUserId").HasColumnType("uuid").HasColumnName("actor_user_id");
+                    b.Property<string>("DirectoryScopeFingerprint").HasMaxLength(64).HasColumnType("character varying(64)").HasColumnName("directory_scope_fingerprint");
                     b.Property<Guid>("CriterionId").HasColumnType("uuid").HasColumnName("criterion_id");
                     b.Property<string>("Side").IsRequired().HasMaxLength(7).HasColumnType("character varying(7)").HasColumnName("side");
                     b.Property<Guid>("SelectionSetId").HasColumnType("uuid").HasColumnName("selection_set_id");
@@ -360,6 +361,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("campaign_customer_edit_sessions", "promotion", x =>
                     {
                         x.HasCheckConstraint("ck_campaign_customer_edit_identity", "session_id <> '00000000-0000-0000-0000-000000000000'::uuid AND campaign_id <> '00000000-0000-0000-0000-000000000000'::uuid AND actor_user_id <> '00000000-0000-0000-0000-000000000000'::uuid AND criterion_id <> '00000000-0000-0000-0000-000000000000'::uuid AND selection_set_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        x.HasCheckConstraint("ck_campaign_customer_edit_directory_scope", "directory_scope_fingerprint IS NULL OR directory_scope_fingerprint ~ '^[0-9A-F]{64}$'");
                         x.HasCheckConstraint("ck_campaign_customer_edit_side", "side IN ('include','exclude')");
                         x.HasCheckConstraint("ck_campaign_customer_edit_revision", "base_campaign_revision >= 1 AND base_set_revision >= 0 AND revision >= 1 AND member_count BETWEEN 0 AND 500000");
                         x.HasCheckConstraint("ck_campaign_customer_edit_state", "(state = 'editing' AND closed_at IS NULL) OR (state IN ('confirmed','cancelled','expired') AND closed_at IS NOT NULL)");

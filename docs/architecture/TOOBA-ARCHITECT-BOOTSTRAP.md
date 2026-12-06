@@ -1061,3 +1061,8 @@ S05 SOURCE_IMPLEMENTED for core explicit delta/clear, candidate/selected read/fi
 ### S01–S05 architecture audit — owner gate before S06 (2026-12-06)
 
 Reviewed dd331e29d427af4cbc6b9ba6531c335af6cc930d against S01 baseline 0af16d4 (23 commits). [Scoped architect review](../opencode/tasks/TOOBA-CAMPAIGN-CUSTOMER-S01-S05-AUDIT/ARCHITECT-REVIEW.md): REPAIR_REQUIRED; AQ01/02/03/07 source findings, AQ04/05/06/08 structurally aligned but formal NOT_RUN. No S06 started. Correct immutable session grant/confirm and tree attachment, selected-read scalability, preview locale/adapter, delta/clear replay, maintenance/verification gaps; see audit for exact evidence and scope. No source, migration, test or guard changes in this audit commit. Latest candidate tests/build not run; do not claim architecture acceptance.
+
+
+### S01–S05 repair: immutable session directory scope
+
+Base 60b84ddadab64d71d69481b2c9850cee37a3af6a. All begin/get/confirm/cancel and existing all-matching/delta/read/probe paths require the trusted grant; actor/campaign/caller role/seller/market fingerprint is persisted on new sessions. Legacy NULL sessions fail closed and are not retroactively granted scope; cleanup remains allowed. Restricted begin validates the inherited base before returning counts; confirm validates effective members and removed base members in bounded batches, under campaign lock. Fresh server grant resolution and revocation authority remain S06; no public endpoint. Additive migration 20261206043000_CampaignCustomerSessionScope, frozen model and test authored; not run/applied. No cross-module DB join. Tree attachment and performance repairs remain open. No S06 started.
