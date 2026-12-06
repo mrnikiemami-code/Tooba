@@ -20,6 +20,7 @@ public static class PromotionEndpointModule
         PromotionAdminEndpoints.Map(app);
         MerchandisingCampaignAdminEndpoints.Map(app);
         PromotionAuthoringEndpoints.Map(app);
+        CampaignCustomerEndpoints.Map(app);
         return app;
     }
 
@@ -29,6 +30,7 @@ public static class PromotionEndpointModule
         services.AddSingleton<IErrorCatalogContributor, PromotionErrorCatalogContributor>();
         services.AddSingleton<IErrorResourceSet, PromotionErrorResourceSet>();
         services.AddScoped<IPromotionAdminAuthorizer, PromotionAdminAuthorizer>();
+        services.AddScoped<CampaignCustomerAccess>();
         return services;
     }
 }
