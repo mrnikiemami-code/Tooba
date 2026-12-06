@@ -27,8 +27,8 @@ internal sealed partial class AdminCustomersGridReader
                     throw new ArgumentException("Selected customer IDs must be unique and ascending.");
                 previous = id;
             }
-            var matches = await BuildFilteredAggregates(normalized, scope, batch)
-                .Select(x => x.UserId).ToArrayAsync(cancellationToken);
+            var matches = await BuildMatchingIds(normalized, scope, batch)
+                .ToArrayAsync(cancellationToken);
             var matched = matches.ToHashSet();
             foreach (var id in batch)
                 if (matched.Contains(id)) yield return id;
