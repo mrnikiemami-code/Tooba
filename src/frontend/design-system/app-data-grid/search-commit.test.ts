@@ -28,11 +28,21 @@ test("commitSearchQuery clears search on empty draft", () => {
   assert.equal(next.search, undefined);
 });
 
-test("AppDataGrid search uses draft commit not debounced load", () => {
+test("normal AppDataGrid search commits on Enter; picker debounce is opt-in", () => {
   const source = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
-  assert.match(source, /commitSearchQuery/);
-  assert.match(source, /onSearchKeyDown/);
-  assert.match(source, /event\.key === "Enter"/);
-  assert.doesNotMatch(source, /searchTimerRef/);
-  assert.doesNotMatch(source, /setTimeout[\s\S]*search/);
+  const normal = source.match(/function commitSearch\(\) \{([\s\S]*?)\n  \}/)?.[1];
+  const debounce = source.match(/useEffect\(\(\) => \{\s*if \(!pickerOptions \|\| !pickerSearchTouched\.current\) return;([\s\S]*?)\}, \[searchInput, pickerOptions, load\]\);/)?.[1];
+  assert.ok(normal);
+  assert.ok(debounce);
+  assert.match(normal, /if \(pickerOptions\) return;/);
+  assert.match(normal, /commitSearchQuery\(queryRef\.current, searchInput\)/);
+  assert.match(normal, /if \(!next\) return;/);
+  assert.match(normal, /void load\(next\)/);
+  assert.doesNotMatch(normal, /setTimeout|searchTimerRef/);
+  assert.match(source, /if \(event\.key === "Enter"\) \{\s*event\.preventDefault\(\);\s*commitSearch\(\)/);
+  assert.match(debounce, /window\.setTimeout/);
+  assert.match(debounce, /page: 1, search: searchInput\.trim\(\) \|\| undefined/);
+  assert.match(debounce, /pickerOptions\.searchDebounceMs/);
+  assert.match(debounce, /window\.clearTimeout\(timer\)/);
+  assert.equal((source.match(/\bsetTimeout\(/g) ?? []).length, 1);
 });
