@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using FluentValidation;
@@ -16,6 +17,7 @@ using Tooba.BuildingBlocks.Security;
 using Tooba.Promotion.Application.Promotions.Commands;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
+using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Endpoints;
 using Tooba.Promotion.Endpoints.Authoring;
 using Tooba.StoreContext.Contracts.Current;
@@ -56,14 +58,33 @@ public sealed partial class CampaignCustomerAccessTests
             Assert.Equal(14, routes.Count(r => r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner)));
 
         using var scope = app.Services.CreateScope();
-        Assert.NotEmpty(scope.ServiceProvider.GetServices<IValidator<ApplyCampaignCustomerDeltaCommand>>());
-        Assert.NotEmpty(scope.ServiceProvider.GetServices<IValidator<ReadCampaignCustomerTargetTreeQuery>>());
+        Type[] requests = [
+            typeof(ReadCampaignCustomerTargetTreeQuery), typeof(SaveCampaignCustomerTargetTreeCommand),
+            typeof(InspectCampaignCustomerCommittedSelectionQuery), typeof(BeginCampaignCustomerEditCommand),
+            typeof(PreviewCampaignCustomerMatchesQuery), typeof(GetCampaignCustomerEditQuery),
+            typeof(ReadCampaignCustomerCandidatesQuery), typeof(ReadSelectedCampaignCustomersQuery),
+            typeof(ProbeCampaignCustomerSelectionQuery), typeof(ApplyCampaignCustomerDeltaCommand),
+            typeof(SelectAllCampaignCustomersCommand), typeof(ClearCampaignCustomerSelectionCommand),
+            typeof(ConfirmCampaignCustomerEditCommand), typeof(CancelCampaignCustomerEditCommand)
+        ];
+        foreach (var request in requests)
+            Assert.Single(scope.ServiceProvider.GetServices(typeof(IValidator<>).MakeGenericType(request)));
+
+        // Central resource fallback is tested here, not an active third-language runtime claim.
+        var resources = new PromotionErrorResourceSet();
+        const string key = "promotion.validation.customer_input_invalid";
+        Assert.False(string.IsNullOrWhiteSpace(resources.GetString(key, CultureInfo.GetCultureInfo("fa"))));
+        Assert.Equal(resources.GetString(key, CultureInfo.InvariantCulture),
+            resources.GetString(key, CultureInfo.GetCultureInfo("de-DE")));
 
         var platform = routes.Single(r => r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner
             == CampaignCustomerRouteOwner.Platform && r.RoutePattern.RawText!.EndsWith("/tree", StringComparison.Ordinal)
             && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains("GET"));
         var seller = routes.Single(r => r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner
             == CampaignCustomerRouteOwner.Seller && r.RoutePattern.RawText!.EndsWith("/tree", StringComparison.Ordinal)
+            && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains("GET"));
+        var adminSeller = routes.Single(r => r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner
+            == CampaignCustomerRouteOwner.AdminSeller && r.RoutePattern.RawText!.EndsWith("/tree", StringComparison.Ordinal)
             && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains("GET"));
         var delta = routes.Single(r => r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner
             == CampaignCustomerRouteOwner.Platform && r.RoutePattern.RawText!.EndsWith("/delta", StringComparison.Ordinal));
@@ -80,30 +101,44 @@ public sealed partial class CampaignCustomerAccessTests
         Assert.Equal(h.Seller.Seller, recording.Grant!.SellerPartyId);
         Assert.Equal("IR", recording.Grant.Market);
 
+        var targetSeller = Guid.NewGuid();
+        result = await InvokeAsync(app, adminSeller, h.Campaign, null, targetSeller);
+        Assert.Equal(200, result);
+        Assert.Equal(3, recording.Calls);
+        Assert.Equal(h.Admin.Actor, recording.Scope!.ActorUserId);
+        Assert.Null(recording.Scope.Campaign.CallerSellerId);
+        Assert.Equal(targetSeller, recording.Grant!.SellerPartyId);
+
         h.Grants.Values = [Global("promotion.view"), Global("order.view")];
         result = await InvokeAsync(app, delta, h.Campaign,
             new CampaignCustomerDeltaBody(Guid.NewGuid(), 1, [Guid.NewGuid()], []));
         Assert.Equal(403, result);
-        Assert.Equal(2, recording.Calls);
+        Assert.Equal(3, recording.Calls);
 
         h.Grants.Values = [Global("promotion.view"), Global("order.view"), Global("promotion.manage")];
         result = await InvokeAsync(app, delta, h.Campaign,
             new CampaignCustomerDeltaBody(Guid.NewGuid(), 1, Enumerable.Range(0, 201).Select(_ => Guid.NewGuid()).ToArray(), []));
         Assert.Equal(400, result);
-        Assert.Equal(2, recording.Calls);
+        Assert.Equal(3, recording.Calls);
 
         result = await InvokeAsync(app, delta, h.Campaign,
             new CampaignCustomerDeltaBody(Guid.NewGuid(), 1, [Guid.NewGuid()], []));
         Assert.Equal(200, result);
-        Assert.Equal(3, recording.Calls);
+        Assert.Equal(4, recording.Calls);
+
+        recording.RejectDelta = true;
+        result = await InvokeAsync(app, delta, h.Campaign,
+            new CampaignCustomerDeltaBody(Guid.NewGuid(), 1, [Guid.NewGuid()], []));
+        Assert.Equal(409, result);
+        Assert.Equal(5, recording.Calls);
 
         h.Authorization.Decision = AuthorizationDecision.Unavailable("controlled-test");
         result = await InvokeAsync(app, platform, h.Campaign, null);
         Assert.Equal(503, result);
-        Assert.Equal(3, recording.Calls);
+        Assert.Equal(5, recording.Calls);
     }
 
-    private static async Task<int> InvokeAsync(WebApplication app, RouteEndpoint endpoint, Guid campaignId, object? body)
+    private static async Task<int> InvokeAsync(WebApplication app, RouteEndpoint endpoint, Guid campaignId, object? body, Guid? sellerPartyId = null)
     {
         using var scope = app.Services.CreateScope();
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
@@ -111,6 +146,8 @@ public sealed partial class CampaignCustomerAccessTests
         context.Request.Method = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single();
         context.Request.RouteValues["campaignId"] = campaignId.ToString("D");
         context.Request.RouteValues["sessionId"] = Guid.NewGuid().ToString("D");
+        if (sellerPartyId is { } targetSeller)
+            context.Request.RouteValues["sellerPartyId"] = targetSeller.ToString("D");
         context.Request.Path = "/customer-targeting-test";
         context.Request.Headers.AcceptLanguage = "en";
         context.Response.Body = new MemoryStream();
@@ -147,6 +184,7 @@ public sealed partial class CampaignCustomerAccessTests
     public class RecordingCustomerStore : DispatchProxy
     {
         public int Calls { get; private set; }
+        public bool RejectDelta { get; set; }
         public CampaignCustomerEditScope? Scope { get; private set; }
         public CampaignCustomerDirectoryGrant? Grant { get; private set; }
 
@@ -159,6 +197,8 @@ public sealed partial class CampaignCustomerAccessTests
             {
                 nameof(ICampaignCustomerEditStore.ReadTreeAsync) =>
                     Task.FromResult(new CampaignCustomerTreeReceipt(null, 7)),
+                nameof(ICampaignCustomerEditStore.ApplyDeltaAsync) when RejectDelta =>
+                    Task.FromException<CampaignCustomerDeltaReceipt>(new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict)),
                 nameof(ICampaignCustomerEditStore.ApplyDeltaAsync) =>
                     Task.FromResult(new CampaignCustomerDeltaReceipt(new CampaignCustomerEditSnapshot(
                         (Guid)args[2]!, Guid.NewGuid(), Guid.NewGuid(), "include", 7, 0, 2, 1,
