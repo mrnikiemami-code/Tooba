@@ -17,7 +17,7 @@ namespace Tooba.Order.Infrastructure.Admin.Customers;
 /// پرس‌وجوی DB-native مشتریان Admin بر پایهٔ PlacedByUserId.
 /// فیلترها به‌صورت subquery در دیتابیس می‌مانند؛ مصرف انتخاب حجیم با stream و snapshot تراکنشی است.
 /// </summary>
-internal sealed class AdminCustomersGridReader(OrderDbContext orders)
+internal sealed partial class AdminCustomersGridReader(OrderDbContext orders)
     : IAdminCustomersGridReader, IAdminCustomerSelectionSource
 {
     public async Task<IReadOnlyList<AdminCustomerListItem>> ListAsync(CancellationToken cancellationToken)
@@ -167,9 +167,12 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
     private IQueryable<CheckoutGroup> ScopedCheckouts(AdminCustomerSelectionScope? scope) =>
         AdminCustomerSelectionPopulation.Restrict(orders.Checkouts.AsNoTracking(), scope);
 
-    private IQueryable<CustomerAgg> BuildFilteredAggregates(GridQueryRequest request, AdminCustomerSelectionScope? scope = null)
+    private IQueryable<CustomerAgg> BuildFilteredAggregates(GridQueryRequest request, AdminCustomerSelectionScope? scope = null,
+        Guid[]? selectedIds = null)
     {
         var checkouts = ScopedCheckouts(scope);
+        // Restrict before grouping, so even aggregate and advanced predicates see only selected identities.
+        if (selectedIds is not null) checkouts = checkouts.Where(x => selectedIds.Contains(x.PlacedByUserId));
         var baseAggregates = BuildBaseAggregates(checkouts);
         var filtered = baseAggregates;
 

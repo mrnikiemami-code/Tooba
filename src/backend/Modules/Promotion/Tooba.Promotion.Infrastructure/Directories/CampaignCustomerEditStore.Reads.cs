@@ -57,25 +57,13 @@ internal sealed partial class CampaignCustomerEditStore
         catch (GridQueryValidationException) { throw new ContractOperationException(PromotionErrorCodes.CampaignValidation); }
 
         var window = new CampaignCustomerSelectedPageWindow(query.Page, query.PageSize);
-        var batch = new List<Guid>(CampaignCustomerDeltaPolicy.MaximumIds);
-        async Task IntersectAsync()
-        {
-            if (batch.Count == 0) return;
-            var selected = (await ProbeEffectiveAsync(session, batch.ToArray(), token)).ToHashSet();
-            window.Accept(batch.Where(selected.Contains));
-            batch.Clear();
-        }
-
-        // Order evaluates the full predicate in one source snapshot; Promotion intersects bounded ID batches
-        // with its own effective set in its own repeatable-read snapshot. No cross-schema/module join.
+        // Start from the effective selected set, not the full customer directory. Order owns filtering
+        // and holds a single source snapshot for all batches. Promotion holds a separate read snapshot.
         if (session.MemberCount > 0)
         {
-            await foreach (var id in customers.ReadMatchingCustomerUserIdsAsync(normalized.Query, token, population).WithCancellation(token))
-            {
-                batch.Add(id);
-                if (batch.Count == CampaignCustomerDeltaPolicy.MaximumIds) await IntersectAsync();
-            }
-            await IntersectAsync();
+            await foreach (var id in customers.ReadMatchingSelectedUserIdsAsync(normalized.Query, population,
+                StreamEffectiveBatchesAsync(session, token), token).WithCancellation(token))
+                window.Accept([id]);
         }
         if (window.TotalCount > session.MemberCount) Conflict();
         IReadOnlyList<AdminCustomerSelectionCandidate> hydrated = window.Ids.Count == 0

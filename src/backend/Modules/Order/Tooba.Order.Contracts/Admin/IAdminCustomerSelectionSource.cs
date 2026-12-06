@@ -22,6 +22,10 @@ public interface IAdminCustomerSelectionSource
     /// <summary>Counts the full normalized population without materializing customer IDs.</summary>
     Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null);
 
+    /// <summary>Filters bounded selected-identity batches under one Order snapshot, preserving ascending identity order.</summary>
+    IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope,
+        IAsyncEnumerable<Guid[]> selectedBatches, CancellationToken cancellationToken);
+
     /// <summary>Reads only a single candidate page (maximum 20 rows) in the explicitly authorized population.</summary>
     Task<GridPageResponse<AdminCustomerSelectionCandidate>> ReadCandidatePageAsync(GridQueryRequest request,
         AdminCustomerSelectionScope scope, CancellationToken cancellationToken);

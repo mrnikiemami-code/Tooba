@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.Aggregates;
@@ -32,8 +33,8 @@ internal sealed partial class CampaignCustomerEditStore
             LIMIT {limit}
             """).ToArrayAsync(token);
 
-    private async Task RequireWholeEffectiveSelectionAdmittedAsync(CampaignCustomerEditSession session,
-        CampaignCustomerDirectoryGrant grant, CancellationToken token)
+    private async IAsyncEnumerable<Guid[]> StreamEffectiveBatchesAsync(CampaignCustomerEditSession session,
+        [EnumeratorCancellation] CancellationToken token)
     {
         Guid? after = null;
         var seen = 0;
@@ -41,12 +42,19 @@ internal sealed partial class CampaignCustomerEditStore
         {
             var ids = await ReadEffectiveIdsAsync(session, after, CampaignCustomerDeltaPolicy.MaximumIds, token);
             if (ids.Length == 0) break;
-            await RequireAdmittedAsync(grant, ids, token);
             seen += ids.Length;
             if (seen > session.MemberCount) Conflict();
-            after = ids[^1];
+            yield return ids;
             if (ids.Length < CampaignCustomerDeltaPolicy.MaximumIds) break;
+            after = ids[^1];
         }
         if (seen != session.MemberCount) Conflict();
+    }
+
+    private async Task RequireWholeEffectiveSelectionAdmittedAsync(CampaignCustomerEditSession session,
+        CampaignCustomerDirectoryGrant grant, CancellationToken token)
+    {
+        await foreach (var ids in StreamEffectiveBatchesAsync(session, token).WithCancellation(token))
+            await RequireAdmittedAsync(grant, ids, token);
     }
 }
