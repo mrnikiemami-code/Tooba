@@ -80,28 +80,28 @@ public sealed class AdminCustomerSelectionProviderTests(ITestOutputHelper output
         var streamSql = capture.StopSingle();
         output.WriteLine($"Real Order scoped stream: {actual.Count}; elapsed {watch.ElapsedMilliseconds} ms; SQL readers 1.");
         Assert.Equal(expected.Count, actual.Count);
-        Assert.Equal(expected.Hash, actual.Hash);
-        Assert.Equal(expected.Sample, actual.Sample);
+        Assert.True(expected.Hash.SequenceEqual(actual.Hash), "Scoped identity digest differs.");
+        Assert.True(expected.Sample.SequenceEqual(actual.Sample), "Scoped sample differs.");
         output.WriteLine($"Actual Order scale: 15k={(actual.Count >= 15_000 ? "EXECUTED" : "NOT_RUN")}; 500k={(actual.Count >= 500_000 ? "EXECUTED" : "NOT_RUN")}.");
         await ExplainAsync(db, countSql, "count", ct);
         await ExplainAsync(db, streamSql, "stream", ct);
 
         var page = await reader.ReadCandidatePageAsync(query with { Sort = [new("status", "asc")] }, scope, ct);
         Assert.Equal(count, page.TotalCount);
-        Assert.Equal(expected.Sample, page.Items.Select(x => x.CustomerUserId).ToArray());
+        Assert.True(expected.Sample.SequenceEqual(page.Items.Select(x => x.CustomerUserId)), "Candidate page differs.");
         var hydrated = await reader.ReadByUserIdsAsync(expected.Sample, ct, scope);
-        Assert.Equal(expected.Sample, hydrated.Select(x => x.CustomerUserId).OrderBy(x => x).ToArray());
+        Assert.True(expected.Sample.SequenceEqual(hydrated.Select(x => x.CustomerUserId).OrderBy(x => x)), "Hydration identities differ.");
         var absent = Guid.NewGuid();
         var candidates = expected.Sample.Append(absent).ToArray();
         var admitted = await reader.ReadAdmittedUserIdsAsync(candidates, scope, ct);
-        Assert.Equal(expected.Sample, admitted.ToArray());
-        Assert.Empty(await reader.ReadAdmittedUserIdsAsync(expected.Sample,
-            scope with { SellerPartyId = Guid.NewGuid() }, ct));
+        Assert.True(expected.Sample.SequenceEqual(admitted), "Explicit admission identities differ.");
+        Assert.True((await reader.ReadAdmittedUserIdsAsync(expected.Sample,
+            scope with { SellerPartyId = Guid.NewGuid() }, ct)).Count == 0, "Unrelated seller admitted a customer.");
 
         // Verify actual bounded selected-first SQL, without scanning the whole population on the client.
         var matched = await DigestAsync(reader.ReadMatchingSelectedUserIdsAsync(query, scope,
             Batches(candidates.OrderBy(x => x).ToArray(), ct), ct), ct);
-        Assert.Equal(expected.Sample, matched.Sample);
+        Assert.True(expected.Sample.SequenceEqual(matched.Sample), "Selected-first identities differ.");
         Assert.Equal(expected.Sample.Length, matched.Count);
         await Assert.ThrowsAsync<ArgumentException>(() => reader.ReadCandidatePageAsync(
             query with { PageSize = 21 }, scope, ct));
@@ -117,7 +117,7 @@ public sealed class AdminCustomerSelectionProviderTests(ITestOutputHelper output
         var actualFiltered = await DigestAsync(reader.ReadMatchingCustomerUserIdsAsync(filtered, ct, scope), ct);
         Assert.Equal(expectedFiltered.Count, await reader.CountMatchingAsync(filtered, ct, scope));
         Assert.Equal(expectedFiltered.Count, actualFiltered.Count);
-        Assert.Equal(expectedFiltered.Hash, actualFiltered.Hash);
+        Assert.True(expectedFiltered.Hash.SequenceEqual(actualFiltered.Hash), "Filtered identity digest differs.");
         output.WriteLine("Scope, exact identity digest, aggregate filter, page/hydration and 20/200 bounds verified.");
     }
 
@@ -170,7 +170,7 @@ public sealed class AdminCustomerSelectionProviderTests(ITestOutputHelper output
         {
             if (active)
             {
-                Assert.StartsWith("SELECT", command.CommandText.TrimStart(), StringComparison.OrdinalIgnoreCase);
+                Assert.True(command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase), "Expected a read-only SELECT.");
                 reads.Add(new(command.CommandText, command.Parameters.Cast<NpgsqlParameter>()
                     .Select(p => new NpgsqlParameter(p.ParameterName, p.NpgsqlDbType) { Value = p.Value ?? DBNull.Value })
                     .ToArray()));
