@@ -87,28 +87,15 @@ internal sealed partial class CampaignCustomerEditStore
         return new(side, criterionId, set?.SelectionSetId, set?.MemberCount ?? 0, set?.Revision ?? 0, campaign.Revision);
     }
 
-    private async Task RequireCommittedSetAdmittedAsync(CampaignCustomerSelectionSet set,
+    private Task RequireCommittedSetAdmittedAsync(CampaignCustomerSelectionSet set,
         CampaignCustomerDirectoryGrant grant, CancellationToken token)
     {
-        Guid? after = null;
-        var seen = 0;
-        while (true)
-        {
-            var ids = await db.Database.SqlQuery<Guid>($"""
-                SELECT customer_user_id AS "Value"
-                FROM promotion.campaign_customer_selection_members
-                WHERE selection_set_id = {set.SelectionSetId}
-                  AND (CAST({after} AS uuid) IS NULL OR customer_user_id > {after})
-                ORDER BY customer_user_id LIMIT {CampaignCustomerDeltaPolicy.MaximumIds}
-                """).ToArrayAsync(token);
-            if (ids.Length == 0) break;
-            await RequireAdmittedAsync(grant, ids, token);
-            seen += ids.Length;
-            if (seen > set.MemberCount) Conflict();
-            if (ids.Length < CampaignCustomerDeltaPolicy.MaximumIds) break;
-            after = ids[^1];
-        }
-        if (seen != set.MemberCount) Conflict();
+        // The committed reference is a public read; use the same exact adaptive admission as edit
+        // confirmation, without repeating a keyset SQL query for every 200 stored members.
+        var ids = db.Set<CampaignCustomerSelectionMember>().AsNoTracking()
+            .Where(x => x.SelectionSetId == set.SelectionSetId)
+            .OrderBy(x => x.CustomerUserId).Select(x => x.CustomerUserId).AsAsyncEnumerable();
+        return RequireAdmissionStreamAsync(ids, set.MemberCount, grant, token);
     }
 
     private async Task RequireDirectCriterionAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token)
