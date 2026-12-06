@@ -1,0 +1,75 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+internal sealed partial class CampaignCustomerEditStore
+{
+    /// <summary>Atomically stages all matching customers as a sparse union, using bounded Order-owned reads.</summary>
+    public async Task<CampaignCustomerAllMatchingReceipt> SelectAllMatchingAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerAdminDirectoryGrant grant, Guid sessionId, long expectedRevision, int expectedMatchingCount,
+        IAsyncEnumerable<Guid> authorizedMatches, CancellationToken token)
+    {
+        Validate(scope, sessionId);
+        CampaignCustomerMatchingSource.RequireAdminGrant(scope, grant);
+        if (expectedRevision < 1 || expectedMatchingCount < 0
+            || expectedMatchingCount > CampaignCustomerSelectionSet.MaximumMembers || authorizedMatches is null) Invalid();
+        await guard.EnsureCanMutateAsync(token);
+        EnsureClean();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        var campaign = await RequireCampaignAsync(scope, true, token);
+        // A seller-owned campaign cannot use the unscoped tenant directory until seller/market policy is implemented.
+        if (campaign.SellerPartyId is not null)
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        var session = await RequireSessionAsync(scope, sessionId, token);
+        if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
+        var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
+        session.RequireBase(campaign, set);
+
+        var added = await CampaignCustomerMatchingBatch.StageAsync(authorizedMatches, expectedMatchingCount,
+            session.MemberCount, (ids, ct) => StageMatchingBatchAsync(session, ids, ct), token);
+        db.Attach(session);
+        try
+        {
+            // Advance exactly once, even for an empty/no-op union; recheck expiry after the full source stream.
+            session.ApplyDelta(expectedRevision, added, 0, clock.UtcNow);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return new CampaignCustomerAllMatchingReceipt(Snapshot(session), expectedMatchingCount, added);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally { db.Entry(session).State = EntityState.Detached; }
+    }
+
+    private async Task<int> StageMatchingBatchAsync(CampaignCustomerEditSession session, Guid[] ids, CancellationToken token)
+    {
+        // Restoring a removed base member deletes its FALSE override; absence then inherits the base.
+        var restored = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM promotion.campaign_customer_edit_members d
+            USING promotion.campaign_customer_selection_members m
+            WHERE d.session_id = {session.SessionId} AND d.is_selected = FALSE
+              AND d.customer_user_id = ANY({ids}) AND m.selection_set_id = {session.SelectionSetId}
+              AND m.customer_user_id = d.customer_user_id
+            """, token);
+
+        // Non-base members receive a TRUE override; already selected members are not counted twice.
+        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO promotion.campaign_customer_edit_members(session_id, customer_user_id, is_selected)
+            SELECT {session.SessionId}, candidate.customer_user_id, TRUE
+            FROM unnest(CAST({ids} AS uuid[])) AS candidate(customer_user_id)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM promotion.campaign_customer_selection_members m
+                WHERE m.selection_set_id = {session.SelectionSetId}
+                  AND m.customer_user_id = candidate.customer_user_id)
+            ON CONFLICT (session_id, customer_user_id) DO NOTHING
+            """, token);
+        return restored + inserted;
+    }
+}

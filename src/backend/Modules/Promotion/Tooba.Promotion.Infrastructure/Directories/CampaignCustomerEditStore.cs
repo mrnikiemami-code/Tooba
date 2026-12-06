@@ -10,7 +10,7 @@ using Tooba.Promotion.Infrastructure.Persistence;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Internal lifecycle only. Customer admission and staging commands are separate slices.</summary>
-internal sealed class CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
+internal sealed partial class CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
     : ICampaignCustomerEditStore
 {
 /// <summary>Promotion infrastructure public member.</summary>
