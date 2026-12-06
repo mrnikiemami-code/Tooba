@@ -39,6 +39,8 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
+        // Opportunistic cleanup of at most one expired edit, in the already locked campaign.
+        await CleanupExpiredInLockedCampaignsAsync([campaign.CampaignId], clock.UtcNow, 1, token);
         var prior = await Sessions(scope).SingleOrDefaultAsync(x => x.SessionId == requestId, token);
         if (prior is not null)
         {

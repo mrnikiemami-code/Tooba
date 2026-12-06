@@ -28,6 +28,8 @@ public interface ICampaignCustomerEditStore
         Guid sessionId, long expectedRevision, Tooba.BuildingBlocks.Grid.GridQueryRequest query, CancellationToken token);
     Task<CampaignCustomerProbeReceipt> ProbeAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
         Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> ids, CancellationToken token);
+    /// <summary>Internal bounded maintenance, never a customer-facing endpoint. Keeps terminal receipts.</summary>
+    Task<int> CleanupExpiredAsync(int batchSize, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
         long expectedRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,

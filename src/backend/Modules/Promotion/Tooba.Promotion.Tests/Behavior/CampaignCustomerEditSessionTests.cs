@@ -60,6 +60,22 @@ public sealed class CampaignCustomerEditSessionTests
     }
 
     [Fact]
+    public void Expiry_is_terminal_and_advances_revision_only_once()
+    {
+        var campaign = Campaign();
+        var session = CampaignCustomerEditSession.Create(Guid.NewGuid(), Guid.NewGuid(), campaign, "include", Guid.NewGuid(), null, Now);
+        session.ApplyDelta(1, 15000, 0, Now.AddMinutes(1));
+        session.Expire(Now.AddHours(2));
+        Assert.Equal("expired", session.State);
+        Assert.Equal(3L, session.Revision);
+        Assert.Equal(Now.AddHours(2), session.ClosedAt);
+        session.Expire(Now.AddHours(3));
+        Assert.Equal(3L, session.Revision);
+        Assert.Throws<ContractOperationException>(() => session.ApplyDelta(3, 1, 0, Now.AddHours(3)));
+        Assert.Equal(1L, campaign.Revision);
+    }
+
+    [Fact]
     public void Expiry_and_invalid_scope_are_rejected()
     {
         var campaign = Campaign();
