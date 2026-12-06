@@ -359,7 +359,8 @@ function CustomerConditionTreeEditor({
   fixedRootOperator?: "all" | "any";
 }) {
   const { copy, culture, resourceLocale: localeForText } = useCustomerTargetPresentation(locale);
-  const fa = localeForText === "fa"; = customerConditionToAppGroup(value);
+  const fa = localeForText === "fa";
+  const appValue = customerConditionToAppGroup(value);
   const treeValue = fixedRootOperator ? { ...appValue, operator: fixedRootOperator } : appValue;
   const availableFields = fields.filter((field) => !hasCriterion(value, field.name));
 
