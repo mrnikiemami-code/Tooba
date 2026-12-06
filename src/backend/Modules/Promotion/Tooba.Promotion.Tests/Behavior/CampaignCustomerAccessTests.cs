@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
 
-public sealed class CampaignCustomerAccessTests
+public sealed partial class CampaignCustomerAccessTests
 {
     [Fact]
     public async Task Platform_read_and_write_require_separate_current_permissions()
