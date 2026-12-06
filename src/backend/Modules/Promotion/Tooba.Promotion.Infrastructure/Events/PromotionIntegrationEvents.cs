@@ -18,6 +18,7 @@ public sealed class PromotionCreatedIntegrationEvent : IIntegrationEvent
 
     /// <inheritdoc />
     [System.Text.Json.Serialization.JsonIgnore]
+/// <summary>Promotion public member.</summary>
     public EventMetadata Metadata { get; set; } = EventMetadataFactory.ForDomain(EventTypeName);
 
     /// <summary>
@@ -38,6 +39,7 @@ public sealed class PromotionActivatedIntegrationEvent : IIntegrationEvent
 
     /// <inheritdoc />
     [System.Text.Json.Serialization.JsonIgnore]
+/// <summary>Promotion public member.</summary>
     public EventMetadata Metadata { get; set; } = EventMetadataFactory.ForDomain(EventTypeName);
 
     /// <summary>
@@ -58,6 +60,7 @@ public sealed class PromotionChangedIntegrationEvent : IIntegrationEvent
 
     /// <inheritdoc />
     [System.Text.Json.Serialization.JsonIgnore]
+/// <summary>Promotion public member.</summary>
     public EventMetadata Metadata { get; set; } = EventMetadataFactory.ForDomain(EventTypeName);
 
     /// <summary>
@@ -78,6 +81,7 @@ public sealed class PromotionExpiredIntegrationEvent : IIntegrationEvent
 
     /// <inheritdoc />
     [System.Text.Json.Serialization.JsonIgnore]
+/// <summary>Promotion public member.</summary>
     public EventMetadata Metadata { get; set; } = EventMetadataFactory.ForDomain(EventTypeName);
 
     /// <summary>

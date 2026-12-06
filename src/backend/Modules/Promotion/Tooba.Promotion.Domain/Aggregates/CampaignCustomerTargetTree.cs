@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 

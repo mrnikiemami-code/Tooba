@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -9,6 +9,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class CampaignCustomerEditStore
 {
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerTreeReceipt> SaveTreeAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, long expectedCampaignRevision,
         CampaignCustomerTreeDefinition definition, CancellationToken token)
@@ -55,6 +56,7 @@ internal sealed partial class CampaignCustomerEditStore
         }
     }
 
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerTreeReceipt> ReadTreeAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, CancellationToken token)
     {
@@ -68,6 +70,7 @@ internal sealed partial class CampaignCustomerEditStore
         return new(tree?.Read(), campaign.Revision);
     }
 
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerCommittedSelection> InspectCommittedSelectionAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, string side, Guid criterionId, CancellationToken token)
     {

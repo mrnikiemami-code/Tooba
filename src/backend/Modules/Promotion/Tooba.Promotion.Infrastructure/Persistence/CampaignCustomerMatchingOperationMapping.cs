@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Tooba.Promotion.Domain.Aggregates;
 
 namespace Tooba.Promotion.Infrastructure.Persistence;

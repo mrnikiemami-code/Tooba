@@ -1,4 +1,4 @@
-using Tooba.BuildingBlocks;
+﻿using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Grid;
 using Tooba.Order.Contracts.Admin;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -10,6 +10,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignCustomerMatchingSource(IAdminCustomerSelectionSource source, IPromotionCampaignDraftStore campaigns)
     : ICampaignCustomerMatchingSource
 {
+/// <summary>Promotion public member.</summary>
     public CampaignCustomerMatchingPlan PrepareMatches(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
     {
@@ -20,6 +21,7 @@ internal sealed class CampaignCustomerMatchingSource(IAdminCustomerSelectionSour
             source.ReadMatchingCustomerUserIdsAsync(prepared.Query, token, population));
     }
 
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerMatchingPreview> PreviewMatchesAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
     {

@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Grid;
@@ -11,6 +11,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class CampaignCustomerEditStore
 {
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerDirectoryPage> ReadCandidatesAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, Guid sessionId, long expectedRevision, GridQueryRequest query, CancellationToken token)
     {
@@ -29,6 +30,7 @@ internal sealed partial class CampaignCustomerEditStore
             page.Page, page.PageSize, page.TotalCount, session.Revision);
     }
 
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerProbeReceipt> ProbeAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> ids, CancellationToken token)
     {
@@ -42,6 +44,7 @@ internal sealed partial class CampaignCustomerEditStore
         return new(selected, session.Revision);
     }
 
+/// <summary>Promotion public member.</summary>
     public async Task<CampaignCustomerDirectoryPage> ReadSelectedAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, Guid sessionId, long expectedRevision, GridQueryRequest query, CancellationToken token)
     {

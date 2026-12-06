@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.Aggregates;

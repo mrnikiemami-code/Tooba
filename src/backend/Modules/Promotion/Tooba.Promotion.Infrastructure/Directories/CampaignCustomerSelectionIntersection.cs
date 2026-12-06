@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
