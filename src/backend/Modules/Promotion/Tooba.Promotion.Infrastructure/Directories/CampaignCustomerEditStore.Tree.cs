@@ -22,13 +22,18 @@ internal sealed partial class CampaignCustomerEditStore
         var campaign = await RequireCampaignAsync(scope, true, token);
         CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
         if (campaign.Revision != expectedCampaignRevision) Conflict();
-        // A tree replacement must not orphan or change the side of any existing set.
-        // Legacy sets can only be recovered by explicit authoring of their exact stable criterion.
+        // A tree replacement cannot orphan a populated set. An empty criterion may be removed
+        // only when the owning store independently proves there are no actual member rows.
         var include = normalized.Nodes.Where(n => n.Kind == "direct_customer" && n.Side == "include").Select(n => n.Id).ToArray();
         var exclude = normalized.Nodes.Where(n => n.Kind == "direct_customer" && n.Side == "exclude").Select(n => n.Id).ToArray();
-        if (await db.Set<CampaignCustomerSelectionSet>().AsNoTracking().AnyAsync(x => x.CampaignId == campaign.CampaignId
-            && ((x.Side == "include" && !include.Contains(x.CriterionId)) || (x.Side == "exclude" && !exclude.Contains(x.CriterionId))), token))
+        var orphaned = db.Set<CampaignCustomerSelectionSet>().Where(x => x.CampaignId == campaign.CampaignId
+            && ((x.Side == "include" && !include.Contains(x.CriterionId)) || (x.Side == "exclude" && !exclude.Contains(x.CriterionId))));
+        if (await orphaned.AnyAsync(x => x.MemberCount != 0
+            || db.Set<CampaignCustomerSelectionMember>().Any(m => m.SelectionSetId == x.SelectionSetId), token))
             Conflict();
+        // The campaign lock and revision protect active sessions: any session over a removed empty
+        // set will conflict at the next edit/confirm. Historical terminal receipts remain untouched.
+        await orphaned.ExecuteDeleteAsync(token);
         var existing = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId, token);
         var tree = existing ?? CampaignCustomerTargetTree.Create(campaign.CampaignId, normalized);
@@ -61,6 +66,46 @@ internal sealed partial class CampaignCustomerEditStore
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId, token);
         await tx.CommitAsync(token);
         return new(tree?.Read(), campaign.Revision);
+    }
+
+    public async Task<CampaignCustomerCommittedSelection> InspectCommittedSelectionAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerDirectoryGrant grant, string side, Guid criterionId, CancellationToken token)
+    {
+        CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
+        if (criterionId == Guid.Empty || side is not ("include" or "exclude")) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var campaign = await RequireCampaignAsync(scope, false, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        await RequireDirectCriterionAsync(campaign.CampaignId, side, criterionId, token);
+        var set = await ReadSetAsync(campaign.CampaignId, side, criterionId, token);
+        if (set is not null && IsRestricted(grant))
+            await RequireCommittedSetAdmittedAsync(set, grant, token);
+        await tx.CommitAsync(token);
+        return new(side, criterionId, set?.SelectionSetId, set?.MemberCount ?? 0, set?.Revision ?? 0, campaign.Revision);
+    }
+
+    private async Task RequireCommittedSetAdmittedAsync(CampaignCustomerSelectionSet set,
+        CampaignCustomerDirectoryGrant grant, CancellationToken token)
+    {
+        Guid? after = null;
+        var seen = 0;
+        while (true)
+        {
+            var ids = await db.Database.SqlQuery<Guid>($"""
+                SELECT customer_user_id AS "Value"
+                FROM promotion.campaign_customer_selection_members
+                WHERE selection_set_id = {set.SelectionSetId}
+                  AND (CAST({after} AS uuid) IS NULL OR customer_user_id > {after})
+                ORDER BY customer_user_id LIMIT {CampaignCustomerDeltaPolicy.MaximumIds}
+                """).ToArrayAsync(token);
+            if (ids.Length == 0) break;
+            await RequireAdmittedAsync(grant, ids, token);
+            seen += ids.Length;
+            if (seen > set.MemberCount) Conflict();
+            if (ids.Length < CampaignCustomerDeltaPolicy.MaximumIds) break;
+            after = ids[^1];
+        }
+        if (seen != set.MemberCount) Conflict();
     }
 
     private async Task RequireDirectCriterionAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token)

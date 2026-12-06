@@ -53,7 +53,7 @@ public sealed class CampaignCustomerMatchingOperation
     public static CampaignCustomerMatchingOperation CreateDelta(CampaignCustomerEditSession session, Guid operationId,
         string fingerprint, long inputRevision, string kind, int requestedAdd, int addedCount, int removedCount)
     {
-        if (kind is not ("delta" or "clear") || removedCount < 0 || removedCount > CampaignCustomerSelectionSet.MaximumMembers
+        if (session is null || kind is not ("delta" or "clear") || removedCount < 0 || removedCount > CampaignCustomerSelectionSet.MaximumMembers
             || (kind == "clear" && (requestedAdd != 0 || addedCount != 0 || session.MemberCount != 0)))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         var receipt = Create(session, operationId, fingerprint, inputRevision, requestedAdd, addedCount);

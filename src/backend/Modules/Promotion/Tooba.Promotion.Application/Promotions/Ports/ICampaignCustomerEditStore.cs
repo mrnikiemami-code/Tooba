@@ -12,6 +12,9 @@ public interface ICampaignCustomerEditStore
     Task<CampaignCustomerTreeReceipt> SaveTreeAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
         long expectedCampaignRevision, Tooba.Promotion.Domain.Aggregates.CampaignCustomerTreeDefinition definition, CancellationToken token);
     Task<CampaignCustomerTreeReceipt> ReadTreeAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, CancellationToken token);
+    /// <summary>Independently reads a committed direct criterion reference and exact stored count, never member IDs.</summary>
+    Task<CampaignCustomerCommittedSelection> InspectCommittedSelectionAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerDirectoryGrant grant, string side, Guid criterionId, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid requestId, string side,
         Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> GetAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId, CancellationToken token);

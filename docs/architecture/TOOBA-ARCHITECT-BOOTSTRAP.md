@@ -1096,3 +1096,8 @@ Base 617d0f1563b0b293bd03dbd00ad7767096ddda2a. For small selections selected-fir
 ### S01–S05 repair: registry-driven field labels and direction
 
 Base e12a96d50633b529eb48ed23725ceb6b82f4da06. Customer field and title labels, row noun and group accessible name are now central resource keys. The preview maps existing legacy label slots to the same resolved current-culture text, uses active language identity and culture fallback for sample catalog translations, preserves multilingual fixture search and passes registry direction explicitly to shared AppConditionBuilder. Third-locale resource fallback test added to existing test suite; actual DB active-language runtime remains NOT_RUN. Shared builder's old fallback remains for other callers to preserve source compatibility. This does not connect fake sample values or durable adapter; those are S07/S08. No layout/CSS change intended; verify visual regression. No S06 started.
+
+
+### S01–S05 repair: independent committed reference reread
+
+Base 9ac437e270c0cf6df595af137f50ac56bdc0400a. Added internal CQRS inspect of one committed direct criterion, returning only stable selection reference/count/set and campaign revisions; absence has zero set revision. Requires persisted tree, fresh trusted grant and campaign owner; restricted scope proves all stored members are admitted in bounded batches before disclosing count. SaveTree may remove only independently verified empty orphan sets under the campaign lock, with revision invalidating stale active sessions; populated criteria require clear/confirm first. No migration, API or UI connection in this follow-up. Build/test/provider NOT_RUN. S06 not started.
