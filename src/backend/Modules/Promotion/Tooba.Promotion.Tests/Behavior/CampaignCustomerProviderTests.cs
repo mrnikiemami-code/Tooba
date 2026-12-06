@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Grid;
@@ -166,6 +168,27 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         await ScaleAsync(500_000);
     }
 
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task Large_sparse_selection_uses_one_promotion_reader_and_bounded_admission()
+    {
+        const int selected = 2_100;
+        await using var f = await Fixture.CreateAsync(15_000);
+        var s = await f.StartAsync();
+        await f.Store.SelectAllMatchingAsync(f.Scope, f.Grant, s.SessionId, Guid.NewGuid(), 1, selected,
+            Fingerprint, new(Fingerprint, f.Grant, f.Directory.Stream(selected, Ct)), Ct);
+        var beforeReads = f.EffectiveReadCount;
+        var beforeBatches = f.Directory.AdmissionBatchCalls;
+        var beforeStream = f.Directory.MatchingStreamCalls;
+        var saved = await f.Store.ConfirmAsync(f.Scope, f.Grant, s.SessionId, 2, Ct);
+        Assert.Equal("confirmed", saved.State);
+        Assert.Equal(beforeReads + 1, f.EffectiveReadCount);
+        Assert.Equal(beforeBatches + 11, f.Directory.AdmissionBatchCalls);
+        Assert.Equal(beforeStream, f.Directory.MatchingStreamCalls);
+        Assert.Equal(selected, await f.CommittedCountAsync());
+        output.WriteLine("Sparse selection: one Promotion reader, 11 bounded admission calls, exact committed count.");
+    }
+
     private async Task ScaleAsync(int count)
     {
         await using var f = await Fixture.CreateAsync(count);
@@ -196,16 +219,18 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         }
         var beforeStream = f.Directory.MatchingStreamCalls;
         var beforeBatches = f.Directory.AdmissionBatchCalls;
+        var beforeReads = f.EffectiveReadCount;
         timer.Restart();
         var confirmed = await f.Store.ConfirmAsync(f.Scope, f.Grant, s.SessionId, 2, Ct);
         var confirmMs = timer.ElapsedMilliseconds;
         Assert.Equal("confirmed", confirmed.State);
         Assert.Equal(beforeStream + 1, f.Directory.MatchingStreamCalls);
         Assert.Equal(beforeBatches, f.Directory.AdmissionBatchCalls);
+        Assert.Equal(beforeReads + 1, f.EffectiveReadCount);
         timer.Restart();
         Assert.Equal(count, await f.CommittedCountAsync());
         var rereadMs = timer.ElapsedMilliseconds;
-        output.WriteLine($"Promotion-only synthetic directory: confirm {count}: {confirmMs} ms; independent count: {rereadMs} ms; admission streams: 1; explicit admission batches: 0");
+        output.WriteLine($"Promotion-only synthetic directory: confirm {count}: {confirmMs} ms; independent count: {rereadMs} ms; effective SQL readers: 1; admission streams: 1; explicit admission batches: 0");
         if (count == 15_000)
         {
             var reopened = await f.Store.BeginAsync(f.Scope, f.Grant, Guid.NewGuid(), "include", f.Criterion, 3, 2, Ct);
@@ -227,10 +252,28 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         // These timings are not Order-provider plans, process peak memory, HTTP or browser measurements.
     }
 
+    // Counts actual execution of the canonical effective-set SQL, not just logical method calls.
+    private sealed class EffectiveReadCounter : DbCommandInterceptor
+    {
+        private int count;
+        public int Count => Volatile.Read(ref count);
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("SELECT effective.customer_user_id", StringComparison.Ordinal))
+                Interlocked.Increment(ref count);
+            return new(result);
+        }
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly DbContextOptions<PromotionDbContext> options;
         private readonly PromotionDbContext db;
+        private readonly EffectiveReadCounter effectiveReads;
+        public int EffectiveReadCount => effectiveReads.Count;
         private readonly FixedClock clock = new(new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero));
         public Guid CampaignId { get; } = Guid.NewGuid();
         public Guid Criterion { get; } = Guid.NewGuid();
@@ -240,9 +283,10 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         public ControlledDirectory Directory { get; }
         public CampaignCustomerEditStore Store { get; }
 
-        private Fixture(DbContextOptions<PromotionDbContext> options, int count)
+        private Fixture(DbContextOptions<PromotionDbContext> options, int count, EffectiveReadCounter effectiveReads)
         {
             this.options = options;
+            this.effectiveReads = effectiveReads;
             db = Open();
             var actor = Guid.NewGuid();
             var seller = Guid.NewGuid();
@@ -271,13 +315,15 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
                 throw new InvalidOperationException("Connection does not match the explicitly confirmed DEV database target.");
             var builder = new DbContextOptionsBuilder<PromotionDbContext>();
             ToobaNpgsql.ConfigureModuleContext(builder, cs.ConnectionString, PromotionDbContext.Schema, typeof(PromotionDbContext));
+            var counter = new EffectiveReadCounter();
+            builder.AddInterceptors(counter);
             await using (var probe = new PromotionDbContext(builder.Options))
             {
                 Assert.Equal(expectedDb, await probe.Database.SqlQuery<string>($"""SELECT current_database()::text AS "Value" """).SingleAsync());
                 var applied = await probe.Database.GetAppliedMigrationsAsync();
                 Assert.Contains("20261206050000_CampaignCustomerTargetTree", applied);
             }
-            var fixture = new Fixture(builder.Options, count);
+            var fixture = new Fixture(builder.Options, count, counter);
             try
             {
                 fixture.db.Add(CommercialCampaign.CreateDraft(fixture.CampaignId, fixture.Grant.SellerPartyId,
