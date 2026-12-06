@@ -1,0 +1,329 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Grid;
+using Tooba.Order.Contracts.Admin;
+using Tooba.Persistence;
+using Tooba.Promotion.Application.Promotions.Commands;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Application.Promotions.Queries;
+using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+/// <summary>Explicit DEV-only opt-in; ordinary offline test runs cannot write to a database.</summary>
+public sealed class CampaignCustomerProviderFactAttribute : FactAttribute
+{
+    public CampaignCustomerProviderFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_OPT_IN") != "CONFIRMED_DEV")
+            Skip = "Requires confirmed existing DEV database and explicit opt-in; NOT_RUN for provider acceptance.";
+    }
+}
+
+/// <summary>
+/// Real Promotion PostgreSQL and real CQRS handlers, with controlled trusted Order/grant seam.
+/// This does not establish real Order SQL, server authentication, MediatR pipeline or browser evidence.
+/// </summary>
+public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
+{
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private static readonly string Fingerprint = new('A', 64);
+    private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task Tree_delta_replay_scope_confirm_cancel_and_independent_reread()
+    {
+        await using var f = await Fixture.CreateAsync(201);
+        var scope = f.Scope;
+        var grant = f.Grant;
+        var store = f.Store;
+        var tree = await new SaveCampaignCustomerTargetTreeCommandHandler(store)
+            .Handle(new(scope, grant, 1, f.Tree), Ct);
+        Assert.True(tree.IsSuccess);
+        Assert.Equal(2L, tree.Value.CampaignRevision);
+        var begin = new BeginCampaignCustomerEditCommandHandler(store);
+        var wrongSide = await begin.Handle(new(scope, grant, Guid.NewGuid(), "exclude", f.Criterion, 2, 0), Ct);
+        Assert.False(wrongSide.IsSuccess);
+        var request = new BeginCampaignCustomerEditCommand(scope, grant, Guid.NewGuid(), "include", f.Criterion, 2, 0);
+        var started = await begin.Handle(request, Ct);
+        Assert.True(started.IsSuccess);
+        Assert.Equal(1L, started.Value.Revision);
+        var replayBegin = await begin.Handle(request, Ct);
+        Assert.True(replayBegin.IsSuccess);
+        Assert.Equal(started.Value, replayBegin.Value);
+        var get = new GetCampaignCustomerEditQueryHandler(store);
+        Assert.False((await get.Handle(new(scope, grant with { Market = "TR" }, request.RequestId), Ct)).IsSuccess);
+        Assert.False((await get.Handle(new(scope, grant with { ActorUserId = Guid.NewGuid() }, request.RequestId), Ct)).IsSuccess);
+
+        var delta = new ApplyCampaignCustomerDeltaCommandHandler(store);
+        var op = new ApplyCampaignCustomerDeltaCommand(scope, grant, request.RequestId, Guid.NewGuid(), 1,
+            Enumerable.Range(1, 200).Select(Id).ToArray(), []);
+        Assert.False((await delta.Handle(op with { Add = Enumerable.Range(1, 201).Select(Id).ToArray() }, Ct)).IsSuccess);
+        var staged = await delta.Handle(op, Ct);
+        Assert.True(staged.IsSuccess);
+        Assert.Equal(200, staged.Value.AddedCount);
+        Assert.Equal(200, staged.Value.Session.MemberCount);
+        var replay = await delta.Handle(op, Ct);
+        Assert.True(replay.IsSuccess);
+        Assert.Equal(staged.Value, replay.Value);
+        Assert.False((await delta.Handle(op with { Add = [Id(201)] }, Ct)).IsSuccess);
+        Assert.False((await delta.Handle(op with { OperationId = Guid.NewGuid() }, Ct)).IsSuccess);
+        var inspect = new InspectCampaignCustomerCommittedSelectionQuery(scope, grant, "include", f.Criterion);
+        Assert.Equal(0, (await new InspectCampaignCustomerCommittedSelectionQueryHandler(store).Handle(inspect, Ct)).Value.MemberCount);
+
+        // Denial on the directory seam must roll back and preserve staged state.
+        f.Directory.Denied = true;
+        var confirm = new ConfirmCampaignCustomerEditCommandHandler(store);
+        Assert.False((await confirm.Handle(new(scope, grant, request.RequestId, 2), Ct)).IsSuccess);
+        Assert.Equal(0, await f.CommittedCountAsync());
+        f.Directory.Denied = false;
+        var saved = await confirm.Handle(new(scope, grant, request.RequestId, 2), Ct);
+        Assert.True(saved.IsSuccess);
+        Assert.Equal("confirmed", saved.Value.State);
+        Assert.Equal(200, await f.CommittedCountAsync());
+        await using var reader = f.Open();
+        var reread = await new InspectCampaignCustomerCommittedSelectionQueryHandler(f.CreateStore(reader)).Handle(inspect, Ct);
+        Assert.True(reread.IsSuccess);
+        Assert.Equal(200, reread.Value.MemberCount);
+        Assert.Equal(saved.Value.SelectionSetId, reread.Value.SelectionSetId);
+        Assert.Equal(3L, reread.Value.CampaignRevision);
+        Assert.Equal(2L, reread.Value.SetRevision);
+
+        var reopened = await begin.Handle(request with { RequestId = Guid.NewGuid(), ExpectedCampaignRevision = 3, ExpectedSetRevision = 2 }, Ct);
+        Assert.True(reopened.IsSuccess);
+        Assert.Equal(200, reopened.Value.MemberCount);
+        var clear = new ClearCampaignCustomerSelectionCommandHandler(store);
+        var clearRequest = new ClearCampaignCustomerSelectionCommand(scope, grant, reopened.Value.SessionId, Guid.NewGuid(), 1);
+        var cleared = await clear.Handle(clearRequest, Ct);
+        Assert.True(cleared.IsSuccess);
+        Assert.Equal(200, cleared.Value.RemovedCount);
+        Assert.Equal(0, cleared.Value.Session.MemberCount);
+        Assert.Equal(cleared.Value, (await clear.Handle(clearRequest, Ct)).Value);
+        Assert.Equal(200, await f.CommittedCountAsync());
+        var cancelled = await new CancelCampaignCustomerEditCommandHandler(store)
+            .Handle(new(scope, grant, reopened.Value.SessionId, 2), Ct);
+        Assert.True(cancelled.IsSuccess);
+        Assert.Equal(200, await f.CommittedCountAsync());
+        output.WriteLine("Promotion PostgreSQL: tree, 200/201 delta, retry conflict, restricted denial, independent commit and cancel verified.");
+    }
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task All_matching_rollback_and_concurrent_retry_preserve_exact_membership()
+    {
+        await using var f = await Fixture.CreateAsync(250);
+        var s = await f.StartAsync();
+        var key = Guid.NewGuid();
+        var store = f.Store;
+        // First 200 IDs may be staged before the stream count mismatch; transaction must roll them all back.
+        await Assert.ThrowsAsync<ContractOperationException>(() => store.SelectAllMatchingAsync(f.Scope, f.Grant,
+            s.SessionId, key, 1, 250, Fingerprint, new(Fingerprint, f.Grant, f.Directory.Stream(220, Ct)), Ct));
+        await using var independent = f.Open();
+        Assert.Equal(0, await independent.Set<CampaignCustomerEditMember>().CountAsync(x => x.SessionId == s.SessionId));
+        Assert.Equal(0, await independent.Set<CampaignCustomerMatchingOperation>().CountAsync(x => x.SessionId == s.SessionId));
+        Assert.Equal(1L, (await store.GetAsync(f.Scope, f.Grant, s.SessionId, Ct)).Revision);
+        await using var other = f.Open();
+        var a = store.SelectAllMatchingAsync(f.Scope, f.Grant, s.SessionId, key, 1, 250, Fingerprint,
+            new(Fingerprint, f.Grant, f.Directory.Stream(250, Ct)), Ct);
+        var b = f.CreateStore(other).SelectAllMatchingAsync(f.Scope, f.Grant, s.SessionId, key, 1, 250, Fingerprint,
+            new(Fingerprint, f.Grant, f.Directory.Stream(250, Ct)), Ct);
+        var receipts = await Task.WhenAll(a, b);
+        Assert.Equal(receipts[0], receipts[1]);
+        Assert.Equal(250, receipts[0].AddedCount);
+        Assert.Equal(250, await independent.Set<CampaignCustomerEditMember>().CountAsync(x => x.SessionId == s.SessionId));
+        Assert.Equal(1, await independent.Set<CampaignCustomerMatchingOperation>().CountAsync(x => x.SessionId == s.SessionId));
+        Assert.Equal(0, await f.CommittedCountAsync());
+        output.WriteLine("Promotion PostgreSQL: partial-stage rollback and concurrent same-key replay verified.");
+    }
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task Fifteen_thousand_selected_are_staged_paged_and_committed()
+    {
+        await ScaleAsync(15_000);
+    }
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task Five_hundred_thousand_selected_are_staged_paged_and_committed()
+    {
+        await ScaleAsync(500_000);
+    }
+
+    private async Task ScaleAsync(int count)
+    {
+        await using var f = await Fixture.CreateAsync(count);
+        var s = await f.StartAsync();
+        var timer = Stopwatch.StartNew();
+        var staged = await f.Store.SelectAllMatchingAsync(f.Scope, f.Grant, s.SessionId, Guid.NewGuid(), 1, count,
+            Fingerprint, new(Fingerprint, f.Grant, f.Directory.Stream(count, Ct)), Ct);
+        output.WriteLine($"Promotion-only synthetic directory: stage {count}: {timer.ElapsedMilliseconds} ms");
+        Assert.Equal(count, staged.Session.MemberCount);
+        Assert.Equal(0, await f.CommittedCountAsync());
+        timer.Restart();
+        var page = await f.Store.ReadSelectedAsync(f.Scope, f.Grant, s.SessionId, 2, new(1, 20, null, [], []), Ct);
+        Assert.Equal(count, page.TotalCount);
+        Assert.Equal(20, page.Rows.Count);
+        Assert.All(page.Rows, row => Assert.True(row.IsSelected));
+        Assert.Equal(Enumerable.Range(1, 20).Select(Id), page.Rows.Select(x => x.CustomerUserId));
+        output.WriteLine($"Promotion-only synthetic directory: selected-page {count}: {timer.ElapsedMilliseconds} ms");
+        var invalidPage = new GridQueryRequest(1, 21, null, [], []);
+        await Assert.ThrowsAsync<ContractOperationException>(() => f.Store.ReadSelectedAsync(f.Scope, f.Grant, s.SessionId, 2, invalidPage, Ct));
+        timer.Restart();
+        var confirmed = await f.Store.ConfirmAsync(f.Scope, f.Grant, s.SessionId, 2, Ct);
+        Assert.Equal("confirmed", confirmed.State);
+        Assert.Equal(count, await f.CommittedCountAsync());
+        output.WriteLine($"Promotion-only synthetic directory: confirm + independent count {count}: {timer.ElapsedMilliseconds} ms");
+        // These timings are not Order-provider plans, process peak memory, HTTP or browser measurements.
+    }
+
+    private sealed class Fixture : IAsyncDisposable
+    {
+        private readonly DbContextOptions<PromotionDbContext> options;
+        private readonly PromotionDbContext db;
+        private readonly FixedClock clock = new(new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero));
+        public Guid CampaignId { get; } = Guid.NewGuid();
+        public Guid Criterion { get; } = Guid.NewGuid();
+        public CampaignCustomerEditScope Scope { get; }
+        public CampaignCustomerDirectoryGrant Grant { get; }
+        public CampaignCustomerTreeDefinition Tree { get; }
+        public ControlledDirectory Directory { get; }
+        public CampaignCustomerEditStore Store { get; }
+
+        private Fixture(DbContextOptions<PromotionDbContext> options, int count)
+        {
+            this.options = options;
+            db = Open();
+            var actor = Guid.NewGuid();
+            var seller = Guid.NewGuid();
+            Scope = new(new(CampaignId, seller), actor);
+            Grant = new(actor, CampaignId, seller, "IR");
+            var include = Guid.NewGuid();
+            var exclude = Guid.NewGuid();
+            Tree = new("selected", [new(include, null, "include", 0, "group", "all"),
+                new(exclude, null, "exclude", 0, "group", "any"), new(Criterion, include, "include", 0, "direct_customer", "in")]);
+            Directory = new(count);
+            Store = CreateStore(db);
+        }
+
+        public static async Task<Fixture> CreateAsync(int count)
+        {
+            var raw = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_CONNECTION");
+            var expectedDb = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_DB");
+            var expectedHost = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_HOST");
+            var expectedPort = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_PORT");
+            if (Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_OPT_IN") != "CONFIRMED_DEV"
+                || string.IsNullOrWhiteSpace(raw) || string.IsNullOrWhiteSpace(expectedHost)
+                || expectedDb is not ("tooba_alpha" or "tooba_marketplace") || !int.TryParse(expectedPort, out var port))
+                throw new InvalidOperationException("Explicit existing DEV database preflight is required.");
+            var cs = new NpgsqlConnectionStringBuilder(raw);
+            if (cs.Database != expectedDb || cs.Host != expectedHost || cs.Port != port || cs.Host.Contains(','))
+                throw new InvalidOperationException("Connection does not match the explicitly confirmed DEV database target.");
+            var builder = new DbContextOptionsBuilder<PromotionDbContext>();
+            ToobaNpgsql.ConfigureModuleContext(builder, cs.ConnectionString, PromotionDbContext.Schema, typeof(PromotionDbContext));
+            await using (var probe = new PromotionDbContext(builder.Options))
+            {
+                Assert.Equal(expectedDb, await probe.Database.SqlQuery<string>($"""SELECT current_database()::text AS "Value" """).SingleAsync());
+                var applied = await probe.Database.GetAppliedMigrationsAsync();
+                Assert.Contains("20261206050000_CampaignCustomerTargetTree", applied);
+            }
+            var fixture = new Fixture(builder.Options, count);
+            try
+            {
+                fixture.db.Add(CommercialCampaign.CreateDraft(fixture.CampaignId, fixture.Grant.SellerPartyId,
+                    "PROVIDER-TEST-" + fixture.CampaignId, fixture.clock.UtcNow, null, fixture.clock.UtcNow));
+                await fixture.db.SaveChangesAsync();
+                fixture.db.ChangeTracker.Clear();
+                return fixture;
+            }
+            catch { await fixture.DisposeAsync(); throw; }
+        }
+
+        public PromotionDbContext Open() => new(options);
+        public CampaignCustomerEditStore CreateStore(PromotionDbContext context) => new(context, clock, new TestGuard(), Directory);
+
+        public async Task<CampaignCustomerEditSnapshot> StartAsync()
+        {
+            var tree = await Store.SaveTreeAsync(Scope, Grant, 1, Tree, Ct);
+            return await Store.BeginAsync(Scope, Grant, Guid.NewGuid(), "include", Criterion, tree.CampaignRevision, 0, Ct);
+        }
+
+        public async Task<int> CommittedCountAsync()
+        {
+            await using var reader = Open();
+            var id = CampaignId;
+            return await reader.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value"
+                FROM promotion.campaign_customer_selection_members m
+                JOIN promotion.campaign_customer_selection_sets s ON s.selection_set_id=m.selection_set_id
+                WHERE s.campaign_id={id}
+                """).SingleAsync();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await using var cleanup = Open();
+                await using var tx = await cleanup.Database.BeginTransactionAsync();
+                var id = CampaignId;
+                // All deletes are scoped to the unique test-owned campaign; session/set FK cascades own their children.
+                await cleanup.Set<CampaignCustomerEditSession>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
+                await cleanup.Set<CampaignCustomerSelectionSet>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
+                await cleanup.Set<CampaignCustomerTargetTree>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
+                await cleanup.Set<CommercialCampaign>().Where(x => x.CampaignId == id).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await cleanup.Set<CommercialCampaign>().AnyAsync(x => x.CampaignId == id));
+            }
+            finally { await db.DisposeAsync(); }
+        }
+    }
+
+    private sealed class TestGuard : IPromotionUseCaseGuard
+    {
+        public Task EnsureCanMutateAsync(CancellationToken cancellationToken)
+        { cancellationToken.ThrowIfCancellationRequested(); return Task.CompletedTask; }
+    }
+
+    // Controlled Order contract only. No real customer records are read/written, and no Order provider PASS is claimed.
+    private sealed class ControlledDirectory(int count) : IAdminCustomerSelectionSource
+    {
+        public bool Denied { get; set; }
+        private bool Admitted(Guid id) => !Denied && id.CompareTo(Id(1)) >= 0 && id.CompareTo(Id(count)) <= 0;
+        public async IAsyncEnumerable<Guid> Stream(int size, [EnumeratorCancellation] CancellationToken token)
+        {
+            await Task.Yield();
+            for (var i = 1; i <= size; i++) { token.ThrowIfCancellationRequested(); yield return Id(i); }
+        }
+        public IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(GridQueryRequest request, CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null) => Stream(Denied ? 0 : count, cancellationToken);
+        public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request, Fingerprint);
+        public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count);
+        public async IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, IAsyncEnumerable<Guid[]> selectedBatches, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await foreach (var batch in selectedBatches.WithCancellation(cancellationToken))
+            {
+                Assert.InRange(batch.Length, 1, 200);
+                foreach (var id in batch.Where(Admitted)) yield return id;
+            }
+        }
+        public Task<GridPageResponse<AdminCustomerSelectionCandidate>> ReadCandidatePageAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, CancellationToken cancellationToken) => throw new NotSupportedException("Not part of this controlled provider fixture.");
+        public Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null)
+        {
+            Assert.InRange(customerUserIds.Count, 1, 20);
+            return Task.FromResult<IReadOnlyList<AdminCustomerSelectionCandidate>>(customerUserIds.Where(Admitted).Select(id => new AdminCustomerSelectionCandidate(id, "fixture", null, 1, DateTimeOffset.UnixEpoch, "active")).ToArray());
+        }
+        public Task<IReadOnlyList<Guid>> ReadAdmittedUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds, AdminCustomerSelectionScope scope, CancellationToken cancellationToken)
+        {
+            Assert.InRange(customerUserIds.Count, 1, 200);
+            return Task.FromResult<IReadOnlyList<Guid>>(customerUserIds.Where(Admitted).ToArray());
+        }
+    }
+}
