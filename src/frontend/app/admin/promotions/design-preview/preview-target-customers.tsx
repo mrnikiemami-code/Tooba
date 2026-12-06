@@ -358,6 +358,7 @@ function CustomerRuleEditor({
           emptyLabel={fa ? "موردی یافت نشد" : "No results"}
           selectedCountLabel={(count) => `${formatCount.format(count)}${referenceCopy.refSelectedSuffix}`}
           filterLabels={{ all: referenceCopy.refAll, selected: referenceCopy.refSelected }}
+          bulkLabels={{ selectAll: referenceCopy.refSelectAll, deselectAll: referenceCopy.refDeselectAll, selectVisible: referenceCopy.refSelectVisible, deselectVisible: referenceCopy.refDeselectVisible }}
           testId={"promotion-customer-value-" + field.name}
         />
         </div>

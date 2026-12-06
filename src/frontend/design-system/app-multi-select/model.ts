@@ -46,3 +46,22 @@ export function summarizeAppMultiSelectSelection(
     hiddenCount: Math.max(0, uniqueValues.length - visible.length),
   };
 }
+
+
+/** Bulk actions only affect enabled options in the supplied visible scope. */
+export function localBulkSelection(options: readonly AppMultiSelectOption[], selected: ReadonlySet<string>) {
+  const eligible = [...new Set(options.filter(option => !option.disabled).map(option => option.value))];
+  const allSelected = eligible.length > 0 && eligible.every(id => selected.has(id));
+  return { eligible, allSelected };
+}
+
+export function applyLocalBulkSelection(
+  selected: readonly string[], eligible: readonly string[], checked: boolean,
+): string[] {
+  const next = new Set(selected);
+  for (const id of eligible) {
+    if (checked) next.add(id);
+    else next.delete(id);
+  }
+  return [...next];
+}

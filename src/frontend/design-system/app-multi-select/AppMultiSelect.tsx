@@ -6,6 +6,8 @@ import { AppMultiSelectServer, type AppMultiSelectServerProps } from "./AppMulti
 export type { AppMultiSelectServerProps } from "./AppMultiSelectServer.tsx";
 import {
   filterAppMultiSelectOptions,
+  localBulkSelection,
+  applyLocalBulkSelection,
   type AppMultiSelectOption,
 } from "./model.ts";
 
@@ -29,6 +31,8 @@ export type AppMultiSelectLocalProps = {
   moreSelectedLabel?: (count: number) => string;
   /** Caller-provided localized filter labels. */
   filterLabels?: { all: string; selected: string };
+  /** Local-mode bulk action labels; filtered actions affect only displayed enabled items. */
+  bulkLabels?: { selectAll: string; deselectAll: string; selectVisible: string; deselectVisible: string };
   /** Locale-aware number formatting remains owned by the caller. */
   /** @deprecated selectedCountLabel supplies the entire localized count. */
   formatCount?: (count: number) => string;
@@ -56,6 +60,7 @@ function AppMultiSelectLocal({
   testId,
   selectedCountLabel,
   filterLabels,
+  bulkLabels,
 }: AppMultiSelectLocalProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -71,6 +76,12 @@ function AppMultiSelectLocal({
     () => filterAppMultiSelectOptions(options, query).filter((option) => !selectedOnly || selected.has(option.value)),
     [options, query, selectedOnly, selected],
   );
+
+  const bulk = useMemo(() => localBulkSelection(filteredOptions, selected), [filteredOptions, selected]);
+  const scoped = query.trim().length > 0 || selectedOnly;
+  const bulkLabel = bulkLabels && (bulk.allSelected
+    ? (scoped ? bulkLabels.deselectVisible : bulkLabels.deselectAll)
+    : (scoped ? bulkLabels.selectVisible : bulkLabels.selectAll));
 
   useEffect(() => {
     if (!open) return;
@@ -162,6 +173,17 @@ function AppMultiSelectLocal({
                 </button>
               ))}
             </div>
+          ) : null}
+          {bulkLabel ? (
+            <button
+              type="button"
+              data-testid={testId ? `${testId}-bulk-toggle` : undefined}
+              disabled={disabled || bulk.eligible.length === 0}
+              onClick={() => onChange(applyLocalBulkSelection(selectedValues, bulk.eligible, !bulk.allSelected))}
+              className="mt-2 flex min-h-9 w-full items-center rounded-ds border-b border-border px-3 text-start text-sm font-medium text-primary hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {bulkLabel}
+            </button>
           ) : null}
           <div className="mt-2 max-h-60 min-w-0 overflow-y-auto overscroll-contain" data-testid={testId ? `${testId}-options` : undefined}>
             {filteredOptions.length > 0 ? (

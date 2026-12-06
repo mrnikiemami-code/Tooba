@@ -40,6 +40,7 @@ function MultiSelectFixture() {
       emptyLabel: "No matching levels",
       selectedCountLabel: (count) => `${count} selected`,
       filterLabels: { all: "All items", selected: "Selected" },
+      bulkLabels: { selectAll: "Select all", deselectAll: "Deselect all", selectVisible: "Select displayed", deselectVisible: "Deselect displayed" },
       testId: "shared-membership-select",
     }),
   );
@@ -159,4 +160,42 @@ test("shared AppMultiSelect server mode renders 15,000 selections as a count, no
   assert.match(html, /aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /durable-selection-15000|type="checkbox"|selected-summary/);
   assert.equal(calls, 0);
+});
+
+
+test("local AppMultiSelect bulk action keeps the popup open and respects search and selected scope", async () => {
+  const tree = await mount(createElement(MultiSelectFixture));
+  try {
+    const trigger = q(tree.container, '[data-testid="shared-membership-select"]');
+    await click(trigger);
+    const dropdown = q(tree.container, '[data-testid="shared-membership-select-dropdown"]');
+    const bulk = q(dropdown, '[data-testid="shared-membership-select-bulk-toggle"]') as HTMLButtonElement;
+    const search = q(dropdown, '[data-testid="shared-membership-select-search"]');
+    assert.equal(bulk.textContent, "Select all");
+    await click(bulk);
+    assert.equal(trigger.textContent, "6 selected");
+    assert.equal(bulk.textContent, "Deselect all");
+    await setInputValue(search, "Gold");
+    assert.equal(bulk.textContent, "Deselect displayed");
+    await click(bulk);
+    assert.equal(trigger.textContent, "5 selected");
+    assert.equal(bulk.textContent, "Select displayed");
+    await click(bulk);
+    assert.equal(trigger.textContent, "6 selected");
+    await setInputValue(search, "no-match");
+    assert.equal(bulk.disabled, true);
+    await setInputValue(search, "");
+    await click(q(dropdown, '[data-testid="shared-membership-select-filter-selected"]'));
+    assert.equal(bulk.textContent, "Deselect displayed");
+    await click(bulk);
+    assert.equal(trigger.textContent, "Choose levels");
+    assert.equal(bulk.disabled, true);
+    assert.equal(trigger.parentElement?.children.length, 2);
+    assert.equal(q(tree.container, '[data-testid="selected-ids"]').textContent, "");
+    await click(q(dropdown, '[data-testid="shared-membership-select-filter-all"]'));
+    await click(bulk);
+    assert.equal(trigger.textContent, "6 selected");
+  } finally {
+    await tree.unmount();
+  }
 });

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   filterAppMultiSelectOptions,
+  localBulkSelection,
+  applyLocalBulkSelection,
   summarizeAppMultiSelectSelection,
   type AppMultiSelectOption,
 } from "./model.ts";
@@ -55,4 +57,18 @@ test("a 15,000-value selection stays bounded to four visible labels", () => {
   assert.equal(summary.selectedCount, 15000);
   assert.equal(summary.visible.length, 4);
   assert.equal(summary.hiddenCount, 14996);
+});
+
+
+test("local bulk selection affects only enabled visible IDs and preserves hidden and unknown selections", () => {
+  const visible = [options[0]!, options[1]!, options[4]!, options[0]!];
+  const previous = ["gold", "disabled", "unknown", "bronze"];
+  const bulk = localBulkSelection(visible, new Set(previous));
+  assert.deepEqual(bulk, { eligible: ["bronze", "silver"], allSelected: false });
+  const all = applyLocalBulkSelection(previous, bulk.eligible, true);
+  assert.deepEqual(all, ["gold", "disabled", "unknown", "bronze", "silver"]);
+  assert.equal(localBulkSelection(visible, new Set(all)).allSelected, true);
+  assert.deepEqual(applyLocalBulkSelection(all, bulk.eligible, false), ["gold", "disabled", "unknown"]);
+  assert.deepEqual(localBulkSelection([options[4]!], new Set(all)), { eligible: [], allSelected: false });
+  assert.deepEqual(localBulkSelection([], new Set(all)), { eligible: [], allSelected: false });
 });
