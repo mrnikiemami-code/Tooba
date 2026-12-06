@@ -1,0 +1,64 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="e400faea-174a-4052-b0ca-d9c6e8ac4fc6" name="User@USER-PC 2026-12-06 23:18:17" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-06T23:18:17.9680604+03:30" queuing="2026-12-06T23:18:17.9680607+03:30" start="2026-12-06T23:18:09.6560510+03:30" finish="2026-12-06T23:18:17.9735224+03:30" />
+  <TestSettings name="default" id="67ac1d37-78fb-4236-9050-545fcdad0a49">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-06_23_18_17" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="d84856c6-ce76-4b98-9031-83a6748faa7e" testId="4a49b27f-53ba-1cc8-4995-4e64991377dc" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Production_routes_use_real_MediatR_handlers_and_validators_with_fresh_authority" computerName="USER-PC" duration="00:00:00.7490745" startTime="2026-12-06T23:18:17.8734533+03:30" endTime="2026-12-06T23:18:17.8734534+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d84856c6-ce76-4b98-9031-83a6748faa7e" />
+    <UnitTestResult executionId="b71f0aa2-10e3-4544-8c4f-86107d06a1cb" testId="eb9d69b8-3a77-3d42-4afe-46d1644a8877" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Admin_seller_resource_selector_does_not_grant_seller_authority" computerName="USER-PC" duration="00:00:00.0010816" startTime="2026-12-06T23:18:17.8746071+03:30" endTime="2026-12-06T23:18:17.8746073+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b71f0aa2-10e3-4544-8c4f-86107d06a1cb" />
+    <UnitTestResult executionId="e47214aa-004c-4973-9cf2-6669cbe00265" testId="ca0282a6-ab67-3e07-414b-992e27cb259a" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Missing_market_wrong_edition_and_scoped_or_ceiling_grants_fail_closed" computerName="USER-PC" duration="00:00:00.0014332" startTime="2026-12-06T23:18:17.8829713+03:30" endTime="2026-12-06T23:18:17.8829714+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e47214aa-004c-4973-9cf2-6669cbe00265" />
+    <UnitTestResult executionId="fb90393b-8ddc-41e4-be42-6c89a2c35f53" testId="b57f0b3b-4537-acfd-f472-410a9c894bba" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Platform_read_and_write_require_separate_current_permissions" computerName="USER-PC" duration="00:00:00.0037551" startTime="2026-12-06T23:18:17.8814485+03:30" endTime="2026-12-06T23:18:17.8814487+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fb90393b-8ddc-41e4-be42-6c89a2c35f53" />
+    <UnitTestResult executionId="4a76d8b4-aff1-4f24-ab25-a6aaa5495c63" testId="e7b98329-2771-a164-61d4-1cb385372837" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Revocation_outage_and_missing_actor_never_use_cached_authority" computerName="USER-PC" duration="00:00:00.0026441" startTime="2026-12-06T23:18:17.8775149+03:30" endTime="2026-12-06T23:18:17.8775150+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4a76d8b4-aff1-4f24-ab25-a6aaa5495c63" />
+    <UnitTestResult executionId="fc938a75-6f6a-4b2c-b13d-af870146b1bc" testId="e8032dfa-8ff6-f966-cb8f-d445b87792bc" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Seller_grant_binds_authenticated_owner_and_control_plane_market" computerName="USER-PC" duration="00:00:00.2772393" startTime="2026-12-06T23:18:17.1245233+03:30" endTime="2026-12-06T23:18:17.1245323+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fc938a75-6f6a-4b2c-b13d-af870146b1bc" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Missing_market_wrong_edition_and_scoped_or_ceiling_grants_fail_closed" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="ca0282a6-ab67-3e07-414b-992e27cb259a">
+      <Execution id="e47214aa-004c-4973-9cf2-6669cbe00265" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests" name="Missing_market_wrong_edition_and_scoped_or_ceiling_grants_fail_closed" />
+    </UnitTest>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Production_routes_use_real_MediatR_handlers_and_validators_with_fresh_authority" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="4a49b27f-53ba-1cc8-4995-4e64991377dc">
+      <Execution id="d84856c6-ce76-4b98-9031-83a6748faa7e" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests" name="Production_routes_use_real_MediatR_handlers_and_validators_with_fresh_authority" />
+    </UnitTest>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Seller_grant_binds_authenticated_owner_and_control_plane_market" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="e8032dfa-8ff6-f966-cb8f-d445b87792bc">
+      <Execution id="fc938a75-6f6a-4b2c-b13d-af870146b1bc" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests" name="Seller_grant_binds_authenticated_owner_and_control_plane_market" />
+    </UnitTest>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Revocation_outage_and_missing_actor_never_use_cached_authority" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="e7b98329-2771-a164-61d4-1cb385372837">
+      <Execution id="4a76d8b4-aff1-4f24-ab25-a6aaa5495c63" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests" name="Revocation_outage_and_missing_actor_never_use_cached_authority" />
+    </UnitTest>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Admin_seller_resource_selector_does_not_grant_seller_authority" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="eb9d69b8-3a77-3d42-4afe-46d1644a8877">
+      <Execution id="b71f0aa2-10e3-4544-8c4f-86107d06a1cb" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests" name="Admin_seller_resource_selector_does_not_grant_seller_authority" />
+    </UnitTest>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests.Platform_read_and_write_require_separate_current_permissions" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="b57f0b3b-4537-acfd-f472-410a9c894bba">
+      <Execution id="fb90393b-8ddc-41e4-be42-6c89a2c35f53" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerAccessTests" name="Platform_read_and_write_require_separate_current_permissions" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="4a49b27f-53ba-1cc8-4995-4e64991377dc" executionId="d84856c6-ce76-4b98-9031-83a6748faa7e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="eb9d69b8-3a77-3d42-4afe-46d1644a8877" executionId="b71f0aa2-10e3-4544-8c4f-86107d06a1cb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ca0282a6-ab67-3e07-414b-992e27cb259a" executionId="e47214aa-004c-4973-9cf2-6669cbe00265" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b57f0b3b-4537-acfd-f472-410a9c894bba" executionId="fb90393b-8ddc-41e4-be42-6c89a2c35f53" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e7b98329-2771-a164-61d4-1cb385372837" executionId="4a76d8b4-aff1-4f24-ab25-a6aaa5495c63" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e8032dfa-8ff6-f966-cb8f-d445b87792bc" executionId="fc938a75-6f6a-4b2c-b13d-af870146b1bc" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="6" executed="6" passed="6" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:04.86]   Discovering: Tooba.Promotion.Tests&#xD;
+[xUnit.net 00:00:04.89]   Discovered:  Tooba.Promotion.Tests&#xD;
+[xUnit.net 00:00:04.90]   Starting:    Tooba.Promotion.Tests&#xD;
+[xUnit.net 00:00:05.96]   Finished:    Tooba.Promotion.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>
