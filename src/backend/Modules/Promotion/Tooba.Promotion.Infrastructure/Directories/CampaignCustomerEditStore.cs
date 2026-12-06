@@ -9,10 +9,21 @@ using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-/// <summary>Internal lifecycle only. Customer admission and staging commands are separate slices.</summary>
-internal sealed partial class CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
-    : ICampaignCustomerEditStore
+/// <summary>Internal campaign customer edit lifecycle and transactional staging.</summary>
+internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditStore
 {
+    private readonly PromotionDbContext db;
+    private readonly IClock clock;
+    private readonly IPromotionUseCaseGuard guard;
+
+    /// <summary>Shares the same scoped dependencies across lifecycle and matching operations.</summary>
+    public CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
+    {
+        this.db = db;
+        this.clock = clock;
+        this.guard = guard;
+    }
+
 /// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignCustomerEditSnapshot> BeginAsync(CampaignCustomerEditScope scope, Guid requestId,
         string side, Guid criterionId, long expectedCampaignRevision, long expectedSetRevision, CancellationToken token)
