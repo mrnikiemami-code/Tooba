@@ -1,5 +1,6 @@
 using Tooba.BuildingBlocks.Grid;
 using Tooba.Order.Application.Admin.Customers;
+using Tooba.Order.Contracts.Admin;
 using Xunit;
 
 namespace Tooba.Order.Tests.Architecture;
@@ -23,5 +24,18 @@ public sealed class AdminCustomerMatchingQueryPolicyTests
         }).Fingerprint);
         Assert.Equal(first.Fingerprint, AdminCustomerMatchingQueryPolicy.Prepare(first.Query).Fingerprint);
         Assert.Equal(64, first.Fingerprint.Length);
+    }
+
+    [Fact]
+    public void Scope_is_part_of_fingerprint_and_seller_requires_market()
+    {
+        var query = new GridQueryRequest(1, 20, null, [], []);
+        var seller = Guid.NewGuid();
+        var scope = new AdminCustomerSelectionScope(seller, "IR");
+        var hash = AdminCustomerMatchingQueryPolicy.Prepare(query, scope).Fingerprint;
+        Assert.NotEqual(hash, AdminCustomerMatchingQueryPolicy.Prepare(query, scope with { Market = "TR" }).Fingerprint);
+        Assert.NotEqual(hash, AdminCustomerMatchingQueryPolicy.Prepare(query, scope with { SellerPartyId = Guid.NewGuid() }).Fingerprint);
+        Assert.NotEqual(hash, AdminCustomerMatchingQueryPolicy.Prepare(query).Fingerprint);
+        Assert.Throws<ArgumentException>(() => AdminCustomerMatchingQueryPolicy.Prepare(query, scope with { Market = null }));
     }
 }

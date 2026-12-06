@@ -6,38 +6,36 @@ using Tooba.Promotion.Contracts.Errors;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
-/// <summary>Cross-module read through Order Contracts only; Order owns the normalized query and source transaction.</summary>
-internal sealed class CampaignCustomerMatchingSource(IAdminCustomerSelectionSource source) : ICampaignCustomerMatchingSource
+/// <summary>Cross-module read through Order Contracts only; Order owns the scoped normalized query and source transaction.</summary>
+internal sealed class CampaignCustomerMatchingSource(IAdminCustomerSelectionSource source, IPromotionCampaignDraftStore campaigns)
+    : ICampaignCustomerMatchingSource
 {
-    public CampaignCustomerMatchingPlan PrepareAdminMatches(CampaignCustomerEditScope scope,
-        CampaignCustomerAdminDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
+    public CampaignCustomerMatchingPlan PrepareMatches(CampaignCustomerEditScope scope,
+        CampaignCustomerDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
     {
-        RequireAdminGrant(scope, grant);
-        var prepared = Prepare(request);
-        return new CampaignCustomerMatchingPlan(prepared.Fingerprint,
-            source.ReadMatchingCustomerUserIdsAsync(prepared.Query, token));
+        CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
+        var population = new AdminCustomerSelectionScope(grant.SellerPartyId, grant.Market);
+        var prepared = Prepare(request, population);
+        return new CampaignCustomerMatchingPlan(prepared.Fingerprint, grant,
+            source.ReadMatchingCustomerUserIdsAsync(prepared.Query, token, population));
     }
 
-    public async Task<CampaignCustomerMatchingPreview> PreviewAdminMatchesAsync(CampaignCustomerEditScope scope,
-        CampaignCustomerAdminDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
+    public async Task<CampaignCustomerMatchingPreview> PreviewMatchesAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerDirectoryGrant grant, GridQueryRequest request, CancellationToken token)
     {
-        RequireAdminGrant(scope, grant);
-        var prepared = Prepare(request);
+        CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
+        var campaign = await campaigns.GetAsync(scope.Campaign, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        var population = new AdminCustomerSelectionScope(grant.SellerPartyId, grant.Market);
+        var prepared = Prepare(request, population);
         return new CampaignCustomerMatchingPreview(prepared.Fingerprint,
-            await source.CountMatchingAsync(prepared.Query, token));
+            await source.CountMatchingAsync(prepared.Query, token, population));
     }
 
-    private AdminCustomerMatchingQuery Prepare(GridQueryRequest request)
+    private AdminCustomerMatchingQuery Prepare(GridQueryRequest request, AdminCustomerSelectionScope population)
     {
         if (request is null) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        try { return source.PrepareMatchingQuery(request); }
+        try { return source.PrepareMatchingQuery(request, population); }
         catch (GridQueryValidationException) { throw new ContractOperationException(PromotionErrorCodes.CampaignValidation); }
-    }
-
-    internal static void RequireAdminGrant(CampaignCustomerEditScope scope, CampaignCustomerAdminDirectoryGrant grant)
-    {
-        if (scope is null || scope.Campaign is null || scope.Campaign.CallerSellerId is not null
-            || scope.ActorUserId == Guid.Empty || grant is null || grant.ActorUserId != scope.ActorUserId)
-            throw new ContractOperationException(PromotionErrorCodes.Missing);
     }
 }

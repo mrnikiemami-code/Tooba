@@ -8,6 +8,7 @@ using Tooba.Order.Application.Admin.Customers.Ports;
 using Tooba.Order.Application.Storefront.Services;
 using Tooba.Order.Contracts.Admin;
 using Tooba.Order.Infrastructure.Persistence;
+using Tooba.Order.Domain.Aggregates;
 using Tooba.Persistence.Grid;
 
 namespace Tooba.Order.Infrastructure.Admin.Customers;
@@ -80,14 +81,14 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
     /// </summary>
     public async IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(
         GridQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var normalized = PrepareMatchingQuery(request).Query;
+        var normalized = PrepareMatchingQuery(request, scope).Query;
 
         await using var transaction = await orders.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
-        var matchingIds = BuildFilteredAggregates(normalized)
+        var matchingIds = BuildFilteredAggregates(normalized, scope)
             .Select(x => x.UserId)
             .OrderBy(x => x);
 
@@ -103,16 +104,29 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
     }
 
     /// <summary>Uses the same normalized predicate as the matching stream.</summary>
-    public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request) =>
-        AdminCustomerMatchingQueryPolicy.Prepare(request);
+    public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) =>
+        AdminCustomerMatchingQueryPolicy.Prepare(request, scope);
 
-    public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken) =>
-        BuildFilteredAggregates(PrepareMatchingQuery(request).Query).CountAsync(cancellationToken);
+    public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) =>
+        BuildFilteredAggregates(PrepareMatchingQuery(request, scope).Query, scope).CountAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ReadAdmittedUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds,
+        AdminCustomerSelectionScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (customerUserIds is null || customerUserIds.Count is < 1 or > 200
+            || customerUserIds.Any(x => x == Guid.Empty)
+            || customerUserIds.Distinct().Count() != customerUserIds.Count)
+            throw new ArgumentException("Customer admission accepts 1 to 200 unique user IDs.", nameof(customerUserIds));
+        var ids = customerUserIds.ToArray();
+        return await ScopedCheckouts(scope).Where(x => ids.Contains(x.PlacedByUserId))
+            .Select(x => x.PlacedByUserId).Distinct().OrderBy(x => x).ToArrayAsync(cancellationToken);
+    }
 
     /// <summary>Hydrates only a visible selected page; the cross-module contract is capped at 20 IDs.</summary>
     public async Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(
         IReadOnlyCollection<Guid> customerUserIds,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null)
     {
         if (customerUserIds is null || customerUserIds.Count is < 1 or > 20
             || customerUserIds.Any(x => x == Guid.Empty)
@@ -122,11 +136,11 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
         }
 
         var ids = customerUserIds.ToArray();
-        var rows = await BuildBaseAggregates()
+        var rows = await BuildBaseAggregates(ScopedCheckouts(scope))
             .Where(x => ids.Contains(x.UserId))
             .OrderBy(x => x.UserId)
             .ToListAsync(cancellationToken);
-        var materialized = await MaterializePageAsync(rows, cancellationToken);
+        var materialized = await MaterializePageAsync(rows, cancellationToken, scope);
         return materialized.Select(x => new AdminCustomerSelectionCandidate(
             x.CustomerUserId,
             x.DisplayName,
@@ -136,15 +150,19 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
             x.Status)).ToArray();
     }
 
-    private IQueryable<CustomerAgg> BuildFilteredAggregates(GridQueryRequest request)
+    private IQueryable<CheckoutGroup> ScopedCheckouts(AdminCustomerSelectionScope? scope) =>
+        AdminCustomerSelectionScopePolicy.Restrict(orders.Checkouts.AsNoTracking(), scope);
+
+    private IQueryable<CustomerAgg> BuildFilteredAggregates(GridQueryRequest request, AdminCustomerSelectionScope? scope = null)
     {
-        var baseAggregates = BuildBaseAggregates();
+        var checkouts = ScopedCheckouts(scope);
+        var baseAggregates = BuildBaseAggregates(checkouts);
         var filtered = baseAggregates;
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim().ToLower();
-            var matchingUserIds = orders.Checkouts.AsNoTracking()
+            var matchingUserIds = checkouts
                 .Where(c =>
                     c.RecipientName.ToLower().Contains(term)
                     || c.ContactMobile.ToLower().Contains(term))
@@ -155,7 +173,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
 
         foreach (var filter in request.Filters)
         {
-            filtered = ApplyFilter(filtered, filter);
+            filtered = ApplyFilter(filtered, filter, checkouts);
         }
 
         if (request.AdvancedFilter?.Conditions is { Count: > 0 } advanced)
@@ -170,7 +188,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
                     condition.Value,
                     condition.ValueTo,
                     condition.Values);
-                var conditionIds = ApplyFilter(baseAggregates, filter).Select(x => x.UserId);
+                var conditionIds = ApplyFilter(baseAggregates, filter, checkouts).Select(x => x.UserId);
                 if (advancedIds is null)
                 {
                     advancedIds = conditionIds;
@@ -191,8 +209,8 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
         return filtered;
     }
 
-    private IQueryable<CustomerAgg> BuildBaseAggregates() =>
-        orders.Checkouts.AsNoTracking()
+    private static IQueryable<CustomerAgg> BuildBaseAggregates(IQueryable<CheckoutGroup> checkouts) =>
+        checkouts
             .GroupBy(x => x.PlacedByUserId)
             .Select(g => new CustomerAgg
             {
@@ -201,16 +219,16 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
                 LastOrderAt = g.Max(x => x.SubmittedAt),
             });
 
-    private IQueryable<CustomerAgg> ApplyFilter(
+    private static IQueryable<CustomerAgg> ApplyFilter(
         IQueryable<CustomerAgg> source,
-        GridFilterRequest filter)
+        GridFilterRequest filter, IQueryable<CheckoutGroup> checkouts)
     {
         switch (filter.Field)
         {
             case "name":
             case "contact":
             {
-                var ids = ResolveUserIdsByCheckoutText(filter);
+                var ids = ResolveUserIdsByCheckoutText(filter, checkouts);
                 return source.Where(a => ids.Contains(a.UserId));
             }
             case "orders":
@@ -255,10 +273,9 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
         };
     }
 
-    private IQueryable<Guid> ResolveUserIdsByCheckoutText(GridFilterRequest filter)
+    private static IQueryable<Guid> ResolveUserIdsByCheckoutText(GridFilterRequest filter, IQueryable<CheckoutGroup> query)
     {
         var fieldIsName = filter.Field == "name";
-        IQueryable<Tooba.Order.Domain.Aggregates.CheckoutGroup> query = orders.Checkouts.AsNoTracking();
         query = fieldIsName
             ? EfGridQuery.ApplyTextFilter(query, x => x.RecipientName, filter)
             : EfGridQuery.ApplyTextFilter(query, x => x.ContactMobile, filter);
@@ -285,7 +302,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
 
     private async Task<IReadOnlyList<AdminCustomerListItem>> MaterializePageAsync(
         List<CustomerAgg> pageAggs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null)
     {
         if (pageAggs.Count == 0)
         {
@@ -293,15 +310,13 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
         }
 
         var userIds = pageAggs.Select(x => x.UserId).ToList();
-        var checkouts = await orders.Checkouts.AsNoTracking()
+        var latestRows = await ScopedCheckouts(scope)
             .Where(x => userIds.Contains(x.PlacedByUserId))
-            .Select(x => new { x.PlacedByUserId, x.RecipientName, x.ContactMobile, x.SubmittedAt })
-            .ToListAsync(cancellationToken);
-        var latestByUser = checkouts
             .GroupBy(x => x.PlacedByUserId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.OrderByDescending(x => x.SubmittedAt).First());
+            .Select(g => g.OrderByDescending(x => x.SubmittedAt).ThenBy(x => x.CheckoutId)
+                .Select(x => new { x.PlacedByUserId, x.RecipientName, x.ContactMobile }).First())
+            .ToListAsync(cancellationToken);
+        var latestByUser = latestRows.ToDictionary(x => x.PlacedByUserId);
 
         return pageAggs.Select(agg =>
         {

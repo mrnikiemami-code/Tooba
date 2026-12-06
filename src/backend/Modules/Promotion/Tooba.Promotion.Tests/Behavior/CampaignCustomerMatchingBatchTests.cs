@@ -94,15 +94,23 @@ public sealed class CampaignCustomerMatchingBatchTests
     }
 
     [Fact]
-    public void Directory_grant_is_actor_bound_and_seller_scope_fails_closed()
+    public void Directory_grant_is_actor_campaign_owner_and_market_bound()
     {
         var actor = Guid.NewGuid();
-        var scope = new CampaignCustomerEditScope(new PromotionCampaignScope(Guid.NewGuid(), null), actor);
-        CampaignCustomerMatchingSource.RequireAdminGrant(scope, new CampaignCustomerAdminDirectoryGrant(actor));
-        Assert.Throws<ContractOperationException>(() =>
-            CampaignCustomerMatchingSource.RequireAdminGrant(scope, new CampaignCustomerAdminDirectoryGrant(Guid.NewGuid())));
-        Assert.Throws<ContractOperationException>(() => CampaignCustomerMatchingSource.RequireAdminGrant(
-            scope with { Campaign = scope.Campaign with { CallerSellerId = Guid.NewGuid() } },
-            new CampaignCustomerAdminDirectoryGrant(actor)));
+        var campaign = Guid.NewGuid();
+        var seller = Guid.NewGuid();
+        var scope = new CampaignCustomerEditScope(new PromotionCampaignScope(campaign, seller), actor);
+        var grant = new CampaignCustomerDirectoryGrant(actor, campaign, seller, "IR");
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, seller);
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.Require(scope, grant with { ActorUserId = Guid.NewGuid() }));
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.Require(scope, grant with { CampaignId = Guid.NewGuid() }));
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.Require(scope, grant with { SellerPartyId = Guid.NewGuid() }));
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.Require(scope, grant with { Market = null }));
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.Require(scope, grant with { Market = " " }));
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, null));
+        var admin = scope with { Campaign = scope.Campaign with { CallerSellerId = null } };
+        Assert.Throws<ContractOperationException>(() => CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(admin,
+            grant with { SellerPartyId = null, Market = null }, seller));
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(admin, grant with { SellerPartyId = null, Market = null }, null);
     }
 }

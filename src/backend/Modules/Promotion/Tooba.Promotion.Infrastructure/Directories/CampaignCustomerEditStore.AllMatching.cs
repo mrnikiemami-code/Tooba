@@ -11,22 +11,20 @@ internal sealed partial class CampaignCustomerEditStore
 {
     /// <summary>Atomically stages all matching customers as a sparse union, using bounded Order-owned reads.</summary>
     public async Task<CampaignCustomerAllMatchingReceipt> SelectAllMatchingAsync(CampaignCustomerEditScope scope,
-        CampaignCustomerAdminDirectoryGrant grant, Guid sessionId, Guid operationId, long expectedRevision,
+        CampaignCustomerDirectoryGrant grant, Guid sessionId, Guid operationId, long expectedRevision,
         int expectedMatchingCount, string confirmedFingerprint, CampaignCustomerMatchingPlan plan, CancellationToken token)
     {
         Validate(scope, sessionId);
-        CampaignCustomerMatchingSource.RequireAdminGrant(scope, grant);
+        CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
         if (operationId == Guid.Empty || expectedRevision < 1 || expectedMatchingCount < 0
             || expectedMatchingCount > CampaignCustomerSelectionSet.MaximumMembers || plan?.Matches is null
             || !CampaignCustomerMatchingOperation.IsFingerprint(confirmedFingerprint)) Invalid();
-        if (!string.Equals(confirmedFingerprint, plan!.Fingerprint, StringComparison.Ordinal)) Conflict();
+        if (plan!.Grant != grant || !string.Equals(confirmedFingerprint, plan.Fingerprint, StringComparison.Ordinal)) Conflict();
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        // A seller-owned campaign cannot use the unscoped tenant directory until seller/market policy is implemented.
-        if (campaign.SellerPartyId is not null)
-            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
         var session = await RequireSessionAsync(scope, sessionId, token);
         var prior = await db.Set<CampaignCustomerMatchingOperation>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.SessionId == sessionId && x.OperationId == operationId, token);

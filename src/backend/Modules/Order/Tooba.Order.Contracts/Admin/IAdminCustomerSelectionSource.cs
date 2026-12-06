@@ -14,18 +14,22 @@ public interface IAdminCustomerSelectionSource
     /// </summary>
     IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(
         GridQueryRequest request,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null);
 
     /// <summary>Normalizes a matching query and produces its versioned, page-independent fingerprint.</summary>
-    AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request);
+    AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null);
 
     /// <summary>Counts the full normalized population without materializing customer IDs.</summary>
-    Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken);
+    Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null);
 
     /// <summary>Resolves display data for one selected grid page only (maximum 20 identities).</summary>
     Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(
         IReadOnlyCollection<Guid> customerUserIds,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null);
+
+    /// <summary>Admits at most 200 distinct explicit identities from the same authorized population.</summary>
+    Task<IReadOnlyList<Guid>> ReadAdmittedUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds,
+        AdminCustomerSelectionScope scope, CancellationToken cancellationToken);
 }
 
 /// <summary>Small display projection for a bounded selected-customer page.</summary>
@@ -39,3 +43,6 @@ public sealed record AdminCustomerSelectionCandidate(
 
 /// <summary>Order-owned matching definition; fingerprint excludes paging, sorting and UI condition IDs.</summary>
 public sealed record AdminCustomerMatchingQuery(GridQueryRequest Query, string Fingerprint);
+
+/// <summary>Trusted server-resolved checkout population within the current commerce database; null market is tenant-wide.</summary>
+public sealed record AdminCustomerSelectionScope(Guid? SellerPartyId, string? Market);
