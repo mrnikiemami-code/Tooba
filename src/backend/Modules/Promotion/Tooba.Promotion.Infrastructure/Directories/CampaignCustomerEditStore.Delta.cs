@@ -32,7 +32,7 @@ internal sealed partial class CampaignCustomerEditStore
             CampaignCustomerMutationFingerprint.Create("clear", [], []), 0, async (session, ct) =>
         {
             // Restricted callers must have authority over every effective member before a global clear.
-            // The check uses bounded keyset batches, never a full in-memory list.
+            // The check uses a single ordered stream and adaptive admission, never a full in-memory list.
             if (grant.SellerPartyId is not null || grant.Market is not null)
                 await RequireWholeEffectiveSelectionAdmittedAsync(session, grant, ct);
             var removedAdditions = await db.Set<CampaignCustomerEditMember>()
