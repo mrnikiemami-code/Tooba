@@ -76,8 +76,16 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         Assert.Equal(staged.Value, replay.Value);
         Assert.False((await delta.Handle(op with { Add = [Id(201)] }, Ct)).IsSuccess);
         Assert.False((await delta.Handle(op with { OperationId = Guid.NewGuid() }, Ct)).IsSuccess);
+        var page = await new ReadSelectedCampaignCustomersQueryHandler(store)
+            .Handle(new(scope, grant, request.RequestId, 2, new(2, 20, null, [], [])), Ct);
+        Assert.True(page.IsSuccess);
+        Assert.Equal(200, page.Value.TotalCount);
+        Assert.Equal(Enumerable.Range(21, 20).Select(Id), page.Value.Rows.Select(x => x.CustomerUserId));
+        Assert.Equal(0, f.Directory.MatchingStreamCalls); // selected-first path must not enumerate the full directory.
         var inspect = new InspectCampaignCustomerCommittedSelectionQuery(scope, grant, "include", f.Criterion);
-        Assert.Equal(0, (await new InspectCampaignCustomerCommittedSelectionQueryHandler(store).Handle(inspect, Ct)).Value.MemberCount);
+        var before = await new InspectCampaignCustomerCommittedSelectionQueryHandler(store).Handle(inspect, Ct);
+        Assert.True(before.IsSuccess);
+        Assert.Equal(0, before.Value.MemberCount);
 
         // Denial on the directory seam must roll back and preserve staged state.
         f.Directory.Denied = true;
@@ -297,13 +305,18 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     private sealed class ControlledDirectory(int count) : IAdminCustomerSelectionSource
     {
         public bool Denied { get; set; }
+        public int MatchingStreamCalls { get; private set; }
         private bool Admitted(Guid id) => !Denied && id.CompareTo(Id(1)) >= 0 && id.CompareTo(Id(count)) <= 0;
         public async IAsyncEnumerable<Guid> Stream(int size, [EnumeratorCancellation] CancellationToken token)
         {
             await Task.Yield();
             for (var i = 1; i <= size; i++) { token.ThrowIfCancellationRequested(); yield return Id(i); }
         }
-        public IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(GridQueryRequest request, CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null) => Stream(Denied ? 0 : count, cancellationToken);
+        public IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(GridQueryRequest request, CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null)
+        {
+            MatchingStreamCalls++;
+            return Stream(Denied ? 0 : count, cancellationToken);
+        }
         public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request, Fingerprint);
         public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count);
         public async IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, IAsyncEnumerable<Guid[]> selectedBatches, [EnumeratorCancellation] CancellationToken cancellationToken)
