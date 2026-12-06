@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { renderingFallback } from "../../../../lib/i18n/registry-locale-model.ts";
+import { renderingFallback, type RegistryLocaleDefinition } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionCustomerMessagesFor } from "../../../../lib/i18n/promotion-customer-messages.ts";
 import type { PreviewLocale } from "./preview-model.ts";
 
@@ -18,4 +18,9 @@ export function useCustomerTargetPresentation(locale: PreviewLocale) {
     resourceLocale: metadata.language === "fa" ? "fa" as const : "en" as const,
     copy: promotionCustomerMessagesFor(metadata.culture),
   }), [metadata]);
+}
+
+/** Only preview sample labels use these fixture keys; the registry remains the language authority. */
+export function customerFixtureLabel(entry: { id: string; labels: Readonly<Record<string, string>> }, metadata: RegistryLocaleDefinition) {
+  return entry.labels[metadata.languageId ?? ""] ?? entry.labels["lang-" + metadata.language] ?? entry.labels["lang-en"] ?? entry.id;
 }

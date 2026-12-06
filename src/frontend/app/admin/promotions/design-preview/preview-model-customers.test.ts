@@ -1,3 +1,5 @@
+import { promotionCustomerMessagesFor, customerTargetText } from "../../../../lib/i18n/promotion-customer-messages.ts";
+import { parseRegistryLanguages, resolveRegistryLanguage } from "../../../../lib/i18n/registry-locale-model.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -116,4 +118,16 @@ test("an authored incomplete exclusion warns but contributes zero selected custo
   const incomplete = condition([rule("customerPartyId", "in", [])]);
   assert.equal(previewCustomerConditionHasCriteria(incomplete), true);
   assert.equal(previewCustomerConditionSelectedCount(incomplete), 0);
+});
+
+
+test("third registered locale preserves registry culture direction and calendar while missing messages fall back", () => {
+  const registry = parseRegistryLanguages([{ isActive: true, code: "ar-SA", urlPrefix: "ar", culture: "ar-SA", direction: "rtl", calendarDisplay: "gregorian", isDefault: true }]);
+  const active = resolveRegistryLanguage(registry, "ar")!;
+  assert.equal(active.culture, "ar-SA");
+  assert.equal(active.direction, "rtl");
+  assert.equal(active.calendar, "gregorian");
+  const copy = promotionCustomerMessagesFor(active.culture);
+  assert.equal(copy.customerTargetTitle, promotionCustomerMessagesFor("en-US").customerTargetTitle);
+  assert.equal(customerTargetText(copy.valueCustomersMatchTheFilters, new Intl.NumberFormat(active.culture).format(15000)), new Intl.NumberFormat(active.culture).format(15000) + " customers match the filters");
 });

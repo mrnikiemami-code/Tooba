@@ -1,5 +1,11 @@
 /** Central customer-target text resources; language availability is owned by the registry. */
 const fa = {
+  customerTargetTitle: "مشتریان مشمول کمپین",
+  directCustomerSelection: "انتخاب مستقیم مشتری",
+  membershipLevel: "سطح عضویت",
+  customerGroups: "گروه مشتریان",
+  customerRowNoun: "مشتری",
+  combinationLabel: "نحوه ترکیب موارد",
   "customer": "مشتری",
   "contact": "راه ارتباطی",
   "orders": "تعداد سفارش",
@@ -72,6 +78,12 @@ const fa = {
   "selectValue": "انتخاب {value}"
 };
 const en: typeof fa = {
+  customerTargetTitle: "Customers covered by the campaign",
+  directCustomerSelection: "Direct customer selection",
+  membershipLevel: "Membership level",
+  customerGroups: "Customer groups",
+  customerRowNoun: "customers",
+  combinationLabel: "How items are combined",
   "customer": "Customer",
   "contact": "Contact",
   "orders": "Orders",

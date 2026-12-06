@@ -29,7 +29,7 @@ import {
   type PreviewCustomerCondition,
 } from "./preview-model-customers.ts";
 import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
-import { useCustomerTargetPresentation } from "./preview-customer-presentation.ts";
+import { customerFixtureLabel, useCustomerTargetPresentation } from "./preview-customer-presentation.ts";
 import { customerTargetText } from "../../../../lib/i18n/promotion-customer-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
@@ -112,7 +112,7 @@ function CustomerPicker({
   label: string;
 }) {
   const presentation = useCustomerTargetPresentation(locale);
-  const { copy, culture, direction } = presentation;
+  const { copy, culture, direction, resourceLocale } = presentation;
   const rows = useMemo(() => selectedRows(value), [value]);
   const bulkSelection = useMemo(() => selectedBulkSelection(value), [value]);
   const columns = useMemo(() => customerColumns(presentation), [presentation]);
@@ -125,7 +125,7 @@ function CustomerPicker({
   const allMatchingAction = useMemo(() => ({
     label: copy.selectAllResultsMatchingFilters,
     resultCountLabel: (count: number) => customerTargetText(copy.valueCustomersMatchTheFilters, count.toLocaleString(culture)),
-    description: (count: number) => copy.thisSelectsMatchingResultsAcross,
+    description: () => copy.thisSelectsMatchingResultsAcross,
     confirmationTitle: copy.confirmSelectionOfAllMatching,
     confirmationDescription: (count: number) => customerTargetText(copy.allValueResultsMatchingThe, count.toLocaleString(culture)),
     confirmLabel: copy.selectAllMatchingResults,
@@ -181,7 +181,7 @@ function CustomerPicker({
         queryAdapter={queryAdapter}
         initialSelected={rows}
         initialAllMatchingSelection={bulkSelection}
-        locale={locale}
+        locale={resourceLocale}
         direction={direction}
         culture={culture}
         gridId="grid.promotion.customer-target"
@@ -193,7 +193,7 @@ function CustomerPicker({
         emptyLabel={copy.noCustomersSelectedManually}
         invalidInitialSelectionLabel={(count) => customerTargetText(copy.valueInvalidRowsWithoutA, count.toLocaleString(culture))}
         clearLabel={copy.clearAllSelections}
-        rowNoun={{ fa: "مشتری", en: "customers" }}
+        rowNoun={{ fa: copy.customerRowNoun, en: copy.customerRowNoun }}
         pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
         allMatchingAction={allMatchingAction}
       />
@@ -282,13 +282,12 @@ function CustomerRuleEditor({
   locale: PreviewLocale;
   onChange: (rule: CustomerRule) => void;
 }) {
-  const { copy, metadata, resourceLocale: localeForText } = useCustomerTargetPresentation(locale);
-  const fa = localeForText === "fa";
+  const { copy, metadata } = useCustomerTargetPresentation(locale);
   const referenceCopy = promotionReferenceMessagesFor(metadata.culture);
   const formatCount = new Intl.NumberFormat(metadata.culture);
   const field = fields.find((item) => item.name === rule.field);
   if (!field) return <p className="text-xs text-danger">{String(rule.field)}</p>;
-  const fieldLabel = fa ? field.labelFa : field.labelEn;
+  const fieldLabel = field.labelEn;
   const value = Array.isArray(rule.value) ? rule.value.map(String) : [];
 
   return (
@@ -315,8 +314,8 @@ function CustomerRuleEditor({
         <AppMultiSelect
           options={(field.options ?? []).map((option) => ({
             value: option.value,
-            label: fa ? option.labelFa : option.labelEn,
-            searchText: option.labelFa + " " + option.labelEn + " " + option.value,
+            label: option.labelEn,
+            searchText: [option.labelEn, option.value, ...Object.values([...PREVIEW_MEMBERSHIP_LEVELS, ...PREVIEW_CUSTOMER_GROUPS].find(entry => entry.id === option.value)?.labels ?? {})].join(" "),
           }))}
           value={value}
           onChange={(next) => onChange({ ...rule, value: next })}
@@ -358,8 +357,7 @@ function CustomerConditionTreeEditor({
   allowOperatorChange?: boolean;
   fixedRootOperator?: "all" | "any";
 }) {
-  const { copy, culture, resourceLocale: localeForText } = useCustomerTargetPresentation(locale);
-  const fa = localeForText === "fa";
+  const { copy, culture, direction, resourceLocale } = useCustomerTargetPresentation(locale);
   const appValue = customerConditionToAppGroup(value);
   const treeValue = fixedRootOperator ? { ...appValue, operator: fixedRootOperator } : appValue;
   const availableFields = fields.filter((field) => !hasCriterion(value, field.name));
@@ -373,7 +371,8 @@ function CustomerConditionTreeEditor({
           ? { ...condition, combinator: fixedRootOperator === "any" ? "or" : "and", not: false }
           : condition);
       }}
-      locale={locale}
+      locale={resourceLocale}
+      direction={direction}
       testId={testId}
       createGroupId={() => nextCustomerConditionId(value, "customer-group")}
       allowGroups={allowGroups}
@@ -381,7 +380,7 @@ function CustomerConditionTreeEditor({
       allowOperatorChange={allowOperatorChange}
       renderConditionLabel={(rule) => {
         const field = fields.find((item) => item.name === rule.field);
-        return field ? (fa ? field.labelFa : field.labelEn) : String(rule.field);
+        return field ? (field.labelEn) : String(rule.field);
       }}
       renderConditionEditor={({ value: rule, onChange: update }) => (
         <CustomerRuleEditor rule={rule} fields={fields} locale={locale} onChange={update} />
@@ -412,7 +411,7 @@ function CustomerConditionTreeEditor({
                 : (copy.chooseASelectionType)}
             </option>
             {availableFields.map((field) => (
-              <option key={field.name} value={field.name}>{fa ? field.labelFa : field.labelEn}</option>
+              <option key={field.name} value={field.name}>{field.labelEn}</option>
             ))}
           </Select>
         </label>
@@ -433,7 +432,8 @@ function CustomerConditionTreeEditor({
         connectorAll: copy.and,
         connectorAny: copy.or,
         limitReached: copy.theConditionCountOrNesting,
-        itemCount: (count) => count.toLocaleString(culture) + (copy.items),
+        itemCount: (count) => count.toLocaleString(culture) + copy.items,
+        combinationLabel: copy.combinationLabel,
       }}
     />
   );
@@ -473,7 +473,6 @@ function hasUnsupportedSimpleCriteria(condition: PreviewCustomerCondition): bool
 export function PreviewTargetCustomers({
   campaign,
   locale,
-  messages,
   onChange,
 }: {
   campaign: PreviewCampaign;
@@ -481,7 +480,7 @@ export function PreviewTargetCustomers({
   messages: PreviewMessages;
   onChange: (target: PreviewCustomerTarget) => void;
 }) {
-  const { copy, culture, direction } = useCustomerTargetPresentation(locale);
+  const { copy, culture, direction, metadata } = useCustomerTargetPresentation(locale);
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
   const includeRules = directRules(target.include);
@@ -498,33 +497,33 @@ export function PreviewTargetCustomers({
   const fields = useMemo((): AppConditionField[] => [
     {
       name: PREVIEW_CUSTOMER_FIELD_NAMES.customerPartyId,
-      labelFa: "انتخاب مستقیم مشتری",
-      labelEn: "Direct customer selection",
+      labelFa: copy.directCustomerSelection,
+      labelEn: copy.directCustomerSelection,
       valueEditor: "customer-picker",
     },
     {
       name: PREVIEW_CUSTOMER_FIELD_NAMES.membershipTier,
-      labelFa: "سطح عضویت",
-      labelEn: "Membership level",
+      labelFa: copy.membershipLevel,
+      labelEn: copy.membershipLevel,
       valueEditor: "multi",
       options: PREVIEW_MEMBERSHIP_LEVELS.map((entry) => ({
         value: entry.id,
-        labelFa: entry.labels["lang-fa"],
-        labelEn: entry.labels["lang-en"],
+        labelFa: customerFixtureLabel(entry, metadata),
+        labelEn: customerFixtureLabel(entry, metadata),
       })),
     },
     {
       name: PREVIEW_CUSTOMER_FIELD_NAMES.customerSegment,
-      labelFa: "گروه مشتریان",
-      labelEn: "Customer groups",
+      labelFa: copy.customerGroups,
+      labelEn: copy.customerGroups,
       valueEditor: "multi",
       options: PREVIEW_CUSTOMER_GROUPS.map((entry) => ({
         value: entry.id,
-        labelFa: entry.labels["lang-fa"],
-        labelEn: entry.labels["lang-en"],
+        labelFa: customerFixtureLabel(entry, metadata),
+        labelEn: customerFixtureLabel(entry, metadata),
       })),
     },
-  ], []);
+  ], [copy, metadata]);
 
   const patch = (next: Partial<PreviewCustomerTarget>) => onChange({ ...target, ...next });
   const [activePanel, setActivePanel] = useState<"all" | "dynamic" | "exclude">(
@@ -568,10 +567,10 @@ export function PreviewTargetCustomers({
   const incompleteExclude = excludeRules.some((rule) => !isComplete(rule));
 
   return (
-    <section className="min-w-0 space-y-3" data-testid="promotion-preview-target-customers">
+    <section className="min-w-0 space-y-3" dir={direction} lang={culture} data-testid="promotion-preview-target-customers">
       <div className="space-y-3">
         <div>
-          <h3 className="text-sm font-semibold">{messages.customerTargetTitle}</h3>
+          <h3 className="text-sm font-semibold">{copy.customerTargetTitle}</h3>
           <p className="mt-1 text-xs text-muted">
             {copy.manageIncludedAndExcludedCustomers}
           </p>

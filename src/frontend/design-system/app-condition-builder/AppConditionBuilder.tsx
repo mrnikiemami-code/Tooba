@@ -36,6 +36,7 @@ export type AppConditionBuilderLabels = {
   connectorAny: string;
   limitReached: string;
   itemCount: (count: number) => string;
+  combinationLabel?: string;
 };
 
 export type AppConditionBuilderEditorProps<TValue> = {
@@ -54,6 +55,8 @@ export type AppConditionBuilderProps<TValue> = {
   value: AppConditionTreeGroup<TValue>;
   onChange: (value: AppConditionTreeGroup<TValue>) => void;
   locale: "fa" | "en";
+  /** Registry-owned direction for callers with active language metadata. */
+  direction?: "rtl" | "ltr";
   testId: string;
   labels: AppConditionBuilderLabels;
   renderConditionLabel: (value: TValue, locale: "fa" | "en") => string;
@@ -94,6 +97,7 @@ export function AppConditionBuilder<TValue>({
   value,
   onChange,
   locale,
+  direction,
   testId,
   labels,
   renderConditionLabel,
@@ -225,7 +229,7 @@ export function AppConditionBuilder<TValue>({
               <div
                 className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border/70 bg-surface/80 p-1"
                 role="group"
-                aria-label={locale === "fa" ? "نحوه ترکیب موارد" : "How items are combined"}
+                aria-label={labels.combinationLabel ?? (locale === "fa" ? "نحوه ترکیب موارد" : "How items are combined")}
               >
                 <Button
                   type="button"
@@ -326,7 +330,7 @@ export function AppConditionBuilder<TValue>({
     <div
       className={cn("min-w-0", disabled && "opacity-70")}
       data-testid={testId}
-      dir={locale === "fa" ? "rtl" : "ltr"}
+      dir={direction ?? (locale === "fa" ? "rtl" : "ltr")}
       aria-disabled={disabled}
     >
       {renderNode(value, 1, true)}
