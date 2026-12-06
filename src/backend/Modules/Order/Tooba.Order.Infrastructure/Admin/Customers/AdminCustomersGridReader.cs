@@ -151,7 +151,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
     }
 
     private IQueryable<CheckoutGroup> ScopedCheckouts(AdminCustomerSelectionScope? scope) =>
-        AdminCustomerSelectionScopePolicy.Restrict(orders.Checkouts.AsNoTracking(), scope);
+        AdminCustomerSelectionPopulation.Restrict(orders.Checkouts.AsNoTracking(), scope);
 
     private IQueryable<CustomerAgg> BuildFilteredAggregates(GridQueryRequest request, AdminCustomerSelectionScope? scope = null)
     {

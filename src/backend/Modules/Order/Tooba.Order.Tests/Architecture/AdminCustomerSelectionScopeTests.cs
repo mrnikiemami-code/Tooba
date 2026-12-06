@@ -1,5 +1,5 @@
 using Tooba.Offer.Contracts.Dtos;
-using Tooba.Order.Application.Admin.Customers;
+using Tooba.Order.Infrastructure.Admin.Customers;
 using Tooba.Order.Contracts.Admin;
 using Tooba.Order.Domain.Aggregates;
 using Tooba.Order.Domain.Enums;
@@ -24,13 +24,13 @@ public sealed class AdminCustomerSelectionScopeTests
             Checkout(otherCustomer, otherSeller, "IR", "OtherCustomer")
         }.AsQueryable();
 
-        var scoped = AdminCustomerSelectionScopePolicy.Restrict(rows, new AdminCustomerSelectionScope(seller, "IR"));
+        var scoped = AdminCustomerSelectionPopulation.Restrict(rows, new AdminCustomerSelectionScope(seller, "IR"));
         Assert.Equal(customer, Assert.Single(scoped.Select(x => x.PlacedByUserId)));
         Assert.Equal("Visible", Assert.Single(scoped.Select(x => x.RecipientName)));
         Assert.Empty(scoped.Where(x => x.RecipientName.Contains("Secret")));
-        Assert.Equal(3, AdminCustomerSelectionScopePolicy.Restrict(rows, new AdminCustomerSelectionScope(null, "IR")).Count());
-        Assert.Equal(4, AdminCustomerSelectionScopePolicy.Restrict(rows, null).Count());
-        Assert.Throws<ArgumentException>(() => AdminCustomerSelectionScopePolicy.Restrict(rows, new AdminCustomerSelectionScope(seller, null)));
+        Assert.Equal(3, AdminCustomerSelectionPopulation.Restrict(rows, new AdminCustomerSelectionScope(null, "IR")).Count());
+        Assert.Equal(4, AdminCustomerSelectionPopulation.Restrict(rows, null).Count());
+        Assert.Throws<ArgumentException>(() => AdminCustomerSelectionPopulation.Restrict(rows, new AdminCustomerSelectionScope(seller, null)));
     }
 
     private static CheckoutGroup Checkout(Guid user, Guid seller, string market, string name)

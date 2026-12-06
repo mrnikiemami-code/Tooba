@@ -1,12 +1,12 @@
 using Tooba.Order.Contracts.Admin;
-using Tooba.Order.Domain.Aggregates;
 
 namespace Tooba.Order.Application.Admin.Customers;
 
-/// <summary>One checkout population boundary for all customer directory search, count, hydration and admission.</summary>
-internal static class AdminCustomerSelectionScopePolicy
+/// <summary>Validates the trusted population scope independently of persistence.</summary>
+public static class AdminCustomerSelectionScopePolicy
 {
-    internal static AdminCustomerSelectionScope Validate(AdminCustomerSelectionScope? scope)
+    /// <summary>Rejects malformed or incomplete restricted scopes.</summary>
+    public static AdminCustomerSelectionScope Validate(AdminCustomerSelectionScope? scope)
     {
         scope ??= new AdminCustomerSelectionScope(null, null);
         if (scope.SellerPartyId == Guid.Empty
@@ -17,13 +17,4 @@ internal static class AdminCustomerSelectionScopePolicy
         return scope;
     }
 
-    internal static IQueryable<CheckoutGroup> Restrict(IQueryable<CheckoutGroup> checkouts, AdminCustomerSelectionScope? scope)
-    {
-        var resolved = Validate(scope);
-        if (resolved.Market is { } market)
-            checkouts = checkouts.Where(c => c.Market == market);
-        if (resolved.SellerPartyId is { } seller)
-            checkouts = checkouts.Where(c => c.SellerOrders.Any(s => s.SellerPartyId == seller));
-        return checkouts;
-    }
 }
