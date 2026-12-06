@@ -15,7 +15,7 @@ internal sealed record CampaignCustomerRouteAuthority(CampaignCustomerRouteOwner
 
 /// <summary>Fresh whole-owner Promotion and Order permission checks, using the platform's existing authority.</summary>
 internal sealed class CampaignCustomerAccess(IAdminPanelAccess admin, ISellerPanelAccess seller,
-    IPlatformEffectiveAccessReader effectiveAccess, ICurrentEdition edition, ICurrentTenant tenant,
+    IPlatformEffectiveAccessReader effectiveAccess, IAuthorizationService authorization, ICurrentEdition edition, ICurrentTenant tenant,
     ICurrentStoreCommerceContext commerce, IModuleCallTracer tracer)
 {
     internal async Task<AuthorizedCampaignCustomerAccess> RequireAsync(HttpContext context, Guid campaignId,
@@ -70,16 +70,42 @@ internal sealed class CampaignCustomerAccess(IAdminPanelAccess admin, ISellerPan
         }
         if (actor == Guid.Empty) throw Denied(callerSeller.HasValue);
 
+        string[] required = mutate ? ["promotion.view", "order.view", "promotion.manage"] : ["promotion.view", "order.view"];
         var grants = await ReadGrantsAsync(actor, callerSeller, token);
-        if (!HasGlobal(grants, "promotion.view") || !HasGlobal(grants, "order.view")
-            || (mutate && !HasGlobal(grants, "promotion.manage")))
+        if (required.Any(permission => !HasGlobal(grants, permission)))
             throw Denied(callerSeller.HasValue);
+        // Admin enforcement also uses the canonical permission service, as Shipping does.
+        // Seller effective access already applies owner delegation ceilings.
+        if (callerSeller is null)
+        {
+            var callContext = new AuthorizationCallContext
+            {
+                Edition = installation!.Value,
+                TenantId = tenant.Current?.TenantId.Value.Trim(),
+            };
+            foreach (var permission in required)
+                await RequireAdminPermissionAsync(actor, permission, callContext, token);
+        }
 
         // Seller-owned audiences are restricted to the effective authorized control-plane market.
         // The market is not a header/body authority and the owner-wide Order grant is mandatory.
         var market = populationSeller.HasValue ? ResolveMarket() : null;
         return new(new CampaignCustomerEditScope(new PromotionCampaignScope(campaignId, callerSeller), actor),
             new CampaignCustomerDirectoryGrant(actor, campaignId, populationSeller, market));
+    }
+
+    private async Task RequireAdminPermissionAsync(Guid actor, string permission, AuthorizationCallContext callContext,
+        CancellationToken token)
+    {
+        var decision = await authorization.CanAsync(new AuthorizationCheck
+        {
+            Subject = AuthorizationSubject.ForUser(actor),
+            Resource = new AuthorizationResource { Type = AuthorizationObjectTypes.Permission, Id = permission },
+            Permission = AuthorizationRelations.Check,
+            CallContext = callContext,
+        }, token);
+        if (decision.Kind == AuthorizationDecisionKind.Unavailable) throw Unavailable();
+        if (decision.Kind != AuthorizationDecisionKind.Allow) throw Denied(false);
     }
 
     private async Task<IReadOnlyList<PlatformPermissionGrant>> ReadGrantsAsync(Guid actor, Guid? sellerId, CancellationToken token)
