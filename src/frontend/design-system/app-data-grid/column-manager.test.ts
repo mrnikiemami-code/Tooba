@@ -27,7 +27,12 @@ test("column manager uses drag handle and no arrow reorder controls", () => {
   assert.match(grid, /onColumnVisible/);
 });
 
-test("page size options include 1000", () => {
-  const source = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
-  assert.match(source, /PAGE_SIZES = \[10, 25, 50, 100, 1000\]/);
+test("standard pagination preserves all page sizes including 20 and 1000; fixed picker size is not editable", () => {
+  const footer = readFileSync(join(dir, "AppGridPaginationFooter.tsx"), "utf8");
+  const grid = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
+  assert.match(footer, /PAGE_SIZES = \[10, 20, 25, 50, 100, 1000\]/);
+  assert.match(footer, /fixedPageSize === undefined \? <label/);
+  assert.match(footer, /onChange=\{\(e\) => load\(\{ \.\.\.query, page: 1, pageSize: Number\(e.target.value\) \}\)\}/);
+  assert.match(footer, /: <span[^>]*>\{messages.pageSize\}: \{num\(fixedPageSize\)\}/);
+  assert.match(grid, /fixedPageSize=\{pickerOptions\?\.pageSize\}/);
 });
