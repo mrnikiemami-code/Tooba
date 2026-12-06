@@ -231,8 +231,19 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         Assert.Equal(count, await f.CommittedCountAsync());
         var rereadMs = timer.ElapsedMilliseconds;
         output.WriteLine($"Promotion-only synthetic directory: confirm {count}: {confirmMs} ms; independent count: {rereadMs} ms; effective SQL readers: 1; admission streams: 1; explicit admission batches: 0");
+        var inspectStreams = f.Directory.MatchingStreamCalls;
+        var inspectBatches = f.Directory.AdmissionBatchCalls;
+        var committed = await f.Store.InspectCommittedSelectionAsync(f.Scope, f.Grant, "include", f.Criterion, Ct);
+        Assert.Equal(count, committed.MemberCount);
+        Assert.Equal(inspectStreams + 1, f.Directory.MatchingStreamCalls);
+        Assert.Equal(inspectBatches, f.Directory.AdmissionBatchCalls);
         if (count == 15_000)
         {
+            f.Directory.DeniedUserId = Id(count);
+            await Assert.ThrowsAsync<ContractOperationException>(() =>
+                f.Store.InspectCommittedSelectionAsync(f.Scope, f.Grant, "include", f.Criterion, Ct));
+            Assert.Equal(count, await f.CommittedCountAsync());
+            f.Directory.DeniedUserId = null;
             var reopened = await f.Store.BeginAsync(f.Scope, f.Grant, Guid.NewGuid(), "include", f.Criterion, 3, 2, Ct);
             var cleared = await f.Store.ClearAsync(f.Scope, f.Grant, reopened.SessionId, Guid.NewGuid(), 1, Ct);
             Assert.Equal(0, cleared.Session.MemberCount);
