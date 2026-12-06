@@ -1101,3 +1101,8 @@ Base e12a96d50633b529eb48ed23725ceb6b82f4da06. Customer field and title labels, 
 ### S01–S05 repair: independent committed reference reread
 
 Base 9ac437e270c0cf6df595af137f50ac56bdc0400a. Added internal CQRS inspect of one committed direct criterion, returning only stable selection reference/count/set and campaign revisions; absence has zero set revision. Requires persisted tree, fresh trusted grant and campaign owner; restricted scope proves all stored members are admitted in bounded batches before disclosing count. SaveTree may remove only independently verified empty orphan sets under the campaign lock, with revision invalidating stale active sessions; populated criteria require clear/confirm first. No migration, API or UI connection in this follow-up. Build/test/provider NOT_RUN. S06 not started.
+
+
+### S01–S05 repair checkpoint — before S06
+
+Source candidate 6002d7ac1732eaadc94a4d9fb4f73765323b65ff; 9 repair commits after 60b84dd. [Independent audit and repair follow-up](../opencode/tasks/TOOBA-CAMPAIGN-CUSTOMER-S01-S05-AUDIT/ARCHITECT-REVIEW.md). Main source repairs recorded; formal verification NOT_RUN and remaining limitations explicit. No S06 started. Existing branch only. Next: exact candidate validation and architecture review; do not claim acceptance before evidence.
