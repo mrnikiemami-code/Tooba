@@ -52,11 +52,13 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
             .ToList();
     }
 
-    public async Task<GridPageResponse<AdminCustomerListItem>> QueryAsync(
-        GridQueryRequest request,
-        CancellationToken cancellationToken)
+    public Task<GridPageResponse<AdminCustomerListItem>> QueryAsync(GridQueryRequest request, CancellationToken cancellationToken) =>
+        QueryPageAsync(request, cancellationToken, null);
+
+    private async Task<GridPageResponse<AdminCustomerListItem>> QueryPageAsync(
+        GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope)
     {
-        var aggregates = BuildFilteredAggregates(request);
+        var aggregates = BuildFilteredAggregates(request, scope);
         var total = await aggregates.CountAsync(cancellationToken);
         if (total == 0)
         {
@@ -70,7 +72,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
-        var items = await MaterializePageAsync(pageAggs, cancellationToken);
+        var items = await MaterializePageAsync(pageAggs, cancellationToken, scope);
         return new GridPageResponse<AdminCustomerListItem>(items, request.Page, request.PageSize, total);
     }
 
@@ -102,6 +104,24 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
 
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public async Task<GridPageResponse<AdminCustomerSelectionCandidate>> ReadCandidatePageAsync(GridQueryRequest request,
+        AdminCustomerSelectionScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(scope);
+        if (request.Page < 1 || request.Page > int.MaxValue / 20 || request.PageSize is < 1 or > 20)
+            throw new ArgumentException("Customer selection page must contain 1 to 20 rows.", nameof(request));
+        var normalized = AdminCustomersGridPolicy.Normalize(request);
+        await using var tx = await orders.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var page = await QueryPageAsync(normalized, cancellationToken, scope);
+        await tx.CommitAsync(cancellationToken);
+        return new GridPageResponse<AdminCustomerSelectionCandidate>(page.Items.Select(ToCandidate).ToArray(),
+            page.Page, page.PageSize, page.TotalCount);
+    }
+
+    private static AdminCustomerSelectionCandidate ToCandidate(AdminCustomerListItem x) =>
+        new(x.CustomerUserId, x.DisplayName, x.ContactMobile, x.OrderCount, x.LastOrderAt, x.Status);
 
     /// <summary>Uses the same normalized predicate as the matching stream.</summary>
     public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) =>
@@ -141,13 +161,7 @@ internal sealed class AdminCustomersGridReader(OrderDbContext orders)
             .OrderBy(x => x.UserId)
             .ToListAsync(cancellationToken);
         var materialized = await MaterializePageAsync(rows, cancellationToken, scope);
-        return materialized.Select(x => new AdminCustomerSelectionCandidate(
-            x.CustomerUserId,
-            x.DisplayName,
-            x.ContactMobile,
-            x.OrderCount,
-            x.LastOrderAt,
-            x.Status)).ToArray();
+        return materialized.Select(ToCandidate).ToArray();
     }
 
     private IQueryable<CheckoutGroup> ScopedCheckouts(AdminCustomerSelectionScope? scope) =>
