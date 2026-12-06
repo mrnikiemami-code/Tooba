@@ -185,11 +185,45 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         output.WriteLine($"Promotion-only synthetic directory: selected-page {count}: {timer.ElapsedMilliseconds} ms");
         var invalidPage = new GridQueryRequest(1, 21, null, [], []);
         await Assert.ThrowsAsync<ContractOperationException>(() => f.Store.ReadSelectedAsync(f.Scope, f.Grant, s.SessionId, 2, invalidPage, Ct));
+        // A missing final identity must fail closed even in the large streaming path.
+        if (count == 15_000)
+        {
+            f.Directory.DeniedUserId = Id(count);
+            await Assert.ThrowsAsync<ContractOperationException>(() => f.Store.ConfirmAsync(f.Scope, f.Grant, s.SessionId, 2, Ct));
+            Assert.Equal(0, await f.CommittedCountAsync());
+            Assert.Equal(2L, (await f.Store.GetAsync(f.Scope, f.Grant, s.SessionId, Ct)).Revision);
+            f.Directory.DeniedUserId = null;
+        }
+        var beforeStream = f.Directory.MatchingStreamCalls;
+        var beforeBatches = f.Directory.AdmissionBatchCalls;
         timer.Restart();
         var confirmed = await f.Store.ConfirmAsync(f.Scope, f.Grant, s.SessionId, 2, Ct);
+        var confirmMs = timer.ElapsedMilliseconds;
         Assert.Equal("confirmed", confirmed.State);
+        Assert.Equal(beforeStream + 1, f.Directory.MatchingStreamCalls);
+        Assert.Equal(beforeBatches, f.Directory.AdmissionBatchCalls);
+        timer.Restart();
         Assert.Equal(count, await f.CommittedCountAsync());
-        output.WriteLine($"Promotion-only synthetic directory: confirm + independent count {count}: {timer.ElapsedMilliseconds} ms");
+        var rereadMs = timer.ElapsedMilliseconds;
+        output.WriteLine($"Promotion-only synthetic directory: confirm {count}: {confirmMs} ms; independent count: {rereadMs} ms; admission streams: 1; explicit admission batches: 0");
+        if (count == 15_000)
+        {
+            var reopened = await f.Store.BeginAsync(f.Scope, f.Grant, Guid.NewGuid(), "include", f.Criterion, 3, 2, Ct);
+            var cleared = await f.Store.ClearAsync(f.Scope, f.Grant, reopened.SessionId, Guid.NewGuid(), 1, Ct);
+            Assert.Equal(0, cleared.Session.MemberCount);
+            f.Directory.DeniedUserId = Id(count);
+            await Assert.ThrowsAsync<ContractOperationException>(() => f.Store.ConfirmAsync(f.Scope, f.Grant, reopened.SessionId, 2, Ct));
+            Assert.Equal(count, await f.CommittedCountAsync());
+            Assert.Equal(2L, (await f.Store.GetAsync(f.Scope, f.Grant, reopened.SessionId, Ct)).Revision);
+            f.Directory.DeniedUserId = null;
+            beforeStream = f.Directory.MatchingStreamCalls;
+            beforeBatches = f.Directory.AdmissionBatchCalls;
+            var saved = await f.Store.ConfirmAsync(f.Scope, f.Grant, reopened.SessionId, 2, Ct);
+            Assert.Equal("confirmed", saved.State);
+            Assert.Equal(beforeStream + 1, f.Directory.MatchingStreamCalls);
+            Assert.Equal(beforeBatches, f.Directory.AdmissionBatchCalls);
+            Assert.Equal(0, await f.CommittedCountAsync());
+        }
         // These timings are not Order-provider plans, process peak memory, HTTP or browser measurements.
     }
 
@@ -306,7 +340,9 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     {
         public bool Denied { get; set; }
         public int MatchingStreamCalls { get; private set; }
-        private bool Admitted(Guid id) => !Denied && id.CompareTo(Id(1)) >= 0 && id.CompareTo(Id(count)) <= 0;
+        public int AdmissionBatchCalls { get; private set; }
+        public Guid? DeniedUserId { get; set; }
+        private bool Admitted(Guid id) => !Denied && id != DeniedUserId && id.CompareTo(Id(1)) >= 0 && id.CompareTo(Id(count)) <= 0;
         public async IAsyncEnumerable<Guid> Stream(int size, [EnumeratorCancellation] CancellationToken token)
         {
             await Task.Yield();
@@ -315,10 +351,15 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         public IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(GridQueryRequest request, CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null)
         {
             MatchingStreamCalls++;
-            return Stream(Denied ? 0 : count, cancellationToken);
+            return AllowedStream(cancellationToken);
+        }
+        private async IAsyncEnumerable<Guid> AllowedStream([EnumeratorCancellation] CancellationToken token)
+        {
+            await foreach (var id in Stream(count, token))
+                if (Admitted(id)) yield return id;
         }
         public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request, Fingerprint);
-        public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count);
+        public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count - (DeniedUserId.HasValue ? 1 : 0));
         public async IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, IAsyncEnumerable<Guid[]> selectedBatches, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await foreach (var batch in selectedBatches.WithCancellation(cancellationToken))
@@ -335,6 +376,7 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         }
         public Task<IReadOnlyList<Guid>> ReadAdmittedUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds, AdminCustomerSelectionScope scope, CancellationToken cancellationToken)
         {
+            AdmissionBatchCalls++;
             Assert.InRange(customerUserIds.Count, 1, 200);
             return Task.FromResult<IReadOnlyList<Guid>>(customerUserIds.Where(Admitted).ToArray());
         }
