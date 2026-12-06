@@ -32,6 +32,7 @@ import type {
 import { isFilterActive } from "../data-grid/serialize";
 import { DEFAULT_GRID_QUERY } from "./grid-query-mapper";
 import { AppGridPaginationFooter } from "./AppGridPaginationFooter.tsx";
+import { gridPaginationWindow } from "./pagination-window";
 import { filterChipLabel, fromAgFilterModel } from "./ag-filter-mapper";
 import {
   activeAdvancedConditions,
@@ -715,18 +716,10 @@ export function AppDataGrid<T extends { id: string }>({
     [],
   );
 
-  const pageNumbers = useMemo(() => {
-    const windowSize = 5;
-    let start = Math.max(1, query.page - Math.floor(windowSize / 2));
-    const end = Math.min(totalPages, start + windowSize - 1);
-    start = Math.max(1, end - windowSize + 1);
-    const pages: number[] = [];
-    for (let page = start; page <= end; page += 1) pages.push(page);
-    return pages;
-  }, [query.page, totalPages]);
-
-  const rowFrom = total === 0 ? 0 : (query.page - 1) * query.pageSize + 1;
-  const rowTo = Math.min(query.page * query.pageSize, total);
+  const { pageNumbers, rowFrom, rowTo } = useMemo(
+    () => gridPaginationWindow(query.page, query.pageSize, totalPages, total),
+    [query.page, query.pageSize, totalPages, total],
+  );
 
   return (
     <div dir={direction} lang={culture} className="w-full" data-app-grid-shell data-grid-id={gridId}>
