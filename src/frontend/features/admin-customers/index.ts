@@ -8,3 +8,5 @@ export {
   queryAdminCustomersGrid,
   type AdminCustomerRow,
 } from "./api/customers-api.ts";
+
+export { queryCustomerSelectionPage } from "./api/customer-selection-page.ts";

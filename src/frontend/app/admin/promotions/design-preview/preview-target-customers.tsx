@@ -11,14 +11,13 @@ import {
   type AppGridSelectionSnapshot,
   Card,
   Select,
-  formatJalaliDate,
   type AppConditionField,
   type AppConditionTreeCondition,
   type AppConditionTreeGroup,
   type AppConditionTreeNode,
 } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid";
-import { queryAdminCustomersGrid, type AdminCustomerRow } from "../../../../features/admin-customers";
+import { queryCustomerSelectionPage, type AdminCustomerRow } from "../../../../features/admin-customers";
 import { PREVIEW_CUSTOMER_GROUPS, PREVIEW_MEMBERSHIP_LEVELS } from "./preview-fixtures.ts";
 import {
   PREVIEW_CUSTOMER_FIELD_NAMES,
@@ -29,8 +28,9 @@ import {
   type PreviewCustomerTarget,
   type PreviewCustomerCondition,
 } from "./preview-model-customers.ts";
-import { previewLanguageById, previewLocaleLanguageId, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
-import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
+import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
+import { useCustomerTargetPresentation } from "./preview-customer-presentation.ts";
+import { customerTargetText } from "../../../../lib/i18n/promotion-customer-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 
@@ -40,33 +40,15 @@ type CustomerBulkSelectionPreview = AppGridSelectionSnapshot & {
   kind: "serverSelectionPreview";
 };
 
-function customerColumns(locale: PreviewLocale): GridColumnDef<CustomerTableRow>[] {
-  const fa = locale === "fa";
+function customerColumns(presentation: ReturnType<typeof useCustomerTargetPresentation>): GridColumnDef<CustomerTableRow>[] {
+  const { copy, culture, calendar } = presentation;
   return [
-    { id: "name", header: fa ? "مشتری" : "Customer", accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 230, minWidth: 180, filterKind: "text", sortable: true, resizable: true },
-    { id: "contact", header: fa ? "راه ارتباطی" : "Contact", accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text", sortable: true },
-    { id: "orders", header: fa ? "تعداد سفارش" : "Orders", accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString(fa ? "fa-IR" : "en-US"), width: 120, minWidth: 95, maxWidth: 150, filterKind: "number", sortable: true },
-    { id: "activity", header: fa ? "آخرین فعالیت" : "Last activity", accessor: (row) => row.lastActivityAt ?? "", cell: (row) => row.lastActivityAt ? formatJalaliDate(row.lastActivityAt, fa ? "fa" : "en") : "—", width: 140, minWidth: 110, filterKind: "date", sortable: true },
-    { id: "status", header: fa ? "وضعیت" : "Status", accessor: (row) => row.status, width: 110, minWidth: 90, filterKind: "status", enumOptions: [{ value: "Active", label: fa ? "فعال" : "Active" }] },
+    { id: "name", header: copy.customer, accessor: (row) => row.displayName, cell: (row) => <strong>{row.displayName}</strong>, width: 230, minWidth: 180, filterKind: "text", sortable: true, resizable: true },
+    { id: "contact", header: copy.contact, accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text", sortable: true },
+    { id: "orders", header: copy.orders, accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString(culture), width: 120, minWidth: 95, maxWidth: 150, filterKind: "number", sortable: true },
+    { id: "activity", header: copy.lastActivity, accessor: (row) => row.lastActivityAt ?? "", cell: (row) => row.lastActivityAt ? new Intl.DateTimeFormat(culture, { calendar: calendar === "jalali" ? "persian" : "gregory", dateStyle: "medium" }).format(new Date(row.lastActivityAt)) : "—", width: 140, minWidth: 110, filterKind: "date", sortable: true },
+    { id: "status", header: copy.status, accessor: (row) => row.status, width: 110, minWidth: 90, filterKind: "status", enumOptions: [{ value: "Active", label: copy.active }] },
   ];
-}
-
-/** Customer query must remain server-owned; empty, denied and failed results are never replaced by a client-side full-list fallback. */
-async function queryCustomers(query: GridServerQuery): Promise<{ rows: CustomerTableRow[]; total: number }> {
-  const result = await queryAdminCustomersGrid(query);
-  if (result.source === "error") {
-    throw new Error(result.message ?? "admin-customer-grid-query-failed");
-  }
-  if (!Array.isArray(result.page.rows)) {
-    throw new Error("admin-customer-grid-rows-invalid");
-  }
-  const invalidIndex = result.page.rows.findIndex((row) =>
-    !row || typeof row.id !== "string" || row.id.trim().length === 0,
-  );
-  if (invalidIndex >= 0) {
-    throw new Error(`admin-customer-grid-row-id-invalid:${invalidIndex}`);
-  }
-  return { rows: result.page.rows, total: result.page.total };
 }
 
 function selectedRows(value: unknown): CustomerTableRow[] {
@@ -129,60 +111,49 @@ function CustomerPicker({
   locale: PreviewLocale;
   label: string;
 }) {
-  const fa = locale === "fa";
-  const culture = fa ? "fa-IR" : "en-US";
-  const direction = fa ? "rtl" : "ltr";
+  const presentation = useCustomerTargetPresentation(locale);
+  const { copy, culture, direction } = presentation;
   const rows = useMemo(() => selectedRows(value), [value]);
   const bulkSelection = useMemo(() => selectedBulkSelection(value), [value]);
-  const columns = useMemo(() => customerColumns(locale), [locale]);
-  const queryAdapter = useCallback((query: GridServerQuery) => queryCustomers(query), []);
+  const columns = useMemo(() => customerColumns(presentation), [presentation]);
+  const queryAdapter = useCallback((query: GridServerQuery) => queryCustomerSelectionPage(query), []);
   const [open, setOpen] = useState(false);
   const createPreviewSelection = useCallback(async (_filterSnapshot: AppGridSelectionFilterSnapshot, total: number) => ({
     selectionId: `preview-customer-selection-${Date.now()}`,
     selectedCount: total,
   }), []);
   const allMatchingAction = useMemo(() => ({
-    label: fa ? "انتخاب همه نتایج مطابق فیلتر" : "Select all results matching filters",
-    resultCountLabel: (count: number) => fa
-      ? `${count.toLocaleString(culture)} مشتری مطابق فیلتر پیدا شد`
-      : `${count.toLocaleString(culture)} customers match the filters`,
-    description: (count: number) => fa
-      ? "این عملیات همه نتایج در تمام صفحات را انتخاب می‌کند، نه فقط صفحه فعلی."
-      : "This selects matching results across every page, not only the current page.",
-    confirmationTitle: fa ? "تأیید انتخاب همه نتایج" : "Confirm selection of all matching results",
-    confirmationDescription: (count: number) => fa
-      ? `تمام ${count.toLocaleString(culture)} نتیجه مطابق فیلترهای فعلی انتخاب می‌شوند.`
-      : `All ${count.toLocaleString(culture)} results matching the current filters will be selected.`,
-    confirmLabel: fa ? "بله، همه نتایج انتخاب شود" : "Select all matching results",
-    cancelLabel: fa ? "بازگشت" : "Go back",
-    processingLabel: fa ? "در حال آماده‌سازی..." : "Preparing selection...",
-    completedLabel: (count: number) => fa
-      ? `${count.toLocaleString(culture)} نتیجه مطابق فیلتر انتخاب شد`
-      : `${count.toLocaleString(culture)} matching results selected`,
-    previewOnlyLabel: fa
-      ? "این فقط پیش‌نمایش است؛ شناسه‌ای به مرورگر منتقل یا در سرور ذخیره نشده است. اتصال Session سرور پس از تأیید طراحی انجام می‌شود."
-      : "Preview only: no IDs were sent to the browser or persisted. Server selection sessions will be connected after design approval.",
-    errorLabel: fa ? "پیش‌نمایش انتخاب همه نتایج انجام نشد." : "Could not prepare the all-matching selection preview.",
-    clearLabel: fa ? "لغو انتخاب نتایج فیلترشده" : "Clear filtered selection",
+    label: copy.selectAllResultsMatchingFilters,
+    resultCountLabel: (count: number) => customerTargetText(copy.valueCustomersMatchTheFilters, count.toLocaleString(culture)),
+    description: (count: number) => copy.thisSelectsMatchingResultsAcross,
+    confirmationTitle: copy.confirmSelectionOfAllMatching,
+    confirmationDescription: (count: number) => customerTargetText(copy.allValueResultsMatchingThe, count.toLocaleString(culture)),
+    confirmLabel: copy.selectAllMatchingResults,
+    cancelLabel: copy.goBack,
+    processingLabel: copy.preparingSelection,
+    completedLabel: (count: number) => customerTargetText(copy.valueMatchingResultsSelected, count.toLocaleString(culture)),
+    previewOnlyLabel: copy.previewOnlyNoIdsWere,
+    errorLabel: copy.couldNotPrepareTheAll,
+    clearLabel: copy.clearFilteredSelection,
     onSelect: createPreviewSelection,
-  }), [createPreviewSelection, culture, fa]);
+  }), [createPreviewSelection, culture, copy]);
 
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/30 p-2">
       <div className="min-w-0">
         <p className="text-sm font-medium">
-          {rows.length.toLocaleString(culture)} {fa ? "انتخاب دستی" : "manually selected"}
+          {rows.length.toLocaleString(culture)} {copy.manuallySelected}
         </p>
         {bulkSelection ? (
           <p className="mt-1 text-xs text-info">
-            {allMatchingAction.completedLabel(bulkSelection.selectedCount)} · {fa ? "پیش‌نمایش" : "preview"}
+            {allMatchingAction.completedLabel(bulkSelection.selectedCount)} · {copy.preview}
           </p>
         ) : rows.length === 0 ? (
-          <p className="mt-0.5 text-xs text-muted">{fa ? "هنوز مشتری‌ای انتخاب نشده است." : "No customers selected yet."}</p>
+          <p className="mt-0.5 text-xs text-muted">{copy.noCustomersSelectedYet}</p>
         ) : null}
       </div>
       <Button type="button" tone="secondary" onClick={() => setOpen(true)} data-testid="promotion-customer-open-picker">
-        {fa ? "مدیریت انتخاب مشتریان" : "Manage customers"}
+        {copy.manageCustomers}
       </Button>
       <AppGridSelectionDialog<CustomerTableRow>
         open={open}
@@ -205,9 +176,7 @@ function CustomerPicker({
           setOpen(false);
         }}
         title={label}
-        description={fa
-          ? "جستجوی سریع و پیشرفته، انتخاب در صفحه‌های مختلف و بازبینی انتخاب‌ها در همین پنجره."
-          : "Use quick and advanced search, select across pages, and review selections in this dialog."}
+        description={copy.useQuickAndAdvancedSearch}
         columns={columns}
         queryAdapter={queryAdapter}
         initialSelected={rows}
@@ -217,13 +186,13 @@ function CustomerPicker({
         culture={culture}
         gridId="grid.promotion.customer-target"
         testId="promotion-customer-picker"
-        allLabel={fa ? "همه مشتریان" : "All customers"}
-        selectedLabel={fa ? "انتخاب‌شده‌های دستی" : "Manual selections"}
-        confirmLabel={fa ? "تأیید انتخاب" : "Confirm selection"}
-        cancelLabel={fa ? "انصراف" : "Cancel"}
-        emptyLabel={fa ? "مشتری‌ای به‌صورت دستی انتخاب نشده است." : "No customers selected manually."}
-        invalidInitialSelectionLabel={(count) => fa ? `${count.toLocaleString(culture)} ردیف نامعتبر به‌دلیل نداشتن شناسه پایدار نادیده گرفته شد.` : `${count.toLocaleString(culture)} invalid rows without a stable ID were ignored.`}
-        clearLabel={fa ? "پاک‌کردن همه انتخاب‌ها" : "Clear all selections"}
+        allLabel={copy.allCustomers}
+        selectedLabel={copy.manualSelections}
+        confirmLabel={copy.confirmSelection}
+        cancelLabel={copy.cancel}
+        emptyLabel={copy.noCustomersSelectedManually}
+        invalidInitialSelectionLabel={(count) => customerTargetText(copy.valueInvalidRowsWithoutA, count.toLocaleString(culture))}
+        clearLabel={copy.clearAllSelections}
         rowNoun={{ fa: "مشتری", en: "customers" }}
         pickerOptions={{ pageSize: 20, single: false, searchDebounceMs: 250 }}
         allMatchingAction={allMatchingAction}
@@ -313,9 +282,8 @@ function CustomerRuleEditor({
   locale: PreviewLocale;
   onChange: (rule: CustomerRule) => void;
 }) {
-  const fa = locale === "fa";
-  const registry = useRegistryLocale();
-  const metadata = registry.available ? registry.locale : previewLanguageById(previewLocaleLanguageId(locale));
+  const { copy, metadata, resourceLocale: localeForText } = useCustomerTargetPresentation(locale);
+  const fa = localeForText === "fa";
   const referenceCopy = promotionReferenceMessagesFor(metadata.culture);
   const formatCount = new Intl.NumberFormat(metadata.culture);
   const field = fields.find((item) => item.name === rule.field);
@@ -326,13 +294,13 @@ function CustomerRuleEditor({
   return (
     <div className="grid min-w-0 gap-3">
       <label className="grid min-w-0 gap-1 text-sm sm:max-w-xs">
-        <span>{fa ? "نحوه تطبیق" : "Matching operator"}</span>
+        <span>{copy.matchingOperator}</span>
         <Select
           value={rule.operator === "notIn" ? "notIn" : "in"}
           onChange={(event) => onChange({ ...rule, operator: event.target.value })}
         >
-          <option value="in">{fa ? "شامل موارد انتخاب‌شده باشد" : "Includes selected values"}</option>
-          <option value="notIn">{fa ? "شامل موارد انتخاب‌شده نباشد" : "Excludes selected values"}</option>
+          <option value="in">{copy.includesSelectedValues}</option>
+          <option value="notIn">{copy.excludesSelectedValues}</option>
         </Select>
       </label>
       {field.valueEditor === "customer-picker" ? (
@@ -353,9 +321,9 @@ function CustomerRuleEditor({
           value={value}
           onChange={(next) => onChange({ ...rule, value: next })}
           label={fieldLabel}
-          placeholder={fa ? `انتخاب ${fieldLabel}` : `Select ${fieldLabel}`}
-          searchLabel={fa ? "جستجوی مقدار" : "Search values"}
-          emptyLabel={fa ? "موردی یافت نشد" : "No results"}
+          placeholder={customerTargetText(copy.selectValue, fieldLabel)}
+          searchLabel={copy.searchValues}
+          emptyLabel={copy.noResults}
           selectedCountLabel={(count) => `${formatCount.format(count)}${referenceCopy.refSelectedSuffix}`}
           filterLabels={{ all: referenceCopy.refAll, selected: referenceCopy.refSelected }}
           bulkLabels={{ selectAll: referenceCopy.refSelectAll, deselectAll: referenceCopy.refDeselectAll, selectVisible: referenceCopy.refSelectVisible, deselectVisible: referenceCopy.refDeselectVisible }}
@@ -390,8 +358,8 @@ function CustomerConditionTreeEditor({
   allowOperatorChange?: boolean;
   fixedRootOperator?: "all" | "any";
 }) {
-  const fa = locale === "fa";
-  const appValue = customerConditionToAppGroup(value);
+  const { copy, culture, resourceLocale: localeForText } = useCustomerTargetPresentation(locale);
+  const fa = localeForText === "fa"; = customerConditionToAppGroup(value);
   const treeValue = fixedRootOperator ? { ...appValue, operator: fixedRootOperator } : appValue;
   const availableFields = fields.filter((field) => !hasCriterion(value, field.name));
 
@@ -439,8 +407,8 @@ function CustomerConditionTreeEditor({
           >
             <option value="">
               {availableFields.length === 0
-                ? (fa ? "همه گزینه‌ها اضافه شده‌اند" : "All options have been added")
-                : (fa ? "نوع انتخاب را انتخاب کنید…" : "Choose a selection type…")}
+                ? (copy.allOptionsHaveBeenAdded)
+                : (copy.chooseASelectionType)}
             </option>
             {availableFields.map((field) => (
               <option key={field.name} value={field.name}>{fa ? field.labelFa : field.labelEn}</option>
@@ -449,22 +417,22 @@ function CustomerConditionTreeEditor({
         </label>
       )}
       labels={{
-        all: fa ? "همه این موارد" : "All of these",
-        allShort: fa ? "همه" : "All",
-        any: fa ? "حداقل یکی از این موارد" : "Any of these",
-        anyShort: fa ? "حداقل یکی" : "Any",
-        not: fa ? "نتیجه معکوس" : "Inverted result",
-        notToggle: fa ? "نتیجه برعکس شود" : "Invert result",
-        condition: fa ? "معیار" : "Criterion",
-        addGroup: fa ? "افزودن مجموعه" : "Add set",
-        removeGroup: fa ? "حذف مجموعه" : "Remove set",
-        removeCondition: fa ? "حذف معیار" : "Remove criterion",
-        emptyGroupTitle: fa ? "هنوز معیاری اضافه نشده است" : "No criteria added yet",
-        emptyGroupHint: fa ? "نوع معیار را انتخاب کنید تا فوراً اضافه شود." : "Choose a criterion to add it immediately.",
-        connectorAll: fa ? "و" : "and",
-        connectorAny: fa ? "یا" : "or",
-        limitReached: fa ? "به سقف تعداد یا عمق معیارها رسیده‌اید." : "The condition count or nesting limit has been reached.",
-        itemCount: (count) => count.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " مورد" : " items"),
+        all: copy.allOfThese,
+        allShort: copy.all,
+        any: copy.anyOfThese,
+        anyShort: copy.any,
+        not: copy.invertedResult,
+        notToggle: copy.invertResult,
+        condition: copy.criterion,
+        addGroup: copy.addSet,
+        removeGroup: copy.removeSet,
+        removeCondition: copy.removeCriterion,
+        emptyGroupTitle: copy.noCriteriaAddedYet,
+        emptyGroupHint: copy.chooseACriterionToAdd,
+        connectorAll: copy.and,
+        connectorAny: copy.or,
+        limitReached: copy.theConditionCountOrNesting,
+        itemCount: (count) => count.toLocaleString(culture) + (copy.items),
       }}
     />
   );
@@ -512,8 +480,7 @@ export function PreviewTargetCustomers({
   messages: PreviewMessages;
   onChange: (target: PreviewCustomerTarget) => void;
 }) {
-  const fa = locale === "fa";
-  const culture = fa ? "fa-IR" : "en-US";
+  const { copy, culture, direction } = useCustomerTargetPresentation(locale);
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
   const includeRules = directRules(target.include);
@@ -578,9 +545,9 @@ export function PreviewTargetCustomers({
     if (event.key === "Home") nextIndex = 0;
     else if (event.key === "End") nextIndex = order.length - 1;
     else if (event.key === "ArrowRight") {
-      nextIndex = (currentIndex + (fa ? -1 : 1) + order.length) % order.length;
+      nextIndex = (currentIndex + (direction === "rtl" ? -1 : 1) + order.length) % order.length;
     } else if (event.key === "ArrowLeft") {
-      nextIndex = (currentIndex + (fa ? 1 : -1) + order.length) % order.length;
+      nextIndex = (currentIndex + (direction === "rtl" ? 1 : -1) + order.length) % order.length;
     } else return;
 
     event.preventDefault();
@@ -605,9 +572,7 @@ export function PreviewTargetCustomers({
         <div>
           <h3 className="text-sm font-semibold">{messages.customerTargetTitle}</h3>
           <p className="mt-1 text-xs text-muted">
-            {fa
-              ? "مشتریان مشمول و مستثنی را از همین بخش مدیریت کنید."
-              : "Manage included and excluded customers from this single section."}
+            {copy.manageIncludedAndExcludedCustomers}
           </p>
         </div>
 
@@ -615,7 +580,7 @@ export function PreviewTargetCustomers({
           className="grid min-w-0 grid-cols-3 gap-1 sm:gap-2"
           role="tablist"
           aria-orientation="horizontal"
-          aria-label={fa ? "هدف‌گیری مشتریان" : "Customer targeting"}
+          aria-label={copy.customerTargeting}
         >
           <Button
             id="promotion-target-tab-all"
@@ -630,7 +595,7 @@ export function PreviewTargetCustomers({
             onKeyDown={(event) => handlePanelKeyDown(event, "all")}
             data-testid="promotion-target-mode-all"
           >
-            {fa ? "همه مشتریان" : "All customers"}
+            {copy.allCustomers}
           </Button>
           <Button
             id="promotion-target-tab-dynamic"
@@ -645,7 +610,7 @@ export function PreviewTargetCustomers({
             onKeyDown={(event) => handlePanelKeyDown(event, "dynamic")}
             data-testid="promotion-target-mode-dynamic"
           >
-            {fa ? "انتخاب پویا" : "Dynamic selection"}
+            {copy.dynamicSelection}
           </Button>
           <Button
             id="promotion-target-tab-exclude"
@@ -660,7 +625,7 @@ export function PreviewTargetCustomers({
             onKeyDown={(event) => handlePanelKeyDown(event, "exclude")}
             data-testid="promotion-target-mode-exclude"
           >
-            <span className="min-w-0">{fa ? "مشتریان مستثنی" : "Excluded customers"}</span>
+            <span className="min-w-0">{copy.excludedCustomers}</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums ${activePanel === "exclude" ? "bg-white/20 text-white" : hasExclusionCriteria ? "bg-warning/15 text-warning" : "bg-surface text-muted"}`}>
               {exclusionCount.toLocaleString(culture)}
             </span>
@@ -673,14 +638,12 @@ export function PreviewTargetCustomers({
             role="tabpanel"
             aria-labelledby="promotion-target-tab-all"
             tabIndex={0}
-            aria-label={fa ? "همه مشتریان" : "All customers"}
+            aria-label={copy.allCustomers}
             className="min-w-0"
           >
             <Card className="min-w-0 !p-3 sm:!p-4">
               <p className="text-sm">
-                {fa
-                  ? "تمام مشتریان در محدوده مجاز کمپین مشمول هستند؛ هر مشتری ثبت‌شده در «مشتریان مستثنی» از دریافت تخفیف خارج می‌شود."
-                  : "All customers in the campaign's authorized scope are included; anyone matching an exclusion is still left out."}
+                {copy.allCustomersInTheCampaign}
               </p>
             </Card>
           </div>
@@ -690,23 +653,19 @@ export function PreviewTargetCustomers({
             role="tabpanel"
             aria-labelledby="promotion-target-tab-dynamic"
             tabIndex={0}
-            aria-label={fa ? "انتخاب پویا" : "Dynamic selection"}
+            aria-label={copy.dynamicSelection}
             className="min-w-0"
           >
             <Card className="min-w-0 !p-3 sm:!p-4">
               <div className="mb-3">
-                <h4 className="text-sm font-semibold">{fa ? "تعریف مخاطب پویا" : "Define a dynamic audience"}</h4>
+                <h4 className="text-sm font-semibold">{copy.defineADynamicAudience}</h4>
                 <p className="mt-1 text-xs text-muted">
-                  {fa
-                    ? "نوع انتخاب را اضافه کنید؛ انتخاب مستقیم، سطح عضویت و گروه مشتریان از سازنده مشترک استفاده می‌کنند."
-                    : "Add a selection type; direct customers, membership levels and customer groups use the shared builder."}
+                  {copy.addASelectionTypeDirect}
                 </p>
               </div>
               {legacyIncludeComplex ? (
                 <p className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-muted" role="note">
-                  {fa
-                    ? "برخی معیارهای قدیمی حفظ شده‌اند؛ ویرایش آن‌ها فقط در همین بخش انجام می‌شود."
-                    : "Some legacy criteria are preserved; edit them only in this inclusion panel."}
+                  {copy.someLegacyCriteriaArePreserved}
                 </p>
               ) : null}
               <CustomerConditionTreeEditor
@@ -715,13 +674,11 @@ export function PreviewTargetCustomers({
                 fields={fields}
                 locale={locale}
                 testId="promotion-target-include-builder"
-                addConditionLabel={fa ? "نوع انتخاب پویا" : "Dynamic selection type"}
+                addConditionLabel={copy.dynamicSelectionType}
               />
               {issue || incompleteInclude ? (
                 <p role="alert" className="mt-2 text-xs text-danger">
-                  {fa
-                    ? "برای تکمیل مخاطبان، نوع انتخاب و حداقل یک مقدار را مشخص کنید."
-                    : "Choose a selection type and at least one value to complete the audience."}
+                  {copy.chooseASelectionTypeAnd}
                 </p>
               ) : null}
             </Card>
@@ -732,28 +689,24 @@ export function PreviewTargetCustomers({
             role="tabpanel"
             aria-labelledby="promotion-target-tab-exclude"
             tabIndex={0}
-            aria-label={fa ? "مشتریان مستثنی" : "Excluded customers"}
+            aria-label={copy.excludedCustomers}
             className="min-w-0"
           >
             <Card className="min-w-0 !p-3 sm:!p-4">
               <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="text-sm font-semibold">{fa ? "مشتریان مستثنی" : "Excluded customers"}</h4>
+                  <h4 className="text-sm font-semibold">{copy.excludedCustomers}</h4>
                   <p className="mt-1 text-xs text-muted">
-                    {fa
-                      ? "هر مشتری که با یکی از موارد زیر تطبیق داشته باشد، حتی اگر مشمول باشد، تخفیف نمی‌گیرد."
-                      : "Anyone matching an exclusion is left out, even if they match the inclusion criteria."}
+                    {copy.anyoneMatchingAnExclusionIs}
                   </p>
                 </div>
                 <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-warning">
-                  {exclusionCount.toLocaleString(culture)} {fa ? "مورد انتخاب‌شده" : "selected"}
+                  {exclusionCount.toLocaleString(culture)} {copy.selected}
                 </span>
               </div>
               {legacyExcludeComplex ? (
                 <p className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-muted" role="note">
-                  {fa
-                    ? "ساختار قدیمی استثنا حفظ شده است؛ ویرایش و بازبینی آن فقط در همین تب انجام می‌شود."
-                    : "The legacy exclusion structure is preserved; review and edit it only in this exclusion tab."}
+                  {copy.theLegacyExclusionStructureIs}
                 </p>
               ) : null}
               <CustomerConditionTreeEditor
@@ -762,7 +715,7 @@ export function PreviewTargetCustomers({
                 fields={fields}
                 locale={locale}
                 testId="promotion-target-exclude-builder"
-                addConditionLabel={fa ? "نوع مورد استثنا" : "Exclusion type"}
+                addConditionLabel={copy.exclusionType}
                 allowGroups={false}
                 allowNegation={false}
                 allowOperatorChange={false}
@@ -770,9 +723,7 @@ export function PreviewTargetCustomers({
               />
               {incompleteExclude ? (
                 <p className="mt-2 text-xs text-warning">
-                  {fa
-                    ? "استثنای ناقص ثبت شده است؛ تا زمان انتخاب مقدار، هیچ مشتری‌ای حذف نمی‌شود."
-                    : "An incomplete exclusion has been authored; no customers are excluded until a value is selected."}
+                  {copy.anIncompleteExclusionHasBeen}
                 </p>
               ) : null}
             </Card>
@@ -780,9 +731,7 @@ export function PreviewTargetCustomers({
         )}
 
         <p className="text-[11px] text-muted">
-          {fa
-            ? "فهرست مشتریان انتخاب‌شده فقط داخل پنجره جدول بازبینی می‌شود؛ در فرم اصلی تگ یا ردیف جداگانه برای هر مشتری نمایش داده نمی‌شود."
-            : "Selected customers are reviewed inside the grid dialog; the main form never renders one tag or row per customer."}
+          {copy.selectedCustomersAreReviewedInside}
         </p>
       </div>
     </section>

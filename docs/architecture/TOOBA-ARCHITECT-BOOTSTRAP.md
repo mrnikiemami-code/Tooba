@@ -1071,3 +1071,8 @@ Base 60b84ddadab64d71d69481b2c9850cee37a3af6a. All begin/get/confirm/cancel and 
 ### S01–S05 repair: selected-first bounded search
 
 Base efe6bffbe4ea01087d8822fb2ce959f67fd1718c. Replaced full-directory scan with effective membership keyset batches (<=200) through a new Order Contracts read. Order restricts Checkout population to supplied selected IDs before grouping, search, and advanced predicates; one Order repeatable-read transaction across batches, Promotion separate repeatable-read snapshot. Full filtered count before page, only <=20 hydrated rows. A 20-member set no longer scans 500k directory identities at application level; work scales with selected membership, though SQL plan/index use still needs provider proof. Large selection still requires up to 2500 batch queries per module at 500k; no measured latency claim. Stable UserId order only. Source-only, build/test/SQL NOT_RUN. No new schema or infrastructure. S06 not started.
+
+
+### S01–S05 repair: customer preview presentation resources
+
+Base 2d1fc266ffd9bd01413114ca26b8abfa76a6d618. Moved customer-target static and interpolated labels into central culture-keyed resources with English fallback, central registry metadata for number/date/direction, and existing Order grid page transport validation into admin-customers feature adapter. Preview-only fixture selection stays explicitly preview-only; no durable adapter or S06 endpoint fabricated. Shared condition-field label pairs and fixture membership/group values still legacy preview shape; connected feature must replace those with registry/real references. No approved layout change intended. Frontend tests/typecheck/guard/visual NOT_RUN. No new port or DB. S06 not started.
