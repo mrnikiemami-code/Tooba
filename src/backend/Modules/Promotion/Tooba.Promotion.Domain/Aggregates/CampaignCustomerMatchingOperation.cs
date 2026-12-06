@@ -21,6 +21,10 @@ public sealed class CampaignCustomerMatchingOperation
     public int MatchingCount { get; private set; }
     /// <summary>Actual number newly selected.</summary>
     public int AddedCount { get; private set; }
+    /// <summary>Actual number removed by an explicit delta or clear.</summary>
+    public int RemovedCount { get; private set; }
+    /// <summary>Separates all-matching, delta and clear replay identities.</summary>
+    public string OperationKind { get; private set; } = "matching";
     /// <summary>Effective selection count immediately after the operation.</summary>
     public int MemberCount { get; private set; }
 
@@ -45,10 +49,23 @@ public sealed class CampaignCustomerMatchingOperation
         };
     }
 
-    /// <summary>Same key with different input is a conflict, never a new operation.</summary>
-    public void RequireReplay(string fingerprint, long inputRevision, int matchingCount)
+    /// <summary>Records an atomic explicit delta or clear result using the shared operation key space.</summary>
+    public static CampaignCustomerMatchingOperation CreateDelta(CampaignCustomerEditSession session, Guid operationId,
+        string fingerprint, long inputRevision, string kind, int requestedAdd, int addedCount, int removedCount)
     {
-        if (!string.Equals(Fingerprint, fingerprint, StringComparison.Ordinal)
+        if (kind is not ("delta" or "clear") || removedCount < 0 || removedCount > CampaignCustomerSelectionSet.MaximumMembers
+            || (kind == "clear" && (requestedAdd != 0 || addedCount != 0 || session.MemberCount != 0)))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        var receipt = Create(session, operationId, fingerprint, inputRevision, requestedAdd, addedCount);
+        receipt.OperationKind = kind;
+        receipt.RemovedCount = removedCount;
+        return receipt;
+    }
+
+    /// <summary>Same key with different input is a conflict, never a new operation.</summary>
+    public void RequireReplay(string fingerprint, long inputRevision, int matchingCount, string kind = "matching")
+    {
+        if (OperationKind != kind || !string.Equals(Fingerprint, fingerprint, StringComparison.Ordinal)
             || InputRevision != inputRevision || MatchingCount != matchingCount)
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
     }

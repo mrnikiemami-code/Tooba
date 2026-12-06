@@ -12,10 +12,11 @@ internal sealed partial class CampaignCustomerEditStore
 {
     /// <summary>Stages a bounded explicit delta, using actual affected rows rather than requested counts.</summary>
     public Task<CampaignCustomerDeltaReceipt> ApplyDeltaAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
-        Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token)
+        Guid sessionId, Guid operationId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token)
     {
         var ids = CampaignCustomerDeltaPolicy.Validate(add, remove);
-        return MutateSelectionAsync(scope, grant, sessionId, expectedRevision, async (session, ct) =>
+        return MutateSelectionAsync(scope, grant, sessionId, operationId, expectedRevision, "delta",
+            CampaignCustomerMutationFingerprint.Create("delta", ids.Add, ids.Remove), ids.Add.Length, async (session, ct) =>
         {
             await RequireAdmittedAsync(grant, ids.Add.Concat(ids.Remove).ToArray(), ct);
             var removed = ids.Remove.Length == 0 ? 0 : await StageRemovalBatchAsync(session, ids.Remove, ct);
@@ -26,8 +27,9 @@ internal sealed partial class CampaignCustomerEditStore
 
     /// <summary>Clears the staged effective set, preserving committed membership until confirmation.</summary>
     public Task<CampaignCustomerDeltaReceipt> ClearAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
-        Guid sessionId, long expectedRevision, CancellationToken token) =>
-        MutateSelectionAsync(scope, grant, sessionId, expectedRevision, async (session, ct) =>
+        Guid sessionId, Guid operationId, long expectedRevision, CancellationToken token) =>
+        MutateSelectionAsync(scope, grant, sessionId, operationId, expectedRevision, "clear",
+            CampaignCustomerMutationFingerprint.Create("clear", [], []), 0, async (session, ct) =>
         {
             // Restricted callers must have authority over every effective member before a global clear.
             // The check uses bounded keyset batches, never a full in-memory list.
@@ -47,26 +49,38 @@ internal sealed partial class CampaignCustomerEditStore
         }, token);
 
     private async Task<CampaignCustomerDeltaReceipt> MutateSelectionAsync(CampaignCustomerEditScope scope,
-        CampaignCustomerDirectoryGrant grant, Guid sessionId, long expectedRevision,
-        Func<CampaignCustomerEditSession, CancellationToken, Task<(int Added, int Removed)>> stage, CancellationToken token)
+        CampaignCustomerDirectoryGrant grant, Guid sessionId, Guid operationId, long expectedRevision,
+        string kind, string fingerprint, int requestedAdd, Func<CampaignCustomerEditSession, CancellationToken, Task<(int Added, int Removed)>> stage, CancellationToken token)
     {
         Validate(scope, sessionId);
         CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
-        if (expectedRevision < 1) Invalid();
+        if (operationId == Guid.Empty || expectedRevision < 1) Invalid();
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
         CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
+        var prior = await db.Set<CampaignCustomerMatchingOperation>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.SessionId == sessionId && x.OperationId == operationId, token);
+        if (prior is not null)
+        {
+            prior.RequireReplay(fingerprint, expectedRevision, requestedAdd, kind);
+            await tx.CommitAsync(token);
+            return new CampaignCustomerDeltaReceipt(MatchingReceipt(session, prior).Session, prior.AddedCount, prior.RemovedCount);
+        }
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
         session.RequireBase(campaign, set);
         var delta = await stage(session, token);
+        CampaignCustomerMatchingOperation? receipt = null;
         db.Attach(session);
         try
         {
             session.ApplyDelta(expectedRevision, delta.Added, delta.Removed, clock.UtcNow);
+            receipt = CampaignCustomerMatchingOperation.CreateDelta(session, operationId, fingerprint, expectedRevision,
+                kind, requestedAdd, delta.Added, delta.Removed);
+            db.Add(receipt);
             await db.SaveChangesAsync(token);
             await tx.CommitAsync(token);
             return new CampaignCustomerDeltaReceipt(Snapshot(session), delta.Added, delta.Removed);
@@ -75,7 +89,11 @@ internal sealed partial class CampaignCustomerEditStore
         {
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
-        finally { db.Entry(session).State = EntityState.Detached; }
+        finally
+        {
+            db.Entry(session).State = EntityState.Detached;
+            if (receipt is not null) db.Entry(receipt).State = EntityState.Detached;
+        }
     }
 
     private async Task<int> StageRemovalBatchAsync(CampaignCustomerEditSession session, Guid[] ids, CancellationToken token)

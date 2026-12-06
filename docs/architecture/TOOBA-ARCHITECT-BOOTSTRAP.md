@@ -1076,3 +1076,8 @@ Base efe6bffbe4ea01087d8822fb2ce959f67fd1718c. Replaced full-directory scan with
 ### S01–S05 repair: customer preview presentation resources
 
 Base 2d1fc266ffd9bd01413114ca26b8abfa76a6d618. Moved customer-target static and interpolated labels into central culture-keyed resources with English fallback, central registry metadata for number/date/direction, and existing Order grid page transport validation into admin-customers feature adapter. Preview-only fixture selection stays explicitly preview-only; no durable adapter or S06 endpoint fabricated. Shared condition-field label pairs and fixture membership/group values still legacy preview shape; connected feature must replace those with registry/real references. No approved layout change intended. Frontend tests/typecheck/guard/visual NOT_RUN. No new port or DB. S06 not started.
+
+
+### S01–S05 repair: durable delta and clear replay
+
+Base e1101b203a18e79bb9a5109314144edc4240eb3a. Shared session-local operation ledger extended with kind and removed-count; caller operationId mandatory, normalized delta fingerprint order-independent and kind-bound, same key changed payload/kind conflicts. Replay after bound authorization returns historical result, not a mutation. Receipt and overlay share atomic transaction. Migration 20261206045000_CampaignCustomerDeltaReceipts backfills legacy matching receipts only, removes transient defaults, guarded downgrade; frozen model and tests authored, NOT_RUN. Public API transport not started. No new branch/port/DB. Full tree attachment, scheduled retention, provider/scale and exact-candidate acceptance remain open.

@@ -388,12 +388,15 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<long>("ResultRevision").HasColumnType("bigint").HasColumnName("result_revision");
                     b.Property<int>("MatchingCount").HasColumnType("integer").HasColumnName("matching_count");
                     b.Property<int>("AddedCount").HasColumnType("integer").HasColumnName("added_count");
+                    b.Property<int>("RemovedCount").HasColumnType("integer").HasColumnName("removed_count");
+                    b.Property<string>("OperationKind").IsRequired().HasMaxLength(8).HasColumnType("character varying(8)").HasColumnName("operation_kind");
                     b.Property<int>("MemberCount").HasColumnType("integer").HasColumnName("member_count");
                     b.HasKey("SessionId", "OperationId").HasName("pk_campaign_customer_matching_operations");
                     b.ToTable("campaign_customer_matching_operations", "promotion", x =>
                     {
                         x.HasCheckConstraint("ck_campaign_customer_matching_identity", "operation_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                         x.HasCheckConstraint("ck_campaign_customer_matching_counts", "input_revision >= 1 AND input_revision < 9223372036854775807 AND result_revision = input_revision + 1 AND matching_count BETWEEN 0 AND 500000 AND added_count BETWEEN 0 AND matching_count AND member_count BETWEEN added_count AND 500000");
+                        x.HasCheckConstraint("ck_campaign_customer_matching_kind", "operation_kind IN ('matching','delta','clear') AND removed_count BETWEEN 0 AND 500000 AND (operation_kind <> 'matching' OR removed_count = 0) AND (operation_kind <> 'clear' OR (matching_count = 0 AND added_count = 0 AND member_count = 0))");
                         x.HasCheckConstraint("ck_campaign_customer_matching_fingerprint", "fingerprint ~ '^[0-9A-F]{64}$'");
                     });
                 });

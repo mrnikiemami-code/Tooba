@@ -18,10 +18,10 @@ public interface ICampaignCustomerEditStore
         int expectedMatchingCount, string confirmedFingerprint, CampaignCustomerMatchingPlan plan, CancellationToken token);
     /// <summary>Stages up to 200 distinct explicit additions/removals in total.</summary>
     Task<CampaignCustomerDeltaReceipt> ApplyDeltaAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
-        Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token);
+        Guid sessionId, Guid operationId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token);
     /// <summary>Stages an empty effective selection without committing changes to the campaign.</summary>
     Task<CampaignCustomerDeltaReceipt> ClearAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
-        Guid sessionId, long expectedRevision, CancellationToken token);
+        Guid sessionId, Guid operationId, long expectedRevision, CancellationToken token);
     Task<CampaignCustomerDirectoryPage> ReadCandidatesAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
         Guid sessionId, long expectedRevision, Tooba.BuildingBlocks.Grid.GridQueryRequest query, CancellationToken token);
     Task<CampaignCustomerDirectoryPage> ReadSelectedAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
