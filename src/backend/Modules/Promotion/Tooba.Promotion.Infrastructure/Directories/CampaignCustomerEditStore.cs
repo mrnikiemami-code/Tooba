@@ -1,6 +1,7 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Tooba.Order.Contracts.Admin;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
@@ -15,13 +16,16 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     private readonly PromotionDbContext db;
     private readonly IClock clock;
     private readonly IPromotionUseCaseGuard guard;
+    private readonly IAdminCustomerSelectionSource customers;
 
     /// <summary>Shares the same scoped dependencies across lifecycle and matching operations.</summary>
-    public CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard)
+    public CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard,
+        IAdminCustomerSelectionSource customers)
     {
         this.db = db;
         this.clock = clock;
         this.guard = guard;
+        this.customers = customers;
     }
 
 /// <summary>Promotion infrastructure public member.</summary>

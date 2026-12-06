@@ -1,0 +1,105 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
+using Tooba.Order.Contracts.Admin;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+internal sealed partial class CampaignCustomerEditStore
+{
+    /// <summary>Stages a bounded explicit delta, using actual affected rows rather than requested counts.</summary>
+    public Task<CampaignCustomerDeltaReceipt> ApplyDeltaAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
+        Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token)
+    {
+        var ids = CampaignCustomerDeltaPolicy.Validate(add, remove);
+        return MutateSelectionAsync(scope, grant, sessionId, expectedRevision, async (session, ct) =>
+        {
+            await RequireAdmittedAsync(grant, ids.Add.Concat(ids.Remove).ToArray(), ct);
+            var removed = ids.Remove.Length == 0 ? 0 : await StageRemovalBatchAsync(session, ids.Remove, ct);
+            var added = ids.Add.Length == 0 ? 0 : await StageMatchingBatchAsync(session, ids.Add, ct);
+            return (added, removed);
+        }, token);
+    }
+
+    /// <summary>Clears the staged effective set, preserving committed membership until confirmation.</summary>
+    public Task<CampaignCustomerDeltaReceipt> ClearAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
+        Guid sessionId, long expectedRevision, CancellationToken token) =>
+        MutateSelectionAsync(scope, grant, sessionId, expectedRevision, async (session, ct) =>
+        {
+            // Restricted callers must have authority over every effective member before a global clear.
+            // The check uses bounded keyset batches, never a full in-memory list.
+            if (grant.SellerPartyId is not null || grant.Market is not null)
+                await RequireWholeEffectiveSelectionAdmittedAsync(session, grant, ct);
+            var removedAdditions = await db.Set<CampaignCustomerEditMember>()
+                .Where(x => x.SessionId == session.SessionId && x.IsSelected).ExecuteDeleteAsync(ct);
+            var removedBase = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO promotion.campaign_customer_edit_members(session_id, customer_user_id, is_selected)
+                SELECT {session.SessionId}, m.customer_user_id, FALSE
+                FROM promotion.campaign_customer_selection_members m
+                WHERE m.selection_set_id = {session.SelectionSetId}
+                ON CONFLICT (session_id, customer_user_id) DO NOTHING
+                """, ct);
+            if ((long)removedAdditions + removedBase != session.MemberCount) Conflict();
+            return (0, session.MemberCount);
+        }, token);
+
+    private async Task<CampaignCustomerDeltaReceipt> MutateSelectionAsync(CampaignCustomerEditScope scope,
+        CampaignCustomerDirectoryGrant grant, Guid sessionId, long expectedRevision,
+        Func<CampaignCustomerEditSession, CancellationToken, Task<(int Added, int Removed)>> stage, CancellationToken token)
+    {
+        Validate(scope, sessionId);
+        CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
+        if (expectedRevision < 1) Invalid();
+        await guard.EnsureCanMutateAsync(token);
+        EnsureClean();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        var campaign = await RequireCampaignAsync(scope, true, token);
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        var session = await RequireSessionAsync(scope, sessionId, token);
+        if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
+        var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);
+        session.RequireBase(campaign, set);
+        var delta = await stage(session, token);
+        db.Attach(session);
+        try
+        {
+            session.ApplyDelta(expectedRevision, delta.Added, delta.Removed, clock.UtcNow);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return new CampaignCustomerDeltaReceipt(Snapshot(session), delta.Added, delta.Removed);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally { db.Entry(session).State = EntityState.Detached; }
+    }
+
+    private async Task<int> StageRemovalBatchAsync(CampaignCustomerEditSession session, Guid[] ids, CancellationToken token)
+    {
+        // New selections disappear from the overlay; committed base selections get a FALSE override.
+        var removedAdditions = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM promotion.campaign_customer_edit_members
+            WHERE session_id = {session.SessionId} AND is_selected = TRUE AND customer_user_id = ANY({ids})
+            """, token);
+        var removedBase = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO promotion.campaign_customer_edit_members(session_id, customer_user_id, is_selected)
+            SELECT {session.SessionId}, m.customer_user_id, FALSE
+            FROM promotion.campaign_customer_selection_members m
+            WHERE m.selection_set_id = {session.SelectionSetId} AND m.customer_user_id = ANY({ids})
+            ON CONFLICT (session_id, customer_user_id) DO NOTHING
+            """, token);
+        return removedAdditions + removedBase;
+    }
+
+    private async Task RequireAdmittedAsync(CampaignCustomerDirectoryGrant grant, Guid[] ids, CancellationToken token)
+    {
+        if (ids.Length == 0) return;
+        var allowed = await customers.ReadAdmittedUserIdsAsync(ids, new AdminCustomerSelectionScope(grant.SellerPartyId, grant.Market), token);
+        if (allowed.Count != ids.Length || !ids.ToHashSet().SetEquals(allowed))
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+    }
+}

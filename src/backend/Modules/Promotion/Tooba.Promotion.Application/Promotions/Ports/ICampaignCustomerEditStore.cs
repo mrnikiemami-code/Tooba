@@ -16,6 +16,12 @@ public interface ICampaignCustomerEditStore
     Task<CampaignCustomerAllMatchingReceipt> SelectAllMatchingAsync(CampaignCustomerEditScope scope,
         CampaignCustomerDirectoryGrant grant, Guid sessionId, Guid operationId, long expectedRevision,
         int expectedMatchingCount, string confirmedFingerprint, CampaignCustomerMatchingPlan plan, CancellationToken token);
+    /// <summary>Stages up to 200 distinct explicit additions/removals in total.</summary>
+    Task<CampaignCustomerDeltaReceipt> ApplyDeltaAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
+        Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token);
+    /// <summary>Stages an empty effective selection without committing changes to the campaign.</summary>
+    Task<CampaignCustomerDeltaReceipt> ClearAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
+        Guid sessionId, long expectedRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, Guid sessionId,
         long expectedRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, Guid sessionId,
