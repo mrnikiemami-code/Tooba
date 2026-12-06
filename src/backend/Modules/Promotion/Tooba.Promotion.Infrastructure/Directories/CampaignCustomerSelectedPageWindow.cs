@@ -15,12 +15,14 @@ internal sealed class CampaignCustomerSelectedPageWindow(int page, int pageSize)
 
     internal void Accept(IEnumerable<Guid> orderedMatches)
     {
-        foreach (var id in orderedMatches)
-        {
-            if (TotalCount >= CampaignCustomerSelectionSet.MaximumMembers)
-                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            if (TotalCount >= offset && ids.Count < pageSize) ids.Add(id);
-            TotalCount++;
-        }
+        foreach (var id in orderedMatches) Accept(id);
+    }
+
+    internal void Accept(Guid id)
+    {
+        if (TotalCount >= CampaignCustomerSelectionSet.MaximumMembers)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        if (TotalCount >= offset && ids.Count < pageSize) ids.Add(id);
+        TotalCount++;
     }
 }

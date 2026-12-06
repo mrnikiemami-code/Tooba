@@ -8,7 +8,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed partial class CampaignCustomerEditStore
 {
     // All consumers share the same sparse effective set. Callers own the consistent read/write transaction.
-    private Task<Guid[]> ReadEffectiveIdsAsync(CampaignCustomerEditSession session, Guid? after, int limit, CancellationToken token) =>
+    private IQueryable<Guid> EffectiveIdsQuery(CampaignCustomerEditSession session, Guid? after, int? limit) =>
         db.Database.SqlQuery<Guid>($"""
             SELECT effective.customer_user_id AS "Value"
             FROM (
@@ -30,8 +30,24 @@ internal sealed partial class CampaignCustomerEditStore
                       WHERE m.selection_set_id = {session.SelectionSetId} AND m.customer_user_id = d.customer_user_id)
             ) effective
             ORDER BY effective.customer_user_id
-            LIMIT {limit}
-            """).ToArrayAsync(token);
+            LIMIT CAST({limit} AS integer)
+            """);
+
+    private Task<Guid[]> ReadEffectiveIdsAsync(CampaignCustomerEditSession session, Guid? after, int limit, CancellationToken token) =>
+        EffectiveIdsQuery(session, after, limit).ToArrayAsync(token);
+
+    // Single ordered reader for large intersections. No paging round trip or full ID array.
+    private async IAsyncEnumerable<Guid> StreamEffectiveIdsAsync(CampaignCustomerEditSession session,
+        [EnumeratorCancellation] CancellationToken token)
+    {
+        var seen = 0;
+        await foreach (var id in EffectiveIdsQuery(session, null, null).AsAsyncEnumerable().WithCancellation(token))
+        {
+            if (++seen > session.MemberCount) Conflict();
+            yield return id;
+        }
+        if (seen != session.MemberCount) Conflict();
+    }
 
     private async IAsyncEnumerable<Guid[]> StreamEffectiveBatchesAsync(CampaignCustomerEditSession session,
         [EnumeratorCancellation] CancellationToken token)

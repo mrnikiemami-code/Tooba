@@ -32,7 +32,7 @@ public interface ICampaignCustomerEditStore
     Task<CampaignCustomerProbeReceipt> ProbeAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,
         Guid sessionId, long expectedRevision, IReadOnlyCollection<Guid> ids, CancellationToken token);
     /// <summary>Internal bounded maintenance, never a customer-facing endpoint. Keeps terminal receipts.</summary>
-    Task<int> CleanupExpiredAsync(int batchSize, CancellationToken token);
+    Task<CampaignCustomerCleanupReceipt> CleanupExpiredAsync(int batchSize, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> ConfirmAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId,
         long expectedRevision, CancellationToken token);
     Task<CampaignCustomerEditSnapshot> CancelAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, Guid sessionId,

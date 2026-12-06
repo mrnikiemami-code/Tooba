@@ -57,13 +57,19 @@ internal sealed partial class CampaignCustomerEditStore
         catch (GridQueryValidationException) { throw new ContractOperationException(PromotionErrorCodes.CampaignValidation); }
 
         var window = new CampaignCustomerSelectedPageWindow(query.Page, query.PageSize);
-        // Start from the effective selected set, not the full customer directory. Order owns filtering
-        // and holds a single source snapshot for all batches. Promotion holds a separate read snapshot.
         if (session.MemberCount > 0)
         {
-            await foreach (var id in customers.ReadMatchingSelectedUserIdsAsync(normalized.Query, population,
-                StreamEffectiveBatchesAsync(session, token), token).WithCancellation(token))
-                window.Accept([id]);
+            // Small selections are always selected-first. For large sets, a count is only a strategy
+            // hint: the actual filtered count is derived from the chosen snapshot intersection.
+            var hint = session.MemberCount >= CampaignCustomerSelectionIntersection.MergeThreshold
+                ? await customers.CountMatchingAsync(normalized.Query, token, population) : int.MaxValue;
+            var matches = CampaignCustomerSelectionIntersection.UseMerge(session.MemberCount, hint)
+                ? CampaignCustomerSelectionIntersection.MergeAsync(StreamEffectiveIdsAsync(session, token),
+                    customers.ReadMatchingCustomerUserIdsAsync(normalized.Query, token, population), token)
+                : customers.ReadMatchingSelectedUserIdsAsync(normalized.Query, population,
+                    StreamEffectiveBatchesAsync(session, token), token);
+            await foreach (var id in matches.WithCancellation(token))
+                window.Accept(id);
         }
         if (window.TotalCount > session.MemberCount) Conflict();
         IReadOnlyList<AdminCustomerSelectionCandidate> hydrated = window.Ids.Count == 0
