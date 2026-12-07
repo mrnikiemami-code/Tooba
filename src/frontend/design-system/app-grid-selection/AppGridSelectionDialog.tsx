@@ -103,14 +103,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const serverOpenRef = useRef(open);
   const serverProbeRevision = useRef(0);
   const serverReadGeneration = useRef(0);
+  const serverReturnedRows = useRef<T[] | null>(null);
   const serverBusyRef = useRef(false);
-  const [serverPageReady, setServerPageReady] = useState(false);
   const serverPageReadyRef = useRef(false);
   const [serverPreview, setServerPreview] = useState<{ filter: AppGridSelectionFilterSnapshot; count: number } | null>(null);
   const [serverBeginAttempt, setServerBeginAttempt] = useState(0);
   const [serverReadPending, setServerReadPending] = useState(false);
   const serverReadPendingRef = useRef(false);
-  const setPageReady = (ready: boolean) => { serverPageReadyRef.current = ready; setServerPageReady(ready); };
+  const setPageReady = (ready: boolean) => { serverPageReadyRef.current = ready; };
   const setReadPending = (pending: boolean) => { serverReadPendingRef.current = pending; setServerReadPending(pending); };
   const setBusy = (busy: boolean) => { serverBusyRef.current = busy; setServerBusy(busy); };
   const errorText = (error: unknown, fallback: string) => serverSelection?.labels.resolveError?.(error) ?? fallback;
@@ -197,6 +197,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         setPageReady(false);
         setReadPending(true);
         setServerPageSelectedIds([]);
+        serverReturnedRows.current = null;
         setServerPreview(null);
         setAllMatchingConfirmOpen(false);
         setResultTotal(0);
@@ -204,15 +205,19 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       try {
         const page = await queryAdapter(query);
         if (!serverAdapter || generation === serverReadGeneration.current) {
+          serverReturnedRows.current = page.rows;
           setCurrentQuery(query);
           setResultTotal(page.total);
         }
         return page;
+      } catch (error) {
+        if (serverAdapter && generation === serverReadGeneration.current) throw new Error(errorText(error, serverErrorLabel ?? emptyLabel));
+        throw error;
       } finally {
         if (serverAdapter && generation === serverReadGeneration.current) setReadPending(false);
       }
     },
-    [queryAdapter, serverAdapter, serverSession?.revision],
+    [queryAdapter, serverAdapter],
   );
   useEffect(() => () => {
     const active = serverSessionRef.current;
@@ -225,22 +230,29 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const selectedAdapter = useMemo(
     () => async (query: GridServerQuery) => {
       if (serverSelection) {
-        const session = serverSession;
-        if (!session) return { rows: [], total: 0 };
+        const session = serverSessionRef.current;
+        if (!session) throw new Error(serverErrorLabel ?? emptyLabel);
         const generation = ++serverReadGeneration.current;
         serverProbeRevision.current += 1;
         setPageReady(false);
         setReadPending(true);
         setServerPageSelectedIds([]);
-        try { return await serverSelection.adapter.readSelectedPage(session.selectionId, query); }
-        finally { if (generation === serverReadGeneration.current) setReadPending(false); }
+        serverReturnedRows.current = null;
+        try {
+          const page = await serverSelection.adapter.readSelectedPage(session.selectionId, query);
+          if (generation === serverReadGeneration.current) serverReturnedRows.current = page.rows;
+          return page;
+        } catch (error) {
+          if (generation === serverReadGeneration.current) throw new Error(errorText(error, serverErrorLabel ?? emptyLabel));
+          throw error;
+        } finally { if (generation === serverReadGeneration.current) setReadPending(false); }
       }
       const page = await createClientGridQueryAdapter(selectedRows, columns)(query);
       if (!selectedPageResolver) return page;
       const rows = await selectedPageResolver(page.rows);
       return { ...page, rows: [...rows] };
     },
-    [columns, selectedRows, selectedPageResolver, serverSelection?.adapter, serverSession],
+    [columns, selectedRows, selectedPageResolver, serverAdapter],
   );
   const allGrid = useLegacyAdminGridDirectProps({
     gridId: `${gridId}.all`,
@@ -274,8 +286,10 @@ export function AppGridSelectionDialog<T extends { id: string }>({
 
   const onRowsChanged = useCallback((rows: T[]) => {
     const rowIds = rows.flatMap((row) => row && typeof row.id === "string" && row.id.trim() ? [row.id] : []);
+    if (serverAdapter && rows !== serverReturnedRows.current) return;
     pageIds.current = new Set(rowIds);
-    if (serverAdapter && serverSession) {
+    const session = serverSessionRef.current;
+    if (serverAdapter && session) {
       const probeRevision = ++serverProbeRevision.current;
       setPageReady(false);
       setServerPageSelectedIds([]);
@@ -283,7 +297,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         setServerPageSelectedIds(rowIds);
         setPageReady(true);
       } else if (rowIds.length > 0) {
-        void serverAdapter.probe(serverSession.selectionId, rowIds).then((selectedIds) => {
+        void serverAdapter.probe(session.selectionId, rowIds).then((selectedIds) => {
           if (probeRevision === serverProbeRevision.current) {
             setServerPageSelectedIds([...new Set(selectedIds)]);
             setPageReady(true);
@@ -304,7 +318,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         if (row && typeof row.id === "string" && row.id.trim()) reread.current.set(row.id, row);
       }
     }
-  }, [selectedPageResolver, serverAdapter, serverErrorLabel, serverSession?.selectionId, serverSession?.revision, tab]);
+  }, [selectedPageResolver, serverAdapter, serverErrorLabel, tab]);
 
   const pickerQuery = useMemo<GridServerQuery>(
     () => ({ page: 1, pageSize: pickerOptions?.pageSize ?? 20, sorts: [], filters: {} }),
@@ -331,7 +345,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     setConfirmationError(null);
     if (serverSelection) {
       const session = serverSessionRef.current;
-      if (!session || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current) return;
+      if (!session || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview) return;
       if (pageRows.length !== pageIds.current.size || pageRows.some(row => !pageIds.current.has(row.id))) return;
       const delta = getAppGridSelectionPageDelta(serverPageSelectedIds, rows, pageRows);
       const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
@@ -352,6 +366,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               batch.remove,
             );
           }
+          setPageReady(false);
           serverSessionRef.current = next;
           setServerSession(next);
           const visiblePageIds = new Set(pageRows.map((row) => row.id));
@@ -561,10 +576,10 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
-          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "all") { setPageReady(false); setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
+          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
-          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "selected") { setPageReady(false); setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
+          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
             {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
         </div>
@@ -705,7 +720,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               rowCountNoun={rowNoun}
               selectedRowIds={selectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
-              capabilities={pickerOptions ? { ...pickerCapabilities, rowSelection: !serverSelection || serverPageReady } : undefined}
+              capabilities={pickerOptions ? pickerCapabilities : undefined}
+              refreshToken={serverSelection ? serverSession?.revision : undefined}
               pickerOptions={pickerOptions}
               onUserSelectionChanged={pickerOptions ? onQueryPageSelection : undefined}
               onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
@@ -727,7 +743,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               rowCountNoun={rowNoun}
               selectedRowIds={selectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
-              capabilities={pickerOptions ? { ...pickerCapabilities, rowSelection: !serverSelection || serverPageReady } : undefined}
+              capabilities={pickerOptions ? pickerCapabilities : undefined}
+              refreshToken={serverSelection ? serverSession?.revision : undefined}
               pickerOptions={pickerOptions}
               onUserSelectionChanged={pickerOptions ? onQueryPageSelection : undefined}
               onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
