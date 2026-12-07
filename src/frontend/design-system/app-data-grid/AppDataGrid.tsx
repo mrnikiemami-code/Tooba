@@ -364,6 +364,11 @@ export function AppDataGrid<T extends { id: string }>({
   useEffect(() => {
     onRowsChanged?.(rows);
   }, [rows, onRowsChanged]);
+  useEffect(() => {
+    if (selectedRowIds === undefined) return;
+    const ids = new Set(selectedRowIds);
+    gridApiRef.current?.forEachNode(node => { if (node.data?.id) node.setSelected(ids.has(node.data.id)); });
+  }, [selectedRowIds, rows]);
 
   useEffect(() => {
     void load(defaultQuery, { force: true });
