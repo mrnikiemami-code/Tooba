@@ -320,6 +320,13 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     }
   }, [selectedPageResolver, serverAdapter, serverErrorLabel, tab]);
 
+  const serverSearchDraft = () => {
+    serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null;
+    setPageReady(false); setReadPending(true); setResultTotal(0);
+    setServerPreview(null); setAllMatchingConfirmOpen(false);
+  };
+  const effectivePickerOptions = serverAdapter && pickerOptions ? { ...pickerOptions, onSearchDraft: serverSearchDraft } : pickerOptions;
+
   const pickerQuery = useMemo<GridServerQuery>(
     () => ({ page: 1, pageSize: pickerOptions?.pageSize ?? 20, sorts: [], filters: {} }),
     [pickerOptions?.pageSize],
@@ -722,7 +729,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
               refreshToken={serverSelection ? serverSession?.revision : undefined}
-              pickerOptions={pickerOptions}
+              pickerOptions={effectivePickerOptions}
               onUserSelectionChanged={pickerOptions ? onQueryPageSelection : undefined}
               onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
               onRowsChanged={onRowsChanged}
@@ -745,7 +752,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
               refreshToken={serverSelection ? serverSession?.revision : undefined}
-              pickerOptions={pickerOptions}
+              pickerOptions={effectivePickerOptions}
               onUserSelectionChanged={pickerOptions ? onQueryPageSelection : undefined}
               onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
               onRowsChanged={onRowsChanged}
