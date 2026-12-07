@@ -6,9 +6,12 @@ export type CampaignCustomerOwner =
   | { kind: "admin-seller"; sellerPartyId: string }
   | { kind: "seller" };
 
-export type CampaignCustomerScope = {
+export type CampaignCustomerTreeScope = {
   campaignId: string;
   owner: CampaignCustomerOwner;
+};
+
+export type CampaignCustomerScope = CampaignCustomerTreeScope & {
   side: "include" | "exclude";
   criterionId: string;
 };
@@ -69,14 +72,19 @@ const count = (value: unknown): value is number =>
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : invalid();
 
-export function campaignCustomerPath(scope: CampaignCustomerScope): string {
-  if (!guid(scope.campaignId) || !guid(scope.criterionId)) throw new RangeError("invalid-campaign-customer-scope");
+export function campaignCustomerTreePath(scope: CampaignCustomerTreeScope): string {
+  if (!guid(scope.campaignId)) throw new RangeError("invalid-campaign-customer-scope");
   const owner = scope.owner;
   if (owner.kind === "admin-seller" && !guid(owner.sellerPartyId)) throw new RangeError("invalid-seller-scope");
   return (owner.kind === "seller" ? "/v1/seller" : "/v1/admin")
     + "/promotion-campaigns/" + scope.campaignId
     + (owner.kind === "admin-seller" ? "/seller/" + owner.sellerPartyId : "")
     + "/customer-targeting";
+}
+
+export function campaignCustomerPath(scope: CampaignCustomerScope): string {
+  if (!guid(scope.criterionId)) throw new RangeError("invalid-campaign-customer-scope");
+  return campaignCustomerTreePath(scope);
 }
 
 function session(value: unknown, scope: CampaignCustomerScope): CampaignCustomerSession {
