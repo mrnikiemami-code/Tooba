@@ -87,3 +87,26 @@ export function matchesCustomerCommit(before: CampaignCustomerTreeSnapshot, afte
   }
   return true;
 }
+
+/** A topology PUT may remove an empty direct criterion, but must not mutate any surviving set.
+ * New criteria are empty until their own selection session is confirmed.
+ */
+export function matchesCustomerTreeSave(before: CampaignCustomerTreeSnapshot, after: CampaignCustomerTreeSnapshot,
+  definition: CampaignCustomerTreeDefinition): boolean {
+  if (after.campaignRevision !== before.campaignRevision + 1 || !sameCustomerTree(definition, after.definition)) return false;
+  const direct = new Set(definition.nodes.filter(n => n.kind === "direct_customer").map(n => n.id));
+  if (after.committed.size !== direct.size) return false;
+  for (const [id, prior] of before.committed) {
+    const next = after.committed.get(id);
+    if (!direct.has(id)) {
+      if (prior.memberCount !== 0 || next) return false;
+    } else if (!next || next.side !== prior.side || next.setRevision !== prior.setRevision
+        || next.memberCount !== prior.memberCount || next.selectionSetId !== prior.selectionSetId) return false;
+  }
+  for (const id of direct) {
+    const next = after.committed.get(id);
+    if (!next || next.campaignRevision !== after.campaignRevision) return false;
+    if (!before.committed.has(id) && (next.memberCount !== 0 || next.setRevision !== 0 || next.selectionSetId != null)) return false;
+  }
+  return true;
+}
