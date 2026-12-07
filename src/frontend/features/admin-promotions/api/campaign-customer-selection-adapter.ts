@@ -168,7 +168,8 @@ export function createCampaignCustomerSelectionAdapter(
           throw error;
         }
       }
-      if (result.selectionSetId !== s.selectionSetId || result.committedCampaignRevision === undefined
+      if (result.selectionSetId !== s.selectionSetId || result.baseCampaignRevision !== s.baseCampaignRevision
+          || result.baseSetRevision !== s.baseSetRevision || result.state !== "confirmed" || result.committedCampaignRevision === undefined
           || result.committedSetRevision === undefined) return conflict();
       active = result;
       confirming = false;
@@ -181,9 +182,9 @@ export function createCampaignCustomerSelectionAdapter(
       if (confirming) return conflict();
       // Cancel may recover an ambiguous staged operation or a lost cancel response.
       // Never accept an unknown committed state as a successful cancel.
-      let known = s;
-      if (pending || cancelling) known = await api.get(id);
-      if (known.selectionSetId !== s.selectionSetId) return conflict();
+      const known = await api.get(id);
+      if (known.selectionSetId !== s.selectionSetId || known.baseCampaignRevision !== s.baseCampaignRevision
+          || known.baseSetRevision !== s.baseSetRevision) return conflict();
       if (known.state !== "cancelled" && known.state !== "expired") {
         if (known.state !== "editing") return conflict();
         cancelling = true;
