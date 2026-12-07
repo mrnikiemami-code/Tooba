@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Tooba.AccessControl.Infrastructure.Authorization;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Presentation.Errors;
 using Xunit;
 
 namespace Tooba.Host.Tests;
@@ -197,7 +198,9 @@ public sealed class CampaignCustomerAuthorizationHttpTests
                     services.Remove(registration);
                 services.RemoveAll<IAuthorizationService>();
                 services.RemoveAll<IAuthorizationTupleWriter>();
-                services.AddSingleton<TestAuthorizationSwitch>();
+                services.AddSingleton(sp => new TestAuthorizationSwitch(
+                    sp.GetRequiredService<InMemoryAuthorizationAdapter>(),
+                    sp.GetRequiredService<FailClosedAuthorizationAdapter>()));
                 services.AddSingleton<IAuthorizationService>(sp => sp.GetRequiredService<TestAuthorizationSwitch>());
                 services.AddSingleton<IAuthorizationTupleWriter>(sp => sp.GetRequiredService<TestAuthorizationSwitch>());
             });
