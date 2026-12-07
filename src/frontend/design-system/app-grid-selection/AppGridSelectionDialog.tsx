@@ -107,6 +107,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const serverReturnedRows = useRef<T[] | null>(null);
   const serverBusyRef = useRef(false);
   const serverPageReadyRef = useRef(false);
+  const [retryDelta, setRetryDelta] = useState<(() => void) | null>(null);
   const [serverPreview, setServerPreview] = useState<{ filter: AppGridSelectionFilterSnapshot; count: number } | null>(null);
   const [serverBeginAttempt, setServerBeginAttempt] = useState(0);
   const [serverReadPending, setServerReadPending] = useState(false);
@@ -140,7 +141,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       setBusy(Boolean(serverSelection));
       setPageReady(false);
       setReadPending(false);
-      setServerPreview(null);
+      setServerPreview(null); setRetryDelta(null);
       serverReadGeneration.current += 1;
       serverProbeRevision.current += 1;
       setServerAllMatchingCompleted(false);
@@ -151,7 +152,6 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         sorts: [],
         filters: {},
       });
-
     }
     if (!open && wasOpen.current) {
       const active = serverSessionRef.current;
@@ -353,17 +353,15 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     setConfirmationError(null);
     if (serverSelection) {
       const session = serverSessionRef.current;
-      if (!session || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview || serverCommittedRef.current) { setServerPageSelectedIds(ids => [...ids]); return; }
+      if (!session || retryDelta || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview || serverCommittedRef.current) { setServerPageSelectedIds(ids => [...ids]); return; }
       if (pageRows.length !== pageIds.current.size || pageRows.some(row => !pageIds.current.has(row.id))) return;
       const delta = getAppGridSelectionPageDelta(serverPageSelectedIds, rows, pageRows);
       const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
       if (batches.length === 0) return;
-      setBusy(true);
-      setServerPreview(null);
-      setAllMatchingConfirmOpen(false);
-      serverProbeRevision.current += 1;
-      setServerError(null);
-      void (async () => {
+      const run = async () => {
+        if (serverBusyRef.current) return;
+        setBusy(true); setServerPreview(null); setAllMatchingConfirmOpen(false);
+        serverProbeRevision.current += 1; setServerError(null);
         try {
           let next = session;
           for (const batch of batches) {
@@ -374,7 +372,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               batch.remove,
             );
           }
-          setPageReady(false);
+          setRetryDelta(null); setPageReady(false);
           serverSessionRef.current = next;
           setServerSession(next);
           const visiblePageIds = new Set(pageRows.map((row) => row.id));
@@ -383,11 +381,12 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           }
         } catch (error) {
           setServerError(errorText(error, serverSelection.labels.errorLabel));
+          setRetryDelta(() => () => void run()); setServerPageSelectedIds(ids => [...ids]);
           serverProbeRevision.current += 1;
         } finally {
           setBusy(false);
         }
-      })();
+      }; void run();
       return;
     }
     for (const row of pageRows) {
@@ -418,7 +417,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
 
   const openServerPreview = async () => {
     const session = serverSessionRef.current;
-    if (!serverSelection || !session || serverBusyRef.current || serverReadPendingRef.current || resultTotal <= 0) return;
+    if (!serverSelection || !session || retryDelta || serverCommittedRef.current || serverBusyRef.current || serverReadPendingRef.current || resultTotal <= 0) return;
     const filter = createAppGridSelectionFilterSnapshot(currentQuery);
     const generation = serverReadGeneration.current;
     setBusy(true);
@@ -495,7 +494,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const clearSelection = async () => {
     if (serverSelection) {
       const session = serverSessionRef.current;
-      if (!session || serverBusyRef.current) return;
+      if (!session || retryDelta || serverCommittedRef.current || serverBusyRef.current) return;
       setBusy(true);
       setServerError(null);
       try {
@@ -544,7 +543,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const confirm = async () => {
     if (serverSelection) {
       const session = serverSessionRef.current;
-      if (!session || !onConfirmServerSelection || serverBusyRef.current) {
+      if (!session || retryDelta || !onConfirmServerSelection || serverBusyRef.current) {
         setServerError(serverSelection.labels.sessionErrorLabel);
         return;
       }
@@ -586,10 +585,10 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
-          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
+          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
-          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
+          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
             {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
         </div>
@@ -609,7 +608,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               <Button
                 type="button"
                 tone="secondary"
-                disabled={resultTotal <= 0 || serverBusy || serverReadPending || Boolean(serverPreview) || !serverSession}
+                disabled={resultTotal <= 0 || serverBusy || serverReadPending || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current || !serverSession}
                 className="shrink-0 text-sm"
                 onClick={() => void openServerPreview()}
                 data-testid={`${testId}-server-select-all-matching`}
@@ -644,7 +643,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           <section className="rounded-ds border border-success/30 bg-success/5 p-3" role="status" data-testid={`${testId}-server-all-matching-completed`}>
             <div className="flex min-w-0 items-start justify-between gap-3">
               <p className="text-sm font-semibold">{serverSelection.labels.completedLabel(serverSession.selectedCount)}</p>
-              <Button type="button" tone="ghost" className="shrink-0 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => void clearSelection()}>
+              <Button type="button" tone="ghost" className="shrink-0 text-xs" disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => void clearSelection()}>
                 {serverSelection.labels.clearLabel}
               </Button>
             </div>
@@ -702,6 +701,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         ) : null}
 
         {serverError ? <p role="alert" className="text-sm text-danger">{serverError}</p> : null}
+        {serverSelection && retryDelta && serverSelection.labels.retryLabel ? <Button type="button" disabled={serverBusy} onClick={retryDelta}>{serverSelection.labels.retryLabel}</Button> : null}
         {serverSelection && !serverSession && serverError && serverSelection.labels.retryLabel ? (
           <Button type="button" disabled={serverBusy} onClick={() => setServerBeginAttempt(attempt => attempt + 1)}>
             {serverSelection.labels.retryLabel}
@@ -717,7 +717,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         <div
           className="max-h-[62vh] min-h-[18rem] overflow-auto"
           data-testid={`${testId}-grid`}
-          inert={Boolean(serverSelection && (serverBusy || serverPreview))}
+          inert={Boolean(serverSelection && (serverBusy || serverPreview || retryDelta || serverCommittedRef.current))}
           onPointerDown={(event) => {
             if ((event.target as Element).closest(".ag-selection-checkbox")) userSelection.current = true;
           }}
@@ -774,7 +774,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               <Button
                 type="button"
                 tone="ghost"
-                disabled={serverBusy || Boolean(serverPreview)}
+                disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current}
                 onClick={() => void clearSelection()}
               >
                 {serverSelection ? serverSelection.labels.clearLabel : clearLabel}
@@ -785,7 +785,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             </Button>
             <Button
               type="button"
-              disabled={Boolean(pickerOptions?.single && count > 1) || serverBusy || Boolean(serverSelection && (!serverSession || !onConfirmServerSelection || serverPreview))}
+              disabled={Boolean(pickerOptions?.single && count > 1) || serverBusy || Boolean(serverSelection && (!serverSession || !onConfirmServerSelection || serverPreview || retryDelta))}
               onClick={() => void confirm()}
               data-testid={`${testId}-confirm`}
             >
