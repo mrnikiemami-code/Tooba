@@ -1,0 +1,37 @@
+{
+  "campaign": "176f2b7a-1757-46e5-ad69-94f834284433",
+  "seller": "01a030d1-40cb-7000-8abe-6d31739956c5",
+  "actor": "01a03628-3f68-7000-844d-99f1cadb54b0",
+  "status": "FAIL",
+  "checks": [
+    {
+      "id": "fixture",
+      "ok": true
+    },
+    {
+      "id": "seller-tree-200",
+      "ok": false,
+      "detail": {
+        "status": 403,
+        "json": {
+          "type": "about:blank",
+          "title": "Seller party access denied.",
+          "status": 403,
+          "instance": "/v1/seller/promotion-campaigns/176f2b7a-1757-46e5-ad69-94f834284433/customer-targeting/tree",
+          "errorCode": "seller.authorization.denied",
+          "traceId": "59f6fc6866fc269b3829ee9f3934750f",
+          "correlationId": "c52262f17527494cabb7f0596d2aea5a",
+          "requestId": "0HNQKCA7CD5FP:00000001"
+        }
+      }
+    }
+  ],
+  "error": "Error: seller-tree-200: {\"status\":403,\"json\":{\"type\":\"about:blank\",\"title\":\"Seller party access denied.\",\"status\":403,\"instance\":\"/v1/seller/promotion-campaigns/176f2b7a-1757-46e5-ad69-94f834284433/customer-targeting/tree\",\"errorCode\":\"seller.authorization.denied\",\"traceId\":\"59f6fc6866fc269b3829ee9f3934750f\",\"correlationId\":\"c52262f17527494cabb7f0596d2aea5a\",\"requestId\":\"0HNQKCA7CD5FP:00000001\"}}",
+  "stack": "Error: seller-tree-200: {\"status\":403,\"json\":{\"type\":\"about:blank\",\"title\":\"Seller party access denied.\",\"status\":403,\"instance\":\"/v1/seller/promotion-campaigns/176f2b7a-1757-46e5-ad69-94f834284433/customer-targeting/tree\",\"errorCode\":\"seller.authorization.denied\",\"traceId\":\"59f6fc6866fc269b3829ee9f3934750f\",\"correlationId\":\"c52262f17527494cabb7f0596d2aea5a\",\"requestId\":\"0HNQKCA7CD5FP:00000001\"}}\n    at assert (C:\\Users\\User\\AppData\\Local\\Temp\\opencode\\s06-seller-final.cjs:1:1382)\n    at C:\\Users\\User\\AppData\\Local\\Temp\\opencode\\s06-seller-final.cjs:2:757\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+  "cleanup": {
+    "campaign": "0",
+    "trees": "0",
+    "sets": "0",
+    "sessions": "0"
+  }
+}
