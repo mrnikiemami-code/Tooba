@@ -47,7 +47,7 @@ function readDefinition(raw: unknown): CampaignCustomerTreeDefinition {
         || typeof n.sortOrder !== "number" || !Number.isSafeInteger(n.sortOrder)
         || n.sortOrder < 0 || n.sortOrder > 2147483647) return invalid();
     const common = { id: n.id.toLowerCase(), parentId: parentId == null ? null : (parentId as string).toLowerCase(),
-      side: n.side, sortOrder: n.sortOrder };
+      side: n.side as CampaignCustomerSide, sortOrder: n.sortOrder };
     if (n.kind === "group" && (n.operator === "all" || n.operator === "any" || n.operator === "not"))
       return { ...common, kind: n.kind, operator: n.operator };
     if ((n.kind === "direct_customer" || n.kind === "membership_level" || n.kind === "customer_group")
