@@ -101,7 +101,7 @@ export interface AppDataGridProps<T extends { id: string }> {
   pageSelectionOnly?: boolean;
   /** Optional controlled selection retention for reusable selection dialogs. */
   selectedRowIds?: readonly string[];
-  pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
+  pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number; onSearchDraft?: () => void };
   onUserSelectionChanged?: (rows: T[], pageRows: T[]) => void;
   onSelectionChanged?: (rows: T[]) => void;
   onRowsChanged?: (rows: T[]) => void;
@@ -514,12 +514,12 @@ export function AppDataGrid<T extends { id: string }>({
   useEffect(() => {
     if (!pickerOptions || !pickerSearchTouched.current) return;
     const timer = window.setTimeout(() => {
-      void load({ ...queryRef.current, page: 1, search: searchInput.trim() || undefined }, { force: true });
+      pickerSearchTouched.current = false; void load({ ...queryRef.current, page: 1, search: searchInput.trim() || undefined }, { force: true });
     }, pickerOptions.searchDebounceMs);
     return () => window.clearTimeout(timer);
-  }, [searchInput, pickerOptions, load]);
+  }, [searchInput, pickerOptions?.searchDebounceMs, load]);
   function updateSearchDraft(value: string) {
-    if (pickerOptions && value !== searchInput) { pickerSearchTouched.current = true; abortRef.current?.abort(); }
+    if (pickerOptions && value !== searchInput) { pickerSearchTouched.current = true; abortRef.current?.abort(); pickerOptions.onSearchDraft?.(); }
     setSearchInput(value);
   }
 
