@@ -28,10 +28,10 @@ export default async function AdminPromotionDesignPreviewPage({
   if (guid(s07Campaign) && guid(s07Criterion) && (s07Side === "include" || s07Side === "exclude")
       && (s07Seller === undefined || guid(s07Seller))) {
     const scope: CampaignCustomerScope = {
-      campaignId: s07Campaign, criterionId: s07Criterion, side: s07Side,
-      owner: s07Seller ? { kind: "admin-seller", sellerPartyId: s07Seller } : { kind: "platform" },
+      campaignId: s07Campaign.toLowerCase(), criterionId: s07Criterion.toLowerCase(), side: s07Side,
+      owner: s07Seller ? { kind: "admin-seller", sellerPartyId: s07Seller.toLowerCase() } : { kind: "platform" },
     };
-    return <Suspense fallback={null}><div className="p-4 lg:p-6"><CampaignCustomerSelectionReview scope={scope} /></div></Suspense>;
+    return <Suspense fallback={null}><div className="p-4 lg:p-6"><CampaignCustomerSelectionReview key={JSON.stringify(scope)} scope={scope} /></div></Suspense>;
   }
   const ownerContext: PreviewOwnerContext =
     previewOwner === "single-store"
