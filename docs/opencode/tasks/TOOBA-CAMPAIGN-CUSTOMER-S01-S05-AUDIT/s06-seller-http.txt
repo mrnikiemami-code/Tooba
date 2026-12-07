@@ -1,0 +1,5 @@
+fixture=01a25000-0000-7000-8000-000000000003 seller=01a078a4-ceeb-7000-a1e4-1e3b02b1c24f
+seller_tree=400
+{"type":"about:blank","title":"Seller identity is invalid.","status":400,"instance":"/v1/seller/promotion-campaigns/01a25000-0000-7000-8000-000000000003/customer-targeting/tree","errorCode":"seller.identity.missing","traceId":"4c1a77afc8f5c2fe1ef44c854280081f","correlationId":"5f95979aecae4dd6992466dfe3a3c0f1","requestId":"0HNQKASSGVSPF:00000001"}
+admin_seller_tree=200
+other_seller=400
