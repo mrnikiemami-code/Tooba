@@ -85,3 +85,57 @@ test("typed authorization failure is not an empty page or successful selection",
   await assert.rejects(api.begin(id(10), 2, 1), (e: unknown) =>
     e instanceof CampaignCustomerApiError && e.status === 403 && e.code === "admin.authorization.denied");
 });
+
+
+test("lost confirm is recovered from the same session, not a second commit", async () => {
+  let confirms = 0;
+  const terminal = { ...initial, revision: 2, memberCount: 1, state: "confirmed", committedCampaignRevision: 3, committedSetRevision: 2 };
+  const api = createCampaignCustomerSelectionApi(scope, async (path, init) => {
+    if (path.endsWith("/edit-sessions")) return response(initial);
+    if (path.endsWith("/confirm")) { confirms++; throw new Error("lost response"); }
+    if (init.method === "GET") return response(terminal);
+    throw new Error("unexpected route");
+  });
+  const { adapter } = createCampaignCustomerSelectionAdapter(api, () => ({ campaignRevision: 2, setRevision: 1 }), () => id(10));
+  await adapter.begin();
+  await assert.rejects(adapter.commit(id(3), 1), CampaignCustomerApiError);
+  await assert.rejects(adapter.cancel(id(3), 1), CampaignCustomerApiError);
+  assert.deepEqual(await adapter.commit(id(3), 1), { selectionId: id(4), selectedCount: 1, campaignRevision: 3, setRevision: 2 });
+  assert.equal(confirms, 1);
+});
+
+test("cancel resolves ambiguous staged delta using authoritative session revision", async () => {
+  const staged = { ...initial, revision: 2, memberCount: 1 };
+  let cancels = 0;
+  const api = createCampaignCustomerSelectionApi(scope, async (path, init) => {
+    if (path.endsWith("/edit-sessions")) return response(initial);
+    if (path.endsWith("/delta")) throw new Error("lost response");
+    if (path.endsWith("/cancel")) {
+      cancels++;
+      assert.equal(JSON.parse(String(init.body)).expectedRevision, 2);
+      return response({ ...staged, revision: 3, state: "cancelled" });
+    }
+    if (init.method === "GET") return response(staged);
+    throw new Error("unexpected route");
+  });
+  let op = 10;
+  const { adapter } = createCampaignCustomerSelectionAdapter(api, () => ({ campaignRevision: 2, setRevision: 1 }), () => id(op++));
+  await adapter.begin();
+  await assert.rejects(adapter.applyDelta(id(3), 1, [id(5)], []), CampaignCustomerApiError);
+  await adapter.cancel(id(3), 1);
+  assert.equal(cancels, 1);
+  assert.equal((await adapter.begin()).revision, 1);
+});
+
+test("selected paging rejects unsupported sort and foreign probe IDs", async () => {
+  const api = createCampaignCustomerSelectionApi(scope, async (path) => {
+    if (path.endsWith("/edit-sessions")) return response(initial);
+    if (path.endsWith("/probe")) return response({ selectedIds: [id(9)], sessionRevision: 1 });
+    throw new Error("unexpected route");
+  });
+  const { adapter } = createCampaignCustomerSelectionAdapter(api, () => ({ campaignRevision: 2, setRevision: 1 }), () => id(10));
+  await adapter.begin();
+  assert.equal(adapter.selectedSortSupported, false);
+  await assert.rejects(adapter.readSelectedPage(id(3), { ...query, sorts: [{ columnId: "name", direction: "asc" }] }), RangeError);
+  await assert.rejects(adapter.probe(id(3), [id(5)]), CampaignCustomerApiError);
+});
