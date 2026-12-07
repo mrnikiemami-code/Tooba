@@ -1,0 +1,678 @@
+{
+  "candidate": "430976791e511ff7f8f61755ff3931c1f6ecf37c",
+  "db": "tooba_alpha",
+  "campaign": "23ae98ae-1bd8-4cff-85aa-36e52f5940b4",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "fixture-created",
+      "ok": true
+    },
+    {
+      "id": "customer-http-400",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "type": "about:blank",
+          "title": "Validation failed.",
+          "status": 400,
+          "instance": "/v1/admin/promotion-campaigns/23ae98ae-1bd8-4cff-85aa-36e52f5940b4/customer-targeting/tree",
+          "errorCode": "validation.failed",
+          "traceId": "8bda77d0a0497c2fb245b2c31499c7db",
+          "correlationId": "12043e4d6f334283949681822dc4490e",
+          "requestId": "0HNQK616N3MHC:00000001",
+          "errors": {
+            "Definition": [
+              "promotion.validation.customer_input_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "save-tree-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "definition": {
+            "mode": "selected",
+            "nodes": [
+              {
+                "id": "512b06a8-d050-49c5-af48-04731b797462",
+                "side": "exclude",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "any"
+              },
+              {
+                "id": "96700646-ff7f-4282-84d7-503e327e6c9c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "all"
+              },
+              {
+                "id": "876800c3-0821-47a6-b167-ebbe0bab2618",
+                "parentId": "96700646-ff7f-4282-84d7-503e327e6c9c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "direct_customer",
+                "operator": "in"
+              }
+            ]
+          },
+          "campaignRevision": 2
+        }
+      }
+    },
+    {
+      "id": "tree-revision-2",
+      "ok": true,
+      "detail": {
+        "definition": {
+          "mode": "selected",
+          "nodes": [
+            {
+              "id": "512b06a8-d050-49c5-af48-04731b797462",
+              "side": "exclude",
+              "sortOrder": 0,
+              "kind": "group",
+              "operator": "any"
+            },
+            {
+              "id": "96700646-ff7f-4282-84d7-503e327e6c9c",
+              "side": "include",
+              "sortOrder": 0,
+              "kind": "group",
+              "operator": "all"
+            },
+            {
+              "id": "876800c3-0821-47a6-b167-ebbe0bab2618",
+              "parentId": "96700646-ff7f-4282-84d7-503e327e6c9c",
+              "side": "include",
+              "sortOrder": 0,
+              "kind": "direct_customer",
+              "operator": "in"
+            }
+          ]
+        },
+        "campaignRevision": 2
+      }
+    },
+    {
+      "id": "read-tree-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "definition": {
+            "mode": "selected",
+            "nodes": [
+              {
+                "id": "512b06a8-d050-49c5-af48-04731b797462",
+                "side": "exclude",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "any"
+              },
+              {
+                "id": "96700646-ff7f-4282-84d7-503e327e6c9c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "all"
+              },
+              {
+                "id": "876800c3-0821-47a6-b167-ebbe0bab2618",
+                "parentId": "96700646-ff7f-4282-84d7-503e327e6c9c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "direct_customer",
+                "operator": "in"
+              }
+            ]
+          },
+          "campaignRevision": 2
+        }
+      }
+    },
+    {
+      "id": "begin-session-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 1,
+          "memberCount": 0,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:15:31.3423693+00:00"
+        }
+      }
+    },
+    {
+      "id": "begin-revision-1",
+      "ok": true,
+      "detail": {
+        "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+        "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+        "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+        "side": "include",
+        "baseCampaignRevision": 2,
+        "baseSetRevision": 0,
+        "revision": 1,
+        "memberCount": 0,
+        "state": "editing",
+        "expiresAt": "2026-12-07T09:15:31.3423693+00:00"
+      }
+    },
+    {
+      "id": "begin-idempotent",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 1,
+          "memberCount": 0,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:15:31.342369+00:00"
+        }
+      }
+    },
+    {
+      "id": "candidates-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "rows": [
+            {
+              "customerUserId": "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+              "displayName": "آزمون چندفروشنده",
+              "contactMobile": "09121234567",
+              "orderCount": 4,
+              "lastOrderAt": "2026-11-18T23:05:09.871251+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+              "displayName": "TB266R1 گیرنده",
+              "contactMobile": "09120000000",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-17T13:49:11.03892+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+              "displayName": "TB266R1 گیرنده",
+              "contactMobile": "09120000000",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-14T17:51:51.150547+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+              "displayName": "TB266R1 گیرنده",
+              "contactMobile": "09120000000",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-14T17:35:14.48114+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1da9c-7119-7000-b227-2a696bf68ae3",
+              "displayName": "خریدار TB266 UNPAID",
+              "contactMobile": "09121234567",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-14T15:31:12.956614+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1da9c-721c-7000-9260-c2d0a155a34f",
+              "displayName": "خریدار TB266 PACKED",
+              "contactMobile": "09121234567",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-14T15:17:13.245228+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+              "displayName": "خریدار TB266 PROCESSING",
+              "contactMobile": "09121234567",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-14T15:17:11.341791+00:00",
+              "status": "Active",
+              "isSelected": false
+            },
+            {
+              "customerUserId": "01a1da9c-716c-7000-b00d-935f08195f69",
+              "displayName": "خریدار TB266 READY",
+              "contactMobile": "09121234567",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-14T15:17:09.517361+00:00",
+              "status": "Active",
+              "isSelected": false
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalCount": 8,
+          "sessionRevision": 1
+        }
+      }
+    },
+    {
+      "id": "candidates-nonempty",
+      "ok": true,
+      "detail": {
+        "count": 8,
+        "total": 8
+      }
+    },
+    {
+      "id": "page-21-400",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "type": "about:blank",
+          "title": "Validation failed.",
+          "status": 400,
+          "instance": "/v1/admin/promotion-campaigns/23ae98ae-1bd8-4cff-85aa-36e52f5940b4/customer-targeting/edit-sessions/d16d4c49-7251-4b2b-9849-484690eed568/candidates/query",
+          "errorCode": "validation.failed",
+          "traceId": "d942e165355f015ad90bb3987d978994",
+          "correlationId": "55ebae19a2a44638be43f2462e2e6afc",
+          "requestId": "0HNQK616N3MHC:00000004",
+          "errors": {
+            "Query": [
+              "promotion.validation.customer_input_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "delta-201-400",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "type": "about:blank",
+          "title": "Validation failed.",
+          "status": 400,
+          "instance": "/v1/admin/promotion-campaigns/23ae98ae-1bd8-4cff-85aa-36e52f5940b4/customer-targeting/edit-sessions/d16d4c49-7251-4b2b-9849-484690eed568/delta",
+          "errorCode": "validation.failed",
+          "traceId": "15f254d7acaa51ae5aa4b41af170e867",
+          "correlationId": "a74470c67c5a479c9c1c1ba701c34a07",
+          "requestId": "0HNQK616N3MHB:00000005",
+          "errors": {
+            "request": [
+              "promotion.validation.customer_input_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "delta-valid-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+            "side": "include",
+            "baseCampaignRevision": 2,
+            "baseSetRevision": 0,
+            "revision": 2,
+            "memberCount": 2,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:15:31.342369+00:00"
+          },
+          "addedCount": 2,
+          "removedCount": 0
+        }
+      }
+    },
+    {
+      "id": "delta-revision-2",
+      "ok": true,
+      "detail": {
+        "session": {
+          "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 2,
+          "memberCount": 2,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:15:31.342369+00:00"
+        },
+        "addedCount": 2,
+        "removedCount": 0
+      }
+    },
+    {
+      "id": "delta-replay-idempotent",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+            "side": "include",
+            "baseCampaignRevision": 2,
+            "baseSetRevision": 0,
+            "revision": 2,
+            "memberCount": 2,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:15:31.342369+00:00"
+          },
+          "addedCount": 2,
+          "removedCount": 0
+        }
+      }
+    },
+    {
+      "id": "stale-409",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "json": {
+          "type": "about:blank",
+          "title": "The draft has changed or is no longer editable. Reload before continuing.",
+          "status": 409,
+          "instance": "/v1/admin/promotion-campaigns/23ae98ae-1bd8-4cff-85aa-36e52f5940b4/customer-targeting/edit-sessions/d16d4c49-7251-4b2b-9849-484690eed568/delta",
+          "errorCode": "promotion.authoring.revision_conflict",
+          "traceId": "07a893dbf9d95d5c657df07b6d0f2685",
+          "correlationId": "a82ab7d3a15348de9b8a2a5f34315e36",
+          "requestId": "0HNQK616N3MHC:00000006"
+        }
+      }
+    },
+    {
+      "id": "selected-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "rows": [
+            {
+              "customerUserId": "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+              "displayName": "آزمون چندفروشنده",
+              "contactMobile": "09121234567",
+              "orderCount": 4,
+              "lastOrderAt": "2026-11-18T23:05:09.871251+00:00",
+              "status": "Active",
+              "isSelected": true
+            },
+            {
+              "customerUserId": "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+              "displayName": "TB266R1 گیرنده",
+              "contactMobile": "09120000000",
+              "orderCount": 1,
+              "lastOrderAt": "2026-11-17T13:49:11.03892+00:00",
+              "status": "Active",
+              "isSelected": true
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalCount": 2,
+          "sessionRevision": 2
+        }
+      }
+    },
+    {
+      "id": "probe-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "selectedIds": [
+            "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+            "01a1e9c4-ca29-7000-b25b-0d870ee2d99a"
+          ],
+          "sessionRevision": 2
+        }
+      }
+    },
+    {
+      "id": "committed-before-0",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "side": "include",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "memberCount": 0,
+          "setRevision": 0,
+          "campaignRevision": 2
+        }
+      }
+    },
+    {
+      "id": "confirm-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 3,
+          "memberCount": 2,
+          "state": "confirmed",
+          "expiresAt": "2026-12-07T09:15:31.342369+00:00",
+          "committedCampaignRevision": 3,
+          "committedSetRevision": 2
+        }
+      }
+    },
+    {
+      "id": "committed-after-count",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "side": "include",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "memberCount": 2,
+          "setRevision": 2,
+          "campaignRevision": 3
+        }
+      }
+    },
+    {
+      "id": "reopen-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "50b32ce5-046d-4639-835f-026337d5c704",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "side": "include",
+          "baseCampaignRevision": 3,
+          "baseSetRevision": 2,
+          "revision": 1,
+          "memberCount": 2,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:15:31.6018756+00:00"
+        }
+      }
+    },
+    {
+      "id": "remove-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "50b32ce5-046d-4639-835f-026337d5c704",
+            "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 2,
+            "memberCount": 1,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:15:31.601875+00:00"
+          },
+          "addedCount": 0,
+          "removedCount": 1
+        }
+      }
+    },
+    {
+      "id": "add-back-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "50b32ce5-046d-4639-835f-026337d5c704",
+            "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 3,
+            "memberCount": 2,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:15:31.601875+00:00"
+          },
+          "addedCount": 1,
+          "removedCount": 0
+        }
+      }
+    },
+    {
+      "id": "preview-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "fingerprint": "E0F06FA1A6AF96ABCA4ED05887437E701500B6EABB85516B5D0D517419E15EFF",
+          "matchingCount": 8
+        }
+      }
+    },
+    {
+      "id": "select-all-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "50b32ce5-046d-4639-835f-026337d5c704",
+            "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 4,
+            "memberCount": 8,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:15:31.601875+00:00"
+          },
+          "operationId": "ae2cc425-5254-4847-bcea-621f2881169b",
+          "matchingCount": 8,
+          "addedCount": 6
+        }
+      }
+    },
+    {
+      "id": "clear-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "50b32ce5-046d-4639-835f-026337d5c704",
+            "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+            "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 5,
+            "memberCount": 0,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:15:31.601875+00:00"
+          },
+          "addedCount": 0,
+          "removedCount": 8
+        }
+      }
+    },
+    {
+      "id": "cancel-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "50b32ce5-046d-4639-835f-026337d5c704",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "side": "include",
+          "baseCampaignRevision": 3,
+          "baseSetRevision": 2,
+          "revision": 6,
+          "memberCount": 0,
+          "state": "cancelled",
+          "expiresAt": "2026-12-07T09:15:31.601875+00:00"
+        }
+      }
+    },
+    {
+      "id": "committed-after-cancel",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "side": "include",
+          "criterionId": "876800c3-0821-47a6-b167-ebbe0bab2618",
+          "selectionSetId": "d16d4c49-7251-4b2b-9849-484690eed568",
+          "memberCount": 2,
+          "setRevision": 2,
+          "campaignRevision": 3
+        }
+      }
+    }
+  ],
+  "cleanup": {
+    "campaign": "0",
+    "trees": "0",
+    "sets": "0",
+    "sessions": "0"
+  }
+}

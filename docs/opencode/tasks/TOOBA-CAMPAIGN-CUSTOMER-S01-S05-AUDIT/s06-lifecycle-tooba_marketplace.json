@@ -1,0 +1,603 @@
+{
+  "candidate": "430976791e511ff7f8f61755ff3931c1f6ecf37c",
+  "db": "tooba_marketplace",
+  "campaign": "7e4fa8df-c97d-457c-90cf-4a88bbc14405",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "fixture-created",
+      "ok": true
+    },
+    {
+      "id": "customer-http-400",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "type": "about:blank",
+          "title": "Validation failed.",
+          "status": 400,
+          "instance": "/v1/admin/promotion-campaigns/7e4fa8df-c97d-457c-90cf-4a88bbc14405/customer-targeting/tree",
+          "errorCode": "validation.failed",
+          "traceId": "eaf0b79025e5adfa323100defd6b2eb3",
+          "correlationId": "9598c3cf82d941bbb6541c6ad418c932",
+          "requestId": "0HNQK67P78JS5:00000001",
+          "errors": {
+            "Definition": [
+              "promotion.validation.customer_input_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "save-tree-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "definition": {
+            "mode": "selected",
+            "nodes": [
+              {
+                "id": "225a3708-3639-482c-84db-b8631937001e",
+                "side": "exclude",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "any"
+              },
+              {
+                "id": "ac603b28-628b-450b-91f2-637875012a2c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "all"
+              },
+              {
+                "id": "02201f61-d490-408f-80ae-05935add55dc",
+                "parentId": "ac603b28-628b-450b-91f2-637875012a2c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "direct_customer",
+                "operator": "in"
+              }
+            ]
+          },
+          "campaignRevision": 2
+        }
+      }
+    },
+    {
+      "id": "tree-revision-2",
+      "ok": true,
+      "detail": {
+        "definition": {
+          "mode": "selected",
+          "nodes": [
+            {
+              "id": "225a3708-3639-482c-84db-b8631937001e",
+              "side": "exclude",
+              "sortOrder": 0,
+              "kind": "group",
+              "operator": "any"
+            },
+            {
+              "id": "ac603b28-628b-450b-91f2-637875012a2c",
+              "side": "include",
+              "sortOrder": 0,
+              "kind": "group",
+              "operator": "all"
+            },
+            {
+              "id": "02201f61-d490-408f-80ae-05935add55dc",
+              "parentId": "ac603b28-628b-450b-91f2-637875012a2c",
+              "side": "include",
+              "sortOrder": 0,
+              "kind": "direct_customer",
+              "operator": "in"
+            }
+          ]
+        },
+        "campaignRevision": 2
+      }
+    },
+    {
+      "id": "read-tree-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "definition": {
+            "mode": "selected",
+            "nodes": [
+              {
+                "id": "225a3708-3639-482c-84db-b8631937001e",
+                "side": "exclude",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "any"
+              },
+              {
+                "id": "ac603b28-628b-450b-91f2-637875012a2c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "group",
+                "operator": "all"
+              },
+              {
+                "id": "02201f61-d490-408f-80ae-05935add55dc",
+                "parentId": "ac603b28-628b-450b-91f2-637875012a2c",
+                "side": "include",
+                "sortOrder": 0,
+                "kind": "direct_customer",
+                "operator": "in"
+              }
+            ]
+          },
+          "campaignRevision": 2
+        }
+      }
+    },
+    {
+      "id": "begin-session-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 1,
+          "memberCount": 0,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:16:11.5119806+00:00"
+        }
+      }
+    },
+    {
+      "id": "begin-revision-1",
+      "ok": true,
+      "detail": {
+        "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+        "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+        "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+        "side": "include",
+        "baseCampaignRevision": 2,
+        "baseSetRevision": 0,
+        "revision": 1,
+        "memberCount": 0,
+        "state": "editing",
+        "expiresAt": "2026-12-07T09:16:11.5119806+00:00"
+      }
+    },
+    {
+      "id": "begin-idempotent",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 1,
+          "memberCount": 0,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:16:11.51198+00:00"
+        }
+      }
+    },
+    {
+      "id": "candidates-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "rows": [
+            {
+              "customerUserId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+              "displayName": "مشتری توبا",
+              "orderCount": 3,
+              "lastOrderAt": "2026-09-06T21:37:52.057117+00:00",
+              "status": "Active",
+              "isSelected": false
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalCount": 1,
+          "sessionRevision": 1
+        }
+      }
+    },
+    {
+      "id": "candidates-nonempty",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "total": 1
+      }
+    },
+    {
+      "id": "page-21-400",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "type": "about:blank",
+          "title": "Validation failed.",
+          "status": 400,
+          "instance": "/v1/admin/promotion-campaigns/7e4fa8df-c97d-457c-90cf-4a88bbc14405/customer-targeting/edit-sessions/40657777-78f8-4450-bc46-86a15f353b0c/candidates/query",
+          "errorCode": "validation.failed",
+          "traceId": "dcfb4be8d9c70a53963d51d8769b0a40",
+          "correlationId": "d8d6a0fa937f46399f89052ac7f24b73",
+          "requestId": "0HNQK67P78JS5:00000004",
+          "errors": {
+            "Query": [
+              "promotion.validation.customer_input_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "delta-201-400",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "type": "about:blank",
+          "title": "Validation failed.",
+          "status": 400,
+          "instance": "/v1/admin/promotion-campaigns/7e4fa8df-c97d-457c-90cf-4a88bbc14405/customer-targeting/edit-sessions/40657777-78f8-4450-bc46-86a15f353b0c/delta",
+          "errorCode": "validation.failed",
+          "traceId": "e7fda90284924025c95857698a7d6680",
+          "correlationId": "b053b853c74746dcab46a6d4848de877",
+          "requestId": "0HNQK67P78JS4:00000005",
+          "errors": {
+            "request": [
+              "promotion.validation.customer_input_invalid"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "delta-valid-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+            "side": "include",
+            "baseCampaignRevision": 2,
+            "baseSetRevision": 0,
+            "revision": 2,
+            "memberCount": 1,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:16:11.51198+00:00"
+          },
+          "addedCount": 1,
+          "removedCount": 0
+        }
+      }
+    },
+    {
+      "id": "delta-revision-2",
+      "ok": true,
+      "detail": {
+        "session": {
+          "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 2,
+          "memberCount": 1,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:16:11.51198+00:00"
+        },
+        "addedCount": 1,
+        "removedCount": 0
+      }
+    },
+    {
+      "id": "delta-replay-idempotent",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+            "side": "include",
+            "baseCampaignRevision": 2,
+            "baseSetRevision": 0,
+            "revision": 2,
+            "memberCount": 1,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:16:11.51198+00:00"
+          },
+          "addedCount": 1,
+          "removedCount": 0
+        }
+      }
+    },
+    {
+      "id": "stale-409",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "json": {
+          "type": "about:blank",
+          "title": "The draft has changed or is no longer editable. Reload before continuing.",
+          "status": 409,
+          "instance": "/v1/admin/promotion-campaigns/7e4fa8df-c97d-457c-90cf-4a88bbc14405/customer-targeting/edit-sessions/40657777-78f8-4450-bc46-86a15f353b0c/delta",
+          "errorCode": "promotion.authoring.revision_conflict",
+          "traceId": "b2ce0919087ab45d877e831c419f1f80",
+          "correlationId": "047daa4e7fde4013a5a8658aa489ff38",
+          "requestId": "0HNQK67P78JS5:00000006"
+        }
+      }
+    },
+    {
+      "id": "selected-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "rows": [
+            {
+              "customerUserId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+              "displayName": "مشتری توبا",
+              "orderCount": 3,
+              "lastOrderAt": "2026-09-06T21:37:52.057117+00:00",
+              "status": "Active",
+              "isSelected": true
+            }
+          ],
+          "page": 1,
+          "pageSize": 20,
+          "totalCount": 1,
+          "sessionRevision": 2
+        }
+      }
+    },
+    {
+      "id": "probe-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "selectedIds": [
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+          ],
+          "sessionRevision": 2
+        }
+      }
+    },
+    {
+      "id": "committed-before-0",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "side": "include",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "memberCount": 0,
+          "setRevision": 0,
+          "campaignRevision": 2
+        }
+      }
+    },
+    {
+      "id": "confirm-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "side": "include",
+          "baseCampaignRevision": 2,
+          "baseSetRevision": 0,
+          "revision": 3,
+          "memberCount": 1,
+          "state": "confirmed",
+          "expiresAt": "2026-12-07T09:16:11.51198+00:00",
+          "committedCampaignRevision": 3,
+          "committedSetRevision": 2
+        }
+      }
+    },
+    {
+      "id": "committed-after-count",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "side": "include",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "memberCount": 1,
+          "setRevision": 2,
+          "campaignRevision": 3
+        }
+      }
+    },
+    {
+      "id": "reopen-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "d38fa17c-d863-4cc8-bcd5-f9824d0ea87f",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "side": "include",
+          "baseCampaignRevision": 3,
+          "baseSetRevision": 2,
+          "revision": 1,
+          "memberCount": 1,
+          "state": "editing",
+          "expiresAt": "2026-12-07T09:16:12.9160144+00:00"
+        }
+      }
+    },
+    {
+      "id": "remove-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "d38fa17c-d863-4cc8-bcd5-f9824d0ea87f",
+            "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 2,
+            "memberCount": 0,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:16:12.916014+00:00"
+          },
+          "addedCount": 0,
+          "removedCount": 1
+        }
+      }
+    },
+    {
+      "id": "add-back-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "d38fa17c-d863-4cc8-bcd5-f9824d0ea87f",
+            "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 3,
+            "memberCount": 1,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:16:12.916014+00:00"
+          },
+          "addedCount": 1,
+          "removedCount": 0
+        }
+      }
+    },
+    {
+      "id": "preview-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "fingerprint": "E0F06FA1A6AF96ABCA4ED05887437E701500B6EABB85516B5D0D517419E15EFF",
+          "matchingCount": 1
+        }
+      }
+    },
+    {
+      "id": "select-all-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "d38fa17c-d863-4cc8-bcd5-f9824d0ea87f",
+            "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 4,
+            "memberCount": 1,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:16:12.916014+00:00"
+          },
+          "operationId": "244a3531-04aa-4476-9e13-44fbf5eb2e7f",
+          "matchingCount": 1,
+          "addedCount": 0
+        }
+      }
+    },
+    {
+      "id": "clear-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "session": {
+            "sessionId": "d38fa17c-d863-4cc8-bcd5-f9824d0ea87f",
+            "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+            "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+            "side": "include",
+            "baseCampaignRevision": 3,
+            "baseSetRevision": 2,
+            "revision": 5,
+            "memberCount": 0,
+            "state": "editing",
+            "expiresAt": "2026-12-07T09:16:12.916014+00:00"
+          },
+          "addedCount": 0,
+          "removedCount": 1
+        }
+      }
+    },
+    {
+      "id": "cancel-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "sessionId": "d38fa17c-d863-4cc8-bcd5-f9824d0ea87f",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "side": "include",
+          "baseCampaignRevision": 3,
+          "baseSetRevision": 2,
+          "revision": 6,
+          "memberCount": 0,
+          "state": "cancelled",
+          "expiresAt": "2026-12-07T09:16:12.916014+00:00"
+        }
+      }
+    },
+    {
+      "id": "committed-after-cancel",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "json": {
+          "side": "include",
+          "criterionId": "02201f61-d490-408f-80ae-05935add55dc",
+          "selectionSetId": "40657777-78f8-4450-bc46-86a15f353b0c",
+          "memberCount": 1,
+          "setRevision": 2,
+          "campaignRevision": 3
+        }
+      }
+    }
+  ],
+  "cleanup": {
+    "campaign": "0",
+    "trees": "0",
+    "sets": "0",
+    "sessions": "0"
+  }
+}
