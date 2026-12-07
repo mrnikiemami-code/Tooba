@@ -46,6 +46,8 @@ export function createCampaignCustomerSelectionAdapter(
   let active: CampaignCustomerSession | undefined;
   let pending: Pending | undefined;
   let busy = false;
+  let confirming = false;
+  let cancelling = false;
   let matching: { key: string; revision: number; preview: Preview } | undefined;
 
   async function write<T>(run: () => Promise<T>): Promise<T> {
@@ -86,7 +88,7 @@ export function createCampaignCustomerSelectionAdapter(
 
   async function readPage(id: string, query: GridServerQuery, selectedOnly: boolean) {
     const session = requireEditing(id);
-    if (busy || pending) return conflict();
+    if (busy || pending || confirming || cancelling) return conflict();
     // Selected paging uses the backend's stable UserId ordering.
     // Do not silently ignore a requested sort.
     if (selectedOnly && query.sorts.length) throw new RangeError("unsupported-selected-customer-sort");
@@ -95,9 +97,22 @@ export function createCampaignCustomerSelectionAdapter(
     return page;
   }
 
+  async function previewMatching(id: string, revision: number, filter: AppGridSelectionFilterSnapshot) {
+    const s = requireEditing(id, revision);
+    if (busy || pending || confirming || cancelling) return conflict();
+    const query = filterQuery(filter);
+    const result = await api.preview(query);
+    requireEditing(s.sessionId, s.revision);
+    if (busy || pending || confirming || cancelling) return conflict();
+    matching = { key: JSON.stringify(query), revision, preview: result };
+    return result.matchingCount;
+  }
+
   const adapter: AppGridServerSelectionAdapter<CampaignCustomerRow> = {
+    previewMatching,
+    selectedSortSupported: false,
     begin: () => write(async () => {
-      if (active?.state === "editing") return conflict();
+      if (active?.state === "editing" || confirming || cancelling) return conflict();
       const base = expected();
       const s = await idempotent(JSON.stringify(["begin", base]), id => api.begin(id, base.campaignRevision, base.setRevision));
       if (s.state !== "editing" || s.baseCampaignRevision !== base.campaignRevision
@@ -109,18 +124,20 @@ export function createCampaignCustomerSelectionAdapter(
     readSelectedPage: (id, query) => readPage(id, query, true),
     probe: async (id, ids) => {
       const session = requireEditing(id);
-      if (busy || pending) return conflict();
+      if (busy || pending || confirming || cancelling) return conflict();
       const result = await api.probe(id, session.revision, ids);
       requireEditing(id, session.revision);
       return result;
     },
     applyDelta: (id, revision, add, remove) => write(async () => {
       const s = requireEditing(id, revision);
+      if (confirming || cancelling) return conflict();
       const signature = JSON.stringify(["delta", id, revision, add, remove]);
       return advance(await idempotent(signature, op => api.delta(id, revision, op, add, remove)), s);
     }),
     selectAllMatching: (id, revision, filter, _key) => write(async () => {
       const s = requireEditing(id, revision);
+      if (confirming || cancelling) return conflict();
       const query = filterQuery(filter);
       if (!matching || matching.revision !== revision || matching.key !== JSON.stringify(query)) return conflict();
       const preview = matching.preview;
@@ -129,24 +146,51 @@ export function createCampaignCustomerSelectionAdapter(
     }),
     clear: (id, revision) => write(async () => {
       const s = requireEditing(id, revision);
+      if (confirming || cancelling) return conflict();
       return advance(await idempotent(JSON.stringify(["clear", id, revision]),
         op => api.clear(id, revision, op)), s);
     }),
     commit: (id, revision) => write(async (): Promise<CampaignCustomerSelectionCommit> => {
       const s = requireEditing(id, revision);
-      if (pending) return conflict();
-      const result = await api.confirm(id, revision);
+      if (pending || cancelling) return conflict();
+      // Resolve a lost confirm response using this exact session, never a fresh write on a new revision.
+      let result: CampaignCustomerSession;
+      if (confirming) {
+        const known = await api.get(id);
+        if (known.state === "confirmed") result = known;
+        else if (known.state === "editing" && known.revision === revision) result = await api.confirm(id, revision);
+        else return conflict();
+      } else {
+        confirming = true;
+        try { result = await api.confirm(id, revision); }
+        catch (error) {
+          if (error instanceof CampaignCustomerApiError && error.status >= 400 && error.status < 500) confirming = false;
+          throw error;
+        }
+      }
       if (result.selectionSetId !== s.selectionSetId || result.committedCampaignRevision === undefined
           || result.committedSetRevision === undefined) return conflict();
       active = result;
+      confirming = false;
       matching = undefined;
       return { selectionId: result.selectionSetId, selectedCount: result.memberCount,
         campaignRevision: result.committedCampaignRevision, setRevision: result.committedSetRevision };
     }),
     cancel: (id, revision) => write(async () => {
-      requireEditing(id, revision);
-      if (pending) return conflict();
-      await api.cancel(id, revision);
+      const s = requireEditing(id, revision);
+      if (confirming) return conflict();
+      // Cancel may recover an ambiguous staged operation or a lost cancel response.
+      // Never accept an unknown committed state as a successful cancel.
+      let known = s;
+      if (pending || cancelling) known = await api.get(id);
+      if (known.selectionSetId !== s.selectionSetId) return conflict();
+      if (known.state !== "cancelled" && known.state !== "expired") {
+        if (known.state !== "editing") return conflict();
+        cancelling = true;
+        await api.cancel(id, known.revision);
+      }
+      cancelling = false;
+      pending = undefined;
       active = undefined;
       matching = undefined;
     }),
@@ -160,15 +204,6 @@ export function createCampaignCustomerSelectionAdapter(
       : Promise.reject(new CampaignCustomerApiError(409, "promotion.authoring.revision_conflict")),
     /** Call BEFORE presenting the confirmation and keep its exact predicate/count frozen.
      * Shared dialog wiring is required; never call this implicitly after user confirmation. */
-    previewMatching: async (id: string, revision: number, filter: AppGridSelectionFilterSnapshot) => {
-      const s = requireEditing(id, revision);
-      if (busy || pending) return conflict();
-      const query = filterQuery(filter);
-      const result = await api.preview(query);
-      requireEditing(s.sessionId, s.revision);
-      if (busy || pending) return conflict();
-      matching = { key: JSON.stringify(query), revision, preview: result };
-      return result.matchingCount;
-    },
+    previewMatching,
   };
 }
