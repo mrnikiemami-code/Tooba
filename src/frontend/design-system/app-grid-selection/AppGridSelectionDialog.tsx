@@ -12,7 +12,7 @@ import {
   createAppGridSelectionOperationKey,
   getAppGridSelectionPageDelta,
   hasAppGridSelectionFilters,
-  type AppGridSelectionFilterSnapshot,
+  type AppGridSelectionFilterSnapshot, type AppGridServerSelectionCommit,
   type AppGridServerSelectionSnapshot,
 } from "./server-selection.ts";
 
@@ -100,6 +100,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const serverAdapter = serverSelection?.adapter;
   const serverErrorLabel = serverSelection?.labels.errorLabel;
   const serverCommittedRef = useRef(false);
+  const serverCommitReceiptRef = useRef<AppGridServerSelectionCommit | null>(null);
   const serverOpenRef = useRef(open);
   const serverProbeRevision = useRef(0);
   const serverReadGeneration = useRef(0);
@@ -143,7 +144,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       serverReadGeneration.current += 1;
       serverProbeRevision.current += 1;
       setServerAllMatchingCompleted(false);
-      serverCommittedRef.current = false;
+      serverCommittedRef.current = false; serverCommitReceiptRef.current = null;
       setCurrentQuery({
         page: 1,
         pageSize: pickerOptions?.pageSize ?? 20,
@@ -352,7 +353,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     setConfirmationError(null);
     if (serverSelection) {
       const session = serverSessionRef.current;
-      if (!session || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview) return;
+      if (!session || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview || serverCommittedRef.current) { setServerPageSelectedIds(ids => [...ids]); return; }
       if (pageRows.length !== pageIds.current.size || pageRows.some(row => !pageIds.current.has(row.id))) return;
       const delta = getAppGridSelectionPageDelta(serverPageSelectedIds, rows, pageRows);
       const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
@@ -527,7 +528,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     if (!serverSelection) { onClose(); return; }
     if (serverBusyRef.current) return;
     const session = serverSessionRef.current;
-    if (!session || serverCommittedRef.current) { onClose(); return; }
+    if (serverCommittedRef.current) return; // A confirmed receipt must be acknowledged, not cancelled.
+    if (!session) { onClose(); return; }
     setBusy(true);
     setServerError(null);
     try {
@@ -549,7 +551,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       setBusy(true);
       setServerError(null);
       try {
-        const committed = await serverSelection.adapter.commit(session.selectionId, session.revision);
+        const committed = serverCommitReceiptRef.current ?? await serverSelection.adapter.commit(session.selectionId, session.revision);
+        serverCommitReceiptRef.current = committed;
         serverCommittedRef.current = true;
         await onConfirmServerSelection(committed);
         onClose();
