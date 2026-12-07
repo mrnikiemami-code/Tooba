@@ -25,7 +25,7 @@ test("commercial create sends no owner or fixture identity and reads the actual 
 test("seller list binds authenticated owner and page size; no body authority", async () => {
   let path = "";
   const api = createCommercialCampaignApi({ kind: "seller" }, async url => {
-    path = url; return json({ rows: [draft], totalCount: 1, page: 2, pageSize: 20 });
+    path = url; return json({ rows: [draft], totalCount: 21, page: 2, pageSize: 20 });
   }, seller);
   assert.equal((await api.list(2)).rows[0].campaignId, id);
   assert.equal(path, "/v1/seller/promotion-campaigns?page=2&pageSize=20");

@@ -75,7 +75,8 @@ internal static class CommercialCampaignEndpoints
         var authorized = await access.RequireAsync(context, campaignId, false, token);
         var result = await sender.Send(new GetPromotionCampaignDraftQuery(new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId)), token);
         if (result.IsFailure) return api.From(result);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(authorized.Scope, authorized.Grant, result.Value.SellerPartyId);
+        if (result.Value.SellerPartyId != authorized.Grant.SellerPartyId)
+            throw new SemanticException(new SemanticError(PromotionErrorCodes.Missing));
         return api.From(result);
     }
 }

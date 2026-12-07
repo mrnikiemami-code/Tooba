@@ -14,7 +14,7 @@ export { loadPromotionReferencePage, mapPromotionReferencePage, PROMOTION_REFERE
 export { CampaignCustomerMultiSelect, type CampaignCustomerMultiSelectProps } from "./components/campaign-customer-multi-select.tsx";
 export { CampaignCustomerSelectionReview } from "./components/campaign-customer-selection-review.tsx";
 export { createCampaignCustomerSelectionApi, campaignCustomerPath, type CampaignCustomerScope, type CampaignCustomerCommitted } from "./api/campaign-customer-selection-api.ts";
-export { createAdminCampaignCustomerRequest } from "./api/campaign-customer-request.ts";
+export { createAdminCampaignCustomerRequest, createScopedCampaignCustomerRequest } from "./api/campaign-customer-request.ts";
 export type { CampaignCustomerSelectionCommit } from "./api/campaign-customer-selection-adapter.ts";
 
 export { createCampaignCustomerTreeApi, type CampaignCustomerTreeDefinition, type CampaignCustomerTreeNode, type CampaignCustomerTreeReceipt, type CampaignCustomerTreeSnapshot } from "./api/campaign-customer-tree-api.ts";

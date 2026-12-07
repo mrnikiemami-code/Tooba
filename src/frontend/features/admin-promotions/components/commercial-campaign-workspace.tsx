@@ -72,8 +72,10 @@ function ScopedWorkspace({ owner, authenticatedSellerPartyId, authorityKey, requ
   const create = () => {
     if (!valid || busy || unknownCreate || !createOpen) return;
     void run(async active => {
+      let accepted = false;
       try {
         const receipt = await api.create({ name, effectiveFrom: from, effectiveTo: to || null });
+        accepted = true;
         if (!active()) return;
         setCreateOpen(false);
         setName(""); setFrom(""); setTo("");
@@ -84,7 +86,7 @@ function ScopedWorkspace({ owner, authenticatedSellerPartyId, authorityKey, requ
       } catch (reason) {
         if (active()) {
           // A successful POST followed by a failed read is also an outcome to reconcile through list.
-          if (!(reason instanceof CampaignCustomerApiError) || reason.status === 0 || reason.status >= 500
+          if (accepted || !(reason instanceof CampaignCustomerApiError) || reason.status === 0 || reason.status >= 500
               || reason.status === 404 || reason.status === 409) {
             setUnknownCreate(true); setCreateOpen(false); setPage(null);
           }
