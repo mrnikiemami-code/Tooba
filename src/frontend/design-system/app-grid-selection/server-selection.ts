@@ -35,6 +35,10 @@ export type AppGridServerSelectionAdapter<T extends { id: string }> = {
     add: readonly string[],
     remove: readonly string[],
   ) => Promise<AppGridServerSelectionSnapshot>;
+  /** Optional authoritative preview, obtained before the user confirms a frozen predicate. */
+  previewMatching?: (selectionId: string, expectedRevision: number, filter: AppGridSelectionFilterSnapshot) => Promise<number>;
+  /** Some backends only support stable identity order for the selected page. */
+  selectedSortSupported?: boolean;
   /** Adds the immutable server-side snapshot of all records matching this query. */
   selectAllMatching: (
     selectionId: string,
@@ -63,6 +67,9 @@ export type AppGridServerSelectionLabels = {
   clearLabel: string;
   errorLabel: string;
   sessionErrorLabel: string;
+  /** Optional localized typed error and explicit retry label. */
+  resolveError?: (error: unknown) => string;
+  retryLabel?: string;
 };
 
 function cloneFilterValue(value: GridFilterValue): GridFilterValue {
