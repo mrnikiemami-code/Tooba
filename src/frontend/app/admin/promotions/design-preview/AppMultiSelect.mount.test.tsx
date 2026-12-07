@@ -11,6 +11,7 @@ import {
   q,
   qq,
   setInputValue,
+  waitFor,
 } from "../../../../features/order-carrier-execution/test-dom-harness.ts";
 import { AppMultiSelect, type AppMultiSelectServerProps } from "../../../../design-system";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -195,6 +196,79 @@ test("local AppMultiSelect bulk action keeps the popup open and respects search 
     await click(q(dropdown, '[data-testid="shared-membership-select-filter-all"]'));
     await click(bulk);
     assert.equal(trigger.textContent, "6 selected");
+  } finally {
+    await tree.unmount();
+  }
+});
+
+
+test("server AppMultiSelect waits for begin, previews before staging, and awaits cancellation", async () => {
+  const events: string[] = [];
+  type Snapshot = import("../../../../design-system").AppGridServerSelectionSnapshot;
+  let resolveBegin!: (value: Snapshot) => void;
+  let resolveCancel!: () => void;
+  const initial: Snapshot = { selectionId: "session-one", revision: 1, selectedCount: 0, state: "editing" };
+  let committedCalls = 0;
+  const props: AppMultiSelectServerProps<{ id: string }> = {
+    mode: "server", value: null, onChange: () => { committedCalls++; },
+    label: "Customers", selectedCountLabel: String, testId: "s07-select",
+    dialog: {
+      columns: [{ id: "name", header: "Customer", accessor: row => row.id, width: 180, minWidth: 90 }],
+      queryAdapter: async () => { events.push("page"); return { rows: [{ id: "one" }], total: 15000 }; },
+      gridId: "s07-test", testId: "s07-dialog", allLabel: "All", selectedLabel: "Selected",
+      confirmLabel: "Save", cancelLabel: "Cancel", emptyLabel: "Empty",
+      serverSelection: {
+        adapter: {
+          begin: () => { events.push("begin"); return new Promise(resolve => { resolveBegin = resolve; }); },
+          readSelectedPage: async () => ({ rows: [], total: 14999 }),
+          probe: async () => [],
+          previewMatching: async () => { events.push("preview"); return 14999; },
+          applyDelta: async () => { throw new Error("unexpected delta"); },
+          selectAllMatching: async (_id, revision) => {
+            assert.equal(revision, 1);
+            events.push("stage");
+            return { ...initial, revision: 2, selectedCount: 14999 };
+          },
+          clear: async () => { throw new Error("unexpected clear"); },
+          commit: async () => { throw new Error("unexpected commit"); },
+          cancel: (_id, revision) => {
+            assert.equal(revision, 2); events.push("cancel");
+            return new Promise(resolve => { resolveCancel = resolve; });
+          },
+        },
+        labels: {
+          selectAllMatchingLabel: "Select all", resultCountLabel: String, description: String,
+          confirmationTitle: "Confirm matching", confirmationDescription: n => String(n),
+          confirmLabel: "Stage", cancelLabel: "Back", processingLabel: "Working",
+          completedLabel: String, clearLabel: "Clear", errorLabel: "Error", sessionErrorLabel: "Session error",
+          retryLabel: "Retry",
+        },
+      },
+    },
+  };
+  const tree = await mount(createElement(AppMultiSelect<{ id: string }>, props));
+  try {
+    assert.deepEqual(events, []);
+    await click(q(tree.container, '[data-testid="s07-select"]'));
+    assert.deepEqual(events, ["begin"]);
+    await act(async () => { resolveBegin(initial); });
+    const bulk = () => q(tree.container, '[data-testid="s07-dialog-server-select-all-matching"]') as HTMLButtonElement;
+    await waitFor(() => !bulk().disabled);
+    await click(bulk());
+    const section = q(tree.container, '[data-testid="s07-dialog-server-all-matching-confirmation"]');
+    assert.match(section.textContent ?? "", /14999/);
+    assert.equal(events.filter(event => event === "stage").length, 0);
+    await click(qq(section, "button")[1]!);
+    assert.equal(events.filter(event => event === "preview").length, 1);
+    assert.equal(events.filter(event => event === "stage").length, 1);
+    await waitFor(() => q(tree.container, '[data-testid="s07-dialog-count"]').textContent?.includes("14,999")
+      || q(tree.container, '[data-testid="s07-dialog-count"]').textContent?.includes("۱۴٬۹۹۹") || false);
+    await click(q(tree.container, '[data-testid="s07-dialog-cancel"]'));
+    assert.equal(q(tree.container, '[data-testid="s07-select"]').getAttribute("aria-expanded"), "true");
+    assert.equal(events.filter(event => event === "cancel").length, 1);
+    await act(async () => { resolveCancel(); });
+    assert.equal(q(tree.container, '[data-testid="s07-select"]').getAttribute("aria-expanded"), "false");
+    assert.equal(committedCalls, 0);
   } finally {
     await tree.unmount();
   }
