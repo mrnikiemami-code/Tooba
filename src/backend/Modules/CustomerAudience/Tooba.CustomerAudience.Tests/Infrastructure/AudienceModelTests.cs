@@ -20,5 +20,15 @@ public sealed class AudienceModelTests
         var label = db.Model.FindEntityType(typeof(AudienceMasterLabel))!;
         Assert.Single(label.GetForeignKeys());
         Assert.Equal(entity, label.GetForeignKeys().Single().PrincipalEntityType);
+        var period = db.Model.FindEntityType(typeof(AudienceAssignmentPeriod))!;
+        var currentLevel = period.GetIndexes().Single(i => i.GetDatabaseName() == "ux_audience_current_level");
+        var currentGroup = period.GetIndexes().Single(i => i.GetDatabaseName() == "ux_audience_current_group");
+        Assert.True(currentLevel.IsUnique);
+        Assert.True(currentGroup.IsUnique);
+        Assert.Contains("kind = 1", currentLevel.GetFilter()!);
+        Assert.Contains("kind = 2", currentGroup.GetFilter()!);
+        Assert.Contains(period.GetForeignKeys(), f => f.PrincipalEntityType == entity && f.Properties.Count == 5);
+        var state = db.Model.FindEntityType(typeof(AudienceCustomerState))!;
+        Assert.True(state.FindProperty(nameof(AudienceCustomerState.Revision))!.IsConcurrencyToken);
     }
 }

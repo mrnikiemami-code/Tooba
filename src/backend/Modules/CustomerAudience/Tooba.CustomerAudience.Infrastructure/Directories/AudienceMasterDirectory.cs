@@ -13,14 +13,14 @@ using Tooba.Localization.Contracts.Ports;
 namespace Tooba.CustomerAudience.Infrastructure.Directories;
 
 /// <summary>خواندن و نوشتن مراجع در محدوده دقیق، بدون دسترسی به جداول خارجی.</summary>
-public sealed class AudienceMasterDirectory(CustomerAudienceDbContext db, ILanguageLookup languages, IClock clock, IIdGenerator ids)
+public sealed class AudienceMasterDirectory(CustomerAudienceDbContext db, ILanguageLookup languages, IClock clock, IIdGenerator ids, AudienceScopeGuard guard)
     : IAudienceMasterStore, ICustomerAudienceDirectory
 {
     /// <inheritdoc />
     public async Task<AudienceReference> CreateAsync(AudienceScope scope, AudienceReferenceKind kind, string code,
         IReadOnlyList<AudienceLabelValue> labels, CancellationToken token)
     {
-        AudienceMaster.RequireScope(scope, kind);
+        guard.Require(scope, kind);
         await RequireLabelsAsync(labels, token);
         var master = AudienceMaster.Create(ids.NewId(), scope, kind, code, labels, clock.UtcNow);
         db.Masters.Add(master);
@@ -87,7 +87,7 @@ public sealed class AudienceMasterDirectory(CustomerAudienceDbContext db, ILangu
 
     private IQueryable<AudienceMaster> Scoped(AudienceScope scope, AudienceReferenceKind kind)
     {
-        AudienceMaster.RequireScope(scope, kind);
+        guard.Require(scope, kind);
         var tenant = scope.TenantId ?? "";
         var seller = scope.SellerPartyId ?? Guid.Empty;
         return db.Masters.Where(x => x.TenantKey == tenant && x.Market == scope.Market && x.SellerKey == seller && x.Kind == kind);

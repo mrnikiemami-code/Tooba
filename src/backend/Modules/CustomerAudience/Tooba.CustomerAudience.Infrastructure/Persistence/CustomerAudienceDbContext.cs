@@ -20,6 +20,8 @@ public sealed class CustomerAudienceDbContext(DbContextOptions<CustomerAudienceD
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new AudienceMasterMapping());
         modelBuilder.ApplyConfiguration(new AudienceMasterLabelMapping());
+        modelBuilder.ApplyConfiguration(new AudienceCustomerStateMapping());
+        modelBuilder.ApplyConfiguration(new AudienceAssignmentPeriodMapping());
     }
 }
 
