@@ -1,6 +1,16 @@
 /** Central customer-target text resources; language availability is owned by the registry. */
 const fa = {
   customerTargetTitle: "مشتریان مشمول کمپین",
+  saveCustomerTree: "ذخیره شرایط مشتریان",
+  reloadCustomerTree: "بازخوانی از سرور",
+  customerTreeSaved: "شرایط مشتریان ذخیره و بازخوانی شد.",
+  customerTreePending: "برای مدیریت انتخاب مشتریان، ابتدا تغییرات شرایط را ذخیره کنید.",
+  customerTreeRemovalBlocked: "ابتدا انتخاب‌های معیار را در پنجره مشتریان پاک و تأیید کنید. معیار مرجع بدون قرارداد معتبر قابل حذف یا تغییر نیست.",
+  customerTreeReferenceUnavailable: "مقادیر واقعی این نوع شرط هنوز از مرجع اصلی در دسترس نیست.",
+  customerTreeReloadConfirm: "تغییرات ذخیره‌نشده کنار گذاشته شود و اطلاعات از سرور بازخوانی شود؟",
+  customerTreeCommitNote: "تأیید داخل پنجره انتخاب مشتریان، انتخاب همان معیار را در سرور ذخیره می‌کند.",
+  customerTreeConflict: "اطلاعات کمپین تغییر کرده یا نتیجه ذخیره نامشخص است. قبل از ادامه از سرور بازخوانی کنید.",
+  customerTreeNotSaved: "شرایط مشتریان هنوز ذخیره نشده‌اند.",
   selectionRetry: "تلاش مجدد",
   selectionOperationFailed: "عملیات انتخاب انجام نشد. دوباره تلاش کنید یا انصراف دهید.",
   selectionSessionFailed: "نشست انتخاب باز نشد. دوباره تلاش کنید.",
@@ -87,6 +97,16 @@ const fa = {
 };
 const en: typeof fa = {
   customerTargetTitle: "Customers covered by the campaign",
+  saveCustomerTree: "Save customer criteria",
+  reloadCustomerTree: "Reload from server",
+  customerTreeSaved: "Customer criteria saved and reloaded.",
+  customerTreePending: "Save the criteria changes before managing customer selection.",
+  customerTreeRemovalBlocked: "Clear and confirm the criterion selection in its customer dialog first. A reference criterion without a valid contract cannot be removed or changed.",
+  customerTreeReferenceUnavailable: "Actual values for this criterion are not yet available from their owning directory.",
+  customerTreeReloadConfirm: "Discard unsaved changes and reload from the server?",
+  customerTreeCommitNote: "Confirming in a customer selection dialog saves that criterion's selection to the server.",
+  customerTreeConflict: "The campaign changed or the save outcome is unknown. Reload from the server before continuing.",
+  customerTreeNotSaved: "Customer criteria have not been saved.",
   selectionRetry: "Retry",
   selectionOperationFailed: "Selection operation failed. Retry or cancel.",
   selectionSessionFailed: "Could not open the selection session. Retry.",
