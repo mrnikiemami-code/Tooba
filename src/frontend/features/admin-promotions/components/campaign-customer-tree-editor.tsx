@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { AppConditionBuilder, Button, Select, type AppConditionBuilderLabels } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionCustomerMessagesFor } from "../../../lib/i18n/promotion-customer-messages.ts";
@@ -28,7 +28,10 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
   const format = new Intl.NumberFormat(locale.culture);
   const tabId = useId();
   const [side, setSide] = useState<CampaignCustomerSide>("include");
-  const state = useCampaignCustomerTree(scope, request);
+  const scopePath = campaignCustomerTreePath(scope);
+  // Parent renders may allocate equivalent scope objects; do not discard a dirty tree on identity-equivalent renders.
+  const stableScope = useMemo(() => scope, [scopePath]);
+  const state = useCampaignCustomerTree(stableScope, request);
   const { draft, snapshot, dirty, busy, error, notice } = state;
   const disabled = readOnly || busy || error !== null;
   const labels: AppConditionBuilderLabels = {
@@ -87,7 +90,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
     {notice === "saved" && <p role="status" className="text-sm text-success">{copy.customerTreeSaved}</p>}
     {draft && snapshot && <>
       {dirty && <p role="status" className="text-sm text-warning">{snapshot.definition ? copy.customerTreePending : copy.customerTreeNotSaved}</p>}
-      <div className="grid min-w-0 grid-cols-3 gap-1 sm:gap-2" role="tablist" aria-label={copy.customerTargeting}>
+      <div className="grid min-w-0 grid-cols-3 gap-1 sm:gap-2" role="tablist" aria-orientation="horizontal" aria-label={copy.customerTargeting}>
         {(["all", "selected", "exclude"] as const).map(tab => <Button type="button" key={tab} role="tab"
           id={tabId + "-" + tab} aria-controls={tabId + "-panel"} aria-selected={activeTab === tab}
           tabIndex={activeTab === tab ? 0 : -1}
@@ -98,7 +101,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
           onClick={() => selectTab(tab)} onKeyDown={onTabKey}>
           {tab === "all" ? copy.allCustomers : tab === "selected" ? copy.dynamicSelection : <>
             <span className="min-w-0">{copy.excludedCustomers}</span>
-            <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-warning">{format.format(excludedCount)}</span>
+            <span data-testid="s08-excluded-count" className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-warning">{format.format(excludedCount)}</span>
           </>}
         </Button>)}
       </div>
@@ -116,7 +119,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
             maxNodes={256 - draft.nodes.filter(n => n.side !== side).length} createGroupId={() => crypto.randomUUID()}
             renderConditionLabel={criterionLabel}
             renderAddCondition={({ disabled: blocked, onAdd }) => <Select aria-label={copy.chooseASelectionType}
-              value="" disabled={blocked || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")} onChange={event => {
+              data-testid={"s08-add-" + side} value="" disabled={blocked || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")} onChange={event => {
                 if (event.target.value !== "direct_customer" || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")) return;
                 const id = crypto.randomUUID();
                 onAdd({ kind: "condition", id, value: { id, kind: "direct_customer", operator: "in" } });
