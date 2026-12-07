@@ -31,7 +31,7 @@ test("commitSearchQuery clears search on empty draft", () => {
 test("normal AppDataGrid search commits on Enter; picker debounce is opt-in", () => {
   const source = readFileSync(join(dir, "AppDataGrid.tsx"), "utf8");
   const normal = source.match(/function commitSearch\(\) \{([\s\S]*?)\n  \}/)?.[1];
-  const debounce = source.match(/useEffect\(\(\) => \{\s*if \(!pickerOptions \|\| !pickerSearchTouched\.current\) return;([\s\S]*?)\}, \[searchInput, pickerOptions, load\]\);/)?.[1];
+  const debounce = source.match(/useEffect\(\(\) => \{\s*if \(!pickerOptions \|\| !pickerSearchTouched\.current\) return;([\s\S]*?)\}, \[searchInput, pickerOptions\?\.searchDebounceMs, load\]\);/)?.[1];
   assert.ok(normal);
   assert.ok(debounce);
   assert.match(normal, /if \(pickerOptions\) return;/);

@@ -26,6 +26,13 @@ export function AdvancedFilterDrawer({
   children: ReactNode;
 }) {
   const [entered, setEntered] = useState(false);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    // A native modal dialog lives in the browser top layer; a body portal would sit behind
+    // it even with a higher z-index. Keep the drawer in the active dialog when nested.
+    setPortalContainer(open ? document.querySelector<HTMLElement>("dialog[open]") : null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -46,7 +53,7 @@ export function AdvancedFilterDrawer({
   if (!open) return null;
 
   return (
-    <Portal>
+    <Portal container={portalContainer ?? undefined}>
       <div
         className={cn(
           "fixed inset-0 z-[var(--z-drawer)] transition-opacity duration-150",
