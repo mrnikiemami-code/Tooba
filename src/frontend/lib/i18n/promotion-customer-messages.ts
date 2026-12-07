@@ -1,6 +1,14 @@
 /** Central customer-target text resources; language availability is owned by the registry. */
 const fa = {
   customerTargetTitle: "مشتریان مشمول کمپین",
+  selectionRetry: "تلاش مجدد",
+  selectionOperationFailed: "عملیات انتخاب انجام نشد. دوباره تلاش کنید یا انصراف دهید.",
+  selectionSessionFailed: "نشست انتخاب باز نشد. دوباره تلاش کنید.",
+  selectionConflict: "وضعیت انتخاب تغییر کرده یا نتیجه عملیات هنوز مشخص نیست. همان عملیات را دوباره بررسی کنید یا انصراف دهید.",
+  selectionDenied: "دسترسی به این انتخاب مجاز نیست.",
+  selectionUnavailable: "سرویس انتخاب در دسترس نیست. دوباره تلاش کنید.",
+  selectedCustomers: "مشتریان انتخاب‌شده",
+  selectionCount: "{value} مشتری انتخاب‌شده",
   directCustomerSelection: "انتخاب مستقیم مشتری",
   membershipLevel: "سطح عضویت",
   customerGroups: "گروه مشتریان",
@@ -79,6 +87,14 @@ const fa = {
 };
 const en: typeof fa = {
   customerTargetTitle: "Customers covered by the campaign",
+  selectionRetry: "Retry",
+  selectionOperationFailed: "Selection operation failed. Retry or cancel.",
+  selectionSessionFailed: "Could not open the selection session. Retry.",
+  selectionConflict: "Selection changed or the operation outcome is not yet known. Retry the same operation or cancel.",
+  selectionDenied: "Access to this selection is denied.",
+  selectionUnavailable: "Selection service is unavailable. Retry.",
+  selectedCustomers: "Selected customers",
+  selectionCount: "{value} customers selected",
   directCustomerSelection: "Direct customer selection",
   membershipLevel: "Membership level",
   customerGroups: "Customer groups",
