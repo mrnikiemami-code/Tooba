@@ -169,8 +169,22 @@ public sealed class CampaignCustomerSellerFixtureHttpTests(ITestOutputHelper out
             await CancelAsync(client, a.Actor, a.Seller, reopenPath, 2, "seller-cancel");
             await AssertCommittedAsync(client, a.Actor, a.Seller, pathA + committed);
             Assert.Equal(new[] { a.Customer }, await CommittedIdsAsync(connection, a.Campaign));
-            await CancelAsync(client, b.Actor, b.Seller, sessionPathB, 1, "seller-B-cancel");
+            var preview = await Send(client, b.Actor, b.Seller, HttpMethod.Post, pathB + "/matching/preview",
+                Query, HttpStatusCode.OK, null, "seller-B-matching-preview");
+            Assert.Equal(1, preview.GetProperty("matchingCount").GetInt32());
+            var all = await Send(client, b.Actor, b.Seller, HttpMethod.Post, sessionPathB + "/select-all",
+                new { operationId = Guid.NewGuid(), expectedRevision = 1L, expectedMatchingCount = 1,
+                    confirmedFingerprint = preview.GetProperty("fingerprint").GetString(), query = Query },
+                HttpStatusCode.OK, null, "seller-B-select-all");
+            Assert.Equal(1, all.GetProperty("addedCount").GetInt32());
+            var allRevision = all.GetProperty("session").GetProperty("revision").GetInt64();
+            await AssertPageAsync(client, b.Actor, b.Seller, sessionPathB, "selected/query", allRevision, b.Customer);
             Assert.Empty(await CommittedIdsAsync(connection, b.Campaign));
+            var confirmedB = await Send(client, b.Actor, b.Seller, HttpMethod.Post, sessionPathB + "/confirm",
+                new { expectedRevision = allRevision }, HttpStatusCode.OK, null, "seller-B-confirm");
+            Assert.Equal("confirmed", confirmedB.GetProperty("state").GetString());
+            Assert.Equal(new[] { b.Customer }, await CommittedIdsAsync(connection, b.Campaign));
+            Assert.Equal(new[] { a.Customer }, await CommittedIdsAsync(connection, a.Campaign));
             output.WriteLine("Seller exact scoped membership, foreign customer/market rejection, independent admin read and persisted cancellation verified.");
         }
         finally
@@ -354,9 +368,24 @@ public sealed class CampaignCustomerSellerFixtureHttpTests(ITestOutputHelper out
         Guid[] roles = [a.Role, b.Role];
         Guid[] sellers = [a.Seller, b.Seller];
         Guid[] checkouts = [a.Checkout, b.Checkout, excludedCheckout];
-        Guid[] sessions, sets;
-        await using (var db = PromotionDb(connection))
+        Guid[] sessions = [], sets = [];
+        var errors = new List<Exception>();
+        // Independent module cleanup attempts: a failure in Promotion must not prevent
+        // the removal of temporary grants or Order rows. Keep the recovery journal on any failure.
+        try
         {
+            await using var db = AccessDb(connection);
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.Assignments.Where(x => roles.Contains(x.RoleId)).ExecuteDeleteAsync();
+            await db.RolePermissions.Where(x => roles.Contains(x.RoleId)).ExecuteDeleteAsync();
+            await db.SellerCeilings.Where(x => sellers.Contains(x.SellerPartyId)).ExecuteDeleteAsync();
+            await db.Roles.Where(x => roles.Contains(x.Id)).ExecuteDeleteAsync();
+            await tx.CommitAsync();
+        }
+        catch (Exception ex) { errors.Add(ex); }
+        try
+        {
+            await using var db = PromotionDb(connection);
             await using var tx = await db.Database.BeginTransactionAsync();
             sessions = await db.Set<CampaignCustomerEditSession>().Where(x => campaigns.Contains(x.CampaignId))
                 .Select(x => x.SessionId).ToArrayAsync();
@@ -368,19 +397,21 @@ public sealed class CampaignCustomerSellerFixtureHttpTests(ITestOutputHelper out
             await db.Set<CommercialCampaign>().Where(x => campaigns.Contains(x.CampaignId)).ExecuteDeleteAsync();
             await tx.CommitAsync();
         }
-        await using (var db = OrderDb(connection))
-            await db.Checkouts.Where(x => checkouts.Contains(x.CheckoutId)).ExecuteDeleteAsync();
-        await using (var db = AccessDb(connection))
+        catch (Exception ex) { errors.Add(ex); }
+        try
         {
-            await using var tx = await db.Database.BeginTransactionAsync();
-            await db.Assignments.Where(x => roles.Contains(x.RoleId)).ExecuteDeleteAsync();
-            await db.RolePermissions.Where(x => roles.Contains(x.RoleId)).ExecuteDeleteAsync();
-            await db.SellerCeilings.Where(x => sellers.Contains(x.SellerPartyId)).ExecuteDeleteAsync();
-            await db.Roles.Where(x => roles.Contains(x.Id)).ExecuteDeleteAsync();
-            await tx.CommitAsync();
+            await using var db = OrderDb(connection);
+            await db.Checkouts.Where(x => checkouts.Contains(x.CheckoutId)).ExecuteDeleteAsync();
         }
-        await AssertNoFixtureRowsAsync(connection, a, b, denied, excludedCustomer, excludedCheckout,
-            excludedOrder, sessions, sets);
+        catch (Exception ex) { errors.Add(ex); }
+        try
+        {
+            await AssertNoFixtureRowsAsync(connection, a, b, denied, excludedCustomer, excludedCheckout,
+                excludedOrder, sessions, sets);
+        }
+        catch (Exception ex) { errors.Add(ex); }
+        if (errors.Count != 0)
+            throw new AggregateException("Fixture cleanup incomplete: retain local journal; no rerun before recovery.", errors);
     }
 
     private static async Task AssertNoFixtureRowsAsync(string connection, OwnerFixture a, OwnerFixture b,
