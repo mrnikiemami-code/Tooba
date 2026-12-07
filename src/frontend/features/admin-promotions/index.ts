@@ -10,3 +10,9 @@ export {
 } from "./api/promotions-api.ts";
 
 export { loadPromotionReferencePage, mapPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE, type PromotionReferencePage, type PromotionPagedReferenceKind } from "./api/condition-reference-api.ts";
+
+export { CampaignCustomerMultiSelect, type CampaignCustomerMultiSelectProps } from "./components/campaign-customer-multi-select.tsx";
+export { CampaignCustomerSelectionReview } from "./components/campaign-customer-selection-review.tsx";
+export { createCampaignCustomerSelectionApi, campaignCustomerPath, type CampaignCustomerScope, type CampaignCustomerCommitted } from "./api/campaign-customer-selection-api.ts";
+export { createAdminCampaignCustomerRequest } from "./api/campaign-customer-request.ts";
+export type { CampaignCustomerSelectionCommit } from "./api/campaign-customer-selection-adapter.ts";
