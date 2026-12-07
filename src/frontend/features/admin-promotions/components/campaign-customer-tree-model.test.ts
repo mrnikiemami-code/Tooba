@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canEditCustomerTree, customerTreeSide, emptyCustomerTree, matchesCustomerCommit, replaceCustomerTreeSide, sameCustomerTree } from "./campaign-customer-tree-model.ts";
+import { canEditCustomerTree, customerTreeSide, emptyCustomerTree, matchesCustomerCommit, matchesCustomerTreeSave, replaceCustomerTreeSide, sameCustomerTree } from "./campaign-customer-tree-model.ts";
 import type { CampaignCustomerTreeDefinition, CampaignCustomerTreeSnapshot } from "../api/campaign-customer-tree-api.ts";
 import type { CampaignCustomerCommitted } from "../api/campaign-customer-selection-api.ts";
 
@@ -68,4 +68,23 @@ test("only exact independent receipt advances shared campaign revision", () => {
   assert.equal(matchesCustomerCommit(before, next, id(4), { ...receipt, selectionId: id(5) }), false);
   const other = { ...next.committed.get(id(3))!, memberCount: 1 };
   assert.equal(matchesCustomerCommit(before, { ...next, committed: new Map(next.committed).set(id(3), other) }, id(4), receipt), false);
+});
+
+test("topology saves must preserve each surviving committed reference and cannot create populated new sets", () => {
+  const before = snapshot(4);
+  const after = snapshot(5);
+  const next = { ...definition, mode: "all" as const };
+  const valid = { ...after, definition: next };
+  assert.ok(matchesCustomerTreeSave(before, valid, next));
+  const changed = { ...after.committed.get(id(3))!, memberCount: 1 };
+  assert.equal(matchesCustomerTreeSave(before, { ...valid, committed: new Map(after.committed).set(id(3), changed) }, next), false);
+  const removed = { ...definition, nodes: definition.nodes.filter(n => n.id !== id(4)) };
+  const remaining = new Map(after.committed);
+  remaining.delete(id(4));
+  assert.ok(matchesCustomerTreeSave(before, { ...after, definition: removed, committed: remaining }, removed));
+  const added: CampaignCustomerTreeDefinition = { ...definition, nodes: [...definition.nodes,
+    { id: id(7), parentId: id(1), side: "include", sortOrder: 1, kind: "direct_customer", operator: "in" }] };
+  const newEntry: CampaignCustomerCommitted = { side: "include", criterionId: id(7), campaignRevision: 5, setRevision: 0, memberCount: 0 };
+  assert.ok(matchesCustomerTreeSave(before, { ...after, definition: added, committed: new Map(after.committed).set(id(7), newEntry) }, added));
+  assert.equal(matchesCustomerTreeSave(before, { ...after, definition: added, committed: new Map(after.committed).set(id(7), { ...newEntry, memberCount: 1 }) }, added), false);
 });
