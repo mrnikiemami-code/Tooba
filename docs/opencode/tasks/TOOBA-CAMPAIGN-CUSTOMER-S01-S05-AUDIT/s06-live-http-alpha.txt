@@ -1,0 +1,8 @@
+create=201 campaign=01a24f2a-a122-7000-a3b3-3d9d57bd3290
+tree_admin=404
+{"type":"about:blank","title":"Promotion was not found.","status":404,"instance":"/v1/admin/promotion-campaigns/01a24f2a-a122-7000-a3b3-3d9d57bd3290/customer-targeting/tree","errorCode":"promotion.missing","traceId":"912d644cdef1529d7fc8328019ef9106","correlationId":"d9fe92652557440c990d288bfe9a8fc6","requestId":"0HNQK594O9JL4:00000001"}
+tree_anon=401
+tree_random=404
+tree_seller=403
+invalid_create=400
+{"type":"about:blank","title":"The campaign data is invalid.","status":400,"instance":"/v1/admin/promotions/authoring-drafts","errorCode":"campaign.validation","traceId":"8414622cd74fed971c6ae367a0301fa2","correlationId":"5e09a89e35c948eca006401fd65044e4","requestId":"0HNQK5DOR9J9G:00000001"}
