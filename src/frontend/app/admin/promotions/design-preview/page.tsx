@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CampaignCustomerSelectionReview, type CampaignCustomerScope } from "../../../../features/admin-promotions";
 import { PromotionDesignPreviewScreen } from "./design-preview-screen.tsx";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
@@ -10,16 +11,28 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
  * - در همان پوستهٔ احراز‌شدهٔ Admin قرار می‌گیرد (`app/admin/layout.tsx` + `AdminShell`) و هیچ
  *   gate/auth جدیدی دور نمی‌زند؛
  * - کمپین‌ها و سبدها fixture درون حافظه هستند؛ تنها خواندن مرجع ارز از API موجود Offer
- *   انجام می‌شود؛ هیچ نوشتن کمپین/آفر و هیچ اتصال جدیدی وجود ندارد؛
+ *   انجام می‌شود؛ مسیر عادی هیچ نوشتن کمپین/آفر ندارد؛ مسیر صریح S07 فقط معیار واقعی موجود و مجاز را باز می‌کند؛
  * - رفتار `/admin/promotions` و صفحهٔ جزئیات آفر را تغییر نمی‌دهد و تا تأیید ظاهری کاربر
  *   جایگزین هیچ مسیر زنده‌ای نمی‌شود.
  */
 export default async function AdminPromotionDesignPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ previewOwner?: string }>;
+  searchParams: Promise<{ previewOwner?: string; s07Campaign?: string; s07Criterion?: string; s07Side?: string; s07Seller?: string }>;
 }) {
-  const { previewOwner } = await searchParams;
+  const { previewOwner, s07Campaign, s07Criterion, s07Side, s07Seller } = await searchParams;
+  // Explicit persisted-criterion review only. Never connect preview fixture IDs to mutating APIs.
+  const guid = (v: unknown): v is string => typeof v === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
+    && v !== "00000000-0000-0000-0000-000000000000";
+  if (guid(s07Campaign) && guid(s07Criterion) && (s07Side === "include" || s07Side === "exclude")
+      && (s07Seller === undefined || guid(s07Seller))) {
+    const scope: CampaignCustomerScope = {
+      campaignId: s07Campaign, criterionId: s07Criterion, side: s07Side,
+      owner: s07Seller ? { kind: "admin-seller", sellerPartyId: s07Seller } : { kind: "platform" },
+    };
+    return <Suspense fallback={null}><div className="p-4 lg:p-6"><CampaignCustomerSelectionReview scope={scope} /></div></Suspense>;
+  }
   const ownerContext: PreviewOwnerContext =
     previewOwner === "single-store"
       ? { kind: "single-store" }
