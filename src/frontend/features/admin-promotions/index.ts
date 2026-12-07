@@ -19,3 +19,6 @@ export type { CampaignCustomerSelectionCommit } from "./api/campaign-customer-se
 
 export { createCampaignCustomerTreeApi, type CampaignCustomerTreeDefinition, type CampaignCustomerTreeNode, type CampaignCustomerTreeReceipt, type CampaignCustomerTreeSnapshot } from "./api/campaign-customer-tree-api.ts";
 export type { CampaignCustomerTreeScope } from "./api/campaign-customer-selection-api.ts";
+
+export { CampaignCustomerTreeEditor, type CampaignCustomerTreeEditorProps } from "./components/campaign-customer-tree-editor.tsx";
+export { CampaignCustomerTreeReview } from "./components/campaign-customer-tree-review.tsx";
