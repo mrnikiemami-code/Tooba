@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tooba.CustomerAudience.Application/Tooba.CustomerAudience.Application.csproj" />
+    <ProjectReference Include="../Tooba.CustomerAudience.Contracts/Tooba.CustomerAudience.Contracts.csproj" />
+    <ProjectReference Include="../../Localization/Tooba.Localization.Contracts/Tooba.Localization.Contracts.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Tooba.Persistence/Tooba.Persistence.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
+  </ItemGroup>
+</Project>
