@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import { AppConditionBuilder, Button, Select, type AppConditionBuilderLabels } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionCustomerMessagesFor } from "../../../lib/i18n/promotion-customer-messages.ts";
@@ -26,6 +26,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
   const { locale } = useRegistryLocale();
   const copy = promotionCustomerMessagesFor(locale.culture);
   const format = new Intl.NumberFormat(locale.culture);
+  const tabId = useId();
   const [side, setSide] = useState<CampaignCustomerSide>("include");
   const state = useCampaignCustomerTree(scope, request);
   const { draft, snapshot, dirty, busy, error, notice } = state;
@@ -40,7 +41,30 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
   };
   const criterionLabel = (criterion: CustomerCriterion) => criterion.kind === "direct_customer"
     ? copy.directCustomerSelection : criterion.kind === "membership_level" ? copy.membershipLevel : copy.customerGroups;
-  const excludedCriteria = draft?.nodes.filter(n => n.side === "exclude" && n.kind !== "group").length ?? 0;
+  const excludedCriteria = draft?.nodes.filter(n => n.side === "exclude" && n.kind !== "group") ?? [];
+  const excludedCount = excludedCriteria.reduce((sum, node) => sum + (snapshot?.committed.get(node.id)?.memberCount ?? 0), 0);
+  const activeTab = side === "exclude" ? "exclude" : draft?.mode ?? "all";
+  const selectTab = (tab: "all" | "selected" | "exclude") => {
+    if (busy) return;
+    if (tab === "exclude") { setSide("exclude"); return; }
+    if (!draft || (disabled && draft.mode !== tab)) return;
+    setSide("include");
+    if (draft.mode !== tab) state.edit({ ...draft, mode: tab });
+  };
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const tabs = (disabled ? [draft?.mode ?? "all", "exclude"] : ["all", "selected", "exclude"]) as ("all" | "selected" | "exclude")[];
+    const index = tabs.indexOf(activeTab);
+    let next: number;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      const step = (event.key === "ArrowRight" ? 1 : -1) * (locale.direction === "rtl" ? -1 : 1);
+      next = (index + step + tabs.length) % tabs.length;
+    } else return;
+    event.preventDefault();
+    selectTab(tabs[next]);
+    document.getElementById(tabId + "-" + tabs[next])?.focus();
+  };
   const reload = () => {
     if (dirty && !window.confirm(copy.customerTreeReloadConfirm)) return;
     void state.reload();
@@ -63,20 +87,22 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
     {notice === "saved" && <p role="status" className="text-sm text-success">{copy.customerTreeSaved}</p>}
     {draft && snapshot && <>
       {dirty && <p role="status" className="text-sm text-warning">{snapshot.definition ? copy.customerTreePending : copy.customerTreeNotSaved}</p>}
-      <div className="flex flex-wrap gap-2" role="group" aria-label={copy.customerTargeting}>
-        {(["all", "selected"] as const).map(mode => <Button type="button" key={mode}
-          tone={side === "include" && draft.mode === mode ? "primary" : "secondary"}
-          aria-pressed={side === "include" && draft.mode === mode} disabled={busy}
-          data-testid={"s08-mode-" + mode} onClick={() => {
-            setSide("include");
-            if (!disabled && draft.mode !== mode) state.edit({ ...draft, mode });
-          }}>{mode === "all" ? copy.allCustomers : copy.dynamicSelection}</Button>)}
-        <Button type="button" tone={side === "exclude" ? "primary" : "secondary"} aria-pressed={side === "exclude"}
-          className={excludedCriteria > 0 && side !== "exclude" ? "text-warning border-warning" : undefined}
-          disabled={busy} data-testid="s08-excluded" onClick={() => setSide("exclude")}>
-          {copy.excludedCustomers} ({format.format(excludedCriteria)})
-        </Button>
+      <div className="grid min-w-0 grid-cols-3 gap-1 sm:gap-2" role="tablist" aria-label={copy.customerTargeting}>
+        {(["all", "selected", "exclude"] as const).map(tab => <Button type="button" key={tab} role="tab"
+          id={tabId + "-" + tab} aria-controls={tabId + "-panel"} aria-selected={activeTab === tab}
+          tabIndex={activeTab === tab ? 0 : -1}
+          tone={tab === "exclude" && (activeTab === tab || excludedCriteria.length > 0) ? "warning" : activeTab === tab ? "primary" : "secondary"}
+          className="min-h-11 min-w-0 w-full gap-1 whitespace-normal px-1 text-xs leading-5 sm:gap-2 sm:px-3 sm:text-sm"
+          disabled={busy || (disabled && tab !== "exclude" && draft.mode !== tab)}
+          data-testid={tab === "exclude" ? "s08-excluded" : "s08-mode-" + tab}
+          onClick={() => selectTab(tab)} onKeyDown={onTabKey}>
+          {tab === "all" ? copy.allCustomers : tab === "selected" ? copy.dynamicSelection : <>
+            <span className="min-w-0">{copy.excludedCustomers}</span>
+            <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-warning">{format.format(excludedCount)}</span>
+          </>}
+        </Button>)}
       </div>
+      <div role="tabpanel" id={tabId + "-panel"} aria-labelledby={tabId + "-" + activeTab} className="min-w-0 space-y-3">
       {side === "include" && draft.mode === "all"
         ? <p className="rounded-ds bg-secondary/30 p-3 text-sm">{copy.allCustomersInTheCampaign}</p>
         : <>
@@ -90,8 +116,8 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
             maxNodes={256 - draft.nodes.filter(n => n.side !== side).length} createGroupId={() => crypto.randomUUID()}
             renderConditionLabel={criterionLabel}
             renderAddCondition={({ disabled: blocked, onAdd }) => <Select aria-label={copy.chooseASelectionType}
-              value="" disabled={blocked} onChange={event => {
-                if (event.target.value !== "direct_customer") return;
+              value="" disabled={blocked || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")} onChange={event => {
+                if (event.target.value !== "direct_customer" || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")) return;
                 const id = crypto.randomUUID();
                 onAdd({ kind: "condition", id, value: { id, kind: "direct_customer", operator: "in" } });
               }}>
@@ -118,6 +144,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
           />
           <p className="text-xs text-muted">{copy.customerTreeCommitNote}</p>
         </>}
+      </div>
     </>}
   </section>;
 }
