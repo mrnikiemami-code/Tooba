@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CampaignCustomerApiError, type CampaignCustomerTreeScope } from "../api/campaign-customer-selection-api.ts";
 import { createCampaignCustomerTreeApi, type CampaignCustomerTreeDefinition, type CampaignCustomerTreeSnapshot } from "../api/campaign-customer-tree-api.ts";
 import type { CampaignCustomerSelectionCommit } from "../api/campaign-customer-selection-adapter.ts";
-import { canEditCustomerTree, emptyCustomerTree, matchesCustomerCommit, sameCustomerTree } from "./campaign-customer-tree-model.ts";
+import { canEditCustomerTree, emptyCustomerTree, matchesCustomerCommit, matchesCustomerTreeSave, sameCustomerTree } from "./campaign-customer-tree-model.ts";
 
 type Request = (path: string, init: RequestInit) => Promise<Response>;
 
@@ -82,7 +82,7 @@ export function useCampaignCustomerTree(scope: CampaignCustomerTreeScope, reques
       const value = await api.snapshot();
       if (!isCurrent()) return;
       if (receipt.campaignRevision !== value.campaignRevision || !sameCustomerTree(next, receipt.definition)
-          || !sameCustomerTree(receipt.definition, value.definition))
+          || !matchesCustomerTreeSave(before, value, next))
         throw new CampaignCustomerApiError(409, "promotion.authoring.revision_conflict");
       install(value);
       setNotice("saved");
