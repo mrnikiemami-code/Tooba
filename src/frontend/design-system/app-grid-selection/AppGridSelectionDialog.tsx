@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { GridColumnDef, GridServerQuery } from "../data-grid/types.ts";
+import type { GridServerQuery } from "../data-grid/types.ts";
 import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
 import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
 import { Button } from "../primitives/core.tsx";
@@ -13,9 +13,6 @@ import {
   getAppGridSelectionPageDelta,
   hasAppGridSelectionFilters,
   type AppGridSelectionFilterSnapshot,
-  type AppGridServerSelectionAdapter,
-  type AppGridServerSelectionCommit,
-  type AppGridServerSelectionLabels,
   type AppGridServerSelectionSnapshot,
 } from "./server-selection.ts";
 
@@ -27,72 +24,8 @@ export type {
   AppGridServerSelectionSnapshot,
 } from "./server-selection.ts";
 
-export type AppGridSelectionSnapshot = {
-  selectionId: string;
-  selectedCount: number;
-  filterSnapshot: AppGridSelectionFilterSnapshot;
-};
-
-export type AppGridSelectionConfirmation<T> = {
-  rows: readonly T[];
-  allMatching?: AppGridSelectionSnapshot;
-};
-
-export type AppGridSelectionAllMatchingAction = {
-  label: string;
-  resultCountLabel: (count: number) => string;
-  description: (count: number) => string;
-  confirmationTitle: string;
-  confirmationDescription: (count: number) => string;
-  confirmLabel: string;
-  cancelLabel: string;
-  processingLabel: string;
-  completedLabel: (count: number) => string;
-  previewOnlyLabel: string;
-  errorLabel: string;
-  clearLabel: string;
-  onSelect: (filterSnapshot: AppGridSelectionFilterSnapshot, total: number) => Promise<{ selectionId: string; selectedCount: number }>;
-};
-
-export type AppGridSelectionDialogProps<T extends { id: string }> = {
-  open: boolean;
-  onClose: () => void;
-  onConfirm: (rows: readonly T[]) => void;
-  onConfirmSelection?: (selection: AppGridSelectionConfirmation<T>) => void;
-  title: string;
-  description?: string;
-  columns: GridColumnDef<T>[];
-  queryAdapter: (query: GridServerQuery) => Promise<{ rows: T[]; total: number }>;
-  initialSelected?: readonly T[];
-  initialAllMatchingSelection?: AppGridSelectionSnapshot | null;
-  locale?: "fa" | "en";
-  /** Registry metadata is independent of the available text-resource fallback. */
-  direction?: "rtl" | "ltr";
-  culture?: string;
-  gridId: string;
-  testId: string;
-  allLabel: string;
-  selectedLabel: string;
-  confirmLabel: string;
-  cancelLabel: string;
-  emptyLabel: string;
-  invalidInitialSelectionLabel?: (count: number) => string;
-  rowNoun?: { fa: string; en: string };
-  /** Opt-in bounded reference picker. Other existing dialogs keep their original defaults. */
-  pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
-  clearLabel?: string;
-  selectedPageResolver?: (rows: readonly T[]) => Promise<readonly T[]>;
-  validateSelection?: (rows: readonly T[]) => string | null;
-  /** Legacy preview-only all-matching action. Prefer serverSelection for real large selections. */
-  allMatchingAction?: AppGridSelectionAllMatchingAction;
-  /** Generic server-owned selection session. The dialog never downloads the complete selected ID set. */
-  serverSelection?: {
-    adapter: AppGridServerSelectionAdapter<T>;
-    labels: AppGridServerSelectionLabels;
-  };
-  /** Receives only the committed server selection reference and count, never all selected rows. */
-  onConfirmServerSelection?: (selection: AppGridServerSelectionCommit) => void | Promise<void>;
-};
+import type { AppGridSelectionDialogProps, AppGridSelectionSnapshot } from "./dialog-types.ts";
+export type { AppGridSelectionDialogProps, AppGridSelectionSnapshot, AppGridSelectionConfirmation, AppGridSelectionAllMatchingAction } from "./dialog-types.ts";
 
 function selectionMap<T extends { id: string }>(rows: readonly T[]): { map: Map<string, T>; invalidCount: number } {
   const map = new Map<string, T>();
@@ -628,10 +561,10 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
-          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { setTab("all"); setPageReady(false); userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
+          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "all") { setPageReady(false); setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
-          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { setTab("selected"); setPageReady(false); userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
+          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => { if (tab !== "selected") { setPageReady(false); setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
             {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
         </div>
@@ -686,7 +619,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           <section className="rounded-ds border border-success/30 bg-success/5 p-3" role="status" data-testid={`${testId}-server-all-matching-completed`}>
             <div className="flex min-w-0 items-start justify-between gap-3">
               <p className="text-sm font-semibold">{serverSelection.labels.completedLabel(serverSession.selectedCount)}</p>
-              <Button type="button" tone="ghost" className="shrink-0 text-xs" disabled={serverBusy} onClick={() => void clearSelection()}>
+              <Button type="button" tone="ghost" className="shrink-0 text-xs" disabled={serverBusy || Boolean(serverPreview)} onClick={() => void clearSelection()}>
                 {serverSelection.labels.clearLabel}
               </Button>
             </div>
