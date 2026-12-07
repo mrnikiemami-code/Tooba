@@ -1,0 +1,36 @@
+admin-preflight: 404 promotion.missing
+Fixture recovery journal created before writes; unique fixture scope: f929b6b3-6c96-44ef-a6b1-ec753d72f701
+seller-A-own-200: 200 
+seller-B-own-200: 200 
+member-without-grants-403: 403 seller.authorization.denied
+seller-header-spoof-403: 403 seller.authorization.denied
+foreign-owner-tree-404: 404 promotion.missing
+save-tree: 200 
+begin-session: 200 
+save-tree: 200 
+begin-session: 200 
+candidates/query: 200 
+candidates/query: 200 
+foreign-campaign-session-404: 404 promotion.missing
+foreign-session-own-campaign-404: 404 promotion.missing
+foreign-customer-404: 404 promotion.missing
+foreign-market-404: 404 promotion.missing
+seller-A-delta-200: 200 
+selected/query: 200 
+seller-A-confirm-200: 200 
+committed-reread: 200 
+committed-reread: 200 
+begin-session: 200 
+selected/query: 200 
+admin-independent-cancel: 200 
+begin-session: 200 
+selected/query: 200 
+clear-staged: 200 
+seller-cancel: 200 
+committed-reread: 200 
+seller-B-matching-preview: 200 
+seller-B-select-all: 200 
+selected/query: 200 
+seller-B-confirm: 200 
+Seller exact scoped membership, foreign customer/market rejection, independent admin read and persisted cancellation verified.
+Independent fixture cleanup verified: all owned rows absent.
