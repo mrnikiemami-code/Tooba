@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CampaignCustomerSelectionReview, CampaignCustomerTreeReview, type CampaignCustomerTreeScope, type CampaignCustomerScope } from "../../../../features/admin-promotions";
+import { CampaignCustomerSelectionReview, CampaignCustomerTreeReview, CommercialCampaignAdminReview, type CampaignCustomerTreeScope, type CampaignCustomerScope } from "../../../../features/admin-promotions";
 import { PromotionDesignPreviewScreen } from "./design-preview-screen.tsx";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
@@ -18,13 +18,17 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 export default async function AdminPromotionDesignPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ previewOwner?: string; s07Campaign?: string; s07Criterion?: string; s07Side?: string; s07Seller?: string; s08Campaign?: string; s08Seller?: string }>;
+  searchParams: Promise<{ previewOwner?: string; s07Campaign?: string; s07Criterion?: string; s07Side?: string; s07Seller?: string; s08Campaign?: string; s08Seller?: string; s08Workspace?: string }>;
 }) {
-  const { previewOwner, s07Campaign, s07Criterion, s07Side, s07Seller, s08Campaign, s08Seller } = await searchParams;
+  const { previewOwner, s07Campaign, s07Criterion, s07Side, s07Seller, s08Campaign, s08Seller, s08Workspace } = await searchParams;
   // Explicit persisted-criterion review only. Never connect preview fixture IDs to mutating APIs.
   const guid = (v: unknown): v is string => typeof v === "string"
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
     && v !== "00000000-0000-0000-0000-000000000000";
+  if (s08Workspace === "1" && (s08Seller === undefined || guid(s08Seller))) {
+    const owner = s08Seller ? { kind: "admin-seller" as const, sellerPartyId: s08Seller.toLowerCase() } : { kind: "platform" as const };
+    return <Suspense fallback={null}><div className="p-4 lg:p-6"><CommercialCampaignAdminReview owner={owner} /></div></Suspense>;
+  }
   if (guid(s08Campaign) && (s08Seller === undefined || guid(s08Seller))) {
     const scope: CampaignCustomerTreeScope = {
       campaignId: s08Campaign.toLowerCase(),

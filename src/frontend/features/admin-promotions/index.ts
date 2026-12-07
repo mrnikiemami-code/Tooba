@@ -22,3 +22,7 @@ export type { CampaignCustomerTreeScope } from "./api/campaign-customer-selectio
 
 export { CampaignCustomerTreeEditor, type CampaignCustomerTreeEditorProps } from "./components/campaign-customer-tree-editor.tsx";
 export { CampaignCustomerTreeReview } from "./components/campaign-customer-tree-review.tsx";
+
+export { CommercialCampaignWorkspace, type CommercialCampaignWorkspaceProps } from "./components/commercial-campaign-workspace.tsx";
+export { CommercialCampaignAdminReview } from "./components/commercial-campaign-admin-review.tsx";
+export { createCommercialCampaignApi, type CommercialCampaignDraft, type CommercialCampaignPage, type CommercialCampaignCreate } from "./api/commercial-campaign-api.ts";

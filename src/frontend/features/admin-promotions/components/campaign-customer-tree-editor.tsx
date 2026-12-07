@@ -15,6 +15,7 @@ export type CampaignCustomerTreeEditorProps = {
   authorityKey: string;
   request: (path: string, init: RequestInit) => Promise<Response>;
   readOnly?: boolean;
+  onExit?: () => void;
 };
 
 /** Real persisted customer authoring, never accepts the local preview campaign model. */
@@ -22,7 +23,7 @@ export function CampaignCustomerTreeEditor(props: CampaignCustomerTreeEditorProp
   return <ScopedCustomerTreeEditor key={JSON.stringify([props.authorityKey, campaignCustomerTreePath(props.scope)])} {...props} />;
 }
 
-function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = false }: CampaignCustomerTreeEditorProps) {
+function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = false, onExit }: CampaignCustomerTreeEditorProps) {
   const { locale } = useRegistryLocale();
   const copy = promotionCustomerMessagesFor(locale.culture);
   const format = new Intl.NumberFormat(locale.culture);
@@ -78,6 +79,9 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
     <header className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-lg font-semibold">{copy.customerTargetTitle}</h1>
       <div className="flex flex-wrap gap-2">
+        {onExit && <Button type="button" tone="ghost" disabled={busy} onClick={() => {
+          if (!dirty || window.confirm(copy.commercialCampaignLeave)) onExit();
+        }} data-testid="s08-exit">{copy.goBack}</Button>}
         <Button type="button" tone="secondary" disabled={busy} onClick={reload} data-testid="s08-reload">{copy.reloadCustomerTree}</Button>
         {!readOnly && <Button type="button" disabled={disabled || !dirty || !draft} onClick={() => void state.save()} data-testid="s08-save">{copy.saveCustomerTree}</Button>}
       </div>
