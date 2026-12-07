@@ -59,6 +59,7 @@ const invalid = (): never => { throw new CampaignCustomerApiError(0, "admin.inva
 const guid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
   && value !== "00000000-0000-0000-0000-000000000000";
+const fingerprint = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/i.test(value);
 const count = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const record = (value: unknown): Record<string, unknown> =>
@@ -76,7 +77,7 @@ export function campaignCustomerPath(scope: CampaignCustomerScope): string {
 
 function session(value: unknown, scope: CampaignCustomerScope): CampaignCustomerSession {
   const s = record(value);
-  if (!guid(s.sessionId) || !guid(s.selectionSetId) || s.criterionId !== scope.criterionId
+  if (!guid(s.sessionId) || !guid(s.selectionSetId) || s.criterionId !== scope.criterionId.toLowerCase()
       || s.side !== scope.side || !count(s.baseCampaignRevision) || !count(s.baseSetRevision)
       || !count(s.revision) || s.revision < 1 || !count(s.memberCount)
       || !["editing", "confirmed", "cancelled", "expired"].includes(String(s.state))) return invalid();
@@ -90,7 +91,7 @@ function idsWithin(ids: readonly string[], max: number) {
 }
 
 function queryBody(query: GridServerQuery) {
-  if (!Number.isSafeInteger(query.page) || query.page < 1 || !Number.isSafeInteger(query.pageSize)
+  if (!Number.isSafeInteger(query.page) || query.page < 1 || query.page > Math.floor(2147483647 / 20) || !Number.isSafeInteger(query.pageSize)
       || query.pageSize < 1 || query.pageSize > 20) throw new RangeError("invalid-campaign-customer-page");
   return toHostGridQuery(query);
 }
@@ -130,13 +131,13 @@ export function createCampaignCustomerSelectionApi(scope: CampaignCustomerScope,
   return {
     async committed(): Promise<CampaignCustomerCommitted> {
       const data = record(await send("/committed/" + scope.side + "/" + scope.criterionId));
-      if (data.side !== scope.side || data.criterionId !== scope.criterionId || !count(data.memberCount)
-          || !count(data.campaignRevision) || !count(data.setRevision)
+      if (data.side !== scope.side || data.criterionId !== scope.criterionId.toLowerCase() || !count(data.memberCount)
+          || !count(data.campaignRevision) || data.campaignRevision < 1 || !count(data.setRevision)
           || (data.selectionSetId != null && !guid(data.selectionSetId))) return invalid();
       return data as CampaignCustomerCommitted;
     },
     async begin(requestId: string, expectedCampaignRevision: number, expectedSetRevision: number) {
-      if (!guid(requestId)) throw new RangeError("invalid-request-id");
+      if (!guid(requestId) || !count(expectedCampaignRevision) || expectedCampaignRevision < 1 || !count(expectedSetRevision)) throw new RangeError("invalid-request-id-or-revision");
       return readSession(await send("/edit-sessions", {
         requestId, side: scope.side, criterionId: scope.criterionId, expectedCampaignRevision, expectedSetRevision,
       }));
@@ -173,17 +174,18 @@ export function createCampaignCustomerSelectionApi(scope: CampaignCustomerScope,
     },
     async delta(id: string, expectedRevision: number, operationId: string, add: readonly string[], remove: readonly string[]) {
       idsWithin([...add, ...remove], 200);
+      if (add.length + remove.length === 0) throw new RangeError("empty-campaign-customer-delta");
       if (!guid(operationId)) throw new RangeError("invalid-operation-id");
       return mutation(id, "/delta", { expectedRevision, operationId, add, remove });
     },
     async preview(query: GridServerQuery) {
       const data = record(await send("/matching/preview", queryBody(query)));
-      if (!count(data.matchingCount) || typeof data.fingerprint !== "string" || !data.fingerprint) return invalid();
+      if (!count(data.matchingCount) || !fingerprint(data.fingerprint)) return invalid();
       return { matchingCount: data.matchingCount, fingerprint: data.fingerprint };
     },
     async selectAll(id: string, expectedRevision: number, operationId: string, query: GridServerQuery,
       preview: { matchingCount: number; fingerprint: string }) {
-      if (!guid(operationId) || !count(preview.matchingCount) || !preview.fingerprint) throw new RangeError("invalid-operation");
+      if (!guid(operationId) || !count(preview.matchingCount) || !fingerprint(preview.fingerprint)) throw new RangeError("invalid-operation");
       return mutation(id, "/select-all", { expectedRevision, operationId, query: queryBody(query),
         expectedMatchingCount: preview.matchingCount, confirmedFingerprint: preview.fingerprint });
     },
