@@ -1,0 +1,45 @@
+{
+  "url": "http://127.0.0.1:3000/admin/promotions/design-preview?s07Campaign=a99949b3-55e2-4ba5-8ada-65c7d2b898d5&s07Criterion=4a479ab9-5917-4dbd-9516-2e76c397246e&s07Side=include",
+  "dir": "rtl",
+  "advancedVisible": true,
+  "advancedApplied": true,
+  "normalReview": 0,
+  "calls": [
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/committed/include/4a479ab9-5917-4dbd-9516-2e76c397246e"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c/candidates/query"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c/candidates/query"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c/probe"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c/candidates/query"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c/probe"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c"
+    },
+    {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/2c79a2f4-cd0b-49ee-98bb-1355f897bd5c/cancel"
+    }
+  ]
+}

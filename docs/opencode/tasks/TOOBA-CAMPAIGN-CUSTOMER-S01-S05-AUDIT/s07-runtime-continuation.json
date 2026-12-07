@@ -1,0 +1,1564 @@
+﻿{
+    "url":  "http://127.0.0.1:3000/admin/promotions/design-preview?s07Campaign=a99949b3-55e2-4ba5-8ada-65c7d2b898d5\u0026s07Criterion=4a479ab9-5917-4dbd-9516-2e76c397246e\u0026s07Side=include",
+    "steps":  [
+                  {
+                      "step":  "precondition-committed-eight",
+                      "committed":  {
+                                        "side":  "include",
+                                        "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                        "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                        "memberCount":  8,
+                                        "setRevision":  2,
+                                        "campaignRevision":  3
+                                    }
+                  },
+                  {
+                      "step":  "reopen-selected-eight",
+                      "ids":  [
+                                  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a"
+                              ],
+                      "total":  8
+                  },
+                  {
+                      "step":  "individual-remove-staged",
+                      "session":  {
+                                      "sessionId":  "c086057c-ad42-4ee6-84df-58271e0177ad",
+                                      "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                      "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                      "side":  "include",
+                                      "baseCampaignRevision":  3,
+                                      "baseSetRevision":  2,
+                                      "revision":  2,
+                                      "memberCount":  7,
+                                      "state":  "editing",
+                                      "expiresAt":  "2026-12-07T17:29:02.542722+00:00"
+                                  }
+                  },
+                  {
+                      "step":  "confirm-seven",
+                      "session":  {
+                                      "sessionId":  "c086057c-ad42-4ee6-84df-58271e0177ad",
+                                      "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                      "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                      "side":  "include",
+                                      "baseCampaignRevision":  3,
+                                      "baseSetRevision":  2,
+                                      "revision":  3,
+                                      "memberCount":  7,
+                                      "state":  "confirmed",
+                                      "expiresAt":  "2026-12-07T17:29:02.542722+00:00",
+                                      "committedCampaignRevision":  4,
+                                      "committedSetRevision":  3
+                                  },
+                      "committed":  {
+                                        "side":  "include",
+                                        "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                        "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                        "memberCount":  7,
+                                        "setRevision":  3,
+                                        "campaignRevision":  4
+                                    }
+                  },
+                  {
+                      "step":  "reopen-selected-seven",
+                      "ids":  [
+                                  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a"
+                              ],
+                      "total":  7
+                  },
+                  {
+                      "step":  "bulk-clear-staged",
+                      "session":  {
+                                      "sessionId":  "e451876d-34d8-4902-a090-0b1461e1cc55",
+                                      "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                      "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                      "side":  "include",
+                                      "baseCampaignRevision":  4,
+                                      "baseSetRevision":  3,
+                                      "revision":  2,
+                                      "memberCount":  0,
+                                      "state":  "editing",
+                                      "expiresAt":  "2026-12-07T17:29:34.999229+00:00"
+                                  }
+                  },
+                  {
+                      "step":  "confirm-zero",
+                      "session":  {
+                                      "sessionId":  "e451876d-34d8-4902-a090-0b1461e1cc55",
+                                      "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                      "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                      "side":  "include",
+                                      "baseCampaignRevision":  4,
+                                      "baseSetRevision":  3,
+                                      "revision":  3,
+                                      "memberCount":  0,
+                                      "state":  "confirmed",
+                                      "expiresAt":  "2026-12-07T17:29:34.999229+00:00",
+                                      "committedCampaignRevision":  5,
+                                      "committedSetRevision":  4
+                                  },
+                      "committed":  {
+                                        "side":  "include",
+                                        "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                        "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                        "memberCount":  0,
+                                        "setRevision":  4,
+                                        "campaignRevision":  5
+                                    }
+                  },
+                  {
+                      "step":  "cancel-preserves-committed",
+                      "session":  {
+                                      "sessionId":  "103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                                      "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                      "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                      "side":  "include",
+                                      "baseCampaignRevision":  5,
+                                      "baseSetRevision":  4,
+                                      "revision":  3,
+                                      "memberCount":  1,
+                                      "state":  "cancelled",
+                                      "expiresAt":  "2026-12-07T17:30:07.321086+00:00"
+                                  },
+                      "committed":  {
+                                        "side":  "include",
+                                        "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                        "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                        "memberCount":  0,
+                                        "setRevision":  4,
+                                        "campaignRevision":  5
+                                    }
+                  },
+                  {
+                      "step":  "operation-retry-same-uuid",
+                      "begin":  200,
+                      "first":  200,
+                      "replay":  200,
+                      "firstRevision":  2,
+                      "replayRevision":  2,
+                      "cancel":  200
+                  },
+                  {
+                      "step":  "revision-conflict",
+                      "status":  409,
+                      "body":  {
+                                   "type":  "about:blank",
+                                   "title":  "The draft has changed or is no longer editable. Reload before continuing.",
+                                   "status":  409,
+                                   "instance":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/da8ee803-9c1a-4c83-9552-b4e9ee213565/delta",
+                                   "errorCode":  "promotion.authoring.revision_conflict",
+                                   "traceId":  "6bcb3f8bd2fcb47fa19aee34756d8c0e",
+                                   "correlationId":  "a423b22e8c9e4f9db0356c32b853d378",
+                                   "requestId":  "0HNQKCAG57T64:00000005"
+                               },
+                      "cancel":  200
+                  },
+                  {
+                      "step":  "selection-across-pages",
+                      "page1":  {
+                                    "rows":  [
+                                                 {
+                                                     "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                     "orderCount":  4,
+                                                     "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                     "status":  "Active",
+                                                     "isSelected":  false
+                                                 }
+                                             ],
+                                    "page":  1,
+                                    "pageSize":  1,
+                                    "totalCount":  8,
+                                    "sessionRevision":  1
+                                },
+                      "page2":  {
+                                    "rows":  [
+                                                 {
+                                                     "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                     "orderCount":  1,
+                                                     "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                     "status":  "Active",
+                                                     "isSelected":  false
+                                                 }
+                                             ],
+                                    "page":  2,
+                                    "pageSize":  1,
+                                    "totalCount":  8,
+                                    "sessionRevision":  1
+                                },
+                      "add1":  200,
+                      "add2":  200,
+                      "selected1":  {
+                                        "rows":  [
+                                                     {
+                                                         "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                         "orderCount":  4,
+                                                         "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                         "status":  "Active",
+                                                         "isSelected":  true
+                                                     }
+                                                 ],
+                                        "page":  1,
+                                        "pageSize":  1,
+                                        "totalCount":  2,
+                                        "sessionRevision":  3
+                                    },
+                      "selected2":  {
+                                        "rows":  [
+                                                     {
+                                                         "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                         "orderCount":  1,
+                                                         "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                         "status":  "Active",
+                                                         "isSelected":  true
+                                                     }
+                                                 ],
+                                        "page":  2,
+                                        "pageSize":  1,
+                                        "totalCount":  2,
+                                        "sessionRevision":  3
+                                    },
+                      "cancel":  200
+                  },
+                  {
+                      "step":  "delta-max-200-rejected",
+                      "status":  400,
+                      "body":  {
+                                   "type":  "about:blank",
+                                   "title":  "Validation failed.",
+                                   "status":  400,
+                                   "instance":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/32806d38-0051-4dac-b203-6ee44c19d4eb/delta",
+                                   "errorCode":  "validation.failed",
+                                   "traceId":  "f5c57dd4c53a1043615e3d4a06339a59",
+                                   "correlationId":  "e16a41b7cd0341c0a77b976afb541a47",
+                                   "requestId":  "0HNQKCAG57T64:0000000A",
+                                   "errors":  {
+                                                  "request":  [
+                                                                  "promotion.validation.customer_input_invalid"
+                                                              ]
+                                              }
+                               }
+                  }
+              ],
+    "calls":  [
+                  {
+                      "method":  "GET",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/committed/include/4a479ab9-5917-4dbd-9516-2e76c397246e",
+                      "status":  200,
+                      "body":  null,
+                      "response":  {
+                                       "side":  "include",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "memberCount":  8,
+                                       "setRevision":  2,
+                                       "campaignRevision":  3
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions",
+                      "status":  200,
+                      "body":  {
+                                   "requestId":  "c086057c-ad42-4ee6-84df-58271e0177ad",
+                                   "side":  "include",
+                                   "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                   "expectedCampaignRevision":  3,
+                                   "expectedSetRevision":  2
+                               },
+                      "response":  {
+                                       "sessionId":  "c086057c-ad42-4ee6-84df-58271e0177ad",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  3,
+                                       "baseSetRevision":  2,
+                                       "revision":  1,
+                                       "memberCount":  8,
+                                       "state":  "editing",
+                                       "expiresAt":  "2026-12-07T17:29:02.5427225+00:00"
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/probe",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "ids":  [
+                                               "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                               "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                               "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                               "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                               "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                               "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                               "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                               "01a1da9c-716c-7000-b00d-935f08195f69"
+                                           ]
+                               },
+                      "response":  {
+                                       "selectedIds":  [
+                                                           "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                           "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                           "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                           "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                           "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                           "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                           "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                           "01a1da9c-716c-7000-b00d-935f08195f69"
+                                                       ],
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/selected/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/selected/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/delta",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "operationId":  "f6c2b389-6d73-45d9-8c6d-3c99dbb9f997",
+                                   "add":  [
+
+                                           ],
+                                   "remove":  [
+                                                  "01a0996c-b8d9-7000-9854-80b3f59e8d7c"
+                                              ]
+                               },
+                      "response":  {
+                                       "session":  {
+                                                       "sessionId":  "c086057c-ad42-4ee6-84df-58271e0177ad",
+                                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                                       "side":  "include",
+                                                       "baseCampaignRevision":  3,
+                                                       "baseSetRevision":  2,
+                                                       "revision":  2,
+                                                       "memberCount":  7,
+                                                       "state":  "editing",
+                                                       "expiresAt":  "2026-12-07T17:29:02.542722+00:00"
+                                                   },
+                                       "addedCount":  0,
+                                       "removedCount":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/selected/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  2,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  7,
+                                       "sessionRevision":  2
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/c086057c-ad42-4ee6-84df-58271e0177ad/confirm",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  2
+                               },
+                      "response":  {
+                                       "sessionId":  "c086057c-ad42-4ee6-84df-58271e0177ad",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  3,
+                                       "baseSetRevision":  2,
+                                       "revision":  3,
+                                       "memberCount":  7,
+                                       "state":  "confirmed",
+                                       "expiresAt":  "2026-12-07T17:29:02.542722+00:00",
+                                       "committedCampaignRevision":  4,
+                                       "committedSetRevision":  3
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions",
+                      "status":  200,
+                      "body":  {
+                                   "requestId":  "e451876d-34d8-4902-a090-0b1461e1cc55",
+                                   "side":  "include",
+                                   "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                   "expectedCampaignRevision":  4,
+                                   "expectedSetRevision":  3
+                               },
+                      "response":  {
+                                       "sessionId":  "e451876d-34d8-4902-a090-0b1461e1cc55",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  4,
+                                       "baseSetRevision":  3,
+                                       "revision":  1,
+                                       "memberCount":  7,
+                                       "state":  "editing",
+                                       "expiresAt":  "2026-12-07T17:29:34.9992292+00:00"
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/probe",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "ids":  [
+                                               "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                               "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                               "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                               "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                               "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                               "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                               "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                               "01a1da9c-716c-7000-b00d-935f08195f69"
+                                           ]
+                               },
+                      "response":  {
+                                       "selectedIds":  [
+                                                           "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                           "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                           "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                           "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                           "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                           "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                           "01a1da9c-716c-7000-b00d-935f08195f69"
+                                                       ],
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/selected/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  7,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/selected/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  7,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/clear",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "operationId":  "c91b0044-f3a2-4b06-ac24-09a0e6449f5c"
+                               },
+                      "response":  {
+                                       "session":  {
+                                                       "sessionId":  "e451876d-34d8-4902-a090-0b1461e1cc55",
+                                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                                       "side":  "include",
+                                                       "baseCampaignRevision":  4,
+                                                       "baseSetRevision":  3,
+                                                       "revision":  2,
+                                                       "memberCount":  0,
+                                                       "state":  "editing",
+                                                       "expiresAt":  "2026-12-07T17:29:34.999229+00:00"
+                                                   },
+                                       "addedCount":  0,
+                                       "removedCount":  7
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/e451876d-34d8-4902-a090-0b1461e1cc55/confirm",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  2
+                               },
+                      "response":  {
+                                       "sessionId":  "e451876d-34d8-4902-a090-0b1461e1cc55",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  4,
+                                       "baseSetRevision":  3,
+                                       "revision":  3,
+                                       "memberCount":  0,
+                                       "state":  "confirmed",
+                                       "expiresAt":  "2026-12-07T17:29:34.999229+00:00",
+                                       "committedCampaignRevision":  5,
+                                       "committedSetRevision":  4
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions",
+                      "status":  200,
+                      "body":  {
+                                   "requestId":  "103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                                   "side":  "include",
+                                   "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                   "expectedCampaignRevision":  5,
+                                   "expectedSetRevision":  4
+                               },
+                      "response":  {
+                                       "sessionId":  "103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  5,
+                                       "baseSetRevision":  4,
+                                       "revision":  1,
+                                       "memberCount":  0,
+                                       "state":  "editing",
+                                       "expiresAt":  "2026-12-07T17:30:07.321086+00:00"
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145/probe",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "ids":  [
+                                               "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                               "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                               "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                               "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                               "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                               "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                               "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                               "01a1da9c-716c-7000-b00d-935f08195f69"
+                                           ]
+                               },
+                      "response":  {
+                                       "selectedIds":  [
+
+                                                       ],
+                                       "sessionRevision":  1
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145/delta",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  1,
+                                   "operationId":  "4728624a-76a5-47ee-a306-b755cb683d0b",
+                                   "add":  [
+                                               "01a0996c-b8d9-7000-9854-80b3f59e8d7c"
+                                           ],
+                                   "remove":  [
+
+                                              ]
+                               },
+                      "response":  {
+                                       "session":  {
+                                                       "sessionId":  "103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                                       "side":  "include",
+                                                       "baseCampaignRevision":  5,
+                                                       "baseSetRevision":  4,
+                                                       "revision":  2,
+                                                       "memberCount":  1,
+                                                       "state":  "editing",
+                                                       "expiresAt":  "2026-12-07T17:30:07.321086+00:00"
+                                                   },
+                                       "addedCount":  1,
+                                       "removedCount":  0
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145/candidates/query",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  2,
+                                   "query":  {
+                                                 "page":  1,
+                                                 "pageSize":  20,
+                                                 "sort":  [
+
+                                                          ],
+                                                 "filters":  [
+
+                                                             ]
+                                             }
+                               },
+                      "response":  {
+                                       "rows":  [
+                                                    {
+                                                        "customerUserId":  "01a0996c-b8d9-7000-9854-80b3f59e8d7c",
+                                                        "orderCount":  4,
+                                                        "lastOrderAt":  "2026-11-18T23:05:09.871251+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  true
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1e9c4-ca29-7000-b25b-0d870ee2d99a",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-17T13:49:11.03892+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db2f-e248-7000-8e47-bcc8277adb7f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:51:51.150547+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1db20-ac6a-7000-a6ae-1e69089e4419",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T17:35:14.48114+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-7119-7000-b227-2a696bf68ae3",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:31:12.956614+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-721c-7000-9260-c2d0a155a34f",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:13.245228+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-71c6-7000-8366-5a1a796f4eeb",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:11.341791+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    },
+                                                    {
+                                                        "customerUserId":  "01a1da9c-716c-7000-b00d-935f08195f69",
+                                                        "orderCount":  1,
+                                                        "lastOrderAt":  "2026-11-14T15:17:09.517361+00:00",
+                                                        "status":  "Active",
+                                                        "isSelected":  false
+                                                    }
+                                                ],
+                                       "page":  1,
+                                       "pageSize":  20,
+                                       "totalCount":  8,
+                                       "sessionRevision":  2
+                                   }
+                  },
+                  {
+                      "method":  "GET",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                      "status":  200,
+                      "body":  null,
+                      "response":  {
+                                       "sessionId":  "103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  5,
+                                       "baseSetRevision":  4,
+                                       "revision":  2,
+                                       "memberCount":  1,
+                                       "state":  "editing",
+                                       "expiresAt":  "2026-12-07T17:30:07.321086+00:00"
+                                   }
+                  },
+                  {
+                      "method":  "POST",
+                      "url":  "/v1/admin/promotion-campaigns/a99949b3-55e2-4ba5-8ada-65c7d2b898d5/customer-targeting/edit-sessions/103b4ffa-38bc-443c-b8cb-1ebc07492145/cancel",
+                      "status":  200,
+                      "body":  {
+                                   "expectedRevision":  2
+                               },
+                      "response":  {
+                                       "sessionId":  "103b4ffa-38bc-443c-b8cb-1ebc07492145",
+                                       "selectionSetId":  "90568f1d-2cf4-40af-bf3f-2c0c998b217b",
+                                       "criterionId":  "4a479ab9-5917-4dbd-9516-2e76c397246e",
+                                       "side":  "include",
+                                       "baseCampaignRevision":  5,
+                                       "baseSetRevision":  4,
+                                       "revision":  3,
+                                       "memberCount":  1,
+                                       "state":  "cancelled",
+                                       "expiresAt":  "2026-12-07T17:30:07.321086+00:00"
+                                   }
+                  }
+              ],
+    "screenshots":  [
+                        "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-CAMPAIGN-CUSTOMER-S01-S05-AUDIT/s07-final-selected-eight.png",
+                        "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-CAMPAIGN-CUSTOMER-S01-S05-AUDIT/s07-final-selected-seven.png"
+                    ]
+}
