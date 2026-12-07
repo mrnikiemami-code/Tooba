@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createCommercialCampaignApi } from "./commercial-campaign-api.ts";
+import { CampaignCustomerApiError } from "./campaign-customer-selection-api.ts";
+
+const id = "10000000-0000-0000-0000-000000000001";
+const seller = "10000000-0000-0000-0000-000000000002";
+const draft = { campaignId: id, sellerPartyId: seller, name: "Campaign", effectiveFrom: "2026-12-08T12:00:00Z", effectiveTo: null, revision: 1 };
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+
+test("commercial create sends no owner or fixture identity and reads the actual server-assigned id", async () => {
+  const calls: { path: string; init: RequestInit }[] = [];
+  const api = createCommercialCampaignApi({ kind: "admin-seller", sellerPartyId: seller }, async (path, init) => {
+    calls.push({ path, init });
+    return json(draft, init.method === "POST" ? 201 : 200);
+  });
+  const input = { name: " Campaign ", effectiveFrom: "2026-12-08T15:30:00+03:30", effectiveTo: null, sellerPartyId: "ignored", campaignId: "fixture" };
+  assert.deepEqual(await api.create(input), draft);
+  assert.deepEqual(await api.read(id), draft);
+  assert.equal(calls[0].path, "/v1/admin/promotion-campaigns/seller/" + seller);
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { name: "Campaign", effectiveFrom: "2026-12-08T12:00:00.000Z", effectiveTo: null });
+  assert.equal(calls[1].path, "/v1/admin/promotion-campaigns/" + id + "/seller/" + seller);
+});
+
+test("seller list binds authenticated owner and page size; no body authority", async () => {
+  let path = "";
+  const api = createCommercialCampaignApi({ kind: "seller" }, async url => {
+    path = url; return json({ rows: [draft], totalCount: 1, page: 2, pageSize: 20 });
+  }, seller);
+  assert.equal((await api.list(2)).rows[0].campaignId, id);
+  assert.equal(path, "/v1/seller/promotion-campaigns?page=2&pageSize=20");
+  assert.throws(() => createCommercialCampaignApi({ kind: "seller" }, async () => json(draft)));
+});
+
+test("owner mismatches, oversized rows and fixture identity fail closed", async () => {
+  const platform = createCommercialCampaignApi({ kind: "platform" }, async () => json(draft));
+  await assert.rejects(platform.read(id), (e: unknown) => e instanceof CampaignCustomerApiError && e.status === 0);
+  await assert.rejects(platform.read("campaign-preview-1"));
+  const api = createCommercialCampaignApi({ kind: "seller" }, async () => json({ rows: Array(21).fill(draft), totalCount: 21, page: 1, pageSize: 20 }), seller);
+  await assert.rejects(api.list());
+});
+
+test("ambiguous create never automatically retries; input must be an offset-bearing instant", async () => {
+  let writes = 0;
+  const api = createCommercialCampaignApi({ kind: "seller" }, async () => { writes++; throw new Error("lost response"); }, seller);
+  await assert.rejects(api.create({ name: "Campaign", effectiveFrom: "2026-12-08T12:00:00", effectiveTo: null }));
+  assert.equal(writes, 0);
+  await assert.rejects(api.create(draft), (e: unknown) => e instanceof CampaignCustomerApiError && e.status === 0);
+  assert.equal(writes, 1);
+});
