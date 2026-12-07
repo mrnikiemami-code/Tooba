@@ -37,6 +37,24 @@ public sealed class CommercialCampaignAuthoringTests
     }
 
     [Fact]
+    public void Creation_replay_checks_immutable_payload_and_exact_owner_even_after_revision_advances()
+    {
+        var owner = Guid.NewGuid();
+        var campaign = CommercialCampaign.CreateDraft(Guid.NewGuid(), owner, "Campaign", Now, Now.AddDays(1), Now);
+        campaign.AdvanceRevision(1, Now);
+        campaign.RequireCreationReplay(owner, " Campaign ", Now.ToOffset(TimeSpan.FromHours(3)), Now.AddDays(1));
+        Assert.Equal(2L, campaign.Revision);
+        Assert.Equal(PromotionErrorCodes.Missing, Assert.Throws<ContractOperationException>(() =>
+            campaign.RequireCreationReplay(null, "Campaign", Now, Now.AddDays(1))).Code);
+        Assert.Equal(PromotionErrorCodes.Missing, Assert.Throws<ContractOperationException>(() =>
+            campaign.RequireCreationReplay(Guid.NewGuid(), "Campaign", Now, Now.AddDays(1))).Code);
+        Assert.Equal(PromotionErrorCodes.AuthoringRevisionConflict, Assert.Throws<ContractOperationException>(() =>
+            campaign.RequireCreationReplay(owner, "Changed", Now, Now.AddDays(1))).Code);
+        Assert.Equal(PromotionErrorCodes.AuthoringRevisionConflict, Assert.Throws<ContractOperationException>(() =>
+            campaign.RequireCreationReplay(owner, "Campaign", Now, null)).Code);
+    }
+
+    [Fact]
     public void Invalid_campaign_owner_window_and_stale_revision_are_rejected()
     {
         Assert.Throws<ContractOperationException>(() =>

@@ -1,5 +1,6 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.Party.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -15,7 +16,7 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
 {
 /// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
-        DateTimeOffset from, DateTimeOffset? to, CancellationToken token)
+        DateTimeOffset from, DateTimeOffset? to, CancellationToken token, Guid? creationId = null)
     {
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
@@ -26,14 +27,53 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
             if (admitted.Value.Count != 1 || admitted.Value[0] != owner)
                 throw new ContractOperationException(PromotionErrorCodes.Missing);
         }
-        var campaign = CommercialCampaign.CreateDraft(ids.NewId(), authorizedOwnerSellerId, name, from, to, clock.UtcNow);
+        if (creationId == Guid.Empty) Invalid();
+        // PostgreSQL stores microseconds; compare the same canonical precision on retry.
+        from = CanonicalCreationInstant(from);
+        to = to is { } end ? CanonicalCreationInstant(end) : null;
+        if (to <= from) Invalid();
+
+        if (creationId is Guid requested)
+        {
+            var existing = await FindCreationAsync(requested, token);
+            if (existing is not null)
+                return ReplayCreation(existing, authorizedOwnerSellerId, name, from, to);
+        }
+
+        var campaign = CommercialCampaign.CreateDraft(creationId ?? ids.NewId(), authorizedOwnerSellerId, name, from, to, clock.UtcNow);
         db.Set<CommercialCampaign>().Add(campaign);
         try
         {
             await db.SaveChangesAsync(token);
             return ToView(campaign);
         }
+        catch (DbUpdateException ex) when (creationId.HasValue
+            && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Another request with the same creation identity may have committed first.
+            // Never convert an unrelated constraint failure into a successful response.
+            db.Entry(campaign).State = EntityState.Detached;
+            var existing = await FindCreationAsync(creationId.Value, token);
+            if (existing is null) throw;
+            return ReplayCreation(existing, authorizedOwnerSellerId, name, from, to);
+        }
         finally { db.Entry(campaign).State = EntityState.Detached; }
+    }
+
+    private Task<CommercialCampaign?> FindCreationAsync(Guid id, CancellationToken token) =>
+        db.Set<CommercialCampaign>().AsNoTracking().SingleOrDefaultAsync(x => x.CampaignId == id, token);
+
+    private static PromotionCampaignDraft ReplayCreation(CommercialCampaign campaign, Guid? owner, string name,
+        DateTimeOffset from, DateTimeOffset? to)
+    {
+        campaign.RequireCreationReplay(owner, name, from, to);
+        return ToView(campaign);
+    }
+
+    private static DateTimeOffset CanonicalCreationInstant(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return new DateTimeOffset(utc.Ticks - utc.Ticks % 10, TimeSpan.Zero);
     }
 
 /// <summary>Promotion infrastructure public member.</summary>

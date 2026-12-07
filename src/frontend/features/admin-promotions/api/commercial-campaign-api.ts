@@ -24,7 +24,7 @@ export function commercialCampaignCollectionPath(owner: CampaignCustomerOwner): 
     + (owner.kind === "admin-seller" ? "/seller/" + owner.sellerPartyId : "");
 }
 
-/** The server assigns campaign identity. Client never substitutes a PromotionDefinition ID or a fixture ID. */
+/** The server authorizes and persists the opaque creation identity; no fixture or PromotionDefinition substitution. */
 export function createCommercialCampaignApi(owner: CampaignCustomerOwner, request: Request, authenticatedSellerPartyId?: string) {
   const base = commercialCampaignCollectionPath(owner);
   const expectedOwner = owner.kind === "platform" ? null : owner.kind === "admin-seller" ? owner.sellerPartyId : authenticatedSellerPartyId;
@@ -69,15 +69,15 @@ export function createCommercialCampaignApi(owner: CampaignCustomerOwner, reques
       if (result.campaignId !== campaignId.toLowerCase()) return invalid();
       return result;
     },
-    async create(input: CommercialCampaignCreate): Promise<CommercialCampaignDraft> {
-      if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 256
+    async create(input: CommercialCampaignCreate, creationId: string): Promise<CommercialCampaignDraft> {
+      if (!guid(creationId) || typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 256
           || !instant(input.effectiveFrom) || (input.effectiveTo !== null && (!instant(input.effectiveTo)
             || Date.parse(input.effectiveTo) <= Date.parse(input.effectiveFrom)))) throw new RangeError("invalid-campaign-input");
-      const body = { name: input.name.trim(), effectiveFrom: new Date(input.effectiveFrom).toISOString(),
+      const body = { creationId: creationId.toLowerCase(), name: input.name.trim(), effectiveFrom: new Date(input.effectiveFrom).toISOString(),
         effectiveTo: input.effectiveTo === null ? null : new Date(input.effectiveTo).toISOString() };
       const result = draft(await send(base, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify(body) }, 201));
-      if (result.revision !== 1 || result.name !== body.name
+      if (result.campaignId !== body.creationId || result.name !== body.name
           || Date.parse(result.effectiveFrom) !== Date.parse(body.effectiveFrom)
           || (result.effectiveTo === null ? null : Date.parse(result.effectiveTo)) !== (body.effectiveTo === null ? null : Date.parse(body.effectiveTo))) return invalid();
       return result;

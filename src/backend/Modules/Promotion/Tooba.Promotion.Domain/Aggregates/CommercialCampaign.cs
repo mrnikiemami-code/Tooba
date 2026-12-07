@@ -49,6 +49,15 @@ public sealed class CommercialCampaign
         UpdatedAt = now;
     }
 
+    /// <summary>Creation retry is bound to the original owner and immutable creation payload.</summary>
+    public void RequireCreationReplay(Guid? owner, string name, DateTimeOffset from, DateTimeOffset? to)
+    {
+        if (SellerPartyId != owner)
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        if (!string.Equals(Name, name.Trim(), StringComparison.Ordinal) || EffectiveFrom != from || EffectiveTo != to)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+    }
+
     /// <summary>The persisted owner and validity, not caller-supplied rule metadata, govern child creation.</summary>
     public PromotionDefinition CreateRuleDraft(Guid ruleId, string name, DateTimeOffset now) =>
         PromotionDefinition.CreateCampaignRuleDraft(ruleId, name, this, now);

@@ -61,10 +61,14 @@ public sealed partial class CampaignCustomerAccessTests
         foreach (var request in new[] { typeof(CreatePromotionCampaignDraftCommand), typeof(GetPromotionCampaignDraftQuery), typeof(ListPromotionCampaignDraftsQuery) })
             Assert.Single(scope.ServiceProvider.GetServices(typeof(IValidator<>).MakeGenericType(request)));
 
-        var body = new CreateCommercialCampaignBody("  Real draft  ", DateTimeOffset.UnixEpoch.AddDays(1), null);
+        var body = new CreateCommercialCampaignBody("  Real draft  ", DateTimeOffset.UnixEpoch.AddDays(1), null, h.Campaign);
         Assert.Equal(201, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "POST", false), h.Campaign, body));
         Assert.Null(recording.Owner);
         Assert.Equal("Real draft", recording.Name);
+        Assert.Equal(h.Campaign, recording.CreationId);
+        var createCalls = recording.Calls;
+        Assert.Equal(400, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "POST", false), h.Campaign, body with { CreationId = Guid.Empty }));
+        Assert.Equal(createCalls, recording.Calls);
         Assert.Equal(200, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", true), h.Campaign, null));
         Assert.Equal(200, await InvokeAsync(app, Find(CampaignCustomerRouteOwner.Platform, "GET", false), h.Campaign, null));
         Assert.Null(recording.ListOwner);
@@ -97,6 +101,7 @@ public sealed partial class CampaignCustomerAccessTests
     {
         public Guid CampaignId { get; set; }
         public Guid? Owner { get; private set; }
+        public Guid? CreationId { get; private set; }
         public string Name { get; private set; } = "";
         public Guid? ListOwner { get; private set; }
         public int PageSize { get; private set; }
@@ -116,6 +121,7 @@ public sealed partial class CampaignCustomerAccessTests
                     Name = (string)args[1]!;
                     _from = (DateTimeOffset)args[2]!;
                     _to = (DateTimeOffset?)args[3];
+                    CreationId = (Guid?)args[5];
                     return Task.FromResult(View());
                 case nameof(IPromotionCampaignDraftStore.GetAsync):
                     LastReadScope = (PromotionCampaignScope)args![0]!;

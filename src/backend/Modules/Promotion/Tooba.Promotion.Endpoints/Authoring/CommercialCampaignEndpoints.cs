@@ -57,10 +57,12 @@ internal static class CommercialCampaignEndpoints
         CampaignCustomerAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
         var authorized = await RequireCollectionAsync(context, access, true, token);
+        if (body.CreationId == Guid.Empty)
+            throw new SemanticException(new SemanticError(PromotionErrorCodes.CampaignValidation));
         var result = await sender.Send(new CreatePromotionCampaignDraftCommand(authorized.OwnerSellerId,
-            body.Name, body.EffectiveFrom, body.EffectiveTo), token);
+            body.Name, body.EffectiveFrom, body.EffectiveTo, body.CreationId), token);
         if (result.IsFailure) return api.From(result);
-        if (result.Value.SellerPartyId != authorized.OwnerSellerId)
+        if (result.Value.SellerPartyId != authorized.OwnerSellerId || result.Value.CampaignId != body.CreationId)
             throw new SemanticException(new SemanticError(PromotionErrorCodes.Missing));
         var owner = context.GetEndpoint()!.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()!.Owner;
         var path = (owner == CampaignCustomerRouteOwner.Seller ? "/v1/seller" : "/v1/admin")
@@ -81,5 +83,5 @@ internal static class CommercialCampaignEndpoints
     }
 }
 
-// Authority, seller and market are deliberately absent from the creation body.
-public sealed record CreateCommercialCampaignBody(string Name, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo);
+// Creation identity is an opaque retry key, never an authority claim. Seller and market come from the authenticated boundary.
+public sealed record CreateCommercialCampaignBody(string Name, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, Guid CreationId = default);

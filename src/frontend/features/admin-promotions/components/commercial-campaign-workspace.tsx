@@ -5,7 +5,7 @@ import { Button, Field, Input } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionCustomerMessagesFor } from "../../../lib/i18n/promotion-customer-messages.ts";
 import { CampaignCustomerApiError, type CampaignCustomerOwner } from "../api/campaign-customer-selection-api.ts";
-import { commercialCampaignCollectionPath, createCommercialCampaignApi, type CommercialCampaignDraft, type CommercialCampaignPage } from "../api/commercial-campaign-api.ts";
+import { commercialCampaignCollectionPath, createCommercialCampaignApi, type CommercialCampaignCreate, type CommercialCampaignDraft, type CommercialCampaignPage } from "../api/commercial-campaign-api.ts";
 import { CampaignCustomerTreeEditor } from "./campaign-customer-tree-editor.tsx";
 import { CommercialCampaignDateTime } from "./commercial-campaign-date-time.tsx";
 
@@ -37,6 +37,7 @@ function ScopedWorkspace({ owner, authenticatedSellerPartyId, authorityKey, requ
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [unknownCreate, setUnknownCreate] = useState(false);
+  const pendingCreate = useRef<{ id: string; input: CommercialCampaignCreate } | null>(null);
   const locked = useRef(false);
   const generation = useRef(0);
 
@@ -51,11 +52,10 @@ function ScopedWorkspace({ owner, authenticatedSellerPartyId, authorityKey, requ
     catch (reason) { if (active()) setError(reason); }
     finally { if (active()) { locked.current = false; setBusy(false); } }
   };
-  const load = (nextPage = 1, recovered = false) => run(async active => {
+  const load = (nextPage = 1) => run(async active => {
     const next = await api.list(nextPage);
     if (!active()) return;
     setPage(next);
-    if (recovered) setUnknownCreate(false);
   });
   useEffect(() => {
     setPage(null);
@@ -69,31 +69,41 @@ function ScopedWorkspace({ owner, authenticatedSellerPartyId, authorityKey, requ
   });
   const valid = Boolean(name.trim()) && name.trim().length <= 256 && Number.isFinite(Date.parse(from))
     && (!to || (Number.isFinite(Date.parse(to)) && Date.parse(to) > Date.parse(from)));
-  const create = () => {
-    if (!valid || busy || unknownCreate || !createOpen) return;
+  const submitCreation = (recovery: boolean) => {
+    const pending = pendingCreate.current;
+    if (!pending || busy) return;
     void run(async active => {
       let accepted = false;
       try {
-        const receipt = await api.create({ name, effectiveFrom: from, effectiveTo: to || null });
+        const receipt = await api.create(pending.input, pending.id);
         accepted = true;
         if (!active()) return;
-        setCreateOpen(false);
-        setName(""); setFrom(""); setTo("");
         const saved = await api.read(receipt.campaignId);
         if (!active()) return;
+        pendingCreate.current = null;
+        setUnknownCreate(false);
+        setCreateOpen(false);
+        setName(""); setFrom(""); setTo("");
         setSelected(saved);
         setPage(null);
       } catch (reason) {
         if (active()) {
-          // A successful POST followed by a failed read is also an outcome to reconcile through list.
-          if (accepted || !(reason instanceof CampaignCustomerApiError) || reason.status === 0 || reason.status >= 500
-              || reason.status === 404 || reason.status === 409) {
+          if (recovery || accepted || !(reason instanceof CampaignCustomerApiError) || reason.status === 0
+              || reason.status >= 500 || reason.status === 404 || reason.status === 409) {
+            // Freeze the exact operation. No list-based guess and no new ID on recovery.
             setUnknownCreate(true); setCreateOpen(false); setPage(null);
+          } else {
+            pendingCreate.current = null;
           }
         }
         throw reason;
       }
     });
+  };
+  const create = () => {
+    if (!valid || busy || unknownCreate || !createOpen || locked.current) return;
+    pendingCreate.current = { id: crypto.randomUUID(), input: { name, effectiveFrom: from, effectiveTo: to || null } };
+    submitCreation(false);
   };
   if (selected) return <section className="space-y-3" dir={locale.direction} lang={locale.culture} data-testid="commercial-campaign-open">
     <header className="rounded-ds border border-border bg-surface p-3">
@@ -114,7 +124,7 @@ function ScopedWorkspace({ owner, authenticatedSellerPartyId, authorityKey, requ
     {busy && <p role="status">{copy.preparingSelection}</p>}
     {unknownCreate && <div role="alert" className="space-y-2 text-sm text-warning">
       <p>{copy.commercialCampaignUnknownCreate}</p>
-      <Button type="button" tone="secondary" disabled={busy} onClick={() => void load(1, true)}>{copy.commercialCampaignRecover}</Button>
+      <Button type="button" tone="secondary" disabled={busy} onClick={() => submitCreation(true)}>{copy.commercialCampaignRecover}</Button>
     </div>}
     {error !== null && <div role="alert" className="space-y-2 text-sm text-danger">
       <p>{error instanceof CampaignCustomerApiError && [401,403].includes(error.status) ? copy.selectionDenied
