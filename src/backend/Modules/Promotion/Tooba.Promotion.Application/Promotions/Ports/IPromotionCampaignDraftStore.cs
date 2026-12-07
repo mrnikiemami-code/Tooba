@@ -10,10 +10,13 @@ public sealed record PromotionCampaignRuleReceipt(PromotionAuthoringDraft Rule, 
 public sealed record PromotionCampaignRulePage(IReadOnlyList<PromotionAuthoringDraft> Rows, int TotalCount,
     long CampaignRevision);
 
+public sealed record PromotionCampaignDraftPage(IReadOnlyList<PromotionCampaignDraft> Rows, int TotalCount, int Page, int PageSize);
+
 public interface IPromotionCampaignDraftStore
 {
     Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
         DateTimeOffset from, DateTimeOffset? to, CancellationToken token);
+    Task<PromotionCampaignDraftPage> ListAsync(Guid? authorizedOwnerSellerId, int page, int pageSize, CancellationToken token);
     Task<PromotionCampaignDraft> GetAsync(PromotionCampaignScope scope, CancellationToken token);
     Task<PromotionCampaignRuleReceipt> AppendRuleAsync(PromotionCampaignScope scope, string name,
         long expectedRevision, CancellationToken token);

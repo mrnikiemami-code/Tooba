@@ -21,6 +21,7 @@ public static class PromotionEndpointModule
         MerchandisingCampaignAdminEndpoints.Map(app);
         PromotionAuthoringEndpoints.Map(app);
         CampaignCustomerEndpoints.Map(app);
+        CommercialCampaignEndpoints.Map(app);
         return app;
     }
 

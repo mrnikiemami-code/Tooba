@@ -37,7 +37,17 @@ internal sealed class CampaignCustomerAccess(IAdminPanelAccess admin, ISellerPan
     internal async Task<AuthorizedCampaignCustomerAccess> RequireOwnerAsync(HttpContext context, Guid campaignId,
         CampaignCustomerRouteOwner owner, Guid? requestedSeller, bool mutate, CancellationToken token)
     {
-        if (campaignId == Guid.Empty || owner is not (CampaignCustomerRouteOwner.Platform or CampaignCustomerRouteOwner.AdminSeller or CampaignCustomerRouteOwner.Seller))
+        if (campaignId == Guid.Empty) throw new SemanticException(new SemanticError(PromotionErrorCodes.Missing));
+        var resolved = await RequireAuthorityAsync(context, owner, requestedSeller, mutate, token);
+        return new(new CampaignCustomerEditScope(new PromotionCampaignScope(campaignId, resolved.CallerSellerId), resolved.ActorUserId),
+            new CampaignCustomerDirectoryGrant(resolved.ActorUserId, campaignId, resolved.OwnerSellerId, resolved.Market));
+    }
+
+    // Collection operations authorize the owner without fabricating a campaign identity.
+    internal async Task<AuthorizedCampaignOwner> RequireAuthorityAsync(HttpContext context, CampaignCustomerRouteOwner owner,
+        Guid? requestedSeller, bool mutate, CancellationToken token)
+    {
+        if (owner is not (CampaignCustomerRouteOwner.Platform or CampaignCustomerRouteOwner.AdminSeller or CampaignCustomerRouteOwner.Seller))
             throw new SemanticException(new SemanticError(PromotionErrorCodes.Missing));
 
         var installation = edition.Current?.Edition;
@@ -90,8 +100,7 @@ internal sealed class CampaignCustomerAccess(IAdminPanelAccess admin, ISellerPan
         // Seller-owned audiences are restricted to the effective authorized control-plane market.
         // The market is not a header/body authority and the owner-wide Order grant is mandatory.
         var market = populationSeller.HasValue ? ResolveMarket() : null;
-        return new(new CampaignCustomerEditScope(new PromotionCampaignScope(campaignId, callerSeller), actor),
-            new CampaignCustomerDirectoryGrant(actor, campaignId, populationSeller, market));
+        return new(actor, callerSeller, populationSeller, market);
     }
 
     private async Task RequireAdminPermissionAsync(Guid actor, string permission, AuthorizationCallContext callContext,
@@ -145,3 +154,5 @@ internal sealed class CampaignCustomerAccess(IAdminPanelAccess admin, ISellerPan
 }
 
 internal sealed record AuthorizedCampaignCustomerAccess(CampaignCustomerEditScope Scope, CampaignCustomerDirectoryGrant Grant);
+
+internal sealed record AuthorizedCampaignOwner(Guid ActorUserId, Guid? CallerSellerId, Guid? OwnerSellerId, string? Market);

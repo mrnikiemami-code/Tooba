@@ -1,6 +1,7 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
+using Tooba.Party.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
@@ -10,7 +11,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Campaign and child rule identity authoring; all writes remain inside Promotion.</summary>
 internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
-    IPromotionUseCaseGuard guard) : IPromotionCampaignDraftStore
+    IPromotionUseCaseGuard guard, ISellerReferenceLookup sellers) : IPromotionCampaignDraftStore
 {
 /// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionCampaignDraft> CreateAsync(Guid? authorizedOwnerSellerId, string name,
@@ -18,6 +19,13 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
     {
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
+        if (authorizedOwnerSellerId is Guid owner)
+        {
+            var admitted = await sellers.ResolveAsync([owner], token);
+            if (admitted.IsFailure) throw new SemanticException(admitted.FirstError);
+            if (admitted.Value.Count != 1 || admitted.Value[0] != owner)
+                throw new ContractOperationException(PromotionErrorCodes.Missing);
+        }
         var campaign = CommercialCampaign.CreateDraft(ids.NewId(), authorizedOwnerSellerId, name, from, to, clock.UtcNow);
         db.Set<CommercialCampaign>().Add(campaign);
         try
@@ -102,6 +110,20 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(token);
         await tx.CommitAsync(token);
         return new(rows, total, campaign.Revision);
+    }
+
+    public async Task<PromotionCampaignDraftPage> ListAsync(Guid? authorizedOwnerSellerId, int page, int pageSize, CancellationToken token)
+    {
+        if (authorizedOwnerSellerId == Guid.Empty || page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var query = db.Set<CommercialCampaign>().AsNoTracking().Where(x => x.SellerPartyId == authorizedOwnerSellerId);
+        var total = await query.CountAsync(token);
+        var rows = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.CampaignId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new PromotionCampaignDraft(x.CampaignId, x.SellerPartyId, x.Name, x.EffectiveFrom, x.EffectiveTo, x.Revision))
+            .ToArrayAsync(token);
+        await tx.CommitAsync(token);
+        return new(rows, total, page, pageSize);
     }
 
     private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked,
