@@ -1,0 +1,5 @@
+fixture=01a25000-0000-7000-8000-000000000001
+tree_admin=200
+{"campaignRevision":1}
+tree_anon=401
+tree_seller=403

@@ -1,0 +1,52 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="5d5a1ceb-0871-4aab-9100-2ae6ea73da42" name="User@USER-PC 2026-12-07 10:35:01" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-07T10:35:01.6657271+03:30" queuing="2026-12-07T10:35:01.6657275+03:30" start="2026-12-07T10:34:51.5062958+03:30" finish="2026-12-07T10:35:12.5286261+03:30" />
+  <TestSettings name="default" id="7c6ed201-a5bb-408b-9502-e14913096059">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-07_10_35_01" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="8135b7e8-c296-419b-97e9-d3fd8db7a996" testId="33bd552b-9820-b794-9887-f2934da926ba" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerProviderTests.Five_hundred_thousand_selected_are_staged_paged_and_committed" computerName="USER-PC" duration="00:00:10.8278594" startTime="2026-12-07T10:35:12.4766293+03:30" endTime="2026-12-07T10:35:12.4766294+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8135b7e8-c296-419b-97e9-d3fd8db7a996">
+      <Output>
+        <StdOut>Promotion-only synthetic directory: stage 500000: 6725 ms&#xD;
+Promotion-only synthetic directory: selected-page 500000: 445 ms&#xD;
+Promotion-only synthetic directory: confirm 500000: 3221 ms; independent count: 21 ms; effective SQL readers: 1; admission streams: 1; explicit admission batches: 0</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="ef113709-32b7-4dd9-9956-03773b07878c" testId="d4f20058-6d46-2d70-4a99-805293e34ba0" testName="Tooba.Promotion.Tests.Behavior.CampaignCustomerProviderTests.Fifteen_thousand_selected_are_staged_paged_and_committed" computerName="USER-PC" duration="00:00:06.9713685" startTime="2026-12-07T10:35:01.6481444+03:30" endTime="2026-12-07T10:35:01.6481537+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ef113709-32b7-4dd9-9956-03773b07878c">
+      <Output>
+        <StdOut>Promotion-only synthetic directory: stage 15000: 304 ms&#xD;
+Promotion-only synthetic directory: selected-page 15000: 35 ms&#xD;
+Promotion-only synthetic directory: confirm 15000: 135 ms; independent count: 2 ms; effective SQL readers: 1; admission streams: 1; explicit admission batches: 0</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerProviderTests.Fifteen_thousand_selected_are_staged_paged_and_committed" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="d4f20058-6d46-2d70-4a99-805293e34ba0">
+      <Execution id="ef113709-32b7-4dd9-9956-03773b07878c" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerProviderTests" name="Fifteen_thousand_selected_are_staged_paged_and_committed" />
+    </UnitTest>
+    <UnitTest name="Tooba.Promotion.Tests.Behavior.CampaignCustomerProviderTests.Five_hundred_thousand_selected_are_staged_paged_and_committed" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\promotion\tooba.promotion.tests\bin\debug\net8.0\tooba.promotion.tests.dll" id="33bd552b-9820-b794-9887-f2934da926ba">
+      <Execution id="8135b7e8-c296-419b-97e9-d3fd8db7a996" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Promotion\Tooba.Promotion.Tests\bin\Debug\net8.0\Tooba.Promotion.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Promotion.Tests.Behavior.CampaignCustomerProviderTests" name="Five_hundred_thousand_selected_are_staged_paged_and_committed" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="33bd552b-9820-b794-9887-f2934da926ba" executionId="8135b7e8-c296-419b-97e9-d3fd8db7a996" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d4f20058-6d46-2d70-4a99-805293e34ba0" executionId="ef113709-32b7-4dd9-9956-03773b07878c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="2" executed="2" passed="2" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:02.84]   Discovering: Tooba.Promotion.Tests&#xD;
+[xUnit.net 00:00:02.88]   Discovered:  Tooba.Promotion.Tests&#xD;
+[xUnit.net 00:00:02.89]   Starting:    Tooba.Promotion.Tests&#xD;
+[xUnit.net 00:00:20.72]   Finished:    Tooba.Promotion.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>
