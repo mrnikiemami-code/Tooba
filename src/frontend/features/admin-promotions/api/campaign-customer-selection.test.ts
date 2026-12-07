@@ -40,10 +40,10 @@ test("confirmed matching predicate, durable receipt, and bounded selection refer
   const api = createCampaignCustomerSelectionApi(scope, async (path, init) => {
     const body = init.body ? JSON.parse(String(init.body)) : null;
     if (path.endsWith("/edit-sessions")) return response(current);
-    if (path.endsWith("/matching/preview")) return response({ matchingCount: 15000, fingerprint: "test-fingerprint" });
+    if (path.endsWith("/matching/preview")) return response({ matchingCount: 15000, fingerprint: "a".repeat(64) });
     if (path.endsWith("/select-all")) {
       assert.equal(body.expectedMatchingCount, 15000);
-      assert.equal(body.confirmedFingerprint, "test-fingerprint");
+      assert.equal(body.confirmedFingerprint, "a".repeat(64));
       assert.equal(body.query.search, "sample");
       current = { ...current, revision: 2, memberCount: 15000 };
       return response({ session: current });
@@ -138,4 +138,10 @@ test("selected paging rejects unsupported sort and foreign probe IDs", async () 
   assert.equal(adapter.selectedSortSupported, false);
   await assert.rejects(adapter.readSelectedPage(id(3), { ...query, sorts: [{ columnId: "name", direction: "asc" }] }), RangeError);
   await assert.rejects(adapter.probe(id(3), [id(5)]), CampaignCustomerApiError);
+});
+
+test("invalid matching fingerprint and oversized request are rejected", async () => {
+  const api = createCampaignCustomerSelectionApi(scope, async () => response({ matchingCount: 10, fingerprint: "invalid" }));
+  await assert.rejects(api.preview(query), CampaignCustomerApiError);
+  await assert.rejects(api.delta(id(3), 1, id(10), [], []), RangeError);
 });
