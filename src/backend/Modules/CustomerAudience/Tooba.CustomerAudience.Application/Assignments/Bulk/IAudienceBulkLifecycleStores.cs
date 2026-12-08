@@ -12,11 +12,11 @@ public interface IAudienceBulkCancellationStore
 }
 
 /// <summary>نتیجه محدود پاک‌سازی یک عملیات؛ هیچ شناسه مشتری بازگردانده نمی‌شود.</summary>
-public sealed record AudienceBulkExpiryResult(Guid OperationId, int RemovedRows);
+public sealed record AudienceBulkExpiryResult(Guid OperationId, int RemovedRows, bool Transitioned);
 
 /// <summary>درگاه خصوصی نگهداری؛ فقط برای فراخواننده مورد اعتماد با محدوده معتبر، نه مسیر عمومی.</summary>
 public interface IAudienceBulkExpiryStore
 {
-    /// <summary>انقضا و پاک‌سازی حداکثر یک عملیات سررسیدشده در محدوده دقیق؛ تهی یعنی موردی یافت نشد.</summary>
+    /// <summary>انقضای حداکثر یک عملیات یا ادامه پاک‌سازی آن؛ حذف حداکثر ۲۰۰ ردیف در محدوده دقیق؛ تهی یعنی کاری باقی نمانده.</summary>
     Task<AudienceBulkExpiryResult?> ExpireNextAsync(AudienceScope scope, CancellationToken token);
 }

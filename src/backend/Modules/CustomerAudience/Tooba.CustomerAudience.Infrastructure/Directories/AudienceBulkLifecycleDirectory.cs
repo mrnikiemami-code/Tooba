@@ -14,6 +14,7 @@ namespace Tooba.CustomerAudience.Infrastructure.Directories;
 public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db, AudienceScopeGuard guard, IClock clock)
     : IAudienceBulkCancellationStore, IAudienceBulkExpiryStore
 {
+    private const int CleanupRowLimit = 200;
     /// <inheritdoc />
     public async Task<AudienceBulkPreparation> CancelAsync(AudienceBulkIdentity identity, long expectedRevision,
         CancellationToken token)
@@ -53,14 +54,41 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
         return await InTransactionAsync<AudienceBulkExpiryResult?>(async ct =>
         {
             var now = clock.UtcNow.ToUniversalTime();
+            var rows = db.Set<AudienceBulkStagedCustomer>();
+            // Prefer due prepared operations; expired residue is eligible on later passes.
+            // Each pass makes logical expiry terminal before touching at most 200 physical rows.
             var operation = await Scoped(scope).Where(x => x.Status == AudienceBulkOperationStatus.Prepared
                     && x.ExpiresAt <= now)
                 .OrderBy(x => x.ExpiresAt).ThenBy(x => x.OperationId).FirstOrDefaultAsync(ct);
-            if (operation is null) return null;
-            operation.Expire(operation.Revision, now);
-            await db.SaveChangesAsync(ct);
-            var removed = await DeleteRowsAsync(operation.OperationId, ct);
-            return new AudienceBulkExpiryResult(operation.OperationId, removed);
+            var transitioned = operation is not null;
+            if (operation is not null)
+            {
+                operation.Expire(operation.Revision, now);
+                await db.SaveChangesAsync(ct);
+            }
+            else
+            {
+                operation = await Scoped(scope).Where(x => x.Status == AudienceBulkOperationStatus.Expired
+                        && rows.Any(r => r.OperationId == x.OperationId))
+                    .OrderBy(x => x.ExpiresAt).ThenBy(x => x.OperationId).FirstOrDefaultAsync(ct);
+                if (operation is null) return null;
+            }
+
+            // Exact operation FK; no cross-owner row or terminal receipt can be deleted.
+            // PostgreSQL limited set deletion, as in Promotion's existing maintenance path.
+            var removed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                WITH batch AS (
+                    SELECT operation_id, customer_user_id
+                    FROM customer_audience.audience_bulk_rows
+                    WHERE operation_id = {operation.OperationId}
+                    ORDER BY customer_user_id
+                    LIMIT {CleanupRowLimit}
+                )
+                DELETE FROM customer_audience.audience_bulk_rows r
+                USING batch b WHERE r.operation_id = b.operation_id AND r.customer_user_id = b.customer_user_id
+                """, ct);
+            if (removed is < 0 or > CleanupRowLimit) throw Conflict();
+            return new AudienceBulkExpiryResult(operation.OperationId, removed, transitioned);
         }, token);
     }
 
