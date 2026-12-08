@@ -146,11 +146,83 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
             .AsNoTracking().SingleAsync(x => x.OperationId == id.OperationId)).Status);
     }
 
+    [AudienceProviderFact]
+    [Trait("Evidence", "CustomerAudiencePostgres")]
+    public async Task Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt()
+    {
+        await using var f = await Fixture.CreateAsync(401);
+        await using var other = await Fixture.CreateAsync(401);
+        var request = f.Request(AudienceAssignmentAction.AddGroup, f.Group);
+        var expected = await f.Preview.PreviewAsync(request, Ct);
+        var cancelled = await f.PrepareAsync(request, expected);
+        var cancel = await f.Lifecycle.CancelAsync(cancelled, 1, Ct);
+        Assert.Equal(AudienceBulkOperationStatus.Cancelled, cancel.Status);
+        Assert.Equal(cancel, await f.Lifecycle.CancelAsync(cancelled, 1, Ct));
+        await Assert.ThrowsAsync<ContractOperationException>(() => f.Commit.CommitAsync(cancelled, 1, Filter, Ct));
+        await Assert.ThrowsAsync<ContractOperationException>(() => f.Lifecycle.CancelAsync(cancelled with { Actor = Guid.NewGuid() }, 1, Ct));
+        var success = await f.PrepareAsync(request, expected);
+        var receipt = await f.Commit.CommitAsync(success, 1, Filter, Ct);
+        var next = await f.PrepareAsync(request, await f.Preview.PreviewAsync(request, Ct));
+        var foreignRequest = other.Request(AudienceAssignmentAction.AddGroup, other.Group);
+        var foreign = await other.PrepareAsync(foreignRequest, await other.Preview.PreviewAsync(foreignRequest, Ct));
+        Assert.Null(await f.Lifecycle.ExpireNextAsync(f.Scope, Ct));
+        f.AdvanceClock(TimeSpan.FromHours(1));
+        await Assert.ThrowsAsync<ContractOperationException>(() => f.Commit.CommitAsync(next, 1, Filter, Ct));
+        await using var r = f.Open();
+        foreach (var expectedRemoved in new[] { 200, 200, 1 })
+        {
+            var pass = await f.Lifecycle.ExpireNextAsync(f.Scope, Ct);
+            Assert.NotNull(pass);
+            Assert.Equal(next.OperationId, pass!.OperationId);
+            Assert.Equal(expectedRemoved, pass.RemovedRows);
+            Assert.Equal(expectedRemoved == 200 && await r.Set<AudienceBulkStagedCustomer>()
+                .CountAsync(x => x.OperationId == next.OperationId) == 201, pass.Transitioned);
+        }
+        Assert.Null(await f.Lifecycle.ExpireNextAsync(f.Scope, Ct));
+        Assert.Equal(401, await r.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == foreign.OperationId));
+        Assert.Equal(0, await r.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == cancelled.OperationId || x.OperationId == next.OperationId));
+        Assert.Equal(401, await f.Periods(r).CountAsync(x => x.To == null));
+        Assert.Equal(receipt, await f.Commit.CommitAsync(success, 1, Filter, Ct));
+        Assert.Equal(AudienceBulkOperationStatus.Expired, (await r.Set<AudienceBulkOperation>().AsNoTracking()
+            .SingleAsync(x => x.OperationId == next.OperationId)).Status);
+    }
+
+    [AudienceProviderFact]
+    [Trait("Evidence", "CustomerAudiencePostgres")]
+    public async Task Concurrent_confirmation_and_cancellation_have_one_terminal_outcome()
+    {
+        await using var f = await Fixture.CreateAsync(201);
+        var request = f.Request(AudienceAssignmentAction.AddGroup, f.Group);
+        var id = await f.PrepareAsync(request, await f.Preview.PreviewAsync(request, Ct));
+        await using var other = f.Open();
+        async Task<bool> Attempt(Func<Task> work)
+        {
+            try { await work(); return true; }
+            catch (ContractOperationException ex)
+            {
+                Assert.Equal("customer-audience.conflict", ex.Code);
+                return false;
+            }
+        }
+        var results = await Task.WhenAll(
+            Attempt(async () => { await f.Commit.CommitAsync(id, 1, Filter, Ct); }),
+            Attempt(async () => { await f.CreateLifecycle(other).CancelAsync(id, 1, Ct); }));
+        Assert.Single(results.Where(x => x));
+        await using var r = f.Open();
+        var op = await r.Set<AudienceBulkOperation>().AsNoTracking().SingleAsync(x => x.OperationId == id.OperationId);
+        Assert.Equal(results[0] ? AudienceBulkOperationStatus.Committed : AudienceBulkOperationStatus.Cancelled, op.Status);
+        Assert.Equal(results[0] ? 201 : 0, await f.Periods(r).CountAsync());
+        Assert.Equal(0, await r.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == id.OperationId));
+        Assert.Equal(2L, op.Revision);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly DbContextOptions<CustomerAudienceDbContext> options;
         private readonly CustomerAudienceDbContext db;
-        private readonly FixedClock clock = new(new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero));
+        private readonly MutableClock clock = new();
+        private readonly Commerce commerce;
+        private readonly AudienceScopeGuard guard;
         public AudienceScope Scope { get; }
         public Guid Actor { get; } = Guid.NewGuid();
         public Guid? Level { get; } = Guid.NewGuid();
@@ -161,6 +233,7 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
         public AudienceBulkPreviewDirectory Preview { get; }
         public AudienceBulkCommitDirectory Commit { get; }
         public AudienceAssignmentDirectory Assign { get; }
+        public AudienceBulkLifecycleDirectory Lifecycle { get; }
 
         private Fixture(DbContextOptions<CustomerAudienceDbContext> options, string database, int count)
         {
@@ -174,11 +247,13 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
                 null, null, null, "fixture", null) : null;
             var context = new CommerceContext(new(tenant is null ? ToobaEdition.Marketplace : ToobaEdition.SingleStore, "fixture"),
                 tenant, connection, "fixture");
-            var guard = new AudienceScopeGuard(new Commerce(context), new Store(new(Scope.Market, null, null)));
+            commerce = new Commerce(context);
+            guard = new AudienceScopeGuard(commerce, new Store(new(Scope.Market, null, null)));
             Directory = new(count);
             Preview = new(db, guard, Directory, clock);
             Commit = new(db, guard, Directory, clock);
             Assign = new(db, guard, Directory, clock, new UuidV7IdGenerator());
+            Lifecycle = CreateLifecycle(db);
         }
 
         public static async Task<Fixture> CreateAsync(int count)
@@ -218,6 +293,8 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
         }
 
         public CustomerAudienceDbContext Open() => new(options);
+        public AudienceBulkLifecycleDirectory CreateLifecycle(CustomerAudienceDbContext c) => new(c, guard, clock, commerce);
+        public void AdvanceClock(TimeSpan duration) => clock.UtcNow = clock.UtcNow.Add(duration);
         public PreviewAudienceBulkAssignmentQuery Request(AudienceAssignmentAction action, Guid? reference) =>
             new(Scope, Actor, action, reference, Filter);
         public async Task<AudienceBulkIdentity> PrepareAsync(PreviewAudienceBulkAssignmentQuery request, AudienceBulkPreview expected)
@@ -263,6 +340,11 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
             }
             finally { await db.DisposeAsync(); }
         }
+    }
+
+    private sealed class MutableClock : IClock
+    {
+        public DateTimeOffset UtcNow { get; set; } = new(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
     }
 
     private sealed record Commerce(CommerceContext Current) : ICurrentCommerceContext;
