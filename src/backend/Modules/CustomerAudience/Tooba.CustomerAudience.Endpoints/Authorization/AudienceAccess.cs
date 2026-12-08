@@ -96,9 +96,10 @@ internal sealed class AudienceAccess(IAdminPanelAccess admin, ISellerPanelAccess
                 if (decision.Kind != AuthorizationDecisionKind.Allow) throw Denied(false);
             }
         }
-        var market = commerce.Current?.Market;
+        var store = commerce.Current;
+        var market = store?.Market;
         if (string.IsNullOrWhiteSpace(market) || market.Length > 16 || market != market.Trim()
-            || (commerce.Current!.AllowedMarkets is { } allowed && !allowed.Contains(market, StringComparer.Ordinal)))
+            || (store!.AllowedMarkets is { } allowed && !allowed.Contains(market, StringComparer.Ordinal)))
             throw Unavailable();
 
         // The admin selector is not proof of seller identity. Do not disclose existence before authorization.
