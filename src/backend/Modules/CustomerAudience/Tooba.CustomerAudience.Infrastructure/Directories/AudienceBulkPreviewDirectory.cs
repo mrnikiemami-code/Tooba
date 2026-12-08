@@ -109,6 +109,8 @@ public sealed class AudienceBulkPreviewDirectory(CustomerAudienceDbContext db, A
         }
         catch (Exception ex) when (AudienceWriteConflict.IsConflict(ex))
         { throw Conflict(); }
+        catch (Exception ex) when (!token.IsCancellationRequested && AudienceWriteConflict.IsReadTimeout(ex))
+        { throw new ContractOperationException(CustomerAudienceErrorCodes.Unavailable); }
         finally { if (identity is not null) db.ChangeTracker.Clear(); }
     }
 

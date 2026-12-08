@@ -9,6 +9,8 @@ internal sealed class AudienceProviderProbe : DbCommandInterceptor
     private int cleanupPasses;
     internal int CleanupPasses => Volatile.Read(ref cleanupPasses);
     internal int Count => Volatile.Read(ref count);
+    internal string? LastFailure { get; private set; }
+    internal void ResetFailure() => LastFailure = null;
     internal Action? AfterStateWrite { get; set; }
     internal Action<int>? AfterCleanupBatch { get; set; }
 
@@ -31,6 +33,15 @@ internal sealed class AudienceProviderProbe : DbCommandInterceptor
     {
         Interlocked.Increment(ref count);
         return new(result);
+    }
+
+    public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        // SQL template's first line only; never record parameter values, connection or credentials.
+        LastFailure = command.CommandText.TrimStart().Split('\n')[0].Trim()
+            + $" | {eventData.Duration.TotalMilliseconds:F0} ms | {eventData.Exception.GetType().Name}";
+        return Task.CompletedTask;
     }
 
     public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData,

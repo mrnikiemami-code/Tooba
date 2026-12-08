@@ -9,4 +9,5 @@
   <data name="customer-audience.conflict" xml:space="preserve"><value>The customer audience was changed or the code is already in use. Refresh and review.</value></data>
   <data name="customer-audience.retired" xml:space="preserve"><value>This reference has been retired.</value></data>
   <data name="customer-audience.language_invalid" xml:space="preserve"><value>A label language is invalid or the required default language is missing.</value></data>
+  <data name="customer-audience.unavailable" xml:space="preserve"><value>Customer audience storage is temporarily unavailable. Check the outcome using the original operation identifier before submitting a new operation.</value></data>
 </root>

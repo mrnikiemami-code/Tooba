@@ -13,4 +13,6 @@ public static class CustomerAudienceErrorCodes
     public const string Retired = "customer-audience.retired";
     /// <summary>زبان در Registry معتبر نیست.</summary>
     public const string LanguageInvalid = "customer-audience.language_invalid";
+    /// <summary>عدم دسترسی موقت؛ نتیجه عملیات باید با همان شناسه بازخوانی شود.</summary>
+    public const string Unavailable = "customer-audience.unavailable";
 }

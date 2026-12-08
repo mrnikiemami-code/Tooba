@@ -13,7 +13,8 @@ public sealed class AudienceErrorCatalog : IErrorCatalogContributor
         D(CustomerAudienceErrorCodes.Missing, ErrorClassification.NotFound, 404, "Not Found"),
         D(CustomerAudienceErrorCodes.Conflict, ErrorClassification.Conflict, 409, "Conflict"),
         D(CustomerAudienceErrorCodes.Retired, ErrorClassification.Conflict, 409, "Conflict"),
-        D(CustomerAudienceErrorCodes.LanguageInvalid, ErrorClassification.Validation, 400, "Bad Request")
+        D(CustomerAudienceErrorCodes.LanguageInvalid, ErrorClassification.Validation, 400, "Bad Request"),
+        D(CustomerAudienceErrorCodes.Unavailable, ErrorClassification.Platform, 503, "Service Unavailable")
     ];
 
     private static ErrorDescriptor D(string code, ErrorClassification classification, int status, string fallback) =>

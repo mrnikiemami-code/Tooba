@@ -22,8 +22,10 @@ public sealed class AudiencePresentationTests
     {
         var resource = new AudienceErrorResourceSet();
         var codes = new[] { CustomerAudienceErrorCodes.Invalid, CustomerAudienceErrorCodes.Missing,
-            CustomerAudienceErrorCodes.Conflict, CustomerAudienceErrorCodes.Retired, CustomerAudienceErrorCodes.LanguageInvalid };
+            CustomerAudienceErrorCodes.Conflict, CustomerAudienceErrorCodes.Retired, CustomerAudienceErrorCodes.LanguageInvalid,
+            CustomerAudienceErrorCodes.Unavailable };
         Assert.Equal(codes.Length, new AudienceErrorCatalog().Contribute().Count);
+        Assert.Equal(503, Assert.Single(new AudienceErrorCatalog().Contribute().Where(x => x.Code == CustomerAudienceErrorCodes.Unavailable)).HttpStatus);
         foreach (var code in codes)
         {
             Assert.True(resource.Owns(code));

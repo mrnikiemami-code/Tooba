@@ -76,11 +76,13 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         timer.Restart();
         commands = f.Probe.Count;
         AudienceBulkReceipt receipt;
+        f.Probe.ResetFailure();
         try { receipt = await f.Commit.CommitAsync(identity, 1, Filter, Ct); }
         finally
         {
             process.Refresh();
             output.WriteLine($"confirm attempt {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}; process peak working set bytes={process.PeakWorkingSet64}; managed heap bytes={GC.GetTotalMemory(false)}");
+            if (f.Probe.LastFailure is { } failure) output.WriteLine("confirm failed SQL phase: " + failure);
         }
         var confirmCommands = f.Probe.Count - commands;
         output.WriteLine($"confirm {count}: {timer.ElapsedMilliseconds} ms; SQL commands={confirmCommands}");

@@ -125,6 +125,8 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
         }
         catch (Exception ex) when (AudienceWriteConflict.IsConflict(ex))
         { throw Conflict(); }
+        catch (Exception ex) when (!token.IsCancellationRequested && AudienceWriteConflict.IsReadTimeout(ex))
+        { throw new ContractOperationException(CustomerAudienceErrorCodes.Unavailable); }
         finally { db.ChangeTracker.Clear(); }
     }
 
