@@ -252,7 +252,7 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         private readonly Commerce commerce;
         private readonly AudienceScopeGuard guard;
         public AudienceScope Scope { get; }
-        public Commerce Context => commerce;
+        public CommerceContext Context => commerce.Current;
         public IClock Clock => clock;
         public AudienceProviderProbe Probe { get; }
         public Guid Actor { get; } = Guid.NewGuid();
