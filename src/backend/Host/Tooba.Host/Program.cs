@@ -35,6 +35,7 @@ using Tooba.Host.Development;
 using Tooba.Catalog.Application.Development.CatalogDemo;
 using Tooba.Catalog.Infrastructure.Development;
 using Tooba.CustomerProfile.Endpoints;
+using Tooba.CustomerAudience.Endpoints;
 using Tooba.Returns.Endpoints;
 using Tooba.Notification.Endpoints;
 using Tooba.AccessControl.Endpoints;
@@ -118,6 +119,7 @@ builder.Services.AddLocalizationEndpointPresentation();
 builder.Services.AddProductQnAEndpointPresentation();
 builder.Services.AddBulkInquiryEndpointPresentation();
 builder.Services.AddCustomerProfileEndpointPresentation();
+builder.Services.AddCustomerAudienceEndpointPresentation();
 builder.Services.AddPartyEndpointPresentation();
 builder.Services.AddShippingEndpointPresentation();
 builder.Services.AddProblemDetails();
@@ -207,6 +209,7 @@ builder.Services.AddToobaCqrsFoundation(
     typeof(Tooba.ProductQnA.Application.Customer.Commands.SubmitProductQuestionCommand).Assembly,
     typeof(Tooba.BulkInquiry.Application.Storefront.Commands.SubmitBulkInquiryCommand).Assembly,
     typeof(Tooba.CustomerProfile.Application.Profile.Queries.GetCustomerProfilePageQuery).Assembly,
+    typeof(Tooba.CustomerAudience.Application.Commands.CreateAudienceMaster.CreateAudienceMasterCommand).Assembly,
     typeof(Tooba.Content.Application.Articles.Commands.CreateArticleCommand).Assembly,
     typeof(Tooba.ProductWorkspace.Application.Composition.ProductManagement.Queries.GetProductWorkspaceQuery).Assembly,
     typeof(Tooba.Party.Application.Seller.Queries.GetSellerSettingsQuery).Assembly,
@@ -514,6 +517,8 @@ app.MapPaymentEndpoints();
 app.MapOfferModule();
 app.MapPartyEndpoints();
 app.MapCustomerProfileModuleEndpoints();
+// CustomerAudience routes remain unmapped until verified schema and authority checks.
+// The owning module, CQRS and error presentation are composed.
 app.MapUserPreferenceModuleEndpoints();
 app.MapOperatorProfileModuleEndpoints();
 app.MapLocalizationModuleEndpoints();

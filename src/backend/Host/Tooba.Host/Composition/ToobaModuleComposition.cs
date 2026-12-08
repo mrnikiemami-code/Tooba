@@ -21,6 +21,7 @@ using Tooba.BulkInquiry.Infrastructure;
 using Tooba.Wishlist.Infrastructure;
 using Tooba.AddressBook.Infrastructure.DependencyInjection;
 using Tooba.CustomerProfile.Infrastructure.DependencyInjection;
+using Tooba.CustomerAudience.Infrastructure.DependencyInjection;
 using Tooba.Localization.Infrastructure;
 using Tooba.UserPreference.Infrastructure;
 using Tooba.OperatorProfile.Infrastructure;
@@ -73,6 +74,7 @@ internal static class ToobaModuleComposition
         new WishlistModule(),
         new AddressBookModule(),
         new CustomerProfileModule(),
+        new CustomerAudienceModule(),
         new UserPreferenceModule(),
         new LocalizationModule(),
         new OperatorProfileModule(),
