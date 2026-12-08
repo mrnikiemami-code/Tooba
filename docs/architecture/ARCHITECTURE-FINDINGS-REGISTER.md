@@ -119,6 +119,69 @@ Owner: Architect review. All changes are versioned on main; keep findings after 
 - **Next bounded action:** separate owner-authorized task, exact guard reproduction and path/export ownership map, then cohesive extractions/moves and caller migrations with focused tests and mandatory visual checks for affected storefronts. No changes to guard definitions, baseline thresholds, exclusions, or immutable prior evidence. Related TF-001 and TF-003 remain open.
 - **Closure:** actual global frontend architecture command exit 0, no new violations, full affected build/typecheck and regression evidence, independent architect receipt. Remaining debt has not been scheduled. Completed refactors are awaiting combined validation.
 
+### TF-014 — Foreign Offer contract dependency in Cart/Order Domain
+- **Status / priority:** OPEN_DEFERRED / P1. Owner: Architect.
+- **Evidence:** CODE_VERIFIED at `6c4796618f4b95ac2c39b329245b7b000a5e9629`: `src/backend/Modules/Cart/Tooba.Cart.Domain/Tooba.Cart.Domain.csproj` and `src/backend/Modules/Order/Tooba.Order.Domain/Tooba.Order.Domain.csproj` directly reference Offer.Contracts; `Tooba.Cart.Tests/Architecture/CartArchitectureGuardTests.cs` checks Domain against Application/Infrastructure/Host but does not prohibit foreign Contracts in that check. Audit-reported type usage/counts still need full inventory.
+- **Harm:** external DTO evolution can force domain changes and blur ownership.
+- **Next bounded action:** inventory persisted value types, snapshots and invariants; map foreign data at Application boundary into owner-local value objects/IDs. Preserve legitimate own Contracts/shared BuildingBlocks per explicit policy; avoid copying foreign DTOs wholesale, schema churn or parallel contracts. Add cross-module Domain dependency guard (direct/transitive and type-use where feasible), with explicit reviewed exceptions only.
+- **Closure:** zero unauthorized Domain dependencies; guard positive/negative fixtures; exact cart/order/checkout, money, snapshots, serialization and persistence regressions, both editions where affected.
+
+### TF-015 — Admin cookie-to-bearer mutation CSRF boundary
+- **Status / priority:** OPEN_DEFERRED / P0 investigation, before any affected production activation. Owner: Architect/security.
+- **Evidence:** CODE_VERIFIED at same SHA: `src/frontend/middleware.ts` converts session cookie into Authorization for /v1 when no header exists; `src/frontend/lib/auth/csrf.ts` uses simple equality. Audit reports admin direct Host calls and no CSRF validation on that route; end-to-end enforcement, exploitability, cookie/CORS/origin and proxy behavior NEEDS_REPRODUCTION. SameSite and CSP are separate controls; CSP report-only does not establish a CSRF bypass.
+- **Next bounded action:** inventory all cookie-authenticated mutations (including alternate verbs/content types and same-site origins), trace trust boundary and existing controls. Choose one canonical enforcement boundary (BFF or Host with trustworthy auth provenance); do not impose browser CSRF on genuinely independent bearer clients or trust spoofable client headers. Review session-bound signed double-submit as appropriate, token issuance and safe fixed-length timing-safe comparison (malformed lengths rejected). Do not weaken auth or introduce parallel route ownership.
+- **Closure:** browser/private HTTP negative/positive matrix for missing/mismatched tokens, foreign origins, same-site cross-origin, valid admin and direct bearer clients, no mutation on denial, no token logging; verify issuance and refresh. If confirmed exploitable, escalate to release blocker immediately.
+
+### TF-016 — Mandatory CI and architecture ratchet effectiveness
+- **Status / priority:** OPEN_DEFERRED / P1. Owner: Architect/delivery. Related TF-003, TF-013 (do not duplicate or reset those baselines).
+- **Evidence:** CODE_VERIFIED at same SHA: GitHub `.github/workflows` directory lists only tailscale-test.yml; existing Cart guard is real. Absence of other external CI is unverified; audit-reported pre-CI gaps require checking.
+- **Next bounded action:** establish branch-aware mandatory build/test/architecture/typecheck CI with deterministic pinned tools, no DEV/production credentials or DB mutation, separate opt-in provider/runtime jobs. Check branch protections and required checks (permissions may limit verification). Preserve two-key acceptance and explicit baseline debt; ratchet should prevent real new violations and retire approved debt via bounded plans, not penalize formatting.
+- **Closure:** reproducible green required checks on exact SHA, deliberate negative guard/typecheck fixture proves gate blocks, no silent skips or baseline relaxation; existing failures remain visible and separately scheduled.
+
+### TF-017 — Composition root and authorizer registration consistency
+- **Status / priority:** OPEN_DEFERRED / P2. Owner: Architect.
+- **Evidence:** CODE_VERIFIED: `src/backend/Host/Tooba.Host/Tooba.Host.csproj` has 87 ProjectReference elements at same SHA (audit estimate 94 is not current exact count). Audit-reported Program.cs registration counts and authorizer location differences require inventory. A composition root referencing implementations is not inherently a layering violation.
+- **Next bounded action:** review against TMAR/Host evacuation and existing explicit module composition; consolidate coherent registration/ownership without reflection discovery, service locator, new Host business logic or duplicated auth policy.
+- **Closure:** exact route/DI/MediatR/authorization inventory parity, both editions, no new Host authority or widened grants.
+
+### TF-018 — Dev-Actor trust seam duplication
+- **Status / priority:** OPEN_DEFERRED / P1 security hardening; elevate if non-DEV acceptance reproduced. Owner: Architect/security.
+- **Evidence:** WORKER_REPORTED (external Claude audit supplied by owner): `X-Tooba-Dev-Actor-User-Id` in AdminPanelAccess, SellerPanelAccess, HostOrderStorefrontActor, AdminDevActorBootstrap; each environment gate needs source trace.
+- **Next bounded action:** inventory all callsites and use one canonical environment/identity seam at appropriate Host/auth boundary (not automatically BuildingBlocks if this adds ASP.NET dependencies). Explicit fail-closed behavior; no grant bypass.
+- **Closure:** Development/Testing positive and Staging/Production negative tests, spoofing and conflicting auth precedence, no real identity/grant changes.
+
+### TF-019 — Infrastructure security, migration and readiness hardening
+- **Status / priority:** OPEN_DEFERRED / P2 umbrella; security/migration exposure escalated if proven. Owner: Architect/infrastructure.
+- **Evidence:** CODE_VERIFIED: `src/backend/Host/Tooba.Host/Security/SecurityHeadersMiddleware.cs` has optional report-only CSP and HSTS conditional on Production plus EnableHsts; actual deployment config not verified. `Health/HostReadinessEvaluator.cs` checks configured DB connection references, real authorization probe and optional bus health, but does not prove DB reachability; it is not merely an empty health response. WORKER_REPORTED: GeographyModule migrator/implicit DDL exception, unauthenticated CSRF issuance and lack of integration tests (link TF-015).
+- **Next bounded action:** separate subcases: verify Geography owner schema and explicit migration runner, no startup DDL; assess actual edge TLS/HSTS and staged enforceable CSP (including existing storefront assets); define liveness vs readiness and bounded dependency probes with no sensitive output or tenant fan-out per request. Public health semantics must remain intentional.
+- **Closure:** real unavailable/healthy dependency tests, migration parity and explicit runner proof, security-header deployment and browser regression, no cross-tenant access or production DB writes. CSRF issuance closed under TF-015, not twice.
+
+### TF-020 — Agent instructions and recovery documentation drift
+- **Status / priority:** OPEN_DEFERRED / P2. Owner: Architect/delivery.
+- **Evidence:** CODE_VERIFIED: root AGENTS.md uses docs/opencode/iso-rules and V1@1.5.3; .opencode/AGENTS.md uses .opencode/iso-rules and V1@1.3.0; .opencode directory has AGENTS.md, instructions, opencode.json but no iso-rules. Audit-reported PROJECT-STATE length/repeated ledger and docs markdown count not independently enumerated.
+- **Next bounded action:** one canonical versioned policy and explicit thin loaders per execution environment, validate link/path/version on branch and recovery; concise current state pointing to immutable history/evidence. Preserve main/Cursor policy, historical task hashes and audit trail. No mass deletion or symlink assumptions on Windows.
+- **Closure:** recovery from fresh checkout, automated reference/version validation, no contradictory active instructions or historical evidence loss.
+
+### TF-021 — Bridge delivery complexity and failure recovery
+- **Status / priority:** OPEN_DEFERRED / P2. Owner: Architect/delivery.
+- **Evidence:** WORKER_REPORTED (external audit): multi-hop user/architect/bridge/watchdog/wake/worker flow; operational failure frequency and benefit not yet measured.
+- **Next bounded action:** map actual dependencies, latency/failure/retry metrics, evaluate simpler GitHub issue/task queue or owner handoff in parallel on paper. Retain independent Architect acceptance, exact SHA/evidence, immutable matrix, idempotency, recovery, no automatic next step. Do not remove existing bridge before explicit owner decision and measured equivalent safeguards.
+- **Closure:** failure/retry/recovery simulation with no duplicate execution or false acceptance, measured reduction in overhead, approved reversible migration.
+
+### TF-022 — SaaS Control Plane provisioning and tenant scale
+- **Status / priority:** OPEN_DEFERRED / P3 (strategic; revisit before SaaS onboarding scale). Owner: Architect/platform.
+- **Evidence:** WORKER_REPORTED: config/env-based registry, development-only marketplace tenant root, redeploy for provisioning; verify actual production topology and product scope before change.
+- **Next bounded action:** quantify tenant onboarding/SLO requirements; design durable control-plane provisioning only when justified, with tenant isolation, idempotent migrations, secret references, rollback, audit and edition separation. No speculative database/host changes.
+- **Closure:** approved provisioning lifecycle and measured tenant-scale isolation/recovery proof; existing edition contracts preserved.
+
+### TF-023 — Execution model/provider provenance mismatch
+- **Status / priority:** OPEN_DEFERRED / P3 (delivery evidence integrity). Owner: Architect/delivery.
+- **Evidence:** WORKER_REPORTED: Claude audit claims actual Sonnet 5 vs Metis DeepSeek Flash environment label; actual provider/model not independently verified; no assertion of identity based on self-report.
+- **Next bounded action:** record configured alias and provider-returned resolved model/worker session separately when available; redact credentials, mark unverifiable provenance UNKNOWN. Do not claim models are interchangeable or treat model label as proof of quality.
+- **Closure:** reproducible provenance record and mismatch detection; exact source/evidence and independent quality gate still authoritative.
+
+**2026-12-08 disposition:** External Claude audit supplied by owner; all nine risk groups retained as TF-014..023 (CI/ratchet and infrastructure/security tracked explicitly), with TF-003/013 cross-links. Priority is Architect triage, not authorization or runtime finding. No local access, tests, product changes, baseline changes, migration, route activation or automatic execution. S08.2/3 integrated verification remains in-flight against frozen task `6c4796618f4b95ac2c39b329245b7b000a5e9629`; this register-only descendant does not change its candidate, task inputs or acceptance matrix. Keep verification on exact issued source; reconcile docs-only ancestry at final review without force-push or altering evidence.
+
 ## Related observations (not separate authorized tasks)
 
 - **Admin order operations:** earlier assessment noted that pending-payment plus expired reservation may expose only cancel on the admin operations menu. Customer-facing checkout-scoped retry was subsequently fixed and live-accepted (`1ae919f2`, `c1dab07c`), but this **does not** establish that an admin operation should exist or is authorized. Treat as `NEEDS_REPRODUCTION` before filing an implementation task.
@@ -126,6 +189,8 @@ Owner: Architect review. All changes are versioned on main; keep findings after 
 - **Global test baseline:** test-suite failure counts are Worker reports until independently reproduced; no global regeneration or self-authorized cleanup.
 
 ## Review log
+
+- 2026-12-08 — Owner-requested external Claude audit triaged into TF-014..023; source-verified facts distinguished from reported hypotheses. Deferred, no implementation authorization; S08.2/3 acceptance unchanged.
 
 - 2026-10-12 — Explicit user-requested registration of storefront i18n and customer-copy findings TF-009..012 after shipping bugfix `e8abc8378`; no production repair authorized.
 
