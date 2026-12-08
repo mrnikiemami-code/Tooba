@@ -8,7 +8,8 @@ const head=cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const git=(...a)=>cp.execFileSync('git',a);
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 function requireThat(v,m){if(!v)throw Error(m);}
-requireThat(process.argv[2]===head,'Expected exact issued HEAD as sole argument');
+requireThat(process.argv[2]===head&&[3,4].includes(process.argv.length)&&(!process.argv[3]||process.argv[3]==='--focused'),'Expected exact issued HEAD and optional --focused');
+const focused=process.argv[3]==='--focused';
 requireThat(git('branch','--show-current').toString().trim()==='opencode/iso-agents-002','Wrong branch');
 requireThat(!git('status','--porcelain','--untracked-files=no').toString().trim(),'Tracked changes exist');
 git('merge-base','--is-ancestor',frozen,head);
@@ -19,10 +20,10 @@ for(const line of manifest.toString().trim().split(/\r?\n/)){
  requireThat(sha(Buffer.from(fs.readFileSync(dir+file,'utf8').replace(/\r\n/g,'\n')))===hash,'Working input mismatch: '+file);
 }
 requireThat(git('show',head+':'+dir+'INPUTS.sha256').equals(manifest),'Manifest changed');
-const evidence=path.resolve(dir,'closure');
-requireThat(!fs.existsSync(evidence),'closure already exists; preserve prior evidence, no retry loop');
+const evidence=path.resolve(dir,'closure-runs',head);
+requireThat(!fs.existsSync(evidence),'Evidence for this exact HEAD already exists; preserve it, no retry loop');
 fs.mkdirSync(evidence,{recursive:true});
-const run={head,frozen,started:new Date().toISOString(),commands:[],preflight:[],backups:[]};
+const run={head,frozen,mode:focused?'focused':'full',priorEvidence:'4dbe76f178f8b89507e3dfeeff85f1e4a974a641',started:new Date().toISOString(),commands:[],preflight:[],backups:[]};
 const results=new Map();
 const write=(f,v)=>fs.writeFileSync(path.join(evidence,f),JSON.stringify(v,null,2)+'\n');
 const save=()=>write('RUN-SUMMARY.json',run);
@@ -73,13 +74,15 @@ async function main(){
    run.preflight.push({db:d.name,systemId:id,host:d.connection.host,port:d.connection.port,catalog:inventory.split('\n')});
   }
  }catch(e){safe=false;run.preflight.push({blocked:e.message});}save();
- for(const [key,p] of Object.entries(projects))step('build-'+key,'dotnet',['build',p,'--nologo'],common);
+ for(const [key,p] of Object.entries(projects))if(!focused||['audience','host','runner'].includes(key))step('build-'+key,'dotnet',['build',p,'--nologo'],common);
  test('audience-offline','audience','Evidence!=CustomerAudiencePostgres');
+ if(!focused){
  test('order-focused','order','FullyQualifiedName~AdminCustomerMatchingQueryPolicyTests|FullyQualifiedName~AdminCustomerSelectionScopeTests|FullyQualifiedName~AdminCustomerSelectionSourceGuardTests');
  test('promotion','promotion',null);test('buildingblocks','blocks',null);
+ }
  test('host-guards','host','FullyQualifiedName~HostCompositionAmcGuardTests|FullyQualifiedName~HostRootFinalCertGuardTests|FullyQualifiedName~HostFolderStructureTests|FullyQualifiedName~HostAuthorizationEvacuationGuardTests|FullyQualifiedName~HostRootGlobalBoundariesGuardTests|FullyQualifiedName~ErrorCatalogUniqueCodeGuardTests|FullyQualifiedName~HostLocalizationAmcGuardTests|FullyQualifiedName~HostModuleEndpointOwnershipTests');
  const npm=process.platform==='win32'?'cmd.exe':'npm';
- for(const s of ['test:customer-targeting','test:customer-selection-s07','test:grid','test:i18n','test:architecture','typecheck']){
+ if(!focused)for(const s of ['test:customer-targeting','test:customer-selection-s07','test:grid','test:i18n','test:architecture','typecheck']){
   step('fe-'+s.replace(':','-'),npm,process.platform==='win32'?['/d','/s','/c','npm run '+s]:['run',s],{},path.join(root,'src/frontend'));
  }
  step('acceptance-self-test',process.execPath,['docs/opencode/test-infra/acceptance-gate.cjs','--self-test']);
@@ -92,7 +95,7 @@ async function main(){
    const status=step('status-'+d.name,'dotnet',['run','--project',projects.runner,'--no-build','--','status',...args],env);
    const plan=step('plan-'+d.name,'dotnet',['run','--project',projects.runner,'--no-build','--','plan',...args],env);
    safe=safe&&status&&plan;
-   if(d.tenant)step('unknown-tenant-refusal','dotnet',['run','--project',projects.runner,'--no-build','--','status','--tenant','s08-unknown-refusal'],env,root,3);
+   if(d.tenant){const refused=step('unknown-tenant-refusal','dotnet',['run','--project',projects.runner,'--no-build','--','status','--tenant','s08-unknown-refusal'],env,root,3);safe=safe&&refused;}
   }
  }else safe=false;
  if(safe){
@@ -111,7 +114,8 @@ async function main(){
   for(const d of dbs)test('provider-'+d.name,'audience','Evidence=CustomerAudiencePostgres',{TOOBA_CUSTOMER_PROVIDER_OPT_IN:'CONFIRMED_DEV',TOOBA_CUSTOMER_PROVIDER_CONNECTION:d.connection.raw,TOOBA_CUSTOMER_PROVIDER_DB:d.name,TOOBA_CUSTOMER_PROVIDER_HOST:d.connection.host,TOOBA_CUSTOMER_PROVIDER_PORT:d.connection.port,TOOBA_S08_PG_SYSTEM_ID:id});
   test('private-http','host','FullyQualifiedName~CustomerAudiencePrivateHttpTests',{TOOBA_S08_HTTP_OPT_IN:'CONFIRMED_DEV',TOOBA_S06_AUTH_ALPHA_CONNECTION:dbs[0].connection.raw,TOOBA_S06_AUTH_MARKETPLACE_CONNECTION:dbs[1].connection.raw,TOOBA_S06_AUTH_PG_PORT:String(cfg.db.port),TOOBA_S06_AUTH_PG_SYSTEM_ID:id,TOOBA_S08_HTTP_MARKET:tenant.DefaultMarketReference});
  }else run.preflight.push({blocked:'Provider/HTTP writes refused: existing DEV identity, public inventory, migration status/plan or backup failed.'});
- await publicInventory();
+ const after=await publicInventory();
+ run.writePreflightPassed=safe;run.finalPublicInventoryPassed=after;save();
 }
 function trx(file,method,min=1){
  const p=path.join(evidence,file+'.trx');if(!fs.existsSync(p))return 'NOT_RUN';
@@ -131,10 +135,11 @@ function finish(){
   else if(id==='migration'){status=cmds(dbs.flatMap(d=>['status-'+d.name,'plan-'+d.name,'backup-copy-'+d.name]));if(status==='PASS'){status='NOT_RUN';notes='Read-only current status/plan plus prior applied migration evidence; independent final catalog/parity review required.';}}
   else if(id==='migration-refusal')status=cmds(['unknown-tenant-refusal']);
   else if(id==='disabled')status=cmds(['public']);
+  else if(id==='regression'&&focused)notes='Unchanged Order/Promotion/BuildingBlocks/frontend source: prior raw evidence requires independent reconciliation; not rerun in focused mode.';
   else if(id==='regression')status=cmds(['order-focused','promotion','buildingblocks','fe-test-customer-targeting','fe-test-customer-selection-s07','fe-test-grid','fe-test-architecture','fe-typecheck']);
   else if(id==='worker-disabled')status=combine([trx('audience-offline','Maintenance_registration_is_explicit_and_disabled_by_default'),...dbs.map(d=>trx('provider-'+d.name,'Actual_scoped_worker_cleans_15000_rows'))]);
   else if(id==='fairness'){status=combine(dbs.map(d=>trx('provider-'+d.name,'Actual_scoped_worker_cleans_500000_rows')));if(status==='PASS'){status='NOT_RUN';notes='Bounded progress and failure isolation measured; architect must assess actual timing/idle evidence.';}}
-  else if(id==='locale'){status=combine([trx('private-http','Real_module_routes_enforce_owner_grants_and_read_exact_members',2),cmds(['fe-test-i18n','fe-test-grid'])]);if(status==='PASS'){status='NOT_RUN';notes='Stable wire keys and configured locale paths executed; title/fallback and direction require independent source/runtime review.';}}
+  else if(id==='locale'){status=combine([trx('private-http','Real_module_routes_enforce_owner_grants_and_read_exact_members',2),...(focused?[]:[cmds(['fe-test-i18n','fe-test-grid'])])]);if(status==='PASS'){status='NOT_RUN';notes='Stable wire keys and configured locale paths executed; title/fallback and direction require independent source/runtime review.';}}
   else if(id==='closure')notes='Pending independent architect review and evidence push; never self-approve.';
   return {testId:row.testId,status,notes};
  });
@@ -142,6 +147,13 @@ function finish(){
  const files=fs.readdirSync(evidence).filter(f=>f!=='EVIDENCE.sha256'&&fs.statSync(path.join(evidence,f)).isFile()).sort();
  fs.writeFileSync(path.join(evidence,'EVIDENCE.sha256'),files.map(f=>sha(fs.readFileSync(path.join(evidence,f)))+'  '+f).join('\n')+'\n');
  console.log(JSON.stringify(run.counts));console.log('STOP_FOR_ARCHITECT: evidence only, never acceptance.');
- process.exitCode=ledger.some(r=>r.status!=='PASS')?1:0;
+ const targeted=['build-audience','build-host','build-runner','audience-offline','host-guards','acceptance-self-test','architect-self-test','unknown-tenant-refusal','public','private-http',...dbs.map(d=>'provider-'+d.name)];
+ const providerMethods=Object.keys(methods);
+ const required=[...providerMethods,'authority','denial','member-read','member-read-denied','worker-disabled','disabled','build','migration-refusal'];
+ run.targetedExecutionSucceeded=focused&&run.writePreflightPassed===true&&run.finalPublicInventoryPassed===true&&cmds(targeted)==='PASS'&&ledger.filter(r=>required.includes(r.testId.replace('S083-T-',''))).every(r=>r.status==='PASS');
+ save();
+ // Rehash the final summary, including the execution-only verdict.
+ fs.writeFileSync(path.join(evidence,'EVIDENCE.sha256'),files.map(f=>sha(fs.readFileSync(path.join(evidence,f)))+'  '+f).join('\n')+'\n');
+ process.exitCode=focused?(run.targetedExecutionSucceeded?0:1):(ledger.some(r=>r.status!=='PASS')?1:0);
 }
 main().catch(e=>{run.preflight.push({blocked:String(e.message)});}).finally(finish);

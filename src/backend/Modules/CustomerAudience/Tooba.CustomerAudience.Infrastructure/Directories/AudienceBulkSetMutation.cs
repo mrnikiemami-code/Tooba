@@ -23,6 +23,14 @@ internal static class AudienceBulkSetMutation
         var k = (int)kind;
         var actor = identity.Actor;
 
+        // Large freshly staged populations and freshly inserted states can have badly stale
+        // PostgreSQL cardinality estimates. Prefer set joins for this owner transaction only.
+        // Never change a database/session default, timeout, isolation, or revision predicate.
+        // Small explicit-sized operations retain the normal planner.
+        if (identity.MatchedCount >= 15_000)
+            await db.Database.ExecuteSqlRawAsync(
+                "SET LOCAL enable_nestloop = off; SET LOCAL plan_cache_mode = force_custom_plan", token);
+
         // Validate all expected versions and time invariants before writing, even for a no-op.
         var stale = await db.Database.SqlQuery<int>($"""
             SELECT 1 AS "Value"

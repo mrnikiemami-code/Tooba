@@ -358,7 +358,8 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
         using var response = await client.SendAsync(request);
         var raw = await response.Content.ReadAsStringAsync();
         output.WriteLine($"{method} {path.Split('?')[0]}: {(int)response.StatusCode}");
-        Assert.Equal(expected, response.StatusCode);
+        Assert.True(expected == response.StatusCode,
+            $"Expected {(int)expected}, received {(int)response.StatusCode} for {method} {path.Split('?')[0]}: {raw}");
         using var parsed = JsonDocument.Parse(raw);
         if (error is not null) Assert.Equal(error, parsed.RootElement.GetProperty("errorCode").GetString());
         return parsed.RootElement.Clone();
@@ -450,6 +451,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 ["Tooba:Authorization:ApplySchemaOnStartup"] = "false",
                 ["Tooba:Outbox:Enabled"] = "false", ["Tooba:Messaging:Enabled"] = "false",
                 ["Tooba:CartExpiry:Enabled"] = "false", ["Tooba:PaymentReconciliation:Enabled"] = "false",
+                ["CustomerAudience:Bulk:LifetimeSeconds"] = "1800",
                 ["CustomerAudience:Bulk:Maintenance:Enabled"] = "false", ["Payment:Mode"] = "Sandbox"
             }));
             builder.ConfigureTestServices(services =>
