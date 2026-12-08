@@ -1,0 +1,147 @@
+'use strict';
+// Existing DEV only. No source changes, migration apply, service restart or new infrastructure.
+const fs=require('node:fs'), path=require('node:path'), os=require('node:os'), crypto=require('node:crypto'), cp=require('node:child_process');
+const frozen='6c4796618f4b95ac2c39b329245b7b000a5e9629';
+const root=cp.execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim(); process.chdir(root);
+const dir='docs/opencode/tasks/TOOBA-S08-2-3-INTEGRATED-VERIFICATION/';
+const head=cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const git=(...a)=>cp.execFileSync('git',a);
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+function requireThat(v,m){if(!v)throw Error(m);}
+requireThat(process.argv[2]===head,'Expected exact issued HEAD as sole argument');
+requireThat(git('branch','--show-current').toString().trim()==='opencode/iso-agents-002','Wrong branch');
+requireThat(!git('status','--porcelain','--untracked-files=no').toString().trim(),'Tracked changes exist');
+git('merge-base','--is-ancestor',frozen,head);
+const manifest=git('show',frozen+':'+dir+'INPUTS.sha256');
+for(const line of manifest.toString().trim().split(/\r?\n/)){
+ const [hash,file]=line.split(/\s+/); const original=git('show',frozen+':'+dir+file);
+ requireThat(sha(original)===hash && sha(git('show',head+':'+dir+file))===hash,'Immutable Git input mismatch: '+file);
+ requireThat(sha(Buffer.from(fs.readFileSync(dir+file,'utf8').replace(/\r\n/g,'\n')))===hash,'Working input mismatch: '+file);
+}
+requireThat(git('show',head+':'+dir+'INPUTS.sha256').equals(manifest),'Manifest changed');
+const evidence=path.resolve(dir,'closure');
+requireThat(!fs.existsSync(evidence),'closure already exists; preserve prior evidence, no retry loop');
+fs.mkdirSync(evidence,{recursive:true});
+const run={head,frozen,started:new Date().toISOString(),commands:[],preflight:[],backups:[]};
+const results=new Map();
+const write=(f,v)=>fs.writeFileSync(path.join(evidence,f),JSON.stringify(v,null,2)+'\n');
+const save=()=>write('RUN-SUMMARY.json',run);
+function step(name,exe,args,env={},cwd=root,expected=0){
+ const log=path.join(evidence,name+'.log'); const fd=fs.openSync(log,'w'); const start=Date.now();
+ let r;
+ try {r=cp.spawnSync(exe,args,{cwd,env:{...process.env,...env},stdio:['ignore',fd,fd],windowsHide:true,timeout:25*60*1000});}
+ finally{fs.closeSync(fd);}
+ const row={name,exit:r.status,signal:r.signal,error:r.error?.code??null,expected,ms:Date.now()-start,log:path.basename(log),ok:r.status===expected&&!r.error};
+ run.commands.push(row);results.set(name,row.ok);save();console.log(name+': '+(row.ok?'OK':'FAILED')+' ('+row.ms+'ms)');return row.ok;
+}
+const readJson=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
+const cfg=readJson('docs/opencode/test-infra/DEV-TEST-ENV.json');
+const dev=readJson('src/backend/Host/Tooba.Host/appsettings.Development.json').Tooba;
+const tenant=dev.SingleStore.Tenants.find(t=>t.TenantId==='store-alpha');
+const dbs=[{name:cfg.db.database,ref:tenant.ConnectionReference,edition:'SingleStore',tenant:tenant.TenantId,prefix:'ALPHA'},{name:'tooba_marketplace',ref:dev.Marketplace.ConnectionReference,edition:'Marketplace',prefix:'MARKETPLACE'}];
+const common={ASPNETCORE_ENVIRONMENT:'Development',TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP:'1',TOOBA_DUAL_EDITION_SWITCH:'0',TOOBA_CUSTOMER_PROVIDER_OPT_IN:'',TOOBA_S08_HTTP_OPT_IN:''};
+function pg(db,sql){return cp.execFileSync('docker',['exec',cfg.db.container,'psql','-X','-v','ON_ERROR_STOP=1','-U',cfg.db.user,'-d',db,'-At','-c',sql],{encoding:'utf8',timeout:30000}).trim();}
+function connection(db){
+ const raw=process.env['TOOBA_S06_AUTH_'+db.prefix+'_CONNECTION']||process.env['Tooba__PostgreSQL__ConnectionReferences__'+db.ref]||dev.PostgreSQL.ConnectionReferences[db.ref];
+ requireThat(typeof raw==='string'&&raw.length>0,'Missing existing connection reference '+db.ref);
+ const read=k=>new RegExp('(?:^|;)\\s*'+k+'\\s*=\\s*([^;]+)','i').exec(raw)?.[1].trim();
+ const host=read('(?:Host|Server)'),port=read('Port')||String(cfg.db.port),name=read('(?:Database|Initial Catalog)');
+ requireThat(['localhost','127.0.0.1','::1'].includes(host)&&port===String(cfg.db.port)&&name===db.name,'Connection target mismatch '+db.name);
+ return {raw,host,port};
+}
+const projects={audience:'src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Tests/Tooba.CustomerAudience.Tests.csproj',host:'src/backend/Host/Tooba.Host.Tests/Tooba.Host.Tests.csproj',runner:'src/backend/Host/Tooba.MigrationRunner/Tooba.MigrationRunner.csproj',order:'src/backend/Modules/Order/Tooba.Order.Tests/Tooba.Order.Tests.csproj',promotion:'src/backend/Modules/Promotion/Tooba.Promotion.Tests/Tooba.Promotion.Tests.csproj',blocks:'src/backend/BuildingBlocks/Tooba.BuildingBlocks.Tests/Tooba.BuildingBlocks.Tests.csproj'};
+function test(name,project,filter,env={}){
+ if(!results.get('build-'+project))return false;
+ return step(name,'dotnet',['test',projects[project],'--no-build','--no-restore','--logger','trx;LogFileName='+name+'.trx','--results-directory',evidence,...(filter?['--filter',filter]:[])],{...common,...env});
+}
+async function publicInventory(){
+ const probes=[];
+ for(const [base,url,method,expect] of [[cfg.backend.base,cfg.backend.health,'GET',200],[cfg.frontend.base,cfg.frontend.readyPath,'GET',200],[cfg.backend.base,'/v1/admin/customer-audience/references/CustomerGroup','GET',404],[cfg.backend.base,'/v1/seller/customer-audience/references/CustomerGroup','GET',404],[cfg.backend.base,'/v1/admin/customer-audience/assignments/bulk/preview','POST',404]]){
+  try{const r=await fetch(base+url,{method,redirect:'manual',signal:AbortSignal.timeout(10000),...(method==='POST'?{body:'{}',headers:{'Content-Type':'application/json'}}:{})});probes.push({url,method,status:r.status,expect,ok:r.status===expect});}
+  catch(e){probes.push({url,method,expect,ok:false,error:e.name});}
+ }
+ write('PUBLIC-INVENTORY.json',probes);const ok=probes.every(x=>x.ok);results.set('public',ok);return ok;
+}
+async function main(){
+ let safe=await publicInventory();let id;
+ try{
+  requireThat(cfg.db.database==='tooba_alpha'&&tenant.TenantId==='store-alpha','Unexpected existing DEV tenant');
+  for(const d of dbs){d.connection=connection(d);const actual=pg(d.name,'SELECT current_database() || chr(124) || system_identifier::text FROM pg_control_system()');
+   requireThat(actual===d.name+'|7644592530349551654','DEV system identity changed: '+d.name);id=actual.split('|')[1];
+   const inventory=pg(d.name,"SELECT table_name FROM information_schema.tables WHERE table_schema='customer_audience' ORDER BY table_name");
+   fs.writeFileSync(path.join(evidence,d.name+'-catalog.txt'),inventory+'\n');
+   run.preflight.push({db:d.name,systemId:id,host:d.connection.host,port:d.connection.port,catalog:inventory.split('\n')});
+  }
+ }catch(e){safe=false;run.preflight.push({blocked:e.message});}save();
+ for(const [key,p] of Object.entries(projects))step('build-'+key,'dotnet',['build',p,'--nologo'],common);
+ test('audience-offline','audience','Evidence!=CustomerAudiencePostgres');
+ test('order-focused','order','FullyQualifiedName~AdminCustomerMatchingQueryPolicyTests|FullyQualifiedName~AdminCustomerSelectionScopeTests|FullyQualifiedName~AdminCustomerSelectionSourceGuardTests');
+ test('promotion','promotion',null);test('buildingblocks','blocks',null);
+ test('host-guards','host','FullyQualifiedName~HostCompositionAmcGuardTests|FullyQualifiedName~HostRootFinalCertGuardTests|FullyQualifiedName~HostFolderStructureTests|FullyQualifiedName~HostAuthorizationEvacuationGuardTests|FullyQualifiedName~HostRootGlobalBoundariesGuardTests|FullyQualifiedName~ErrorCatalogUniqueCodeGuardTests|FullyQualifiedName~HostLocalizationAmcGuardTests|FullyQualifiedName~HostModuleEndpointOwnershipTests');
+ const npm=process.platform==='win32'?'cmd.exe':'npm';
+ for(const s of ['test:customer-targeting','test:customer-selection-s07','test:grid','test:i18n','test:architecture','typecheck']){
+  step('fe-'+s.replace(':','-'),npm,process.platform==='win32'?['/d','/s','/c','npm run '+s]:['run',s],{},path.join(root,'src/frontend'));
+ }
+ step('acceptance-self-test',process.execPath,['docs/opencode/test-infra/acceptance-gate.cjs','--self-test']);
+ step('architect-self-test',process.execPath,['docs/opencode/test-infra/architect-review-gate.cjs','--self-test']);
+ fs.writeFileSync(path.join(evidence,'ORDER-BASELINE-DIFF.txt'),git('diff','--name-only',frozen,head,'--','src/backend/Modules/Order','src/backend/BuildingBlocks').toString());
+ if(safe&&results.get('build-runner')){
+  for(const d of dbs){
+   const env={...common,Tooba__Edition:d.edition,TOOBA_DUAL_EDITION_SWITCH:'1',TOOBA_DUAL_EDITION_PG_SYSTEM_ID:id,['Tooba__PostgreSQL__ConnectionReferences__'+d.ref]:d.connection.raw};
+   const args=d.tenant?['--tenant',d.tenant]:[];
+   const status=step('status-'+d.name,'dotnet',['run','--project',projects.runner,'--no-build','--','status',...args],env);
+   const plan=step('plan-'+d.name,'dotnet',['run','--project',projects.runner,'--no-build','--','plan',...args],env);
+   safe=safe&&status&&plan;
+   if(d.tenant)step('unknown-tenant-refusal','dotnet',['run','--project',projects.runner,'--no-build','--','status','--tenant','s08-unknown-refusal'],env,root,3);
+  }
+ }else safe=false;
+ if(safe){
+  // Use existing container and local temporary files only. Never restore or apply a migration.
+  for(const d of dbs){
+   const remote='/tmp/tooba-s08-'+head.slice(0,12)+'-'+d.name+'.dump';
+   const local=path.join(os.tmpdir(),'tooba-s08-'+head.slice(0,12)+'-'+d.name+'.dump');
+   const dump=step('backup-'+d.name,'docker',['exec',cfg.db.container,'pg_dump','-U',cfg.db.user,'-Fc','-f',remote,d.name]);
+   const check=dump&&step('backup-list-'+d.name,'docker',['exec',cfg.db.container,'pg_restore','-l',remote]);
+   const copy=check&&step('backup-copy-'+d.name,'docker',['cp',cfg.db.container+':'+remote,local]);
+   if(copy){run.backups.push({db:d.name,local,sha256:sha(fs.readFileSync(local)),bytes:fs.statSync(local).size});step('backup-temp-clean-'+d.name,'docker',['exec',cfg.db.container,'rm','-f',remote]);}
+   safe=safe&&!!copy;save();
+  }
+ }
+ if(safe){
+  for(const d of dbs)test('provider-'+d.name,'audience','Evidence=CustomerAudiencePostgres',{TOOBA_CUSTOMER_PROVIDER_OPT_IN:'CONFIRMED_DEV',TOOBA_CUSTOMER_PROVIDER_CONNECTION:d.connection.raw,TOOBA_CUSTOMER_PROVIDER_DB:d.name,TOOBA_CUSTOMER_PROVIDER_HOST:d.connection.host,TOOBA_CUSTOMER_PROVIDER_PORT:d.connection.port,TOOBA_S08_PG_SYSTEM_ID:id});
+  test('private-http','host','FullyQualifiedName~CustomerAudiencePrivateHttpTests',{TOOBA_S08_HTTP_OPT_IN:'CONFIRMED_DEV',TOOBA_S06_AUTH_ALPHA_CONNECTION:dbs[0].connection.raw,TOOBA_S06_AUTH_MARKETPLACE_CONNECTION:dbs[1].connection.raw,TOOBA_S06_AUTH_PG_PORT:String(cfg.db.port),TOOBA_S06_AUTH_PG_SYSTEM_ID:id,TOOBA_S08_HTTP_MARKET:tenant.DefaultMarketReference});
+ }else run.preflight.push({blocked:'Provider/HTTP writes refused: existing DEV identity, public inventory, migration status/plan or backup failed.'});
+ await publicInventory();
+}
+function trx(file,method,min=1){
+ const p=path.join(evidence,file+'.trx');if(!fs.existsSync(p))return 'NOT_RUN';
+ const xml=fs.readFileSync(p,'utf8');const rows=[...xml.matchAll(/<UnitTestResult\b[^>]*>/g)].map(m=>m[0]).filter(s=>s.includes(method));
+ if(rows.some(s=>/outcome="Failed"/.test(s)))return 'FAIL';
+ return rows.length>=min&&rows.every(s=>/outcome="Passed"/.test(s))?'PASS':'NOT_RUN';
+}
+const methods={scale15k:['Stage_confirm_and_replay_15000'],scale500k:['Stage_confirm_and_replay_500000'],uuid:['Stage_confirm_and_replay_15000','Stage_confirm_and_replay_500000'], 'stage-rollback':['Prepare_rolls_back_header_and_first_batch_on_population_divergence_or_cancellation'],equivalence:['Four_actions_match_explicit_domain_path_and_preserve_history'],stale:['Stale_last_revision_rejects_entire_confirmation_and_preserves_stage'],population:['Commit_rejects_equal_count_population_replacement_and_changed_target'],target:['Commit_rejects_equal_count_population_replacement_and_changed_target'],interruption:['Cancellation_after_first_real_write_rolls_back_entire_confirmation','Deadline_crossing_after_first_write_races_expiry_without_partial_commit'],retry:['Stage_confirm_and_replay_15000','Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt','Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt'],'changed-intent':['Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt'],races:['Concurrent_confirmation_and_cancellation_have_one_terminal_outcome','Same_key_confirm_race_replays_one_receipt_and_one_history'],'different-key':['Different_keys_cannot_repeat_membership_mutation_and_fresh_preview_is_noop'],expiry:['Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt'],'expiry-race':['Deadline_crossing_after_first_write_races_expiry_without_partial_commit'],worker:['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows'],'scale-cleanup':['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows']};
+function combine(a){return a.includes('FAIL')?'FAIL':a.length&&a.every(x=>x==='PASS')?'PASS':'NOT_RUN';}
+function cmds(names){return combine(names.map(n=>results.has(n)?results.get(n)?'PASS':'FAIL':'NOT_RUN'));}
+function finish(){
+ const ledger=readJson(dir+'ACCEPTANCE-MATRIX.json').map(row=>{
+  const id=row.testId.replace('S083-T-','');let status='NOT_RUN',notes='Architect must independently validate all original assertions; this is a mechanical execution ledger.';
+  if(methods[id])status=combine(dbs.flatMap(d=>methods[id].map(m=>trx('provider-'+d.name,m))));
+  else if(['authority','denial','member-read','member-read-denied'].includes(id))status=trx('private-http','Real_module_routes_enforce_owner_grants_and_read_exact_members',2);
+  else if(id==='build')status=cmds(['build-audience','build-host','build-runner','audience-offline','host-guards']);
+  else if(id==='migration'){status=cmds(dbs.flatMap(d=>['status-'+d.name,'plan-'+d.name,'backup-copy-'+d.name]));if(status==='PASS'){status='NOT_RUN';notes='Read-only current status/plan plus prior applied migration evidence; independent final catalog/parity review required.';}}
+  else if(id==='migration-refusal')status=cmds(['unknown-tenant-refusal']);
+  else if(id==='disabled')status=cmds(['public']);
+  else if(id==='regression')status=cmds(['order-focused','promotion','buildingblocks','fe-test-customer-targeting','fe-test-customer-selection-s07','fe-test-grid','fe-test-architecture','fe-typecheck']);
+  else if(id==='worker-disabled')status=combine([trx('audience-offline','Maintenance_registration_is_explicit_and_disabled_by_default'),...dbs.map(d=>trx('provider-'+d.name,'Actual_scoped_worker_cleans_15000_rows'))]);
+  else if(id==='fairness'){status=combine(dbs.map(d=>trx('provider-'+d.name,'Actual_scoped_worker_cleans_500000_rows')));if(status==='PASS'){status='NOT_RUN';notes='Bounded progress and failure isolation measured; architect must assess actual timing/idle evidence.';}}
+  else if(id==='locale'){status=combine([trx('private-http','Real_module_routes_enforce_owner_grants_and_read_exact_members',2),cmds(['fe-test-i18n','fe-test-grid'])]);if(status==='PASS'){status='NOT_RUN';notes='Stable wire keys and configured locale paths executed; title/fallback and direction require independent source/runtime review.';}}
+  else if(id==='closure')notes='Pending independent architect review and evidence push; never self-approve.';
+  return {testId:row.testId,status,notes};
+ });
+ write('CASE-LEDGER.json',ledger);run.finished=new Date().toISOString();run.counts=Object.fromEntries(['PASS','FAIL','NOT_RUN'].map(s=>[s,ledger.filter(r=>r.status===s).length]));save();
+ const files=fs.readdirSync(evidence).filter(f=>f!=='EVIDENCE.sha256'&&fs.statSync(path.join(evidence,f)).isFile()).sort();
+ fs.writeFileSync(path.join(evidence,'EVIDENCE.sha256'),files.map(f=>sha(fs.readFileSync(path.join(evidence,f)))+'  '+f).join('\n')+'\n');
+ console.log(JSON.stringify(run.counts));console.log('STOP_FOR_ARCHITECT: evidence only, never acceptance.');
+ process.exitCode=ledger.some(r=>r.status!=='PASS')?1:0;
+}
+main().catch(e=>{run.preflight.push({blocked:String(e.message)});}).finally(finish);

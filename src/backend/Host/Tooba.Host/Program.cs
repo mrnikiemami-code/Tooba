@@ -518,7 +518,7 @@ app.MapOfferModule();
 app.MapPartyEndpoints();
 app.MapCustomerProfileModuleEndpoints();
 // CustomerAudience routes remain unmapped until verified schema and authority checks.
-// The owning module, CQRS and error presentation are composed.
+PrivateHostTestRoutes.MapIfRegistered(app);
 app.MapUserPreferenceModuleEndpoints();
 app.MapOperatorProfileModuleEndpoints();
 app.MapLocalizationModuleEndpoints();

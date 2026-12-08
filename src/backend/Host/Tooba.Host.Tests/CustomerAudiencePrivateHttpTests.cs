@@ -1,0 +1,480 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Tooba.AccessControl.Application.Permissions;
+using Tooba.AccessControl.Contracts.Enums;
+using Tooba.AccessControl.Domain.Aggregates;
+using Tooba.AccessControl.Infrastructure.Authorization;
+using Tooba.AccessControl.Infrastructure.Persistence;
+using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Checkout;
+using Tooba.CustomerAudience.Contracts.Dtos;
+using Tooba.CustomerAudience.Domain.Aggregates;
+using Tooba.CustomerAudience.Endpoints;
+using Tooba.CustomerAudience.Infrastructure.Persistence;
+using Tooba.Host.Composition;
+using Tooba.Localization.Infrastructure.Persistence;
+using Tooba.Order.Infrastructure.Persistence;
+using Tooba.Party.Domain.Aggregates;
+using Tooba.Party.Infrastructure.Persistence;
+using Tooba.Persistence;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Tooba.Host.Tests;
+
+// Private actual Host, real module-owned records, real effective access and private actual InMemory
+// authorization engine. Existing Development identity seam, not a claim of production authentication.
+[Collection("PostgresSerial")]
+public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
+{
+    private static readonly string[] Grants = ["customeraudience.view", "customeraudience.manage",
+        "customeraudience.assign", "order.view"];
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Real_module_routes_enforce_owner_grants_and_read_exact_members(bool marketplace)
+    {
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S08_HTTP_OPT_IN") != "CONFIRMED_DEV",
+            "Requires explicit existing DEV fixture opt-in.");
+        Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
+        Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
+        var dbName = marketplace ? "tooba_marketplace" : "tooba_alpha";
+        var connection = await VerifyTargetAsync(dbName);
+        var market = Env("TOOBA_S08_HTTP_MARKET");
+        Assert.True(market.Length <= 16 && market == market.Trim());
+        var otherMarket = market == "IR" ? "TR" : "IR";
+        var tenant = marketplace ? null : "store-alpha";
+        var tag = "S08" + Guid.NewGuid().ToString("N");
+        var now = DateTimeOffset.UtcNow;
+        var a = BusinessParty.CreateOrganization(tag + "A", null, now);
+        var b = BusinessParty.CreateOrganization(tag + "B", null, now);
+        a.GrantCapability("seller", now);
+        b.GrantCapability("seller", now);
+        var admin = new Actor(Guid.NewGuid(), Guid.NewGuid(), null);
+        var sellerA = new Actor(Guid.NewGuid(), Guid.NewGuid(), a.PartyId);
+        var sellerB = new Actor(Guid.NewGuid(), Guid.NewGuid(), b.PartyId);
+        var denied = Guid.NewGuid();
+        var actors = marketplace ? new[] { admin, sellerA, sellerB } : new[] { admin };
+        var customers = Enumerable.Range(0, 21).Select(_ => NewCustomer(a.PartyId, market, tag + "A")).ToArray();
+        var foreign = NewCustomer(b.PartyId, market, tag + "B");
+        var foreignMarket = NewCustomer(a.PartyId, otherMarket, tag + "A");
+        var all = customers.Concat(new[] { foreign, foreignMarket }).ToArray();
+        var platformGroup = Guid.NewGuid();
+        var groupA = Guid.NewGuid();
+        var groupB = Guid.NewGuid();
+        var foreignGroup = Guid.NewGuid();
+        var groups = marketplace ? new[] { platformGroup, groupA, groupB, foreignGroup } : new[] { platformGroup, foreignGroup };
+        var roleIds = actors.Select(x => x.Role).ToArray();
+        var sellerIds = new[] { a.PartyId, b.PartyId };
+        var customerIds = all.Select(x => x.User).ToArray();
+        var checkoutIds = all.Select(x => x.Checkout).ToArray();
+
+        await using var factory = new PrivateFactory(marketplace, connection, market);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        var engine = factory.Services.GetRequiredService<AuthorizationSwitch>();
+        Assert.Same(engine, factory.Services.GetRequiredService<IAuthorizationService>());
+        var journal = Path.Combine(Path.GetTempPath(), "tooba-s08-http-" + dbName + ".json");
+        Assert.False(File.Exists(journal), "Prior fixture journal exists; recover only these exact IDs before any new writes.");
+        await using (var file = new FileStream(journal, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+        {
+            await JsonSerializer.SerializeAsync(file, new { dbName, market, tag, roles = roleIds, sellerIds, groups, customerIds, checkoutIds,
+                actorIds = actors.Select(x => x.User).ToArray(), denied });
+            await file.FlushAsync();
+            file.Flush(true);
+        }
+        try
+        {
+            await using (var db = Db<PartyDbContext>(connection, PartyDbContext.Schema, x => new(x)))
+            {
+                db.Parties.AddRange(a, b);
+                await db.SaveChangesAsync();
+            }
+            await using (var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x)))
+            {
+                foreach (var actor in actors)
+                {
+                    var kind = actor.Seller.HasValue ? AccessOwnerScopeKind.Seller : AccessOwnerScopeKind.Platform;
+                    db.Roles.Add(new AccessRole { Id = actor.Role, TenantId = tenant, OwnerScopeKind = kind,
+                        OwnerScopeId = actor.Seller, Code = tag + actor.Role.ToString("N")[..12], Name = tag,
+                        CreatedAt = now, UpdatedAt = now });
+                    db.Assignments.Add(new UserRoleAssignment { Id = Guid.NewGuid(), UserId = actor.User,
+                        RoleId = actor.Role, OwnerScopeKind = kind, OwnerScopeId = actor.Seller, AssignedAt = now });
+                    foreach (var permission in Grants)
+                    {
+                        Assert.True(PermissionCatalog.IsDelegable(permission));
+                        db.RolePermissions.Add(new RolePermission { Id = Guid.NewGuid(), RoleId = actor.Role,
+                            PermissionId = permission, ScopeKind = AccessScopeKind.GlobalWithinOwner, Enabled = true });
+                        if (actor.Seller is { } seller)
+                            db.SellerCeilings.Add(new PlatformSellerCeiling { Id = Guid.NewGuid(), SellerPartyId = seller,
+                                PermissionId = permission, ScopeKind = AccessScopeKind.GlobalWithinOwner, Enabled = true, UpdatedAt = now });
+                    }
+                }
+                await db.SaveChangesAsync();
+            }
+            await using (var db = Db<OrderDbContext>(connection, OrderDbContext.Schema, x => new(x)))
+            {
+                foreach (var customer in all) db.Checkouts.Add(MakeCheckout(customer, now));
+                await db.SaveChangesAsync();
+            }
+            Guid language;
+            string[] cultures;
+            await using (var db = Db<LocalizationDbContext>(connection, LocalizationDbContext.Schema, x => new(x)))
+            {
+                language = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.LanguageId).FirstAsync();
+                cultures = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.Culture).ToArrayAsync();
+            }
+            await using (var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x)))
+            {
+                db.Masters.Add(AudienceMaster.Create(platformGroup, new(tenant, market, null),
+                    AudienceReferenceKind.CustomerGroup, "G" + platformGroup.ToString("N"), [new(language, tag)], now));
+                db.Masters.Add(AudienceMaster.Create(foreignGroup, new(tenant, otherMarket, null),
+                    AudienceReferenceKind.CustomerGroup, "G" + foreignGroup.ToString("N"), [new(language, tag)], now));
+                if (marketplace)
+                {
+                    db.Masters.Add(AudienceMaster.Create(groupA, new(null, market, a.PartyId),
+                        AudienceReferenceKind.CustomerGroup, "G" + groupA.ToString("N"), [new(language, tag)], now));
+                    db.Masters.Add(AudienceMaster.Create(groupB, new(null, market, b.PartyId),
+                        AudienceReferenceKind.CustomerGroup, "G" + groupB.ToString("N"), [new(language, tag)], now));
+                }
+                await db.SaveChangesAsync();
+            }
+
+            // Private real adapter tuples corresponding exactly to durable fixture roles and membership.
+            await Write(engine, admin.User, AuthorizationObjectTypes.Tenant, tenant ?? "marketplace-platform", AuthorizationRelations.Member);
+            foreach (var permission in Grants)
+                await Write(engine, admin.User, AuthorizationObjectTypes.Permission, permission, AuthorizationRelations.Granted);
+            if (marketplace)
+            {
+                await Write(engine, sellerA.User, AuthorizationObjectTypes.Party, a.PartyId.ToString("D"), AuthorizationRelations.Member);
+                await Write(engine, sellerB.User, AuthorizationObjectTypes.Party, b.PartyId.ToString("D"), AuthorizationRelations.Member);
+                await Write(engine, denied, AuthorizationObjectTypes.Party, a.PartyId.ToString("D"), AuthorizationRelations.Member);
+            }
+            const string platform = "/v1/admin/customer-audience";
+            const string sellerPath = "/v1/seller/customer-audience";
+            var ids = customers.Select(x => x.User).ToHashSet();
+            // Real filtered bulk lifecycle with exact fixture-only population, no other customer writes.
+            await BulkAsync(client, admin, platform, platformGroup, tag + "A", ids.Count);
+            await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
+            await Send(client, admin, platform + $"/assignments/{customers[0].User:D}", HttpMethod.Get, null, HttpStatusCode.OK);
+            await Send(client, admin, MemberPath(platform, foreignGroup), HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
+            Assert.NotEmpty(cultures);
+            foreach (var culture in cultures.Append("zz-ZZ"))
+            {
+                using var localized = new HttpRequestMessage(HttpMethod.Get, MemberPath(platform, foreignGroup));
+                localized.Headers.Host = "alpha.localhost";
+                localized.Headers.Add("X-Tooba-Dev-Actor-User-Id", admin.User.ToString("D"));
+                localized.Headers.TryAddWithoutValidation("Accept-Language", culture);
+                using var response = await client.SendAsync(localized);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                Assert.Equal("customer-audience.missing", error.RootElement.GetProperty("errorCode").GetString());
+                output.WriteLine("Registry error wire key verified for requested locale " + culture);
+            }
+            await Send(client, admin, platform + "/assignments", HttpMethod.Post,
+                new { action = "AddGroup", referenceId = platformGroup, customers = new[] { new { customerUserId = foreignMarket.User, revision = 0 } } },
+                HttpStatusCode.NotFound, "customer-audience.missing");
+            if (marketplace)
+            {
+                await BulkAsync(client, sellerA, sellerPath, groupA, tag + "A", ids.Count);
+                await MembersAsync(client, sellerA, sellerPath, groupA, tag + "A", ids);
+                await MembersAsync(client, admin, platform + "/seller/" + a.PartyId.ToString("D"), groupA, tag + "A", ids);
+                await BulkAsync(client, sellerB, sellerPath, groupB, tag + "B", 1);
+                await MembersAsync(client, sellerB, sellerPath, groupB, tag + "B", new HashSet<Guid> { foreign.User });
+                await Send(client, sellerA, MemberPath(sellerPath, groupB), HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
+                await Send(client, sellerA, sellerPath + $"/assignments/{foreign.User:D}", HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
+                await Send(client, sellerA with { Seller = b.PartyId }, MemberPath(sellerPath, groupB), HttpMethod.Get, null, HttpStatusCode.Forbidden, "seller.authorization.denied");
+                await Send(client, new(denied, Guid.Empty, a.PartyId), MemberPath(sellerPath, groupA), HttpMethod.Get, null, HttpStatusCode.Forbidden, "seller.authorization.denied");
+                await Send(client, sellerA, sellerPath + "/assignments", HttpMethod.Post, new
+                {
+                    actor = sellerB.User, sellerPartyId = b.PartyId, market = otherMarket, action = "AddGroup",
+                    referenceId = groupB, customers = new[] { new { customerUserId = foreign.User, revision = 0 } }
+                }, HttpStatusCode.NotFound, "customer-audience.missing");
+            }
+            else
+            {
+                await Send(client, admin, MemberPath(platform + "/seller/" + a.PartyId.ToString("D"), platformGroup),
+                    HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
+            }
+
+            // Revoked real durable grant, then scoped-only grant, then real private tuple denial/unavailable.
+            await using (var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x)))
+            {
+                var grant = await db.RolePermissions.SingleAsync(x => x.RoleId == admin.Role && x.PermissionId == "order.view");
+                grant.Enabled = false;
+                await db.SaveChangesAsync();
+                await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.Forbidden, "admin.authorization.denied");
+                await Send(client, admin, platform + "/assignments/bulk/preview", HttpMethod.Post,
+                    new { action = "AddGroup", referenceId = platformGroup, filter = Filter(tag + "A") },
+                    HttpStatusCode.Forbidden, "admin.authorization.denied");
+                grant.Enabled = true;
+                grant.ScopeKind = AccessScopeKind.Category;
+                grant.ScopeResourceId = Guid.NewGuid();
+                await db.SaveChangesAsync();
+                await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.Forbidden, "admin.authorization.denied");
+                grant.ScopeKind = AccessScopeKind.GlobalWithinOwner;
+                grant.ScopeResourceId = null;
+                await db.SaveChangesAsync();
+            }
+            await Write(engine, admin.User, AuthorizationObjectTypes.Permission, "customeraudience.view", AuthorizationRelations.Granted, AuthorizationRelationshipOperation.Delete);
+            await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.Forbidden, "admin.authorization.denied");
+            await Write(engine, admin.User, AuthorizationObjectTypes.Permission, "customeraudience.view", AuthorizationRelations.Granted);
+            engine.Fault = true;
+            try { await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.ServiceUnavailable, "admin.authorization.unavailable"); }
+            finally { engine.Fault = false; }
+            await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
+            await using (var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x)))
+            {
+                var periods = await db.Set<AudienceAssignmentPeriod>().AsNoTracking().Where(x => groups.Contains(x.ReferenceId)).ToArrayAsync();
+                Assert.Equal(marketplace ? 43 : 21, periods.Length);
+                Assert.All(periods, p => { Assert.Null(p.To); Assert.NotEqual(foreignMarket.User, p.CustomerUserId); });
+                Assert.True(ids.SetEquals(periods.Where(x => x.ReferenceId == platformGroup).Select(x => x.CustomerUserId)));
+                if (marketplace)
+                {
+                    Assert.True(ids.SetEquals(periods.Where(x => x.ReferenceId == groupA).Select(x => x.CustomerUserId)));
+                    Assert.Equal(foreign.User, Assert.Single(periods.Where(x => x.ReferenceId == groupB)).CustomerUserId);
+                }
+                Assert.Empty(await db.Set<AudienceBulkStagedCustomer>().Where(r => db.Set<AudienceBulkOperation>()
+                    .Any(o => groups.Contains(o.ReferenceId ?? Guid.Empty) && o.OperationId == r.OperationId)).ToArrayAsync());
+            }
+        }
+        finally
+        {
+            var errors = new List<Exception>();
+            async Task Clean(Func<Task> work) { try { await work(); } catch (Exception ex) { errors.Add(ex); } }
+            await Clean(async () =>
+            {
+                await using var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                var operations = db.Set<AudienceBulkOperation>().Where(x => groups.Contains(x.ReferenceId ?? Guid.Empty));
+                var staged = db.Set<AudienceBulkStagedCustomer>().Where(r => operations.Any(o => o.OperationId == r.OperationId));
+                await staged.ExecuteDeleteAsync(); await operations.ExecuteDeleteAsync();
+                await db.Set<AudienceAssignmentPeriod>().Where(x => groups.Contains(x.ReferenceId)).ExecuteDeleteAsync();
+                await db.Set<AudienceCustomerState>().Where(x => customerIds.Contains(x.CustomerUserId)).ExecuteDeleteAsync();
+                await db.Set<AudienceMasterLabel>().Where(x => groups.Contains(x.MasterId)).ExecuteDeleteAsync();
+                await db.Masters.Where(x => groups.Contains(x.Id)).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await operations.AnyAsync());
+                Assert.False(await db.Set<AudienceAssignmentPeriod>().AnyAsync(x => groups.Contains(x.ReferenceId)));
+                Assert.False(await db.Set<AudienceCustomerState>().AnyAsync(x => customerIds.Contains(x.CustomerUserId)));
+                Assert.False(await db.Masters.AnyAsync(x => groups.Contains(x.Id)));
+            });
+            await Clean(async () =>
+            {
+                await using var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await db.Assignments.Where(x => roleIds.Contains(x.RoleId)).ExecuteDeleteAsync();
+                await db.RolePermissions.Where(x => roleIds.Contains(x.RoleId)).ExecuteDeleteAsync();
+                await db.SellerCeilings.Where(x => sellerIds.Contains(x.SellerPartyId)).ExecuteDeleteAsync();
+                await db.Roles.Where(x => roleIds.Contains(x.Id)).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await db.Roles.AnyAsync(x => roleIds.Contains(x.Id)));
+                Assert.False(await db.Assignments.AnyAsync(x => roleIds.Contains(x.RoleId)));
+                Assert.False(await db.RolePermissions.AnyAsync(x => roleIds.Contains(x.RoleId)));
+                Assert.False(await db.SellerCeilings.AnyAsync(x => sellerIds.Contains(x.SellerPartyId)));
+            });
+            await Clean(async () =>
+            {
+                await using var db = Db<OrderDbContext>(connection, OrderDbContext.Schema, x => new(x));
+                await db.Checkouts.Where(x => checkoutIds.Contains(x.CheckoutId)).ExecuteDeleteAsync();
+                Assert.False(await db.Checkouts.AnyAsync(x => checkoutIds.Contains(x.CheckoutId)));
+                Assert.False(await db.SellerOrders.AnyAsync(x => sellerIds.Contains(x.SellerPartyId)));
+            });
+            await Clean(async () =>
+            {
+                await using var db = Db<PartyDbContext>(connection, PartyDbContext.Schema, x => new(x));
+                await db.Parties.Where(x => sellerIds.Contains(x.PartyId)).ExecuteDeleteAsync();
+                Assert.False(await db.Parties.AnyAsync(x => sellerIds.Contains(x.PartyId)));
+                Assert.False(await db.Capabilities.AnyAsync(x => sellerIds.Contains(x.PartyId)));
+            });
+            if (errors.Count != 0) throw new AggregateException("Fixture cleanup incomplete; journal retained.", errors);
+            File.Delete(journal);
+            output.WriteLine("Independent scoped fixture cleanup verified.");
+        }
+    }
+
+    private async Task BulkAsync(HttpClient client, Actor actor, string path, Guid group, string search, int count)
+    {
+        var filter = Filter(search);
+        var preview = await Send(client, actor, path + "/assignments/bulk/preview", HttpMethod.Post,
+            new { action = "AddGroup", referenceId = group, filter }, HttpStatusCode.OK);
+        Assert.Equal(count, preview.GetProperty("matchedCount").GetInt32());
+        var selection = new { operationId = Guid.NewGuid(), action = "AddGroup", referenceId = group, preview };
+        await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection, filter }, HttpStatusCode.OK);
+        var commit = await Send(client, actor, path + "/assignments/bulk/commit", HttpMethod.Post,
+            new { selection, expectedRevision = 1L, filter }, HttpStatusCode.OK);
+        Assert.Equal(count, commit.GetProperty("changedCount").GetInt32());
+        var replay = await Send(client, actor, path + "/assignments/bulk/commit", HttpMethod.Post,
+            new { selection, expectedRevision = 1L, filter }, HttpStatusCode.OK);
+        Assert.Equal(commit.GetRawText(), replay.GetRawText());
+        var nextPreview = await Send(client, actor, path + "/assignments/bulk/preview", HttpMethod.Post,
+            new { action = "AddGroup", referenceId = group, filter }, HttpStatusCode.OK);
+        var cancel = new { operationId = Guid.NewGuid(), action = "AddGroup", referenceId = group, preview = nextPreview };
+        await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection = cancel, filter }, HttpStatusCode.OK);
+        var cancelled = await Send(client, actor, path + "/assignments/bulk/cancel", HttpMethod.Post,
+            new { selection = cancel, expectedRevision = 1L }, HttpStatusCode.OK);
+        Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString(), ignoreCase: true);
+    }
+
+    private async Task MembersAsync(HttpClient client, Actor actor, string path, Guid group, string search, HashSet<Guid> expected)
+    {
+        var actual = new HashSet<Guid>();
+        for (var page = 1; page <= (expected.Count + 19) / 20; page++)
+        {
+            var body = await Send(client, actor, MemberPath(path, group) + $"?page={page}&pageSize=20&search={Uri.EscapeDataString(search)}",
+                HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(expected.Count, body.GetProperty("totalCount").GetInt32());
+            Assert.Equal(1L, body.GetProperty("referenceRevision").GetInt64());
+            var rows = body.GetProperty("rows").EnumerateArray().ToArray();
+            Assert.Equal(Math.Min(20, expected.Count - (page - 1) * 20), rows.Length);
+            foreach (var row in rows) { Assert.True(actual.Add(row.GetProperty("customerUserId").GetGuid())); Assert.Equal(1L, row.GetProperty("revision").GetInt64()); }
+        }
+        Assert.True(expected.SetEquals(actual));
+        var none = await Send(client, actor, MemberPath(path, group) + "?search=" + Guid.NewGuid().ToString("N"), HttpMethod.Get, null, HttpStatusCode.OK);
+        Assert.Equal(0, none.GetProperty("totalCount").GetInt32());
+        Assert.Empty(none.GetProperty("rows").EnumerateArray());
+    }
+
+    private async Task<JsonElement> Send(HttpClient client, Actor actor, string path, HttpMethod method, object? body,
+        HttpStatusCode expected, string? error = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Host = "alpha.localhost";
+        request.Headers.Add("X-Tooba-Dev-Actor-User-Id", actor.User.ToString("D"));
+        if (actor.Seller is { } seller) request.Headers.Add("X-Tooba-Seller-Party-Id", seller.ToString("D"));
+        if (body is not null) request.Content = JsonContent.Create(body);
+        using var response = await client.SendAsync(request);
+        var raw = await response.Content.ReadAsStringAsync();
+        output.WriteLine($"{method} {path.Split('?')[0]}: {(int)response.StatusCode}");
+        Assert.Equal(expected, response.StatusCode);
+        using var parsed = JsonDocument.Parse(raw);
+        if (error is not null) Assert.Equal(error, parsed.RootElement.GetProperty("errorCode").GetString());
+        return parsed.RootElement.Clone();
+    }
+
+    private static string MemberPath(string path, Guid group) => path + $"/references/CustomerGroup/{group:D}/members";
+    private static object Filter(string search) => new { page = 1, pageSize = 20, search, sort = Array.Empty<object>(), filters = Array.Empty<object>() };
+    private sealed record Actor(Guid User, Guid Role, Guid? Seller);
+    private sealed record Customer(Guid User, Guid Checkout, Guid Order, Guid Seller, string Market, string Name);
+    private static Customer NewCustomer(Guid seller, string market, string name) => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), seller, market, name);
+
+    private static CheckoutGroup MakeCheckout(Customer customer, DateTimeOffset now)
+    {
+        var line = OrderLine.FromCheckout(customer.Order, Guid.NewGuid(), Guid.NewGuid(), customer.Seller,
+            1m, 1000m, "IRR", true, Guid.NewGuid(), null, "Taxable", 0m, 0m, 1000m, null,
+            unitCodeSnapshot: "kg", quantityDecimalPlacesSnapshot: 2);
+        var order = SellerOrder.Open(customer.Checkout, customer.Seller, ("S08-" + customer.Order.ToString("N"))[..20],
+            OrderMode.OnlinePurchase, "IRR", [line]);
+        order.Cancel();
+        var checkout = CheckoutGroup.Submit(customer.Checkout, "s08-" + customer.Checkout.ToString("N"), Guid.NewGuid(),
+            OrderMode.OnlinePurchase, null, customer.User, customer.Market, "IRR", SalesChannel.Marketplace, [order], now,
+            recipientName: customer.Name);
+        checkout.ClearDomainEvents();
+        return checkout;
+    }
+
+    private static T Db<T>(string connection, string schema, Func<DbContextOptions<T>, T> create) where T : DbContext
+    {
+        var builder = new DbContextOptionsBuilder<T>();
+        ToobaNpgsql.ConfigureModuleContext(builder, connection, schema, typeof(T));
+        return create(builder.Options);
+    }
+
+    private static string Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value :
+        throw new InvalidOperationException("Missing explicit DEV setting: " + name);
+
+    private static async Task<string> VerifyTargetAsync(string database)
+    {
+        var prefix = database == "tooba_alpha" ? "TOOBA_S06_AUTH_ALPHA" : "TOOBA_S06_AUTH_MARKETPLACE";
+        var cs = new NpgsqlConnectionStringBuilder(Env(prefix + "_CONNECTION"));
+        Assert.Equal(database, cs.Database);
+        Assert.Equal(int.Parse(Env("TOOBA_S06_AUTH_PG_PORT")), cs.Port);
+        Assert.True(cs.Host is "127.0.0.1" or "localhost" or "::1");
+        cs.Pooling = false; cs.ApplicationName = "tooba-s08-private-http-fixture";
+        await using var connection = new NpgsqlConnection(cs.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT current_database(), current_setting('transaction_read_only'), system_identifier::text FROM pg_control_system()", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(database, reader.GetString(0)); Assert.Equal("off", reader.GetString(1));
+        Assert.Equal(Env("TOOBA_S06_AUTH_PG_SYSTEM_ID"), reader.GetString(2));
+        return cs.ConnectionString;
+    }
+
+    private static Task Write(IAuthorizationTupleWriter engine, Guid actor, string type, string id, string relation,
+        AuthorizationRelationshipOperation operation = AuthorizationRelationshipOperation.Touch) =>
+        engine.WriteAsync(new AuthorizationRelationshipWrite { Subject = AuthorizationSubject.ForUser(actor),
+            Resource = new AuthorizationResource { Type = type, Id = id }, Relation = relation, Operation = operation }, CancellationToken.None);
+
+    private sealed class TestRoutes : IPrivateHostTestRoutes
+    {
+        public void Map(IEndpointRouteBuilder endpoints) => endpoints.MapCustomerAudienceEndpoints();
+    }
+
+    private sealed class PrivateFactory(bool marketplace, string connection, string market) : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment(Environments.Development);
+            builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Tooba:Edition"] = marketplace ? "Marketplace" : "SingleStore",
+                ["Tooba:DeploymentId"] = "s08-private-http",
+                ["Tooba:Marketplace:ConnectionReference"] = "marketplace",
+                ["Tooba:SingleStore:Tenants:0:TenantId"] = "store-alpha",
+                ["Tooba:SingleStore:Tenants:0:Status"] = "Active",
+                ["Tooba:SingleStore:Tenants:0:ConnectionReference"] = "tenant-alpha",
+                ["Tooba:SingleStore:Tenants:0:Hosts:0"] = "alpha.localhost",
+                ["Tooba:PostgreSQL:ConnectionReferences:" + (marketplace ? "marketplace" : "tenant-alpha")] = connection,
+                ["Tooba:StoreCommerce:Market"] = market, ["Tooba:StoreCommerce:AllowedMarkets:0"] = market,
+                ["Tooba:StoreCommerce:DefaultCurrency"] = "IRR",
+                ["Tooba:StoreCommerce:SalesChannel"] = "Marketplace",
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:Market"] = market,
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:AllowedMarkets:0"] = market,
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:DefaultCurrency"] = "IRR",
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:SalesChannel"] = "Marketplace",
+                ["Tooba:Authorization:Mode"] = "InMemory",
+                ["Tooba:Authorization:ApplySchemaOnStartup"] = "false",
+                ["Tooba:Outbox:Enabled"] = "false", ["Tooba:Messaging:Enabled"] = "false",
+                ["Tooba:CartExpiry:Enabled"] = "false", ["Tooba:PaymentReconciliation:Enabled"] = "false",
+                ["CustomerAudience:Bulk:Maintenance:Enabled"] = "false", ["Payment:Mode"] = "Sandbox"
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                foreach (var registration in services.Where(d => d.ServiceType == typeof(IHostedService)
+                    && d.ImplementationType?.FullName != "Microsoft.AspNetCore.Hosting.GenericWebHostService").ToArray())
+                    services.Remove(registration);
+                services.AddSingleton<IPrivateHostTestRoutes, TestRoutes>();
+                services.RemoveAll<IAuthorizationService>();
+                services.RemoveAll<IAuthorizationTupleWriter>();
+                services.AddSingleton(sp => new AuthorizationSwitch(sp.GetRequiredService<InMemoryAuthorizationAdapter>(),
+                    sp.GetRequiredService<FailClosedAuthorizationAdapter>()));
+                services.AddSingleton<IAuthorizationService>(sp => sp.GetRequiredService<AuthorizationSwitch>());
+                services.AddSingleton<IAuthorizationTupleWriter>(sp => sp.GetRequiredService<AuthorizationSwitch>());
+            });
+        }
+    }
+
+    private sealed class AuthorizationSwitch(InMemoryAuthorizationAdapter healthy, FailClosedAuthorizationAdapter unavailable) :
+        IAuthorizationService, IAuthorizationTupleWriter
+    {
+        public volatile bool Fault;
+        public Task<AuthorizationDecision> CanAsync(AuthorizationCheck check, CancellationToken token) =>
+            Fault && check.Resource.Type == AuthorizationObjectTypes.Permission && check.Resource.Id == "customeraudience.view"
+                ? unavailable.CanAsync(check, token) : healthy.CanAsync(check, token);
+        public Task WriteAsync(AuthorizationRelationshipWrite write, CancellationToken token) => healthy.WriteAsync(write, token);
+    }
+}

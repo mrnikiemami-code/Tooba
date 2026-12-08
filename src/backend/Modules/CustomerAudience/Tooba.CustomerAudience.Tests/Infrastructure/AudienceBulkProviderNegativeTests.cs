@@ -139,6 +139,13 @@ public sealed partial class AudienceBulkProviderTests
                 f.Commit.CommitAsync(wrong, 1, Filter, Ct))).Code);
         Assert.Equal(CustomerAudienceErrorCodes.Missing, (await Assert.ThrowsAsync<ContractOperationException>(() =>
             f.Commit.CommitAsync(identity with { Actor = Guid.NewGuid() }, 1, Filter, Ct))).Code);
+        Assert.Equal(CustomerAudienceErrorCodes.Missing, (await Assert.ThrowsAsync<ContractOperationException>(() =>
+            f.Commit.CommitAsync(identity with { Scope = identity.Scope with { Market = "FOREIGN" } }, 1, Filter, Ct))).Code);
+        Assert.Equal(CustomerAudienceErrorCodes.Conflict, (await Assert.ThrowsAsync<ContractOperationException>(() =>
+            f.Commit.CommitAsync(identity, 1, Filter with { Search = "different-filter" }, Ct))).Code);
+        Assert.Equal(CustomerAudienceErrorCodes.Conflict, (await Assert.ThrowsAsync<ContractOperationException>(() =>
+            f.Preview.PrepareAsync(request with { ReferenceId = f.OtherGroup }, identity.OperationId, expected,
+                DateTimeOffset.MaxValue.AddDays(-1), Ct))).Code);
         var replay = await f.Preview.PrepareAsync(request, identity.OperationId, expected, DateTimeOffset.MaxValue.AddDays(-1), Ct);
         Assert.Equal(AudienceBulkOperationStatus.Committed, replay.Status);
         Assert.Equal(receipt, await f.Commit.CommitAsync(identity, 1, Filter, Ct));
