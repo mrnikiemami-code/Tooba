@@ -1,0 +1,316 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Grid;
+using Tooba.CustomerAudience.Application.Assignments.Bulk;
+using Tooba.CustomerAudience.Contracts.Dtos;
+using Tooba.CustomerAudience.Domain.Aggregates;
+using Tooba.CustomerAudience.Infrastructure.Directories;
+using Tooba.CustomerAudience.Infrastructure.Persistence;
+using Tooba.Order.Contracts.Admin;
+using Tooba.Persistence;
+using Tooba.StoreContext.Contracts.Current;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Tooba.CustomerAudience.Tests.Infrastructure;
+
+// Same explicit DEV preflight variables as the existing Promotion provider harness.
+// Skipped offline is NOT_RUN, never provider acceptance.
+public sealed class AudienceProviderFactAttribute : FactAttribute
+{
+    public AudienceProviderFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_OPT_IN") != "CONFIRMED_DEV")
+            Skip = "Explicit confirmed DEV provider opt-in required.";
+    }
+}
+
+// Real CustomerAudience persistence, controlled synthetic Order stream and scope only.
+// Does not prove actual Order provider, HTTP, permissions or current StoreContext registry.
+public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
+{
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private static readonly string Fingerprint = new('A', 64);
+    private static readonly GridQueryRequest Filter = new(1, 20, null, [], []);
+    private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+
+    [AudienceProviderFact]
+    [Trait("Evidence", "CustomerAudiencePostgres")]
+    public Task Stage_confirm_and_replay_15000() => ScaleAsync(15_000);
+
+    [AudienceProviderFact]
+    [Trait("Evidence", "CustomerAudiencePostgres")]
+    public Task Stage_confirm_and_replay_500000() => ScaleAsync(500_000);
+
+    private async Task ScaleAsync(int count)
+    {
+        await using var f = await Fixture.CreateAsync(count);
+        var timer = Stopwatch.StartNew();
+        var request = f.Request(AudienceAssignmentAction.AddGroup, f.Group);
+        var expected = await f.Preview.PreviewAsync(request, Ct);
+        Assert.Equal(count, expected.MatchedCount);
+        output.WriteLine($"preview {count}: {timer.ElapsedMilliseconds} ms");
+        timer.Restart();
+        var identity = await f.PrepareAsync(request, expected);
+        output.WriteLine($"stage {count}: {timer.ElapsedMilliseconds} ms");
+        await using var reader = f.Open();
+        Assert.Equal(count, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
+        Assert.Equal(0, await f.Periods(reader).CountAsync());
+        if (count == 15_000)
+        {
+            f.Directory.DeniedUserId = Id(count);
+            await Assert.ThrowsAsync<ContractOperationException>(() => f.Commit.CommitAsync(identity, 1, Filter, Ct));
+            Assert.Equal(0, await f.Periods(reader).CountAsync());
+            Assert.Equal(count, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
+            f.Directory.DeniedUserId = null;
+        }
+        var streams = f.Directory.MatchingStreamCalls;
+        var batches = f.Directory.AdmissionBatchCalls;
+        timer.Restart();
+        var receipt = await f.Commit.CommitAsync(identity, 1, Filter, Ct);
+        output.WriteLine($"confirm {count}: {timer.ElapsedMilliseconds} ms");
+        Assert.Equal(count, receipt.ChangedCount);
+        Assert.Equal(streams + 1, f.Directory.MatchingStreamCalls);
+        Assert.Equal(batches, f.Directory.AdmissionBatchCalls);
+        timer.Restart();
+        Assert.Equal(count, await f.Periods(reader).CountAsync(x => x.To == null && x.ReferenceId == f.Group));
+        Assert.Equal(count, await f.States(reader).CountAsync(x => x.Revision == 1));
+        Assert.Equal(0, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
+        var op = await reader.Set<AudienceBulkOperation>().AsNoTracking().SingleAsync(x => x.OperationId == identity.OperationId);
+        Assert.Equal(receipt, op.ReadReceipt());
+        var first = await f.Periods(reader).OrderBy(x => x.CustomerUserId).FirstAsync();
+        var last = await f.Periods(reader).OrderByDescending(x => x.CustomerUserId).FirstAsync();
+        Assert.Equal(Id(1), first.CustomerUserId);
+        Assert.Equal(Id(count), last.CustomerUserId);
+        Assert.Equal('7', first.Id.ToString("N")[12]);
+        Assert.Equal('7', last.Id.ToString("N")[12]);
+        output.WriteLine($"independent reread {count}: {timer.ElapsedMilliseconds} ms");
+        streams = f.Directory.MatchingStreamCalls;
+        Assert.Equal(receipt, await f.Commit.CommitAsync(identity, 1, Filter, Ct));
+        Assert.Equal(streams, f.Directory.MatchingStreamCalls);
+    }
+
+    [AudienceProviderFact]
+    [Trait("Evidence", "CustomerAudiencePostgres")]
+    public async Task Four_actions_match_explicit_domain_path_and_preserve_history()
+    {
+        await using var bulk = await Fixture.CreateAsync(3);
+        await using var ordinary = await Fixture.CreateAsync(3);
+        var actions = new[] {
+            (AudienceAssignmentAction.SetLevel, bulk.Level, ordinary.Level),
+            (AudienceAssignmentAction.SetLevel, bulk.Level, ordinary.Level),
+            (AudienceAssignmentAction.SetLevel, bulk.OtherLevel, ordinary.OtherLevel),
+            (AudienceAssignmentAction.AddGroup, bulk.Group, ordinary.Group),
+            (AudienceAssignmentAction.AddGroup, bulk.OtherGroup, ordinary.OtherGroup),
+            (AudienceAssignmentAction.RemoveGroup, bulk.Group, ordinary.Group),
+            (AudienceAssignmentAction.RemoveGroup, bulk.Group, ordinary.Group),
+            (AudienceAssignmentAction.ClearLevel, (Guid?)null, (Guid?)null)
+        };
+        var versions = Enumerable.Range(1, 3).Select(i => new AudienceCustomerRevision(Id(i), 0)).ToArray();
+        foreach (var (action, bulkTarget, ordinaryTarget) in actions)
+        {
+            var request = bulk.Request(action, bulkTarget);
+            var id = await bulk.PrepareAsync(request, await bulk.Preview.PreviewAsync(request, Ct));
+            var actual = await bulk.Commit.CommitAsync(id, 1, Filter, Ct);
+            var expected = await ordinary.Assign.ApplyAsync(ordinary.Scope, ordinary.Actor, action, ordinaryTarget, versions, Ct);
+            Assert.Equal(expected.ChangedCount, actual.ChangedCount);
+            versions = expected.Customers.ToArray();
+            await using var br = bulk.Open();
+            await using var er = ordinary.Open();
+            Assert.Equal(await ordinary.ProjectStates(er), await bulk.ProjectStates(br));
+            Assert.Equal(await ordinary.ProjectHistory(er), await bulk.ProjectHistory(br));
+        }
+        await using var r = bulk.Open();
+        Assert.Equal(3, await bulk.Periods(r).CountAsync(x => x.To == null && x.ReferenceId == bulk.OtherGroup));
+        Assert.Equal(12, await bulk.Periods(r).CountAsync());
+    }
+
+    [AudienceProviderFact]
+    [Trait("Evidence", "CustomerAudiencePostgres")]
+    public async Task Stale_last_revision_rejects_entire_confirmation_and_preserves_stage()
+    {
+        await using var f = await Fixture.CreateAsync(201);
+        var request = f.Request(AudienceAssignmentAction.AddGroup, f.Group);
+        var id = await f.PrepareAsync(request, await f.Preview.PreviewAsync(request, Ct));
+        await f.Assign.ApplyAsync(f.Scope, f.Actor, AudienceAssignmentAction.SetLevel, f.Level,
+            [new(Id(201), 0)], Ct);
+        await Assert.ThrowsAsync<ContractOperationException>(() => f.Commit.CommitAsync(id, 1, Filter, Ct));
+        await using var r = f.Open();
+        Assert.Equal(1, await f.States(r).CountAsync());
+        Assert.Equal(1, await f.Periods(r).CountAsync());
+        Assert.Equal(201, await r.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == id.OperationId));
+        Assert.Equal(AudienceBulkOperationStatus.Prepared, (await r.Set<AudienceBulkOperation>()
+            .AsNoTracking().SingleAsync(x => x.OperationId == id.OperationId)).Status);
+    }
+
+    private sealed class Fixture : IAsyncDisposable
+    {
+        private readonly DbContextOptions<CustomerAudienceDbContext> options;
+        private readonly CustomerAudienceDbContext db;
+        private readonly FixedClock clock = new(new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero));
+        public AudienceScope Scope { get; }
+        public Guid Actor { get; } = Guid.NewGuid();
+        public Guid? Level { get; } = Guid.NewGuid();
+        public Guid? OtherLevel { get; } = Guid.NewGuid();
+        public Guid? Group { get; } = Guid.NewGuid();
+        public Guid? OtherGroup { get; } = Guid.NewGuid();
+        public ControlledDirectory Directory { get; }
+        public AudienceBulkPreviewDirectory Preview { get; }
+        public AudienceBulkCommitDirectory Commit { get; }
+        public AudienceAssignmentDirectory Assign { get; }
+
+        private Fixture(DbContextOptions<CustomerAudienceDbContext> options, string database, int count)
+        {
+            this.options = options;
+            db = Open();
+            // A unique private synthetic market key isolates all fixture rows, even in SingleStore.
+            // This is not a real configured market or proof of actual market routing.
+            Scope = new(database == "tooba_alpha" ? "tenant-alpha" : null, "T" + Guid.NewGuid().ToString("N")[..15], null);
+            var connection = new ConnectionReference("fixture");
+            var tenant = Scope.TenantId is { } t ? new TenantContext(new(t), TenantStatus.Active, connection,
+                null, null, null, "fixture", null) : null;
+            var context = new CommerceContext(new(tenant is null ? ToobaEdition.Marketplace : ToobaEdition.SingleStore, "fixture"),
+                tenant, connection, "fixture");
+            var guard = new AudienceScopeGuard(new Commerce(context), new Store(new(Scope.Market, null, null)));
+            Directory = new(count);
+            Preview = new(db, guard, Directory, clock);
+            Commit = new(db, guard, Directory, clock);
+            Assign = new(db, guard, Directory, clock, new UuidV7IdGenerator());
+        }
+
+        public static async Task<Fixture> CreateAsync(int count)
+        {
+            var raw = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_CONNECTION");
+            var expectedDb = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_DB");
+            var expectedHost = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_HOST");
+            var expectedPort = Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_PORT");
+            if (Environment.GetEnvironmentVariable("TOOBA_CUSTOMER_PROVIDER_OPT_IN") != "CONFIRMED_DEV"
+                || string.IsNullOrWhiteSpace(raw) || string.IsNullOrWhiteSpace(expectedHost)
+                || expectedDb is not ("tooba_alpha" or "tooba_marketplace") || !int.TryParse(expectedPort, out var port))
+                throw new InvalidOperationException("Explicit existing DEV database preflight required.");
+            var cs = new NpgsqlConnectionStringBuilder(raw);
+            if (cs.Database != expectedDb || cs.Host != expectedHost || cs.Port != port || cs.Host.Contains(','))
+                throw new InvalidOperationException("Connection does not match confirmed DEV target.");
+            var builder = new DbContextOptionsBuilder<CustomerAudienceDbContext>();
+            ToobaNpgsql.ConfigureModuleContext(builder, cs.ConnectionString, CustomerAudienceDbContext.Schema, typeof(CustomerAudienceDbContext));
+            await using (var probe = new CustomerAudienceDbContext(builder.Options))
+            {
+                Assert.Equal(expectedDb, await probe.Database.SqlQuery<string>($"""SELECT current_database()::text AS "Value" """).SingleAsync());
+                Assert.Contains("20261208080101_AddAudienceBulkOperations", await probe.Database.GetAppliedMigrationsAsync());
+            }
+            var f = new Fixture(builder.Options, expectedDb, count);
+            try
+            {
+                foreach (var (id, kind, code) in new[] { (f.Level, AudienceReferenceKind.MembershipLevel, "L1"),
+                    (f.OtherLevel, AudienceReferenceKind.MembershipLevel, "L2"),
+                    (f.Group, AudienceReferenceKind.CustomerGroup, "G1"),
+                    (f.OtherGroup, AudienceReferenceKind.CustomerGroup, "G2") })
+                    f.db.Masters.Add(AudienceMaster.Create(id!.Value, f.Scope, kind, code,
+                        [new(Guid.NewGuid(), code)], f.clock.UtcNow));
+                await f.db.SaveChangesAsync();
+                f.db.ChangeTracker.Clear();
+                return f;
+            }
+            catch { await f.DisposeAsync(); throw; }
+        }
+
+        public CustomerAudienceDbContext Open() => new(options);
+        public PreviewAudienceBulkAssignmentQuery Request(AudienceAssignmentAction action, Guid? reference) =>
+            new(Scope, Actor, action, reference, Filter);
+        public async Task<AudienceBulkIdentity> PrepareAsync(PreviewAudienceBulkAssignmentQuery request, AudienceBulkPreview expected)
+        {
+            var key = Guid.NewGuid();
+            var result = await Preview.PrepareAsync(request, key, expected, clock.UtcNow.AddHours(1), Ct);
+            Assert.Equal(expected.MatchedCount, result.MatchedCount);
+            return new(key, Scope, Actor, request.Action, request.ReferenceId, expected.TargetRevision,
+                expected.QueryFingerprint, expected.SelectionFingerprint, expected.MatchedCount);
+        }
+        public IQueryable<AudienceAssignmentPeriod> Periods(CustomerAudienceDbContext c) =>
+            c.Set<AudienceAssignmentPeriod>().AsNoTracking().Where(x => x.Market == Scope.Market && x.TenantKey == (Scope.TenantId ?? "") && x.SellerKey == Guid.Empty);
+        public IQueryable<AudienceCustomerState> States(CustomerAudienceDbContext c) =>
+            c.Set<AudienceCustomerState>().AsNoTracking().Where(x => x.Market == Scope.Market && x.TenantKey == (Scope.TenantId ?? "") && x.SellerKey == Guid.Empty);
+        public async Task<string[]> ProjectStates(CustomerAudienceDbContext c) =>
+            (await States(c).OrderBy(x => x.CustomerUserId).ToArrayAsync()).Select(x => $"{x.CustomerUserId}:{x.Revision}").ToArray();
+        public async Task<string[]> ProjectHistory(CustomerAudienceDbContext c)
+        {
+            var rows = await Periods(c).ToArrayAsync();
+            return rows.Select(x => $"{x.CustomerUserId}:{x.Kind}:{(x.ReferenceId == Level ? "L1" : x.ReferenceId == OtherLevel ? "L2" : x.ReferenceId == Group ? "G1" : "G2")}:{x.From:O}:{x.To:O}:{x.AssignedBy == Actor}:{x.EndedBy == Actor}")
+                .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await using var c = Open();
+                await using var tx = await c.Database.BeginTransactionAsync();
+                var ops = c.Set<AudienceBulkOperation>().Where(x => x.Market == Scope.Market && x.TenantKey == (Scope.TenantId ?? "") && x.SellerKey == Guid.Empty && x.Actor == Actor);
+                await c.Set<AudienceBulkStagedCustomer>().Where(x => ops.Any(o => o.OperationId == x.OperationId)).ExecuteDeleteAsync();
+                await ops.ExecuteDeleteAsync();
+                await Periods(c).ExecuteDeleteAsync();
+                await States(c).ExecuteDeleteAsync();
+                var masters = new[] { Level!.Value, OtherLevel!.Value, Group!.Value, OtherGroup!.Value };
+                await c.Set<AudienceMasterLabel>().Where(x => masters.Contains(x.MasterId)).ExecuteDeleteAsync();
+                await c.Masters.Where(x => masters.Contains(x.Id) && x.Market == Scope.Market).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await ops.AnyAsync());
+                Assert.False(await Periods(c).AnyAsync());
+                Assert.False(await States(c).AnyAsync());
+                Assert.False(await c.Masters.AnyAsync(x => masters.Contains(x.Id)));
+            }
+            finally { await db.DisposeAsync(); }
+        }
+    }
+
+    private sealed record Commerce(CommerceContext Current) : ICurrentCommerceContext;
+    private sealed record Store(StoreCommerceContext Current) : ICurrentStoreCommerceContext;
+
+    private sealed class ControlledDirectory(int count) : IAdminCustomerSelectionSource
+    {
+        public bool Denied { get; set; }
+        public int MatchingStreamCalls { get; private set; }
+        public int AdmissionBatchCalls { get; private set; }
+        public Guid? DeniedUserId { get; set; }
+        private bool Admitted(Guid id) => !Denied && id != DeniedUserId && id.CompareTo(Id(1)) >= 0 && id.CompareTo(Id(count)) <= 0;
+        public async IAsyncEnumerable<Guid> Stream(int size, [EnumeratorCancellation] CancellationToken token)
+        {
+            await Task.Yield();
+            for (var i = 1; i <= size; i++) { token.ThrowIfCancellationRequested(); yield return Id(i); }
+        }
+        public IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(GridQueryRequest request, CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null)
+        {
+            MatchingStreamCalls++;
+            return AllowedStream(cancellationToken);
+        }
+        private async IAsyncEnumerable<Guid> AllowedStream([EnumeratorCancellation] CancellationToken token)
+        {
+            await foreach (var id in Stream(count, token))
+                if (Admitted(id)) yield return id;
+        }
+        public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request, Fingerprint);
+        public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count - (DeniedUserId.HasValue ? 1 : 0));
+        public async IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, IAsyncEnumerable<Guid[]> selectedBatches, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await foreach (var batch in selectedBatches.WithCancellation(cancellationToken))
+            {
+                Assert.InRange(batch.Length, 1, 200);
+                foreach (var id in batch.Where(Admitted)) yield return id;
+            }
+        }
+        public Task<GridPageResponse<AdminCustomerSelectionCandidate>> ReadCandidatePageAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, CancellationToken cancellationToken) => throw new NotSupportedException("Not part of this controlled provider fixture.");
+        public Task<IReadOnlyList<AdminCustomerSelectionCandidate>> ReadByUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null)
+        {
+            Assert.InRange(customerUserIds.Count, 1, 20);
+            return Task.FromResult<IReadOnlyList<AdminCustomerSelectionCandidate>>(customerUserIds.Where(Admitted).Select(id => new AdminCustomerSelectionCandidate(id, "fixture", null, 1, DateTimeOffset.UnixEpoch, "active")).ToArray());
+        }
+        public Task<IReadOnlyList<Guid>> ReadAdmittedUserIdsAsync(IReadOnlyCollection<Guid> customerUserIds, AdminCustomerSelectionScope scope, CancellationToken cancellationToken)
+        {
+            AdmissionBatchCalls++;
+            Assert.InRange(customerUserIds.Count, 1, 200);
+            return Task.FromResult<IReadOnlyList<Guid>>(customerUserIds.Where(Admitted).ToArray());
+        }
+    }
+}

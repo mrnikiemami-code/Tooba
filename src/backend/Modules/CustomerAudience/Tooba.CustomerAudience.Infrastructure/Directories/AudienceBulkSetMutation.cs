@@ -98,12 +98,16 @@ internal static class AudienceBulkSetMutation
         if (closed < 0 || closed > changed || (!adding && closed != changed)) throw Conflict();
         if (!adding) return changed;
 
-        // PostgreSQL 16 built-in UUID generation; no extension or schema change required.
-        // Independent history ID for every new period, generated within the owner's transaction.
+        // Preserve the platform UUIDv7 layout using PostgreSQL 16 built-ins in the set insert.
+        // 48-bit Unix milliseconds, version 7, random payload and RFC variant from gen_random_uuid.
+        // No extension, migration or per-customer application round trip.
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO customer_audience.audience_assignment_periods
                 (id, tenant_key, market, seller_key, customer_user_id, reference_id, kind, "from", assigned_by)
-            SELECT gen_random_uuid(), {tenant}, {market}, {seller}, r.customer_user_id,
+            SELECT (lpad(to_hex(floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint), 12, '0')
+                    || '7' || substr(replace(gen_random_uuid()::text, '-', ''), 14, 3)
+                    || substr(replace(gen_random_uuid()::text, '-', ''), 17, 16))::uuid,
+                {tenant}, {market}, {seller}, r.customer_user_id,
                 CAST({reference} AS uuid), {k}, {now}, {actor}
             FROM customer_audience.audience_bulk_rows r
             JOIN customer_audience.audience_customer_states s
