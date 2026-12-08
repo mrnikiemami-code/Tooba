@@ -23,6 +23,7 @@ public sealed class CustomerAudienceModule : IToobaModule
     public void AddServices(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddScoped<AudienceScopeGuard>();
+        services.AddScoped<IAudienceBulkExpiryPolicy, AudienceBulkExpiryPolicy>();
         services.AddScoped<IAudienceMemberDirectory, AudienceMemberDirectory>();
         services.AddScoped<AudienceBulkPreviewDirectory>();
         services.AddScoped<IAudienceBulkPreviewStore>(sp => sp.GetRequiredService<AudienceBulkPreviewDirectory>());
