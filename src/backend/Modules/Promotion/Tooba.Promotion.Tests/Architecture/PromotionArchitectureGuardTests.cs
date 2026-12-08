@@ -10,7 +10,7 @@ public sealed class PromotionArchitectureGuardTests
     private static readonly string[] AllowedApplicationFolders = ["Checkout", "Composition", "Merchandising", "Promotions", "Validation"];
     private static readonly string[] AllowedContractsFolders = ["Checkout", "Merchandising", "Pricing", "Errors", "Resources"];
     private static readonly string[] AllowedInfrastructureFolders =
-        ["Persistence", "Directories", "Queries", "Adapters", "Events", "Messaging", "DependencyInjection", "Development", "Merchandising"];
+        ["Persistence", "Directories", "Queries", "Adapters", "Events", "Messaging", "DependencyInjection", "Development", "Merchandising", "CustomerAudience"];
 
     private static string RepoRoot()
     {

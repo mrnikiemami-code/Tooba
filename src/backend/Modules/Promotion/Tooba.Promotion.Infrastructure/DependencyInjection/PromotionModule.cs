@@ -1,5 +1,6 @@
 ﻿using Tooba.Pricing.Contracts;
 using Tooba.Pricing.Contracts.Ports;
+using Tooba.Promotion.Infrastructure.CustomerAudience;
 using Tooba.Promotion.Infrastructure.Messaging;
 using Tooba.Promotion.Infrastructure.Adapters;
 using Tooba.Promotion.Infrastructure.Queries;
@@ -50,6 +51,10 @@ public sealed class PromotionModule : IToobaModule
         services.AddScoped<IPromotionScalarReferenceAdmission, PromotionScalarReferenceAdmission>();
         services.AddScoped<IPromotionReferenceSetAdmission, PromotionReferenceSetAdmission>();
         services.AddScoped<IPromotionCandidateSource, ScopedPromotionCandidateSource>();
+        services.AddScoped<CampaignCustomerMembershipDirectory>();
+        services.AddScoped<ICampaignCustomerMembershipAdmission>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());
+        services.AddScoped<ICampaignCustomerTargetingSource>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());
+        services.AddScoped<ICampaignCustomerEligibilityFactory>(sp => sp.GetRequiredService<CampaignCustomerMembershipDirectory>());
         services.AddScoped<IPromotionEvaluator>(sp => sp.GetRequiredService<IPromotionDirectory>());
         services.AddScoped<ICheckoutPromotionPort, CheckoutPromotionAdapter>();
         services.AddScoped<IMerchandisingCampaignDirectory, MerchandisingCampaignDirectory>();

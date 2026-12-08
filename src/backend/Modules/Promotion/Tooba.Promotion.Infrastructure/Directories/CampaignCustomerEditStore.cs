@@ -7,6 +7,7 @@ using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -17,15 +18,24 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     private readonly IClock clock;
     private readonly IPromotionUseCaseGuard guard;
     private readonly IAdminCustomerSelectionSource customers;
+    private readonly ICampaignCustomerMembershipAdmission membership;
+    private readonly ICurrentEdition edition;
+    private readonly ICurrentCommerceContext commerce;
+    private readonly ICurrentStoreCommerceContext storeMarket;
 
     /// <summary>Shares the same scoped dependencies across lifecycle and matching operations.</summary>
     public CampaignCustomerEditStore(PromotionDbContext db, IClock clock, IPromotionUseCaseGuard guard,
-        IAdminCustomerSelectionSource customers)
+        IAdminCustomerSelectionSource customers, ICampaignCustomerMembershipAdmission membership,
+        ICurrentEdition edition, ICurrentCommerceContext commerce, ICurrentStoreCommerceContext storeMarket)
     {
         this.db = db;
         this.clock = clock;
         this.guard = guard;
         this.customers = customers;
+        this.membership = membership;
+        this.edition = edition;
+        this.commerce = commerce;
+        this.storeMarket = storeMarket;
     }
 
 /// <summary>Promotion infrastructure public member.</summary>

@@ -67,10 +67,10 @@ public sealed class PromotionModuleAmsc001W1MigrateGuardTests
         Assert.False(PromotionErrorCodes.IsHttpReachable(PromotionErrorCodes.DefinitionNameRequired));
         Assert.False(PromotionErrorCodes.IsDomainInvariant(PromotionErrorCodes.Missing));
 
-        // Exact reachability split: 13 HTTP-reachable + 27 domain invariants = 40 declared.
-        Assert.Equal(13, PromotionErrorCodes.HttpReachable.Count);
+        // Exact reachability split: 14 HTTP-reachable + 27 domain invariants = 41 declared.
+        Assert.Equal(14, PromotionErrorCodes.HttpReachable.Count);
         Assert.Equal(27, PromotionErrorCodes.DomainInvariants.Count);
-        Assert.Equal(40, PromotionErrorCodes.HttpReachable.Count + PromotionErrorCodes.DomainInvariants.Count);
+        Assert.Equal(41, PromotionErrorCodes.HttpReachable.Count + PromotionErrorCodes.DomainInvariants.Count);
 
         // Every HTTP-reachable code is registered exactly once by the module contributor.
         var contributor = Read("src/backend/Modules/Promotion/Tooba.Promotion.Endpoints/Errors/PromotionErrorCatalogContributor.cs");

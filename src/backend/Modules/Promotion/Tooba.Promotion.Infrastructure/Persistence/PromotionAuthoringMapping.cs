@@ -17,10 +17,12 @@ internal static class PromotionAuthoringMapping
                 t.HasCheckConstraint("ck_commercial_campaigns_revision", "revision >= 1");
                 t.HasCheckConstraint("ck_commercial_campaigns_window", "effective_to IS NULL OR effective_to > effective_from");
                 t.HasCheckConstraint("ck_commercial_campaigns_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_commercial_campaigns_market", "market IS NULL OR (char_length(market) BETWEEN 1 AND 16 AND market = btrim(market))");
             });
             b.HasKey(x => x.CampaignId).HasName("pk_commercial_campaigns");
             b.Property(x => x.CampaignId).ValueGeneratedNever();
             b.Property(x => x.Name).HasMaxLength(256).IsRequired();
+            b.Property(x => x.Market).HasMaxLength(16);
             b.Property(x => x.Revision).IsConcurrencyToken();
             b.HasIndex(x => new { x.SellerPartyId, x.CampaignId }).HasDatabaseName("ix_commercial_campaigns_owner");
         });

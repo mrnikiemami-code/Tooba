@@ -22,6 +22,10 @@ public sealed class CampaignCustomerTargetTree
     /// <summary>Maximum topology size follows the existing rule-authoring node budget.</summary>
     public const int MaximumNodes = 256;
 
+    // Persisted shape mirrors the admin wire model (camelCase); reads stay case-insensitive so trees
+    // written before this contract are reopened without loss.
+    private static readonly JsonSerializerOptions Serializer = new(JsonSerializerDefaults.Web);
+
     /// <summary>Validate and freeze a tree before any database operation.</summary>
     public static CampaignCustomerTreeDefinition Validate(CampaignCustomerTreeDefinition input)
     {
@@ -67,15 +71,16 @@ public sealed class CampaignCustomerTargetTree
     public static CampaignCustomerTargetTree Create(Guid campaignId, CampaignCustomerTreeDefinition input)
     {
         if (campaignId == Guid.Empty) Invalid();
-        return new CampaignCustomerTargetTree { CampaignId = campaignId, DefinitionJson = JsonSerializer.Serialize(Validate(input)) };
+        return new CampaignCustomerTargetTree { CampaignId = campaignId, DefinitionJson = JsonSerializer.Serialize(Validate(input), Serializer) };
     }
 
     /// <summary>Replaces only topology; callers must protect existing selection-set references.</summary>
-    public void Replace(CampaignCustomerTreeDefinition input) => DefinitionJson = JsonSerializer.Serialize(Validate(input));
+    public void Replace(CampaignCustomerTreeDefinition input) =>
+        DefinitionJson = JsonSerializer.Serialize(Validate(input), Serializer);
 
     /// <summary>Returns a bounded validated copy of the persisted tree.</summary>
     public CampaignCustomerTreeDefinition Read() =>
-        Validate(JsonSerializer.Deserialize<CampaignCustomerTreeDefinition>(DefinitionJson)!);
+        Validate(JsonSerializer.Deserialize<CampaignCustomerTreeDefinition>(DefinitionJson, Serializer)!);
 
     /// <summary>Direct criterion must belong to the requested side in this persisted campaign tree.</summary>
     public void RequireDirectCriterion(string side, Guid criterionId)
@@ -83,6 +88,21 @@ public sealed class CampaignCustomerTargetTree
         if (!Read().Nodes.Any(n => n.Id == criterionId && n.Side == side && n.Kind == "direct_customer"))
             throw new ContractOperationException(PromotionErrorCodes.Missing);
     }
+
+    /// <summary>Membership criterion must be a membership_level or customer_group leaf on the requested side.</summary>
+    public void RequireMembershipCriterion(string kind, string side, Guid criterionId)
+    {
+        if (kind is not (MembershipLevelKind or CustomerGroupKind) || criterionId == Guid.Empty
+            || side is not ("include" or "exclude"))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (!Read().Nodes.Any(n => n.Id == criterionId && n.Side == side && n.Kind == kind))
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+    }
+
+    /// <summary>Authored tokens for owner classifications Promotion targets by reference; no foreign types.</summary>
+    public const string MembershipLevelKind = "membership_level";
+    /// <summary>Authored token for customer-group classification leaves.</summary>
+    public const string CustomerGroupKind = "customer_group";
 
     private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 }

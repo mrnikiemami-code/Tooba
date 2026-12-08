@@ -14,6 +14,7 @@ using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Infrastructure.Persistence;
+using Tooba.StoreContext.Contracts.Current;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -347,7 +348,9 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         }
 
         public PromotionDbContext Open() => new(options);
-        public CampaignCustomerEditStore CreateStore(PromotionDbContext context) => new(context, clock, new TestGuard(), Directory);
+        public CampaignCustomerEditStore CreateStore(PromotionDbContext context) =>
+            new(context, clock, new TestGuard(), Directory, new UnusedMembershipAdmission(),
+                new FixedEdition(ToobaEdition.Marketplace), UnresolvedCommerce.Instance, UnresolvedStoreMarket.Instance);
 
         public async Task<CampaignCustomerEditSnapshot> StartAsync()
         {
@@ -390,6 +393,31 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     {
         public Task EnsureCanMutateAsync(CancellationToken cancellationToken)
         { cancellationToken.ThrowIfCancellationRequested(); return Task.CompletedTask; }
+    }
+
+    // This provider fixture targets selection sets only; typed trees must never reach admission here.
+    private sealed class UnusedMembershipAdmission : ICampaignCustomerMembershipAdmission
+    {
+        public Task RequireAdmissibleTreeAsync(IReadOnlyList<CampaignCustomerTreeNode> nodes, string? market,
+            Guid? sellerPartyId, ToobaEdition requestEdition, string? tenantId, CancellationToken token) =>
+            throw new NotSupportedException("No typed criterion belongs to this fixture.");
+    }
+
+    private sealed class FixedEdition(ToobaEdition edition) : ICurrentEdition
+    {
+        public EditionContext? Current { get; } = new(edition, "test");
+    }
+
+    private sealed class UnresolvedCommerce : ICurrentCommerceContext
+    {
+        public static readonly UnresolvedCommerce Instance = new();
+        public CommerceContext? Current => null;
+    }
+
+    private sealed class UnresolvedStoreMarket : ICurrentStoreCommerceContext
+    {
+        public static readonly UnresolvedStoreMarket Instance = new();
+        public StoreCommerceContext? Current => null;
     }
 
     // Controlled Order contract only. No real customer records are read/written, and no Order provider PASS is claimed.

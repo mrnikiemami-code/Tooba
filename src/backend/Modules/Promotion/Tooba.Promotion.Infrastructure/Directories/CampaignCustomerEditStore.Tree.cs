@@ -1,6 +1,7 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
+using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
@@ -23,6 +24,9 @@ internal sealed partial class CampaignCustomerEditStore
         var campaign = await RequireCampaignAsync(scope, true, token);
         CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
         if (campaign.Revision != expectedCampaignRevision) Conflict();
+        // Typed membership criteria must still be owned, active and in scope in the owning module,
+        // validated under the campaign lock before any topology is persisted.
+        await RequireTypedCriteriaAdmissibleAsync(campaign, grant, normalized, token);
         // A tree replacement cannot orphan a populated set. An empty criterion may be removed
         // only when the owning store independently proves there are no actual member rows.
         var include = normalized.Nodes.Where(n => n.Kind == "direct_customer" && n.Side == "include").Select(n => n.Id).ToArray();
@@ -79,7 +83,7 @@ internal sealed partial class CampaignCustomerEditStore
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
         CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
-        await RequireDirectCriterionAsync(campaign.CampaignId, side, criterionId, token);
+        await RequireCriterionAsync(campaign.CampaignId, "direct_customer", side, criterionId, token);
         var set = await ReadSetAsync(campaign.CampaignId, side, criterionId, token);
         if (set is not null && IsRestricted(grant))
             await RequireCommittedSetAdmittedAsync(set, grant, token);
@@ -98,11 +102,37 @@ internal sealed partial class CampaignCustomerEditStore
         return RequireAdmissionStreamAsync(ids, set.MemberCount, grant, token);
     }
 
+    // Selection sessions remain direct-customer only; typed membership criteria never accept session members.
+    private async Task RequireTypedCriteriaAdmissibleAsync(CommercialCampaign campaign, CampaignCustomerDirectoryGrant grant,
+        CampaignCustomerTreeDefinition normalized, CancellationToken token)
+    {
+        if (!normalized.Nodes.Any(n => n.Kind is "membership_level" or "customer_group")) return;
+        var market = grant.SellerPartyId == campaign.SellerPartyId ? grant.Market : storeMarket.Current?.Market;
+        // A seller-owned campaign with no effective market cannot prove its audience scope; fail closed.
+        if (string.IsNullOrWhiteSpace(market)) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        var currentEdition = edition.Current?.Edition
+            ?? throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        var tenantId = commerce.Current?.Tenant?.TenantId.Value.Trim();
+        // The campaign keeps the market its typed targeting was authored under; a conflicting later save fails.
+        if (!campaign.BindMarket(market))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        await membership.RequireAdmissibleTreeAsync(normalized.Nodes, market, campaign.SellerPartyId, currentEdition, tenantId, token);
+    }
+
     private async Task RequireDirectCriterionAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token)
     {
         var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         tree.RequireDirectCriterion(side, criterionId);
+    }
+
+    private async Task RequireCriterionAsync(Guid campaignId, string kind, string side, Guid criterionId, CancellationToken token)
+    {
+        var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token)
+            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        if (kind == "direct_customer") tree.RequireDirectCriterion(side, criterionId);
+        else tree.RequireMembershipCriterion(kind, side, criterionId);
     }
 }

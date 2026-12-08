@@ -23,6 +23,7 @@ public sealed class PromotionDirectory : IPromotionDirectory
     private readonly IPromotionUseCaseGuard _guard;
     private readonly IPromotionRedemptionLedger _ledger;
     private readonly IPromotionCandidateSource _candidates;
+    private readonly ICampaignCustomerEligibilityFactory _targeting;
     private readonly IClock _clock;
     private readonly IIdGenerator _ids;
 
@@ -35,12 +36,14 @@ public sealed class PromotionDirectory : IPromotionDirectory
         IPromotionRedemptionLedger ledger,
         IClock clock,
         IIdGenerator ids,
-        IPromotionCandidateSource candidates)
+        IPromotionCandidateSource candidates,
+        ICampaignCustomerEligibilityFactory targeting)
     {
         _db = db;
         _guard = guard;
         _ledger = ledger;
         _candidates = candidates;
+        _targeting = targeting;
         ArgumentNullException.ThrowIfNull(clock);
         _clock = clock;
         ArgumentNullException.ThrowIfNull(ids);
@@ -331,10 +334,14 @@ public sealed class PromotionDirectory : IPromotionDirectory
     {
         ArgumentNullException.ThrowIfNull(request);
         var candidates = await _candidates.GetAsync(cancellationToken);
+        // Typed customer targeting is resolved once for the whole candidate set; a targeting fault
+        // (retired reference, owner outage) propagates and never silently widens eligibility.
+        var targeting = await _targeting.CreateAsync(candidates, request.Market, request.SellerPartyId, cancellationToken);
         return await PromotionDecisionEngine.EvaluateAsync(
             candidates,
             request,
             (promotionId, token) => _ledger.CanRedeemAsync(promotionId, request.CustomerPartyId, token),
+            targeting,
             cancellationToken);
     }
 

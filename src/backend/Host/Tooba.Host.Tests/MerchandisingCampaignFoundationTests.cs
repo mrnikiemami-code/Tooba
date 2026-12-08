@@ -79,7 +79,7 @@ public sealed class MerchandisingCampaignFoundationTests : IAsyncLifetime
         await using var db = CreateDb(_container.GetConnectionString());
         await db.Database.MigrateAsync();
         var dir = new MerchandisingCampaignDirectory(db, new SystemUtcClock(), new UuidV7IdGenerator());
-        var checkout = new PromotionDirectory(db, new OpenPromotionUseCaseGuard(), new DeferredPromotionRedemptionLedger(), new SystemUtcClock(), new UuidV7IdGenerator(), new ScopedPromotionCandidateSource(db));
+        var checkout = new PromotionDirectory(db, new OpenPromotionUseCaseGuard(), new DeferredPromotionRedemptionLedger(), new SystemUtcClock(), new UuidV7IdGenerator(), new ScopedPromotionCandidateSource(db), new UnconstrainedPromotionTargeting());
         var storeA = Guid.Parse("aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaa1");
         var storeB = Guid.Parse("bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbb1");
         var now = DateTimeOffset.Parse("2026-09-19T12:00:00Z");
@@ -107,17 +107,17 @@ public sealed class MerchandisingCampaignFoundationTests : IAsyncLifetime
 
         // 3 system type rename/delete protection
         var amazing = await db.MerchandisingPromotionTypes.SingleAsync(x => x.Code == MerchandisingPromotionType.AmazingCode);
-        Assert.Throws<InvalidOperationException>(() => amazing.RenameCode("OTHER", now));
-        Assert.Throws<InvalidOperationException>(() => amazing.EnsureCanDelete());
+        Assert.Throws<ContractOperationException>(() => amazing.RenameCode("OTHER", now));
+        Assert.Throws<ContractOperationException>(() => amazing.EnsureCanDelete());
 
         // 4 Campaign requires valid PromotionType
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAnyAsync<ContractOperationException>(() =>
             dir.CreateCampaignAsync(Guid.Parse("99999999-9999-7999-8999-999999999999"), storeA, now, null, 1, CancellationToken.None));
 
         // 5 StartAt < EndAt
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAnyAsync<ContractOperationException>(() =>
             dir.CreateCampaignAsync(amazing.Id, storeA, now, now, 1, CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAnyAsync<ContractOperationException>(() =>
             dir.CreateCampaignAsync(amazing.Id, storeA, now, now.AddMinutes(-1), 1, CancellationToken.None));
 
         var draft = await dir.CreateCampaignAsync(
@@ -179,11 +179,11 @@ public sealed class MerchandisingCampaignFoundationTests : IAsyncLifetime
         var offer1 = Guid.Parse("11111111-1111-7111-8111-111111111111");
         var offer2 = Guid.Parse("22222222-2222-7222-8222-222222222222");
         await dir.AddOfferAsync(live.Id, offer1, 10, storeA, CancellationToken.None);
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAnyAsync<ContractOperationException>(() =>
             dir.AddOfferAsync(live.Id, offer1, 11, storeA, CancellationToken.None));
 
         // 13 cross-store membership rejected
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAnyAsync<ContractOperationException>(() =>
             dir.AddOfferAsync(live.Id, offer2, 5, storeB, CancellationToken.None));
         await dir.AddOfferAsync(live.Id, offer2, 5, storeA, CancellationToken.None);
 

@@ -12,6 +12,8 @@ public sealed class CommercialCampaign
     public Guid CampaignId { get; private set; }
 /// <summary>Promotion domain public member.</summary>
     public Guid? SellerPartyId { get; private set; }
+/// <summary>Explicit market scope of the campaign; typed customer targeting resolves references here only.</summary>
+    public string? Market { get; private set; }
 /// <summary>Promotion domain public member.</summary>
     public string Name { get; private set; } = "";
 /// <summary>Promotion domain public member.</summary>
@@ -27,18 +29,34 @@ public sealed class CommercialCampaign
 
 /// <summary>Promotion domain public member.</summary>
     public static CommercialCampaign CreateDraft(Guid id, Guid? owner, string name,
-        DateTimeOffset from, DateTimeOffset? to, DateTimeOffset now)
+        DateTimeOffset from, DateTimeOffset? to, DateTimeOffset now, string? market = null)
     {
         if (id == Guid.Empty || owner == Guid.Empty || string.IsNullOrWhiteSpace(name)
-            || name.Trim().Length > 256 || (to is not null && to <= from))
+            || name.Trim().Length > 256 || (to is not null && to <= from)
+            || !IsMarket(market))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
         return new CommercialCampaign
         {
             CampaignId = id, SellerPartyId = owner, Name = name.Trim(), EffectiveFrom = from,
-            EffectiveTo = to, Revision = 1, CreatedAt = now, UpdatedAt = now
+            EffectiveTo = to, Market = market, Revision = 1, CreatedAt = now, UpdatedAt = now
         };
     }
+
+    /// <summary>
+    /// Binds a not-yet-scoped campaign to the effective market at the first typed customer-target save.
+    /// A later save under a different market is rejected; an already-bound campaign keeps its market.
+    /// </summary>
+    public bool BindMarket(string? market)
+    {
+        if (!IsMarket(market)) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (Market is not null) return string.Equals(Market, market, StringComparison.Ordinal);
+        Market = market;
+        return true;
+    }
+
+    private static bool IsMarket(string? market) =>
+        market is null || (market.Length is > 0 and <= 16 && market == market.Trim());
 
 /// <summary>Promotion domain public member.</summary>
     public void AdvanceRevision(long expectedRevision, DateTimeOffset now)

@@ -105,19 +105,19 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToArray();
-        Assert.Equal(40, declared.Length);
+        Assert.Equal(41, declared.Length);
         Assert.Equal(declared.Length, declared.Distinct(StringComparer.Ordinal).Count());
         Assert.All(declared, code => Assert.True(
             Tooba.Promotion.Contracts.Errors.PromotionErrorCodes.IsKnown(code), code));
         Assert.All(declared, code => Assert.DoesNotContain("authorization.denied", code, StringComparison.Ordinal));
 
-        // Reachability split: 13 HTTP-reachable descriptors registered exactly once + 27 domain invariants.
+        // Reachability split: 14 HTTP-reachable descriptors registered exactly once + 27 domain invariants.
         var contributor = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Endpoints", "Errors", "PromotionErrorCatalogContributor.cs"));
         Assert.Equal(
-            13,
+            14,
             Regex.Matches(contributor, @"D\(PromotionErrorCodes\.").Count);
-        Assert.Equal(40, declared.Length);
+        Assert.Equal(41, declared.Length);
 
         // Every declared code resolves in both bilingual resource sets.
         foreach (var resx in new[] { "PromotionErrors.resx", "PromotionErrors.fa.resx" })
@@ -263,7 +263,7 @@ public sealed class PromotionModuleAmsc001W3CertGuardTests
             .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs", "20261204122000_PromotionAuthoringRuleSchema.cs", "20261204123000_CommercialCampaignAuthoring.cs", "20261204124000_PromotionScalarConditions.cs", "20261204125000_PromotionReferenceSetConditions.cs", "20261204126000_PromotionQualifyingQuantity.cs", "20261204127000_PromotionSelectionEditSessions.cs"],
+            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs", "20261204122000_PromotionAuthoringRuleSchema.cs", "20261204123000_CommercialCampaignAuthoring.cs", "20261204124000_PromotionScalarConditions.cs", "20261204125000_PromotionReferenceSetConditions.cs", "20261204126000_PromotionQualifyingQuantity.cs", "20261204127000_PromotionSelectionEditSessions.cs", "20261205153000_CampaignCustomerSelectionFoundation.cs", "20261205164000_CampaignCustomerEditSessions.cs", "20261205195000_PromotionSelectionSetForeignKeyIndex.cs", "20261206040000_CampaignCustomerMatchingOperations.cs", "20261206043000_CampaignCustomerSessionScope.cs", "20261206045000_CampaignCustomerDeltaReceipts.cs", "20261206050000_CampaignCustomerTargetTree.cs", "20261208155037_CampaignMarketScope.cs"],
             migrations);
     }
 

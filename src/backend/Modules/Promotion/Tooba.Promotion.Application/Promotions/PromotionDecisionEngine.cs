@@ -25,6 +25,24 @@ public static class PromotionDecisionEngine
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(canRedeem);
 
+        return await EvaluateAsync(candidates, request, canRedeem, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Final evaluation. Campaign targeting is owner-resolved; a typed targeting fault (retired reference,
+    /// owner outage) is reported as a stable rejection code and never silently expands the audience.
+    /// </summary>
+    public static async Task<PromotionEvaluationResult> EvaluateAsync(
+        IReadOnlyList<PromotionDefinition> candidates,
+        PromotionEvaluationRequest request,
+        Func<Guid, CancellationToken, Task<bool>> canRedeem,
+        ICampaignCustomerEligibilityPolicy? targeting,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(canRedeem);
+
         var rejections = new List<string>();
         if (request.Quantity <= 0 || request.BaseTaxExclusiveAmount < 0 || string.IsNullOrWhiteSpace(request.Currency))
         {
@@ -45,8 +63,20 @@ public static class PromotionDecisionEngine
             request.BaseTaxExclusiveAmount,
             request.CouponCode);
 
-        var matching = candidates
-            .Where(x => x.IsEffectiveAt(request.At) && x.IsEligible(facts))
+        // Candidate pool = exactly the schema-0 promotions that pass time/attribute eligibility. The
+        // targeting filter runs only on this set so an ineligible candidate never reaches the audience
+        // owner, regardless of whether it carries a campaign tree.
+        var pool = candidates.Where(x => x.IsEffectiveAt(request.At) && x.IsEligible(facts)).ToList();
+        var effective = new List<PromotionDefinition>(pool.Count);
+        foreach (var candidate in pool)
+        {
+            var targetingCampaign = targeting?.CampaignFor(candidate.PromotionId);
+            if (targetingCampaign is null
+                || await targeting!.MatchesAsync(targetingCampaign.Value, facts, cancellationToken))
+                effective.Add(candidate);
+        }
+
+        var matching = effective
             .OrderByDescending(x => x.Priority)
             .ThenBy(x => x.PromotionId)
             .ToList();
