@@ -1,0 +1,1 @@
+BuildingBlocks offline: 55/55 PASS (exit 0), executed from project directory; console log not persisted due Tee path quirk.

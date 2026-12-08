@@ -1,0 +1,11 @@
+--- host 5088 ---
+{"status":"ok"}
+--- audience route inventory (expect 404 unmapped) ---
+/v1/admin/customer-audience/references/level => 404
+/v1/admin/customer-audience/seller/00000000-0000-0000-0000-000000000001/references/group => 404
+/v1/seller/customer-audience/references/group => 404
+/v1/admin/customer-audience/assignments/bulk/preview => 404
+--- Program.cs mapping lines ---
+// CustomerAudience routes remain unmapped until verified schema and authority checks.
+--- next 3000 ---
+200
