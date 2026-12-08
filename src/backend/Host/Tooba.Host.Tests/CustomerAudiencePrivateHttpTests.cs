@@ -18,6 +18,8 @@ using Tooba.AccessControl.Domain.Aggregates;
 using Tooba.AccessControl.Infrastructure.Authorization;
 using Tooba.AccessControl.Infrastructure.Persistence;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Localization;
+using Tooba.CustomerAudience.Endpoints.Errors;
 using Tooba.Catalog.Contracts.Checkout;
 using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Domain.Aggregates;
@@ -174,7 +176,10 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             await Send(client, admin, platform + $"/assignments/{customers[0].User:D}", HttpMethod.Get, null, HttpStatusCode.OK);
             await Send(client, admin, MemberPath(platform, foreignGroup), HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
             Assert.NotEmpty(cultures);
-            foreach (var culture in cultures.Append("zz-ZZ"))
+            using var localeScope = factory.Services.CreateScope();
+            var localeResolver = localeScope.ServiceProvider.GetRequiredService<IRequestLocaleResolver>();
+            var resource = new AudienceErrorResourceSet();
+            foreach (var culture in cultures.Append("*"))
             {
                 using var localized = new HttpRequestMessage(HttpMethod.Get, MemberPath(platform, foreignGroup));
                 localized.Headers.Host = "alpha.localhost";
@@ -184,7 +189,11 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
                 using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
                 Assert.Equal("customer-audience.missing", error.RootElement.GetProperty("errorCode").GetString());
-                output.WriteLine("Registry error wire key verified for requested locale " + culture);
+                var resolved = localeResolver.Resolve(culture);
+                var expectedTitle = resource.GetString("customer-audience.missing", resolved);
+                Assert.False(string.IsNullOrWhiteSpace(expectedTitle));
+                Assert.Equal(expectedTitle, error.RootElement.GetProperty("title").GetString());
+                output.WriteLine("Registry error key and localized title verified for requested locale " + culture + " -> " + resolved.Name);
             }
             await Send(client, admin, platform + "/assignments", HttpMethod.Post,
                 new { action = "AddGroup", referenceId = platformGroup, customers = new[] { new { customerUserId = foreignMarket.User, revision = 0 } } },

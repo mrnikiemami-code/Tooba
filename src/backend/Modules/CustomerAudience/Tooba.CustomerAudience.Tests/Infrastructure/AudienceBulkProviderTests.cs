@@ -119,6 +119,26 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         streams = f.Directory.MatchingStreamCalls;
         Assert.Equal(receipt, await f.Commit.CommitAsync(identity, 1, Filter, Ct));
         Assert.Equal(streams, f.Directory.MatchingStreamCalls);
+
+        // The actual owner member-directory must not do one Order query per 200 members
+        // for a large reference. Validate its exact total and final page with an admitted ID removed.
+        var members = new AudienceMemberDirectory(reader, f.GuardForTest, f.Directory);
+        f.Directory.DeniedUserId = Id(count);
+        var selectedStreams = f.Directory.SelectedStreamCalls;
+        commands = f.Probe.Count;
+        timer.Restart();
+        var lastPage = await members.ListAsync(f.Scope, AudienceReferenceKind.CustomerGroup,
+            f.Group!.Value, null, count / 20, 20, Ct);
+        Assert.Equal(count - 1, lastPage.TotalCount);
+        Assert.Equal(19, lastPage.Rows.Count);
+        Assert.Equal(Id(count - 19), lastPage.Rows[0].CustomerUserId);
+        Assert.Equal(Id(count - 1), lastPage.Rows[^1].CustomerUserId);
+        Assert.All(lastPage.Rows, row => Assert.Equal(1L, row.Revision));
+        Assert.Equal(streams + 1, f.Directory.MatchingStreamCalls);
+        Assert.Equal(selectedStreams, f.Directory.SelectedStreamCalls);
+        Assert.InRange(f.Probe.Count - commands, 1, 10);
+        output.WriteLine($"large member page {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}; exact admitted total={lastPage.TotalCount}");
+        f.Directory.DeniedUserId = null;
     }
 
     [AudienceProviderFact]
@@ -368,6 +388,7 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                 await using var c = Open();
                 await using var tx = await c.Database.BeginTransactionAsync();
                 var ops = c.Set<AudienceBulkOperation>().Where(x => x.Market == Scope.Market && x.TenantKey == (Scope.TenantId ?? "") && x.SellerKey == Guid.Empty && x.Actor == Actor);
+                var operationIds = await ops.Select(x => x.OperationId).ToArrayAsync();
                 await c.Set<AudienceBulkStagedCustomer>().Where(x => ops.Any(o => o.OperationId == x.OperationId)).ExecuteDeleteAsync();
                 await ops.ExecuteDeleteAsync();
                 await Periods(c).ExecuteDeleteAsync();
@@ -377,6 +398,8 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                 await c.Masters.Where(x => masters.Contains(x.Id) && x.Market == Scope.Market).ExecuteDeleteAsync();
                 await tx.CommitAsync();
                 Assert.False(await ops.AnyAsync());
+                Assert.False(await c.Set<AudienceBulkStagedCustomer>().AnyAsync(x => operationIds.Contains(x.OperationId)));
+                Assert.False(await c.Set<AudienceMasterLabel>().AnyAsync(x => masters.Contains(x.MasterId)));
                 Assert.False(await Periods(c).AnyAsync());
                 Assert.False(await States(c).AnyAsync());
                 Assert.False(await c.Masters.AnyAsync(x => masters.Contains(x.Id)));
@@ -397,6 +420,7 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
     {
         public bool Denied { get; set; }
         public int MatchingStreamCalls { get; private set; }
+        public int SelectedStreamCalls { get; private set; }
         public int AdmissionBatchCalls { get; private set; }
         public Guid? DeniedUserId { get; set; }
         public Guid? ReplacementLastUser { get; set; }
@@ -428,6 +452,7 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count - (DeniedUserId.HasValue ? 1 : 0));
         public async IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, IAsyncEnumerable<Guid[]> selectedBatches, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
+            SelectedStreamCalls++;
             await foreach (var batch in selectedBatches.WithCancellation(cancellationToken))
             {
                 Assert.InRange(batch.Length, 1, 200);

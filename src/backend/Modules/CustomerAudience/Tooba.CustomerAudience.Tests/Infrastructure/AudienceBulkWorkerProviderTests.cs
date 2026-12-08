@@ -88,7 +88,8 @@ public sealed partial class AudienceBulkProviderTests
             context.DatabaseConnectionReference, context.Edition.DeploymentId);
         // First target is deliberately invalid; the valid second target must still progress.
         var bad = target with { ConnectionReference = new ConnectionReference("invalid-fixture-reference") };
-        services.AddSingleton<IOutboxPollTargetSource>(new PollTargets([bad, target]));
+        var polls = new PollTargets([bad, target]);
+        services.AddSingleton<IOutboxPollTargetSource>(polls);
         services.AddSingleton<IWorkerCommerceContextFactory>(new WorkerContextFactory(context));
         services.AddSingleton<IDatabaseConnectionResolver>(new FixtureConnectionResolver(
             context.DatabaseConnectionReference, reader.Database.GetConnectionString()!));
@@ -115,6 +116,11 @@ public sealed partial class AudienceBulkProviderTests
             while (logger.Snapshot().Sum(x => x.Deleted) < count + 1 ||
                 await staged.AnyAsync(x => x.OperationId == expired.OperationId || x.OperationId == shortId.OperationId, timeout.Token))
                 await Task.Delay(100, timeout.Token);
+            // The final partial round must retain the configured idle delay. Observe the
+            // next real poll instead of inferring a delay from an empty directory result.
+            var finalRound = logger.Snapshot()[^1];
+            while (!polls.Snapshot().Any(t => t > finalRound.At))
+                await Task.Delay(50, timeout.Token);
         }
         finally { await worker.StopAsync(CancellationToken.None); }
         var terminal = await operations.Where(x => x.OperationId == expired.OperationId || x.OperationId == shortId.OperationId).ToArrayAsync();
@@ -134,8 +140,17 @@ public sealed partial class AudienceBulkProviderTests
         Assert.Equal(count + 1, batchSizes.Sum());
         Assert.All(rounds, round => Assert.InRange(round.Passes, 1, 20));
         Assert.All(rounds, round => Assert.True(round.Commands > 0));
+        var starts = polls.Snapshot();
+        foreach (var round in rounds)
+        {
+            var next = starts.First(t => t > round.At);
+            var delay = Stopwatch.GetElapsedTime(round.At, next);
+            if (round.Passes == 20) Assert.True(delay < TimeSpan.FromSeconds(5), "Saturated round slept the idle interval.");
+            else Assert.True(delay >= TimeSpan.FromSeconds(4.5), "Partial round did not retain idle interval.");
+            output.WriteLine($"worker interval after {round.Passes} passes: {delay.TotalMilliseconds:F0} ms");
+        }
         output.WriteLine($"worker cleanup {count}: {timer.ElapsedMilliseconds} ms; rounds={rounds.Length}; worker SQL commands={workerProbe.Count - commandStart}; invalid target warnings={logger.Warnings}");
-        foreach (var round in rounds) output.WriteLine($"round expired={round.Expired} deleted={round.Deleted} passes={round.Passes} SQL commands={round.Commands} at {round.At}ms");
+        foreach (var round in rounds) output.WriteLine($"round expired={round.Expired} deleted={round.Deleted} passes={round.Passes} SQL commands={round.Commands} at monotonic tick {round.At}");
     }
 
     private static IConfiguration WorkerConfig() => new ConfigurationBuilder().AddInMemoryCollection(
@@ -148,9 +163,15 @@ public sealed partial class AudienceBulkProviderTests
         public void Assign(CommerceContext context) => Current = context;
     }
 
-    private sealed record PollTargets(IReadOnlyList<OutboxPollTarget> Targets) : IOutboxPollTargetSource
+    private sealed class PollTargets(IReadOnlyList<OutboxPollTarget> targets) : IOutboxPollTargetSource
     {
-        public IReadOnlyList<OutboxPollTarget> GetTargets() => Targets;
+        private readonly System.Collections.Concurrent.ConcurrentQueue<long> starts = new();
+        public long[] Snapshot() => starts.ToArray();
+        public IReadOnlyList<OutboxPollTarget> GetTargets()
+        {
+            starts.Enqueue(Stopwatch.GetTimestamp());
+            return targets;
+        }
     }
 
     private sealed record WorkerContextFactory(CommerceContext Context) : IWorkerCommerceContextFactory
@@ -166,7 +187,6 @@ public sealed partial class AudienceBulkProviderTests
 
     private sealed class WorkerLog(AudienceProviderProbe probe) : ILogger<AudienceBulkExpiryWorker>
     {
-        private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly List<(int Expired, int Deleted, long At, int Passes, int Commands)> rounds = [];
         private int lastCommands;
         private int lastPasses;
@@ -187,7 +207,7 @@ public sealed partial class AudienceBulkProviderTests
                 {
                     var commands = probe.Count;
                     var passes = probe.CleanupPasses;
-                    rounds.Add((expired, deleted, clock.ElapsedMilliseconds, passes - lastPasses, commands - lastCommands));
+                    rounds.Add((expired, deleted, Stopwatch.GetTimestamp(), passes - lastPasses, commands - lastCommands));
                     lastCommands = commands;
                     lastPasses = passes;
                 }

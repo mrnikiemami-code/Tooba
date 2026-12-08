@@ -16,6 +16,10 @@ namespace Tooba.CustomerAudience.Infrastructure.Directories;
 public sealed class AudienceMemberDirectory(CustomerAudienceDbContext db, AudienceScopeGuard guard,
     IAdminCustomerSelectionSource source) : IAudienceMemberDirectory
 {
+    // For small references, bounded selected-ID lookups avoid scanning the whole Order population.
+    // For large references, one ordered stream from each owner avoids thousands of round trips.
+    private const int SmallReferenceLimit = 2000;
+
     public async Task<AudienceMemberPage> ListAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId,
         string? search, int page, int pageSize, CancellationToken token)
     {
@@ -44,10 +48,14 @@ public sealed class AudienceMemberDirectory(CustomerAudienceDbContext db, Audien
         var window = new List<Guid>(pageSize);
         var offset = (long)(page - 1) * pageSize;
         var seen = 0;
-        // Order consumes owned ID batches under its own repeatable-read snapshot. Count only the
-        // admitted/search-matching intersection, not private raw assignments or global customers.
-        var matches = source.ReadMatchingSelectedUserIdsAsync(matching.Query, population,
-            StreamMembersAsync(current, token), token);
+        // Count only the authorized/search-matching intersection. An inexpensive capped probe
+        // picks the small-reference path without counting or materializing all owner rows.
+        var small = await current.Select(x => x.CustomerUserId).Take(SmallReferenceLimit + 1).CountAsync(token)
+            <= SmallReferenceLimit;
+        var matches = small
+            ? source.ReadMatchingSelectedUserIdsAsync(matching.Query, population, StreamMembersAsync(current, token), token)
+            : IntersectOrderedAsync(current.OrderBy(x => x.CustomerUserId).Select(x => x.CustomerUserId).AsAsyncEnumerable(),
+                source.ReadMatchingCustomerUserIdsAsync(matching.Query, token, population), token);
         var total = await OrderedSelectionBatches.ProcessAsync(matches, null, (ids, ct) =>
         {
             ct.ThrowIfCancellationRequested();
@@ -76,6 +84,36 @@ public sealed class AudienceMemberDirectory(CustomerAudienceDbContext db, Audien
         var rows = keys.Select(id => new AudienceMember(id, names[id], revisions[id], periods[id].From)).ToArray();
         await tx.CommitAsync(token);
         return new(rows, total, page, pageSize, master.IsActive, master.Revision);
+    }
+
+    // Two separately owned repeatable-read streams; no cross-module SQL and no large ID array.
+    // Both streams are contractually ascending. Reject divergence instead of returning a false total.
+    private static async IAsyncEnumerable<Guid> IntersectOrderedAsync(IAsyncEnumerable<Guid> members,
+        IAsyncEnumerable<Guid> admitted, [EnumeratorCancellation] CancellationToken token)
+    {
+        await using var left = members.GetAsyncEnumerator(token);
+        await using var right = admitted.GetAsyncEnumerator(token);
+        Guid? previousLeft = null, previousRight = null;
+        async ValueTask<bool> Next(IAsyncEnumerator<Guid> reader, bool member)
+        {
+            if (!await reader.MoveNextAsync()) return false;
+            var previous = member ? previousLeft : previousRight;
+            if (reader.Current == Guid.Empty || (previous.HasValue && previous.Value.CompareTo(reader.Current) >= 0))
+                throw Conflict();
+            if (member) previousLeft = reader.Current; else previousRight = reader.Current;
+            return true;
+        }
+
+        var l = await Next(left, true);
+        var r = await Next(right, false);
+        while (l && r)
+        {
+            token.ThrowIfCancellationRequested();
+            var order = left.Current.CompareTo(right.Current);
+            if (order == 0) yield return left.Current;
+            if (order <= 0) l = await Next(left, true);
+            if (order >= 0) r = await Next(right, false);
+        }
     }
 
     private static async IAsyncEnumerable<Guid[]> StreamMembersAsync(IQueryable<AudienceAssignmentPeriod> current,

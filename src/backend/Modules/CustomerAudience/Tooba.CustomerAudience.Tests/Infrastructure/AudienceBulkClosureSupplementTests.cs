@@ -38,7 +38,8 @@ public sealed partial class AudienceBulkProviderTests
         {
             await blocker.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM customer_audience.audience_bulk_operations WHERE operation_id = {identity.OperationId} FOR UPDATE""");
             using var cts = new CancellationTokenSource();
-            var commit = f.CreateCommit(f.Open()).CommitAsync(identity, 1, ClosureFilter, cts.Token);
+            await using var committing = f.Open();
+            var commit = f.CreateCommit(committing).CommitAsync(identity, 1, ClosureFilter, cts.Token);
             await Task.Delay(200);
             cts.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commit);
@@ -69,8 +70,10 @@ public sealed partial class AudienceBulkProviderTests
             try { await work(); return "ok"; }
             catch (ContractOperationException ex) { return ex.Code; }
         }
+        await RequireNoUnrelatedDueAsync(f, identity.OperationId);
+        await using var committing = f.Open();
         var results = await Task.WhenAll(
-            Attempt(() => f.CreateCommit(f.Open()).CommitAsync(identity, 1, ClosureFilter, Ct)),
+            Attempt(() => f.CreateCommit(committing).CommitAsync(identity, 1, ClosureFilter, Ct)),
             Attempt(() => f.WorkerLifecycle.ExpireForWorkerAsync(true, Ct)));
         Assert.Contains("ok", results);
 
@@ -101,6 +104,7 @@ public sealed partial class AudienceBulkProviderTests
         // Disabled by default: no maintenance flag means the hosted worker is not registered.
         Assert.False(f.Configuration.GetValue<bool>(AudienceBulkExpiryWorker.Section + ":Enabled"));
 
+        await RequireNoUnrelatedDueAsync(f, identity.OperationId);
         var pass = await f.WorkerLifecycle.ExpireForWorkerAsync(true, Ct);
         Assert.NotNull(pass);
         Assert.InRange(pass!.RemovedRows, 1, 2000);
@@ -113,7 +117,8 @@ public sealed partial class AudienceBulkProviderTests
             .Where(x => x.OperationId == identity.OperationId).Select(x => x.MatchedCount).SingleAsync());
         Assert.Equal(AudienceBulkOperationStatus.Expired, await r.Set<AudienceBulkOperation>().AsNoTracking()
             .Where(x => x.OperationId == identity.OperationId).Select(x => x.Status).SingleAsync());
-        await Assert.ThrowsAsync<ContractOperationException>(() => f.CreateCommit(f.Open()).CommitAsync(identity, 1, ClosureFilter, Ct));
+        await using var committing = f.Open();
+        await Assert.ThrowsAsync<ContractOperationException>(() => f.CreateCommit(committing).CommitAsync(identity, 1, ClosureFilter, Ct));
     }
 
     [AudienceProviderFact]
@@ -122,18 +127,22 @@ public sealed partial class AudienceBulkProviderTests
     {
         // Idle: no owned due/residue operation returns null (idle-delay path).
         await using var idle = await Fixture.CreateAsync(3);
+        await RequireNoUnrelatedDueAsync(idle);
         Assert.Null(await idle.WorkerLifecycle.ExpireForWorkerAsync(true, Ct));
 
-        // Failure isolation: a wrong-edition context is rejected before any write.
-        var wrongCtx = new CommerceContext(new(ToobaEdition.Marketplace, "fixture"), null, new("fixture"), "fixture");
-        var wrong = new AudienceBulkLifecycleDirectory(idle.Open(), idle.GuardForTest, idle.Clock, new CommerceOnly(wrongCtx));
-        Assert.Null(await wrong.ExpireForWorkerAsync(true, Ct));
+        // Invalid SingleStore context without its tenant is rejected before any database write.
+        var wrongCtx = new CommerceContext(new(ToobaEdition.SingleStore, "fixture"), null, new("fixture"), "fixture");
+        await using var wrongDb = idle.Open();
+        var wrong = new AudienceBulkLifecycleDirectory(wrongDb, idle.GuardForTest, idle.Clock, new CommerceOnly(wrongCtx));
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() => wrong.ExpireForWorkerAsync(true, Ct));
+        Assert.Equal(CustomerAudienceErrorCodes.Missing, rejected.Code);
 
         // Saturated backlog progresses without a fixed 5s sleep: one bounded round removes a batch.
         await using var busy = await Fixture.CreateAsync(401);
         var request = busy.Request(AudienceAssignmentAction.AddGroup, busy.Group);
-        await busy.PrepareAsync(request, await busy.Preview.PreviewAsync(request, Ct));
+        var identity = await busy.PrepareAsync(request, await busy.Preview.PreviewAsync(request, Ct));
         busy.AdvanceClock(TimeSpan.FromHours(2));
+        await RequireNoUnrelatedDueAsync(busy, identity.OperationId);
         var sw = Stopwatch.StartNew();
         var first = await busy.WorkerLifecycle.ExpireForWorkerAsync(true, Ct);
         sw.Stop();
@@ -152,6 +161,7 @@ public sealed partial class AudienceBulkProviderTests
             var request = f.Request(AudienceAssignmentAction.AddGroup, f.Group);
             var identity = await f.PrepareAsync(request, await f.Preview.PreviewAsync(request, Ct));
             f.AdvanceClock(TimeSpan.FromHours(2));
+            await RequireNoUnrelatedDueAsync(f, identity.OperationId);
 
             var sw = Stopwatch.StartNew();
             long removed = 0;
@@ -169,8 +179,8 @@ public sealed partial class AudienceBulkProviderTests
             }
             sw.Stop();
             Assert.Equal(count, removed);
-            Assert.True(transitions is 0 or 1);
-            File.AppendAllText(Path.Combine(Path.GetTempPath(), "s08-cleanup-rounds.log"), $"cleanup {count}: rounds={rounds} removed={removed} elapsed={sw.ElapsedMilliseconds}ms{Environment.NewLine}");
+            Assert.Equal(1, transitions);
+            output.WriteLine($"cleanup {count}: rounds={rounds} removed={removed} elapsed={sw.ElapsedMilliseconds}ms");
 
             await using var r2 = f.Open();
             var op = await r2.Set<AudienceBulkOperation>().AsNoTracking().SingleAsync(x => x.OperationId == identity.OperationId);
@@ -179,6 +189,19 @@ public sealed partial class AudienceBulkProviderTests
             Assert.Equal(0, await r2.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
             Assert.Equal(0, await f.Periods(r2).CountAsync());
         }
+    }
+
+    private static async Task RequireNoUnrelatedDueAsync(Fixture f, params Guid[] allowed)
+    {
+        await using var r = f.Open();
+        var tenant = f.Scope.TenantId ?? "";
+        var now = f.Clock.UtcNow;
+        var rows = r.Set<AudienceBulkStagedCustomer>();
+        Assert.False(await r.Set<AudienceBulkOperation>().AnyAsync(x => x.TenantKey == tenant &&
+            !allowed.Contains(x.OperationId) &&
+            ((x.Status == AudienceBulkOperationStatus.Prepared && x.ExpiresAt <= now) ||
+             (x.Status == AudienceBulkOperationStatus.Expired && rows.Any(row => row.OperationId == x.OperationId)))),
+            "Unrelated due operation; tenant-wide fixture must not run.");
     }
 
     private sealed class CommerceOnly(CommerceContext current) : ICurrentCommerceContext
