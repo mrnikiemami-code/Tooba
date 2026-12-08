@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Grid;
@@ -48,14 +49,17 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
     private async Task ScaleAsync(int count)
     {
         await using var f = await Fixture.CreateAsync(count);
+        using var process = Process.GetCurrentProcess();
         var timer = Stopwatch.StartNew();
+        var commands = f.Probe.Count;
         var request = f.Request(AudienceAssignmentAction.AddGroup, f.Group);
         var expected = await f.Preview.PreviewAsync(request, Ct);
         Assert.Equal(count, expected.MatchedCount);
-        output.WriteLine($"preview {count}: {timer.ElapsedMilliseconds} ms");
+        output.WriteLine($"preview {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}");
+        commands = f.Probe.Count;
         timer.Restart();
         var identity = await f.PrepareAsync(request, expected);
-        output.WriteLine($"stage {count}: {timer.ElapsedMilliseconds} ms");
+        output.WriteLine($"stage {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}");
         await using var reader = f.Open();
         Assert.Equal(count, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
         Assert.Equal(0, await f.Periods(reader).CountAsync());
@@ -70,12 +74,16 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         var streams = f.Directory.MatchingStreamCalls;
         var batches = f.Directory.AdmissionBatchCalls;
         timer.Restart();
+        commands = f.Probe.Count;
         var receipt = await f.Commit.CommitAsync(identity, 1, Filter, Ct);
-        output.WriteLine($"confirm {count}: {timer.ElapsedMilliseconds} ms");
+        var confirmCommands = f.Probe.Count - commands;
+        output.WriteLine($"confirm {count}: {timer.ElapsedMilliseconds} ms; SQL commands={confirmCommands}");
+        Assert.InRange(confirmCommands, 1, 30);
         Assert.Equal(count, receipt.ChangedCount);
         Assert.Equal(streams + 1, f.Directory.MatchingStreamCalls);
         Assert.Equal(batches, f.Directory.AdmissionBatchCalls);
         timer.Restart();
+        commands = f.Probe.Count;
         Assert.Equal(count, await f.Periods(reader).CountAsync(x => x.To == null && x.ReferenceId == f.Group));
         Assert.Equal(count, await f.States(reader).CountAsync(x => x.Revision == 1));
         Assert.Equal(0, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
@@ -87,7 +95,27 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         Assert.Equal(Id(count), last.CustomerUserId);
         Assert.Equal('7', first.Id.ToString("N")[12]);
         Assert.Equal('7', last.Id.ToString("N")[12]);
-        output.WriteLine($"independent reread {count}: {timer.ElapsedMilliseconds} ms");
+        var tenant = f.Scope.TenantId ?? "";
+        var market = f.Scope.Market;
+        var group = f.Group!.Value;
+        var invalid = await reader.Database.SqlQuery<int>($"""
+            SELECT count(*)::integer AS "Value"
+            FROM customer_audience.audience_assignment_periods p
+            WHERE p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {Guid.Empty}
+            AND (p.reference_id <> {group} OR p."to" IS NOT NULL
+              OR substring(p.id::text,15,1) <> '7' OR substring(p.id::text,20,1) NOT IN ('8','9','a','b'))
+            """).SingleAsync();
+        Assert.Equal(0, invalid);
+        var missing = await reader.Database.SqlQuery<int>($"""
+            SELECT count(*)::integer AS "Value" FROM generate_series(1, {count}) AS g(n)
+            WHERE NOT EXISTS (SELECT 1 FROM customer_audience.audience_assignment_periods p
+                WHERE p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {Guid.Empty}
+                AND p.reference_id = {group} AND p."to" IS NULL
+                AND p.customer_user_id = (lpad(to_hex(g.n),8,'0') || '-0000-0000-0000-000000000000')::uuid)
+            """).SingleAsync();
+        Assert.Equal(0, missing);
+        process.Refresh();
+        output.WriteLine($"independent reread {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}; process peak working set bytes={process.PeakWorkingSet64}; managed heap bytes={GC.GetTotalMemory(false)}");
         streams = f.Directory.MatchingStreamCalls;
         Assert.Equal(receipt, await f.Commit.CommitAsync(identity, 1, Filter, Ct));
         Assert.Equal(streams, f.Directory.MatchingStreamCalls);
@@ -224,6 +252,9 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         private readonly Commerce commerce;
         private readonly AudienceScopeGuard guard;
         public AudienceScope Scope { get; }
+        public Commerce Context => commerce;
+        public IClock Clock => clock;
+        public AudienceProviderProbe Probe { get; }
         public Guid Actor { get; } = Guid.NewGuid();
         public Guid? Level { get; } = Guid.NewGuid();
         public Guid? OtherLevel { get; } = Guid.NewGuid();
@@ -235,13 +266,14 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         public AudienceAssignmentDirectory Assign { get; }
         public AudienceBulkLifecycleDirectory Lifecycle { get; }
 
-        private Fixture(DbContextOptions<CustomerAudienceDbContext> options, string database, int count)
+        private Fixture(DbContextOptions<CustomerAudienceDbContext> options, string database, int count, AudienceProviderProbe probe)
         {
             this.options = options;
+            Probe = probe;
             db = Open();
             // A unique private synthetic market key isolates all fixture rows, even in SingleStore.
             // This is not a real configured market or proof of actual market routing.
-            Scope = new(database == "tooba_alpha" ? "tenant-alpha" : null, "T" + Guid.NewGuid().ToString("N")[..15], null);
+            Scope = new(database == "tooba_alpha" ? "store-alpha" : null, "T" + Guid.NewGuid().ToString("N")[..15], null);
             var connection = new ConnectionReference("fixture");
             var tenant = Scope.TenantId is { } t ? new TenantContext(new(t), TenantStatus.Active, connection,
                 null, null, null, "fixture", null) : null;
@@ -270,13 +302,15 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
             if (cs.Database != expectedDb || cs.Host != expectedHost || cs.Port != port || cs.Host.Contains(','))
                 throw new InvalidOperationException("Connection does not match confirmed DEV target.");
             var builder = new DbContextOptionsBuilder<CustomerAudienceDbContext>();
+            var instrumentation = new AudienceProviderProbe();
+            builder.AddInterceptors(instrumentation);
             ToobaNpgsql.ConfigureModuleContext(builder, cs.ConnectionString, CustomerAudienceDbContext.Schema, typeof(CustomerAudienceDbContext));
             await using (var probe = new CustomerAudienceDbContext(builder.Options))
             {
                 Assert.Equal(expectedDb, await probe.Database.SqlQuery<string>($"""SELECT current_database()::text AS "Value" """).SingleAsync());
                 Assert.Contains("20261208080101_AddAudienceBulkOperations", await probe.Database.GetAppliedMigrationsAsync());
             }
-            var f = new Fixture(builder.Options, expectedDb, count);
+            var f = new Fixture(builder.Options, expectedDb, count, instrumentation);
             try
             {
                 foreach (var (id, kind, code) in new[] { (f.Level, AudienceReferenceKind.MembershipLevel, "L1"),
