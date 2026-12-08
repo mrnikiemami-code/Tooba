@@ -65,6 +65,19 @@
     "reasonIfNotApplicable": null
   },
   {
+    "reqId": "S083-03",
+    "invariantId": "S083-03-stage-rollback",
+    "testId": "S083-T-stage-rollback",
+    "caseType": "negative",
+    "given": "A later stage batch diverges from preview or cancellation occurs",
+    "action": "Prepare after changing final admitted ID or interrupt after first batch",
+    "expected": "Conflict or cancellation; no header or stage survives",
+    "forbiddenEffects": "No partial stage",
+    "oracle": "Provider SQL and TRX",
+    "proofGrade": "DEV_PROVIDER",
+    "reasonIfNotApplicable": null
+  },
+  {
     "reqId": "S083-04",
     "invariantId": "S083-04-equivalence",
     "testId": "S083-T-equivalence",
@@ -182,6 +195,19 @@
     "reasonIfNotApplicable": null
   },
   {
+    "reqId": "S083-06",
+    "invariantId": "S083-06-different-key",
+    "testId": "S083-T-different-key",
+    "caseType": "boundary",
+    "given": "Two different operation IDs share same selected customers and expected versions",
+    "action": "Confirm both independently",
+    "expected": "First changes once; stale second rejects; fresh preview no-op preserves history",
+    "forbiddenEffects": "No duplicate membership or revision advance",
+    "oracle": "Provider SQL and TRX",
+    "proofGrade": "DEV_PROVIDER",
+    "reasonIfNotApplicable": null
+  },
+  {
     "reqId": "S083-07",
     "invariantId": "S083-07-expiry",
     "testId": "S083-T-expiry",
@@ -191,6 +217,19 @@
     "expected": "200/200/1 deletes, terminal expiry, repeated empty pass, other scope untouched",
     "forbiddenEffects": "No receipt/real membership deletion",
     "oracle": "TRX and SQL",
+    "proofGrade": "DEV_PROVIDER",
+    "reasonIfNotApplicable": null
+  },
+  {
+    "reqId": "S083-07",
+    "invariantId": "S083-07-expiry-race",
+    "testId": "S083-T-expiry-race",
+    "caseType": "boundary",
+    "given": "Due operation races confirmation and expiry in separate contexts",
+    "action": "Run at deadline and independent retry",
+    "expected": "Exactly one valid terminal outcome; no committed receipt on expired operation",
+    "forbiddenEffects": "No partial membership",
+    "oracle": "Provider SQL and TRX",
     "proofGrade": "DEV_PROVIDER",
     "reasonIfNotApplicable": null
   },
@@ -231,6 +270,32 @@
     "forbiddenEffects": "No public activation",
     "oracle": "Host inventory and HTTP",
     "proofGrade": "DEV_HOST",
+    "reasonIfNotApplicable": null
+  },
+  {
+    "reqId": "S083-08",
+    "invariantId": "S083-08-member-read",
+    "testId": "S083-T-member-read",
+    "caseType": "positive",
+    "given": "Persisted level/group with admitted customers in actual authorized scope",
+    "action": "GET members with search and pagination via private actual endpoints",
+    "expected": "Exact admitted total and rows <=20, correct revision, no foreign members",
+    "forbiddenEffects": "No IDs or PII beyond requested page",
+    "oracle": "HTTP and independent SQL",
+    "proofGrade": "PRIVATE_HTTP",
+    "reasonIfNotApplicable": null
+  },
+  {
+    "reqId": "S083-08",
+    "invariantId": "S083-08-member-read-denied",
+    "testId": "S083-T-member-read-denied",
+    "caseType": "negative",
+    "given": "Foreign seller/market or missing order.view",
+    "action": "GET members and assignments",
+    "expected": "Typed denial or missing without leaking foreign membership",
+    "forbiddenEffects": "No disclosure or writes",
+    "oracle": "HTTP and independent SQL",
+    "proofGrade": "PRIVATE_HTTP",
     "reasonIfNotApplicable": null
   },
   {
@@ -295,6 +360,19 @@
     "expected": "Progress without fixed 5s sleep on saturated rounds; idle delay retained",
     "forbiddenEffects": "No starvation in finite fixture or unbounded transaction",
     "oracle": "Provider timing and logs",
+    "proofGrade": "DEV_PROVIDER",
+    "reasonIfNotApplicable": null
+  },
+  {
+    "reqId": "S083-11",
+    "invariantId": "S083-11-scale-cleanup",
+    "testId": "S083-T-scale-cleanup",
+    "caseType": "boundary",
+    "given": "15k and 500k expired staged rows in isolated synthetic scopes",
+    "action": "Drain using actual maintenance directory with worker batch limit; measure and verify",
+    "expected": "Exact deletion counts, terminal header retained, no successful receipt loss; elapsed and per-round query counts recorded",
+    "forbiddenEffects": "No mass customer IDs or unbounded delete",
+    "oracle": "Provider SQL and timing logs",
     "proofGrade": "DEV_PROVIDER",
     "reasonIfNotApplicable": null
   },

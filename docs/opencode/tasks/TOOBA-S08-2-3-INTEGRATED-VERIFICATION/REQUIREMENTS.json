@@ -1,5 +1,6 @@
 {
-  "status": "DRAFT_PREISSUE",
+  "status": "ISSUED",
+  "taskId": "TOOBA-S08-2-3-INTEGRATED-VERIFICATION",
   "requirements": [
     {
       "reqId": "S083-01",
@@ -25,11 +26,13 @@
       "reqId": "S083-03",
       "invariants": [
         "S083-03-scale15k",
-        "S083-03-scale500k"
+        "S083-03-scale500k",
+        "S083-03-stage-rollback"
       ],
       "testIds": [
         "S083-T-scale15k",
-        "S083-T-scale500k"
+        "S083-T-scale500k",
+        "S083-T-stage-rollback"
       ]
     },
     {
@@ -63,21 +66,25 @@
       "invariants": [
         "S083-06-retry",
         "S083-06-changed-intent",
-        "S083-06-races"
+        "S083-06-races",
+        "S083-06-different-key"
       ],
       "testIds": [
         "S083-T-retry",
         "S083-T-changed-intent",
-        "S083-T-races"
+        "S083-T-races",
+        "S083-T-different-key"
       ]
     },
     {
       "reqId": "S083-07",
       "invariants": [
-        "S083-07-expiry"
+        "S083-07-expiry",
+        "S083-07-expiry-race"
       ],
       "testIds": [
-        "S083-T-expiry"
+        "S083-T-expiry",
+        "S083-T-expiry-race"
       ]
     },
     {
@@ -85,12 +92,16 @@
       "invariants": [
         "S083-08-authority",
         "S083-08-denial",
-        "S083-08-disabled"
+        "S083-08-disabled",
+        "S083-08-member-read",
+        "S083-08-member-read-denied"
       ],
       "testIds": [
         "S083-T-authority",
         "S083-T-denial",
-        "S083-T-disabled"
+        "S083-T-disabled",
+        "S083-T-member-read",
+        "S083-T-member-read-denied"
       ]
     },
     {
@@ -116,12 +127,14 @@
       "invariants": [
         "S083-11-worker",
         "S083-11-worker-disabled",
-        "S083-11-fairness"
+        "S083-11-fairness",
+        "S083-11-scale-cleanup"
       ],
       "testIds": [
         "S083-T-worker",
         "S083-T-worker-disabled",
-        "S083-T-fairness"
+        "S083-T-fairness",
+        "S083-T-scale-cleanup"
       ]
     },
     {

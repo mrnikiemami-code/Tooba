@@ -1,0 +1,8 @@
+# Pre-issue source gate
+
+Candidate: c0092c16c61f877ed48e32dc8d478f48b23c200c; issuance parent: f2e881e9f16bba91283ed642a88f22ac2fce935a.
+Validated required fields, 12 exact requirement IDs, 30 unique case and invariant IDs, mandatory matrix fields and cross-references. Added explicit stage rollback, different-key conflict, expiry race, actual member reads/denial and large cleanup cases before freezing. SHA256 input hashes recorded (hash implementation checked against known abc vector). Actual worker session/model resolved at start, not fabricated.
+
+Architecture scope review: AQ-01 central registry/error presentation retained; AQ-02 owner-local set SQL equivalence must be verified; AQ-03 no new UI; AQ-04 prepared MediatR/validators and private HTTP required; AQ-05 existing selection contracts unchanged; AQ-06 module-owned files, physical guards pending; AQ-07 bounded source/SQL, actual throughput and size guards pending; AQ-08 contracts-only dependencies and unmapped Host routes, actual guards pending. All applicable execution evidence NOT_RUN. No architect acceptance. Worker may proceed only after actual DEV identity/backup preflight; no public activation. No separate worker dispatch by architect; owner hands this task to existing OpenCode.
+
+Test IDs with only a positive or boundary case are evidence/control requirements, not mutation authority: negative controls reside in linked refusal/stale/denial cases, not invented product behavior. Existing historical evidence does not waive mandatory current proofs. If actual prerequisites cannot be verified, report scoped blocker and continue safe independent cases. No new environment.
