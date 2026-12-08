@@ -22,3 +22,18 @@ Follow [S08-SELECTION-REUSE-AUDIT.md](S08-SELECTION-REUSE-AUDIT.md). The next st
 
 
 S08.1 source correction: shared ordered bounded stream loop now reused by Promotion and CustomerAudience, with no change to existing transaction/ownership or public UI. See the audit. Promotion regression and common tests must execute before acceptance. Assignment-specific write and receipt remain open; no parallel selection engine authorized.
+
+## S08.2 — source validation checkpoint (2026-12-08)
+
+Audited base `1f78f3fbcf08d480cbc98776db14397ab61cb11e`. Host composition includes CustomerAudience, endpoint presentation and Application CQRS assembly; public mapping intentionally absent. MigrationRunner registers the private context last; shared ToobaNpgsql specifies schema-local migration history. Static inspection of the initial migration found four owned tables, seven explicit indexes and scope-preserving composite foreign keys. Existing EF snapshot parity test retained. Added two offline tests: actual hand-authored Up/Down operation ownership and assignment constraints, and idempotent SQL history/identity. These are authored, not executed. No business source, migration, endpoint activation or selection changes.
+
+**Critical execution gate:** the existing MigrationRunner CLI has no module filter; its Apply iterates every registered module. Run explicit-target status/plan on both existing DEV targets first. Do not invoke Apply if any unrelated module has a pending migration, a module fails, or either target is ambiguous. Do not use --all-tenants. Do not create a database, apply unrelated migrations or bypass the existing runner with ad hoc SQL. Resolve the blocker before applying anything.
+
+### TOOBA-S08.2-RUNTIME-CLOSURE
+
+1. Fast-forward the existing branch; capture HEAD and clean source status. Build CustomerAudience tests, Host and MigrationRunner once with existing tooling. Execute the complete CustomerAudience test project, including model parity and generated normal/idempotent SQL; execute OrderedSelectionBatchesTests and existing Promotion selection regression suite. Run existing relevant architecture checks without changing baselines. Record executed counts and pre-existing failures separately.
+2. If model parity fails, inspect actual EF design-model diff; regenerate only the unapplied initial migration/snapshot from the actual model after confirming absence in both existing DEV histories. Never weaken assertions or edit an applied migration. Preserve exact ownership/uniqueness; rerun focused checks once.
+3. Verify existing `tooba_alpha` and `tooba_marketplace` identities through actual control-plane config and restorable backups, not guessed tenant IDs. Run explicit status/plan for both, inspect every module result and actual migration SQL; stop if unrelated pending migrations exist. Only after all gates pass, apply via existing explicit runner and reread both schemas independently. Record four tables, seven named explicit indexes, constraints, exact scope FK columns, local history, no foreign schema dependency, no unintended schema changes, and reapply with zero pending/no DDL changes. Exercise database constraints with rollback-only fixtures and cleanup; no startup DDL.
+4. Keep routes unmapped. Return candidate SHA, commands, raw test counts, plan/apply/status evidence per edition, schema verification, cleanup and commit/push. If any prerequisite unavailable, report BLOCKED_EVIDENCE with exact failing gate; never label NOT_RUN as PASS. STOP_FOR_ARCHITECT_REVIEW before S08.3.
+
+Local bridge list_projects failed in this turn; no local build, EF execution, provider test, SQL application or DB inspection performed. S08.2 remains SOURCE_PARTIAL / BLOCKED_EVIDENCE, not accepted.
