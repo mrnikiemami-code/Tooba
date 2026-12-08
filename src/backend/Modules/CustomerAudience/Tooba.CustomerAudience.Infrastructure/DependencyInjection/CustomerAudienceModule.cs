@@ -24,7 +24,9 @@ public sealed class CustomerAudienceModule : IToobaModule
     {
         services.AddScoped<AudienceScopeGuard>();
         services.AddScoped<IAudienceMemberDirectory, AudienceMemberDirectory>();
-        services.AddScoped<IAudienceBulkPreviewStore, AudienceBulkPreviewDirectory>();
+        services.AddScoped<AudienceBulkPreviewDirectory>();
+        services.AddScoped<IAudienceBulkPreviewStore>(sp => sp.GetRequiredService<AudienceBulkPreviewDirectory>());
+        services.AddScoped<IAudienceBulkPreparationStore>(sp => sp.GetRequiredService<AudienceBulkPreviewDirectory>());
         services.AddScoped<AudienceMasterDirectory>();
         services.AddScoped<IAudienceMasterStore>(sp => sp.GetRequiredService<AudienceMasterDirectory>());
         services.AddScoped<ICustomerAudienceDirectory>(sp => sp.GetRequiredService<AudienceMasterDirectory>());
