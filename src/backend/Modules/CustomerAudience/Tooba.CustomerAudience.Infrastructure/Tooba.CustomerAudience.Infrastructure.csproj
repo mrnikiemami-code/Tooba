@@ -13,6 +13,7 @@
     <ProjectReference Include="../../StoreContext/Tooba.StoreContext.Contracts/Tooba.StoreContext.Contracts.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Tooba.Persistence/Tooba.Persistence.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Tooba.ModuleContracts/Tooba.ModuleContracts.csproj" />
+    <InternalsVisibleTo Include="Tooba.CustomerAudience.Tests" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
   </ItemGroup>

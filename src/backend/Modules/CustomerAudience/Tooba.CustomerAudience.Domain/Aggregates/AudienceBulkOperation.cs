@@ -5,7 +5,17 @@ using Tooba.CustomerAudience.Contracts.Errors;
 namespace Tooba.CustomerAudience.Domain.Aggregates;
 
 /// <summary>حالت پایدار عملیات؛ پایان‌ها قابل بازگشایی نیستند.</summary>
-public enum AudienceBulkOperationStatus { Prepared = 1, Committed = 2, Cancelled = 3, Expired = 4 }
+public enum AudienceBulkOperationStatus
+{
+    /// <summary>آماده تأیید.</summary>
+    Prepared = 1,
+    /// <summary>ثبت نهایی همراه رسید.</summary>
+    Committed = 2,
+    /// <summary>لغوشده.</summary>
+    Cancelled = 3,
+    /// <summary>منقضی‌شده.</summary>
+    Expired = 4
+}
 
 /// <summary>هویت تغییرناپذیر درخواست؛ هش‌ها از پیش‌نمایش مالک و نه مجوز مستقل می‌آیند.</summary>
 public sealed record AudienceBulkIdentity(Guid OperationId, AudienceScope Scope, Guid Actor,

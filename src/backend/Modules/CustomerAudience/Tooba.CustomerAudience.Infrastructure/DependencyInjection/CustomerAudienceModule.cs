@@ -8,6 +8,7 @@ using Tooba.CustomerAudience.Application.Assignments.Bulk;
 using Tooba.CustomerAudience.Contracts.Ports;
 using Tooba.CustomerAudience.Infrastructure.Directories;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
+using Tooba.CustomerAudience.Infrastructure.Maintenance;
 using Tooba.ModuleContracts;
 using Tooba.Persistence;
 
@@ -23,6 +24,9 @@ public sealed class CustomerAudienceModule : IToobaModule
     public void AddServices(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddScoped<AudienceScopeGuard>();
+        // No worker registration until explicitly enabled after the migration and authority gate.
+        if (configuration.GetValue<bool>(AudienceBulkExpiryWorker.Section + ":Enabled"))
+            services.AddHostedService<AudienceBulkExpiryWorker>();
         services.AddScoped<IAudienceBulkExpiryPolicy, AudienceBulkExpiryPolicy>();
         services.AddScoped<IAudienceMemberDirectory, AudienceMemberDirectory>();
         services.AddScoped<AudienceBulkPreviewDirectory>();

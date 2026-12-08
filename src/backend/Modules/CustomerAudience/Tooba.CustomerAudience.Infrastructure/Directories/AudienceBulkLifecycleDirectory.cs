@@ -7,11 +7,12 @@ using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Contracts.Errors;
 using Tooba.CustomerAudience.Domain.Aggregates;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
+using Tooba.CustomerAudience.Infrastructure.Maintenance;
 
 namespace Tooba.CustomerAudience.Infrastructure.Directories;
 
 /// <summary>پایان عملیات بدون تغییر عضویت؛ حفظ هویت و رسید، حذف صرفاً ردیف‌های موقت.</summary>
-public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db, AudienceScopeGuard guard, IClock clock)
+public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db, AudienceScopeGuard guard, IClock clock, ICurrentCommerceContext commerce)
     : IAudienceBulkCancellationStore, IAudienceBulkExpiryStore
 {
     private const int CleanupRowLimit = 200;
@@ -51,31 +52,44 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
     {
         // Both kinds have identical owner-scope rules; no implicit tenant/market/seller enumeration.
         guard.Require(scope, AudienceReferenceKind.MembershipLevel);
-        return await InTransactionAsync<AudienceBulkExpiryResult?>(async ct =>
+        return await ExpireCoreAsync(Scoped(scope), false, token);
+    }
+
+    // Only the module worker calls this internal seam, in a fresh context reconstructed
+    // from the platform poll target. Never bind it to a request or accept an owner from HTTP.
+    internal Task<AudienceBulkExpiryResult?> ExpireForWorkerAsync(bool preferResidue, CancellationToken token)
+    {
+        var tenant = AudienceBulkMaintenanceScope.RequireTenantKey(commerce.Current);
+        var owned = db.Set<AudienceBulkOperation>().Where(x => x.TenantKey == tenant);
+        if (tenant.Length != 0) owned = owned.Where(x => x.SellerKey == Guid.Empty);
+        return ExpireCoreAsync(owned, preferResidue, token);
+    }
+
+    private Task<AudienceBulkExpiryResult?> ExpireCoreAsync(IQueryable<AudienceBulkOperation> owned,
+        bool preferResidue, CancellationToken token) =>
+        InTransactionAsync<AudienceBulkExpiryResult?>(async ct =>
         {
             var now = clock.UtcNow.ToUniversalTime();
             var rows = db.Set<AudienceBulkStagedCustomer>();
-            // Prefer due prepared operations; expired residue is eligible on later passes.
-            // Each pass makes logical expiry terminal before touching at most 200 physical rows.
-            var operation = await Scoped(scope).Where(x => x.Status == AudienceBulkOperationStatus.Prepared
-                    && x.ExpiresAt <= now)
-                .OrderBy(x => x.ExpiresAt).ThenBy(x => x.OperationId).FirstOrDefaultAsync(ct);
-            var transitioned = operation is not null;
-            if (operation is not null)
+            var due = owned.Where(x => x.Status == AudienceBulkOperationStatus.Prepared && x.ExpiresAt <= now)
+                .OrderBy(x => x.ExpiresAt).ThenBy(x => x.OperationId);
+            var residue = owned.Where(x => x.Status == AudienceBulkOperationStatus.Expired
+                    && rows.Any(r => r.OperationId == x.OperationId))
+                .OrderBy(x => x.ExpiresAt).ThenBy(x => x.OperationId);
+            // Alternate between logical expiry and physical cleanup in the worker.
+            // Oldest deadlines first; a new stream of due operations cannot starve residue.
+            var operation = preferResidue
+                ? await residue.FirstOrDefaultAsync(ct) ?? await due.FirstOrDefaultAsync(ct)
+                : await due.FirstOrDefaultAsync(ct) ?? await residue.FirstOrDefaultAsync(ct);
+            if (operation is null) return null;
+            var transitioned = operation.Status == AudienceBulkOperationStatus.Prepared;
+            if (transitioned)
             {
                 operation.Expire(operation.Revision, now);
                 await db.SaveChangesAsync(ct);
             }
-            else
-            {
-                operation = await Scoped(scope).Where(x => x.Status == AudienceBulkOperationStatus.Expired
-                        && rows.Any(r => r.OperationId == x.OperationId))
-                    .OrderBy(x => x.ExpiresAt).ThenBy(x => x.OperationId).FirstOrDefaultAsync(ct);
-                if (operation is null) return null;
-            }
 
-            // Exact operation FK; no cross-owner row or terminal receipt can be deleted.
-            // PostgreSQL limited set deletion, as in Promotion's existing maintenance path.
+            // Exact operation FK; no membership rows or terminal receipts are touched.
             var removed = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 WITH batch AS (
                     SELECT operation_id, customer_user_id
@@ -90,7 +104,6 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
             if (removed is < 0 or > CleanupRowLimit) throw Conflict();
             return new AudienceBulkExpiryResult(operation.OperationId, removed, transitioned);
         }, token);
-    }
 
     private IQueryable<AudienceBulkOperation> Scoped(AudienceScope scope) =>
         db.Set<AudienceBulkOperation>().Where(x => x.TenantKey == (scope.TenantId ?? "")

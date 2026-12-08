@@ -56,6 +56,9 @@ internal static class AudienceBulkEndpoints
 
 /// <summary>Business filter only; no actor, market, tenant, seller or expiry from the browser.</summary>
 public sealed record AudienceBulkPreviewBody(AudienceAssignmentAction Action, Guid? ReferenceId, GridQueryRequest Filter);
+/// <summary>داده‌های آماده‌سازی انتخاب بدون هویت یا محدوده مالک.</summary>
 public sealed record AudienceBulkPrepareBody(AudienceBulkSelection Selection, GridQueryRequest Filter);
+/// <summary>داده‌های تأیید انتخاب با نسخه اولیه بدون هویت یا محدوده مالک.</summary>
 public sealed record AudienceBulkCommitBody(AudienceBulkSelection Selection, long ExpectedRevision, GridQueryRequest Filter);
+/// <summary>داده‌های لغو انتخاب با نسخه اولیه بدون هویت یا محدوده مالک.</summary>
 public sealed record AudienceBulkCancelBody(AudienceBulkSelection Selection, long ExpectedRevision);
