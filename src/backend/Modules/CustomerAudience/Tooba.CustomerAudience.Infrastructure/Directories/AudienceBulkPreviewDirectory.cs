@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Grid;
 using Tooba.CustomerAudience.Application.Assignments.Bulk;
 using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Contracts.Errors;
@@ -14,8 +15,6 @@ namespace Tooba.CustomerAudience.Infrastructure.Directories;
 public sealed class AudienceBulkPreviewDirectory(CustomerAudienceDbContext db, AudienceScopeGuard guard,
     IAdminCustomerSelectionSource source) : IAudienceBulkPreviewStore
 {
-    private const int BatchSize = 200;
-
     /// <inheritdoc />
     public async Task<AudienceBulkPreview> PreviewAsync(PreviewAudienceBulkAssignmentQuery request, CancellationToken token)
     {
@@ -34,7 +33,9 @@ public sealed class AudienceBulkPreviewDirectory(CustomerAudienceDbContext db, A
             throw new ContractOperationException(CustomerAudienceErrorCodes.Invalid);
 
         var population = new AdminCustomerSelectionScope(scope.SellerPartyId, scope.Market);
-        var matching = source.PrepareMatchingQuery(request.Filter, population);
+        AdminCustomerMatchingQuery matching;
+        try { matching = source.PrepareMatchingQuery(request.Filter, population); }
+        catch (GridQueryValidationException) { throw new ContractOperationException(CustomerAudienceErrorCodes.Invalid); }
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var tenantKey = scope.TenantId ?? "";
         var sellerKey = scope.SellerPartyId ?? Guid.Empty;
@@ -49,16 +50,10 @@ public sealed class AudienceBulkPreviewDirectory(CustomerAudienceDbContext db, A
 
         using var fingerprint = new AudienceBulkFingerprint(scope, request.Actor, request.Action,
             request.ReferenceId, target?.Revision, matching.Fingerprint);
-        var batch = new List<Guid>(BatchSize);
-        await foreach (var id in source.ReadMatchingCustomerUserIdsAsync(matching.Query, token, population)
-            .WithCancellation(token))
-        {
-            batch.Add(id);
-            if (batch.Count != BatchSize) continue;
-            await AppendBatchAsync(batch.ToArray(), scope, fingerprint, token);
-            batch.Clear();
-        }
-        if (batch.Count != 0) await AppendBatchAsync(batch.ToArray(), scope, fingerprint, token);
+        await OrderedSelectionBatches.ProcessAsync(
+            source.ReadMatchingCustomerUserIdsAsync(matching.Query, token, population), null,
+            (ids, ct) => AppendBatchAsync(ids, scope, fingerprint, ct),
+            () => new ContractOperationException(CustomerAudienceErrorCodes.Conflict), token);
         var result = fingerprint.Complete();
         await tx.CommitAsync(token);
         return result;

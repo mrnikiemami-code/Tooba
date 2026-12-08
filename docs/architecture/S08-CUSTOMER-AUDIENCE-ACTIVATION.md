@@ -19,3 +19,6 @@ Next: durable operation identity and atomic receipt, server-owned staged rows/re
 ## Resume override
 
 Follow [S08-SELECTION-REUSE-AUDIT.md](S08-SELECTION-REUSE-AUDIT.md). The next step is minimal reuse correction, not reimplementation of S01–S07 or immediate introduction of a parallel bulk-session engine. The previous preview checkpoint remains source-only. No route or migration activation until the documented gates pass.
+
+
+S08.1 source correction: shared ordered bounded stream loop now reused by Promotion and CustomerAudience, with no change to existing transaction/ownership or public UI. See the audit. Promotion regression and common tests must execute before acceptance. Assignment-specific write and receipt remain open; no parallel selection engine authorized.

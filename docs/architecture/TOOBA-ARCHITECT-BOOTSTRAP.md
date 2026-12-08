@@ -1325,3 +1325,8 @@ Source-only checkpoint following `14e565c20c1acb3ab9e69b54346aa0809c06c5ae`: int
 ### S08.1 — Owner-locked selection reuse audit (2026-12-08)
 
 Read [S08-SELECTION-REUSE-AUDIT.md](S08-SELECTION-REUSE-AUDIT.md) before continuing S08. Do not redevelop S01–S07. Existing Order population and UI are reusable; Promotion session/persistence is owner-specific, extract only genuinely shared mechanics without weakening ownership/atomicity. **Owner UI rule: total eligible options <=20 -> existing AppMultiSelect local mode; >20 -> existing AppGridSelectionDialog paged mode.** Existing level/group small-list design retained; no unapproved business cap or fake reference data. Unknown/incomplete totals must not use truncated local list. Customer membership populations use shared server-side picker/adapter. S08.1 first; route activation, migration and runtime acceptance remain gated; no S09. Audit source `0fff2e080ace26d04f74ba05f05b1398ef06c32f`; no runtime rerun.
+
+
+### S08.1 — minimal shared selection source correction
+
+After owner audit checkpoint `6d707ee17d757f6285e6a3a4e248f0781835dbd4`, extracted the proven bounded UUID enumeration loop into BuildingBlocks.Grid.OrderedSelectionBatches, reused by both existing Promotion stage wrapper and CustomerAudience internal preview. Existing UI and selection persistence unchanged. Audience-specific revisions retained; invalid grid filter translated to audience error. Common and prior Promotion tests require execution, source-only NOT_RUN. Do not initiate generic persistence rewrite or repeat S01–S07. Next S08.2 validation and assignment-specific integration per audit. No new route/migration/port/database/branch.
