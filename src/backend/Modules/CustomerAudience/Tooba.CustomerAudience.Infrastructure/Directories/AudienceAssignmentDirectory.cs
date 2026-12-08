@@ -66,7 +66,7 @@ public sealed class AudienceAssignmentDirectory(CustomerAudienceDbContext db, Au
 
     // Owner-local mutation primitive. The caller owns the serializable transaction,
     // target validation, admission, and conflict translation. Never commit a batch here.
-    private async Task<AudienceAssignmentReceipt> ApplyBatchAsync(AudienceScope scope, Guid actor,
+    internal async Task<AudienceAssignmentReceipt> ApplyBatchAsync(AudienceScope scope, Guid actor,
         AudienceReferenceKind kind, Guid? referenceId, AudienceMaster? target, bool adding,
         IReadOnlyList<AudienceCustomerRevision> items, DateTimeOffset now, CancellationToken token)
     {
