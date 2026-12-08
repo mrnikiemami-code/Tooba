@@ -43,6 +43,25 @@ public sealed class AudienceMasterTests
     }
 
     [Fact]
+    public void Reactivate_restores_a_retired_master_without_changing_identity_or_history()
+    {
+        var lang = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var master = AudienceMaster.Create(id, Scope, AudienceReferenceKind.CustomerGroup, "VIP", [new(lang, "VIP")], Now);
+        master.Retire(1, Now.AddDays(1));
+        Assert.Equal(CustomerAudienceErrorCodes.Conflict, Assert.Throws<ContractOperationException>(() => master.Reactivate(1, Now)).Code);
+        master.Reactivate(2, Now.AddDays(2));
+        Assert.True(master.IsActive);
+        Assert.Null(master.RetiredAt);
+        Assert.Equal(id, master.Id);
+        Assert.Equal("VIP", master.Code);
+        Assert.Equal(3, master.Revision);
+        Assert.Equal(Now.AddDays(2), master.UpdatedAt);
+        Assert.Equal(CustomerAudienceErrorCodes.Conflict, Assert.Throws<ContractOperationException>(() => master.Reactivate(3, Now)).Code);
+        Assert.Equal(CustomerAudienceErrorCodes.Conflict, Assert.Throws<ContractOperationException>(() => master.Reactivate(1, Now)).Code);
+    }
+
+    [Fact]
     public void Reject_empty_seller_unknown_kind_duplicate_language_or_missing_market()
     {
         var lang = Guid.NewGuid();

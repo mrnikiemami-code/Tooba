@@ -1,5 +1,6 @@
 using FluentValidation;
 using Tooba.CustomerAudience.Application.Commands.CreateAudienceMaster;
+using Tooba.CustomerAudience.Application.Commands.ReactivateAudienceMaster;
 using Tooba.CustomerAudience.Application.Commands.RenameAudienceMaster;
 using Tooba.CustomerAudience.Application.Commands.RetireAudienceMaster;
 using Tooba.CustomerAudience.Application.Queries.ListAudienceReferences;
@@ -34,6 +35,17 @@ public sealed class RenameAudienceMasterCommandValidator : AudienceRequestValida
 public sealed class RetireAudienceMasterCommandValidator : AudienceRequestValidator<RetireAudienceMasterCommand>
 {
     public RetireAudienceMasterCommandValidator()
+    {
+        RuleFor(x => x.Scope).Must(ValidScope).WithErrorCode(InvalidInput);
+        RuleFor(x => x.Kind).Must(ValidKind).WithErrorCode(InvalidInput);
+        RuleFor(x => x.Id).NotEmpty().WithErrorCode(InvalidInput);
+        RuleFor(x => x.ExpectedRevision).GreaterThan(0).WithErrorCode(InvalidInput);
+    }
+}
+
+public sealed class ReactivateAudienceMasterCommandValidator : AudienceRequestValidator<ReactivateAudienceMasterCommand>
+{
+    public ReactivateAudienceMasterCommandValidator()
     {
         RuleFor(x => x.Scope).Must(ValidScope).WithErrorCode(InvalidInput);
         RuleFor(x => x.Kind).Must(ValidKind).WithErrorCode(InvalidInput);

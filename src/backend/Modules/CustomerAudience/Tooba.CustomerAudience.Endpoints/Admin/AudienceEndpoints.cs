@@ -6,6 +6,7 @@ using Tooba.BuildingBlocks.Presentation;
 using Tooba.CustomerAudience.Application.Commands.ApplyAudienceAssignments;
 using Tooba.CustomerAudience.Application.Assignments.Queries;
 using Tooba.CustomerAudience.Application.Commands.CreateAudienceMaster;
+using Tooba.CustomerAudience.Application.Commands.ReactivateAudienceMaster;
 using Tooba.CustomerAudience.Application.Commands.RenameAudienceMaster;
 using Tooba.CustomerAudience.Application.Commands.RetireAudienceMaster;
 using Tooba.CustomerAudience.Application.Queries.ListAudienceReferences;
@@ -31,6 +32,7 @@ internal static class AudienceEndpoints
         group.MapPost("/references/{kind}", Create);
         group.MapPut("/references/{kind}/{id:guid}/labels", Rename);
         group.MapPost("/references/{kind}/{id:guid}/retire", Retire);
+        group.MapPost("/references/{kind}/{id:guid}/reactivate", Reactivate);
         group.MapGet("/references/{kind}/{id:guid}/members", ListMembers);
         group.MapGet("/assignments/{customerUserId:guid}", ReadAssignments);
         group.MapPost("/assignments", Assign);
@@ -68,6 +70,13 @@ internal static class AudienceEndpoints
         return api.From(await sender.Send(new RetireAudienceMasterCommand(grant.Scope, kind, id, body.ExpectedRevision), token));
     }
 
+    private static async Task<IResult> Reactivate(AudienceReferenceKind kind, Guid id, RetireAudienceBody body,
+        ISender sender, AudienceAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var grant = await access.RequireAsync(context, AudienceOperation.ManageMasters, token);
+        return api.From(await sender.Send(new ReactivateAudienceMasterCommand(grant.Scope, kind, id, body.ExpectedRevision), token));
+    }
+
     private static async Task<IResult> ListMembers(AudienceReferenceKind kind, Guid id, string? search, int? page, int? pageSize,
         ISender sender, AudienceAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
@@ -96,7 +105,7 @@ internal static class AudienceEndpoints
 public sealed record CreateAudienceBody(string Code, IReadOnlyList<AudienceLabelValue> Labels);
 /// <summary>Version-checked label replacement.</summary>
 public sealed record RenameAudienceBody(long ExpectedRevision, IReadOnlyList<AudienceLabelValue> Labels);
-/// <summary>Version-checked non-destructive retirement.</summary>
+/// <summary>Version-checked non-destructive retirement or reactivation.</summary>
 public sealed record RetireAudienceBody(long ExpectedRevision);
 /// <summary>Bounded explicit delta; actor and owner are never accepted from the body.</summary>
 public sealed record ApplyAudienceBody(AudienceAssignmentAction Action, Guid? ReferenceId, IReadOnlyList<AudienceCustomerRevision> Customers);

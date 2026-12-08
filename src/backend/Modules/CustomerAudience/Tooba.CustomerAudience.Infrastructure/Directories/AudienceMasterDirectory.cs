@@ -50,6 +50,16 @@ public sealed class AudienceMasterDirectory(CustomerAudienceDbContext db, ILangu
     }
 
     /// <inheritdoc />
+    public async Task<AudienceReference> ReactivateAsync(AudienceScope scope, AudienceReferenceKind kind, Guid id,
+        long expectedRevision, CancellationToken token)
+    {
+        var master = await RequireAsync(scope, kind, id, token);
+        master.Reactivate(expectedRevision, clock.UtcNow);
+        await SaveAsync(token);
+        return master.ToReference();
+    }
+
+    /// <inheritdoc />
     public async Task<AudienceReferencePage> ListAsync(AudienceScope scope, AudienceReferenceKind kind, bool activeOnly,
         string? search, int page, int pageSize, CancellationToken token)
     {

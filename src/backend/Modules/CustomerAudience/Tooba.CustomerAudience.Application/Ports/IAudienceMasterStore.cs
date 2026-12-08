@@ -14,4 +14,7 @@ public interface IAudienceMasterStore
     /// <summary>بازنشسته کردن بدون حذف.</summary>
     Task<AudienceReference> RetireAsync(AudienceScope scope, AudienceReferenceKind kind, Guid id, long expectedRevision,
         CancellationToken token);
+    /// <summary>فعال‌سازی دوباره مرجع بازنشسته با نسخه مورد انتظار.</summary>
+    Task<AudienceReference> ReactivateAsync(AudienceScope scope, AudienceReferenceKind kind, Guid id, long expectedRevision,
+        CancellationToken token);
 }

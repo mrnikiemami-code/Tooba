@@ -80,6 +80,17 @@ public sealed class AudienceMaster
         UpdatedAt = now;
     }
 
+    /// <summary>فعال‌سازی دوباره مرجع بازنشسته؛ شناسه، کد و تاریخچه حفظ می‌شوند.</summary>
+    public void Reactivate(long expectedRevision, DateTimeOffset now)
+    {
+        RequireRevision(expectedRevision);
+        if (IsActive) throw new ContractOperationException(CustomerAudienceErrorCodes.Conflict);
+        IsActive = true;
+        RetiredAt = null;
+        Revision++;
+        UpdatedAt = now;
+    }
+
     /// <summary>ساخت کپی مستقل برای مصرف‌کننده.</summary>
     public AudienceReference ToReference() => new(Id, Kind, Code, IsActive, Revision,
         _labels.OrderBy(x => x.LanguageId).Select(x => new AudienceLabelValue(x.LanguageId, x.Text)).ToArray());
