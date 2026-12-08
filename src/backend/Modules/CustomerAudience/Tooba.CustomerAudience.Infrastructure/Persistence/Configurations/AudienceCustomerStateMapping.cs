@@ -10,7 +10,7 @@ internal sealed class AudienceCustomerStateMapping : IEntityTypeConfiguration<Au
     {
         b.ToTable("audience_customer_states", t =>
             t.HasCheckConstraint("ck_audience_state_revision", "revision >= 0"));
-        b.HasKey(x => new { x.TenantKey, x.Market, x.SellerKey, x.CustomerUserId });
+        b.HasKey(x => new { x.TenantKey, x.Market, x.SellerKey, x.CustomerUserId }).HasName("pk_audience_customer_states");
         b.Property(x => x.TenantKey).HasMaxLength(128).IsRequired();
         b.Property(x => x.Market).HasMaxLength(16).IsRequired();
         b.Property(x => x.Revision).IsConcurrencyToken();

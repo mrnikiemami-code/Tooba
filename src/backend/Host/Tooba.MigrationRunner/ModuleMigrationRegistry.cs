@@ -9,6 +9,7 @@ using Tooba.Media.Infrastructure.Persistence;
 using Tooba.PageComposition.Infrastructure.Persistence;
 using global::Tooba.Story.Infrastructure.Persistence;
 using Tooba.CustomerProfile.Infrastructure.Persistence;
+using Tooba.CustomerAudience.Infrastructure.Persistence;
 using Tooba.UserPreference.Infrastructure.Persistence;
 using Tooba.OperatorProfile.Infrastructure.Persistence;
 using Tooba.Identity.Infrastructure.Persistence;
@@ -91,6 +92,8 @@ internal static class ModuleMigrationRegistry
         // never reached by Host startup, which registers no Shipping IModuleSchemaMigrator
         // (see SHIPPING-MVP-ACTIVATION-053).
         Descriptor<ShippingDbContext>("Shipping", ShippingDbContext.Schema),
+        // Explicit CLI only; no Host startup DDL and no foreign schema dependency.
+        Descriptor<CustomerAudienceDbContext>("CustomerAudience", CustomerAudienceDbContext.Schema),
     ];
 
     private static ModuleMigrationDescriptor Descriptor<TContext>(string module, string schema)
