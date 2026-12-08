@@ -329,7 +329,9 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             new { action, referenceId = group, filter }, HttpStatusCode.OK);
         Assert.Equal(count, preview.GetProperty("matchedCount").GetInt32());
         var selection = new { operationId = Guid.NewGuid(), action, referenceId = group, preview };
-        await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection, filter }, HttpStatusCode.OK);
+        var prepared = await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection, filter }, HttpStatusCode.OK);
+        var preparedReplay = await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection, filter }, HttpStatusCode.OK);
+        Assert.Equal(prepared.GetRawText(), preparedReplay.GetRawText());
         var commit = await Send(client, actor, path + "/assignments/bulk/commit", HttpMethod.Post,
             new { selection, expectedRevision = 1L, filter }, HttpStatusCode.OK);
         Assert.Equal(count, commit.GetProperty("changedCount").GetInt32());

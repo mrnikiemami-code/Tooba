@@ -71,6 +71,8 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
             Assert.Equal(count, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
             f.Directory.DeniedUserId = null;
         }
+        // Exercise sub-microsecond clock precision on both real PostgreSQL scale paths.
+        f.AdvanceClock(TimeSpan.FromTicks(7));
         var streams = f.Directory.MatchingStreamCalls;
         var batches = f.Directory.AdmissionBatchCalls;
         timer.Restart();
@@ -88,6 +90,7 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         output.WriteLine($"confirm {count}: {timer.ElapsedMilliseconds} ms; SQL commands={confirmCommands}");
         Assert.InRange(confirmCommands, 1, 30);
         Assert.Equal(count, receipt.ChangedCount);
+        Assert.Equal(0L, receipt.CommittedAt.Ticks % 10);
         Assert.Equal(streams + 1, f.Directory.MatchingStreamCalls);
         Assert.Equal(batches, f.Directory.AdmissionBatchCalls);
         timer.Restart();

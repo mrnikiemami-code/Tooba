@@ -30,6 +30,26 @@ public sealed class AudienceBulkOperationTests
     }
 
     [Fact]
+    public void Persisted_timestamp_precision_preserves_exact_receipt_and_deadline()
+    {
+        var offset = TimeSpan.FromHours(3);
+        var raw = Now.AddTicks(7).ToOffset(offset);
+        var operation = AudienceBulkOperation.Prepare(Identity(), raw, raw.AddMinutes(10));
+        Assert.Equal(Now, operation.PreparedAt);
+        Assert.Equal(Now.AddMinutes(10), operation.ExpiresAt);
+        Assert.Equal(TimeSpan.Zero, operation.ExpiresAt.Offset);
+        var finish = Now.AddMinutes(1).AddTicks(9).ToOffset(offset);
+        var receipt = operation.Commit(1, 1, finish);
+        Assert.Equal(Now.AddMinutes(1), receipt.CommittedAt);
+        Assert.Equal(TimeSpan.Zero, receipt.CommittedAt.Offset);
+        Assert.Equal(receipt, operation.ReadReceipt());
+        var boundary = AudienceBulkOperation.Prepare(Identity(), raw, raw.AddMinutes(10));
+        Assert.Throws<ContractOperationException>(() => boundary.Commit(1, 1, boundary.ExpiresAt));
+        Assert.Equal(AudienceBulkOperationStatus.Prepared, boundary.Status);
+        Assert.Throws<ContractOperationException>(() => AudienceBulkOperation.Prepare(Identity(), raw, raw.AddTicks(1)));
+    }
+
+    [Fact]
     public void Retry_requires_exact_scope_actor_payload_and_selection()
     {
         var identity = Identity();

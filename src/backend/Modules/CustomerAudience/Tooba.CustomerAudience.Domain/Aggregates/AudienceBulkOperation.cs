@@ -75,6 +75,10 @@ public sealed class AudienceBulkOperation
     public static AudienceBulkOperation Prepare(AudienceBulkIdentity identity, DateTimeOffset now, DateTimeOffset expiresAt)
     {
         Validate(identity);
+        // Persisted and returned operation timestamps use the same UTC microsecond precision.
+        // Never extend a deadline by rounding up; reject a window that collapses at this precision.
+        now = CanonicalTimestamp(now);
+        expiresAt = CanonicalTimestamp(expiresAt);
         if (expiresAt <= now) Invalid();
         return new() { OperationId = identity.OperationId, TenantKey = identity.Scope.TenantId ?? "",
             Market = identity.Scope.Market, SellerKey = identity.Scope.SellerPartyId ?? Guid.Empty,
@@ -148,8 +152,17 @@ public sealed class AudienceBulkOperation
     private void Finish(AudienceBulkOperationStatus status, DateTimeOffset now)
     {
         Status = status;
-        FinishedAt = now.ToUniversalTime();
+        // RequirePrepared/Expire validate the original clock before this normalization.
+        FinishedAt = CanonicalTimestamp(now);
         Revision++;
+    }
+
+    // PostgreSQL timestamptz stores microseconds; .NET ticks are 100 ns.
+    private static DateTimeOffset CanonicalTimestamp(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        const long ticksPerMicrosecond = 10;
+        return new DateTimeOffset(utc.Ticks - utc.Ticks % ticksPerMicrosecond, TimeSpan.Zero);
     }
 
     private static void Validate(AudienceBulkIdentity identity)

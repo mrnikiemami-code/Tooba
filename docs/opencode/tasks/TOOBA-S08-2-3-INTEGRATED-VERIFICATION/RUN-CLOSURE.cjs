@@ -73,8 +73,9 @@ function test(name,project,filter,env={}){
 async function publicInventory(phase){
  const probes=[];
  for(const [base,url,method,expect] of [[cfg.backend.base,cfg.backend.health,'GET',200],[cfg.frontend.base,cfg.frontend.readyPath,'GET',200],[cfg.backend.base,'/v1/admin/customer-audience/references/CustomerGroup','GET',404],[cfg.backend.base,'/v1/seller/customer-audience/references/CustomerGroup','GET',404],[cfg.backend.base,'/v1/admin/customer-audience/assignments/bulk/preview','POST',404]]){
-  try{const r=await fetch(base+url,{method,redirect:'manual',signal:AbortSignal.timeout(10000),...(method==='POST'?{body:'{}',headers:{'Content-Type':'application/json'}}:{})});probes.push({url,method,status:r.status,expect,ok:r.status===expect});}
-  catch(e){probes.push({url,method,expect,ok:false,error:e.name});}
+  const started=Date.now();
+  try{const r=await fetch(base+url,{method,redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'Connection':'close',...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:'{}'}:{})});const status=r.status;await r.arrayBuffer();probes.push({url,method,status,expect,ok:status===expect,ms:Date.now()-started});}
+  catch(e){probes.push({url,method,expect,ok:false,error:e.name,message:e.message,causeCode:e.cause?.code??null,ms:Date.now()-started});}
  }
  write('PUBLIC-'+phase.toUpperCase()+'.json',probes);const ok=probes.every(x=>x.ok);results.set('public-'+phase,ok);
  results.set('public',results.get('public-before')===true&&results.get('public-after')===true);return ok;
