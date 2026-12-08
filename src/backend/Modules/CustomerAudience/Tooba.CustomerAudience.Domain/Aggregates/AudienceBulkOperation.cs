@@ -22,7 +22,32 @@ public sealed class AudienceBulkOperation
     private AudienceBulkOperation() { }
 
     /// <summary>شناسه و محتوای ثابت عملیات.</summary>
-    public AudienceBulkIdentity Identity { get; private set; } = null!;
+    public AudienceBulkIdentity Identity => new(OperationId,
+        new AudienceScope(TenantKey.Length == 0 ? null : TenantKey, Market, SellerKey == Guid.Empty ? null : SellerKey),
+        Actor, Action, ReferenceId, TargetRevision, QueryFingerprint, SelectionFingerprint, MatchedCount);
+
+    /// <summary>جزء ثابت هویت عملیات: OperationId.</summary>
+    public Guid OperationId { get; private set; }
+    /// <summary>جزء ثابت هویت عملیات: TenantKey.</summary>
+    public string TenantKey { get; private set; } = "";
+    /// <summary>جزء ثابت هویت عملیات: Market.</summary>
+    public string Market { get; private set; } = "";
+    /// <summary>جزء ثابت هویت عملیات: SellerKey.</summary>
+    public Guid SellerKey { get; private set; }
+    /// <summary>جزء ثابت هویت عملیات: Actor.</summary>
+    public Guid Actor { get; private set; }
+    /// <summary>جزء ثابت هویت عملیات: Action.</summary>
+    public AudienceAssignmentAction Action { get; private set; }
+    /// <summary>جزء ثابت هویت عملیات: ReferenceId.</summary>
+    public Guid? ReferenceId { get; private set; }
+    /// <summary>جزء ثابت هویت عملیات: TargetRevision.</summary>
+    public long? TargetRevision { get; private set; }
+    /// <summary>جزء ثابت هویت عملیات: QueryFingerprint.</summary>
+    public string QueryFingerprint { get; private set; } = "";
+    /// <summary>جزء ثابت هویت عملیات: SelectionFingerprint.</summary>
+    public string SelectionFingerprint { get; private set; } = "";
+    /// <summary>جزء ثابت هویت عملیات: MatchedCount.</summary>
+    public int MatchedCount { get; private set; }
     /// <summary>حالت جاری.</summary>
     public AudienceBulkOperationStatus Status { get; private set; }
     /// <summary>نسخه برای کنترل همزمانی در ذخیره‌سازی.</summary>
@@ -41,7 +66,12 @@ public sealed class AudienceBulkOperation
     {
         Validate(identity);
         if (expiresAt <= now) Invalid();
-        return new() { Identity = identity, Status = AudienceBulkOperationStatus.Prepared, Revision = 1,
+        return new() { OperationId = identity.OperationId, TenantKey = identity.Scope.TenantId ?? "",
+            Market = identity.Scope.Market, SellerKey = identity.Scope.SellerPartyId ?? Guid.Empty,
+            Actor = identity.Actor, Action = identity.Action, ReferenceId = identity.ReferenceId,
+            TargetRevision = identity.TargetRevision, QueryFingerprint = identity.QueryFingerprint,
+            SelectionFingerprint = identity.SelectionFingerprint, MatchedCount = identity.MatchedCount,
+            Status = AudienceBulkOperationStatus.Prepared, Revision = 1,
             PreparedAt = now.ToUniversalTime(), ExpiresAt = expiresAt.ToUniversalTime() };
     }
 

@@ -14,7 +14,7 @@ public sealed class AudienceMigrationTests
     public void Initial_migration_is_discoverable_and_frozen_snapshot_matches_actual_design_model()
     {
         using var db = new CustomerAudienceDbContextFactory().CreateDbContext([]);
-        Assert.Equal(new[] { "20261208070532_InitialCustomerAudience" }, db.Database.GetMigrations().ToArray());
+        Assert.Equal(new[] { "20261208070532_InitialCustomerAudience", "20261208080101_AddAudienceBulkOperations" }, db.Database.GetMigrations().ToArray());
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
@@ -22,7 +22,7 @@ public sealed class AudienceMigrationTests
     public void Initial_script_contains_owned_tables_history_and_filtered_uniqueness()
     {
         using var db = new CustomerAudienceDbContextFactory().CreateDbContext([]);
-        var sql = db.GetService<IMigrator>().GenerateScript();
+        var sql = db.GetService<IMigrator>().GenerateScript(toMigration: "20261208070532_InitialCustomerAudience");
         foreach (var expected in new[] { "customer_audience", "audience_masters", "audience_master_labels",
                      "audience_customer_states", "audience_assignment_periods", "__ef_migrations_history",
                      "ux_audience_current_level", "ux_audience_current_group", "fk_audience_period_master", "fk_audience_period_state" })
@@ -91,6 +91,34 @@ public sealed class AudienceMigrationTests
         Assert.Equal(new[] { "audience_assignment_periods", "audience_master_labels", "audience_customer_states", "audience_masters" },
             drops.Select(drop => drop.Name).ToArray());
         Assert.All(drops, drop => Assert.Equal(CustomerAudienceDbContext.Schema, drop.Schema));
+    }
+
+    [Fact]
+    public void Bulk_migration_is_additive_private_and_preserves_terminal_identity()
+    {
+        var migration = new AddAudienceBulkOperations();
+        var tables = migration.UpOperations.OfType<CreateTableOperation>().ToDictionary(x => x.Name);
+        Assert.Equal(2, tables.Count);
+        Assert.All(tables.Values, table => Assert.Equal(CustomerAudienceDbContext.Schema, table.Schema));
+        Assert.All(migration.UpOperations, op => Assert.True(op is CreateTableOperation or CreateIndexOperation));
+        var operation = tables["audience_bulk_operations"];
+        Assert.Equal(new[] { "operation_id" }, operation.PrimaryKey!.Columns);
+        Assert.Contains(operation.CheckConstraints, x => x.Name == "ck_audience_bulk_lifecycle");
+        var rows = tables["audience_bulk_rows"];
+        Assert.Equal(new[] { "operation_id", "customer_user_id" }, rows.PrimaryKey!.Columns);
+        var fk = Assert.Single(rows.ForeignKeys);
+        Assert.Equal(CustomerAudienceDbContext.Schema, fk.PrincipalSchema);
+        Assert.Equal(operation.Name, fk.PrincipalTable);
+        Assert.Equal(ReferentialAction.Restrict, fk.OnDelete);
+        Assert.Equal(new[] { "audience_bulk_rows", "audience_bulk_operations" },
+            migration.DownOperations.Cast<DropTableOperation>().Select(x => x.Name).ToArray());
+        using var db = new CustomerAudienceDbContextFactory().CreateDbContext([]);
+        var sql = db.GetService<IMigrator>().GenerateScript("20261208070532_InitialCustomerAudience",
+            "20261208080101_AddAudienceBulkOperations", MigrationsSqlGenerationOptions.Idempotent);
+        Assert.Contains("audience_bulk_operations", sql, StringComparison.Ordinal);
+        Assert.Contains("audience_bulk_rows", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("CREATE DATABASE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ALTER TABLE", sql, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

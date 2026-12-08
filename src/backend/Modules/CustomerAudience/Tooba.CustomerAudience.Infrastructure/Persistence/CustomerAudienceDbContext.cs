@@ -22,6 +22,8 @@ public sealed class CustomerAudienceDbContext(DbContextOptions<CustomerAudienceD
         modelBuilder.ApplyConfiguration(new AudienceMasterLabelMapping());
         modelBuilder.ApplyConfiguration(new AudienceCustomerStateMapping());
         modelBuilder.ApplyConfiguration(new AudienceAssignmentPeriodMapping());
+        modelBuilder.ApplyConfiguration(new AudienceBulkOperationMapping());
+        modelBuilder.ApplyConfiguration(new AudienceBulkStagedCustomerMapping());
     }
 }
 
