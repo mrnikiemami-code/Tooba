@@ -6,8 +6,11 @@ namespace Tooba.CustomerAudience.Tests.Infrastructure;
 internal sealed class AudienceProviderProbe : DbCommandInterceptor
 {
     private int count;
+    private int cleanupPasses;
+    internal int CleanupPasses => Volatile.Read(ref cleanupPasses);
     internal int Count => Volatile.Read(ref count);
     internal Action? AfterStateWrite { get; set; }
+    internal Action<int>? AfterCleanupBatch { get; set; }
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
         CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
@@ -36,6 +39,12 @@ internal sealed class AudienceProviderProbe : DbCommandInterceptor
         if (result > 0 && command.CommandText.TrimStart().StartsWith(
             "INSERT INTO customer_audience.audience_customer_states(", StringComparison.Ordinal))
             AfterStateWrite?.Invoke();
+        if (command.CommandText.TrimStart().StartsWith("WITH batch AS", StringComparison.Ordinal)
+            && command.CommandText.Contains("DELETE FROM customer_audience.audience_bulk_rows", StringComparison.Ordinal))
+        {
+            Interlocked.Increment(ref cleanupPasses);
+            AfterCleanupBatch?.Invoke(result);
+        }
         return new(result);
     }
 }

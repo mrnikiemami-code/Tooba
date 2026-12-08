@@ -108,7 +108,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 {
                     var kind = actor.Seller.HasValue ? AccessOwnerScopeKind.Seller : AccessOwnerScopeKind.Platform;
                     db.Roles.Add(new AccessRole { Id = actor.Role, TenantId = tenant, OwnerScopeKind = kind,
-                        OwnerScopeId = actor.Seller, Code = tag + actor.Role.ToString("N"), Name = tag,
+                        OwnerScopeId = actor.Seller, Code = tag + actor.Role.ToString("N")[..12], Name = tag,
                         CreatedAt = now, UpdatedAt = now });
                     db.Assignments.Add(new UserRoleAssignment { Id = Guid.NewGuid(), UserId = actor.User,
                         RoleId = actor.Role, OwnerScopeKind = kind, OwnerScopeId = actor.Seller, AssignedAt = now });
@@ -130,8 +130,12 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 await db.SaveChangesAsync();
             }
             Guid language;
+            string[] cultures;
             await using (var db = Db<LocalizationDbContext>(connection, LocalizationDbContext.Schema, x => new(x)))
+            {
                 language = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.LanguageId).FirstAsync();
+                cultures = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.Culture).ToArrayAsync();
+            }
             await using (var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x)))
             {
                 db.Masters.Add(AudienceMaster.Create(platformGroup, new(tenant, market, null),
@@ -166,6 +170,19 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
             await Send(client, admin, platform + $"/assignments/{customers[0].User:D}", HttpMethod.Get, null, HttpStatusCode.OK);
             await Send(client, admin, MemberPath(platform, foreignGroup), HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
+            Assert.NotEmpty(cultures);
+            foreach (var culture in cultures.Append("zz-ZZ"))
+            {
+                using var localized = new HttpRequestMessage(HttpMethod.Get, MemberPath(platform, foreignGroup));
+                localized.Headers.Host = "alpha.localhost";
+                localized.Headers.Add("X-Tooba-Dev-Actor-User-Id", admin.User.ToString("D"));
+                localized.Headers.TryAddWithoutValidation("Accept-Language", culture);
+                using var response = await client.SendAsync(localized);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                Assert.Equal("customer-audience.missing", error.RootElement.GetProperty("errorCode").GetString());
+                output.WriteLine("Registry error wire key verified for requested locale " + culture);
+            }
             await Send(client, admin, platform + "/assignments", HttpMethod.Post,
                 new { action = "AddGroup", referenceId = platformGroup, customers = new[] { new { customerUserId = foreignMarket.User, revision = 0 } } },
                 HttpStatusCode.NotFound, "customer-audience.missing");
@@ -424,7 +441,11 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 ["Tooba:PostgreSQL:ConnectionReferences:" + (marketplace ? "marketplace" : "tenant-alpha")] = connection,
                 ["Tooba:StoreCommerce:Market"] = market, ["Tooba:StoreCommerce:AllowedMarkets:0"] = market,
                 ["Tooba:StoreCommerce:DefaultCurrency"] = "IRR",
-                ["Tooba:StoreCommerce:SalesChannel"] = marketplace ? "Marketplace" : "Direct",
+                ["Tooba:StoreCommerce:SalesChannel"] = "Marketplace",
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:Market"] = market,
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:AllowedMarkets:0"] = market,
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:DefaultCurrency"] = "IRR",
+                ["Tooba:SingleStore:Tenants:0:StoreCommerce:SalesChannel"] = "Marketplace",
                 ["Tooba:Authorization:Mode"] = "InMemory",
                 ["Tooba:Authorization:ApplySchemaOnStartup"] = "false",
                 ["Tooba:Outbox:Enabled"] = "false", ["Tooba:Messaging:Enabled"] = "false",

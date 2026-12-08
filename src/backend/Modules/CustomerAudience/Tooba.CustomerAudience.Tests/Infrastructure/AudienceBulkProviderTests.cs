@@ -308,6 +308,9 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
             await using (var probe = new CustomerAudienceDbContext(builder.Options))
             {
                 Assert.Equal(expectedDb, await probe.Database.SqlQuery<string>($"""SELECT current_database()::text AS "Value" """).SingleAsync());
+                var systemId = Environment.GetEnvironmentVariable("TOOBA_S08_PG_SYSTEM_ID");
+                Assert.False(string.IsNullOrWhiteSpace(systemId));
+                Assert.Equal(systemId, await probe.Database.SqlQuery<string>($"""SELECT system_identifier::text AS "Value" FROM pg_control_system()""").SingleAsync());
                 Assert.Contains("20261208080101_AddAudienceBulkOperations", await probe.Database.GetAppliedMigrationsAsync());
             }
             var f = new Fixture(builder.Options, expectedDb, count, instrumentation);
@@ -415,7 +418,8 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                 if (Admitted(id)) yield return id;
             if (ReplacementLastUser is { } replacement) yield return replacement;
         }
-        public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request, Fingerprint);
+        public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request,
+            string.IsNullOrEmpty(request.Search) ? Fingerprint : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.Search))));
         public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count - (DeniedUserId.HasValue ? 1 : 0));
         public async IAsyncEnumerable<Guid> ReadMatchingSelectedUserIdsAsync(GridQueryRequest request, AdminCustomerSelectionScope scope, IAsyncEnumerable<Guid[]> selectedBatches, [EnumeratorCancellation] CancellationToken cancellationToken)
         {

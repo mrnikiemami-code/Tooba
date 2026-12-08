@@ -12,6 +12,7 @@ using Tooba.CustomerAudience.Infrastructure.Directories;
 using Tooba.CustomerAudience.Infrastructure.Maintenance;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
 using Tooba.Persistence;
+using Tooba.StoreContext.Contracts.Current;
 using Xunit;
 
 namespace Tooba.CustomerAudience.Tests.Infrastructure;
@@ -70,7 +71,10 @@ public sealed partial class AudienceBulkProviderTests
         // Both operations are genuinely prepared in independently owned fixture markets.
         var config = WorkerConfig();
         var services = new ServiceCollection();
-        var logger = new WorkerLog();
+        var workerProbe = new AudienceProviderProbe();
+        var logger = new WorkerLog(workerProbe);
+        var batchSizes = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        workerProbe.AfterCleanupBatch = batchSizes.Enqueue;
         services.AddSingleton<IConfiguration>(config);
         services.AddSingleton<IClock>(f.Clock);
         services.AddSingleton<IIdGenerator, UuidV7IdGenerator>();
@@ -78,6 +82,7 @@ public sealed partial class AudienceBulkProviderTests
         services.AddScoped<WorkerContext>();
         services.AddScoped<ICurrentCommerceContext>(sp => sp.GetRequiredService<WorkerContext>());
         services.AddScoped<ICommerceContextAssigner>(sp => sp.GetRequiredService<WorkerContext>());
+        services.AddSingleton<ICurrentStoreCommerceContext>(new Store(new(f.Scope.Market, null, null)));
         var context = f.Context;
         var target = new OutboxPollTarget(context.Edition.Edition, context.Tenant?.TenantId.Value,
             context.DatabaseConnectionReference, context.Edition.DeploymentId);
@@ -88,16 +93,27 @@ public sealed partial class AudienceBulkProviderTests
         services.AddSingleton<IDatabaseConnectionResolver>(new FixtureConnectionResolver(
             context.DatabaseConnectionReference, reader.Database.GetConnectionString()!));
         new CustomerAudienceModule().AddServices(services, config, null!);
-        services.AddDbContext<CustomerAudienceDbContext>(options => options.AddInterceptors(f.Probe));
+        // Replace only the options factory to attach test instrumentation; same module
+        // context/connection resolver and provider configuration as CustomerAudienceModule.
+        services.AddScoped<DbContextOptions<CustomerAudienceDbContext>>(sp =>
+        {
+            var builder = new DbContextOptionsBuilder<CustomerAudienceDbContext>();
+            var resolved = ToobaNpgsql.ResolveForContext(sp.GetRequiredService<ICurrentCommerceContext>(),
+                sp.GetRequiredService<IDatabaseConnectionResolver>());
+            ToobaNpgsql.ConfigureModuleContext(builder, resolved, CustomerAudienceDbContext.Schema, typeof(CustomerAudienceDbContext));
+            builder.AddInterceptors(workerProbe);
+            return builder.Options;
+        });
         await using var provider = services.BuildServiceProvider();
         var worker = Assert.IsType<AudienceBulkExpiryWorker>(Assert.Single(provider.GetServices<IHostedService>()));
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         var timer = Stopwatch.StartNew();
-        var commandStart = f.Probe.Count;
+        var commandStart = workerProbe.Count;
         await worker.StartAsync(timeout.Token);
         try
         {
-            while (await staged.AnyAsync(x => x.OperationId == expired.OperationId || x.OperationId == shortId.OperationId, timeout.Token))
+            while (logger.Snapshot().Sum(x => x.Deleted) < count + 1 ||
+                await staged.AnyAsync(x => x.OperationId == expired.OperationId || x.OperationId == shortId.OperationId, timeout.Token))
                 await Task.Delay(100, timeout.Token);
         }
         finally { await worker.StopAsync(CancellationToken.None); }
@@ -112,8 +128,14 @@ public sealed partial class AudienceBulkProviderTests
         Assert.Equal(count + 1, rounds.Sum(x => x.Deleted));
         Assert.All(rounds, round => Assert.InRange(round.Deleted, 1, 40_000));
         Assert.Equal(2, rounds.Sum(x => x.Expired));
-        output.WriteLine($"worker cleanup {count}: {timer.ElapsedMilliseconds} ms; rounds={rounds.Length}; SQL commands including independent polling={f.Probe.Count - commandStart}; invalid target warnings={logger.Warnings}");
-        foreach (var round in rounds) output.WriteLine($"round expired={round.Expired} deleted={round.Deleted} at {round.At}ms");
+        Assert.Equal(2, rounds[0].Expired);
+        Assert.NotEmpty(batchSizes);
+        Assert.All(batchSizes, size => Assert.InRange(size, 1, 2000));
+        Assert.Equal(count + 1, batchSizes.Sum());
+        Assert.All(rounds, round => Assert.InRange(round.Passes, 1, 20));
+        Assert.All(rounds, round => Assert.True(round.Commands > 0));
+        output.WriteLine($"worker cleanup {count}: {timer.ElapsedMilliseconds} ms; rounds={rounds.Length}; worker SQL commands={workerProbe.Count - commandStart}; invalid target warnings={logger.Warnings}");
+        foreach (var round in rounds) output.WriteLine($"round expired={round.Expired} deleted={round.Deleted} passes={round.Passes} SQL commands={round.Commands} at {round.At}ms");
     }
 
     private static IConfiguration WorkerConfig() => new ConfigurationBuilder().AddInMemoryCollection(
@@ -142,13 +164,15 @@ public sealed partial class AudienceBulkProviderTests
             throw new InvalidOperationException("Unapproved fixture connection.");
     }
 
-    private sealed class WorkerLog : ILogger<AudienceBulkExpiryWorker>
+    private sealed class WorkerLog(AudienceProviderProbe probe) : ILogger<AudienceBulkExpiryWorker>
     {
         private readonly Stopwatch clock = Stopwatch.StartNew();
-        private readonly List<(int Expired, int Deleted, long At)> rounds = [];
+        private readonly List<(int Expired, int Deleted, long At, int Passes, int Commands)> rounds = [];
+        private int lastCommands;
+        private int lastPasses;
         private int warnings;
         public int Warnings => Volatile.Read(ref warnings);
-        public (int Expired, int Deleted, long At)[] Snapshot() { lock (rounds) return rounds.ToArray(); }
+        public (int Expired, int Deleted, long At, int Passes, int Commands)[] Snapshot() { lock (rounds) return rounds.ToArray(); }
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
@@ -159,7 +183,14 @@ public sealed partial class AudienceBulkProviderTests
             var values = fields.ToDictionary(x => x.Key, x => x.Value);
             if (values.TryGetValue("Expired", out var e) && e is int expired &&
                 values.TryGetValue("Deleted", out var d) && d is int deleted)
-                lock (rounds) rounds.Add((expired, deleted, clock.ElapsedMilliseconds));
+                lock (rounds)
+                {
+                    var commands = probe.Count;
+                    var passes = probe.CleanupPasses;
+                    rounds.Add((expired, deleted, clock.ElapsedMilliseconds, passes - lastPasses, commands - lastCommands));
+                    lastCommands = commands;
+                    lastPasses = passes;
+                }
         }
     }
 }
