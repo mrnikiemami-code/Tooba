@@ -1315,3 +1315,8 @@ Added four commercial campaign API source tests in test:customer-targeting and o
 ### S08 — CustomerAudience initial migration candidate (2026-12-08)
 
 **STATUS: SOURCE_PARTIAL / NOT_RUN.** See [S08-CUSTOMER-AUDIENCE-ACTIVATION.md](S08-CUSTOMER-AUDIENCE-ACTIVATION.md). Initial hand-authored EF migration, frozen target metadata and snapshot cover four module-local tables and scoped keys/checks/indexes; explicit CLI registry entry appended, no auto-start migration. Added migration discovery, model parity and generated SQL tests. **No local .NET SDK, no git DNS, bridge health failed; neither build, EF parity, SQL generation nor DB application executed.** Do not infer schema readiness or certification; before applying, regenerate from actual EF if parity fails; existing named DEV databases only. No new grants, no route activation, no new branch/port/DB. Manifest certification not claimed. Continue independent reference admission and bulk assignment work; runtime gate remains mandatory, no S09.
+
+
+### S08 CustomerAudience — all-filtered preview checkpoint
+
+Source-only checkpoint following `14e565c20c1acb3ab9e69b54346aa0809c06c5ae`: internal CQRS bulk preview, bounded revision read, versioned deterministic operation fingerprint; no public activation, no bulk write/receipt yet. Resume from current branch tip and `docs/architecture/S08-CUSTOMER-AUDIENCE-ACTIVATION.md`. Tests/build/provider/migration NOT_RUN; local bridge unavailable. Next implement staged atomic assignment and durable receipt before exposing routes. S08 remains OPEN.
