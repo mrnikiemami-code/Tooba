@@ -1,0 +1,119 @@
+{
+  "head": "58d28116f5ba90dae9417b8f789f664c72c45287",
+  "mode": "alpha-500k-diagnostic-execution-only",
+  "architectInstruction": "docs/opencode/tasks/TOOBA-S08-2-3-INTEGRATED-VERIFICATION/ARCHITECT-53200-DIAGNOSTIC.md",
+  "branch": "opencode/iso-agents-002",
+  "worktree": "D:\\Users\\User\\source\\repos\\SarvNewVer-opencode-iso-002",
+  "priorEvidenceUntouched": [
+    "closure-runs/66e57686f2fc029b55130fff4621d22d634c00b4",
+    "closure-runs/67182673b0057f8c363bbd349098ef1b3ac2f8ba"
+  ],
+  "sourceEditsThisTask": "none (evidence directory only)",
+  "serverLogHistoricalWindow": {
+    "window": "2026-12-08T12:45Z-2026-12-08T12:49Z",
+    "result": "NOT_AVAILABLE",
+    "evidence": "logging_collector=off, log_destination=stderr, pg_ls_logdir reports 'log' directory absent; container stderr retains no records on 2026-12-08"
+  },
+  "readOnlyDiagnosticsBeforeTest": {
+    "serverVersion": "17.10 (Debian 17.10-1.pgdg13+1)",
+    "settings": {
+      "shared_buffers": "16384 (8kB pages = 128MB)",
+      "dynamic_shared_memory_type": "posix",
+      "max_connections": 100,
+      "max_prepared_transactions": 0,
+      "max_locks_per_transaction": 64,
+      "max_pred_locks_per_transaction": 64,
+      "max_pred_locks_per_relation": -2,
+      "max_pred_locks_per_page": 2,
+      "work_mem": "4096 kB",
+      "maintenance_work_mem": "65536 kB",
+      "lock_timeout": 0
+    },
+    "predicateLockBudgetBoundary": "max_pred_locks_per_transaction * max_connections = 6400",
+    "devShm": "64M total, 1.1M used before",
+    "containerMemory": "206.3MiB / 31.22GiB (before test); host cgroup memory.max unset; /dev/shm is the only fixed shared-memory limit",
+    "locks": "relation AccessShareLock granted 1; virtualxid ExclusiveLock granted 1",
+    "activity": "1 client backend active + 5 idle; autovacuum launcher, background writer, checkpointer, logical replication launcher, walwriter",
+    "preparedTransactions": 0
+  },
+  "gates": {
+    "existingDevIdentity": "tooba_alpha|7644592530349551654 PASS",
+    "catalogSixTables": "PASS",
+    "historyTwoMigrationsAndColumns": "PASS",
+    "statusPlanZeroPending": "PASS (34/34 modules, 0 pending, exact target; CustomerAudience current=20261208080101_AddAudienceBulkOperations)",
+    "tempPrivilege": "PASS",
+    "unrelatedDue": "0 PASS",
+    "publicHealthBefore": "PASS (PUBLIC-BEFORE.json all ok)",
+    "verifiedBackup": {
+      "method": "pg_dump -Fc inside postgres-db, pg_restore -l listing, docker cp to Windows temp, temp remote removed",
+      "sha256": "5c1cdc86d8567bb7a86ff729b5fe71b53cdc952551f47159ad003f96664e396a",
+      "bytes": 3677177,
+      "dumpCommitted": false
+    },
+    "envVarScopeDecision": "Seed env taken from RUN-CLOSURE.cjs and appsettings.Development.json (always overlaid over inherited environment; no inherited value is cleared).",
+    "providerEnvGate": "PASS (TOOBA_CUSTOMER_PROVIDER_OPT_IN=CONFIRMED_DEV, DB=tooba_alpha, HOST=127.0.0.1, PORT=5432, SYSTEM_ID=7644592530349551654)"
+  },
+  "build": {
+    "command": "dotnet build src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Tests/Tooba.CustomerAudience.Tests.csproj --nologo",
+    "result": "0 errors, 36 warnings, 6.96s",
+    "otherProjectsBuilt": false,
+    "dockerRebuild": false
+  },
+  "testInvocation": {
+    "script": "preflight/run-alpha-500k.sh",
+    "envFile": "provider-alpha-500k-diagnostic.env",
+    "command": "dotnet test <CustomerAudience.Tests.csproj> --no-build --no-restore --filter \"Evidence=CustomerAudiencePostgres&FullyQualifiedName~Stage_confirm_and_replay_500000\" --logger \"trx;LogFileName=provider-alpha-500k-diagnostic-2.trx\" --results-directory <evidence>",
+    "startedUtc": "2026-12-08T13:09:51Z",
+    "finishedUtc": "2026-12-08T13:10:48Z",
+    "wallSeconds": 56,
+    "testDuration": "00:00:54.03",
+    "retries": 0
+  },
+  "testOutcome": "FAIL",
+  "failure": {
+    "type": "System.InvalidOperationException (transient) -> NpgsqlException: Exception while reading from stream -> TimeoutException: Timeout during reading attempt",
+    "location": "AudienceBulkProviderTests.cs:418 Fixture.DisposeAsync inside ScaleAsync:164",
+    "fixtureCodeLine": "await States(c).ExecuteDeleteAsync();",
+    "sqlState": null,
+    "routine": null,
+    "hint": null,
+    "hintRecordedAs": "NOT_REPORTED (no PostgreSQL server error; Npgsql client read timeout, no SqlState/Hint/Routine)",
+    "phasesBeforeFailure": {
+      "preview": "2571 ms, 2501 SQL commands",
+      "stage": "8465 ms, 5003 SQL commands",
+      "confirmAttempt": "10966 ms, 17 SQL commands, peak working set 135634944 B, managed heap 13114016 B",
+      "confirm": "10972 ms, 17 SQL commands",
+      "independentReread": "645 ms, 5 SQL commands, peak working set 135634944 B, managed heap 20733600 B",
+      "largeMemberPage": "319 ms, 5 SQL commands, exact admitted total 499999"
+    },
+    "reached": "All ScaleAsync target assertions passed (stage rows, confirm receipt, state count, revision, staged-clear, receipt reread, every ID/UUIDv7/reference) up to the member page; failure occurred only in fixture teardown."
+  },
+  "rollbackIntegrity": {
+    "assertionsExecuted": false,
+    "reason": "Commit succeeded (no SQLSTATE 53200); the 53200 rollback branch did not trigger.",
+    "testOwnedPreReread": "post-confirm reader asserts state count/revision, zero staged rows and exact receipt reread all passed"
+  },
+  "fixtureCleanup": "FAIL — teardown transaction removed the operation header rows and attempted period/state deletion, but the connection read timed out before commit; transaction outcome unconfirmed. Independent read-only post-run snapshot shows a residual committed operation (status=2), 500000 states, 500000 periods and 4 masters under the synthetic T-prefixed market from this run.",
+  "publicHealthAfter": "PASS (PUBLIC-AFTER.json all ok: /health 200, /fa 200, three negative routes 404)",
+  "postRunResourceDiagnostics": {
+    "settingsUnchanged": true,
+    "preparedTransactions": 0,
+    "locks": "relation AccessShareLock granted 1; virtualxid ExclusiveLock granted 1",
+    "activity": "no orphaned fixture backend (remaining client backends are idle 'COMMIT' sessions)",
+    "devShm": "1.1M used",
+    "containerMemory": "525.6MiB / 31.22GiB, pids 13",
+    "files": ["diagnostics/POST-RUN-SNAPSHOT.txt", "diagnostics/POST-RUN-FACTS.txt", "diagnostics/POST-RUN-READONLY-SQL.txt"]
+  },
+  "observations": [
+    "Read-only catalog: business tables have no triggers; index counts periods=6, ops=2, rows=1, states=1, master_labels=1, masters=4.",
+    "No inherited environment value was cleared; Tooba__PostgreSQL__ConnectionReferences__<ref> name is invalid in POSIX env and was not exported, so the test consumed only the explicit provider opt-in variables.",
+    "Unauthorized operator action not performed: no settings change, no restart, no cleanup delete."
+  ],
+  "blockers": [
+    "Alpha Stage_confirm_and_replay_500000 failed in fixture teardown on an Npgsql read timeout after all target assertions passed; no PostgreSQL SQLSTATE/hint available.",
+    "Committed residual fixture data for one synthetic market remains in DEV tooba_alpha (status=2 op, 500000 states/periods, 4 masters).",
+    "Provider hint/routine remain unproved; historical server logs are NOT_AVAILABLE.",
+    "Prior Alpha 500k FAIL evidence remains a FAIL; not reconciled."
+  ],
+  "stopReason": "STOP_FOR_ARCHITECT_REVIEW"
+}

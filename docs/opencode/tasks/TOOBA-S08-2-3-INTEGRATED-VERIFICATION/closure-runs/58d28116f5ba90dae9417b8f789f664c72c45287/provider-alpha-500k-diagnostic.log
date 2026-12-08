@@ -1,0 +1,21 @@
+docs\opencode\tasks\TOOBA-S08-2-3-INTEGRATED-VERIFICATION\closure-runs\58d28116f5ba90dae9417b8f789f664c72c45287/preflight/executor.env: line 7: Tooba__PostgreSQL__ConnectionReferences__tenant-alpha=Host=127.0.0.1: command not found
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:02.40]     Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [FAIL]
+  Failed Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [12 ms]
+  Error Message:
+   System.InvalidOperationException : Connection does not match confirmed DEV target.
+  Stack Trace:
+     at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.CreateAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 346
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 51
+--- End of stack trace from previous location ---
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-2-3-INTEGRATED-VERIFICATION\closure-runs\58d28116f5ba90dae9417b8f789f664c72c45287\provider-alpha-500k-diagnostic.trx
+
+Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 12 ms - Tooba.CustomerAudience.Tests.dll (net8.0)
+
+real	0m3.630s
+user	0m0.031s
+sys	0m0.000s

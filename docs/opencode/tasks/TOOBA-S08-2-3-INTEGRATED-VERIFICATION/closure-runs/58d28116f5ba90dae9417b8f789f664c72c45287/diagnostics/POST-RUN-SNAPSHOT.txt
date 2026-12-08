@@ -1,0 +1,36 @@
+captured_utc=2026-12-08T13:12:29Z
+--- residual operations for fixture market prefix (latest 10 by created)
+2|1
+--- operations touching T-prefixed synthetic markets
+1
+--- staged rows whose operation is absent
+0
+--- masters with T-prefixed synthetic markets
+4
+--- prepared xacts
+0
+--- total rows
+500000 periods|500000 states|1 ops|0 rows
+--- pg_settings
+dynamic_shared_memory_type=posix
+lock_timeout=0
+maintenance_work_mem=65536
+max_connections=100
+max_locks_per_transaction=64
+max_pred_locks_per_page=2
+max_pred_locks_per_relation=-2
+max_pred_locks_per_transaction=64
+max_prepared_transactions=0
+shared_buffers=16384
+work_mem=4096
+--- locks aggregate
+relation AccessShareLock granted=true n=1
+virtualxid ExclusiveLock granted=true n=1
+--- activity aggregate
+autovacuum launcher  n=1
+background writer  n=1
+checkpointer  n=1
+client backend active n=1
+client backend idle n=6
+logical replication launcher  n=1
+walwriter  n=1

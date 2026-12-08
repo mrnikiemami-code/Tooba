@@ -1,0 +1,13 @@
+captured_utc=2026-12-08T13:15:04Z
+--- pre-run PUBLIC-BEFORE
+5
+--- post-run PUBLIC-AFTER
+business_tables_with_triggers=0
+--- predicate-lock budget boundary
+max_pred_locks_per_transaction*max_connections=6400
+--- logs
+off
+--- container stats after
+525.6MiB / 31.22GiB|13
+--- shm
+shm              64M  1.1M   63M   2% /dev/shm
