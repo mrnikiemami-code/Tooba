@@ -46,7 +46,7 @@ const dev=readJson('src/backend/Host/Tooba.Host/appsettings.Development.json').T
 const tenant=dev.SingleStore.Tenants.find(t=>t.TenantId==='store-alpha');
 const dbs=[{name:cfg.db.database,ref:tenant.ConnectionReference,edition:'SingleStore',tenant:tenant.TenantId,prefix:'ALPHA'},{name:'tooba_marketplace',ref:dev.Marketplace.ConnectionReference,edition:'Marketplace',prefix:'MARKETPLACE'}];
 const common={ASPNETCORE_ENVIRONMENT:'Development',TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP:'1',TOOBA_DUAL_EDITION_SWITCH:'0',TOOBA_CUSTOMER_PROVIDER_OPT_IN:'',TOOBA_S08_HTTP_OPT_IN:''};
-function pg(db,sql){return cp.execFileSync('docker',['exec',cfg.db.container,'psql','-X','-v','ON_ERROR_STOP=1','-U',cfg.db.user,'-d',db,'-At','-c',sql],{encoding:'utf8',timeout:30000}).trim();}
+function pg(db,sql){return cp.execFileSync('docker',['exec',cfg.db.container,'psql','-X','-v','ON_ERROR_STOP=1','-U',cfg.db.user,'-d',db,'-At','-c',sql],{encoding:'utf8',timeout:30000}).replace(/\r\n/g,'\n').trim();}
 function connection(db){
  const raw=process.env['TOOBA_S06_AUTH_'+db.prefix+'_CONNECTION']||process.env['Tooba__PostgreSQL__ConnectionReferences__'+db.ref]||dev.PostgreSQL.ConnectionReferences[db.ref];
  requireThat(typeof raw==='string'&&raw.length>0,'Missing existing connection reference '+db.ref);
@@ -79,16 +79,27 @@ async function publicInventory(phase){
  write('PUBLIC-'+phase.toUpperCase()+'.json',probes);const ok=probes.every(x=>x.ok);results.set('public-'+phase,ok);
  results.set('public',results.get('public-before')===true&&results.get('public-after')===true);return ok;
 }
+// The CLI plan can exit 0 even with pending migrations. Require the structured
+// per-module records, the exact target, and zero pending for both read-only commands.
+function migrationProof(name,d,command){
+ const rows=fs.readFileSync(path.join(evidence,name+'.log'),'utf8').split(/\r?\n/).flatMap(line=>{try{const x=JSON.parse(line.replace(/^\uFEFF/,''));return x.State?.Module&&x.State?.Command===command?[x.State]:[];}catch{return [];}});
+ const modules=new Set(rows.map(x=>x.Module));
+ const ok=rows.length===34&&modules.size===34&&rows.every(x=>x.Database===d.name&&x.Edition===d.edition&&x.ConnectionReference===d.ref&&(x.TenantId??'')===(d.tenant??'')&&x.PendingCount===0&&x.Result==='ok')&&rows.some(x=>x.Module==='CustomerAudience'&&x.Schema==='customer_audience'&&x.CurrentMigration==='20261208080101_AddAudienceBulkOperations');
+ run.preflight.push({db:d.name,command,moduleCount:rows.length,pendingModules:rows.filter(x=>x.PendingCount!==0).map(x=>x.Module),verified:ok});
+ results.set(name,results.get(name)===true&&ok);save();return results.get(name);
+}
 async function main(){
  let safe=await publicInventory('before');let id;
  try{
   requireThat(cfg.db.database==='tooba_alpha'&&tenant.TenantId==='store-alpha','Unexpected existing DEV tenant');
-  for(const d of dbs){d.connection=connection(d);const actual=pg(d.name,'SELECT current_database() || chr(124) || system_identifier::text FROM pg_control_system()');
+  for(const d of dbs){try{d.connection=connection(d);const actual=pg(d.name,'SELECT current_database() || chr(124) || system_identifier::text FROM pg_control_system()');
    requireThat(actual===d.name+'|7644592530349551654','DEV system identity changed: '+d.name);id=actual.split('|')[1];
    const inventory=pg(d.name,"SELECT table_name FROM information_schema.tables WHERE table_schema='customer_audience' AND table_type='BASE TABLE' AND table_name<>'__ef_migrations_history' ORDER BY table_name");
    const expected=['audience_assignment_periods','audience_bulk_operations','audience_bulk_rows','audience_customer_states','audience_master_labels','audience_masters'];
    requireThat(inventory.split('\n').join('|')===expected.join('|'),'Unexpected owned table catalog '+d.name);
-   const history=pg(d.name,'SELECT "MigrationId" FROM customer_audience.__ef_migrations_history ORDER BY "MigrationId"');
+   const historyColumns=pg(d.name,"SELECT column_name FROM information_schema.columns WHERE table_schema='customer_audience' AND table_name='__ef_migrations_history' ORDER BY column_name");
+   requireThat(historyColumns==='migration_id\nproduct_version','Unexpected migration history columns '+d.name+': '+historyColumns);
+   const history=pg(d.name,'SELECT migration_id FROM customer_audience.__ef_migrations_history ORDER BY migration_id');
    requireThat(history.split('\n').join('|')==='20261208070532_InitialCustomerAudience|20261208080101_AddAudienceBulkOperations','Unexpected migration history '+d.name);
    const privilege=pg(d.name,"SELECT has_database_privilege(current_user,current_database(),'TEMP')");
    requireThat(privilege==='t','Temporary workspace privilege missing '+d.name);
@@ -96,8 +107,9 @@ async function main(){
    const due=pg(d.name,"SELECT count(*) FROM customer_audience.audience_bulk_operations o WHERE (o.status=1 AND o.expires_at<=timestamptz '2026-12-08 02:00:00+00') OR (o.status=4 AND EXISTS (SELECT 1 FROM customer_audience.audience_bulk_rows r WHERE r.operation_id=o.operation_id))");
    requireThat(due==='0','Unrelated due/residual operations exist; provider writes refused '+d.name);
    fs.writeFileSync(path.join(evidence,d.name+'-catalog.txt'),inventory+'\n'+history+'\n');
-   run.preflight.push({db:d.name,systemId:id,host:d.connection.host,port:d.connection.port,catalog:inventory.split('\n'),history:history.split('\n'),temporaryWorkspaceAllowed:true,unrelatedDue:0});
-  }
+   run.preflight.push({db:d.name,systemId:id,host:d.connection.host,port:d.connection.port,catalog:inventory.split('\n'),history:history.split('\n'),historyColumns:historyColumns.split('\n'),temporaryWorkspaceAllowed:true,unrelatedDue:0});
+  }catch(e){safe=false;run.preflight.push({db:d.name,blocked:e.message});}}
+  requireThat(run.preflight.filter(x=>x.history?.length===2).length===dbs.length,'Both DEV database catalog/history checks must pass');
  }catch(e){safe=false;run.preflight.push({blocked:e.message});}save();
  for(const [key,p] of Object.entries(projects))if(!focused||['audience','host','runner','order','blocks'].includes(key))step('build-'+key,'dotnet',['build',p,'--nologo'],common);
  test('audience-offline','audience','Evidence!=CustomerAudiencePostgres');
@@ -120,8 +132,10 @@ async function main(){
    const args=d.tenant?['--tenant',d.tenant]:[];
    const status=step('status-'+d.name,'dotnet',['run','--project',projects.runner,'--no-build','--','status',...args],env);
    const plan=step('plan-'+d.name,'dotnet',['run','--project',projects.runner,'--no-build','--','plan',...args],env);
-   safe=safe&&status&&plan;
-   if(d.tenant){const refused=step('unknown-tenant-refusal','dotnet',['run','--project',projects.runner,'--no-build','--','status','--tenant','s08-unknown-refusal'],env,root,3);safe=safe&&refused;}
+   const statusProof=migrationProof('status-'+d.name,d,'Status');
+   const planProof=migrationProof('plan-'+d.name,d,'Plan');
+   safe=safe&&status&&plan&&statusProof&&planProof;
+   if(d.tenant){const refused=step('unknown-tenant-refusal','dotnet',['run','--project',projects.runner,'--no-build','--','status','--tenant','s08-unknown-refusal'],env,root,3);const refusalProof=refused&&fs.readFileSync(path.join(evidence,'unknown-tenant-refusal.log'),'utf8').includes("Unknown tenant 's08-unknown-refusal'.");results.set('unknown-tenant-refusal',refusalProof);safe=safe&&refusalProof;}
   }
  }else safe=false;
  if(safe){
@@ -140,8 +154,7 @@ async function main(){
   for(const d of dbs)test('provider-'+d.name,'audience','Evidence=CustomerAudiencePostgres',{TOOBA_CUSTOMER_PROVIDER_OPT_IN:'CONFIRMED_DEV',TOOBA_CUSTOMER_PROVIDER_CONNECTION:d.connection.raw,TOOBA_CUSTOMER_PROVIDER_DB:d.name,TOOBA_CUSTOMER_PROVIDER_HOST:d.connection.host,TOOBA_CUSTOMER_PROVIDER_PORT:d.connection.port,TOOBA_S08_PG_SYSTEM_ID:id});
   test('private-http','host','FullyQualifiedName~CustomerAudiencePrivateHttpTests',{TOOBA_S08_HTTP_OPT_IN:'CONFIRMED_DEV',TOOBA_S06_AUTH_ALPHA_CONNECTION:dbs[0].connection.raw,TOOBA_S06_AUTH_MARKETPLACE_CONNECTION:dbs[1].connection.raw,TOOBA_S06_AUTH_PG_PORT:String(cfg.db.port),TOOBA_S06_AUTH_PG_SYSTEM_ID:id,TOOBA_S08_HTTP_MARKET:tenant.DefaultMarketReference});
  }else run.preflight.push({blocked:'Provider/HTTP writes refused: existing DEV identity, public inventory, migration status/plan or backup failed.'});
- const after=await publicInventory('after');
- run.writePreflightPassed=safe;run.finalPublicInventoryPassed=after;save();
+ run.writePreflightPassed=safe;save();
 }
 function trx(file,method,min=1){
  const p=path.join(evidence,file+'.trx');if(!fs.existsSync(p))return 'NOT_RUN';
@@ -184,4 +197,7 @@ function finish(){
  fs.writeFileSync(path.join(evidence,'EVIDENCE.sha256'),files.map(f=>hashFile(path.join(evidence,f))+'  '+f).join('\n')+'\n');
  process.exitCode=focused?(run.targetedExecutionSucceeded?0:1):(ledger.some(r=>r.status!=='PASS')?1:0);
 }
-main().catch(e=>{run.preflight.push({blocked:String(e.message)});}).finally(finish);
+main().catch(e=>{run.preflight.push({blocked:String(e.message)});run.writePreflightPassed=false;}).finally(async()=>{
+ try{run.finalPublicInventoryPassed=await publicInventory('after');}catch(e){run.finalPublicInventoryPassed=false;run.preflight.push({blocked:'Final public inventory: '+String(e.message)});}
+ finish();
+});
