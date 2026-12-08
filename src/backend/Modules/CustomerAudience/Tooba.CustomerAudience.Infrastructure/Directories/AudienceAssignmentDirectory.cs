@@ -79,7 +79,7 @@ public sealed class AudienceAssignmentDirectory(CustomerAudienceDbContext db, Au
             && (kind == AudienceReferenceKind.MembershipLevel || x.ReferenceId == referenceId))
             .ToDictionaryAsync(x => x.CustomerUserId, token);
         var starts = new List<AudienceAssignmentPeriod>();
-        var receipts = new List<AudienceCustomerRevision>(items.Length);
+        var receipts = new List<AudienceCustomerRevision>(items.Count);
         var changed = 0;
         foreach (var item in items.OrderBy(x => x.CustomerUserId))
         {
