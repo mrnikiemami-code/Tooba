@@ -331,7 +331,6 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
 
         public CustomerAudienceDbContext Open() => new(options);
         public AudienceScopeGuard GuardForTest => guard;
-        public IClock Clock => clock;
         public AudienceBulkLifecycleDirectory CreateWorkerLifecycle() => new(db, guard, clock, commerce);
         public AudienceBulkLifecycleDirectory CreateLifecycle(CustomerAudienceDbContext c) => new(c, guard, clock, commerce);
         public AudienceBulkCommitDirectory CreateCommit(CustomerAudienceDbContext c) => new(c, guard, Directory, clock);
