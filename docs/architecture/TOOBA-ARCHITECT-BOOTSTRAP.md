@@ -1320,3 +1320,8 @@ Added four commercial campaign API source tests in test:customer-targeting and o
 ### S08 CustomerAudience — all-filtered preview checkpoint
 
 Source-only checkpoint following `14e565c20c1acb3ab9e69b54346aa0809c06c5ae`: internal CQRS bulk preview, bounded revision read, versioned deterministic operation fingerprint; no public activation, no bulk write/receipt yet. Resume from current branch tip and `docs/architecture/S08-CUSTOMER-AUDIENCE-ACTIVATION.md`. Tests/build/provider/migration NOT_RUN; local bridge unavailable. Next implement staged atomic assignment and durable receipt before exposing routes. S08 remains OPEN.
+
+
+### S08.1 — Owner-locked selection reuse audit (2026-12-08)
+
+Read [S08-SELECTION-REUSE-AUDIT.md](S08-SELECTION-REUSE-AUDIT.md) before continuing S08. Do not redevelop S01–S07. Existing Order population and UI are reusable; Promotion session/persistence is owner-specific, extract only genuinely shared mechanics without weakening ownership/atomicity. **Owner UI rule: total eligible options <=20 -> existing AppMultiSelect local mode; >20 -> existing AppGridSelectionDialog paged mode.** Existing level/group small-list design retained; no unapproved business cap or fake reference data. Unknown/incomplete totals must not use truncated local list. Customer membership populations use shared server-side picker/adapter. S08.1 first; route activation, migration and runtime acceptance remain gated; no S09. Audit source `0fff2e080ace26d04f74ba05f05b1398ef06c32f`; no runtime rerun.
