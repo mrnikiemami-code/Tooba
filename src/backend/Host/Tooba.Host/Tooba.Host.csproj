@@ -55,6 +55,7 @@
     <ProjectReference Include="..\..\Modules\CustomerProfile\Tooba.CustomerProfile.Infrastructure\Tooba.CustomerProfile.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\CustomerProfile\Tooba.CustomerProfile.Endpoints\Tooba.CustomerProfile.Endpoints.csproj" />
     <ProjectReference Include="..\..\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Tooba.CustomerAudience.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\CustomerAudience\Tooba.CustomerAudience.Application\Tooba.CustomerAudience.Application.csproj" />
     <ProjectReference Include="..\..\Modules\CustomerAudience\Tooba.CustomerAudience.Endpoints\Tooba.CustomerAudience.Endpoints.csproj" />
     <ProjectReference Include="..\..\Modules\UserPreference\Tooba.UserPreference.Application\Tooba.UserPreference.Application.csproj" />
     <ProjectReference Include="..\..\Modules\UserPreference\Tooba.UserPreference.Infrastructure\Tooba.UserPreference.Infrastructure.csproj" />
