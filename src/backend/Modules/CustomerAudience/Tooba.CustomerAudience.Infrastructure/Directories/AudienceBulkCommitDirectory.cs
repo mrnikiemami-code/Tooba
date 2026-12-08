@@ -14,7 +14,7 @@ namespace Tooba.CustomerAudience.Infrastructure.Directories;
 
 /// <summary>تأیید داخلی انتخاب حجیم؛ همه تغییرهای عضویت و رسید در تراکنش مالک انجام می‌شوند.</summary>
 public sealed class AudienceBulkCommitDirectory(CustomerAudienceDbContext db, AudienceScopeGuard guard,
-    IAdminCustomerSelectionSource source, IClock clock, AudienceAssignmentDirectory assignments)
+    IAdminCustomerSelectionSource source, IClock clock)
     : IAudienceBulkCommitStore
 {
     /// <inheritdoc />
@@ -74,33 +74,33 @@ public sealed class AudienceBulkCommitDirectory(CustomerAudienceDbContext db, Au
             if (await staged.CountAsync(token) != operation.MatchedCount) throw Conflict();
             using var digest = new AudienceBulkFingerprint(scope, identity.Actor, identity.Action,
                 identity.ReferenceId, operation.TargetRevision, matching.Fingerprint);
-            var changed = 0;
-
-            // Order streams the currently admitted filtered population in its own snapshot.
-            // The stage and actual customer revisions are checked within our serializable snapshot.
-            // No cross-module SQL or shared-snapshot guarantee is implied.
-            await OrderedSelectionBatches.ProcessAsync(
-                source.ReadMatchingCustomerUserIdsAsync(matching.Query, token, population), null,
-                async (userIds, ct) =>
-                {
-                    var versions = await staged.AsNoTracking().Where(x => userIds.Contains(x.CustomerUserId))
-                        .ToDictionaryAsync(x => x.CustomerUserId, x => x.ExpectedRevision, ct);
-                    if (versions.Count != userIds.Length) throw Conflict();
-                    var batch = new List<AudienceCustomerRevision>(userIds.Length);
-                    foreach (var id in userIds)
+            // Merge the two ordered streams with one owner reader, no per-batch SQL.
+            // Order owns admission; its independent snapshot is not a distributed transaction.
+            var stream = staged.AsNoTracking().OrderBy(x => x.CustomerUserId)
+                .Select(x => new { x.CustomerUserId, x.ExpectedRevision }).AsAsyncEnumerable();
+            await using (var reader = stream.GetAsyncEnumerator(token))
+            {
+                await OrderedSelectionBatches.ProcessAsync(
+                    source.ReadMatchingCustomerUserIdsAsync(matching.Query, token, population), operation.MatchedCount,
+                    async (userIds, ct) =>
                     {
-                        if (!versions.TryGetValue(id, out var revision)) throw Conflict();
-                        digest.Append(id, revision);
-                        batch.Add(new(id, revision));
-                    }
-                    var result = await assignments.ApplyBatchAsync(scope, identity.Actor, kind,
-                        identity.ReferenceId, target, adding, batch, now, ct);
-                    changed = checked(changed + result.ChangedCount);
-                }, Conflict, token);
+                        foreach (var id in userIds)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            if (!await reader.MoveNextAsync() || reader.Current.CustomerUserId != id) throw Conflict();
+                            digest.Append(id, reader.Current.ExpectedRevision);
+                        }
+                    }, Conflict, token);
+                if (await reader.MoveNextAsync()) throw Conflict();
+            }
 
             var actual = digest.Complete();
             if (actual != new AudienceBulkPreview(operation.MatchedCount, operation.SelectionFingerprint,
                 operation.QueryFingerprint, operation.TargetRevision)) throw Conflict();
+
+            // Validate every revision (including no-ops), then mutate the exact staged set in SQL.
+            // All statements and the receipt share the same serializable owner transaction.
+            var changed = await AudienceBulkSetMutation.ApplyAsync(db, identity, kind, adding, now, token);
 
             // An expiry or any failure in a later batch aborts all earlier flushed changes.
             var receipt = operation.Commit(expectedRevision, changed, clock.UtcNow.ToUniversalTime());

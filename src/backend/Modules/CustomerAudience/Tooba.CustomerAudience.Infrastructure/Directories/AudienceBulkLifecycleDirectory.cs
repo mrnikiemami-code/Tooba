@@ -16,6 +16,7 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
     : IAudienceBulkCancellationStore, IAudienceBulkExpiryStore
 {
     private const int CleanupRowLimit = 200;
+    private const int WorkerCleanupRowLimit = 2000;
     /// <inheritdoc />
     public async Task<AudienceBulkPreparation> CancelAsync(AudienceBulkIdentity identity, long expectedRevision,
         CancellationToken token)
@@ -52,7 +53,7 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
     {
         // Both kinds have identical owner-scope rules; no implicit tenant/market/seller enumeration.
         guard.Require(scope, AudienceReferenceKind.MembershipLevel);
-        return await ExpireCoreAsync(Scoped(scope), false, token);
+        return await ExpireCoreAsync(Scoped(scope), false, CleanupRowLimit, token);
     }
 
     // Only the module worker calls this internal seam, in a fresh context reconstructed
@@ -62,11 +63,11 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
         var tenant = AudienceBulkMaintenanceScope.RequireTenantKey(commerce.Current);
         var owned = db.Set<AudienceBulkOperation>().Where(x => x.TenantKey == tenant);
         if (tenant.Length != 0) owned = owned.Where(x => x.SellerKey == Guid.Empty);
-        return ExpireCoreAsync(owned, preferResidue, token);
+        return ExpireCoreAsync(owned, preferResidue, WorkerCleanupRowLimit, token);
     }
 
     private Task<AudienceBulkExpiryResult?> ExpireCoreAsync(IQueryable<AudienceBulkOperation> owned,
-        bool preferResidue, CancellationToken token) =>
+        bool preferResidue, int rowLimit, CancellationToken token) =>
         InTransactionAsync<AudienceBulkExpiryResult?>(async ct =>
         {
             var now = clock.UtcNow.ToUniversalTime();
@@ -96,12 +97,12 @@ public sealed class AudienceBulkLifecycleDirectory(CustomerAudienceDbContext db,
                     FROM customer_audience.audience_bulk_rows
                     WHERE operation_id = {operation.OperationId}
                     ORDER BY customer_user_id
-                    LIMIT {CleanupRowLimit}
+                    LIMIT {rowLimit}
                 )
                 DELETE FROM customer_audience.audience_bulk_rows r
                 USING batch b WHERE r.operation_id = b.operation_id AND r.customer_user_id = b.customer_user_id
                 """, ct);
-            if (removed is < 0 or > CleanupRowLimit) throw Conflict();
+            if (removed < 0 || removed > rowLimit) throw Conflict();
             return new AudienceBulkExpiryResult(operation.OperationId, removed, transitioned);
         }, token);
 

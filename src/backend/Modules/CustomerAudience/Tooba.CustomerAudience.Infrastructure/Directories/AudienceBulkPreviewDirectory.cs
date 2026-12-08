@@ -130,11 +130,15 @@ public sealed class AudienceBulkPreviewDirectory(CustomerAudienceDbContext db, A
         foreach (var id in ids)
             fingerprint.Append(id, revisions.GetValueOrDefault(id));
         if (operation is null) return;
-        var rows = ids.Select(id => AudienceBulkStagedCustomer.Create(operation.OperationId, id,
-            revisions.GetValueOrDefault(id))).ToArray();
-        db.Set<AudienceBulkStagedCustomer>().AddRange(rows);
-        await db.SaveChangesAsync(token);
-        foreach (var row in rows) db.Entry(row).State = EntityState.Detached;
+        // Same parameterized array/set insertion pattern as Promotion; no per-row EF tracking.
+        var expected = ids.Select(id => revisions.GetValueOrDefault(id)).ToArray();
+        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO customer_audience.audience_bulk_rows(operation_id, customer_user_id, expected_revision)
+            SELECT {operation.OperationId}, candidate.customer_user_id, candidate.expected_revision
+            FROM unnest(CAST({ids} AS uuid[]), CAST({expected} AS bigint[]))
+                AS candidate(customer_user_id, expected_revision)
+            """, token);
+        if (inserted != ids.Length) throw Conflict();
     }
 
     private static AudienceBulkPreparation Describe(AudienceBulkOperation operation) =>

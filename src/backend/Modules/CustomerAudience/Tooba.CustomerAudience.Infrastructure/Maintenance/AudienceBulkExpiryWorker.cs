@@ -30,6 +30,7 @@ internal sealed class AudienceBulkExpiryWorker(IOutboxPollTargetSource targets, 
         var preferResidue = false;
         while (!stoppingToken.IsCancellationRequested)
         {
+            var backlog = false;
             try
             {
                 foreach (var target in targets.GetTargets())
@@ -57,6 +58,7 @@ internal sealed class AudienceBulkExpiryWorker(IOutboxPollTargetSource targets, 
                             if (result is null) break;
                             if (result.Transitioned) expired++;
                             deleted += result.RemovedRows;
+                            if (pass == PassesPerTarget - 1) backlog = true;
                         }
                         if (expired != 0 || deleted != 0)
                             logger.LogInformation("Customer audience maintenance: Expired={Expired}, Deleted={Deleted}", expired, deleted);
@@ -75,7 +77,7 @@ internal sealed class AudienceBulkExpiryWorker(IOutboxPollTargetSource targets, 
                 logger.LogWarning("Customer audience maintenance cycle failed. ErrorType={ErrorType}", ex.GetType().Name);
             }
 
-            try { await Task.Delay(TimeSpan.FromSeconds(interval), stoppingToken); }
+            try { await Task.Delay(backlog ? TimeSpan.FromMilliseconds(50) : TimeSpan.FromSeconds(interval), stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
     }
