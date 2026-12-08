@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Tooba.BuildingBlocks;
 using Tooba.CustomerAudience.Application.Ports;
+using Tooba.CustomerAudience.Application.Assignments.Ports;
 using Tooba.CustomerAudience.Application.Assignments.Bulk;
 using Tooba.CustomerAudience.Contracts.Ports;
 using Tooba.CustomerAudience.Infrastructure.Directories;
@@ -22,6 +23,7 @@ public sealed class CustomerAudienceModule : IToobaModule
     public void AddServices(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddScoped<AudienceScopeGuard>();
+        services.AddScoped<IAudienceMemberDirectory, AudienceMemberDirectory>();
         services.AddScoped<IAudienceBulkPreviewStore, AudienceBulkPreviewDirectory>();
         services.AddScoped<AudienceMasterDirectory>();
         services.AddScoped<IAudienceMasterStore>(sp => sp.GetRequiredService<AudienceMasterDirectory>());

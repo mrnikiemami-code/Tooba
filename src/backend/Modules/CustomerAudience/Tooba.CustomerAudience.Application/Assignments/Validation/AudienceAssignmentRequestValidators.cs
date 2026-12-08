@@ -1,4 +1,5 @@
 using FluentValidation;
+using Tooba.CustomerAudience.Application.Assignments.Queries;
 using Tooba.CustomerAudience.Application.Commands.ApplyAudienceAssignments;
 using Tooba.CustomerAudience.Application.Queries.ReadAudienceAssignments;
 using Tooba.CustomerAudience.Application.Validation;
@@ -27,6 +28,19 @@ public sealed class ReadAudienceAssignmentsQueryValidator : AudienceRequestValid
     {
         RuleFor(x => x.Scope).Must(ValidScope).WithErrorCode(InvalidInput);
         RuleFor(x => x.CustomerUserId).NotEmpty().WithErrorCode(InvalidInput);
+        RuleFor(x => x.Page).InclusiveBetween(1, 100000).WithErrorCode(InvalidInput);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, 20).WithErrorCode(InvalidInput);
+    }
+}
+
+public sealed class ListAudienceMembersQueryValidator : AudienceRequestValidator<ListAudienceMembersQuery>
+{
+    public ListAudienceMembersQueryValidator()
+    {
+        RuleFor(x => x.Scope).Must(ValidScope).WithErrorCode(InvalidInput);
+        RuleFor(x => x.Kind).Must(ValidKind).WithErrorCode(InvalidInput);
+        RuleFor(x => x.ReferenceId).NotEmpty().WithErrorCode(InvalidInput);
+        RuleFor(x => x.Search).MaximumLength(128).WithErrorCode(InvalidInput);
         RuleFor(x => x.Page).InclusiveBetween(1, 100000).WithErrorCode(InvalidInput);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 20).WithErrorCode(InvalidInput);
     }

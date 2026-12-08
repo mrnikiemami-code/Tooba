@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Tooba.BuildingBlocks.Presentation;
 using Tooba.CustomerAudience.Application.Commands.ApplyAudienceAssignments;
+using Tooba.CustomerAudience.Application.Assignments.Queries;
 using Tooba.CustomerAudience.Application.Commands.CreateAudienceMaster;
 using Tooba.CustomerAudience.Application.Commands.RenameAudienceMaster;
 using Tooba.CustomerAudience.Application.Commands.RetireAudienceMaster;
@@ -30,6 +31,7 @@ internal static class AudienceEndpoints
         group.MapPost("/references/{kind}", Create);
         group.MapPut("/references/{kind}/{id:guid}/labels", Rename);
         group.MapPost("/references/{kind}/{id:guid}/retire", Retire);
+        group.MapGet("/references/{kind}/{id:guid}/members", ListMembers);
         group.MapGet("/assignments/{customerUserId:guid}", ReadAssignments);
         group.MapPost("/assignments", Assign);
     }
@@ -62,6 +64,13 @@ internal static class AudienceEndpoints
     {
         var grant = await access.RequireAsync(context, AudienceOperation.ManageMasters, token);
         return api.From(await sender.Send(new RetireAudienceMasterCommand(grant.Scope, kind, id, body.ExpectedRevision), token));
+    }
+
+    private static async Task<IResult> ListMembers(AudienceReferenceKind kind, Guid id, string? search, int? page, int? pageSize,
+        ISender sender, AudienceAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var grant = await access.RequireAsync(context, AudienceOperation.ReadAssignments, token);
+        return api.From(await sender.Send(new ListAudienceMembersQuery(grant.Scope, kind, id, search, page ?? 1, pageSize ?? 20), token));
     }
 
     private static async Task<IResult> ReadAssignments(Guid customerUserId, bool? currentOnly, int? page, int? pageSize,

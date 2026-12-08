@@ -1,4 +1,5 @@
 using Tooba.CustomerAudience.Application.Commands.ApplyAudienceAssignments;
+using Tooba.CustomerAudience.Application.Assignments.Queries;
 using Tooba.CustomerAudience.Application.Queries.ReadAudienceAssignments;
 using Tooba.CustomerAudience.Application.Assignments.Validation;
 using Tooba.CustomerAudience.Application.Commands.CreateAudienceMaster;
@@ -62,5 +63,19 @@ public sealed class AudienceRequestValidationTests
         Assert.False(new ListAudienceReferencesQueryValidator().Validate(master with { PageSize = 21 }).IsValid);
         Assert.True(new ReadAudienceAssignmentsQueryValidator().Validate(history).IsValid);
         Assert.False(new ReadAudienceAssignmentsQueryValidator().Validate(history with { PageSize = 21 }).IsValid);
+    }
+    [Fact]
+    public void Reference_members_query_requires_typed_reference_and_bounded_page()
+    {
+        var query = new ListAudienceMembersQuery(Scope, AudienceReferenceKind.CustomerGroup, Reference, null, 1, 20);
+        var validator = new ListAudienceMembersQueryValidator();
+        Assert.True(validator.Validate(query).IsValid);
+        Assert.True(validator.Validate(query with { Kind = AudienceReferenceKind.MembershipLevel, Search = "محمد" }).IsValid);
+        Assert.False(validator.Validate(query with { Kind = (AudienceReferenceKind)99 }).IsValid);
+        Assert.False(validator.Validate(query with { ReferenceId = Guid.Empty }).IsValid);
+        Assert.False(validator.Validate(query with { PageSize = 21 }).IsValid);
+        Assert.False(validator.Validate(query with { Page = 0 }).IsValid);
+        Assert.False(validator.Validate(query with { Search = new string('a', 129) }).IsValid);
+        Assert.False(validator.Validate(query with { Scope = Scope with { Market = "" } }).IsValid);
     }
 }
