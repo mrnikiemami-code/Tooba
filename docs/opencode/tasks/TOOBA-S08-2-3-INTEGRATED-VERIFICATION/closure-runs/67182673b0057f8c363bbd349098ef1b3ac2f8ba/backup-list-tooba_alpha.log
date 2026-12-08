@@ -1,0 +1,1651 @@
+;
+; Archive created at 2026-12-08 12:45:53 UTC
+;     dbname: tooba_alpha
+;     TOC Entries: 1640
+;     Compression: gzip
+;     Dump Version: 1.16-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 17.10 (Debian 17.10-1.pgdg13+1)
+;     Dumped by pg_dump version: 17.10 (Debian 17.10-1.pgdg13+1)
+;
+;
+; Selected TOC Entries:
+;
+6; 2615 378540 SCHEMA - access_control admin
+7; 2615 378541 SCHEMA - address_book admin
+8; 2615 378542 SCHEMA - bulk_inquiry admin
+9; 2615 378543 SCHEMA - cart admin
+10; 2615 378544 SCHEMA - catalog admin
+11; 2615 378545 SCHEMA - content admin
+40; 2615 393852 SCHEMA - customer_audience admin
+12; 2615 378546 SCHEMA - customer_profile admin
+13; 2615 378547 SCHEMA - fulfillment admin
+14; 2615 378548 SCHEMA - geography admin
+15; 2615 378549 SCHEMA - identity admin
+16; 2615 378550 SCHEMA - inventory admin
+17; 2615 378551 SCHEMA - localization admin
+18; 2615 378552 SCHEMA - media admin
+19; 2615 378553 SCHEMA - notification admin
+20; 2615 378554 SCHEMA - offer admin
+21; 2615 378555 SCHEMA - operator_profile admin
+22; 2615 378556 SCHEMA - order admin
+23; 2615 378557 SCHEMA - page_composition admin
+24; 2615 378558 SCHEMA - party admin
+25; 2615 378559 SCHEMA - payment admin
+26; 2615 378560 SCHEMA - platform_probe admin
+27; 2615 378561 SCHEMA - pricing admin
+28; 2615 378562 SCHEMA - product_qna admin
+29; 2615 378563 SCHEMA - promotion admin
+30; 2615 378564 SCHEMA - returns admin
+31; 2615 378565 SCHEMA - reviews admin
+32; 2615 378566 SCHEMA - settlement admin
+33; 2615 378567 SCHEMA - shipping admin
+34; 2615 378568 SCHEMA - story admin
+35; 2615 378569 SCHEMA - support admin
+36; 2615 378570 SCHEMA - tax admin
+37; 2615 378571 SCHEMA - user_preference admin
+38; 2615 378572 SCHEMA - wallet admin
+39; 2615 378573 SCHEMA - wishlist admin
+592; 1255 381861 FUNCTION cart record_offer_usage_fact() admin
+606; 1255 378574 FUNCTION geography administrative_areas_ancestry_guard() admin
+608; 1255 381852 FUNCTION offer register_reference_fence() admin
+607; 1255 381854 FUNCTION offer try_delete_unused_offer(uuid, uuid, timestamp with time zone, uuid, uuid, timestamp with time zone) admin
+609; 1255 388278 FUNCTION payment bind_attempt_method_reference() admin
+594; 1255 388277 FUNCTION payment bind_method_reference() admin
+593; 1255 388258 FUNCTION payment resolve_method_reference(text) admin
+258; 1259 378575 TABLE access_control __ef_migrations_history admin
+259; 1259 378578 TABLE access_control access_audit_events admin
+260; 1259 378583 TABLE access_control outbox_messages admin
+261; 1259 378588 TABLE access_control platform_seller_ceilings admin
+262; 1259 378592 TABLE access_control role_permissions admin
+263; 1259 378595 TABLE access_control roles admin
+264; 1259 378600 TABLE access_control user_role_assignments admin
+265; 1259 378603 TABLE address_book __ef_migrations_history admin
+266; 1259 378606 TABLE address_book customer_addresses admin
+267; 1259 378613 TABLE address_book outbox_messages admin
+268; 1259 378618 TABLE bulk_inquiry __ef_migrations_history admin
+269; 1259 378621 TABLE bulk_inquiry bulk_purchase_inquiries admin
+270; 1259 378626 TABLE bulk_inquiry outbox_messages admin
+271; 1259 378631 TABLE cart __ef_migrations_history admin
+272; 1259 378634 TABLE cart cart_lines admin
+273; 1259 378637 TABLE cart carts admin
+569; 1259 381855 TABLE cart offer_usage_facts admin
+274; 1259 378640 TABLE cart outbox_messages admin
+275; 1259 378645 TABLE catalog __ef_migrations_history admin
+276; 1259 378648 TABLE catalog attribute_definitions admin
+277; 1259 378657 TABLE catalog attribute_options admin
+278; 1259 378662 TABLE catalog brands admin
+279; 1259 378665 TABLE catalog categories admin
+280; 1259 378670 TABLE catalog category_attribute_bindings admin
+281; 1259 378677 TABLE catalog category_facet_configurations admin
+282; 1259 378680 TABLE catalog category_slug_histories admin
+283; 1259 378683 TABLE catalog category_tag_assignments admin
+284; 1259 378686 TABLE catalog category_translations admin
+285; 1259 378691 TABLE catalog localized_texts admin
+286; 1259 378696 TABLE catalog mega_menu_item_translations admin
+287; 1259 378699 TABLE catalog mega_menu_items admin
+288; 1259 378702 TABLE catalog outbox_messages admin
+289; 1259 378707 TABLE catalog product_attribute_values admin
+290; 1259 378710 TABLE catalog product_categories admin
+291; 1259 378714 TABLE catalog product_history_entries admin
+292; 1259 378719 TABLE catalog product_media_references admin
+293; 1259 378726 TABLE catalog product_tag_assignments admin
+294; 1259 378729 TABLE catalog product_variant_axes admin
+295; 1259 378732 TABLE catalog products admin
+296; 1259 378739 TABLE catalog reservation_cycle_policy_overrides admin
+297; 1259 378742 TABLE catalog reservation_policy_audit_events admin
+298; 1259 378745 TABLE catalog store_appearance_settings admin
+299; 1259 378750 TABLE catalog store_checkout_abuse_settings admin
+300; 1259 378753 TABLE catalog store_checkout_identity_settings admin
+301; 1259 378756 TABLE catalog store_hold_policy_settings admin
+302; 1259 378759 TABLE catalog store_landing_page_sections admin
+303; 1259 378764 TABLE catalog store_landing_pages admin
+304; 1259 378773 TABLE catalog store_menu_items admin
+305; 1259 378778 TABLE catalog store_menus admin
+306; 1259 378781 TABLE catalog store_quantity_settings admin
+307; 1259 378784 TABLE catalog store_templates admin
+308; 1259 378787 TABLE catalog tags admin
+309; 1259 378790 TABLE catalog template_attribute_definitions admin
+310; 1259 378793 TABLE catalog template_attribute_options admin
+311; 1259 378796 TABLE catalog template_brands admin
+312; 1259 378799 TABLE catalog template_categories admin
+313; 1259 378804 TABLE catalog template_category_attribute_bindings admin
+314; 1259 378807 TABLE catalog template_category_facet_configurations admin
+315; 1259 378810 TABLE catalog template_category_slug_histories admin
+316; 1259 378813 TABLE catalog template_category_tag_assignments admin
+317; 1259 378816 TABLE catalog template_category_translations admin
+318; 1259 378821 TABLE catalog template_localized_texts admin
+319; 1259 378826 TABLE catalog template_mega_menu_item_translations admin
+320; 1259 378829 TABLE catalog template_mega_menu_items admin
+321; 1259 378832 TABLE catalog template_product_attribute_values admin
+322; 1259 378835 TABLE catalog template_product_categories admin
+323; 1259 378839 TABLE catalog template_product_history_entries admin
+324; 1259 378844 TABLE catalog template_product_media_references admin
+325; 1259 378851 TABLE catalog template_product_tag_assignments admin
+326; 1259 378854 TABLE catalog template_product_variant_axes admin
+327; 1259 378857 TABLE catalog template_products admin
+328; 1259 378863 TABLE catalog template_store_landing_page_sections admin
+329; 1259 378868 TABLE catalog template_store_landing_pages admin
+330; 1259 378873 TABLE catalog template_tags admin
+331; 1259 378876 TABLE catalog template_variant_attribute_values admin
+332; 1259 378879 TABLE catalog template_variants admin
+333; 1259 378886 TABLE catalog unit_of_measure_translations admin
+334; 1259 378889 TABLE catalog units_of_measure admin
+335; 1259 378892 TABLE catalog variant_attribute_values admin
+336; 1259 378895 TABLE catalog variants admin
+337; 1259 378902 TABLE content __ef_migrations_history admin
+338; 1259 378905 TABLE content article_comments admin
+339; 1259 378910 TABLE content article_history admin
+340; 1259 378915 TABLE content article_media admin
+341; 1259 378920 TABLE content article_tags admin
+342; 1259 378923 TABLE content articles admin
+343; 1259 378930 TABLE content authors admin
+344; 1259 378935 TABLE content categories admin
+345; 1259 378940 TABLE content outbox_messages admin
+346; 1259 378945 TABLE content tags admin
+585; 1259 393853 TABLE customer_audience __ef_migrations_history admin
+589; 1259 393884 TABLE customer_audience audience_assignment_periods admin
+590; 1259 393908 TABLE customer_audience audience_bulk_operations admin
+591; 1259 393918 TABLE customer_audience audience_bulk_rows admin
+587; 1259 393868 TABLE customer_audience audience_customer_states admin
+588; 1259 393874 TABLE customer_audience audience_master_labels admin
+586; 1259 393858 TABLE customer_audience audience_masters admin
+347; 1259 378948 TABLE customer_profile __ef_migrations_history admin
+348; 1259 378951 TABLE customer_profile customer_profiles admin
+349; 1259 378954 TABLE customer_profile outbox_messages admin
+350; 1259 378959 TABLE fulfillment __ef_migrations_history admin
+351; 1259 378962 TABLE fulfillment consolidated_package_members admin
+352; 1259 378965 TABLE fulfillment consolidated_packages admin
+353; 1259 378970 TABLE fulfillment courier_return_claim_allocations admin
+354; 1259 378973 TABLE fulfillment courier_return_claim_lines admin
+355; 1259 378976 TABLE fulfillment courier_return_claims admin
+356; 1259 378981 TABLE fulfillment damaged_goods_resolutions admin
+357; 1259 378988 TABLE fulfillment fulfillments admin
+358; 1259 378993 TABLE fulfillment items admin
+359; 1259 378998 TABLE fulfillment outbox_messages admin
+360; 1259 379003 TABLE fulfillment payment_inbox admin
+361; 1259 379006 TABLE fulfillment shipment_items admin
+362; 1259 379009 TABLE fulfillment shipment_return_receipt_items admin
+363; 1259 379012 TABLE fulfillment shipment_return_receipts admin
+364; 1259 379017 TABLE fulfillment shipments admin
+365; 1259 379025 TABLE fulfillment shipping_groups admin
+366; 1259 379030 TABLE fulfillment shipping_method_translations admin
+367; 1259 379035 TABLE fulfillment shipping_methods admin
+368; 1259 379040 TABLE fulfillment shipping_service_option_translations admin
+369; 1259 379043 TABLE fulfillment shipping_service_options admin
+370; 1259 379046 TABLE fulfillment shipping_service_translations admin
+371; 1259 379051 TABLE fulfillment shipping_services admin
+372; 1259 379054 TABLE fulfillment shipping_type_translations admin
+373; 1259 379061 TABLE fulfillment shipping_types admin
+374; 1259 379067 TABLE geography __ef_migrations_history admin
+375; 1259 379070 TABLE geography administrative_area_name_translations admin
+376; 1259 379073 TABLE geography administrative_areas admin
+377; 1259 379076 TABLE geography cities admin
+378; 1259 379079 TABLE geography city_name_translations admin
+379; 1259 379082 TABLE geography countries admin
+380; 1259 379085 TABLE geography country_name_translations admin
+381; 1259 379088 TABLE geography outbox_messages admin
+382; 1259 379093 TABLE geography service_area_name_translations admin
+383; 1259 379096 TABLE geography service_areas admin
+384; 1259 379099 TABLE identity __ef_migrations_history admin
+385; 1259 379102 TABLE identity auth_challenges admin
+386; 1259 379105 TABLE identity auth_sessions admin
+387; 1259 379110 TABLE identity external_identity_bindings admin
+388; 1259 379115 TABLE identity login_identifiers admin
+389; 1259 379120 TABLE identity mfa_factor_enrollments admin
+390; 1259 379123 TABLE identity outbox_messages admin
+391; 1259 379128 TABLE identity password_credentials admin
+392; 1259 379133 TABLE identity users admin
+393; 1259 379137 TABLE inventory __ef_migrations_history admin
+394; 1259 379140 TABLE inventory held_obligation_releases admin
+395; 1259 379143 TABLE inventory locations admin
+396; 1259 379147 TABLE inventory offer_allocations admin
+397; 1259 379150 TABLE inventory offer_inventory_changes admin
+398; 1259 379153 TABLE inventory outbox_messages admin
+399; 1259 379158 TABLE inventory reservation_consumptions admin
+400; 1259 379161 TABLE inventory reservations admin
+401; 1259 379164 TABLE inventory return_restock_inbox admin
+402; 1259 379167 TABLE inventory stock_positions admin
+403; 1259 379170 TABLE localization __ef_migrations_history admin
+404; 1259 379173 TABLE localization languages admin
+405; 1259 379176 TABLE localization outbox_messages admin
+406; 1259 379181 TABLE media __ef_migrations_history admin
+407; 1259 379184 TABLE media asset_owner_bindings admin
+408; 1259 379187 TABLE media asset_owner_occurrences admin
+409; 1259 379191 TABLE media assets admin
+410; 1259 379196 TABLE media outbox_messages admin
+411; 1259 379201 TABLE notification __ef_migrations_history admin
+412; 1259 379204 TABLE notification outbox_messages admin
+413; 1259 379209 TABLE notification user_notifications admin
+414; 1259 379214 TABLE offer __ef_migrations_history admin
+415; 1259 379217 TABLE offer offer_history admin
+567; 1259 381740 TABLE offer offer_shipping_methods admin
+416; 1259 379222 TABLE offer offers admin
+417; 1259 379226 TABLE offer outbox_messages admin
+568; 1259 381844 TABLE offer reference_fences admin
+418; 1259 379231 TABLE operator_profile __ef_migrations_history admin
+419; 1259 379234 TABLE operator_profile operator_profiles admin
+420; 1259 379237 TABLE operator_profile outbox_messages admin
+421; 1259 379242 TABLE order __ef_migrations_history admin
+422; 1259 379245 TABLE order cart_shipping_drafts admin
+423; 1259 379255 TABLE order cart_shipping_group_lines admin
+424; 1259 379258 TABLE order cart_shipping_groups admin
+425; 1259 379270 TABLE order checkout_abuse_block_events admin
+426; 1259 379273 TABLE order checkout_abuse_customer_locks admin
+427; 1259 379276 TABLE order checkout_admin_view_acks admin
+428; 1259 379279 TABLE order checkout_operational_notes admin
+429; 1259 379284 TABLE order checkout_processes admin
+430; 1259 379287 TABLE order checkout_reservation_commits admin
+431; 1259 379290 TABLE order checkouts admin
+432; 1259 379308 TABLE order order_line_obligation_closures admin
+433; 1259 379312 TABLE order order_lines admin
+434; 1259 379328 TABLE order order_operational_group_occurrence_members admin
+435; 1259 379333 TABLE order order_operational_group_occurrences admin
+436; 1259 379338 TABLE order order_shipping_group_lines admin
+437; 1259 379341 TABLE order order_shipping_groups admin
+438; 1259 379353 TABLE order outbox_messages admin
+439; 1259 379358 TABLE order payment_inbox admin
+440; 1259 379361 TABLE order pending_payment_card_hides admin
+441; 1259 379364 TABLE order reservation_cycle_events admin
+442; 1259 379367 TABLE order reservation_cycles admin
+443; 1259 379372 TABLE order seller_orders admin
+444; 1259 379382 TABLE order shipment_dispatch_plans admin
+445; 1259 379395 TABLE page_composition __ef_migrations_history admin
+446; 1259 379398 TABLE page_composition outbox_messages admin
+447; 1259 379403 TABLE page_composition page_definitions admin
+448; 1259 379406 TABLE page_composition page_sections admin
+449; 1259 379411 TABLE party __ef_migrations_history admin
+450; 1259 379414 TABLE party memberships admin
+451; 1259 379417 TABLE party organization_relationships admin
+452; 1259 379420 TABLE party outbox_messages admin
+453; 1259 379425 TABLE party parties admin
+454; 1259 379430 TABLE party party_capabilities admin
+455; 1259 379433 TABLE party user_party_links admin
+456; 1259 379436 TABLE payment __ef_migrations_history admin
+457; 1259 379439 TABLE payment allocations admin
+458; 1259 379443 TABLE payment attempts admin
+459; 1259 379448 TABLE payment outbox_messages admin
+460; 1259 379453 TABLE payment payment_method_hold_overrides admin
+571; 1259 388050 TABLE payment payment_method_translations admin
+570; 1259 388045 TABLE payment payment_methods admin
+461; 1259 379456 TABLE payment payments admin
+462; 1259 379459 TABLE payment proof_assets admin
+463; 1259 379462 TABLE platform_probe __ef_migrations_history admin
+464; 1259 379465 TABLE platform_probe outbox_messages admin
+465; 1259 379470 TABLE platform_probe probe_records admin
+466; 1259 379473 TABLE pricing __ef_migrations_history admin
+467; 1259 379476 TABLE pricing offer_price_changes admin
+468; 1259 379479 TABLE pricing outbox_messages admin
+469; 1259 379484 TABLE pricing prices admin
+470; 1259 379487 TABLE product_qna __ef_migrations_history admin
+471; 1259 379490 TABLE product_qna outbox_messages admin
+472; 1259 379495 TABLE product_qna product_answers admin
+473; 1259 379500 TABLE product_qna product_questions admin
+474; 1259 379505 TABLE promotion __ef_migrations_history admin
+582; 1259 393536 TABLE promotion campaign_customer_edit_members admin
+581; 1259 393518 TABLE promotion campaign_customer_edit_sessions admin
+583; 1259 393742 TABLE promotion campaign_customer_matching_operations admin
+580; 1259 393506 TABLE promotion campaign_customer_selection_members admin
+579; 1259 393492 TABLE promotion campaign_customer_selection_sets admin
+584; 1259 393759 TABLE promotion campaign_customer_target_trees admin
+575; 1259 393419 TABLE promotion commercial_campaigns admin
+475; 1259 379508 TABLE promotion merchandising_campaign_offers admin
+476; 1259 379511 TABLE promotion merchandising_campaign_translations admin
+477; 1259 379516 TABLE promotion merchandising_campaigns admin
+478; 1259 379519 TABLE promotion merchandising_promotion_type_translations admin
+479; 1259 379522 TABLE promotion merchandising_promotion_types admin
+480; 1259 379525 TABLE promotion outbox_messages admin
+574; 1259 393398 TABLE promotion promotion_condition_members admin
+573; 1259 393377 TABLE promotion promotion_condition_nodes admin
+576; 1259 393444 TABLE promotion promotion_condition_selection_sets admin
+578; 1259 393480 TABLE promotion promotion_selection_edit_members admin
+577; 1259 393465 TABLE promotion promotion_selection_edit_sessions admin
+572; 1259 393364 TABLE promotion promotion_versions admin
+481; 1259 379530 TABLE promotion promotions admin
+482; 1259 379535 TABLE returns __ef_migrations_history admin
+483; 1259 379538 TABLE returns customer_return_receipt_lines admin
+484; 1259 379543 TABLE returns customer_return_receipts admin
+485; 1259 379546 TABLE returns outbox_messages admin
+486; 1259 379551 TABLE returns refund_attempts admin
+487; 1259 379556 TABLE returns return_delivery_allocations admin
+488; 1259 379561 TABLE returns return_item_custody admin
+489; 1259 379567 TABLE returns return_item_resolutions admin
+490; 1259 379575 TABLE returns return_items admin
+491; 1259 379580 TABLE returns return_request_decision_revisions admin
+492; 1259 379585 TABLE returns return_request_decisions admin
+493; 1259 379590 TABLE returns return_requests admin
+494; 1259 379599 TABLE reviews __ef_migrations_history admin
+495; 1259 379602 TABLE reviews outbox_messages admin
+496; 1259 379607 TABLE reviews product_reviews admin
+497; 1259 379612 TABLE settlement __ef_migrations_history admin
+498; 1259 379615 TABLE settlement commission_policies admin
+499; 1259 379618 TABLE settlement outbox_messages admin
+500; 1259 379623 TABLE settlement payment_inbox admin
+501; 1259 379626 TABLE settlement payout_attempts admin
+502; 1259 379629 TABLE settlement payout_requests admin
+503; 1259 379632 TABLE settlement refund_inbox admin
+504; 1259 379635 TABLE settlement seller_payout_profiles admin
+505; 1259 379638 TABLE settlement settlement_accounts admin
+506; 1259 379641 TABLE settlement settlement_entries admin
+507; 1259 379644 TABLE settlement settlement_statements admin
+508; 1259 379647 TABLE settlement shipping_group_fees admin
+509; 1259 379652 TABLE shipping __ef_migrations_history admin
+510; 1259 379655 TABLE shipping authoring_carrier_schedule_days admin
+511; 1259 379662 TABLE shipping authoring_carrier_schedules admin
+512; 1259 379666 TABLE shipping authoring_draft_translations admin
+513; 1259 379673 TABLE shipping authoring_drafts admin
+514; 1259 379682 TABLE shipping authoring_group_titles admin
+515; 1259 379686 TABLE shipping authoring_method_settings admin
+516; 1259 379696 TABLE shipping authoring_processing_schedule_days admin
+517; 1259 379703 TABLE shipping authoring_processing_schedules admin
+518; 1259 379707 TABLE shipping authoring_rate_rows admin
+519; 1259 379717 TABLE shipping authoring_region_groups admin
+520; 1259 379722 TABLE shipping authoring_revision_snapshots admin
+521; 1259 379731 TABLE shipping authoring_selected_areas admin
+522; 1259 379735 TABLE shipping authoring_weekly_schedule_days admin
+523; 1259 379742 TABLE shipping authoring_weekly_schedules admin
+524; 1259 379747 TABLE shipping carrier_accounts admin
+525; 1259 379755 TABLE shipping carrier_destination_mappings admin
+526; 1259 379758 TABLE shipping carrier_method_bindings admin
+527; 1259 379765 TABLE shipping carrier_reference_values admin
+528; 1259 379769 TABLE shipping carrier_secret_materials admin
+529; 1259 379775 TABLE shipping carrier_shipment_operations admin
+530; 1259 379785 TABLE shipping carrier_shipment_package_completions admin
+531; 1259 379789 TABLE shipping carrier_shipment_sender_completions admin
+532; 1259 379795 TABLE shipping coverage_grants admin
+533; 1259 379801 TABLE shipping method_coverages admin
+534; 1259 379807 TABLE shipping operating_schedules admin
+535; 1259 379813 TABLE shipping operating_windows admin
+536; 1259 379819 TABLE shipping outbox_messages admin
+537; 1259 379824 TABLE shipping packaging_policies admin
+538; 1259 379834 TABLE shipping rate_policies admin
+539; 1259 379849 TABLE shipping selected_captured_revisions admin
+540; 1259 379857 TABLE story __ef_migrations_history admin
+541; 1259 379860 TABLE story command_occurrences admin
+542; 1259 379863 TABLE story outbox_messages admin
+543; 1259 379868 TABLE story stories admin
+544; 1259 379875 TABLE story story_items admin
+545; 1259 379880 TABLE support __ef_migrations_history admin
+546; 1259 379883 TABLE support outbox_messages admin
+547; 1259 379888 TABLE support support_tickets admin
+548; 1259 379893 TABLE support ticket_messages admin
+549; 1259 379898 TABLE tax __ef_migrations_history admin
+550; 1259 379901 TABLE tax categories admin
+551; 1259 379904 TABLE tax offer_classifications admin
+552; 1259 379907 TABLE tax outbox_messages admin
+553; 1259 379912 TABLE tax rules admin
+554; 1259 379915 TABLE user_preference __ef_migrations_history admin
+555; 1259 379918 TABLE user_preference outbox_messages admin
+556; 1259 379923 TABLE user_preference ui_preferences admin
+557; 1259 379928 TABLE user_preference user_preferences admin
+558; 1259 379931 TABLE wallet __ef_migrations_history admin
+559; 1259 379934 TABLE wallet gift_card_redemptions admin
+560; 1259 379937 TABLE wallet gift_cards admin
+561; 1259 379940 TABLE wallet outbox_messages admin
+562; 1259 379945 TABLE wallet wallet_accounts admin
+563; 1259 379948 TABLE wallet wallet_ledger_entries admin
+564; 1259 379953 TABLE wishlist __ef_migrations_history admin
+565; 1259 379956 TABLE wishlist outbox_messages admin
+566; 1259 379961 TABLE wishlist wishlist_items admin
+6355; 0 378575 TABLE DATA access_control __ef_migrations_history admin
+6356; 0 378578 TABLE DATA access_control access_audit_events admin
+6357; 0 378583 TABLE DATA access_control outbox_messages admin
+6358; 0 378588 TABLE DATA access_control platform_seller_ceilings admin
+6359; 0 378592 TABLE DATA access_control role_permissions admin
+6360; 0 378595 TABLE DATA access_control roles admin
+6361; 0 378600 TABLE DATA access_control user_role_assignments admin
+6362; 0 378603 TABLE DATA address_book __ef_migrations_history admin
+6363; 0 378606 TABLE DATA address_book customer_addresses admin
+6364; 0 378613 TABLE DATA address_book outbox_messages admin
+6365; 0 378618 TABLE DATA bulk_inquiry __ef_migrations_history admin
+6366; 0 378621 TABLE DATA bulk_inquiry bulk_purchase_inquiries admin
+6367; 0 378626 TABLE DATA bulk_inquiry outbox_messages admin
+6368; 0 378631 TABLE DATA cart __ef_migrations_history admin
+6369; 0 378634 TABLE DATA cart cart_lines admin
+6370; 0 378637 TABLE DATA cart carts admin
+6666; 0 381855 TABLE DATA cart offer_usage_facts admin
+6371; 0 378640 TABLE DATA cart outbox_messages admin
+6372; 0 378645 TABLE DATA catalog __ef_migrations_history admin
+6373; 0 378648 TABLE DATA catalog attribute_definitions admin
+6374; 0 378657 TABLE DATA catalog attribute_options admin
+6375; 0 378662 TABLE DATA catalog brands admin
+6376; 0 378665 TABLE DATA catalog categories admin
+6377; 0 378670 TABLE DATA catalog category_attribute_bindings admin
+6378; 0 378677 TABLE DATA catalog category_facet_configurations admin
+6379; 0 378680 TABLE DATA catalog category_slug_histories admin
+6380; 0 378683 TABLE DATA catalog category_tag_assignments admin
+6381; 0 378686 TABLE DATA catalog category_translations admin
+6382; 0 378691 TABLE DATA catalog localized_texts admin
+6383; 0 378696 TABLE DATA catalog mega_menu_item_translations admin
+6384; 0 378699 TABLE DATA catalog mega_menu_items admin
+6385; 0 378702 TABLE DATA catalog outbox_messages admin
+6386; 0 378707 TABLE DATA catalog product_attribute_values admin
+6387; 0 378710 TABLE DATA catalog product_categories admin
+6388; 0 378714 TABLE DATA catalog product_history_entries admin
+6389; 0 378719 TABLE DATA catalog product_media_references admin
+6390; 0 378726 TABLE DATA catalog product_tag_assignments admin
+6391; 0 378729 TABLE DATA catalog product_variant_axes admin
+6392; 0 378732 TABLE DATA catalog products admin
+6393; 0 378739 TABLE DATA catalog reservation_cycle_policy_overrides admin
+6394; 0 378742 TABLE DATA catalog reservation_policy_audit_events admin
+6395; 0 378745 TABLE DATA catalog store_appearance_settings admin
+6396; 0 378750 TABLE DATA catalog store_checkout_abuse_settings admin
+6397; 0 378753 TABLE DATA catalog store_checkout_identity_settings admin
+6398; 0 378756 TABLE DATA catalog store_hold_policy_settings admin
+6399; 0 378759 TABLE DATA catalog store_landing_page_sections admin
+6400; 0 378764 TABLE DATA catalog store_landing_pages admin
+6401; 0 378773 TABLE DATA catalog store_menu_items admin
+6402; 0 378778 TABLE DATA catalog store_menus admin
+6403; 0 378781 TABLE DATA catalog store_quantity_settings admin
+6404; 0 378784 TABLE DATA catalog store_templates admin
+6405; 0 378787 TABLE DATA catalog tags admin
+6406; 0 378790 TABLE DATA catalog template_attribute_definitions admin
+6407; 0 378793 TABLE DATA catalog template_attribute_options admin
+6408; 0 378796 TABLE DATA catalog template_brands admin
+6409; 0 378799 TABLE DATA catalog template_categories admin
+6410; 0 378804 TABLE DATA catalog template_category_attribute_bindings admin
+6411; 0 378807 TABLE DATA catalog template_category_facet_configurations admin
+6412; 0 378810 TABLE DATA catalog template_category_slug_histories admin
+6413; 0 378813 TABLE DATA catalog template_category_tag_assignments admin
+6414; 0 378816 TABLE DATA catalog template_category_translations admin
+6415; 0 378821 TABLE DATA catalog template_localized_texts admin
+6416; 0 378826 TABLE DATA catalog template_mega_menu_item_translations admin
+6417; 0 378829 TABLE DATA catalog template_mega_menu_items admin
+6418; 0 378832 TABLE DATA catalog template_product_attribute_values admin
+6419; 0 378835 TABLE DATA catalog template_product_categories admin
+6420; 0 378839 TABLE DATA catalog template_product_history_entries admin
+6421; 0 378844 TABLE DATA catalog template_product_media_references admin
+6422; 0 378851 TABLE DATA catalog template_product_tag_assignments admin
+6423; 0 378854 TABLE DATA catalog template_product_variant_axes admin
+6424; 0 378857 TABLE DATA catalog template_products admin
+6425; 0 378863 TABLE DATA catalog template_store_landing_page_sections admin
+6426; 0 378868 TABLE DATA catalog template_store_landing_pages admin
+6427; 0 378873 TABLE DATA catalog template_tags admin
+6428; 0 378876 TABLE DATA catalog template_variant_attribute_values admin
+6429; 0 378879 TABLE DATA catalog template_variants admin
+6430; 0 378886 TABLE DATA catalog unit_of_measure_translations admin
+6431; 0 378889 TABLE DATA catalog units_of_measure admin
+6432; 0 378892 TABLE DATA catalog variant_attribute_values admin
+6433; 0 378895 TABLE DATA catalog variants admin
+6434; 0 378902 TABLE DATA content __ef_migrations_history admin
+6435; 0 378905 TABLE DATA content article_comments admin
+6436; 0 378910 TABLE DATA content article_history admin
+6437; 0 378915 TABLE DATA content article_media admin
+6438; 0 378920 TABLE DATA content article_tags admin
+6439; 0 378923 TABLE DATA content articles admin
+6440; 0 378930 TABLE DATA content authors admin
+6441; 0 378935 TABLE DATA content categories admin
+6442; 0 378940 TABLE DATA content outbox_messages admin
+6443; 0 378945 TABLE DATA content tags admin
+6682; 0 393853 TABLE DATA customer_audience __ef_migrations_history admin
+6686; 0 393884 TABLE DATA customer_audience audience_assignment_periods admin
+6687; 0 393908 TABLE DATA customer_audience audience_bulk_operations admin
+6688; 0 393918 TABLE DATA customer_audience audience_bulk_rows admin
+6684; 0 393868 TABLE DATA customer_audience audience_customer_states admin
+6685; 0 393874 TABLE DATA customer_audience audience_master_labels admin
+6683; 0 393858 TABLE DATA customer_audience audience_masters admin
+6444; 0 378948 TABLE DATA customer_profile __ef_migrations_history admin
+6445; 0 378951 TABLE DATA customer_profile customer_profiles admin
+6446; 0 378954 TABLE DATA customer_profile outbox_messages admin
+6447; 0 378959 TABLE DATA fulfillment __ef_migrations_history admin
+6448; 0 378962 TABLE DATA fulfillment consolidated_package_members admin
+6449; 0 378965 TABLE DATA fulfillment consolidated_packages admin
+6450; 0 378970 TABLE DATA fulfillment courier_return_claim_allocations admin
+6451; 0 378973 TABLE DATA fulfillment courier_return_claim_lines admin
+6452; 0 378976 TABLE DATA fulfillment courier_return_claims admin
+6453; 0 378981 TABLE DATA fulfillment damaged_goods_resolutions admin
+6454; 0 378988 TABLE DATA fulfillment fulfillments admin
+6455; 0 378993 TABLE DATA fulfillment items admin
+6456; 0 378998 TABLE DATA fulfillment outbox_messages admin
+6457; 0 379003 TABLE DATA fulfillment payment_inbox admin
+6458; 0 379006 TABLE DATA fulfillment shipment_items admin
+6459; 0 379009 TABLE DATA fulfillment shipment_return_receipt_items admin
+6460; 0 379012 TABLE DATA fulfillment shipment_return_receipts admin
+6461; 0 379017 TABLE DATA fulfillment shipments admin
+6462; 0 379025 TABLE DATA fulfillment shipping_groups admin
+6463; 0 379030 TABLE DATA fulfillment shipping_method_translations admin
+6464; 0 379035 TABLE DATA fulfillment shipping_methods admin
+6465; 0 379040 TABLE DATA fulfillment shipping_service_option_translations admin
+6466; 0 379043 TABLE DATA fulfillment shipping_service_options admin
+6467; 0 379046 TABLE DATA fulfillment shipping_service_translations admin
+6468; 0 379051 TABLE DATA fulfillment shipping_services admin
+6469; 0 379054 TABLE DATA fulfillment shipping_type_translations admin
+6470; 0 379061 TABLE DATA fulfillment shipping_types admin
+6471; 0 379067 TABLE DATA geography __ef_migrations_history admin
+6472; 0 379070 TABLE DATA geography administrative_area_name_translations admin
+6473; 0 379073 TABLE DATA geography administrative_areas admin
+6474; 0 379076 TABLE DATA geography cities admin
+6475; 0 379079 TABLE DATA geography city_name_translations admin
+6476; 0 379082 TABLE DATA geography countries admin
+6477; 0 379085 TABLE DATA geography country_name_translations admin
+6478; 0 379088 TABLE DATA geography outbox_messages admin
+6479; 0 379093 TABLE DATA geography service_area_name_translations admin
+6480; 0 379096 TABLE DATA geography service_areas admin
+6481; 0 379099 TABLE DATA identity __ef_migrations_history admin
+6482; 0 379102 TABLE DATA identity auth_challenges admin
+6483; 0 379105 TABLE DATA identity auth_sessions admin
+6484; 0 379110 TABLE DATA identity external_identity_bindings admin
+6485; 0 379115 TABLE DATA identity login_identifiers admin
+6486; 0 379120 TABLE DATA identity mfa_factor_enrollments admin
+6487; 0 379123 TABLE DATA identity outbox_messages admin
+6488; 0 379128 TABLE DATA identity password_credentials admin
+6489; 0 379133 TABLE DATA identity users admin
+6490; 0 379137 TABLE DATA inventory __ef_migrations_history admin
+6491; 0 379140 TABLE DATA inventory held_obligation_releases admin
+6492; 0 379143 TABLE DATA inventory locations admin
+6493; 0 379147 TABLE DATA inventory offer_allocations admin
+6494; 0 379150 TABLE DATA inventory offer_inventory_changes admin
+6495; 0 379153 TABLE DATA inventory outbox_messages admin
+6496; 0 379158 TABLE DATA inventory reservation_consumptions admin
+6497; 0 379161 TABLE DATA inventory reservations admin
+6498; 0 379164 TABLE DATA inventory return_restock_inbox admin
+6499; 0 379167 TABLE DATA inventory stock_positions admin
+6500; 0 379170 TABLE DATA localization __ef_migrations_history admin
+6501; 0 379173 TABLE DATA localization languages admin
+6502; 0 379176 TABLE DATA localization outbox_messages admin
+6503; 0 379181 TABLE DATA media __ef_migrations_history admin
+6504; 0 379184 TABLE DATA media asset_owner_bindings admin
+6505; 0 379187 TABLE DATA media asset_owner_occurrences admin
+6506; 0 379191 TABLE DATA media assets admin
+6507; 0 379196 TABLE DATA media outbox_messages admin
+6508; 0 379201 TABLE DATA notification __ef_migrations_history admin
+6509; 0 379204 TABLE DATA notification outbox_messages admin
+6510; 0 379209 TABLE DATA notification user_notifications admin
+6511; 0 379214 TABLE DATA offer __ef_migrations_history admin
+6512; 0 379217 TABLE DATA offer offer_history admin
+6664; 0 381740 TABLE DATA offer offer_shipping_methods admin
+6513; 0 379222 TABLE DATA offer offers admin
+6514; 0 379226 TABLE DATA offer outbox_messages admin
+6665; 0 381844 TABLE DATA offer reference_fences admin
+6515; 0 379231 TABLE DATA operator_profile __ef_migrations_history admin
+6516; 0 379234 TABLE DATA operator_profile operator_profiles admin
+6517; 0 379237 TABLE DATA operator_profile outbox_messages admin
+6518; 0 379242 TABLE DATA order __ef_migrations_history admin
+6519; 0 379245 TABLE DATA order cart_shipping_drafts admin
+6520; 0 379255 TABLE DATA order cart_shipping_group_lines admin
+6521; 0 379258 TABLE DATA order cart_shipping_groups admin
+6522; 0 379270 TABLE DATA order checkout_abuse_block_events admin
+6523; 0 379273 TABLE DATA order checkout_abuse_customer_locks admin
+6524; 0 379276 TABLE DATA order checkout_admin_view_acks admin
+6525; 0 379279 TABLE DATA order checkout_operational_notes admin
+6526; 0 379284 TABLE DATA order checkout_processes admin
+6527; 0 379287 TABLE DATA order checkout_reservation_commits admin
+6528; 0 379290 TABLE DATA order checkouts admin
+6529; 0 379308 TABLE DATA order order_line_obligation_closures admin
+6530; 0 379312 TABLE DATA order order_lines admin
+6531; 0 379328 TABLE DATA order order_operational_group_occurrence_members admin
+6532; 0 379333 TABLE DATA order order_operational_group_occurrences admin
+6533; 0 379338 TABLE DATA order order_shipping_group_lines admin
+6534; 0 379341 TABLE DATA order order_shipping_groups admin
+6535; 0 379353 TABLE DATA order outbox_messages admin
+6536; 0 379358 TABLE DATA order payment_inbox admin
+6537; 0 379361 TABLE DATA order pending_payment_card_hides admin
+6538; 0 379364 TABLE DATA order reservation_cycle_events admin
+6539; 0 379367 TABLE DATA order reservation_cycles admin
+6540; 0 379372 TABLE DATA order seller_orders admin
+6541; 0 379382 TABLE DATA order shipment_dispatch_plans admin
+6542; 0 379395 TABLE DATA page_composition __ef_migrations_history admin
+6543; 0 379398 TABLE DATA page_composition outbox_messages admin
+6544; 0 379403 TABLE DATA page_composition page_definitions admin
+6545; 0 379406 TABLE DATA page_composition page_sections admin
+6546; 0 379411 TABLE DATA party __ef_migrations_history admin
+6547; 0 379414 TABLE DATA party memberships admin
+6548; 0 379417 TABLE DATA party organization_relationships admin
+6549; 0 379420 TABLE DATA party outbox_messages admin
+6550; 0 379425 TABLE DATA party parties admin
+6551; 0 379430 TABLE DATA party party_capabilities admin
+6552; 0 379433 TABLE DATA party user_party_links admin
+6553; 0 379436 TABLE DATA payment __ef_migrations_history admin
+6554; 0 379439 TABLE DATA payment allocations admin
+6555; 0 379443 TABLE DATA payment attempts admin
+6556; 0 379448 TABLE DATA payment outbox_messages admin
+6557; 0 379453 TABLE DATA payment payment_method_hold_overrides admin
+6668; 0 388050 TABLE DATA payment payment_method_translations admin
+6667; 0 388045 TABLE DATA payment payment_methods admin
+6558; 0 379456 TABLE DATA payment payments admin
+6559; 0 379459 TABLE DATA payment proof_assets admin
+6560; 0 379462 TABLE DATA platform_probe __ef_migrations_history admin
+6561; 0 379465 TABLE DATA platform_probe outbox_messages admin
+6562; 0 379470 TABLE DATA platform_probe probe_records admin
+6563; 0 379473 TABLE DATA pricing __ef_migrations_history admin
+6564; 0 379476 TABLE DATA pricing offer_price_changes admin
+6565; 0 379479 TABLE DATA pricing outbox_messages admin
+6566; 0 379484 TABLE DATA pricing prices admin
+6567; 0 379487 TABLE DATA product_qna __ef_migrations_history admin
+6568; 0 379490 TABLE DATA product_qna outbox_messages admin
+6569; 0 379495 TABLE DATA product_qna product_answers admin
+6570; 0 379500 TABLE DATA product_qna product_questions admin
+6571; 0 379505 TABLE DATA promotion __ef_migrations_history admin
+6679; 0 393536 TABLE DATA promotion campaign_customer_edit_members admin
+6678; 0 393518 TABLE DATA promotion campaign_customer_edit_sessions admin
+6680; 0 393742 TABLE DATA promotion campaign_customer_matching_operations admin
+6677; 0 393506 TABLE DATA promotion campaign_customer_selection_members admin
+6676; 0 393492 TABLE DATA promotion campaign_customer_selection_sets admin
+6681; 0 393759 TABLE DATA promotion campaign_customer_target_trees admin
+6672; 0 393419 TABLE DATA promotion commercial_campaigns admin
+6572; 0 379508 TABLE DATA promotion merchandising_campaign_offers admin
+6573; 0 379511 TABLE DATA promotion merchandising_campaign_translations admin
+6574; 0 379516 TABLE DATA promotion merchandising_campaigns admin
+6575; 0 379519 TABLE DATA promotion merchandising_promotion_type_translations admin
+6576; 0 379522 TABLE DATA promotion merchandising_promotion_types admin
+6577; 0 379525 TABLE DATA promotion outbox_messages admin
+6671; 0 393398 TABLE DATA promotion promotion_condition_members admin
+6670; 0 393377 TABLE DATA promotion promotion_condition_nodes admin
+6673; 0 393444 TABLE DATA promotion promotion_condition_selection_sets admin
+6675; 0 393480 TABLE DATA promotion promotion_selection_edit_members admin
+6674; 0 393465 TABLE DATA promotion promotion_selection_edit_sessions admin
+6669; 0 393364 TABLE DATA promotion promotion_versions admin
+6578; 0 379530 TABLE DATA promotion promotions admin
+6579; 0 379535 TABLE DATA returns __ef_migrations_history admin
+6580; 0 379538 TABLE DATA returns customer_return_receipt_lines admin
+6581; 0 379543 TABLE DATA returns customer_return_receipts admin
+6582; 0 379546 TABLE DATA returns outbox_messages admin
+6583; 0 379551 TABLE DATA returns refund_attempts admin
+6584; 0 379556 TABLE DATA returns return_delivery_allocations admin
+6585; 0 379561 TABLE DATA returns return_item_custody admin
+6586; 0 379567 TABLE DATA returns return_item_resolutions admin
+6587; 0 379575 TABLE DATA returns return_items admin
+6588; 0 379580 TABLE DATA returns return_request_decision_revisions admin
+6589; 0 379585 TABLE DATA returns return_request_decisions admin
+6590; 0 379590 TABLE DATA returns return_requests admin
+6591; 0 379599 TABLE DATA reviews __ef_migrations_history admin
+6592; 0 379602 TABLE DATA reviews outbox_messages admin
+6593; 0 379607 TABLE DATA reviews product_reviews admin
+6594; 0 379612 TABLE DATA settlement __ef_migrations_history admin
+6595; 0 379615 TABLE DATA settlement commission_policies admin
+6596; 0 379618 TABLE DATA settlement outbox_messages admin
+6597; 0 379623 TABLE DATA settlement payment_inbox admin
+6598; 0 379626 TABLE DATA settlement payout_attempts admin
+6599; 0 379629 TABLE DATA settlement payout_requests admin
+6600; 0 379632 TABLE DATA settlement refund_inbox admin
+6601; 0 379635 TABLE DATA settlement seller_payout_profiles admin
+6602; 0 379638 TABLE DATA settlement settlement_accounts admin
+6603; 0 379641 TABLE DATA settlement settlement_entries admin
+6604; 0 379644 TABLE DATA settlement settlement_statements admin
+6605; 0 379647 TABLE DATA settlement shipping_group_fees admin
+6606; 0 379652 TABLE DATA shipping __ef_migrations_history admin
+6607; 0 379655 TABLE DATA shipping authoring_carrier_schedule_days admin
+6608; 0 379662 TABLE DATA shipping authoring_carrier_schedules admin
+6609; 0 379666 TABLE DATA shipping authoring_draft_translations admin
+6610; 0 379673 TABLE DATA shipping authoring_drafts admin
+6611; 0 379682 TABLE DATA shipping authoring_group_titles admin
+6612; 0 379686 TABLE DATA shipping authoring_method_settings admin
+6613; 0 379696 TABLE DATA shipping authoring_processing_schedule_days admin
+6614; 0 379703 TABLE DATA shipping authoring_processing_schedules admin
+6615; 0 379707 TABLE DATA shipping authoring_rate_rows admin
+6616; 0 379717 TABLE DATA shipping authoring_region_groups admin
+6617; 0 379722 TABLE DATA shipping authoring_revision_snapshots admin
+6618; 0 379731 TABLE DATA shipping authoring_selected_areas admin
+6619; 0 379735 TABLE DATA shipping authoring_weekly_schedule_days admin
+6620; 0 379742 TABLE DATA shipping authoring_weekly_schedules admin
+6621; 0 379747 TABLE DATA shipping carrier_accounts admin
+6622; 0 379755 TABLE DATA shipping carrier_destination_mappings admin
+6623; 0 379758 TABLE DATA shipping carrier_method_bindings admin
+6624; 0 379765 TABLE DATA shipping carrier_reference_values admin
+6625; 0 379769 TABLE DATA shipping carrier_secret_materials admin
+6626; 0 379775 TABLE DATA shipping carrier_shipment_operations admin
+6627; 0 379785 TABLE DATA shipping carrier_shipment_package_completions admin
+6628; 0 379789 TABLE DATA shipping carrier_shipment_sender_completions admin
+6629; 0 379795 TABLE DATA shipping coverage_grants admin
+6630; 0 379801 TABLE DATA shipping method_coverages admin
+6631; 0 379807 TABLE DATA shipping operating_schedules admin
+6632; 0 379813 TABLE DATA shipping operating_windows admin
+6633; 0 379819 TABLE DATA shipping outbox_messages admin
+6634; 0 379824 TABLE DATA shipping packaging_policies admin
+6635; 0 379834 TABLE DATA shipping rate_policies admin
+6636; 0 379849 TABLE DATA shipping selected_captured_revisions admin
+6637; 0 379857 TABLE DATA story __ef_migrations_history admin
+6638; 0 379860 TABLE DATA story command_occurrences admin
+6639; 0 379863 TABLE DATA story outbox_messages admin
+6640; 0 379868 TABLE DATA story stories admin
+6641; 0 379875 TABLE DATA story story_items admin
+6642; 0 379880 TABLE DATA support __ef_migrations_history admin
+6643; 0 379883 TABLE DATA support outbox_messages admin
+6644; 0 379888 TABLE DATA support support_tickets admin
+6645; 0 379893 TABLE DATA support ticket_messages admin
+6646; 0 379898 TABLE DATA tax __ef_migrations_history admin
+6647; 0 379901 TABLE DATA tax categories admin
+6648; 0 379904 TABLE DATA tax offer_classifications admin
+6649; 0 379907 TABLE DATA tax outbox_messages admin
+6650; 0 379912 TABLE DATA tax rules admin
+6651; 0 379915 TABLE DATA user_preference __ef_migrations_history admin
+6652; 0 379918 TABLE DATA user_preference outbox_messages admin
+6653; 0 379923 TABLE DATA user_preference ui_preferences admin
+6654; 0 379928 TABLE DATA user_preference user_preferences admin
+6655; 0 379931 TABLE DATA wallet __ef_migrations_history admin
+6656; 0 379934 TABLE DATA wallet gift_card_redemptions admin
+6657; 0 379937 TABLE DATA wallet gift_cards admin
+6658; 0 379940 TABLE DATA wallet outbox_messages admin
+6659; 0 379945 TABLE DATA wallet wallet_accounts admin
+6660; 0 379948 TABLE DATA wallet wallet_ledger_entries admin
+6661; 0 379953 TABLE DATA wishlist __ef_migrations_history admin
+6662; 0 379956 TABLE DATA wishlist outbox_messages admin
+6663; 0 379961 TABLE DATA wishlist wishlist_items admin
+4941; 2606 379965 CONSTRAINT access_control __ef_migrations_history pk___ef_migrations_history admin
+4945; 2606 379967 CONSTRAINT access_control access_audit_events pk_access_audit_events admin
+4948; 2606 379969 CONSTRAINT access_control outbox_messages pk_outbox_messages admin
+4952; 2606 379971 CONSTRAINT access_control platform_seller_ceilings pk_platform_seller_ceilings admin
+4956; 2606 379973 CONSTRAINT access_control role_permissions pk_role_permissions admin
+4960; 2606 379975 CONSTRAINT access_control roles pk_roles admin
+4965; 2606 379977 CONSTRAINT access_control user_role_assignments pk_user_role_assignments admin
+4967; 2606 379979 CONSTRAINT address_book __ef_migrations_history pk___ef_migrations_history admin
+4971; 2606 379981 CONSTRAINT address_book customer_addresses pk_customer_addresses admin
+4974; 2606 379983 CONSTRAINT address_book outbox_messages pk_outbox_messages admin
+4976; 2606 379985 CONSTRAINT bulk_inquiry __ef_migrations_history pk___ef_migrations_history admin
+4979; 2606 379987 CONSTRAINT bulk_inquiry bulk_purchase_inquiries pk_bulk_purchase_inquiries admin
+4982; 2606 379989 CONSTRAINT bulk_inquiry outbox_messages pk_outbox_messages admin
+5982; 2606 381860 CONSTRAINT cart offer_usage_facts offer_usage_facts_pkey admin
+4984; 2606 379991 CONSTRAINT cart __ef_migrations_history pk___ef_migrations_history admin
+4988; 2606 379993 CONSTRAINT cart cart_lines pk_cart_lines admin
+4992; 2606 379995 CONSTRAINT cart carts pk_carts admin
+4995; 2606 379997 CONSTRAINT cart outbox_messages pk_outbox_messages admin
+4997; 2606 379999 CONSTRAINT catalog __ef_migrations_history pk___ef_migrations_history admin
+5000; 2606 380001 CONSTRAINT catalog attribute_definitions pk_attribute_definitions admin
+5003; 2606 380003 CONSTRAINT catalog attribute_options pk_attribute_options admin
+5005; 2606 380005 CONSTRAINT catalog brands pk_brands admin
+5008; 2606 380007 CONSTRAINT catalog categories pk_categories admin
+5012; 2606 380009 CONSTRAINT catalog category_attribute_bindings pk_category_attribute_bindings admin
+5016; 2606 380011 CONSTRAINT catalog category_facet_configurations pk_category_facet_configurations admin
+5020; 2606 380013 CONSTRAINT catalog category_slug_histories pk_category_slug_histories admin
+5024; 2606 380015 CONSTRAINT catalog category_tag_assignments pk_category_tag_assignments admin
+5028; 2606 380017 CONSTRAINT catalog category_translations pk_category_translations admin
+5031; 2606 380019 CONSTRAINT catalog localized_texts pk_localized_texts admin
+5034; 2606 380021 CONSTRAINT catalog mega_menu_item_translations pk_mega_menu_item_translations admin
+5038; 2606 380023 CONSTRAINT catalog mega_menu_items pk_mega_menu_items admin
+5041; 2606 380025 CONSTRAINT catalog outbox_messages pk_outbox_messages admin
+5045; 2606 380027 CONSTRAINT catalog product_attribute_values pk_product_attribute_values admin
+5051; 2606 380029 CONSTRAINT catalog product_categories pk_product_categories admin
+5055; 2606 380031 CONSTRAINT catalog product_history_entries pk_product_history_entries admin
+5059; 2606 380033 CONSTRAINT catalog product_media_references pk_product_media_references admin
+5063; 2606 380035 CONSTRAINT catalog product_tag_assignments pk_product_tag_assignments admin
+5067; 2606 380037 CONSTRAINT catalog product_variant_axes pk_product_variant_axes admin
+5070; 2606 380039 CONSTRAINT catalog products pk_products admin
+5072; 2606 380041 CONSTRAINT catalog reservation_cycle_policy_overrides pk_reservation_cycle_policy_overrides admin
+5076; 2606 380043 CONSTRAINT catalog reservation_policy_audit_events pk_reservation_policy_audit_events admin
+5078; 2606 380045 CONSTRAINT catalog store_appearance_settings pk_store_appearance_settings admin
+5080; 2606 380047 CONSTRAINT catalog store_checkout_abuse_settings pk_store_checkout_abuse_settings admin
+5082; 2606 380049 CONSTRAINT catalog store_checkout_identity_settings pk_store_checkout_identity_settings admin
+5087; 2606 380051 CONSTRAINT catalog store_landing_page_sections pk_store_landing_page_sections admin
+5089; 2606 380053 CONSTRAINT catalog store_landing_pages pk_store_landing_pages admin
+5093; 2606 380055 CONSTRAINT catalog store_menu_items pk_store_menu_items admin
+5096; 2606 380057 CONSTRAINT catalog store_menus pk_store_menus admin
+5098; 2606 380059 CONSTRAINT catalog store_quantity_settings pk_store_quantity_settings admin
+5101; 2606 380061 CONSTRAINT catalog store_templates pk_store_templates admin
+5104; 2606 380063 CONSTRAINT catalog tags pk_tags admin
+5108; 2606 380065 CONSTRAINT catalog template_attribute_definitions pk_template_attribute_definitions admin
+5111; 2606 380067 CONSTRAINT catalog template_attribute_options pk_template_attribute_options admin
+5114; 2606 380069 CONSTRAINT catalog template_brands pk_template_brands admin
+5118; 2606 380071 CONSTRAINT catalog template_categories pk_template_categories admin
+5121; 2606 380073 CONSTRAINT catalog template_category_attribute_bindings pk_template_category_attribute_bindings admin
+5124; 2606 380075 CONSTRAINT catalog template_category_facet_configurations pk_template_category_facet_configurations admin
+5127; 2606 380077 CONSTRAINT catalog template_category_slug_histories pk_template_category_slug_histories admin
+5130; 2606 380079 CONSTRAINT catalog template_category_tag_assignments pk_template_category_tag_assignments admin
+5134; 2606 380081 CONSTRAINT catalog template_category_translations pk_template_category_translations admin
+5137; 2606 380083 CONSTRAINT catalog template_localized_texts pk_template_localized_texts admin
+5140; 2606 380085 CONSTRAINT catalog template_mega_menu_item_translations pk_template_mega_menu_item_translations admin
+5144; 2606 380087 CONSTRAINT catalog template_mega_menu_items pk_template_mega_menu_items admin
+5147; 2606 380089 CONSTRAINT catalog template_product_attribute_values pk_template_product_attribute_values admin
+5152; 2606 380091 CONSTRAINT catalog template_product_categories pk_template_product_categories admin
+5155; 2606 380093 CONSTRAINT catalog template_product_history_entries pk_template_product_history_entries admin
+5159; 2606 380095 CONSTRAINT catalog template_product_media_references pk_template_product_media_references admin
+5162; 2606 380097 CONSTRAINT catalog template_product_tag_assignments pk_template_product_tag_assignments admin
+5165; 2606 380099 CONSTRAINT catalog template_product_variant_axes pk_template_product_variant_axes admin
+5168; 2606 380101 CONSTRAINT catalog template_products pk_template_products admin
+5171; 2606 380103 CONSTRAINT catalog template_store_landing_page_sections pk_template_store_landing_page_sections admin
+5175; 2606 380105 CONSTRAINT catalog template_store_landing_pages pk_template_store_landing_pages admin
+5179; 2606 380107 CONSTRAINT catalog template_tags pk_template_tags admin
+5182; 2606 380109 CONSTRAINT catalog template_variant_attribute_values pk_template_variant_attribute_values admin
+5185; 2606 380111 CONSTRAINT catalog template_variants pk_template_variants admin
+5188; 2606 380113 CONSTRAINT catalog unit_of_measure_translations pk_unit_of_measure_translations admin
+5191; 2606 380115 CONSTRAINT catalog units_of_measure pk_units_of_measure admin
+5195; 2606 380117 CONSTRAINT catalog variant_attribute_values pk_variant_attribute_values admin
+5198; 2606 380119 CONSTRAINT catalog variants pk_variants admin
+5084; 2606 380121 CONSTRAINT catalog store_hold_policy_settings store_hold_policy_settings_pkey admin
+5200; 2606 380123 CONSTRAINT content __ef_migrations_history pk___ef_migrations_history admin
+5204; 2606 380125 CONSTRAINT content article_comments pk_article_comments admin
+5207; 2606 380127 CONSTRAINT content article_history pk_article_history admin
+5211; 2606 380129 CONSTRAINT content article_media pk_article_media admin
+5214; 2606 380131 CONSTRAINT content article_tags pk_article_tags admin
+5222; 2606 380133 CONSTRAINT content articles pk_articles admin
+5226; 2606 380135 CONSTRAINT content authors pk_authors admin
+5230; 2606 380137 CONSTRAINT content categories pk_categories admin
+5233; 2606 380139 CONSTRAINT content outbox_messages pk_outbox_messages admin
+5237; 2606 380141 CONSTRAINT content tags pk_tags admin
+6038; 2606 393867 CONSTRAINT customer_audience audience_masters ak_audience_master_scope admin
+6036; 2606 393857 CONSTRAINT customer_audience __ef_migrations_history pk___ef_migrations_history admin
+6051; 2606 393890 CONSTRAINT customer_audience audience_assignment_periods pk_audience_assignment_periods admin
+6056; 2606 393917 CONSTRAINT customer_audience audience_bulk_operations pk_audience_bulk_operations admin
+6058; 2606 393923 CONSTRAINT customer_audience audience_bulk_rows pk_audience_bulk_rows admin
+6044; 2606 393873 CONSTRAINT customer_audience audience_customer_states pk_audience_customer_states admin
+6046; 2606 393878 CONSTRAINT customer_audience audience_master_labels pk_audience_master_labels admin
+6041; 2606 393865 CONSTRAINT customer_audience audience_masters pk_audience_masters admin
+5239; 2606 380143 CONSTRAINT customer_profile __ef_migrations_history pk___ef_migrations_history admin
+5241; 2606 380145 CONSTRAINT customer_profile customer_profiles pk_customer_profiles admin
+5244; 2606 380147 CONSTRAINT customer_profile outbox_messages pk_outbox_messages admin
+5246; 2606 380149 CONSTRAINT fulfillment __ef_migrations_history pk___ef_migrations_history admin
+5250; 2606 380151 CONSTRAINT fulfillment consolidated_package_members pk_consolidated_package_members admin
+5254; 2606 380153 CONSTRAINT fulfillment consolidated_packages pk_consolidated_packages admin
+5259; 2606 380155 CONSTRAINT fulfillment courier_return_claim_allocations pk_courier_return_claim_allocations admin
+5263; 2606 380157 CONSTRAINT fulfillment courier_return_claim_lines pk_courier_return_claim_lines admin
+5269; 2606 380159 CONSTRAINT fulfillment courier_return_claims pk_courier_return_claims admin
+5277; 2606 380161 CONSTRAINT fulfillment damaged_goods_resolutions pk_damaged_goods_resolutions admin
+5283; 2606 380163 CONSTRAINT fulfillment fulfillments pk_fulfillments admin
+5287; 2606 380165 CONSTRAINT fulfillment items pk_items admin
+5290; 2606 380167 CONSTRAINT fulfillment outbox_messages pk_outbox_messages admin
+5292; 2606 380169 CONSTRAINT fulfillment payment_inbox pk_payment_inbox admin
+5295; 2606 380171 CONSTRAINT fulfillment shipment_items pk_shipment_items admin
+5298; 2606 380173 CONSTRAINT fulfillment shipment_return_receipt_items pk_shipment_return_receipt_items admin
+5302; 2606 380175 CONSTRAINT fulfillment shipment_return_receipts pk_shipment_return_receipts admin
+5310; 2606 380177 CONSTRAINT fulfillment shipments pk_shipments admin
+5315; 2606 380179 CONSTRAINT fulfillment shipping_groups pk_shipping_groups admin
+5318; 2606 380181 CONSTRAINT fulfillment shipping_method_translations pk_shipping_method_translations admin
+5322; 2606 380183 CONSTRAINT fulfillment shipping_methods pk_shipping_methods admin
+5326; 2606 380185 CONSTRAINT fulfillment shipping_service_option_translations pk_shipping_service_option_translations admin
+5330; 2606 380187 CONSTRAINT fulfillment shipping_service_options pk_shipping_service_options admin
+5333; 2606 380189 CONSTRAINT fulfillment shipping_service_translations pk_shipping_service_translations admin
+5336; 2606 380191 CONSTRAINT fulfillment shipping_services pk_shipping_services admin
+5339; 2606 380193 CONSTRAINT fulfillment shipping_type_translations pk_shipping_type_translations admin
+5343; 2606 380195 CONSTRAINT fulfillment shipping_types pk_shipping_types admin
+5350; 2606 380197 CONSTRAINT geography administrative_areas ak_administrative_areas_id_country admin
+5345; 2606 380199 CONSTRAINT geography __ef_migrations_history pk___ef_migrations_history admin
+5348; 2606 380201 CONSTRAINT geography administrative_area_name_translations pk_administrative_area_name_translations admin
+5355; 2606 380203 CONSTRAINT geography administrative_areas pk_administrative_areas admin
+5360; 2606 380205 CONSTRAINT geography cities pk_cities admin
+5363; 2606 380207 CONSTRAINT geography city_name_translations pk_city_name_translations admin
+5367; 2606 380209 CONSTRAINT geography countries pk_countries admin
+5370; 2606 380211 CONSTRAINT geography country_name_translations pk_country_name_translations admin
+5373; 2606 380213 CONSTRAINT geography outbox_messages pk_outbox_messages admin
+5376; 2606 380215 CONSTRAINT geography service_area_name_translations pk_service_area_name_translations admin
+5380; 2606 380217 CONSTRAINT geography service_areas pk_service_areas admin
+5382; 2606 380219 CONSTRAINT identity __ef_migrations_history pk___ef_migrations_history admin
+5385; 2606 380221 CONSTRAINT identity auth_challenges pk_auth_challenges admin
+5388; 2606 380223 CONSTRAINT identity auth_sessions pk_auth_sessions admin
+5391; 2606 380225 CONSTRAINT identity external_identity_bindings pk_external_identity_bindings admin
+5395; 2606 380227 CONSTRAINT identity login_identifiers pk_login_identifiers admin
+5398; 2606 380229 CONSTRAINT identity mfa_factor_enrollments pk_mfa_factor_enrollments admin
+5401; 2606 380231 CONSTRAINT identity outbox_messages pk_outbox_messages admin
+5403; 2606 380233 CONSTRAINT identity password_credentials pk_password_credentials admin
+5405; 2606 380235 CONSTRAINT identity users pk_users admin
+5431; 2606 380237 CONSTRAINT inventory return_restock_inbox PK_return_restock_inbox admin
+5407; 2606 380239 CONSTRAINT inventory __ef_migrations_history pk___ef_migrations_history admin
+5410; 2606 380241 CONSTRAINT inventory held_obligation_releases pk_held_obligation_releases admin
+5414; 2606 380243 CONSTRAINT inventory locations pk_locations admin
+5416; 2606 380245 CONSTRAINT inventory offer_allocations pk_offer_allocations admin
+5420; 2606 380247 CONSTRAINT inventory offer_inventory_changes pk_offer_inventory_changes admin
+5423; 2606 380249 CONSTRAINT inventory outbox_messages pk_outbox_messages admin
+5425; 2606 380251 CONSTRAINT inventory reservation_consumptions pk_reservation_consumptions admin
+5428; 2606 380253 CONSTRAINT inventory reservations pk_reservations admin
+5434; 2606 380255 CONSTRAINT inventory stock_positions pk_stock_positions admin
+5436; 2606 380257 CONSTRAINT localization __ef_migrations_history pk___ef_migrations_history admin
+5441; 2606 380259 CONSTRAINT localization languages pk_languages admin
+5443; 2606 380261 CONSTRAINT localization outbox_messages pk_outbox_messages admin
+5445; 2606 380263 CONSTRAINT media __ef_migrations_history pk___ef_migrations_history admin
+5448; 2606 380265 CONSTRAINT media asset_owner_bindings pk_asset_owner_bindings admin
+5451; 2606 380267 CONSTRAINT media asset_owner_occurrences pk_asset_owner_occurrences admin
+5456; 2606 380269 CONSTRAINT media assets pk_assets admin
+5459; 2606 380271 CONSTRAINT media outbox_messages pk_outbox_messages admin
+5461; 2606 380273 CONSTRAINT notification __ef_migrations_history pk___ef_migrations_history admin
+5464; 2606 380275 CONSTRAINT notification outbox_messages pk_outbox_messages admin
+5470; 2606 380277 CONSTRAINT notification user_notifications pk_user_notifications admin
+5472; 2606 380279 CONSTRAINT offer __ef_migrations_history pk___ef_migrations_history admin
+5475; 2606 380281 CONSTRAINT offer offer_history pk_offer_history admin
+5978; 2606 381744 CONSTRAINT offer offer_shipping_methods pk_offer_shipping_methods admin
+5479; 2606 380283 CONSTRAINT offer offers pk_offers admin
+5482; 2606 380285 CONSTRAINT offer outbox_messages pk_outbox_messages admin
+5980; 2606 381851 CONSTRAINT offer reference_fences reference_fences_pkey admin
+5484; 2606 380287 CONSTRAINT operator_profile __ef_migrations_history pk___ef_migrations_history admin
+5486; 2606 380289 CONSTRAINT operator_profile operator_profiles pk_operator_profiles admin
+5489; 2606 380291 CONSTRAINT operator_profile outbox_messages pk_outbox_messages admin
+5491; 2606 380293 CONSTRAINT order __ef_migrations_history pk___ef_migrations_history admin
+5493; 2606 380295 CONSTRAINT order cart_shipping_drafts pk_cart_shipping_drafts admin
+5496; 2606 380297 CONSTRAINT order cart_shipping_group_lines pk_cart_shipping_group_lines admin
+5500; 2606 380299 CONSTRAINT order cart_shipping_groups pk_cart_shipping_groups admin
+5504; 2606 380301 CONSTRAINT order checkout_abuse_block_events pk_checkout_abuse_block_events admin
+5506; 2606 380303 CONSTRAINT order checkout_abuse_customer_locks pk_checkout_abuse_customer_locks admin
+5509; 2606 380305 CONSTRAINT order checkout_admin_view_acks pk_checkout_admin_view_acks admin
+5512; 2606 380307 CONSTRAINT order checkout_operational_notes pk_checkout_operational_notes admin
+5517; 2606 380309 CONSTRAINT order checkout_processes pk_checkout_processes admin
+5521; 2606 380311 CONSTRAINT order checkout_reservation_commits pk_checkout_reservation_commits admin
+5526; 2606 380313 CONSTRAINT order checkouts pk_checkouts admin
+5530; 2606 380315 CONSTRAINT order order_line_obligation_closures pk_order_line_obligation_closures admin
+5535; 2606 380317 CONSTRAINT order order_lines pk_order_lines admin
+5538; 2606 380319 CONSTRAINT order order_operational_group_occurrence_members pk_order_operational_group_occurrence_members admin
+5541; 2606 380321 CONSTRAINT order order_operational_group_occurrences pk_order_operational_group_occurrences admin
+5544; 2606 380323 CONSTRAINT order order_shipping_group_lines pk_order_shipping_group_lines admin
+5550; 2606 380325 CONSTRAINT order order_shipping_groups pk_order_shipping_groups admin
+5554; 2606 380327 CONSTRAINT order outbox_messages pk_outbox_messages admin
+5556; 2606 380329 CONSTRAINT order payment_inbox pk_payment_inbox admin
+5558; 2606 380331 CONSTRAINT order pending_payment_card_hides pk_pending_payment_card_hides admin
+5563; 2606 380333 CONSTRAINT order reservation_cycle_events pk_reservation_cycle_events admin
+5566; 2606 380335 CONSTRAINT order reservation_cycles pk_reservation_cycles admin
+5572; 2606 380337 CONSTRAINT order seller_orders pk_seller_orders admin
+5576; 2606 380339 CONSTRAINT order shipment_dispatch_plans pk_shipment_dispatch_plans admin
+5579; 2606 380341 CONSTRAINT page_composition __ef_migrations_history pk___ef_migrations_history admin
+5582; 2606 380343 CONSTRAINT page_composition outbox_messages pk_outbox_messages admin
+5585; 2606 380345 CONSTRAINT page_composition page_definitions pk_page_definitions admin
+5588; 2606 380347 CONSTRAINT page_composition page_sections pk_page_sections admin
+5590; 2606 380349 CONSTRAINT party __ef_migrations_history pk___ef_migrations_history admin
+5593; 2606 380351 CONSTRAINT party memberships pk_memberships admin
+5596; 2606 380353 CONSTRAINT party organization_relationships pk_organization_relationships admin
+5599; 2606 380355 CONSTRAINT party outbox_messages pk_outbox_messages admin
+5601; 2606 380357 CONSTRAINT party parties pk_parties admin
+5604; 2606 380359 CONSTRAINT party party_capabilities pk_party_capabilities admin
+5607; 2606 380361 CONSTRAINT party user_party_links pk_user_party_links admin
+5623; 2606 380363 CONSTRAINT payment payment_method_hold_overrides payment_method_hold_overrides_pkey admin
+5609; 2606 380365 CONSTRAINT payment __ef_migrations_history pk___ef_migrations_history admin
+5612; 2606 380367 CONSTRAINT payment allocations pk_allocations admin
+5617; 2606 380369 CONSTRAINT payment attempts pk_attempts admin
+5620; 2606 380371 CONSTRAINT payment outbox_messages pk_outbox_messages admin
+5989; 2606 388054 CONSTRAINT payment payment_method_translations pk_payment_method_translations admin
+5986; 2606 388049 CONSTRAINT payment payment_methods pk_payment_methods admin
+5628; 2606 380373 CONSTRAINT payment payments pk_payments admin
+5632; 2606 380375 CONSTRAINT payment proof_assets proof_assets_pkey admin
+5634; 2606 380377 CONSTRAINT platform_probe __ef_migrations_history pk___ef_migrations_history admin
+5637; 2606 380379 CONSTRAINT platform_probe outbox_messages pk_outbox_messages admin
+5639; 2606 380381 CONSTRAINT platform_probe probe_records pk_probe_records admin
+5641; 2606 380383 CONSTRAINT pricing __ef_migrations_history pk___ef_migrations_history admin
+5645; 2606 380385 CONSTRAINT pricing offer_price_changes pk_offer_price_changes admin
+5648; 2606 380387 CONSTRAINT pricing outbox_messages pk_outbox_messages admin
+5651; 2606 380389 CONSTRAINT pricing prices pk_prices admin
+5653; 2606 380391 CONSTRAINT product_qna __ef_migrations_history pk___ef_migrations_history admin
+5656; 2606 380393 CONSTRAINT product_qna outbox_messages pk_outbox_messages admin
+5659; 2606 380395 CONSTRAINT product_qna product_answers pk_product_answers admin
+5662; 2606 380397 CONSTRAINT product_qna product_questions pk_product_questions admin
+5995; 2606 393387 CONSTRAINT promotion promotion_condition_nodes ak_promotion_condition_nodes_version_node_depth admin
+5664; 2606 380399 CONSTRAINT promotion __ef_migrations_history pk___ef_migrations_history admin
+6030; 2606 393541 CONSTRAINT promotion campaign_customer_edit_members pk_campaign_customer_edit_members admin
+6027; 2606 393528 CONSTRAINT promotion campaign_customer_edit_sessions pk_campaign_customer_edit_sessions admin
+6032; 2606 393749 CONSTRAINT promotion campaign_customer_matching_operations pk_campaign_customer_matching_operations admin
+6023; 2606 393511 CONSTRAINT promotion campaign_customer_selection_members pk_campaign_customer_selection_members admin
+6019; 2606 393499 CONSTRAINT promotion campaign_customer_selection_sets pk_campaign_customer_selection_sets admin
+6034; 2606 393765 CONSTRAINT promotion campaign_customer_target_trees pk_campaign_customer_target_trees admin
+6006; 2606 393426 CONSTRAINT promotion commercial_campaigns pk_commercial_campaigns admin
+5669; 2606 380401 CONSTRAINT promotion merchandising_campaign_offers pk_merchandising_campaign_offers admin
+5671; 2606 380403 CONSTRAINT promotion merchandising_campaign_translations pk_merchandising_campaign_translations admin
+5678; 2606 380405 CONSTRAINT promotion merchandising_campaigns pk_merchandising_campaigns admin
+5680; 2606 380407 CONSTRAINT promotion merchandising_promotion_type_translations pk_merchandising_promotion_type_translations admin
+5684; 2606 380409 CONSTRAINT promotion merchandising_promotion_types pk_merchandising_promotion_types admin
+5687; 2606 380411 CONSTRAINT promotion outbox_messages pk_outbox_messages admin
+6003; 2606 393458 CONSTRAINT promotion promotion_condition_members pk_promotion_condition_members admin
+6000; 2606 393385 CONSTRAINT promotion promotion_condition_nodes pk_promotion_condition_nodes admin
+6009; 2606 393450 CONSTRAINT promotion promotion_condition_selection_sets pk_promotion_condition_selection_sets admin
+6017; 2606 393485 CONSTRAINT promotion promotion_selection_edit_members pk_promotion_selection_edit_members admin
+6014; 2606 393472 CONSTRAINT promotion promotion_selection_edit_sessions pk_promotion_selection_edit_sessions admin
+5993; 2606 393371 CONSTRAINT promotion promotion_versions pk_promotion_versions admin
+5692; 2606 380413 CONSTRAINT promotion promotions pk_promotions admin
+5703; 2606 380415 CONSTRAINT returns customer_return_receipts ak_customer_return_receipts_return_request_id_return_receipt_id admin
+5727; 2606 380417 CONSTRAINT returns return_items ak_return_items_return_request_id_return_item_id admin
+5694; 2606 380419 CONSTRAINT returns __ef_migrations_history pk___ef_migrations_history admin
+5701; 2606 380421 CONSTRAINT returns customer_return_receipt_lines pk_customer_return_receipt_lines admin
+5707; 2606 380423 CONSTRAINT returns customer_return_receipts pk_customer_return_receipts admin
+5709; 2606 380425 CONSTRAINT returns outbox_messages pk_outbox_messages admin
+5713; 2606 380427 CONSTRAINT returns refund_attempts pk_refund_attempts admin
+5718; 2606 380429 CONSTRAINT returns return_delivery_allocations pk_return_delivery_allocations admin
+5722; 2606 380431 CONSTRAINT returns return_item_custody pk_return_item_custody admin
+5725; 2606 380433 CONSTRAINT returns return_item_resolutions pk_return_item_resolutions admin
+5731; 2606 380435 CONSTRAINT returns return_items pk_return_items admin
+5734; 2606 380437 CONSTRAINT returns return_request_decision_revisions pk_return_request_decision_revisions admin
+5736; 2606 380439 CONSTRAINT returns return_request_decisions pk_return_request_decisions admin
+5743; 2606 380441 CONSTRAINT returns return_requests pk_return_requests admin
+5745; 2606 380443 CONSTRAINT reviews __ef_migrations_history pk___ef_migrations_history admin
+5748; 2606 380445 CONSTRAINT reviews outbox_messages pk_outbox_messages admin
+5752; 2606 380447 CONSTRAINT reviews product_reviews pk_product_reviews admin
+5754; 2606 380449 CONSTRAINT settlement __ef_migrations_history pk___ef_migrations_history admin
+5757; 2606 380451 CONSTRAINT settlement commission_policies pk_commission_policies admin
+5759; 2606 380453 CONSTRAINT settlement outbox_messages pk_outbox_messages admin
+5761; 2606 380455 CONSTRAINT settlement payment_inbox pk_payment_inbox admin
+5765; 2606 380457 CONSTRAINT settlement payout_attempts pk_payout_attempts admin
+5771; 2606 380459 CONSTRAINT settlement payout_requests pk_payout_requests admin
+5773; 2606 380461 CONSTRAINT settlement refund_inbox pk_refund_inbox admin
+5776; 2606 380463 CONSTRAINT settlement seller_payout_profiles pk_seller_payout_profiles admin
+5779; 2606 380465 CONSTRAINT settlement settlement_accounts pk_settlement_accounts admin
+5785; 2606 380467 CONSTRAINT settlement settlement_entries pk_settlement_entries admin
+5788; 2606 380469 CONSTRAINT settlement settlement_statements pk_settlement_statements admin
+5795; 2606 380471 CONSTRAINT settlement shipping_group_fees pk_shipping_group_fees admin
+5797; 2606 380473 CONSTRAINT shipping __ef_migrations_history pk___ef_migrations_history admin
+5799; 2606 380475 CONSTRAINT shipping authoring_carrier_schedule_days pk_authoring_carrier_schedule_days admin
+5801; 2606 380477 CONSTRAINT shipping authoring_carrier_schedules pk_authoring_carrier_schedules admin
+5803; 2606 380479 CONSTRAINT shipping authoring_draft_translations pk_authoring_draft_translations admin
+5806; 2606 380481 CONSTRAINT shipping authoring_drafts pk_authoring_drafts admin
+5809; 2606 380483 CONSTRAINT shipping authoring_group_titles pk_authoring_group_titles admin
+5811; 2606 380485 CONSTRAINT shipping authoring_method_settings pk_authoring_method_settings admin
+5813; 2606 380487 CONSTRAINT shipping authoring_processing_schedule_days pk_authoring_processing_schedule_days admin
+5815; 2606 380489 CONSTRAINT shipping authoring_processing_schedules pk_authoring_processing_schedules admin
+5818; 2606 380491 CONSTRAINT shipping authoring_rate_rows pk_authoring_rate_rows admin
+5820; 2606 380493 CONSTRAINT shipping authoring_region_groups pk_authoring_region_groups admin
+5823; 2606 380495 CONSTRAINT shipping authoring_revision_snapshots pk_authoring_revision_snapshots admin
+5827; 2606 380497 CONSTRAINT shipping authoring_selected_areas pk_authoring_selected_areas admin
+5830; 2606 380499 CONSTRAINT shipping authoring_weekly_schedule_days pk_authoring_weekly_schedule_days admin
+5832; 2606 380501 CONSTRAINT shipping authoring_weekly_schedules pk_authoring_weekly_schedules admin
+5834; 2606 380503 CONSTRAINT shipping carrier_accounts pk_carrier_accounts admin
+5839; 2606 380505 CONSTRAINT shipping carrier_destination_mappings pk_carrier_destination_mappings admin
+5845; 2606 380507 CONSTRAINT shipping carrier_method_bindings pk_carrier_method_bindings admin
+5849; 2606 380509 CONSTRAINT shipping carrier_reference_values pk_carrier_reference_values admin
+5851; 2606 380511 CONSTRAINT shipping carrier_secret_materials pk_carrier_secret_materials admin
+5853; 2606 380513 CONSTRAINT shipping carrier_shipment_operations pk_carrier_shipment_operations admin
+5857; 2606 380515 CONSTRAINT shipping carrier_shipment_package_completions pk_carrier_shipment_package_completions admin
+5860; 2606 380517 CONSTRAINT shipping carrier_shipment_sender_completions pk_carrier_shipment_sender_completions admin
+5864; 2606 380519 CONSTRAINT shipping coverage_grants pk_coverage_grants admin
+5868; 2606 380521 CONSTRAINT shipping method_coverages pk_method_coverages admin
+5871; 2606 380523 CONSTRAINT shipping operating_schedules pk_operating_schedules admin
+5875; 2606 380525 CONSTRAINT shipping operating_windows pk_operating_windows admin
+5878; 2606 380527 CONSTRAINT shipping outbox_messages pk_outbox_messages admin
+5881; 2606 380529 CONSTRAINT shipping packaging_policies pk_packaging_policies admin
+5885; 2606 380531 CONSTRAINT shipping rate_policies pk_rate_policies admin
+5888; 2606 380533 CONSTRAINT shipping selected_captured_revisions pk_selected_captured_revisions admin
+5837; 2606 380535 CONSTRAINT shipping carrier_accounts ux_carrier_accounts_secret_reference admin
+5841; 2606 380537 CONSTRAINT shipping carrier_destination_mappings ux_carrier_destination_mappings_account_city admin
+5843; 2606 380539 CONSTRAINT shipping carrier_destination_mappings ux_carrier_destination_mappings_account_external admin
+5847; 2606 380541 CONSTRAINT shipping carrier_method_bindings ux_carrier_method_bindings_draft admin
+5855; 2606 380543 CONSTRAINT shipping carrier_shipment_operations ux_carrier_shipment_operations_key admin
+5891; 2606 380545 CONSTRAINT story __ef_migrations_history pk___ef_migrations_history admin
+5894; 2606 380547 CONSTRAINT story command_occurrences pk_command_occurrences admin
+5897; 2606 380549 CONSTRAINT story outbox_messages pk_outbox_messages admin
+5903; 2606 380551 CONSTRAINT story stories pk_stories admin
+5906; 2606 380553 CONSTRAINT story story_items pk_story_items admin
+5908; 2606 380555 CONSTRAINT support __ef_migrations_history pk___ef_migrations_history admin
+5911; 2606 380557 CONSTRAINT support outbox_messages pk_outbox_messages admin
+5917; 2606 380559 CONSTRAINT support support_tickets pk_support_tickets admin
+5921; 2606 380561 CONSTRAINT support ticket_messages pk_ticket_messages admin
+5923; 2606 380563 CONSTRAINT tax __ef_migrations_history pk___ef_migrations_history admin
+5926; 2606 380565 CONSTRAINT tax categories pk_categories admin
+5928; 2606 380567 CONSTRAINT tax offer_classifications pk_offer_classifications admin
+5931; 2606 380569 CONSTRAINT tax outbox_messages pk_outbox_messages admin
+5934; 2606 380571 CONSTRAINT tax rules pk_rules admin
+5936; 2606 380573 CONSTRAINT user_preference __ef_migrations_history pk___ef_migrations_history admin
+5939; 2606 380575 CONSTRAINT user_preference outbox_messages pk_outbox_messages admin
+5942; 2606 380577 CONSTRAINT user_preference ui_preferences pk_ui_preferences admin
+5944; 2606 380579 CONSTRAINT user_preference user_preferences pk_user_preferences admin
+5946; 2606 380581 CONSTRAINT wallet __ef_migrations_history pk___ef_migrations_history admin
+5951; 2606 380583 CONSTRAINT wallet gift_card_redemptions pk_gift_card_redemptions admin
+5956; 2606 380585 CONSTRAINT wallet gift_cards pk_gift_cards admin
+5959; 2606 380587 CONSTRAINT wallet outbox_messages pk_outbox_messages admin
+5962; 2606 380589 CONSTRAINT wallet wallet_accounts pk_wallet_accounts admin
+5966; 2606 380591 CONSTRAINT wallet wallet_ledger_entries pk_wallet_ledger_entries admin
+5968; 2606 380593 CONSTRAINT wishlist __ef_migrations_history pk___ef_migrations_history admin
+5971; 2606 380595 CONSTRAINT wishlist outbox_messages pk_outbox_messages admin
+5975; 2606 380597 CONSTRAINT wishlist wishlist_items pk_wishlist_items admin
+4942; 1259 380598 INDEX access_control ix_access_audit_events_at admin
+4943; 1259 380599 INDEX access_control ix_access_audit_events_seller_scope_id_at admin
+4946; 1259 380600 INDEX access_control ix_outbox_messages_pending admin
+4949; 1259 380601 INDEX access_control ix_platform_seller_ceilings_seller_party_id admin
+4950; 1259 380602 INDEX access_control ix_platform_seller_ceilings_seller_party_id_permission_id_scop admin
+4953; 1259 380603 INDEX access_control ix_role_permissions_role_id admin
+4954; 1259 380604 INDEX access_control ix_role_permissions_role_id_permission_id_scope_kind_scope_res admin
+4957; 1259 380605 INDEX access_control ix_roles_owner_scope_kind_owner_scope_id_code admin
+4958; 1259 380606 INDEX access_control ix_roles_owner_scope_kind_owner_scope_id_is_archived admin
+4961; 1259 380607 INDEX access_control ix_user_role_assignments_owner_scope_kind_owner_scope_id_user_ admin
+4962; 1259 380608 INDEX access_control ix_user_role_assignments_role_id admin
+4963; 1259 380609 INDEX access_control ix_user_role_assignments_user_id_role_id_owner_scope_kind_owne admin
+4968; 1259 380610 INDEX address_book ix_customer_addresses_one_default_per_owner admin
+4969; 1259 380611 INDEX address_book ix_customer_addresses_owner_user_id_created_at admin
+4972; 1259 380612 INDEX address_book ix_outbox_messages_pending admin
+4977; 1259 380613 INDEX bulk_inquiry ix_bulk_purchase_inquiries_product_id_created_at admin
+4980; 1259 380614 INDEX bulk_inquiry ix_outbox_messages_pending admin
+4985; 1259 380615 INDEX cart ix_cart_lines_cart_id_offer_id admin
+4986; 1259 381863 INDEX cart ix_cart_lines_offer_id admin
+4989; 1259 380616 INDEX cart ix_carts_expires_at admin
+4990; 1259 380617 INDEX cart ix_carts_owner_user_id admin
+4993; 1259 380618 INDEX cart ix_outbox_messages_pending admin
+4998; 1259 380619 INDEX catalog ix_attribute_definitions_code admin
+5001; 1259 380620 INDEX catalog ix_attribute_options_definition_id_code admin
+5006; 1259 380621 INDEX catalog ix_categories_parent_category_id_sort_order admin
+5009; 1259 380622 INDEX catalog ix_category_attribute_bindings_category_id_definition_id admin
+5010; 1259 380623 INDEX catalog ix_category_attribute_bindings_definition_id admin
+5013; 1259 380624 INDEX catalog ix_category_facet_configurations_category_id_definition_id admin
+5014; 1259 380625 INDEX catalog ix_category_facet_configurations_definition_id admin
+5017; 1259 380626 INDEX catalog ix_category_slug_histories_category_id admin
+5018; 1259 380627 INDEX catalog ix_category_slug_histories_locale_old_slug admin
+5021; 1259 380628 INDEX catalog ix_category_tag_assignments_category_id_tag_id admin
+5022; 1259 380629 INDEX catalog ix_category_tag_assignments_tag_id admin
+5025; 1259 380630 INDEX catalog ix_category_translations_category_id_locale admin
+5026; 1259 380631 INDEX catalog ix_category_translations_locale_slug admin
+5029; 1259 380632 INDEX catalog ix_localized_texts_owner_kind_owner_id_field_key_locale admin
+5032; 1259 380633 INDEX catalog ix_mega_menu_item_translations_mega_menu_item_id_locale admin
+5035; 1259 380634 INDEX catalog ix_mega_menu_items_category_id admin
+5036; 1259 380635 INDEX catalog ix_mega_menu_items_parent_mega_menu_item_id_sort_order admin
+5039; 1259 380636 INDEX catalog ix_outbox_messages_pending admin
+5042; 1259 380637 INDEX catalog ix_product_attribute_values_definition_id admin
+5043; 1259 380638 INDEX catalog ix_product_attribute_values_product_id_definition_id admin
+5046; 1259 380639 INDEX catalog ix_product_categories_category_id admin
+5047; 1259 380640 INDEX catalog ix_product_categories_category_id_role admin
+5048; 1259 380641 INDEX catalog ix_product_categories_one_primary_per_product admin
+5049; 1259 380642 INDEX catalog ix_product_categories_product_id_category_id admin
+5052; 1259 380643 INDEX catalog ix_product_history_entries_product_id_occurred_at admin
+5053; 1259 380644 INDEX catalog ix_product_history_entries_product_id_section_occurred_at admin
+5056; 1259 380645 INDEX catalog ix_product_media_references_product_id_display_order admin
+5057; 1259 380646 INDEX catalog ix_product_media_references_product_id_media_asset_id admin
+5060; 1259 380647 INDEX catalog ix_product_tag_assignments_product_id_tag_id admin
+5061; 1259 380648 INDEX catalog ix_product_tag_assignments_tag_id admin
+5064; 1259 380649 INDEX catalog ix_product_variant_axes_definition_id admin
+5065; 1259 380650 INDEX catalog ix_product_variant_axes_product_id_definition_id admin
+5068; 1259 380651 INDEX catalog ix_products_brand_id admin
+5074; 1259 380652 INDEX catalog ix_reservation_policy_audit_occurred admin
+5085; 1259 380653 INDEX catalog ix_store_landing_page_sections_page_id_sort admin
+5091; 1259 380654 INDEX catalog ix_store_menu_items_menu_parent_sort admin
+5094; 1259 380655 INDEX catalog ix_store_menus_locale_menu_key admin
+5099; 1259 380656 INDEX catalog ix_store_templates_key admin
+5102; 1259 380657 INDEX catalog ix_tags_code admin
+5105; 1259 380658 INDEX catalog ix_template_attribute_definitions_template_code admin
+5106; 1259 380659 INDEX catalog ix_template_attribute_definitions_template_id admin
+5109; 1259 380660 INDEX catalog ix_template_attribute_options_definition_code admin
+5112; 1259 380661 INDEX catalog ix_template_brands_template_id admin
+5115; 1259 380662 INDEX catalog ix_template_categories_template_id admin
+5116; 1259 380663 INDEX catalog ix_template_categories_template_parent_sort admin
+5119; 1259 380664 INDEX catalog ix_template_category_attribute_bindings_category_definition admin
+5122; 1259 380665 INDEX catalog ix_template_category_facet_configurations_category_definition admin
+5125; 1259 380666 INDEX catalog ix_template_category_slug_histories_locale_old_slug admin
+5128; 1259 380667 INDEX catalog ix_template_category_tag_assignments_category_tag admin
+5131; 1259 380668 INDEX catalog ix_template_category_translations_category_locale admin
+5132; 1259 380669 INDEX catalog ix_template_category_translations_locale_slug admin
+5135; 1259 380670 INDEX catalog ix_template_localized_texts_owner_field_locale admin
+5138; 1259 380671 INDEX catalog ix_template_mega_menu_item_translations_item_locale admin
+5141; 1259 380672 INDEX catalog ix_template_mega_menu_items_category_id admin
+5142; 1259 380673 INDEX catalog ix_template_mega_menu_items_parent_sort admin
+5145; 1259 380674 INDEX catalog ix_template_product_attribute_values_product_definition admin
+5148; 1259 380675 INDEX catalog ix_template_product_categories_category_role admin
+5149; 1259 380676 INDEX catalog ix_template_product_categories_one_primary_per_product admin
+5150; 1259 380677 INDEX catalog ix_template_product_categories_product_category admin
+5153; 1259 380678 INDEX catalog ix_template_product_history_entries_product_occurred admin
+5156; 1259 380679 INDEX catalog ix_template_product_media_references_product_media admin
+5157; 1259 380680 INDEX catalog ix_template_product_media_references_product_order admin
+5160; 1259 380681 INDEX catalog ix_template_product_tag_assignments_product_tag admin
+5163; 1259 380682 INDEX catalog ix_template_product_variant_axes_product_definition admin
+5166; 1259 380683 INDEX catalog ix_template_products_template_id admin
+5169; 1259 380684 INDEX catalog ix_template_store_landing_page_sections_page_sort admin
+5172; 1259 380685 INDEX catalog ix_template_store_landing_pages_template_id admin
+5173; 1259 380686 INDEX catalog ix_template_store_landing_pages_template_locale_slug admin
+5176; 1259 380687 INDEX catalog ix_template_tags_template_code admin
+5177; 1259 380688 INDEX catalog ix_template_tags_template_id admin
+5180; 1259 380689 INDEX catalog ix_template_variant_attribute_values_variant_definition admin
+5183; 1259 380690 INDEX catalog ix_template_variants_product_fingerprint admin
+5186; 1259 380691 INDEX catalog ix_unit_of_measure_translations_unit_language admin
+5189; 1259 380692 INDEX catalog ix_units_of_measure_code admin
+5192; 1259 380693 INDEX catalog ix_variant_attribute_values_definition_id admin
+5193; 1259 380694 INDEX catalog ix_variant_attribute_values_variant_id_definition_id admin
+5196; 1259 380695 INDEX catalog ix_variants_product_id_combination_fingerprint admin
+5073; 1259 380696 INDEX catalog ux_reservation_cycle_policy_scope admin
+5090; 1259 380697 INDEX catalog ux_store_landing_pages_locale_slug admin
+5201; 1259 380698 INDEX content ix_article_comments_article_id_created_at admin
+5202; 1259 380699 INDEX content ix_article_comments_article_id_status_created_at admin
+5205; 1259 380700 INDEX content ix_article_history_article_id_occurred_at admin
+5208; 1259 380701 INDEX content ix_article_media_article_id_display_order admin
+5209; 1259 380702 INDEX content ix_article_media_media_asset_id admin
+5212; 1259 380703 INDEX content ix_article_tags_tag_id admin
+5215; 1259 380704 INDEX content ix_articles_author_id admin
+5216; 1259 380705 INDEX content ix_articles_category_id admin
+5217; 1259 380706 INDEX content ix_articles_locale_slug admin
+5218; 1259 380707 INDEX content ix_articles_slug_locale admin
+5219; 1259 380708 INDEX content ix_articles_status_category_publish_date admin
+5220; 1259 380709 INDEX content ix_articles_status_publish_date admin
+5223; 1259 380710 INDEX content ix_authors_is_active_display_name admin
+5224; 1259 380711 INDEX content ix_authors_slug admin
+5227; 1259 380712 INDEX content ix_categories_language_code_parent_category_id_sort_order admin
+5228; 1259 380713 INDEX content ix_categories_language_code_slug admin
+5231; 1259 380714 INDEX content ix_outbox_messages_pending admin
+5234; 1259 380715 INDEX content ix_tags_language_code_is_active_name admin
+5235; 1259 380716 INDEX content ix_tags_language_code_normalized_name admin
+6054; 1259 393929 INDEX customer_audience ix_audience_bulk_expiry admin
+6047; 1259 393907 INDEX customer_audience ix_audience_current_reference admin
+6048; 1259 393906 INDEX customer_audience ix_audience_customer_history admin
+6039; 1259 393902 INDEX customer_audience ix_audience_master_active admin
+6049; 1259 393903 INDEX customer_audience ix_audience_period_master_scope admin
+6052; 1259 393905 INDEX customer_audience ux_audience_current_group admin
+6053; 1259 393904 INDEX customer_audience ux_audience_current_level admin
+6042; 1259 393901 INDEX customer_audience ux_audience_master_code admin
+5242; 1259 380717 INDEX customer_profile ix_outbox_messages_pending admin
+5247; 1259 380718 INDEX fulfillment ix_consolidated_package_members_package_id admin
+5248; 1259 380719 INDEX fulfillment ix_consolidated_package_members_shipment_active admin
+5251; 1259 380720 INDEX fulfillment ix_consolidated_packages_checkout_id admin
+5252; 1259 380721 INDEX fulfillment ix_consolidated_packages_package_number admin
+5255; 1259 380722 INDEX fulfillment ix_courier_return_claim_alloc_cancelled_parcel admin
+5256; 1259 380723 INDEX fulfillment ix_courier_return_claim_allocations_claim_id admin
+5257; 1259 380724 INDEX fulfillment ix_courier_return_claim_allocations_held_reservation_id admin
+5260; 1259 380725 INDEX fulfillment ix_courier_return_claim_lines_active_key admin
+5261; 1259 380726 INDEX fulfillment ix_courier_return_claim_lines_claim_id admin
+5264; 1259 380727 INDEX fulfillment ix_courier_return_claims_fulfillment_id admin
+5265; 1259 380728 INDEX fulfillment ix_courier_return_claims_return_request_id admin
+5266; 1259 380729 INDEX fulfillment ix_courier_return_claims_shipment_id admin
+5267; 1259 380730 INDEX fulfillment ix_courier_return_claims_shipment_return_receipt_id admin
+5272; 1259 380731 INDEX fulfillment ix_damaged_goods_resolutions_fulfillment_id admin
+5273; 1259 380732 INDEX fulfillment ix_damaged_goods_resolutions_replacement_reservation_id admin
+5274; 1259 380733 INDEX fulfillment ix_damaged_goods_resolutions_replacement_shipment_id admin
+5275; 1259 380734 INDEX fulfillment ix_damaged_goods_resolutions_shipment_id admin
+5279; 1259 380735 INDEX fulfillment ix_fulfillments_checkout_id admin
+5280; 1259 380736 INDEX fulfillment ix_fulfillments_seller_order_id admin
+5281; 1259 380737 INDEX fulfillment ix_fulfillments_seller_party_id admin
+5284; 1259 380738 INDEX fulfillment ix_items_fulfillment_id admin
+5285; 1259 380739 INDEX fulfillment ix_items_shipping_group_id admin
+5288; 1259 380740 INDEX fulfillment ix_outbox_messages_pending admin
+5293; 1259 380741 INDEX fulfillment ix_shipment_items_shipment_id admin
+5296; 1259 380742 INDEX fulfillment ix_shipment_return_receipt_items_shipment_return_receipt_id admin
+5300; 1259 380743 INDEX fulfillment ix_shipment_return_receipts_fulfillment_id admin
+5304; 1259 380744 INDEX fulfillment ix_shipments_damaged_resolution_id admin
+5305; 1259 380745 INDEX fulfillment ix_shipments_fulfillment_id admin
+5306; 1259 380746 INDEX fulfillment ix_shipments_resend_of_shipment_id admin
+5307; 1259 380747 INDEX fulfillment ix_shipments_shipping_group_id admin
+5308; 1259 380748 INDEX fulfillment ix_shipments_tracking_reference admin
+5312; 1259 380749 INDEX fulfillment ix_shipping_groups_fulfillment_group admin
+5313; 1259 380750 INDEX fulfillment ix_shipping_groups_fulfillment_id admin
+5316; 1259 380751 INDEX fulfillment ix_shipping_method_translations_method_lang admin
+5319; 1259 380752 INDEX fulfillment ix_shipping_methods_legacy_service_code admin
+5320; 1259 380753 INDEX fulfillment ix_shipping_methods_method_code admin
+5324; 1259 380754 INDEX fulfillment ix_shipping_service_option_translations_option_lang admin
+5327; 1259 380755 INDEX fulfillment ix_shipping_service_options_service_code admin
+5328; 1259 380756 INDEX fulfillment ix_shipping_service_options_service_id admin
+5331; 1259 380757 INDEX fulfillment ix_shipping_service_translations_service_lang admin
+5334; 1259 380758 INDEX fulfillment ix_shipping_services_code admin
+5337; 1259 380759 INDEX fulfillment ix_shipping_type_translations_type_language admin
+5340; 1259 380760 INDEX fulfillment ix_shipping_types_active_sort admin
+5341; 1259 380761 INDEX fulfillment ix_shipping_types_code admin
+5270; 1259 380762 INDEX fulfillment ux_courier_return_claims_active_key admin
+5271; 1259 380763 INDEX fulfillment ux_courier_return_claims_fulfillment_occurrence admin
+5278; 1259 380764 INDEX fulfillment ux_damaged_goods_resolutions_fulfillment_occurrence admin
+5299; 1259 380765 INDEX fulfillment ux_shipment_return_receipt_items_line_condition admin
+5303; 1259 380766 INDEX fulfillment ux_shipment_return_receipts_shipment admin
+5311; 1259 380767 INDEX fulfillment ux_shipments_shipping_dispatch_key admin
+5323; 1259 380768 INDEX fulfillment ux_shipping_methods_legacy_binding admin
+5346; 1259 380769 INDEX geography ix_administrative_area_name_translations_administrative_area_i admin
+5351; 1259 380770 INDEX geography ix_administrative_areas_country_id_code admin
+5352; 1259 380771 INDEX geography ix_administrative_areas_country_id_is_active admin
+5353; 1259 380772 INDEX geography ix_administrative_areas_parent_administrative_area_id_country_ admin
+5356; 1259 380773 INDEX geography ix_cities_administrative_area_id_country_id admin
+5357; 1259 380774 INDEX geography ix_cities_country_id_administrative_area_id_is_active admin
+5358; 1259 380775 INDEX geography ix_cities_country_id_code admin
+5361; 1259 380776 INDEX geography ix_city_name_translations_city_id_language_id admin
+5364; 1259 380777 INDEX geography ix_countries_country_code admin
+5365; 1259 380778 INDEX geography ix_countries_is_active admin
+5368; 1259 380779 INDEX geography ix_country_name_translations_country_id_language_id admin
+5371; 1259 380780 INDEX geography ix_outbox_messages_pending admin
+5374; 1259 380781 INDEX geography ix_service_area_name_translations_service_area_id_language_id admin
+5377; 1259 380782 INDEX geography ix_service_areas_city_id_code admin
+5378; 1259 380783 INDEX geography ix_service_areas_city_id_is_active admin
+5383; 1259 380784 INDEX identity ix_auth_challenges_user_id admin
+5386; 1259 380785 INDEX identity ix_auth_sessions_user_id admin
+5389; 1259 380786 INDEX identity ix_external_identity_bindings_issuer_subject admin
+5392; 1259 380787 INDEX identity ix_login_identifiers_kind_normalized_value admin
+5393; 1259 380788 INDEX identity ix_login_identifiers_user_id admin
+5396; 1259 380789 INDEX identity ix_mfa_factor_enrollments_user_id_factor_kind admin
+5399; 1259 380790 INDEX identity ix_outbox_messages_pending admin
+5429; 1259 380791 INDEX inventory IX_return_restock_inbox_reservation_id admin
+5408; 1259 380792 INDEX inventory ix_held_obligation_releases_reservation_id admin
+5411; 1259 380793 INDEX inventory ix_locations_code admin
+5412; 1259 380794 INDEX inventory ix_locations_owner_kind_seller_party_id admin
+5417; 1259 380795 INDEX inventory ix_offer_inventory_changes_offer_id_occurred_at admin
+5418; 1259 380796 INDEX inventory ix_offer_inventory_changes_operation_id admin
+5421; 1259 380797 INDEX inventory ix_outbox_messages_pending admin
+5426; 1259 380798 INDEX inventory ix_reservations_idempotency_key admin
+5432; 1259 380799 INDEX inventory ix_stock_positions_offer_id_location_id admin
+5437; 1259 380800 INDEX localization ix_languages_code admin
+5438; 1259 380801 INDEX localization ix_languages_is_active_sort_order admin
+5439; 1259 380802 INDEX localization ix_languages_url_prefix admin
+5446; 1259 380803 INDEX media ix_asset_owner_bindings_tenant_id_seller_party_id_created_at admin
+5449; 1259 380804 INDEX media ix_asset_owner_occurrences_tenant_id_seller_party_id_created_at admin
+5452; 1259 380805 INDEX media ix_assets_created_at admin
+5453; 1259 380806 INDEX media ix_assets_original_file_name admin
+5454; 1259 380807 INDEX media ix_assets_storage_key admin
+5457; 1259 380808 INDEX media ix_outbox_messages_pending admin
+5462; 1259 380809 INDEX notification ix_outbox_messages_pending admin
+5465; 1259 380810 INDEX notification ix_user_notifications_recipient_kind_recipient_actor_user_id_c admin
+5466; 1259 380811 INDEX notification ix_user_notifications_recipient_kind_recipient_party_id_create admin
+5467; 1259 380812 INDEX notification ix_user_notifications_recipient_kind_recipient_party_id_is_rea admin
+5468; 1259 380813 INDEX notification ix_user_notifications_recipient_kind_recipient_party_id_source admin
+5473; 1259 380814 INDEX offer ix_offer_history_offer_id_occurred_at admin
+5976; 1259 381750 INDEX offer ix_offer_shipping_methods_offer_id admin
+5476; 1259 380815 INDEX offer ix_offers_seller_party_id_catalog_variant_id_channel admin
+5477; 1259 380816 INDEX offer ix_offers_seller_party_id_seller_sku admin
+5480; 1259 380817 INDEX offer ix_outbox_messages_pending admin
+5487; 1259 380818 INDEX operator_profile ix_outbox_messages_pending admin
+5494; 1259 380819 INDEX order ix_cart_shipping_group_lines_group admin
+5498; 1259 380820 INDEX order ix_cart_shipping_groups_cart admin
+5502; 1259 380821 INDEX order ix_checkout_abuse_block_events_customer_occurred admin
+5507; 1259 380822 INDEX order ix_checkout_admin_view_acks_checkout_id_viewed_at admin
+5510; 1259 380823 INDEX order ix_checkout_operational_notes_checkout_id_created_at admin
+5513; 1259 380824 INDEX order ix_checkout_processes_cart admin
+5514; 1259 380825 INDEX order ix_checkout_processes_checkout admin
+5515; 1259 380826 INDEX order ix_checkout_processes_correlation admin
+5519; 1259 380827 INDEX order ix_checkout_reservation_commits_customer_occurred admin
+5523; 1259 380828 INDEX order ix_checkouts_cart_id admin
+5524; 1259 380829 INDEX order ix_checkouts_idempotency_key admin
+5527; 1259 380830 INDEX order ix_order_line_obligation_closures_line admin
+5528; 1259 380831 INDEX order ix_order_line_obligation_closures_seller_order admin
+5532; 1259 380832 INDEX order ix_order_lines_category_id_snapshot admin
+5533; 1259 380833 INDEX order ix_order_lines_seller_order_id admin
+5536; 1259 380834 INDEX order ix_order_operational_group_occurrence_members_occurrence admin
+5539; 1259 380835 INDEX order ix_order_operational_group_occurrences_checkout admin
+5542; 1259 380836 INDEX order ix_order_shipping_group_lines_group admin
+5546; 1259 380837 INDEX order ix_order_shipping_groups_accepted_snapshot_id admin
+5547; 1259 380838 INDEX order ix_order_shipping_groups_checkout admin
+5548; 1259 380839 INDEX order ix_order_shipping_groups_seller_order admin
+5552; 1259 380840 INDEX order ix_outbox_messages_pending admin
+5561; 1259 380841 INDEX order ix_reservation_cycle_events_checkout_at admin
+5564; 1259 380842 INDEX order ix_reservation_cycles_correlation admin
+5569; 1259 380843 INDEX order ix_seller_orders_checkout_id admin
+5570; 1259 380844 INDEX order ix_seller_orders_order_number admin
+5573; 1259 380845 INDEX order ix_shipment_dispatch_plans_checkout admin
+5574; 1259 380846 INDEX order ix_shipment_dispatch_plans_seller_group admin
+5497; 1259 380847 INDEX order ux_cart_shipping_group_lines_cart_line admin
+5501; 1259 380848 INDEX order ux_cart_shipping_groups_cart_seller_method admin
+5518; 1259 380849 INDEX order ux_checkout_processes_submission_key admin
+5522; 1259 380850 INDEX order ux_checkout_reservation_commits_checkout admin
+5531; 1259 380851 INDEX order ux_order_line_obligation_closures_line_case_claim admin
+5545; 1259 380852 INDEX order ux_order_shipping_group_lines_order_line admin
+5551; 1259 380853 INDEX order ux_order_shipping_groups_checkout_seller_method admin
+5559; 1259 380854 INDEX order ux_pending_hides_guest_checkout admin
+5560; 1259 380855 INDEX order ux_pending_hides_owner_checkout admin
+5567; 1259 380856 INDEX order ux_reservation_cycles_checkout_number admin
+5568; 1259 380857 INDEX order ux_reservation_cycles_one_active admin
+5577; 1259 380858 INDEX order ux_shipment_dispatch_plans_shipment admin
+5580; 1259 380859 INDEX page_composition ix_outbox_messages_pending admin
+5583; 1259 380860 INDEX page_composition ix_page_definitions_tenant_id_page_key_locale admin
+5586; 1259 380861 INDEX page_composition ix_page_sections_page_definition_id_display_order admin
+5591; 1259 380862 INDEX party ix_memberships_user_id_party_id_relation_code admin
+5594; 1259 380863 INDEX party ix_organization_relationships_from_party_id_to_party_id_relati admin
+5597; 1259 380864 INDEX party ix_outbox_messages_pending admin
+5602; 1259 380865 INDEX party ix_party_capabilities_party_id_capability_code admin
+5605; 1259 380866 INDEX party ix_user_party_links_user_id_party_id admin
+5610; 1259 380867 INDEX payment ix_allocations_payment_id_target_kind_seller_order_id admin
+5613; 1259 388275 INDEX payment ix_attempts_method_reference admin
+5614; 1259 380868 INDEX payment ix_attempts_payment_id admin
+5615; 1259 380869 INDEX payment ix_attempts_provider_transaction_reference admin
+5618; 1259 380870 INDEX payment ix_outbox_messages_pending admin
+5621; 1259 388276 INDEX payment ix_payment_method_hold_overrides_method_reference admin
+5987; 1259 388062 INDEX payment ix_payment_method_translations_payment_method_id_language_id admin
+5983; 1259 388060 INDEX payment ix_payment_methods_code admin
+5984; 1259 388061 INDEX payment ix_payment_methods_is_active_sort_order admin
+5624; 1259 380871 INDEX payment ix_payments_idempotency_key admin
+5625; 1259 388274 INDEX payment ix_payments_method_reference admin
+5626; 1259 380872 INDEX payment ix_payments_status_unpaid_timeout_at admin
+5629; 1259 380873 INDEX payment ix_proof_assets_media_asset_id admin
+5630; 1259 380874 INDEX payment ix_proof_assets_payment_id admin
+5635; 1259 380875 INDEX platform_probe ix_outbox_messages_pending admin
+5642; 1259 380876 INDEX pricing ix_offer_price_changes_offer_id_occurred_at admin
+5643; 1259 380877 INDEX pricing ix_offer_price_changes_operation_id admin
+5646; 1259 380878 INDEX pricing ix_outbox_messages_pending admin
+5649; 1259 380879 INDEX pricing ix_prices_offer_id_market_channel_currency_qualifier_kind_vali admin
+5654; 1259 380880 INDEX product_qna ix_outbox_messages_pending admin
+5657; 1259 380881 INDEX product_qna ix_product_answers_question_id admin
+5660; 1259 380882 INDEX product_qna ix_product_questions_product_id_status_created_at admin
+6024; 1259 393535 INDEX promotion ix_campaign_customer_edit_expiry admin
+6028; 1259 393547 INDEX promotion ix_campaign_customer_edit_member_effective admin
+6025; 1259 393534 INDEX promotion ix_campaign_customer_edit_scope admin
+6021; 1259 393517 INDEX promotion ix_campaign_customer_members_user admin
+6004; 1259 393427 INDEX promotion ix_commercial_campaigns_owner admin
+5665; 1259 380883 INDEX promotion ix_merchandising_campaign_offers_campaign_id_seller_offer_id admin
+5666; 1259 380884 INDEX promotion ix_merchandising_campaign_offers_campaign_id_sort_order admin
+5667; 1259 380885 INDEX promotion ix_merchandising_campaign_offers_seller_offer_id admin
+5672; 1259 380886 INDEX promotion ix_merchandising_campaigns_lifecycle_status_start_at_end_at admin
+5673; 1259 380887 INDEX promotion ix_merchandising_campaigns_promotion_type_id admin
+5674; 1259 380888 INDEX promotion ix_merchandising_campaigns_store_id admin
+5675; 1259 380889 INDEX promotion ix_merchandising_campaigns_store_id_priority admin
+5676; 1259 380890 INDEX promotion ix_merchandising_campaigns_store_id_promotion_type_id_lifecycl admin
+5681; 1259 380891 INDEX promotion ix_merchandising_promotion_types_code admin
+5682; 1259 380892 INDEX promotion ix_merchandising_promotion_types_is_active_sort_order admin
+5685; 1259 380893 INDEX promotion ix_outbox_messages_pending admin
+6001; 1259 393464 INDEX promotion ix_promotion_condition_members_reference admin
+5996; 1259 393413 INDEX promotion ix_promotion_condition_nodes_parent admin
+5997; 1259 393411 INDEX promotion ix_promotion_condition_nodes_root admin
+5998; 1259 393412 INDEX promotion ix_promotion_condition_nodes_tree admin
+6007; 1259 393736 INDEX promotion ix_promotion_condition_selection_sets_version_node admin
+6015; 1259 393491 INDEX promotion ix_promotion_selection_edit_members_effective admin
+6011; 1259 393478 INDEX promotion ix_promotion_selection_edit_sessions_expiry admin
+6012; 1259 393479 INDEX promotion ix_promotion_selection_edit_sessions_set_state admin
+5990; 1259 393409 INDEX promotion ix_promotion_versions_number admin
+5991; 1259 393410 INDEX promotion ix_promotion_versions_single_draft admin
+5688; 1259 393429 INDEX promotion ix_promotions_campaign_rule admin
+5689; 1259 380894 INDEX promotion ix_promotions_coupon_code admin
+5690; 1259 380895 INDEX promotion ix_promotions_status_effective_from admin
+6020; 1259 393505 INDEX promotion ux_campaign_customer_sets_criterion admin
+6010; 1259 393456 INDEX promotion ux_promotion_condition_selection_sets_node admin
+5695; 1259 380896 INDEX returns ix_customer_return_receipt_lines_owning_item admin
+5696; 1259 380897 INDEX returns ix_customer_return_receipt_lines_owning_receipt admin
+5697; 1259 380898 INDEX returns ix_customer_return_receipt_lines_receipt_item_condition admin
+5698; 1259 380899 INDEX returns ix_customer_return_receipt_lines_return_item_id admin
+5699; 1259 380900 INDEX returns ix_customer_return_receipt_lines_return_request_id admin
+5704; 1259 380901 INDEX returns ix_customer_return_receipts_return_request_id admin
+5705; 1259 380902 INDEX returns ix_customer_return_receipts_return_request_id_occurrence_key admin
+5710; 1259 380903 INDEX returns ix_refund_attempts_idempotency_key admin
+5711; 1259 380904 INDEX returns ix_refund_attempts_return_request_id admin
+5714; 1259 380905 INDEX returns ix_return_delivery_allocations_owning_case_slice admin
+5715; 1259 380906 INDEX returns ix_return_delivery_allocations_owning_item admin
+5716; 1259 380907 INDEX returns ix_return_delivery_allocations_owning_slice admin
+5719; 1259 380908 INDEX returns ix_return_item_custody_occurrence_key admin
+5720; 1259 380909 INDEX returns ix_return_item_custody_owning_item admin
+5723; 1259 380910 INDEX returns ix_return_item_resolutions_occurrence_key admin
+5728; 1259 380911 INDEX returns ix_return_items_order_line_id admin
+5729; 1259 380912 INDEX returns ix_return_items_return_request_id admin
+5732; 1259 380913 INDEX returns ix_return_request_decision_revisions_occurrence_key admin
+5737; 1259 380914 INDEX returns ix_return_requests_checkout_id admin
+5738; 1259 380915 INDEX returns ix_return_requests_idempotency_key admin
+5739; 1259 380916 INDEX returns ix_return_requests_requested_by_user_id admin
+5740; 1259 380917 INDEX returns ix_return_requests_seller_order_id admin
+5741; 1259 380918 INDEX returns ix_return_requests_seller_party_id admin
+5746; 1259 380919 INDEX reviews ix_outbox_messages_pending admin
+5749; 1259 380920 INDEX reviews ix_product_reviews_product_id_author_user_id admin
+5750; 1259 380921 INDEX reviews ix_product_reviews_product_id_status_created_at admin
+5755; 1259 380922 INDEX settlement ix_commission_policies_is_default admin
+5762; 1259 380923 INDEX settlement ix_payout_attempts_idempotency_key admin
+5763; 1259 380924 INDEX settlement ix_payout_attempts_payout_request_id admin
+5766; 1259 380925 INDEX settlement ix_payout_requests_idempotency_key admin
+5767; 1259 380926 INDEX settlement ix_payout_requests_seller_party_id admin
+5768; 1259 380927 INDEX settlement ix_payout_requests_settlement_account_id admin
+5769; 1259 380928 INDEX settlement ix_payout_requests_status admin
+5774; 1259 380929 INDEX settlement ix_seller_payout_profiles_seller_party_id admin
+5777; 1259 380930 INDEX settlement ix_settlement_accounts_seller_party_id admin
+5780; 1259 380931 INDEX settlement ix_settlement_entries_idempotency_key admin
+5781; 1259 380932 INDEX settlement ix_settlement_entries_seller_order_id admin
+5782; 1259 380933 INDEX settlement ix_settlement_entries_seller_party_id admin
+5783; 1259 380934 INDEX settlement ix_settlement_entries_settlement_account_id admin
+5786; 1259 380935 INDEX settlement ix_settlement_statements_settlement_account_id admin
+5789; 1259 380936 INDEX settlement ix_shipping_group_fees_idempotency_key admin
+5790; 1259 380937 INDEX settlement ix_shipping_group_fees_payment_group admin
+5791; 1259 380938 INDEX settlement ix_shipping_group_fees_payment_group_charge admin
+5792; 1259 380939 INDEX settlement ix_shipping_group_fees_seller_party_id admin
+5793; 1259 380940 INDEX settlement ix_shipping_group_fees_shipping_group_id admin
+5804; 1259 380941 INDEX shipping ix_authoring_drafts_owner admin
+5816; 1259 380942 INDEX shipping ix_authoring_rate_rows_group admin
+5825; 1259 380943 INDEX shipping ix_authoring_selected_areas_group_id admin
+5862; 1259 380944 INDEX shipping ix_coverage_grants_service_country_active admin
+5866; 1259 380945 INDEX shipping ix_method_coverages_service admin
+5873; 1259 380946 INDEX shipping ix_operating_windows_schedule_weekday admin
+5876; 1259 380947 INDEX shipping ix_outbox_messages_pending admin
+5879; 1259 380948 INDEX shipping ix_packaging_policies_service_active admin
+5883; 1259 380949 INDEX shipping ix_rate_policies_service_active admin
+5807; 1259 380950 INDEX shipping ux_authoring_drafts_owner_binding admin
+5821; 1259 380951 INDEX shipping ux_authoring_region_groups_draft_order admin
+5824; 1259 380952 INDEX shipping ux_authoring_revision_snapshots_owner_revision admin
+5828; 1259 380953 INDEX shipping ux_authoring_selected_areas_draft_node admin
+5835; 1259 380954 INDEX shipping ux_carrier_accounts_owner_provider_display admin
+5858; 1259 380955 INDEX shipping ux_carrier_shipment_package_completions_group admin
+5861; 1259 380956 INDEX shipping ux_carrier_shipment_sender_completions_group admin
+5865; 1259 380957 INDEX shipping ux_coverage_grants_service_option_scope admin
+5869; 1259 380958 INDEX shipping ux_method_coverages_service_option admin
+5872; 1259 380959 INDEX shipping ux_operating_schedules_service_option admin
+5882; 1259 380960 INDEX shipping ux_packaging_policies_service_option_scope admin
+5886; 1259 380961 INDEX shipping ux_rate_policies_service_option_scope admin
+5889; 1259 380962 INDEX shipping ux_selected_captured_revisions_owner_binding admin
+5892; 1259 380963 INDEX story ix_command_occurrences_tenant_id_seller_party_id_created_at admin
+5895; 1259 380964 INDEX story ix_outbox_messages_pending admin
+5898; 1259 380965 INDEX story ix_stories_tenant_id_display_order admin
+5899; 1259 380966 INDEX story ix_stories_tenant_id_review_status admin
+5900; 1259 380967 INDEX story ix_stories_tenant_id_seller_party_id admin
+5901; 1259 380968 INDEX story ix_stories_tenant_id_status admin
+5904; 1259 380969 INDEX story ix_story_items_story_id_display_order admin
+5909; 1259 380970 INDEX support ix_outbox_messages_pending admin
+5912; 1259 380971 INDEX support ix_support_tickets_idempotency_key admin
+5913; 1259 380972 INDEX support ix_support_tickets_requester_actor_user_id_created_at admin
+5914; 1259 380973 INDEX support ix_support_tickets_seller_party_id_created_at admin
+5915; 1259 380974 INDEX support ix_support_tickets_status_updated_at admin
+5918; 1259 380975 INDEX support ix_ticket_messages_idempotency_key admin
+5919; 1259 380976 INDEX support ix_ticket_messages_ticket_id_created_at admin
+5924; 1259 380977 INDEX tax ix_categories_code admin
+5929; 1259 380978 INDEX tax ix_outbox_messages_pending admin
+5932; 1259 380979 INDEX tax ix_rules_jurisdiction_market_category_id_effective_from admin
+5937; 1259 380980 INDEX user_preference ix_outbox_messages_pending admin
+5940; 1259 380981 INDEX user_preference ix_ui_preferences_actor_user_id_key admin
+5947; 1259 380982 INDEX wallet ix_gift_card_redemptions_account_id_created_at admin
+5948; 1259 380983 INDEX wallet ix_gift_card_redemptions_card_id_created_at admin
+5949; 1259 380984 INDEX wallet ix_gift_card_redemptions_idempotency_key admin
+5952; 1259 380985 INDEX wallet ix_gift_cards_code_hash admin
+5953; 1259 380986 INDEX wallet ix_gift_cards_idempotency_key admin
+5954; 1259 380987 INDEX wallet ix_gift_cards_status_issued_at admin
+5957; 1259 380988 INDEX wallet ix_outbox_messages_processed_at_next_attempt_at admin
+5960; 1259 380989 INDEX wallet ix_wallet_accounts_customer_actor_user_id admin
+5963; 1259 380990 INDEX wallet ix_wallet_ledger_entries_account_id_created_at admin
+5964; 1259 380991 INDEX wallet ix_wallet_ledger_entries_idempotency_key admin
+5969; 1259 380992 INDEX wishlist ix_outbox_messages_pending admin
+5972; 1259 380993 INDEX wishlist ix_wishlist_items_owner_user_id_created_at admin
+5973; 1259 380994 INDEX wishlist ix_wishlist_items_owner_user_id_product_id admin
+6203; 2620 381862 TRIGGER cart cart_lines record_offer_usage_fact admin
+6204; 2620 380995 TRIGGER geography administrative_areas trg_administrative_areas_ancestry_guard_insert admin
+6205; 2620 380996 TRIGGER geography administrative_areas trg_administrative_areas_ancestry_guard_update admin
+6206; 2620 381853 TRIGGER offer offers register_reference_fence admin
+6207; 2620 388281 TRIGGER payment attempts bind_attempt_method_reference admin
+6208; 2620 388280 TRIGGER payment payment_method_hold_overrides bind_hold_method_reference admin
+6209; 2620 388279 TRIGGER payment payments bind_payment_method_reference admin
+6059; 2606 380997 FK CONSTRAINT cart cart_lines fk_cart_lines_carts_cart_id admin
+6060; 2606 381002 FK CONSTRAINT catalog attribute_options fk_attribute_options_attribute_definitions_definition_id admin
+6061; 2606 381007 FK CONSTRAINT catalog categories fk_categories_categories_parent_category_id admin
+6062; 2606 381012 FK CONSTRAINT catalog category_attribute_bindings fk_category_attribute_bindings_attribute_definitions_definitio admin
+6063; 2606 381017 FK CONSTRAINT catalog category_attribute_bindings fk_category_attribute_bindings_categories_category_id admin
+6064; 2606 381022 FK CONSTRAINT catalog category_facet_configurations fk_category_facet_configurations_attribute_definitions_definiti admin
+6065; 2606 381027 FK CONSTRAINT catalog category_facet_configurations fk_category_facet_configurations_categories_category_id admin
+6066; 2606 381032 FK CONSTRAINT catalog category_slug_histories fk_category_slug_histories_categories_category_id admin
+6067; 2606 381037 FK CONSTRAINT catalog category_tag_assignments fk_category_tag_assignments_categories_category_id admin
+6068; 2606 381042 FK CONSTRAINT catalog category_tag_assignments fk_category_tag_assignments_tags_tag_id admin
+6069; 2606 381047 FK CONSTRAINT catalog category_translations fk_category_translations_categories_category_id admin
+6070; 2606 381052 FK CONSTRAINT catalog mega_menu_item_translations fk_mega_menu_item_translations_mega_menu_items_mega_menu_item_i admin
+6071; 2606 381057 FK CONSTRAINT catalog mega_menu_items fk_mega_menu_items_categories_category_id admin
+6072; 2606 381062 FK CONSTRAINT catalog mega_menu_items fk_mega_menu_items_mega_menu_items_parent_mega_menu_item_id admin
+6073; 2606 381067 FK CONSTRAINT catalog product_attribute_values fk_product_attribute_values_attribute_definitions_definition_id admin
+6074; 2606 381072 FK CONSTRAINT catalog product_categories fk_product_categories_categories_category_id admin
+6075; 2606 381077 FK CONSTRAINT catalog product_categories fk_product_categories_products_product_id admin
+6076; 2606 381082 FK CONSTRAINT catalog product_history_entries fk_product_history_entries_products_product_id admin
+6077; 2606 381087 FK CONSTRAINT catalog product_tag_assignments fk_product_tag_assignments_products_product_id admin
+6078; 2606 381092 FK CONSTRAINT catalog product_tag_assignments fk_product_tag_assignments_tags_tag_id admin
+6079; 2606 381097 FK CONSTRAINT catalog product_variant_axes fk_product_variant_axes_attribute_definitions_definition_id admin
+6080; 2606 381102 FK CONSTRAINT catalog product_variant_axes fk_product_variant_axes_products_product_id admin
+6081; 2606 381107 FK CONSTRAINT catalog products fk_products_brands_brand_id admin
+6082; 2606 381112 FK CONSTRAINT catalog template_attribute_definitions fk_template_attribute_definitions_template admin
+6083; 2606 381117 FK CONSTRAINT catalog template_attribute_options fk_template_attribute_options_definition admin
+6084; 2606 381122 FK CONSTRAINT catalog template_brands fk_template_brands_template admin
+6085; 2606 381127 FK CONSTRAINT catalog template_categories fk_template_categories_parent admin
+6086; 2606 381132 FK CONSTRAINT catalog template_categories fk_template_categories_template admin
+6087; 2606 381137 FK CONSTRAINT catalog template_category_attribute_bindings fk_template_category_attribute_bindings_category admin
+6088; 2606 381142 FK CONSTRAINT catalog template_category_attribute_bindings fk_template_category_attribute_bindings_definition admin
+6089; 2606 381147 FK CONSTRAINT catalog template_category_facet_configurations fk_template_category_facet_configurations_category admin
+6090; 2606 381152 FK CONSTRAINT catalog template_category_facet_configurations fk_template_category_facet_configurations_definition admin
+6091; 2606 381157 FK CONSTRAINT catalog template_category_slug_histories fk_template_category_slug_histories_category admin
+6092; 2606 381162 FK CONSTRAINT catalog template_category_tag_assignments fk_template_category_tag_assignments_category admin
+6093; 2606 381167 FK CONSTRAINT catalog template_category_tag_assignments fk_template_category_tag_assignments_tag admin
+6094; 2606 381172 FK CONSTRAINT catalog template_category_translations fk_template_category_translations_category admin
+6095; 2606 381177 FK CONSTRAINT catalog template_mega_menu_item_translations fk_template_mega_menu_item_translations_item admin
+6096; 2606 381182 FK CONSTRAINT catalog template_mega_menu_items fk_template_mega_menu_items_category admin
+6097; 2606 381187 FK CONSTRAINT catalog template_mega_menu_items fk_template_mega_menu_items_parent admin
+6098; 2606 381192 FK CONSTRAINT catalog template_product_attribute_values fk_template_product_attribute_values_definition admin
+6099; 2606 381197 FK CONSTRAINT catalog template_product_attribute_values fk_template_product_attribute_values_product admin
+6100; 2606 381202 FK CONSTRAINT catalog template_product_categories fk_template_product_categories_category admin
+6101; 2606 381207 FK CONSTRAINT catalog template_product_categories fk_template_product_categories_product admin
+6102; 2606 381212 FK CONSTRAINT catalog template_product_history_entries fk_template_product_history_entries_product admin
+6103; 2606 381217 FK CONSTRAINT catalog template_product_media_references fk_template_product_media_references_product admin
+6104; 2606 381222 FK CONSTRAINT catalog template_product_tag_assignments fk_template_product_tag_assignments_product admin
+6105; 2606 381227 FK CONSTRAINT catalog template_product_tag_assignments fk_template_product_tag_assignments_tag admin
+6106; 2606 381232 FK CONSTRAINT catalog template_product_variant_axes fk_template_product_variant_axes_definition admin
+6107; 2606 381237 FK CONSTRAINT catalog template_product_variant_axes fk_template_product_variant_axes_product admin
+6108; 2606 381242 FK CONSTRAINT catalog template_products fk_template_products_brand admin
+6109; 2606 381247 FK CONSTRAINT catalog template_products fk_template_products_template admin
+6110; 2606 381252 FK CONSTRAINT catalog template_store_landing_page_sections fk_template_store_landing_page_sections_page admin
+6111; 2606 381257 FK CONSTRAINT catalog template_store_landing_pages fk_template_store_landing_pages_template admin
+6112; 2606 381262 FK CONSTRAINT catalog template_tags fk_template_tags_template admin
+6113; 2606 381267 FK CONSTRAINT catalog template_variant_attribute_values fk_template_variant_attribute_values_definition admin
+6114; 2606 381272 FK CONSTRAINT catalog template_variant_attribute_values fk_template_variant_attribute_values_variant admin
+6115; 2606 381277 FK CONSTRAINT catalog template_variants fk_template_variants_product admin
+6116; 2606 381282 FK CONSTRAINT catalog variant_attribute_values fk_variant_attribute_values_attribute_definitions_definition_id admin
+6117; 2606 381287 FK CONSTRAINT catalog variant_attribute_values fk_variant_attribute_values_variants_variant_id admin
+6118; 2606 381292 FK CONSTRAINT catalog variants fk_variants_products_product_id admin
+6119; 2606 381297 FK CONSTRAINT content article_comments fk_article_comments_articles_article_id admin
+6120; 2606 381302 FK CONSTRAINT content article_history fk_article_history_articles_article_id admin
+6121; 2606 381307 FK CONSTRAINT content article_tags fk_article_tags_articles_article_id admin
+6122; 2606 381312 FK CONSTRAINT content article_tags fk_article_tags_tags_tag_id admin
+6202; 2606 393924 FK CONSTRAINT customer_audience audience_bulk_rows fk_audience_bulk_row_operation admin
+6199; 2606 393879 FK CONSTRAINT customer_audience audience_master_labels fk_audience_label_master admin
+6200; 2606 393896 FK CONSTRAINT customer_audience audience_assignment_periods fk_audience_period_master admin
+6201; 2606 393891 FK CONSTRAINT customer_audience audience_assignment_periods fk_audience_period_state admin
+6123; 2606 381317 FK CONSTRAINT fulfillment shipping_method_translations fk_shipping_method_translations_method admin
+6124; 2606 381322 FK CONSTRAINT fulfillment shipping_type_translations fk_shipping_type_translations_shipping_types_shipping_type_id admin
+6125; 2606 381327 FK CONSTRAINT geography administrative_area_name_translations fk_administrative_area_name_translations_administrative_areas_ admin
+6126; 2606 381332 FK CONSTRAINT geography administrative_areas fk_administrative_areas_administrative_areas_parent_administra admin
+6127; 2606 381337 FK CONSTRAINT geography administrative_areas fk_administrative_areas_countries_country_id admin
+6128; 2606 381342 FK CONSTRAINT geography cities fk_cities_administrative_areas_administrative_area_id_country_ admin
+6129; 2606 381347 FK CONSTRAINT geography cities fk_cities_countries_country_id admin
+6130; 2606 381352 FK CONSTRAINT geography city_name_translations fk_city_name_translations_cities_city_id admin
+6131; 2606 381357 FK CONSTRAINT geography country_name_translations fk_country_name_translations_countries_country_id admin
+6132; 2606 381362 FK CONSTRAINT geography service_area_name_translations fk_service_area_name_translations_service_areas_service_area_id admin
+6133; 2606 381367 FK CONSTRAINT geography service_areas fk_service_areas_cities_city_id admin
+6134; 2606 381372 FK CONSTRAINT identity login_identifiers fk_login_identifiers_users_user_id admin
+6135; 2606 381377 FK CONSTRAINT identity password_credentials fk_password_credentials_users_user_id admin
+6184; 2606 381745 FK CONSTRAINT offer offer_shipping_methods fk_offer_shipping_methods_offers_offer_id admin
+6136; 2606 381382 FK CONSTRAINT order cart_shipping_group_lines fk_cart_shipping_group_lines_group admin
+6137; 2606 381387 FK CONSTRAINT order cart_shipping_groups fk_cart_shipping_groups_draft admin
+6138; 2606 381392 FK CONSTRAINT order order_line_obligation_closures fk_order_line_obligation_closures_line admin
+6139; 2606 381397 FK CONSTRAINT order order_lines fk_order_lines_seller_orders_seller_order_id admin
+6140; 2606 381402 FK CONSTRAINT order order_operational_group_occurrence_members fk_order_operational_group_occurrence_members_occurrence admin
+6141; 2606 381407 FK CONSTRAINT order order_operational_group_occurrences fk_order_operational_group_occurrences_checkout admin
+6142; 2606 381412 FK CONSTRAINT order order_shipping_group_lines fk_order_shipping_group_lines_group admin
+6143; 2606 381417 FK CONSTRAINT order order_shipping_group_lines fk_order_shipping_group_lines_order_line admin
+6144; 2606 381422 FK CONSTRAINT order order_shipping_groups fk_order_shipping_groups_checkout admin
+6145; 2606 381427 FK CONSTRAINT order seller_orders fk_seller_orders_checkouts_checkout_id admin
+6146; 2606 381432 FK CONSTRAINT party party_capabilities fk_party_capabilities_parties_party_id admin
+6147; 2606 381437 FK CONSTRAINT payment allocations fk_allocations_payments_payment_id admin
+6148; 2606 388264 FK CONSTRAINT payment attempts fk_attempts_method_reference admin
+6149; 2606 381442 FK CONSTRAINT payment attempts fk_attempts_payments_payment_id admin
+6150; 2606 388269 FK CONSTRAINT payment payment_method_hold_overrides fk_payment_method_hold_overrides_method_reference admin
+6185; 2606 388055 FK CONSTRAINT payment payment_method_translations fk_payment_method_translations_payment_methods_payment_method_i admin
+6151; 2606 388259 FK CONSTRAINT payment payments fk_payments_method_reference admin
+6195; 2606 393529 FK CONSTRAINT promotion campaign_customer_edit_sessions fk_campaign_customer_edit_campaign admin
+6196; 2606 393542 FK CONSTRAINT promotion campaign_customer_edit_members fk_campaign_customer_edit_members_session admin
+6197; 2606 393750 FK CONSTRAINT promotion campaign_customer_matching_operations fk_campaign_customer_matching_session admin
+6194; 2606 393512 FK CONSTRAINT promotion campaign_customer_selection_members fk_campaign_customer_members_set admin
+6193; 2606 393500 FK CONSTRAINT promotion campaign_customer_selection_sets fk_campaign_customer_sets_campaign admin
+6198; 2606 393766 FK CONSTRAINT promotion campaign_customer_target_trees fk_campaign_customer_target_tree_campaign admin
+6152; 2606 381447 FK CONSTRAINT promotion merchandising_campaign_offers fk_merchandising_campaign_offers_merchandising_campaigns_campa admin
+6153; 2606 381452 FK CONSTRAINT promotion merchandising_campaign_translations fk_merchandising_campaign_translations_merchandising_campaigns admin
+6154; 2606 381457 FK CONSTRAINT promotion merchandising_campaigns fk_merchandising_campaigns_merchandising_promotion_types_promo admin
+6155; 2606 381462 FK CONSTRAINT promotion merchandising_promotion_type_translations fk_merchandising_promotion_type_translations_merchandising_pro admin
+6189; 2606 393459 FK CONSTRAINT promotion promotion_condition_members fk_promotion_condition_members_selection_sets admin
+6187; 2606 393393 FK CONSTRAINT promotion promotion_condition_nodes fk_promotion_condition_nodes_parent admin
+6188; 2606 393388 FK CONSTRAINT promotion promotion_condition_nodes fk_promotion_condition_nodes_versions admin
+6190; 2606 393451 FK CONSTRAINT promotion promotion_condition_selection_sets fk_promotion_condition_selection_sets_nodes admin
+6192; 2606 393486 FK CONSTRAINT promotion promotion_selection_edit_members fk_promotion_selection_edit_members_sessions admin
+6191; 2606 393473 FK CONSTRAINT promotion promotion_selection_edit_sessions fk_promotion_selection_edit_sessions_sets admin
+6186; 2606 393372 FK CONSTRAINT promotion promotion_versions fk_promotion_versions_promotions admin
+6156; 2606 393430 FK CONSTRAINT promotion promotions fk_promotions_commercial_campaigns admin
+6157; 2606 381467 FK CONSTRAINT returns customer_return_receipt_lines fk_customer_return_receipt_lines_receipts_owning_case admin
+6158; 2606 381472 FK CONSTRAINT returns customer_return_receipt_lines fk_customer_return_receipt_lines_return_items_owning_case admin
+6159; 2606 381477 FK CONSTRAINT returns customer_return_receipts fk_customer_return_receipts_return_requests_return_request_id admin
+6160; 2606 381482 FK CONSTRAINT returns return_delivery_allocations fk_return_delivery_allocations_items_owning_case admin
+6161; 2606 381487 FK CONSTRAINT returns return_delivery_allocations fk_return_delivery_allocations_requests admin
+6162; 2606 381492 FK CONSTRAINT returns return_item_custody fk_return_item_custody_items_owning_case admin
+6163; 2606 381497 FK CONSTRAINT returns return_item_custody fk_return_item_custody_requests admin
+6164; 2606 381502 FK CONSTRAINT returns return_item_resolutions fk_return_item_resolutions_items_owning_case admin
+6165; 2606 381507 FK CONSTRAINT returns return_item_resolutions fk_return_item_resolutions_requests admin
+6166; 2606 381512 FK CONSTRAINT returns return_request_decision_revisions fk_return_request_decision_revisions_requests admin
+6167; 2606 381517 FK CONSTRAINT shipping authoring_carrier_schedule_days fk_authoring_carrier_schedule_days_schedule admin
+6168; 2606 381522 FK CONSTRAINT shipping authoring_carrier_schedules fk_authoring_carrier_schedules_draft admin
+6169; 2606 381527 FK CONSTRAINT shipping authoring_draft_translations fk_authoring_draft_translations_authoring_drafts_draft_id admin
+6170; 2606 381532 FK CONSTRAINT shipping authoring_group_titles fk_authoring_group_titles_authoring_region_groups_group_id admin
+6171; 2606 381537 FK CONSTRAINT shipping authoring_method_settings fk_authoring_method_settings_draft admin
+6172; 2606 381542 FK CONSTRAINT shipping authoring_processing_schedule_days fk_authoring_processing_schedule_days_schedule admin
+6173; 2606 381547 FK CONSTRAINT shipping authoring_processing_schedules fk_authoring_processing_schedules_draft admin
+6174; 2606 381552 FK CONSTRAINT shipping authoring_rate_rows fk_authoring_rate_rows_authoring_region_groups_group_id admin
+6175; 2606 381557 FK CONSTRAINT shipping authoring_region_groups fk_authoring_region_groups_authoring_drafts_draft_id admin
+6176; 2606 381562 FK CONSTRAINT shipping authoring_selected_areas fk_authoring_selected_areas_authoring_region_groups_group_id admin
+6177; 2606 381567 FK CONSTRAINT shipping authoring_weekly_schedule_days fk_authoring_weekly_schedule_days_schedule admin
+6178; 2606 381572 FK CONSTRAINT shipping authoring_weekly_schedules fk_authoring_weekly_schedules_draft admin
+6179; 2606 381577 FK CONSTRAINT shipping carrier_destination_mappings fk_carrier_destination_mappings_account admin
+6180; 2606 381582 FK CONSTRAINT shipping carrier_method_bindings fk_carrier_method_bindings_account admin
+6181; 2606 381587 FK CONSTRAINT shipping carrier_method_bindings fk_carrier_method_bindings_draft admin
+6182; 2606 381592 FK CONSTRAINT shipping carrier_reference_values fk_carrier_reference_values_account admin
+6183; 2606 381597 FK CONSTRAINT shipping operating_windows fk_operating_windows_operating_schedules_schedule_id admin

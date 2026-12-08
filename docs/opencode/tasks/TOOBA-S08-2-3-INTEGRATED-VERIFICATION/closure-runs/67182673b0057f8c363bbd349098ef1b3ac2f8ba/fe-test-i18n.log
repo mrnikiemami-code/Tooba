@@ -1,0 +1,44 @@
+
+> tooba-web@0.0.1 test:i18n
+> node --experimental-strip-types --test lib/i18n/locale.test.ts lib/i18n/routing.test.ts lib/i18n/middleware-locale.test.ts
+
+(node:35928) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/locale.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ dirForLocale: fa is rtl, en is ltr (0.4437ms)
+✔ langForLocale and openGraph locale tags (0.0741ms)
+✔ parseLocale defaults to fa and accepts en (0.0684ms)
+✔ locale does NOT imply currency or market (0.1744ms)
+✔ cookie reader parses tooba_locale (0.1141ms)
+✔ chrome messages share retry key style (0.0525ms)
+✔ active locale maps to a concrete Accept-Language tag (0.0512ms)
+✔ server detail is only displayable in the active locale script (0.2271ms)
+(node:37716) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/middleware-locale.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ prefixed public routes rewrite instead of redirect (0.9886ms)
+✔ internal public path after rewrite does not 308 back to itself (0.2316ms)
+✔ admin stays unprefixed (0.0711ms)
+✔ login is a locale-prefixed public storefront path (0.0897ms)
+✔ host API stays unprefixed (0.0657ms)
+(node:19796) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/routing.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ localePath prefixes internal routes (0.4357ms)
+✔ parseLocalePrefix extracts locale and internal path (0.5146ms)
+✔ registry panel prefix supports configured multi-character prefixes (0.1646ms)
+✔ stripLocalePrefix removes prefix (0.0788ms)
+✔ invalid locale prefix detected (0.1035ms)
+✔ public vs excluded paths (0.1328ms)
+✔ canonical and hreflang alternates (0.0982ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 98.7668

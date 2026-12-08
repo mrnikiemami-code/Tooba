@@ -1,0 +1,315 @@
+{"Timestamp":"2026-12-08T12:45:44.5203221\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Catalog edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=catalog current=20261103120000_AddProductPhysicalSpecification pendingCount=0 durationMs=540 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Catalog edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=catalog current=20261103120000_AddProductPhysicalSpecification pendingCount=0 durationMs=540 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Catalog","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"catalog","CurrentMigration":"20261103120000_AddProductPhysicalSpecification","PendingCount":0,"DurationMs":540,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.5771003\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Offer edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=offer current=20261129160000_ActivateGuardedReferenceAdmission pendingCount=0 durationMs=51 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Offer edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=offer current=20261129160000_ActivateGuardedReferenceAdmission pendingCount=0 durationMs=51 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Offer","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"offer","CurrentMigration":"20261129160000_ActivateGuardedReferenceAdmission","PendingCount":0,"DurationMs":51,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.6344831\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Pricing edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=pricing current=20261128120000_OfferPriceRetirementFact pendingCount=0 durationMs=57 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Pricing edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=pricing current=20261128120000_OfferPriceRetirementFact pendingCount=0 durationMs=57 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Pricing","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"pricing","CurrentMigration":"20261128120000_OfferPriceRetirementFact","PendingCount":0,"DurationMs":57,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.6757676\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Inventory edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=inventory current=20261126190000_R10ReservationPurpose pendingCount=0 durationMs=41 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Inventory edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=inventory current=20261126190000_R10ReservationPurpose pendingCount=0 durationMs=41 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Inventory","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"inventory","CurrentMigration":"20261126190000_R10ReservationPurpose","PendingCount":0,"DurationMs":41,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.7135713\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Tax edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=tax current=20260823190000_InitialTax pendingCount=0 durationMs=37 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Tax edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=tax current=20260823190000_InitialTax pendingCount=0 durationMs=37 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Tax","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"tax","CurrentMigration":"20260823190000_InitialTax","PendingCount":0,"DurationMs":37,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.7470803\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Party edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=party current=20260827215300_OrganizationProfileFields pendingCount=0 durationMs=33 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Party edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=party current=20260827215300_OrganizationProfileFields pendingCount=0 durationMs=33 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Party","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"party","CurrentMigration":"20260827215300_OrganizationProfileFields","PendingCount":0,"DurationMs":33,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.8066953\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Identity edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=identity current=20260823064756_SessionCredentialLifecycle pendingCount=0 durationMs=59 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Identity edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=identity current=20260823064756_SessionCredentialLifecycle pendingCount=0 durationMs=59 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Identity","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"identity","CurrentMigration":"20260823064756_SessionCredentialLifecycle","PendingCount":0,"DurationMs":59,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:44.8586973\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Cart edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=cart current=20261129120000_RecordOfferUsageFacts pendingCount=0 durationMs=51 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Cart edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=cart current=20261129120000_RecordOfferUsageFacts pendingCount=0 durationMs=51 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Cart","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"cart","CurrentMigration":"20261129120000_RecordOfferUsageFacts","PendingCount":0,"DurationMs":51,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.1557758\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Order edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=order current=20261115120000_AddShipmentDispatchPlans pendingCount=0 durationMs=296 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Order edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=order current=20261115120000_AddShipmentDispatchPlans pendingCount=0 durationMs=296 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Order","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"order","CurrentMigration":"20261115120000_AddShipmentDispatchPlans","PendingCount":0,"DurationMs":296,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.2105234\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Payment edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=payment current=20261203120000_RemovePaymentMethodExecutionType pendingCount=0 durationMs=54 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Payment edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=payment current=20261203120000_RemovePaymentMethodExecutionType pendingCount=0 durationMs=54 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Payment","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"payment","CurrentMigration":"20261203120000_RemovePaymentMethodExecutionType","PendingCount":0,"DurationMs":54,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.3245117\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Fulfillment edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=fulfillment current=20261114160000_AddPartialCourierReturnSettlement pendingCount=0 durationMs=113 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Fulfillment edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=fulfillment current=20261114160000_AddPartialCourierReturnSettlement pendingCount=0 durationMs=113 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Fulfillment","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"fulfillment","CurrentMigration":"20261114160000_AddPartialCourierReturnSettlement","PendingCount":0,"DurationMs":113,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.3985421\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Returns edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=returns current=20261118023434_Tb279R1PerConditionPortionsAndCustodyProof pendingCount=0 durationMs=73 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Returns edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=returns current=20261118023434_Tb279R1PerConditionPortionsAndCustodyProof pendingCount=0 durationMs=73 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Returns","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"returns","CurrentMigration":"20261118023434_Tb279R1PerConditionPortionsAndCustodyProof","PendingCount":0,"DurationMs":73,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.4595398\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Settlement edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=settlement current=20261016140000_AddSettlementShippingGroupFees pendingCount=0 durationMs=60 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Settlement edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=settlement current=20261016140000_AddSettlementShippingGroupFees pendingCount=0 durationMs=60 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Settlement","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"settlement","CurrentMigration":"20261016140000_AddSettlementShippingGroupFees","PendingCount":0,"DurationMs":60,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.5057557\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Support edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=support current=20260827120000_InitialSupport pendingCount=0 durationMs=46 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Support edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=support current=20260827120000_InitialSupport pendingCount=0 durationMs=46 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Support","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"support","CurrentMigration":"20260827120000_InitialSupport","PendingCount":0,"DurationMs":46,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.5867863\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Wallet edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=wallet current=20260827180000_InitialWallet pendingCount=0 durationMs=80 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Wallet edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=wallet current=20260827180000_InitialWallet pendingCount=0 durationMs=80 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Wallet","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"wallet","CurrentMigration":"20260827180000_InitialWallet","PendingCount":0,"DurationMs":80,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.6167672\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Notification edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=notification current=20260827111240_InitialNotification pendingCount=0 durationMs=29 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Notification edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=notification current=20260827111240_InitialNotification pendingCount=0 durationMs=29 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Notification","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"notification","CurrentMigration":"20260827111240_InitialNotification","PendingCount":0,"DurationMs":29,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.6614135\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=AccessControl edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=access_control current=20260827181000_AddSellerCeilingScope pendingCount=0 durationMs=44 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=AccessControl edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=access_control current=20260827181000_AddSellerCeilingScope pendingCount=0 durationMs=44 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"AccessControl","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"access_control","CurrentMigration":"20260827181000_AddSellerCeilingScope","PendingCount":0,"DurationMs":44,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.7730368\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Promotion edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=promotion current=20261206050000_CampaignCustomerTargetTree pendingCount=0 durationMs=111 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Promotion edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=promotion current=20261206050000_CampaignCustomerTargetTree pendingCount=0 durationMs=111 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Promotion","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"promotion","CurrentMigration":"20261206050000_CampaignCustomerTargetTree","PendingCount":0,"DurationMs":111,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.8016882\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Reviews edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=reviews current=20260825151244_InitialReviews pendingCount=0 durationMs=28 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Reviews edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=reviews current=20260825151244_InitialReviews pendingCount=0 durationMs=28 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Reviews","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"reviews","CurrentMigration":"20260825151244_InitialReviews","PendingCount":0,"DurationMs":28,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.8517896\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=ProductQnA edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=product_qna current=20260826120000_InitialProductQnA pendingCount=0 durationMs=50 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=ProductQnA edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=product_qna current=20260826120000_InitialProductQnA pendingCount=0 durationMs=50 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"ProductQnA","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"product_qna","CurrentMigration":"20260826120000_InitialProductQnA","PendingCount":0,"DurationMs":50,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.8812406\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=BulkInquiry edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=bulk_inquiry current=20260909130700_DecimalBulkInquiryQuantity pendingCount=0 durationMs=29 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=BulkInquiry edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=bulk_inquiry current=20260909130700_DecimalBulkInquiryQuantity pendingCount=0 durationMs=29 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"BulkInquiry","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"bulk_inquiry","CurrentMigration":"20260909130700_DecimalBulkInquiryQuantity","PendingCount":0,"DurationMs":29,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.9231023\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Wishlist edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=wishlist current=20260825162434_InitialWishlist pendingCount=0 durationMs=41 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Wishlist edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=wishlist current=20260825162434_InitialWishlist pendingCount=0 durationMs=41 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Wishlist","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"wishlist","CurrentMigration":"20260825162434_InitialWishlist","PendingCount":0,"DurationMs":41,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:45.9710006\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=AddressBook edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=address_book current=20260913180000_AddRecipientNameParts pendingCount=0 durationMs=47 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=AddressBook edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=address_book current=20260913180000_AddRecipientNameParts pendingCount=0 durationMs=47 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"AddressBook","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"address_book","CurrentMigration":"20260913180000_AddRecipientNameParts","PendingCount":0,"DurationMs":47,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.0015904\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=CustomerProfile edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=customer_profile current=20260825225000_InitialCustomerProfile pendingCount=0 durationMs=30 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=CustomerProfile edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=customer_profile current=20260825225000_InitialCustomerProfile pendingCount=0 durationMs=30 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"CustomerProfile","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"customer_profile","CurrentMigration":"20260825225000_InitialCustomerProfile","PendingCount":0,"DurationMs":30,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.0277952\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=UserPreference edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=user_preference current=20260828020000_AddUiPreferences pendingCount=0 durationMs=26 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=UserPreference edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=user_preference current=20260828020000_AddUiPreferences pendingCount=0 durationMs=26 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"UserPreference","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"user_preference","CurrentMigration":"20260828020000_AddUiPreferences","PendingCount":0,"DurationMs":26,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.0502659\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=OperatorProfile edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=operator_profile current=20260827215300_InitialOperatorProfile pendingCount=0 durationMs=22 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=OperatorProfile edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=operator_profile current=20260827215300_InitialOperatorProfile pendingCount=0 durationMs=22 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"OperatorProfile","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"operator_profile","CurrentMigration":"20260827215300_InitialOperatorProfile","PendingCount":0,"DurationMs":22,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.0792672\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Localization edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=localization current=20260901220000_InitialLocalization pendingCount=0 durationMs=28 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Localization edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=localization current=20260901220000_InitialLocalization pendingCount=0 durationMs=28 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Localization","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"localization","CurrentMigration":"20260901220000_InitialLocalization","PendingCount":0,"DurationMs":28,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.1656684\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Content edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=content current=20260904110000_AddArticleComments pendingCount=0 durationMs=86 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Content edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=content current=20260904110000_AddArticleComments pendingCount=0 durationMs=86 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Content","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"content","CurrentMigration":"20260904110000_AddArticleComments","PendingCount":0,"DurationMs":86,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.2166760\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Media edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=media current=20261119000844_Tb281R1OwnerOccurrenceIntentHash pendingCount=0 durationMs=50 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Media edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=media current=20261119000844_Tb281R1OwnerOccurrenceIntentHash pendingCount=0 durationMs=50 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Media","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"media","CurrentMigration":"20261119000844_Tb281R1OwnerOccurrenceIntentHash","PendingCount":0,"DurationMs":50,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.2446020\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=PageComposition edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=page_composition current=20260827021507_InitialPageComposition pendingCount=0 durationMs=27 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=PageComposition edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=page_composition current=20260827021507_InitialPageComposition pendingCount=0 durationMs=27 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"PageComposition","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"page_composition","CurrentMigration":"20260827021507_InitialPageComposition","PendingCount":0,"DurationMs":27,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.2882596\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Story edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=story current=20261119020000_Tb281R3TenantScopedCommandOccurrences pendingCount=0 durationMs=43 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Story edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=story current=20261119020000_Tb281R3TenantScopedCommandOccurrences pendingCount=0 durationMs=43 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Story","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"story","CurrentMigration":"20261119020000_Tb281R3TenantScopedCommandOccurrences","PendingCount":0,"DurationMs":43,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.3435989\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Geography edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=geography current=20261014113949_InitialGeography pendingCount=0 durationMs=55 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Geography edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=geography current=20261014113949_InitialGeography pendingCount=0 durationMs=55 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Geography","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"geography","CurrentMigration":"20261014113949_InitialGeography","PendingCount":0,"DurationMs":55,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.4863775\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=Shipping edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=shipping current=20261112120000_AddProcessingHoursAndTimingPolicy pendingCount=0 durationMs=142 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=Shipping edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=shipping current=20261112120000_AddProcessingHoursAndTimingPolicy pendingCount=0 durationMs=142 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"Shipping","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"shipping","CurrentMigration":"20261112120000_AddProcessingHoursAndTimingPolicy","PendingCount":0,"DurationMs":142,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{"Timestamp":"2026-12-08T12:45:46.5445219\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.MigrationRunner.MigrationOrchestrator","Message":"Migration Plan module=CustomerAudience edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=customer_audience current=20261208080101_AddAudienceBulkOperations pendingCount=0 durationMs=58 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","State":{"Message":"Migration Plan module=CustomerAudience edition=SingleStore tenantId=store-alpha database=tooba_alpha connectionRef=tenant-alpha schema=customer_audience current=20261208080101_AddAudienceBulkOperations pendingCount=0 durationMs=58 result=ok traceId=6fd6e359dbc96f1d0b0238b173a7948d","Command":"Plan","Module":"CustomerAudience","Edition":"SingleStore","TenantId":"store-alpha","Database":"tooba_alpha","ConnectionReference":"tenant-alpha","Schema":"customer_audience","CurrentMigration":"20261208080101_AddAudienceBulkOperations","PendingCount":0,"DurationMs":58,"Result":"ok","TraceId":"6fd6e359dbc96f1d0b0238b173a7948d","{OriginalFormat}":"Migration {Command} module={Module} edition={Edition} tenantId={TenantId} database={Database} connectionRef={ConnectionReference} schema={Schema} current={CurrentMigration} pendingCount={PendingCount} durationMs={DurationMs} result={Result} traceId={TraceId}"},"Scopes":[]}
+{
+  "command": "Plan",
+  "edition": "SingleStore",
+  "tenantId": "store-alpha",
+  "database": "tooba_alpha",
+  "connectionReference": "tenant-alpha",
+  "modules": [
+    {
+      "module": "Catalog",
+      "schema": "catalog",
+      "currentMigration": "20261103120000_AddProductPhysicalSpecification",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 540
+    },
+    {
+      "module": "Offer",
+      "schema": "offer",
+      "currentMigration": "20261129160000_ActivateGuardedReferenceAdmission",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 51
+    },
+    {
+      "module": "Pricing",
+      "schema": "pricing",
+      "currentMigration": "20261128120000_OfferPriceRetirementFact",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 57
+    },
+    {
+      "module": "Inventory",
+      "schema": "inventory",
+      "currentMigration": "20261126190000_R10ReservationPurpose",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 41
+    },
+    {
+      "module": "Tax",
+      "schema": "tax",
+      "currentMigration": "20260823190000_InitialTax",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 37
+    },
+    {
+      "module": "Party",
+      "schema": "party",
+      "currentMigration": "20260827215300_OrganizationProfileFields",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 33
+    },
+    {
+      "module": "Identity",
+      "schema": "identity",
+      "currentMigration": "20260823064756_SessionCredentialLifecycle",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 59
+    },
+    {
+      "module": "Cart",
+      "schema": "cart",
+      "currentMigration": "20261129120000_RecordOfferUsageFacts",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 51
+    },
+    {
+      "module": "Order",
+      "schema": "order",
+      "currentMigration": "20261115120000_AddShipmentDispatchPlans",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 296
+    },
+    {
+      "module": "Payment",
+      "schema": "payment",
+      "currentMigration": "20261203120000_RemovePaymentMethodExecutionType",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 54
+    },
+    {
+      "module": "Fulfillment",
+      "schema": "fulfillment",
+      "currentMigration": "20261114160000_AddPartialCourierReturnSettlement",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 113
+    },
+    {
+      "module": "Returns",
+      "schema": "returns",
+      "currentMigration": "20261118023434_Tb279R1PerConditionPortionsAndCustodyProof",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 73
+    },
+    {
+      "module": "Settlement",
+      "schema": "settlement",
+      "currentMigration": "20261016140000_AddSettlementShippingGroupFees",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 60
+    },
+    {
+      "module": "Support",
+      "schema": "support",
+      "currentMigration": "20260827120000_InitialSupport",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 46
+    },
+    {
+      "module": "Wallet",
+      "schema": "wallet",
+      "currentMigration": "20260827180000_InitialWallet",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 80
+    },
+    {
+      "module": "Notification",
+      "schema": "notification",
+      "currentMigration": "20260827111240_InitialNotification",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 29
+    },
+    {
+      "module": "AccessControl",
+      "schema": "access_control",
+      "currentMigration": "20260827181000_AddSellerCeilingScope",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 44
+    },
+    {
+      "module": "Promotion",
+      "schema": "promotion",
+      "currentMigration": "20261206050000_CampaignCustomerTargetTree",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 111
+    },
+    {
+      "module": "Reviews",
+      "schema": "reviews",
+      "currentMigration": "20260825151244_InitialReviews",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 28
+    },
+    {
+      "module": "ProductQnA",
+      "schema": "product_qna",
+      "currentMigration": "20260826120000_InitialProductQnA",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 50
+    },
+    {
+      "module": "BulkInquiry",
+      "schema": "bulk_inquiry",
+      "currentMigration": "20260909130700_DecimalBulkInquiryQuantity",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 29
+    },
+    {
+      "module": "Wishlist",
+      "schema": "wishlist",
+      "currentMigration": "20260825162434_InitialWishlist",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 41
+    },
+    {
+      "module": "AddressBook",
+      "schema": "address_book",
+      "currentMigration": "20260913180000_AddRecipientNameParts",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 47
+    },
+    {
+      "module": "CustomerProfile",
+      "schema": "customer_profile",
+      "currentMigration": "20260825225000_InitialCustomerProfile",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 30
+    },
+    {
+      "module": "UserPreference",
+      "schema": "user_preference",
+      "currentMigration": "20260828020000_AddUiPreferences",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 26
+    },
+    {
+      "module": "OperatorProfile",
+      "schema": "operator_profile",
+      "currentMigration": "20260827215300_InitialOperatorProfile",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 22
+    },
+    {
+      "module": "Localization",
+      "schema": "localization",
+      "currentMigration": "20260901220000_InitialLocalization",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 28
+    },
+    {
+      "module": "Content",
+      "schema": "content",
+      "currentMigration": "20260904110000_AddArticleComments",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 86
+    },
+    {
+      "module": "Media",
+      "schema": "media",
+      "currentMigration": "20261119000844_Tb281R1OwnerOccurrenceIntentHash",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 50
+    },
+    {
+      "module": "PageComposition",
+      "schema": "page_composition",
+      "currentMigration": "20260827021507_InitialPageComposition",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 27
+    },
+    {
+      "module": "Story",
+      "schema": "story",
+      "currentMigration": "20261119020000_Tb281R3TenantScopedCommandOccurrences",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 43
+    },
+    {
+      "module": "Geography",
+      "schema": "geography",
+      "currentMigration": "20261014113949_InitialGeography",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 55
+    },
+    {
+      "module": "Shipping",
+      "schema": "shipping",
+      "currentMigration": "20261112120000_AddProcessingHoursAndTimingPolicy",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 142
+    },
+    {
+      "module": "CustomerAudience",
+      "schema": "customer_audience",
+      "currentMigration": "20261208080101_AddAudienceBulkOperations",
+      "pendingMigrations": [],
+      "succeeded": true,
+      "durationMs": 58
+    }
+  ]
+}

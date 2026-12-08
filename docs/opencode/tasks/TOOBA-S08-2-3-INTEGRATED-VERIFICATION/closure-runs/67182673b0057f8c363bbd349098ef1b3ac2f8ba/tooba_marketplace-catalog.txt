@@ -1,0 +1,8 @@
+audience_assignment_periods
+audience_bulk_operations
+audience_bulk_rows
+audience_customer_states
+audience_master_labels
+audience_masters
+20261208070532_InitialCustomerAudience
+20261208080101_AddAudienceBulkOperations

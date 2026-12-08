@@ -1,0 +1,52 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="7c48ccd8-334e-453d-83e8-3c591059e65b" name="User@USER-PC 2026-12-08 16:14:29" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-08T16:14:29.9624648+03:30" queuing="2026-12-08T16:14:29.9624649+03:30" start="2026-12-08T16:14:24.1068965+03:30" finish="2026-12-08T16:14:29.9654095+03:30" />
+  <TestSettings name="default" id="1d9f6d49-5b51-41e9-97d2-f4c624f4636a">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-08_16_14_29" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="1b7f3566-995a-4b7e-973c-24ca607f3690" testId="004e25bc-ea79-8d96-b8fe-a87bbf319593" testName="Tooba.Order.Tests.Architecture.AdminCustomerMatchingQueryPolicyTests.Scope_is_part_of_fingerprint_and_seller_requires_market" computerName="USER-PC" duration="00:00:00.0208370" startTime="2026-12-08T16:14:29.9150812+03:30" endTime="2026-12-08T16:14:29.9150813+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1b7f3566-995a-4b7e-973c-24ca607f3690" />
+    <UnitTestResult executionId="5ccca4fe-4336-463e-8cea-b4f978b7d702" testId="b4d31e2c-bf77-379f-fe03-fd7145b63e87" testName="Tooba.Order.Tests.Architecture.AdminCustomerSelectionScopeTests.Seller_and_market_intersect_before_identity_grouping_and_search" computerName="USER-PC" duration="00:00:00.0199342" startTime="2026-12-08T16:14:29.9142173+03:30" endTime="2026-12-08T16:14:29.9142175+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5ccca4fe-4336-463e-8cea-b4f978b7d702" />
+    <UnitTestResult executionId="43e0123a-9ca0-427a-9460-375e16afb5c9" testId="748136e4-f909-4c52-317c-c6642cdfaa8a" testName="Tooba.Order.Tests.Architecture.AdminCustomerMatchingQueryPolicyTests.Fingerprint_ignores_page_sort_and_ui_condition_id_but_not_predicate" computerName="USER-PC" duration="00:00:00.0022829" startTime="2026-12-08T16:14:29.9174528+03:30" endTime="2026-12-08T16:14:29.9174529+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="43e0123a-9ca0-427a-9460-375e16afb5c9" />
+    <UnitTestResult executionId="18601d92-9bd9-40d0-811b-9a6fa792fb89" testId="0b949465-bd17-432b-a970-eb7f5ced3605" testName="Tooba.Order.Tests.Architecture.AdminCustomerSelectionSourceGuardTests.Order_exposes_a_streaming_selection_contract_and_bounded_page_hydration" computerName="USER-PC" duration="00:00:00.0025037" startTime="2026-12-08T16:14:29.9002229+03:30" endTime="2026-12-08T16:14:29.9002329+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="18601d92-9bd9-40d0-811b-9a6fa792fb89" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.Order.Tests.Architecture.AdminCustomerMatchingQueryPolicyTests.Fingerprint_ignores_page_sort_and_ui_condition_id_but_not_predicate" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\order\tooba.order.tests\bin\debug\net8.0\tooba.order.tests.dll" id="748136e4-f909-4c52-317c-c6642cdfaa8a">
+      <Execution id="43e0123a-9ca0-427a-9460-375e16afb5c9" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Order\Tooba.Order.Tests\bin\Debug\net8.0\Tooba.Order.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Order.Tests.Architecture.AdminCustomerMatchingQueryPolicyTests" name="Fingerprint_ignores_page_sort_and_ui_condition_id_but_not_predicate" />
+    </UnitTest>
+    <UnitTest name="Tooba.Order.Tests.Architecture.AdminCustomerMatchingQueryPolicyTests.Scope_is_part_of_fingerprint_and_seller_requires_market" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\order\tooba.order.tests\bin\debug\net8.0\tooba.order.tests.dll" id="004e25bc-ea79-8d96-b8fe-a87bbf319593">
+      <Execution id="1b7f3566-995a-4b7e-973c-24ca607f3690" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Order\Tooba.Order.Tests\bin\Debug\net8.0\Tooba.Order.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Order.Tests.Architecture.AdminCustomerMatchingQueryPolicyTests" name="Scope_is_part_of_fingerprint_and_seller_requires_market" />
+    </UnitTest>
+    <UnitTest name="Tooba.Order.Tests.Architecture.AdminCustomerSelectionSourceGuardTests.Order_exposes_a_streaming_selection_contract_and_bounded_page_hydration" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\order\tooba.order.tests\bin\debug\net8.0\tooba.order.tests.dll" id="0b949465-bd17-432b-a970-eb7f5ced3605">
+      <Execution id="18601d92-9bd9-40d0-811b-9a6fa792fb89" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Order\Tooba.Order.Tests\bin\Debug\net8.0\Tooba.Order.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Order.Tests.Architecture.AdminCustomerSelectionSourceGuardTests" name="Order_exposes_a_streaming_selection_contract_and_bounded_page_hydration" />
+    </UnitTest>
+    <UnitTest name="Tooba.Order.Tests.Architecture.AdminCustomerSelectionScopeTests.Seller_and_market_intersect_before_identity_grouping_and_search" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\order\tooba.order.tests\bin\debug\net8.0\tooba.order.tests.dll" id="b4d31e2c-bf77-379f-fe03-fd7145b63e87">
+      <Execution id="5ccca4fe-4336-463e-8cea-b4f978b7d702" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Order\Tooba.Order.Tests\bin\Debug\net8.0\Tooba.Order.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Order.Tests.Architecture.AdminCustomerSelectionScopeTests" name="Seller_and_market_intersect_before_identity_grouping_and_search" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="004e25bc-ea79-8d96-b8fe-a87bbf319593" executionId="1b7f3566-995a-4b7e-973c-24ca607f3690" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b4d31e2c-bf77-379f-fe03-fd7145b63e87" executionId="5ccca4fe-4336-463e-8cea-b4f978b7d702" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="748136e4-f909-4c52-317c-c6642cdfaa8a" executionId="43e0123a-9ca0-427a-9460-375e16afb5c9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0b949465-bd17-432b-a970-eb7f5ced3605" executionId="18601d92-9bd9-40d0-811b-9a6fa792fb89" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="4" executed="4" passed="4" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:05.45]   Discovering: Tooba.Order.Tests&#xD;
+[xUnit.net 00:00:05.51]   Discovered:  Tooba.Order.Tests&#xD;
+[xUnit.net 00:00:05.52]   Starting:    Tooba.Order.Tests&#xD;
+[xUnit.net 00:00:05.57]   Finished:    Tooba.Order.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

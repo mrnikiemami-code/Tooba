@@ -1,0 +1,15 @@
+  Determining projects to restore...
+D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks\Tooba.BuildingBlocks.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://api.nuget.org/v3/index.json. [D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks.Tests\Tooba.BuildingBlocks.Tests.csproj]
+  All projects are up-to-date for restore.
+D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks\Tooba.BuildingBlocks.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://api.nuget.org/v3/index.json.
+  Tooba.BuildingBlocks -> D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks\bin\Debug\net8.0\Tooba.BuildingBlocks.dll
+  Tooba.BuildingBlocks.Tests -> D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks.Tests\bin\Debug\net8.0\Tooba.BuildingBlocks.Tests.dll
+
+Build succeeded.
+
+D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks\Tooba.BuildingBlocks.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://api.nuget.org/v3/index.json. [D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks.Tests\Tooba.BuildingBlocks.Tests.csproj]
+D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks\Tooba.BuildingBlocks.csproj : warning NU1900: Error occurred while getting package vulnerability data: Unable to load the service index for source https://api.nuget.org/v3/index.json.
+    2 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.96

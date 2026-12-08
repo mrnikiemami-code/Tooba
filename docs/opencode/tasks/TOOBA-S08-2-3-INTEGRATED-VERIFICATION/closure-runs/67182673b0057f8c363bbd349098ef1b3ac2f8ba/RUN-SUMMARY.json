@@ -1,0 +1,432 @@
+{
+  "head": "67182673b0057f8c363bbd349098ef1b3ac2f8ba",
+  "frozen": "6c4796618f4b95ac2c39b329245b7b000a5e9629",
+  "mode": "focused",
+  "priorEvidence": "4dbe76f178f8b89507e3dfeeff85f1e4a974a641",
+  "started": "2026-12-08T12:43:19.580Z",
+  "commands": [
+    {
+      "name": "build-audience",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 5825,
+      "log": "build-audience.log",
+      "ok": true
+    },
+    {
+      "name": "build-host",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 39333,
+      "log": "build-host.log",
+      "ok": true
+    },
+    {
+      "name": "build-runner",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 5904,
+      "log": "build-runner.log",
+      "ok": true
+    },
+    {
+      "name": "build-order",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 3061,
+      "log": "build-order.log",
+      "ok": true
+    },
+    {
+      "name": "build-blocks",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 1121,
+      "log": "build-blocks.log",
+      "ok": true
+    },
+    {
+      "name": "audience-offline",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 4553,
+      "log": "audience-offline.log",
+      "ok": true,
+      "testResults": {
+        "passed": 47,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "order-focused",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 7304,
+      "log": "order-focused.log",
+      "ok": true,
+      "testResults": {
+        "passed": 4,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "buildingblocks",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 1510,
+      "log": "buildingblocks.log",
+      "ok": true,
+      "testResults": {
+        "passed": 55,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "host-guards",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 38359,
+      "log": "host-guards.log",
+      "ok": true,
+      "testResults": {
+        "passed": 35,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "fe-test-i18n",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 386,
+      "log": "fe-test-i18n.log",
+      "ok": true
+    },
+    {
+      "name": "acceptance-self-test",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 38,
+      "log": "acceptance-self-test.log",
+      "ok": true
+    },
+    {
+      "name": "architect-self-test",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 37,
+      "log": "architect-self-test.log",
+      "ok": true
+    },
+    {
+      "name": "status-tooba_alpha",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 33115,
+      "log": "status-tooba_alpha.log",
+      "ok": true
+    },
+    {
+      "name": "plan-tooba_alpha",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 3115,
+      "log": "plan-tooba_alpha.log",
+      "ok": true
+    },
+    {
+      "name": "unknown-tenant-refusal",
+      "exit": 3,
+      "signal": null,
+      "error": null,
+      "expected": 3,
+      "ms": 413,
+      "log": "unknown-tenant-refusal.log",
+      "ok": true
+    },
+    {
+      "name": "status-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 3226,
+      "log": "status-tooba_marketplace.log",
+      "ok": true
+    },
+    {
+      "name": "plan-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 3035,
+      "log": "plan-tooba_marketplace.log",
+      "ok": true
+    },
+    {
+      "name": "backup-tooba_alpha",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 604,
+      "log": "backup-tooba_alpha.log",
+      "ok": true
+    },
+    {
+      "name": "backup-list-tooba_alpha",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 227,
+      "log": "backup-list-tooba_alpha.log",
+      "ok": true
+    },
+    {
+      "name": "backup-copy-tooba_alpha",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 187,
+      "log": "backup-copy-tooba_alpha.log",
+      "ok": true
+    },
+    {
+      "name": "backup-temp-clean-tooba_alpha",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 201,
+      "log": "backup-temp-clean-tooba_alpha.log",
+      "ok": true
+    },
+    {
+      "name": "backup-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 360,
+      "log": "backup-tooba_marketplace.log",
+      "ok": true
+    },
+    {
+      "name": "backup-list-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 212,
+      "log": "backup-list-tooba_marketplace.log",
+      "ok": true
+    },
+    {
+      "name": "backup-copy-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 171,
+      "log": "backup-copy-tooba_marketplace.log",
+      "ok": true
+    },
+    {
+      "name": "backup-temp-clean-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 197,
+      "log": "backup-temp-clean-tooba_marketplace.log",
+      "ok": true
+    },
+    {
+      "name": "provider-tooba_alpha",
+      "exit": 1,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 77182,
+      "log": "provider-tooba_alpha.log",
+      "ok": false,
+      "testResults": {
+        "passed": 19,
+        "failed": 1,
+        "other": 0,
+        "verified": false
+      }
+    },
+    {
+      "name": "provider-tooba_marketplace",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 75906,
+      "log": "provider-tooba_marketplace.log",
+      "ok": true,
+      "testResults": {
+        "passed": 20,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "private-http",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 15070,
+      "log": "private-http.log",
+      "ok": true,
+      "testResults": {
+        "passed": 2,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    }
+  ],
+  "preflight": [
+    {
+      "db": "tooba_alpha",
+      "systemId": "7644592530349551654",
+      "host": "127.0.0.1",
+      "port": "5432",
+      "catalog": [
+        "audience_assignment_periods",
+        "audience_bulk_operations",
+        "audience_bulk_rows",
+        "audience_customer_states",
+        "audience_master_labels",
+        "audience_masters"
+      ],
+      "history": [
+        "20261208070532_InitialCustomerAudience",
+        "20261208080101_AddAudienceBulkOperations"
+      ],
+      "historyColumns": [
+        "migration_id",
+        "product_version"
+      ],
+      "temporaryWorkspaceAllowed": true,
+      "unrelatedDue": 0
+    },
+    {
+      "db": "tooba_marketplace",
+      "systemId": "7644592530349551654",
+      "host": "127.0.0.1",
+      "port": "5432",
+      "catalog": [
+        "audience_assignment_periods",
+        "audience_bulk_operations",
+        "audience_bulk_rows",
+        "audience_customer_states",
+        "audience_master_labels",
+        "audience_masters"
+      ],
+      "history": [
+        "20261208070532_InitialCustomerAudience",
+        "20261208080101_AddAudienceBulkOperations"
+      ],
+      "historyColumns": [
+        "migration_id",
+        "product_version"
+      ],
+      "temporaryWorkspaceAllowed": true,
+      "unrelatedDue": 0
+    },
+    {
+      "db": "tooba_alpha",
+      "command": "Status",
+      "moduleCount": 34,
+      "pendingModules": [],
+      "verified": true
+    },
+    {
+      "db": "tooba_alpha",
+      "command": "Plan",
+      "moduleCount": 34,
+      "pendingModules": [],
+      "verified": true
+    },
+    {
+      "db": "tooba_marketplace",
+      "command": "Status",
+      "moduleCount": 34,
+      "pendingModules": [],
+      "verified": true
+    },
+    {
+      "db": "tooba_marketplace",
+      "command": "Plan",
+      "moduleCount": 34,
+      "pendingModules": [],
+      "verified": true
+    }
+  ],
+  "backups": [
+    {
+      "db": "tooba_alpha",
+      "local": "C:\\Users\\User\\AppData\\Local\\Temp\\tooba-s08-67182673b005-tooba_alpha.dump",
+      "sha256": "fd79a952fb33cbd5d10dca8c208be0f71b6d7adf9241491c8d6451b68f8d6f40",
+      "bytes": 3677177
+    },
+    {
+      "db": "tooba_marketplace",
+      "local": "C:\\Users\\User\\AppData\\Local\\Temp\\tooba-s08-67182673b005-tooba_marketplace.dump",
+      "sha256": "6d08385ce78b0ee0e5b5d2566c6f6c9bd949c82670ed3c88cd1736314196f7eb",
+      "bytes": 903540
+    }
+  ],
+  "writePreflightPassed": true,
+  "finalPublicInventoryPassed": true,
+  "finished": "2026-12-08T12:48:44.181Z",
+  "counts": {
+    "PASS": 26,
+    "FAIL": 2,
+    "NOT_RUN": 2
+  },
+  "targetedExecutionSucceeded": false
+}

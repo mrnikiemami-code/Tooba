@@ -1,0 +1,8 @@
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\BuildingBlocks\Tooba.BuildingBlocks.Tests\bin\Debug\net8.0\Tooba.BuildingBlocks.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-2-3-INTEGRATED-VERIFICATION\closure-runs\67182673b0057f8c363bbd349098ef1b3ac2f8ba\buildingblocks.trx
+
+Passed!  - Failed:     0, Passed:    55, Skipped:     0, Total:    55, Duration: 95 ms - Tooba.BuildingBlocks.Tests.dll (net8.0)

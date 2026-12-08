@@ -1,0 +1,38 @@
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:22.41]     Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [FAIL]
+  Failed Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [20 s]
+  Error Message:
+   Npgsql.PostgresException : 53200: out of shared memory
+  Stack Trace:
+     at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+   at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlCommand.ExecuteNonQuery(Boolean async, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(DatabaseFacade databaseFacade, String sql, IEnumerable`1 parameters, CancellationToken cancellationToken)
+   at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkSetMutation.ApplyAsync(CustomerAudienceDbContext db, AudienceBulkIdentity identity, AudienceReferenceKind kind, Boolean adding, DateTimeOffset now, CancellationToken token) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkSetMutation.cs:line 119
+   at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkCommitDirectory.CommitAsync(AudienceBulkIdentity identity, Int64 expectedRevision, GridQueryRequest filter, CancellationToken token) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkCommitDirectory.cs:line 102
+   at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkCommitDirectory.CommitAsync(AudienceBulkIdentity identity, Int64 expectedRevision, GridQueryRequest filter, CancellationToken token) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkCommitDirectory.cs:line 115
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 82
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 144
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 144
+--- End of stack trace from previous location ---
+  Standard Output Messages:
+ preview 500000: 2740 ms; SQL commands=2501
+ stage 500000: 8875 ms; SQL commands=5003
+ confirm attempt 500000: 8679 ms; SQL commands=15; process peak working set bytes=141467648; managed heap bytes=9866008
+ confirm failed SQL phase: INSERT INTO customer_audience.audience_assignment_periods | 5306 ms | PostgresException
+
+
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-2-3-INTEGRATED-VERIFICATION\closure-runs\67182673b0057f8c363bbd349098ef1b3ac2f8ba\provider-tooba_alpha.trx
+
+Failed!  - Failed:     1, Passed:    19, Skipped:     0, Total:    20, Duration: 1 m 16 s - Tooba.CustomerAudience.Tests.dll (net8.0)

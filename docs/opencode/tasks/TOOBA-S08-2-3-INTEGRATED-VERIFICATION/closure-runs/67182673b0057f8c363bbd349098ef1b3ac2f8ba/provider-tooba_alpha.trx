@@ -1,0 +1,256 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="4bd9ab1c-c10c-4136-b9c3-fbe53b847395" name="User@USER-PC 2026-12-08 16:15:57" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-08T16:15:57.6221679+03:30" queuing="2026-12-08T16:15:57.6221683+03:30" start="2026-12-08T16:15:55.8732804+03:30" finish="2026-12-08T16:17:12.5833809+03:30" />
+  <TestSettings name="default" id="9b4ce321-66a7-4f55-a63e-18c77405f073">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-08_16_15_57" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="dac45cf7-b8a7-4463-b48b-7ef4ef735d7e" testId="d018f945-007f-81de-b2cf-fda09fd25db8" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stale_last_revision_rejects_entire_confirmation_and_preserves_stage" computerName="USER-PC" duration="00:00:00.0586686" startTime="2026-12-08T16:16:53.2501018+03:30" endTime="2026-12-08T16:16:53.2501019+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="dac45cf7-b8a7-4463-b48b-7ef4ef735d7e" />
+    <UnitTestResult executionId="55cf9138-e0e0-44c7-8de8-f399e66c2ef7" testId="3858af56-45f1-129e-9edb-fc6fa413a5d6" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Actual_scoped_worker_cleans_500000_rows" computerName="USER-PC" duration="00:00:26.1231020" startTime="2026-12-08T16:16:45.9101364+03:30" endTime="2026-12-08T16:16:45.9101365+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="55cf9138-e0e0-44c7-8de8-f399e66c2ef7">
+      <Output>
+        <StdOut>worker interval after 20 passes: 53 ms&#xD;
+worker interval after 20 passes: 62 ms&#xD;
+worker interval after 20 passes: 60 ms&#xD;
+worker interval after 20 passes: 52 ms&#xD;
+worker interval after 20 passes: 52 ms&#xD;
+worker interval after 20 passes: 53 ms&#xD;
+worker interval after 20 passes: 61 ms&#xD;
+worker interval after 20 passes: 62 ms&#xD;
+worker interval after 20 passes: 60 ms&#xD;
+worker interval after 20 passes: 54 ms&#xD;
+worker interval after 20 passes: 52 ms&#xD;
+worker interval after 20 passes: 57 ms&#xD;
+worker interval after 11 passes: 5007 ms&#xD;
+worker cleanup 500000: 17107 ms; rounds=13; worker SQL commands=634; invalid target warnings=14&#xD;
+round expired=2 deleted=38001 passes=20 SQL commands=52 at monotonic tick 2635200571568&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635212744703&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635225024126&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635235699840&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635247508438&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635257913886&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635268521031&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635278138607&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635287290825&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635294317408&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635299884121&#xD;
+round expired=0 deleted=40000 passes=20 SQL commands=50 at monotonic tick 2635305391553&#xD;
+round expired=0 deleted=22000 passes=11 SQL commands=30 at monotonic tick 2635308803950</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="c0ea0b45-38a6-4877-993e-6ddb77d44410" testId="a89e259f-d5a7-ef7d-b304-e05e2b999b1c" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Worker_drains_only_owned_tenant_in_bounded_passes" computerName="USER-PC" duration="00:00:00.0862164" startTime="2026-12-08T16:17:11.8768168+03:30" endTime="2026-12-08T16:17:11.8768169+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c0ea0b45-38a6-4877-993e-6ddb77d44410" />
+    <UnitTestResult executionId="e79a6b5e-0c99-4157-b35b-87d7d1637f33" testId="81560a5e-930b-2733-dd53-a3ae85696432" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Same_key_confirm_race_replays_one_receipt_and_one_history" computerName="USER-PC" duration="00:00:00.0967363" startTime="2026-12-08T16:15:57.6204237+03:30" endTime="2026-12-08T16:15:57.6204239+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e79a6b5e-0c99-4157-b35b-87d7d1637f33" />
+    <UnitTestResult executionId="78290d87-1862-4285-9621-e0ff1dc70c1a" testId="11fb6a54-f784-a928-21bb-1a530fdc7f02" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Deadline_crossing_after_first_write_races_expiry_without_partial_commit" computerName="USER-PC" duration="00:00:00.0723007" startTime="2026-12-08T16:16:53.1911871+03:30" endTime="2026-12-08T16:16:53.1911872+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="78290d87-1862-4285-9621-e0ff1dc70c1a" />
+    <UnitTestResult executionId="33f3d921-0448-4fe8-bc12-7ef7d9360c3e" testId="e521c0fa-c042-f645-88c5-cb0b61a562c3" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Concurrent_confirmation_and_cancellation_have_one_terminal_outcome" computerName="USER-PC" duration="00:00:00.0761090" startTime="2026-12-08T16:16:53.1186400+03:30" endTime="2026-12-08T16:16:53.1186400+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="33f3d921-0448-4fe8-bc12-7ef7d9360c3e" />
+    <UnitTestResult executionId="3e679da0-2e84-43b6-a2ba-1dd9589de9cb" testId="d888d46b-fbc6-6962-e432-0722d823a5b2" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_15000" computerName="USER-PC" duration="00:00:06.9302918" startTime="2026-12-08T16:16:53.0422373+03:30" endTime="2026-12-08T16:16:53.0422375+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3e679da0-2e84-43b6-a2ba-1dd9589de9cb">
+      <Output>
+        <StdOut>preview 15000: 69 ms; SQL commands=76&#xD;
+stage 15000: 187 ms; SQL commands=153&#xD;
+confirm attempt 15000: 450 ms; SQL commands=17; process peak working set bytes=154411008; managed heap bytes=14547784&#xD;
+confirm 15000: 454 ms; SQL commands=17&#xD;
+independent reread 15000: 38 ms; SQL commands=5; process peak working set bytes=154529792; managed heap bytes=15871928&#xD;
+large member page 15000: 34 ms; SQL commands=5; exact admitted total=14999</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="d029ad2f-3a76-4d7a-9049-dc8059d39120" testId="8beb7a90-fac8-d52c-161e-65c5438f1397" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Expiry_race_with_confirmation_has_one_terminal_outcome" computerName="USER-PC" duration="00:00:00.1097443" startTime="2026-12-08T16:16:46.1116738+03:30" endTime="2026-12-08T16:16:46.1116740+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d029ad2f-3a76-4d7a-9049-dc8059d39120" />
+    <UnitTestResult executionId="53add5b0-4fc6-4c1c-851c-15198f044644" testId="efb8fbda-9d9b-6796-d7f7-8d2ced5f4463" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Interruption_after_write_begins_rolls_back_everything" computerName="USER-PC" duration="00:00:00.2840467" startTime="2026-12-08T16:17:12.5359615+03:30" endTime="2026-12-08T16:17:12.5359617+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="53add5b0-4fc6-4c1c-851c-15198f044644" />
+    <UnitTestResult executionId="1124fd10-9926-400c-8ff2-387475cdcf69" testId="1de13e90-ff23-5af7-2876-53fcf499aafa" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Worker_fairness_idle_delay_and_failure_isolation" computerName="USER-PC" duration="00:00:00.4299990" startTime="2026-12-08T16:16:18.9419250+03:30" endTime="2026-12-08T16:16:18.9419252+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1124fd10-9926-400c-8ff2-387475cdcf69" />
+    <UnitTestResult executionId="28fbe341-2ab9-48e2-aba0-8e9ad5745b07" testId="cafd0596-c187-d38a-bb60-1145a30bda9b" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Different_keys_cannot_repeat_membership_mutation_and_fresh_preview_is_noop" computerName="USER-PC" duration="00:00:00.4738262" startTime="2026-12-08T16:16:19.7866561+03:30" endTime="2026-12-08T16:16:19.7866561+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="28fbe341-2ab9-48e2-aba0-8e9ad5745b07" />
+    <UnitTestResult executionId="79871132-3c9e-4f77-9aaf-c15580c43198" testId="a351a16d-b464-e30f-d7cd-0e35e026c00d" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Commit_rejects_equal_count_population_replacement_and_changed_target" computerName="USER-PC" duration="00:00:00.0912975" startTime="2026-12-08T16:16:46.0016867+03:30" endTime="2026-12-08T16:16:46.0016868+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="79871132-3c9e-4f77-9aaf-c15580c43198" />
+    <UnitTestResult executionId="ac62661a-c5ad-447a-bc05-e9992881bf00" testId="b09b325e-85a2-1d99-0f62-8bbcdb7d2135" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt" computerName="USER-PC" duration="00:00:00.2944467" startTime="2026-12-08T16:17:12.2516495+03:30" endTime="2026-12-08T16:17:12.2516496+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ac62661a-c5ad-447a-bc05-e9992881bf00" />
+    <UnitTestResult executionId="3bf400e8-5c54-443a-a5f0-459144ce5444" testId="44ac9455-0c70-f665-dc97-4656b29cb995" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Cancellation_after_first_real_write_rolls_back_entire_confirmation" computerName="USER-PC" duration="00:00:00.0798310" startTime="2026-12-08T16:17:11.9568846+03:30" endTime="2026-12-08T16:17:11.9568846+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3bf400e8-5c54-443a-a5f0-459144ce5444" />
+    <UnitTestResult executionId="32fab5ca-89c2-46da-977d-33cedb33e52e" testId="5cd88103-2464-a858-721e-8d14faa00302" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Scale_cleanup_drains_15000_and_500000_with_measured_rounds" computerName="USER-PC" duration="00:00:12.5510408" startTime="2026-12-08T16:17:05.8014159+03:30" endTime="2026-12-08T16:17:05.8014160+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="32fab5ca-89c2-46da-977d-33cedb33e52e">
+      <Output>
+        <StdOut>cleanup 15000: rounds=9 removed=15000 elapsed=261ms&#xD;
+cleanup 500000: rounds=251 removed=500000 elapsed=2958ms</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="4c7afef0-b7d4-4191-942f-195a97fcb0c3" testId="035ecb39-6ab4-86c0-dbfe-b2f51a91fa31" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Prepare_rolls_back_header_and_first_batch_on_population_divergence_or_cancellation" computerName="USER-PC" duration="00:00:00.0708042" startTime="2026-12-08T16:17:11.7903543+03:30" endTime="2026-12-08T16:17:11.7903543+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4c7afef0-b7d4-4191-942f-195a97fcb0c3" />
+    <UnitTestResult executionId="be2d42e0-2cc4-4321-b37b-14230a457a1d" testId="0a7c2bd2-7323-2645-c7dd-3428b488a6c1" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000" computerName="USER-PC" duration="00:00:20.8634419" startTime="2026-12-08T16:16:18.5147380+03:30" endTime="2026-12-08T16:16:18.5147382+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="be2d42e0-2cc4-4321-b37b-14230a457a1d">
+      <Output>
+        <StdOut>preview 500000: 2740 ms; SQL commands=2501&#xD;
+stage 500000: 8875 ms; SQL commands=5003&#xD;
+confirm attempt 500000: 8679 ms; SQL commands=15; process peak working set bytes=141467648; managed heap bytes=9866008&#xD;
+confirm failed SQL phase: INSERT INTO customer_audience.audience_assignment_periods | 5306 ms | PostgresException</StdOut>
+        <ErrorInfo>
+          <Message>Npgsql.PostgresException : 53200: out of shared memory</Message>
+          <StackTrace>   at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)&#xD;
+   at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource&lt;TResult&gt;.GetResult(Int16 token)&#xD;
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlCommand.ExecuteNonQuery(Boolean async, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(DatabaseFacade databaseFacade, String sql, IEnumerable`1 parameters, CancellationToken cancellationToken)&#xD;
+   at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkSetMutation.ApplyAsync(CustomerAudienceDbContext db, AudienceBulkIdentity identity, AudienceReferenceKind kind, Boolean adding, DateTimeOffset now, CancellationToken token) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkSetMutation.cs:line 119&#xD;
+   at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkCommitDirectory.CommitAsync(AudienceBulkIdentity identity, Int64 expectedRevision, GridQueryRequest filter, CancellationToken token) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkCommitDirectory.cs:line 102&#xD;
+   at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkCommitDirectory.CommitAsync(AudienceBulkIdentity identity, Int64 expectedRevision, GridQueryRequest filter, CancellationToken token) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkCommitDirectory.cs:line 115&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 82&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 144&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 144&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e82a809a-1d2e-42ef-a2e7-682aa7c7bf02" testId="560c00f9-bc48-fef2-2d2a-5af457ef118a" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Four_actions_match_explicit_domain_path_and_preserve_history" computerName="USER-PC" duration="00:00:01.3180890" startTime="2026-12-08T16:15:57.5233684+03:30" endTime="2026-12-08T16:15:57.5233771+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e82a809a-1d2e-42ef-a2e7-682aa7c7bf02" />
+    <UnitTestResult executionId="f585db34-d3d4-4694-bfda-2761971764eb" testId="4234e57e-72d5-ff3a-4d9b-16838e30c89b" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Actual_scoped_worker_cleans_15000_rows" computerName="USER-PC" duration="00:00:05.9176869" startTime="2026-12-08T16:17:11.7193266+03:30" endTime="2026-12-08T16:17:11.7193267+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f585db34-d3d4-4694-bfda-2761971764eb">
+      <Output>
+        <StdOut>worker interval after 9 passes: 5013 ms&#xD;
+worker cleanup 15000: 5401 ms; rounds=1; worker SQL commands=29; invalid target warnings=2&#xD;
+round expired=2 deleted=15001 passes=9 SQL commands=27 at monotonic tick 2635566650767</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="91c728f6-c535-4a64-b04c-eeabbd1a2282" testId="6b61b61f-60ae-d3d7-f6ea-66e61934ce5c" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt" computerName="USER-PC" duration="00:00:00.3702017" startTime="2026-12-08T16:16:19.3124370+03:30" endTime="2026-12-08T16:16:19.3124372+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="91c728f6-c535-4a64-b04c-eeabbd1a2282" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Different_keys_cannot_repeat_membership_mutation_and_fresh_preview_is_noop" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="cafd0596-c187-d38a-bb60-1145a30bda9b">
+      <Execution id="28fbe341-2ab9-48e2-aba0-8e9ad5745b07" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Different_keys_cannot_repeat_membership_mutation_and_fresh_preview_is_noop" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Four_actions_match_explicit_domain_path_and_preserve_history" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="560c00f9-bc48-fef2-2d2a-5af457ef118a">
+      <Execution id="e82a809a-1d2e-42ef-a2e7-682aa7c7bf02" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Four_actions_match_explicit_domain_path_and_preserve_history" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stale_last_revision_rejects_entire_confirmation_and_preserves_stage" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="d018f945-007f-81de-b2cf-fda09fd25db8">
+      <Execution id="dac45cf7-b8a7-4463-b48b-7ef4ef735d7e" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Stale_last_revision_rejects_entire_confirmation_and_preserves_stage" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Cancellation_after_first_real_write_rolls_back_entire_confirmation" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="44ac9455-0c70-f665-dc97-4656b29cb995">
+      <Execution id="3bf400e8-5c54-443a-a5f0-459144ce5444" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Cancellation_after_first_real_write_rolls_back_entire_confirmation" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="0a7c2bd2-7323-2645-c7dd-3428b488a6c1">
+      <Execution id="be2d42e0-2cc4-4321-b37b-14230a457a1d" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Stage_confirm_and_replay_500000" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Worker_drains_only_owned_tenant_in_bounded_passes" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="a89e259f-d5a7-ef7d-b304-e05e2b999b1c">
+      <Execution id="c0ea0b45-38a6-4877-993e-6ddb77d44410" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Worker_drains_only_owned_tenant_in_bounded_passes" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Expiry_race_with_confirmation_has_one_terminal_outcome" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="8beb7a90-fac8-d52c-161e-65c5438f1397">
+      <Execution id="d029ad2f-3a76-4d7a-9049-dc8059d39120" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Expiry_race_with_confirmation_has_one_terminal_outcome" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Prepare_rolls_back_header_and_first_batch_on_population_divergence_or_cancellation" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="035ecb39-6ab4-86c0-dbfe-b2f51a91fa31">
+      <Execution id="4c7afef0-b7d4-4191-942f-195a97fcb0c3" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Prepare_rolls_back_header_and_first_batch_on_population_divergence_or_cancellation" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Actual_scoped_worker_cleans_500000_rows" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="3858af56-45f1-129e-9edb-fc6fa413a5d6">
+      <Execution id="55cf9138-e0e0-44c7-8de8-f399e66c2ef7" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Actual_scoped_worker_cleans_500000_rows" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_15000" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="d888d46b-fbc6-6962-e432-0722d823a5b2">
+      <Execution id="3e679da0-2e84-43b6-a2ba-1dd9589de9cb" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Stage_confirm_and_replay_15000" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Worker_fairness_idle_delay_and_failure_isolation" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="1de13e90-ff23-5af7-2876-53fcf499aafa">
+      <Execution id="1124fd10-9926-400c-8ff2-387475cdcf69" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Worker_fairness_idle_delay_and_failure_isolation" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Commit_rejects_equal_count_population_replacement_and_changed_target" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="a351a16d-b464-e30f-d7cd-0e35e026c00d">
+      <Execution id="79871132-3c9e-4f77-9aaf-c15580c43198" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Commit_rejects_equal_count_population_replacement_and_changed_target" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Scale_cleanup_drains_15000_and_500000_with_measured_rounds" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="5cd88103-2464-a858-721e-8d14faa00302">
+      <Execution id="32fab5ca-89c2-46da-977d-33cedb33e52e" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Scale_cleanup_drains_15000_and_500000_with_measured_rounds" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Concurrent_confirmation_and_cancellation_have_one_terminal_outcome" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="e521c0fa-c042-f645-88c5-cb0b61a562c3">
+      <Execution id="33f3d921-0448-4fe8-bc12-7ef7d9360c3e" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Concurrent_confirmation_and_cancellation_have_one_terminal_outcome" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="b09b325e-85a2-1d99-0f62-8bbcdb7d2135">
+      <Execution id="ac62661a-c5ad-447a-bc05-e9992881bf00" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Same_key_confirm_race_replays_one_receipt_and_one_history" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="81560a5e-930b-2733-dd53-a3ae85696432">
+      <Execution id="e79a6b5e-0c99-4157-b35b-87d7d1637f33" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Same_key_confirm_race_replays_one_receipt_and_one_history" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Deadline_crossing_after_first_write_races_expiry_without_partial_commit" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="11fb6a54-f784-a928-21bb-1a530fdc7f02">
+      <Execution id="78290d87-1862-4285-9621-e0ff1dc70c1a" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Deadline_crossing_after_first_write_races_expiry_without_partial_commit" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Interruption_after_write_begins_rolls_back_everything" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="efb8fbda-9d9b-6796-d7f7-8d2ced5f4463">
+      <Execution id="53add5b0-4fc6-4c1c-851c-15198f044644" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Interruption_after_write_begins_rolls_back_everything" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="6b61b61f-60ae-d3d7-f6ea-66e61934ce5c">
+      <Execution id="91c728f6-c535-4a64-b04c-eeabbd1a2282" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt" />
+    </UnitTest>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Actual_scoped_worker_cleans_15000_rows" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="4234e57e-72d5-ff3a-4d9b-16838e30c89b">
+      <Execution id="f585db34-d3d4-4694-bfda-2761971764eb" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Actual_scoped_worker_cleans_15000_rows" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="d018f945-007f-81de-b2cf-fda09fd25db8" executionId="dac45cf7-b8a7-4463-b48b-7ef4ef735d7e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3858af56-45f1-129e-9edb-fc6fa413a5d6" executionId="55cf9138-e0e0-44c7-8de8-f399e66c2ef7" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a89e259f-d5a7-ef7d-b304-e05e2b999b1c" executionId="c0ea0b45-38a6-4877-993e-6ddb77d44410" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="81560a5e-930b-2733-dd53-a3ae85696432" executionId="e79a6b5e-0c99-4157-b35b-87d7d1637f33" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="11fb6a54-f784-a928-21bb-1a530fdc7f02" executionId="78290d87-1862-4285-9621-e0ff1dc70c1a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e521c0fa-c042-f645-88c5-cb0b61a562c3" executionId="33f3d921-0448-4fe8-bc12-7ef7d9360c3e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d888d46b-fbc6-6962-e432-0722d823a5b2" executionId="3e679da0-2e84-43b6-a2ba-1dd9589de9cb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8beb7a90-fac8-d52c-161e-65c5438f1397" executionId="d029ad2f-3a76-4d7a-9049-dc8059d39120" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="efb8fbda-9d9b-6796-d7f7-8d2ced5f4463" executionId="53add5b0-4fc6-4c1c-851c-15198f044644" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1de13e90-ff23-5af7-2876-53fcf499aafa" executionId="1124fd10-9926-400c-8ff2-387475cdcf69" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cafd0596-c187-d38a-bb60-1145a30bda9b" executionId="28fbe341-2ab9-48e2-aba0-8e9ad5745b07" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a351a16d-b464-e30f-d7cd-0e35e026c00d" executionId="79871132-3c9e-4f77-9aaf-c15580c43198" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b09b325e-85a2-1d99-0f62-8bbcdb7d2135" executionId="ac62661a-c5ad-447a-bc05-e9992881bf00" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="44ac9455-0c70-f665-dc97-4656b29cb995" executionId="3bf400e8-5c54-443a-a5f0-459144ce5444" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5cd88103-2464-a858-721e-8d14faa00302" executionId="32fab5ca-89c2-46da-977d-33cedb33e52e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="035ecb39-6ab4-86c0-dbfe-b2f51a91fa31" executionId="4c7afef0-b7d4-4191-942f-195a97fcb0c3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0a7c2bd2-7323-2645-c7dd-3428b488a6c1" executionId="be2d42e0-2cc4-4321-b37b-14230a457a1d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="560c00f9-bc48-fef2-2d2a-5af457ef118a" executionId="e82a809a-1d2e-42ef-a2e7-682aa7c7bf02" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4234e57e-72d5-ff3a-4d9b-16838e30c89b" executionId="f585db34-d3d4-4694-bfda-2761971764eb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6b61b61f-60ae-d3d7-f6ea-66e61934ce5c" executionId="91c728f6-c535-4a64-b04c-eeabbd1a2282" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="20" executed="20" passed="19" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:00.04]   Discovering: Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:00.07]   Discovered:  Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:00.08]   Starting:    Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:22.41]       Npgsql.PostgresException : 53200: out of shared memory&#xD;
+[xUnit.net 00:00:22.41]       Stack Trace:&#xD;
+[xUnit.net 00:00:22.41]            at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)&#xD;
+[xUnit.net 00:00:22.41]            at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource&lt;TResult&gt;.GetResult(Int16 token)&#xD;
+[xUnit.net 00:00:22.41]            at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Npgsql.NpgsqlCommand.ExecuteNonQuery(Boolean async, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]            at Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(DatabaseFacade databaseFacade, String sql, IEnumerable`1 parameters, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:22.41]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkSetMutation.cs(119,0): at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkSetMutation.ApplyAsync(CustomerAudienceDbContext db, AudienceBulkIdentity identity, AudienceReferenceKind kind, Boolean adding, DateTimeOffset now, CancellationToken token)&#xD;
+[xUnit.net 00:00:22.41]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkCommitDirectory.cs(102,0): at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkCommitDirectory.CommitAsync(AudienceBulkIdentity identity, Int64 expectedRevision, GridQueryRequest filter, CancellationToken token)&#xD;
+[xUnit.net 00:00:22.41]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Infrastructure\Directories\AudienceBulkCommitDirectory.cs(115,0): at Tooba.CustomerAudience.Infrastructure.Directories.AudienceBulkCommitDirectory.CommitAsync(AudienceBulkIdentity identity, Int64 expectedRevision, GridQueryRequest filter, CancellationToken token)&#xD;
+[xUnit.net 00:00:22.41]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(82,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count)&#xD;
+[xUnit.net 00:00:22.41]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(144,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count)&#xD;
+[xUnit.net 00:00:22.41]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(144,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count)&#xD;
+[xUnit.net 00:00:22.41]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:22.41]       Output:&#xD;
+[xUnit.net 00:00:22.41]         preview 500000: 2740 ms; SQL commands=2501&#xD;
+[xUnit.net 00:00:22.41]         stage 500000: 8875 ms; SQL commands=5003&#xD;
+[xUnit.net 00:00:22.41]         confirm attempt 500000: 8679 ms; SQL commands=15; process peak working set bytes=141467648; managed heap bytes=9866008&#xD;
+[xUnit.net 00:00:22.41]         confirm failed SQL phase: INSERT INTO customer_audience.audience_assignment_periods | 5306 ms | PostgresException&#xD;
+[xUnit.net 00:01:16.43]   Finished:    Tooba.CustomerAudience.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="USER-PC" outcome="Error" timestamp="2026-12-08T16:16:18.5133055+03:30">
+        <Text>[xUnit.net 00:00:22.41]     Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

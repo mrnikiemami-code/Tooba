@@ -1,0 +1,42 @@
+[
+  {
+    "url": "/health",
+    "method": "GET",
+    "status": 200,
+    "expect": 200,
+    "ok": true,
+    "ms": 24
+  },
+  {
+    "url": "/fa",
+    "method": "GET",
+    "status": 200,
+    "expect": 200,
+    "ok": true,
+    "ms": 602
+  },
+  {
+    "url": "/v1/admin/customer-audience/references/CustomerGroup",
+    "method": "GET",
+    "status": 404,
+    "expect": 404,
+    "ok": true,
+    "ms": 4
+  },
+  {
+    "url": "/v1/seller/customer-audience/references/CustomerGroup",
+    "method": "GET",
+    "status": 404,
+    "expect": 404,
+    "ok": true,
+    "ms": 3
+  },
+  {
+    "url": "/v1/admin/customer-audience/assignments/bulk/preview",
+    "method": "POST",
+    "status": 404,
+    "expect": 404,
+    "ok": true,
+    "ms": 4
+  }
+]
