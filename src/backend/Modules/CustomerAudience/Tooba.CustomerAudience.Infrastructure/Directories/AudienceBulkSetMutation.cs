@@ -7,8 +7,8 @@ using Tooba.CustomerAudience.Infrastructure.Persistence;
 
 namespace Tooba.CustomerAudience.Infrastructure.Directories;
 
-// PostgreSQL owner-local set mutation, equivalent to the existing explicit assignment path.
-// The caller owns admission, target validation, exact digest, serializable transaction and receipt.
+// Owner-local, transaction-scoped set mutation. No persistent schema or planner setting changes.
+// The caller owns admission, exact digest, target validation, serializable transaction and receipt.
 internal static class AudienceBulkSetMutation
 {
     internal static async Task<int> ApplyAsync(CustomerAudienceDbContext db, AudienceBulkIdentity identity,
@@ -23,92 +23,99 @@ internal static class AudienceBulkSetMutation
         var k = (int)kind;
         var actor = identity.Actor;
 
-        // Large freshly staged populations and freshly inserted states can have badly stale
-        // PostgreSQL cardinality estimates. Prefer set joins for this owner transaction only.
-        // Never change a database/session default, timeout, isolation, or revision predicate.
-        // Small explicit-sized operations retain the normal planner.
-        if (identity.MatchedCount >= 15_000)
-            await db.Database.ExecuteSqlRawAsync(
-                "SET LOCAL enable_nestloop = off; SET LOCAL plan_cache_mode = force_custom_plan", token);
+        // Copy the exact staged set into a private PostgreSQL transaction-local relation.
+        // Analyze only this relation, not shared tables: fresh stage/state rows can have stale estimates.
+        // ON COMMIT DROP and transactional DDL also remove it on rollback or cancellation.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TABLE audience_bulk_commit_selection (
+                customer_user_id uuid PRIMARY KEY, expected_revision bigint NOT NULL
+            ) ON COMMIT DROP
+            """, token);
+        var selected = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO pg_temp.audience_bulk_commit_selection(customer_user_id, expected_revision)
+            SELECT customer_user_id, expected_revision
+            FROM customer_audience.audience_bulk_rows WHERE operation_id = {op}
+            """, token);
+        if (selected != identity.MatchedCount) throw Conflict();
+        await db.Database.ExecuteSqlRawAsync("ANALYZE pg_temp.audience_bulk_commit_selection", token);
 
-        // Validate all expected versions and time invariants before writing, even for a no-op.
+        // Validate all expected versions, including no-ops, before any permanent write.
         var stale = await db.Database.SqlQuery<int>($"""
             SELECT 1 AS "Value"
-            FROM customer_audience.audience_bulk_rows r
+            FROM pg_temp.audience_bulk_commit_selection r
             LEFT JOIN customer_audience.audience_customer_states s
               ON s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
              AND s.customer_user_id = r.customer_user_id
-            WHERE r.operation_id = {op}
-              AND (COALESCE(s.revision, 0) <> r.expected_revision OR r.expected_revision = 9223372036854775807)
+            WHERE COALESCE(s.revision, 0) <> r.expected_revision OR r.expected_revision = 9223372036854775807
             LIMIT 1
             """).ToArrayAsync(token);
         if (stale.Length != 0) throw Conflict();
 
-        // A changed state advances exactly once. For set-level this includes replacing a different level.
-        // For group changes only the specified group is relevant. No-op rows never create a state.
-        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO customer_audience.audience_customer_states(tenant_key, market, seller_key, customer_user_id, revision)
-            SELECT {tenant}, {market}, {seller}, r.customer_user_id, r.expected_revision + 1
-            FROM customer_audience.audience_bulk_rows r
+        // Freeze the changed set once, including the exact open history period to close.
+        // Never rediscover it by joining newly inserted states to the stage after the upsert.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TABLE audience_bulk_commit_changes (
+                customer_user_id uuid PRIMARY KEY, expected_revision bigint NOT NULL,
+                period_id uuid, period_from timestamp with time zone
+            ) ON COMMIT DROP
+            """, token);
+        var expectedChanged = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO pg_temp.audience_bulk_commit_changes(customer_user_id, expected_revision, period_id, period_from)
+            SELECT r.customer_user_id, r.expected_revision, p.id, p."from"
+            FROM pg_temp.audience_bulk_commit_selection r
             LEFT JOIN customer_audience.audience_assignment_periods p
               ON p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {seller}
              AND p.customer_user_id = r.customer_user_id AND p.kind = {k} AND p."to" IS NULL
              AND ({k} = 1 OR p.reference_id = CAST({reference} AS uuid))
-            WHERE r.operation_id = {op}
-              AND (({adding} AND p.reference_id IS DISTINCT FROM CAST({reference} AS uuid))
-                   OR (NOT {adding} AND p.id IS NOT NULL))
-            ORDER BY r.customer_user_id
+            WHERE ({adding} AND p.reference_id IS DISTINCT FROM CAST({reference} AS uuid))
+               OR (NOT {adding} AND p.id IS NOT NULL)
+            """, token);
+        if (expectedChanged < 0 || expectedChanged > selected) throw Conflict();
+        if (expectedChanged == 0) return 0;
+        await db.Database.ExecuteSqlRawAsync("ANALYZE pg_temp.audience_bulk_commit_changes", token);
+
+        var future = await db.Database.SqlQuery<int>($"""
+            SELECT 1 AS "Value" FROM pg_temp.audience_bulk_commit_changes
+            WHERE period_from > {now} LIMIT 1
+            """).ToArrayAsync(token);
+        if (future.Length != 0) throw new ContractOperationException(CustomerAudienceErrorCodes.Invalid);
+        var expectedClosed = await db.Database.SqlQuery<int>($"""
+            SELECT count(period_id)::integer AS "Value" FROM pg_temp.audience_bulk_commit_changes
+            """).SingleAsync(token);
+
+        // The row count from the guarded write is compared against the frozen independent set.
+        // No-op rows never create a state. A stale write or concurrent serialization failure aborts all.
+        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO customer_audience.audience_customer_states(tenant_key, market, seller_key, customer_user_id, revision)
+            SELECT {tenant}, {market}, {seller}, r.customer_user_id, r.expected_revision + 1
+            FROM pg_temp.audience_bulk_commit_changes r ORDER BY r.customer_user_id
             ON CONFLICT (tenant_key, market, seller_key, customer_user_id)
             DO UPDATE SET revision = EXCLUDED.revision
             WHERE audience_customer_states.revision = EXCLUDED.revision - 1
             """, token);
-        if (changed < 0 || changed > identity.MatchedCount) throw Conflict();
+        if (changed != expectedChanged) throw Conflict();
 
-        // Verify changed-set cardinality from the revised state, not from an in-memory ID list.
-        // Unchanged rows have their original revision; serializable isolation rejects concurrent writers.
-        var advanced = await db.Database.SqlQuery<int>($"""
-            SELECT count(*)::integer AS "Value"
-            FROM customer_audience.audience_bulk_rows r
-            JOIN customer_audience.audience_customer_states s
-              ON s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
-             AND s.customer_user_id = r.customer_user_id AND s.revision = r.expected_revision + 1
-            WHERE r.operation_id = {op}
-            """).ToArrayAsync(token);
-        if (advanced.Length != 1 || advanced[0] != changed) throw Conflict();
+        // Exact period IDs, owner predicates and cardinality protect historical integrity.
+        // Close before inserting to preserve immediate partial unique indexes.
+        if (expectedClosed != 0)
+        {
+            var closed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE customer_audience.audience_assignment_periods p
+                SET "to" = {now}, ended_by = {actor}
+                FROM pg_temp.audience_bulk_commit_changes r
+                WHERE p.id = r.period_id AND p.customer_user_id = r.customer_user_id
+                  AND p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {seller}
+                  AND p.kind = {k} AND p."to" IS NULL AND ({k} = 1 OR p.reference_id = CAST({reference} AS uuid))
+                """, token);
+            if (closed != expectedClosed) throw Conflict();
+        }
+        if (!adding)
+        {
+            if (expectedClosed != changed) throw Conflict();
+            return changed;
+        }
 
-        // Preserve the domain time invariant (End rejects a timestamp before From).
-        var future = await db.Database.SqlQuery<int>($"""
-            SELECT 1 AS "Value"
-            FROM customer_audience.audience_assignment_periods p
-            JOIN customer_audience.audience_bulk_rows r ON r.operation_id = {op} AND r.customer_user_id = p.customer_user_id
-            JOIN customer_audience.audience_customer_states s
-              ON s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
-             AND s.customer_user_id = r.customer_user_id AND s.revision = r.expected_revision + 1
-            WHERE p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {seller}
-              AND p.kind = {k} AND p."to" IS NULL AND ({k} = 1 OR p.reference_id = CAST({reference} AS uuid))
-              AND p."from" > {now}
-            LIMIT 1
-            """).ToArrayAsync(token);
-        if (future.Length != 0) throw new ContractOperationException(CustomerAudienceErrorCodes.Invalid);
-
-        // Close periods first, preserving immediate partial unique indexes.
-        var closed = await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE customer_audience.audience_assignment_periods p
-            SET "to" = {now}, ended_by = {actor}
-            FROM customer_audience.audience_bulk_rows r
-            JOIN customer_audience.audience_customer_states s
-              ON s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
-             AND s.customer_user_id = r.customer_user_id AND s.revision = r.expected_revision + 1
-            WHERE r.operation_id = {op} AND p.customer_user_id = r.customer_user_id
-              AND p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {seller}
-              AND p.kind = {k} AND p."to" IS NULL AND ({k} = 1 OR p.reference_id = CAST({reference} AS uuid))
-            """, token);
-        if (closed < 0 || closed > changed || (!adding && closed != changed)) throw Conflict();
-        if (!adding) return changed;
-
-        // Preserve the platform UUIDv7 layout using PostgreSQL 16 built-ins in the set insert.
-        // 48-bit Unix milliseconds, version 7, random payload and RFC variant from gen_random_uuid.
-        // No extension, migration or per-customer application round trip.
+        // Same UUIDv7 layout, no extension or application-side customer array.
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO customer_audience.audience_assignment_periods
                 (id, tenant_key, market, seller_key, customer_user_id, reference_id, kind, "from", assigned_by)
@@ -117,11 +124,7 @@ internal static class AudienceBulkSetMutation
                     || substr(replace(gen_random_uuid()::text, '-', ''), 17, 16))::uuid,
                 {tenant}, {market}, {seller}, r.customer_user_id,
                 CAST({reference} AS uuid), {k}, {now}, {actor}
-            FROM customer_audience.audience_bulk_rows r
-            JOIN customer_audience.audience_customer_states s
-              ON s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
-             AND s.customer_user_id = r.customer_user_id AND s.revision = r.expected_revision + 1
-            WHERE r.operation_id = {op}
+            FROM pg_temp.audience_bulk_commit_changes r
             """, token);
         if (inserted != changed) throw Conflict();
         return changed;

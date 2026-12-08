@@ -75,7 +75,13 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         var batches = f.Directory.AdmissionBatchCalls;
         timer.Restart();
         commands = f.Probe.Count;
-        var receipt = await f.Commit.CommitAsync(identity, 1, Filter, Ct);
+        AudienceBulkReceipt receipt;
+        try { receipt = await f.Commit.CommitAsync(identity, 1, Filter, Ct); }
+        finally
+        {
+            process.Refresh();
+            output.WriteLine($"confirm attempt {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}; process peak working set bytes={process.PeakWorkingSet64}; managed heap bytes={GC.GetTotalMemory(false)}");
+        }
         var confirmCommands = f.Probe.Count - commands;
         output.WriteLine($"confirm {count}: {timer.ElapsedMilliseconds} ms; SQL commands={confirmCommands}");
         Assert.InRange(confirmCommands, 1, 30);
@@ -84,36 +90,28 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         Assert.Equal(batches, f.Directory.AdmissionBatchCalls);
         timer.Restart();
         commands = f.Probe.Count;
-        Assert.Equal(count, await f.Periods(reader).CountAsync(x => x.To == null && x.ReferenceId == f.Group));
+        Assert.Equal(count, await f.States(reader).CountAsync());
         Assert.Equal(count, await f.States(reader).CountAsync(x => x.Revision == 1));
         Assert.Equal(0, await reader.Set<AudienceBulkStagedCustomer>().CountAsync(x => x.OperationId == identity.OperationId));
         var op = await reader.Set<AudienceBulkOperation>().AsNoTracking().SingleAsync(x => x.OperationId == identity.OperationId);
         Assert.Equal(receipt, op.ReadReceipt());
-        var first = await f.Periods(reader).OrderBy(x => x.CustomerUserId).FirstAsync();
-        var last = await f.Periods(reader).OrderByDescending(x => x.CustomerUserId).FirstAsync();
-        Assert.Equal(Id(1), first.CustomerUserId);
-        Assert.Equal(Id(count), last.CustomerUserId);
-        Assert.Equal('7', first.Id.ToString("N")[12]);
-        Assert.Equal('7', last.Id.ToString("N")[12]);
-        var tenant = f.Scope.TenantId ?? "";
-        var market = f.Scope.Market;
-        var group = f.Group!.Value;
-        var invalid = await reader.Database.SqlQuery<int>($"""
-            SELECT count(*)::integer AS "Value"
-            FROM customer_audience.audience_assignment_periods p
-            WHERE p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {Guid.Empty}
-            AND (p.reference_id <> {group} OR p."to" IS NOT NULL
-              OR substring(p.id::text,15,1) <> '7' OR substring(p.id::text,20,1) NOT IN ('8','9','a','b'))
-            """).SingleAsync();
-        Assert.Equal(0, invalid);
-        var missing = await reader.Database.SqlQuery<int>($"""
-            SELECT count(*)::integer AS "Value" FROM generate_series(1, {count}) AS g(n)
-            WHERE NOT EXISTS (SELECT 1 FROM customer_audience.audience_assignment_periods p
-                WHERE p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {Guid.Empty}
-                AND p.reference_id = {group} AND p."to" IS NULL
-                AND p.customer_user_id = (lpad(to_hex(g.n),8,'0') || '-0000-0000-0000-000000000000')::uuid)
-            """).SingleAsync();
-        Assert.Equal(0, missing);
+
+        // Independent ordered SQL stream, not a generated-series anti-join with stale estimates.
+        // Check every ID, revision (via the state FK and exact state count), UUID version/variant and owner reference.
+        var seen = 0;
+        var history = f.Periods(reader).OrderBy(x => x.CustomerUserId)
+            .Select(x => new { x.CustomerUserId, x.Id, x.ReferenceId, x.To, x.Kind }).AsAsyncEnumerable();
+        await foreach (var row in history.WithCancellation(Ct))
+        {
+            Assert.Equal(Id(++seen), row.CustomerUserId);
+            Assert.Equal(f.Group!.Value, row.ReferenceId);
+            Assert.Equal(AudienceReferenceKind.CustomerGroup, row.Kind);
+            Assert.Null(row.To);
+            var uuid = row.Id.ToString("N");
+            Assert.Equal('7', uuid[12]);
+            Assert.Contains(uuid[16], "89ab");
+        }
+        Assert.Equal(count, seen);
         process.Refresh();
         output.WriteLine($"independent reread {count}: {timer.ElapsedMilliseconds} ms; SQL commands={f.Probe.Count - commands}; process peak working set bytes={process.PeakWorkingSet64}; managed heap bytes={GC.GetTotalMemory(false)}");
         streams = f.Directory.MatchingStreamCalls;
@@ -311,6 +309,7 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                 var systemId = Environment.GetEnvironmentVariable("TOOBA_S08_PG_SYSTEM_ID");
                 Assert.False(string.IsNullOrWhiteSpace(systemId));
                 Assert.Equal(systemId, await probe.Database.SqlQuery<string>($"""SELECT system_identifier::text AS "Value" FROM pg_control_system()""").SingleAsync());
+                Assert.True(await probe.Database.SqlQuery<bool>($"""SELECT has_database_privilege(current_user, current_database(), 'TEMP') AS "Value" """).SingleAsync());
                 Assert.Contains("20261208080101_AddAudienceBulkOperations", await probe.Database.GetAppliedMigrationsAsync());
             }
             var f = new Fixture(builder.Options, expectedDb, count, instrumentation);

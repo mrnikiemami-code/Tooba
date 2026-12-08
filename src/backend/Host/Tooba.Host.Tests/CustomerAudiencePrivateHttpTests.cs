@@ -73,10 +73,11 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
         var foreignMarket = NewCustomer(a.PartyId, otherMarket, tag + "A");
         var all = customers.Concat(new[] { foreign, foreignMarket }).ToArray();
         var platformGroup = Guid.NewGuid();
+        var platformLevel = Guid.NewGuid();
         var groupA = Guid.NewGuid();
         var groupB = Guid.NewGuid();
         var foreignGroup = Guid.NewGuid();
-        var groups = marketplace ? new[] { platformGroup, groupA, groupB, foreignGroup } : new[] { platformGroup, foreignGroup };
+        var groups = marketplace ? new[] { platformGroup, platformLevel, groupA, groupB, foreignGroup } : new[] { platformGroup, platformLevel, foreignGroup };
         var roleIds = actors.Select(x => x.Role).ToArray();
         var sellerIds = new[] { a.PartyId, b.PartyId };
         var customerIds = all.Select(x => x.User).ToArray();
@@ -140,6 +141,8 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             {
                 db.Masters.Add(AudienceMaster.Create(platformGroup, new(tenant, market, null),
                     AudienceReferenceKind.CustomerGroup, "G" + platformGroup.ToString("N"), [new(language, tag)], now));
+                db.Masters.Add(AudienceMaster.Create(platformLevel, new(tenant, market, null),
+                    AudienceReferenceKind.MembershipLevel, "L" + platformLevel.ToString("N"), [new(language, tag)], now));
                 db.Masters.Add(AudienceMaster.Create(foreignGroup, new(tenant, otherMarket, null),
                     AudienceReferenceKind.CustomerGroup, "G" + foreignGroup.ToString("N"), [new(language, tag)], now));
                 if (marketplace)
@@ -215,6 +218,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 var grant = await db.RolePermissions.SingleAsync(x => x.RoleId == admin.Role && x.PermissionId == "order.view");
                 grant.Enabled = false;
                 await db.SaveChangesAsync();
+                await Send(client, admin, platform + $"/assignments/{customers[0].User:D}", HttpMethod.Get, null, HttpStatusCode.Forbidden, "admin.authorization.denied");
                 await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.Forbidden, "admin.authorization.denied");
                 await Send(client, admin, platform + "/assignments/bulk/preview", HttpMethod.Post,
                     new { action = "AddGroup", referenceId = platformGroup, filter = Filter(tag + "A") },
@@ -235,10 +239,14 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             try { await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.ServiceUnavailable, "admin.authorization.unavailable"); }
             finally { engine.Fault = false; }
             await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
+            await BulkAsync(client, admin, platform, platformLevel, tag + "A", ids.Count, "SetLevel");
+            await MembersAsync(client, admin, platform, platformLevel, tag + "A", ids, "MembershipLevel", 2);
+            await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids, "CustomerGroup", 2);
             await using (var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x)))
             {
                 var periods = await db.Set<AudienceAssignmentPeriod>().AsNoTracking().Where(x => groups.Contains(x.ReferenceId)).ToArrayAsync();
-                Assert.Equal(marketplace ? 43 : 21, periods.Length);
+                Assert.Equal(marketplace ? 64 : 42, periods.Length);
+                Assert.True(ids.SetEquals(periods.Where(x => x.ReferenceId == platformLevel && x.Kind == AudienceReferenceKind.MembershipLevel).Select(x => x.CustomerUserId)));
                 Assert.All(periods, p => { Assert.Null(p.To); Assert.NotEqual(foreignMarket.User, p.CustomerUserId); });
                 Assert.True(ids.SetEquals(periods.Where(x => x.ReferenceId == platformGroup).Select(x => x.CustomerUserId)));
                 if (marketplace)
@@ -305,13 +313,13 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
         }
     }
 
-    private async Task BulkAsync(HttpClient client, Actor actor, string path, Guid group, string search, int count)
+    private async Task BulkAsync(HttpClient client, Actor actor, string path, Guid group, string search, int count, string action = "AddGroup")
     {
         var filter = Filter(search);
         var preview = await Send(client, actor, path + "/assignments/bulk/preview", HttpMethod.Post,
-            new { action = "AddGroup", referenceId = group, filter }, HttpStatusCode.OK);
+            new { action, referenceId = group, filter }, HttpStatusCode.OK);
         Assert.Equal(count, preview.GetProperty("matchedCount").GetInt32());
-        var selection = new { operationId = Guid.NewGuid(), action = "AddGroup", referenceId = group, preview };
+        var selection = new { operationId = Guid.NewGuid(), action, referenceId = group, preview };
         await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection, filter }, HttpStatusCode.OK);
         var commit = await Send(client, actor, path + "/assignments/bulk/commit", HttpMethod.Post,
             new { selection, expectedRevision = 1L, filter }, HttpStatusCode.OK);
@@ -320,29 +328,29 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             new { selection, expectedRevision = 1L, filter }, HttpStatusCode.OK);
         Assert.Equal(commit.GetRawText(), replay.GetRawText());
         var nextPreview = await Send(client, actor, path + "/assignments/bulk/preview", HttpMethod.Post,
-            new { action = "AddGroup", referenceId = group, filter }, HttpStatusCode.OK);
-        var cancel = new { operationId = Guid.NewGuid(), action = "AddGroup", referenceId = group, preview = nextPreview };
+            new { action, referenceId = group, filter }, HttpStatusCode.OK);
+        var cancel = new { operationId = Guid.NewGuid(), action, referenceId = group, preview = nextPreview };
         await Send(client, actor, path + "/assignments/bulk/prepare", HttpMethod.Post, new { selection = cancel, filter }, HttpStatusCode.OK);
         var cancelled = await Send(client, actor, path + "/assignments/bulk/cancel", HttpMethod.Post,
             new { selection = cancel, expectedRevision = 1L }, HttpStatusCode.OK);
         Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString(), ignoreCase: true);
     }
 
-    private async Task MembersAsync(HttpClient client, Actor actor, string path, Guid group, string search, HashSet<Guid> expected)
+    private async Task MembersAsync(HttpClient client, Actor actor, string path, Guid group, string search, HashSet<Guid> expected, string kind = "CustomerGroup", long revision = 1)
     {
         var actual = new HashSet<Guid>();
         for (var page = 1; page <= (expected.Count + 19) / 20; page++)
         {
-            var body = await Send(client, actor, MemberPath(path, group) + $"?page={page}&pageSize=20&search={Uri.EscapeDataString(search)}",
+            var body = await Send(client, actor, MemberPath(path, group, kind) + $"?page={page}&pageSize=20&search={Uri.EscapeDataString(search)}",
                 HttpMethod.Get, null, HttpStatusCode.OK);
             Assert.Equal(expected.Count, body.GetProperty("totalCount").GetInt32());
             Assert.Equal(1L, body.GetProperty("referenceRevision").GetInt64());
             var rows = body.GetProperty("rows").EnumerateArray().ToArray();
             Assert.Equal(Math.Min(20, expected.Count - (page - 1) * 20), rows.Length);
-            foreach (var row in rows) { Assert.True(actual.Add(row.GetProperty("customerUserId").GetGuid())); Assert.Equal(1L, row.GetProperty("revision").GetInt64()); }
+            foreach (var row in rows) { Assert.True(actual.Add(row.GetProperty("customerUserId").GetGuid())); Assert.Equal(revision, row.GetProperty("revision").GetInt64()); }
         }
         Assert.True(expected.SetEquals(actual));
-        var none = await Send(client, actor, MemberPath(path, group) + "?search=" + Guid.NewGuid().ToString("N"), HttpMethod.Get, null, HttpStatusCode.OK);
+        var none = await Send(client, actor, MemberPath(path, group, kind) + "?search=" + Guid.NewGuid().ToString("N"), HttpMethod.Get, null, HttpStatusCode.OK);
         Assert.Equal(0, none.GetProperty("totalCount").GetInt32());
         Assert.Empty(none.GetProperty("rows").EnumerateArray());
     }
@@ -365,7 +373,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
         return parsed.RootElement.Clone();
     }
 
-    private static string MemberPath(string path, Guid group) => path + $"/references/CustomerGroup/{group:D}/members";
+    private static string MemberPath(string path, Guid group, string kind = "CustomerGroup") => path + $"/references/{kind}/{group:D}/members";
     private static object Filter(string search) => new { page = 1, pageSize = 20, search, sort = Array.Empty<object>(), filters = Array.Empty<object>() };
     private sealed record Actor(Guid User, Guid Role, Guid? Seller);
     private sealed record Customer(Guid User, Guid Checkout, Guid Order, Guid Seller, string Market, string Name);
@@ -451,7 +459,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 ["Tooba:Authorization:ApplySchemaOnStartup"] = "false",
                 ["Tooba:Outbox:Enabled"] = "false", ["Tooba:Messaging:Enabled"] = "false",
                 ["Tooba:CartExpiry:Enabled"] = "false", ["Tooba:PaymentReconciliation:Enabled"] = "false",
-                ["CustomerAudience:Bulk:LifetimeSeconds"] = "1800",
+                ["CustomerAudience:Bulk:LifetimeSeconds"] = "3600",
                 ["CustomerAudience:Bulk:Maintenance:Enabled"] = "false", ["Payment:Mode"] = "Sandbox"
             }));
             builder.ConfigureTestServices(services =>
