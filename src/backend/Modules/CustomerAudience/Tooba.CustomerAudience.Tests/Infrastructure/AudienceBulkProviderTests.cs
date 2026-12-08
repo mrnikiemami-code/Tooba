@@ -30,7 +30,7 @@ public sealed class AudienceProviderFactAttribute : FactAttribute
 
 // Real CustomerAudience persistence, controlled synthetic Order stream and scope only.
 // Does not prove actual Order provider, HTTP, permissions or current StoreContext registry.
-public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
+public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly string Fingerprint = new('A', 64);
@@ -294,6 +294,7 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
 
         public CustomerAudienceDbContext Open() => new(options);
         public AudienceBulkLifecycleDirectory CreateLifecycle(CustomerAudienceDbContext c) => new(c, guard, clock, commerce);
+        public AudienceBulkCommitDirectory CreateCommit(CustomerAudienceDbContext c) => new(c, guard, Directory, clock);
         public void AdvanceClock(TimeSpan duration) => clock.UtcNow = clock.UtcNow.Add(duration);
         public PreviewAudienceBulkAssignmentQuery Request(AudienceAssignmentAction action, Guid? reference) =>
             new(Scope, Actor, action, reference, Filter);
@@ -356,11 +357,18 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
         public int MatchingStreamCalls { get; private set; }
         public int AdmissionBatchCalls { get; private set; }
         public Guid? DeniedUserId { get; set; }
+        public Guid? ReplacementLastUser { get; set; }
+        public Action<int>? BeforeYield { get; set; }
         private bool Admitted(Guid id) => !Denied && id != DeniedUserId && id.CompareTo(Id(1)) >= 0 && id.CompareTo(Id(count)) <= 0;
         public async IAsyncEnumerable<Guid> Stream(int size, [EnumeratorCancellation] CancellationToken token)
         {
             await Task.Yield();
-            for (var i = 1; i <= size; i++) { token.ThrowIfCancellationRequested(); yield return Id(i); }
+            for (var i = 1; i <= size; i++)
+            {
+                BeforeYield?.Invoke(i);
+                token.ThrowIfCancellationRequested();
+                yield return Id(i);
+            }
         }
         public IAsyncEnumerable<Guid> ReadMatchingCustomerUserIdsAsync(GridQueryRequest request, CancellationToken cancellationToken = default, AdminCustomerSelectionScope? scope = null)
         {
@@ -371,6 +379,7 @@ public sealed class AudienceBulkProviderTests(ITestOutputHelper output)
         {
             await foreach (var id in Stream(count, token))
                 if (Admitted(id)) yield return id;
+            if (ReplacementLastUser is { } replacement) yield return replacement;
         }
         public AdminCustomerMatchingQuery PrepareMatchingQuery(GridQueryRequest request, AdminCustomerSelectionScope? scope = null) => new(request, Fingerprint);
         public Task<int> CountMatchingAsync(GridQueryRequest request, CancellationToken cancellationToken, AdminCustomerSelectionScope? scope = null) => Task.FromResult(Denied ? 0 : count - (DeniedUserId.HasValue ? 1 : 0));

@@ -55,7 +55,13 @@ test("S08 loads real references on mount without opening a session or writing an
   const tree = await mount(view(f.request));
   try {
     await ready(tree.container);
-    assert.equal(qq(tree.container, '[role="tab"]').length, 3);
+    // The shared selection dialog mounts its own hidden tablist. Verify this editor's
+    // three direct tabs rather than counting descendants of an unrelated tablist.
+    const editor = q(tree.container, testId("s08-customer-tree-editor"));
+    const tabs = qq(editor, ':scope > [role="tablist"] > [role="tab"]');
+    assert.deepEqual(tabs.map(tab => tab.getAttribute("data-testid")),
+      ["s08-mode-all", "s08-mode-selected", "s08-excluded"]);
+    assert.equal(button(tree.container, "s08-select-" + id(4)).getAttribute("aria-expanded"), "false");
     assert.equal(button(tree.container, "s08-mode-selected").getAttribute("aria-selected"), "true");
     assert.equal(button(tree.container, "s08-select-" + id(4)).disabled, false);
     assert.match(button(tree.container, "s08-select-" + id(4)).textContent ?? "", /15[,.٬\s]?000|۱۵[,.٬\s]?۰۰۰|١٥[,.٬\s]?٠٠٠/);
