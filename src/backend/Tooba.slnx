@@ -262,6 +262,7 @@
     <Project Path="Modules/CustomerAudience/Tooba.CustomerAudience.Domain/Tooba.CustomerAudience.Domain.csproj" />
     <Project Path="Modules/CustomerAudience/Tooba.CustomerAudience.Application/Tooba.CustomerAudience.Application.csproj" />
     <Project Path="Modules/CustomerAudience/Tooba.CustomerAudience.Infrastructure/Tooba.CustomerAudience.Infrastructure.csproj" />
+    <Project Path="Modules/CustomerAudience/Tooba.CustomerAudience.Endpoints/Tooba.CustomerAudience.Endpoints.csproj" />
     <Project Path="Modules/CustomerAudience/Tooba.CustomerAudience.Tests/Tooba.CustomerAudience.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,37 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Tooba.BuildingBlocks;
+using Tooba.CustomerAudience.Application.Ports;
+using Tooba.CustomerAudience.Contracts.Ports;
+using Tooba.CustomerAudience.Infrastructure.Directories;
+using Tooba.CustomerAudience.Infrastructure.Persistence;
+using Tooba.ModuleContracts;
+using Tooba.Persistence;
+
+namespace Tooba.CustomerAudience.Infrastructure.DependencyInjection;
+
+/// <summary>Private scoped persistence and contract seams. No implicit migration or seed.</summary>
+public sealed class CustomerAudienceModule : IToobaModule
+{
+    /// <inheritdoc />
+    public string Name => "CustomerAudience";
+
+    /// <inheritdoc />
+    public void AddServices(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        services.AddScoped<AudienceScopeGuard>();
+        services.AddScoped<AudienceMasterDirectory>();
+        services.AddScoped<IAudienceMasterStore>(sp => sp.GetRequiredService<AudienceMasterDirectory>());
+        services.AddScoped<ICustomerAudienceDirectory>(sp => sp.GetRequiredService<AudienceMasterDirectory>());
+        services.AddScoped<AudienceAssignmentDirectory>();
+        services.AddScoped<IAudienceAssignmentStore>(sp => sp.GetRequiredService<AudienceAssignmentDirectory>());
+        services.AddScoped<ICustomerAudienceAssignments>(sp => sp.GetRequiredService<AudienceAssignmentDirectory>());
+        services.AddDbContext<CustomerAudienceDbContext>((sp, options) =>
+        {
+            var connection = ToobaNpgsql.ResolveForContext(sp.GetRequiredService<ICurrentCommerceContext>(),
+                sp.GetRequiredService<IDatabaseConnectionResolver>());
+            ToobaNpgsql.ConfigureModuleContext(options, connection, CustomerAudienceDbContext.Schema, typeof(CustomerAudienceDbContext));
+        });
+    }
+}

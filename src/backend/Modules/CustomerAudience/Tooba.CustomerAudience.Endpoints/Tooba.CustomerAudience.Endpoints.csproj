@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Tooba.CustomerAudience.Application/Tooba.CustomerAudience.Application.csproj" />
+    <ProjectReference Include="../Tooba.CustomerAudience.Contracts/Tooba.CustomerAudience.Contracts.csproj" />
+    <ProjectReference Include="../../StoreContext/Tooba.StoreContext.Contracts/Tooba.StoreContext.Contracts.csproj" />
+    <ProjectReference Include="../../Party/Tooba.Party.Contracts/Tooba.Party.Contracts.csproj" />
+    <ProjectReference Include="../../../BuildingBlocks/Tooba.BuildingBlocks/Tooba.BuildingBlocks.csproj" />
+    <InternalsVisibleTo Include="Tooba.CustomerAudience.Tests" />
+  </ItemGroup>
+</Project>

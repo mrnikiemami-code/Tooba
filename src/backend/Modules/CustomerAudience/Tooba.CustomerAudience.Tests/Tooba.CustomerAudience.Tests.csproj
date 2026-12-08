@@ -9,6 +9,7 @@
     <ProjectReference Include="../Tooba.CustomerAudience.Domain/Tooba.CustomerAudience.Domain.csproj" />
     <ProjectReference Include="../Tooba.CustomerAudience.Application/Tooba.CustomerAudience.Application.csproj" />
     <ProjectReference Include="../Tooba.CustomerAudience.Infrastructure/Tooba.CustomerAudience.Infrastructure.csproj" />
+    <ProjectReference Include="../Tooba.CustomerAudience.Endpoints/Tooba.CustomerAudience.Endpoints.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
