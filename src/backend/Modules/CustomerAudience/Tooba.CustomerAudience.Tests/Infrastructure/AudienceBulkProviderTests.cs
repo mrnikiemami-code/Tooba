@@ -404,28 +404,90 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                 .OrderBy(x => x, StringComparer.Ordinal).ToArray();
         }
 
+        // Fixture cleanup is not a business transaction. Each bounded DELETE is
+        // committed separately so a later failure cannot resurrect all previously removed rows.
+        // Keep the operation/master keys until their dependent rows are gone.
+        private const int CleanupBatchSize = 5_000;
+
+        private static async Task DrainAsync<T>(IQueryable<T> owned, Func<Task<int>> deleteBatch)
+            where T : class
+        {
+            var remaining = await owned.CountAsync();
+            while (remaining > 0)
+            {
+                var deleted = await deleteBatch();
+                Assert.InRange(deleted, 1, Math.Min(remaining, CleanupBatchSize));
+                remaining -= deleted;
+            }
+            Assert.False(await owned.AnyAsync());
+        }
+
         public async ValueTask DisposeAsync()
         {
             try
             {
                 await using var c = Open();
-                await using var tx = await c.Database.BeginTransactionAsync();
-                var ops = c.Set<AudienceBulkOperation>().Where(x => x.Market == Scope.Market && x.TenantKey == (Scope.TenantId ?? "") && x.SellerKey == Guid.Empty && x.Actor == Actor);
+                var tenant = Scope.TenantId ?? "";
+                var market = Scope.Market;
+                var seller = Guid.Empty;
+                var ops = c.Set<AudienceBulkOperation>().Where(x => x.Market == market
+                    && x.TenantKey == tenant && x.SellerKey == seller && x.Actor == Actor);
                 var operationIds = await ops.Select(x => x.OperationId).ToArrayAsync();
-                await c.Set<AudienceBulkStagedCustomer>().Where(x => ops.Any(o => o.OperationId == x.OperationId)).ExecuteDeleteAsync();
-                await ops.ExecuteDeleteAsync();
-                await Periods(c).ExecuteDeleteAsync();
-                await States(c).ExecuteDeleteAsync();
+                var staged = c.Set<AudienceBulkStagedCustomer>().Where(x => ops.Any(o => o.OperationId == x.OperationId));
+                await DrainAsync(staged, () => c.Database.ExecuteSqlInterpolatedAsync($"""
+                    WITH batch AS (
+                        SELECT r.operation_id, r.customer_user_id
+                        FROM customer_audience.audience_bulk_rows r
+                        JOIN customer_audience.audience_bulk_operations o ON o.operation_id = r.operation_id
+                        WHERE o.tenant_key = {tenant} AND o.market = {market}
+                          AND o.seller_key = {seller} AND o.actor = {Actor}
+                        ORDER BY r.operation_id, r.customer_user_id LIMIT {CleanupBatchSize}
+                    )
+                    DELETE FROM customer_audience.audience_bulk_rows r USING batch b
+                    WHERE r.operation_id = b.operation_id AND r.customer_user_id = b.customer_user_id
+                    """));
+                await DrainAsync(Periods(c), () => c.Database.ExecuteSqlInterpolatedAsync($"""
+                    WITH batch AS (
+                        SELECT id FROM customer_audience.audience_assignment_periods
+                        WHERE tenant_key = {tenant} AND market = {market} AND seller_key = {seller}
+                        ORDER BY customer_user_id, "from", id LIMIT {CleanupBatchSize}
+                    )
+                    DELETE FROM customer_audience.audience_assignment_periods p USING batch b
+                    WHERE p.id = b.id AND p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {seller}
+                    """));
+                await DrainAsync(States(c), () => c.Database.ExecuteSqlInterpolatedAsync($"""
+                    WITH batch AS (
+                        SELECT customer_user_id FROM customer_audience.audience_customer_states
+                        WHERE tenant_key = {tenant} AND market = {market} AND seller_key = {seller}
+                        ORDER BY customer_user_id LIMIT {CleanupBatchSize}
+                    )
+                    DELETE FROM customer_audience.audience_customer_states s USING batch b
+                    WHERE s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
+                      AND s.customer_user_id = b.customer_user_id
+                    """));
+
+                // Only small exact-key metadata remains. Its deletion is atomic.
                 var masters = new[] { Level!.Value, OtherLevel!.Value, Group!.Value, OtherGroup!.Value };
-                await c.Set<AudienceMasterLabel>().Where(x => masters.Contains(x.MasterId)).ExecuteDeleteAsync();
-                await c.Masters.Where(x => masters.Contains(x.Id) && x.Market == Scope.Market).ExecuteDeleteAsync();
-                await tx.CommitAsync();
+                await using (var tx = await c.Database.BeginTransactionAsync())
+                {
+                    await ops.ExecuteDeleteAsync();
+                    await c.Set<AudienceMasterLabel>().Where(x => masters.Contains(x.MasterId)).ExecuteDeleteAsync();
+                    await c.Masters.Where(x => masters.Contains(x.Id) && x.Market == market
+                        && x.TenantKey == tenant && x.SellerKey == seller).ExecuteDeleteAsync();
+                    await tx.CommitAsync();
+                }
                 Assert.False(await ops.AnyAsync());
                 Assert.False(await c.Set<AudienceBulkStagedCustomer>().AnyAsync(x => operationIds.Contains(x.OperationId)));
                 Assert.False(await c.Set<AudienceMasterLabel>().AnyAsync(x => masters.Contains(x.MasterId)));
                 Assert.False(await Periods(c).AnyAsync());
                 Assert.False(await States(c).AnyAsync());
                 Assert.False(await c.Masters.AnyAsync(x => masters.Contains(x.Id)));
+            }
+            catch
+            {
+                // Exact synthetic scope and fixture keys; no connection or personal data.
+                Console.Error.WriteLine($"Fixture cleanup incomplete: market={Scope.Market}; tenant={Scope.TenantId}; actor={Actor}; masters={Level},{OtherLevel},{Group},{OtherGroup}");
+                throw;
             }
             finally { await db.DisposeAsync(); }
         }
