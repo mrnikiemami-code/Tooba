@@ -1,0 +1,152 @@
+[
+  {
+    "testId": "S083-T-build",
+    "status": "PASS",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-migration",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-migration-refusal",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-scale15k",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-scale500k",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-stage-rollback",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-equivalence",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-uuid",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-stale",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-population",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-target",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-interruption",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-retry",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-changed-intent",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-races",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-different-key",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-expiry",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-expiry-race",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-authority",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-denial",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-disabled",
+    "status": "PASS",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-member-read",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-member-read-denied",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-regression",
+    "status": "NOT_RUN",
+    "notes": "Focused Order, BuildingBlocks and locale rerun; prior unchanged Promotion/grid/customer-targeting and architecture debt evidence requires independent reconciliation."
+  },
+  {
+    "testId": "S083-T-locale",
+    "status": "NOT_RUN",
+    "notes": "Registry cultures and fallback title asserted by private actual Host; central resource and frontend i18n tests executed."
+  },
+  {
+    "testId": "S083-T-worker",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-worker-disabled",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-fairness",
+    "status": "NOT_RUN",
+    "notes": "Real worker tests assert measured saturated vs idle cycle delays, isolation and exact bounded progress."
+  },
+  {
+    "testId": "S083-T-scale-cleanup",
+    "status": "NOT_RUN",
+    "notes": "Architect must independently validate all original assertions; this is a mechanical execution ledger."
+  },
+  {
+    "testId": "S083-T-closure",
+    "status": "NOT_RUN",
+    "notes": "Pending independent architect review and evidence push; never self-approve."
+  }
+]

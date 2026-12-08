@@ -1,0 +1,171 @@
+{
+  "head": "fe53bf5c1eaabe764b811643fed1b16dcb603223",
+  "frozen": "6c4796618f4b95ac2c39b329245b7b000a5e9629",
+  "mode": "focused",
+  "priorEvidence": "4dbe76f178f8b89507e3dfeeff85f1e4a974a641",
+  "started": "2026-12-08T12:16:17.121Z",
+  "commands": [
+    {
+      "name": "build-audience",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 6893,
+      "log": "build-audience.log",
+      "ok": true
+    },
+    {
+      "name": "build-host",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 38700,
+      "log": "build-host.log",
+      "ok": true
+    },
+    {
+      "name": "build-runner",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 7245,
+      "log": "build-runner.log",
+      "ok": true
+    },
+    {
+      "name": "build-order",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 3231,
+      "log": "build-order.log",
+      "ok": true
+    },
+    {
+      "name": "build-blocks",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 1110,
+      "log": "build-blocks.log",
+      "ok": true
+    },
+    {
+      "name": "audience-offline",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 3428,
+      "log": "audience-offline.log",
+      "ok": true,
+      "testResults": {
+        "passed": 46,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "order-focused",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 5117,
+      "log": "order-focused.log",
+      "ok": true,
+      "testResults": {
+        "passed": 4,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "buildingblocks",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 1442,
+      "log": "buildingblocks.log",
+      "ok": true,
+      "testResults": {
+        "passed": 55,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "host-guards",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 28757,
+      "log": "host-guards.log",
+      "ok": true,
+      "testResults": {
+        "passed": 35,
+        "failed": 0,
+        "other": 0,
+        "verified": true
+      }
+    },
+    {
+      "name": "fe-test-i18n",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 410,
+      "log": "fe-test-i18n.log",
+      "ok": true
+    },
+    {
+      "name": "acceptance-self-test",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 39,
+      "log": "acceptance-self-test.log",
+      "ok": true
+    },
+    {
+      "name": "architect-self-test",
+      "exit": 0,
+      "signal": null,
+      "error": null,
+      "expected": 0,
+      "ms": 37,
+      "log": "architect-self-test.log",
+      "ok": true
+    }
+  ],
+  "preflight": [
+    {
+      "blocked": "Command failed: docker exec postgres-db psql -X -v ON_ERROR_STOP=1 -U admin -d tooba_alpha -At -c SELECT \"MigrationId\" FROM customer_audience.__ef_migrations_history ORDER BY \"MigrationId\"\nERROR:  column \"MigrationId\" does not exist\nLINE 1: SELECT \"MigrationId\" FROM customer_audience.__ef_migrations_...\n               ^\nHINT:  Perhaps you meant to reference the column \"__ef_migrations_history.migration_id\".\n"
+    },
+    {
+      "blocked": "Provider/HTTP writes refused: existing DEV identity, public inventory, migration status/plan or backup failed."
+    }
+  ],
+  "backups": [],
+  "writePreflightPassed": false,
+  "finalPublicInventoryPassed": true,
+  "finished": "2026-12-08T12:17:56.534Z",
+  "counts": {
+    "PASS": 2,
+    "FAIL": 0,
+    "NOT_RUN": 28
+  },
+  "targetedExecutionSucceeded": false
+}
