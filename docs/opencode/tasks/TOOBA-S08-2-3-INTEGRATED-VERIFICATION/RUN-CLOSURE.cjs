@@ -64,7 +64,9 @@ function test(name,project,filter,env={}){
  const rows=[...xml.matchAll(/<UnitTestResult\b[^>]*>/g)].map(m=>m[0]);
  const passed=rows.filter(x=>/outcome="Passed"/.test(x)).length;
  const failed=rows.filter(x=>/outcome="Failed"/.test(x)).length;
- const verified=ok&&passed>0&&failed===0;
+ // Opted-in provider and private HTTP suites must not silently skip cases.
+ const strict=name.startsWith('provider-')||name==='private-http';
+ const verified=ok&&passed>0&&failed===0&&(!strict||rows.length===passed);
  run.commands[run.commands.length-1].testResults={passed,failed,other:rows.length-passed-failed,verified};
  results.set(name,verified);save();return verified;
 }
@@ -147,7 +149,7 @@ function trx(file,method,min=1){
  if(rows.some(s=>/outcome="Failed"/.test(s)))return 'FAIL';
  return rows.length>=min&&rows.every(s=>/outcome="Passed"/.test(s))?'PASS':'NOT_RUN';
 }
-const methods={scale15k:['Stage_confirm_and_replay_15000'],scale500k:['Stage_confirm_and_replay_500000'],uuid:['Stage_confirm_and_replay_15000','Stage_confirm_and_replay_500000'], 'stage-rollback':['Prepare_rolls_back_header_and_first_batch_on_population_divergence_or_cancellation'],equivalence:['Four_actions_match_explicit_domain_path_and_preserve_history'],stale:['Stale_last_revision_rejects_entire_confirmation_and_preserves_stage'],population:['Commit_rejects_equal_count_population_replacement_and_changed_target'],target:['Commit_rejects_equal_count_population_replacement_and_changed_target'],interruption:['Cancellation_after_first_real_write_rolls_back_entire_confirmation','Deadline_crossing_after_first_write_races_expiry_without_partial_commit'],retry:['Stage_confirm_and_replay_15000','Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt','Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt'],'changed-intent':['Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt'],races:['Concurrent_confirmation_and_cancellation_have_one_terminal_outcome','Same_key_confirm_race_replays_one_receipt_and_one_history'],'different-key':['Different_keys_cannot_repeat_membership_mutation_and_fresh_preview_is_noop'],expiry:['Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt'],'expiry-race':['Deadline_crossing_after_first_write_races_expiry_without_partial_commit'],worker:['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows'],'scale-cleanup':['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows']};
+const methods={scale15k:['Stage_confirm_and_replay_15000'],scale500k:['Stage_confirm_and_replay_500000'],uuid:['Stage_confirm_and_replay_15000','Stage_confirm_and_replay_500000'], 'stage-rollback':['Prepare_rolls_back_header_and_first_batch_on_population_divergence_or_cancellation'],equivalence:['Four_actions_match_explicit_domain_path_and_preserve_history'],stale:['Stale_last_revision_rejects_entire_confirmation_and_preserves_stage'],population:['Commit_rejects_equal_count_population_replacement_and_changed_target'],target:['Commit_rejects_equal_count_population_replacement_and_changed_target'],interruption:['Cancellation_after_first_real_write_rolls_back_entire_confirmation','Deadline_crossing_after_first_write_races_expiry_without_partial_commit'],retry:['Stage_confirm_and_replay_15000','Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt','Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt'],'changed-intent':['Same_key_changed_intent_or_actor_cannot_replay_terminal_receipt'],races:['Concurrent_confirmation_and_cancellation_have_one_terminal_outcome','Same_key_confirm_race_replays_one_receipt_and_one_history'],'different-key':['Different_keys_cannot_repeat_membership_mutation_and_fresh_preview_is_noop'],expiry:['Cancel_replay_and_expiry_cleanup_preserve_other_scope_and_receipt'],'expiry-race':['Deadline_crossing_after_first_write_races_expiry_without_partial_commit'],worker:['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows','Worker_drains_only_owned_tenant_in_bounded_passes'],'scale-cleanup':['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows','Scale_cleanup_drains_15000_and_500000_with_measured_rounds']};
 function combine(a){return a.includes('FAIL')?'FAIL':a.length&&a.every(x=>x==='PASS')?'PASS':'NOT_RUN';}
 function cmds(names){return combine(names.map(n=>results.has(n)?results.get(n)?'PASS':'FAIL':'NOT_RUN'));}
 function finish(){
@@ -161,8 +163,8 @@ function finish(){
   else if(id==='disabled')status=cmds(['public']);
   else if(id==='regression'&&focused){const fresh=cmds(['order-focused','buildingblocks','fe-test-i18n']);status=fresh==='FAIL'?'FAIL':'NOT_RUN';notes='Focused Order, BuildingBlocks and locale rerun; prior unchanged Promotion/grid/customer-targeting and architecture debt evidence requires independent reconciliation.';}
   else if(id==='regression')status=cmds(['order-focused','promotion','buildingblocks','fe-test-customer-targeting','fe-test-customer-selection-s07','fe-test-grid','fe-test-architecture','fe-typecheck']);
-  else if(id==='worker-disabled')status=combine([trx('audience-offline','Maintenance_registration_is_explicit_and_disabled_by_default'),...dbs.map(d=>trx('provider-'+d.name,'Actual_scoped_worker_cleans_15000_rows'))]);
-  else if(id==='fairness'){status=combine(dbs.flatMap(d=>['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows'].map(m=>trx('provider-'+d.name,m))));notes='Real worker tests assert measured saturated vs idle cycle delays, isolation and exact bounded progress.';}
+  else if(id==='worker-disabled')status=combine([trx('audience-offline','Maintenance_registration_is_explicit_and_disabled_by_default'),trx('audience-offline','Worker_scope_is_bound_to_active_tenant_and_connection'),trx('audience-offline','Marketplace_requires_no_tenant_and_a_resolved_connection'),...dbs.map(d=>trx('provider-'+d.name,'Actual_scoped_worker_cleans_15000_rows'))]);
+  else if(id==='fairness'){status=combine(dbs.flatMap(d=>['Actual_scoped_worker_cleans_15000_rows','Actual_scoped_worker_cleans_500000_rows','Worker_fairness_idle_delay_and_failure_isolation'].map(m=>trx('provider-'+d.name,m))));notes='Real worker tests assert measured saturated vs idle cycle delays, isolation and exact bounded progress.';}
   else if(id==='locale'){status=combine([trx('private-http','Real_module_routes_enforce_owner_grants_and_read_exact_members',2),trx('audience-offline','Every_owned_error_has_resources_and_neutral_fallback'),cmds(['fe-test-i18n',...(focused?[]:['fe-test-grid'])])]);notes='Registry cultures and fallback title asserted by private actual Host; central resource and frontend i18n tests executed.';}
   else if(id==='closure')notes='Pending independent architect review and evidence push; never self-approve.';
   return {testId:row.testId,status,notes};
@@ -174,7 +176,9 @@ function finish(){
  const targeted=['build-audience','build-host','build-runner','audience-offline','host-guards','order-focused','buildingblocks','fe-test-i18n','acceptance-self-test','architect-self-test','unknown-tenant-refusal','public','private-http',...dbs.map(d=>'provider-'+d.name)];
  const providerMethods=Object.keys(methods);
  const required=[...providerMethods,'authority','denial','member-read','member-read-denied','worker-disabled','disabled','build','migration','migration-refusal','fairness','locale'];
- run.targetedExecutionSucceeded=focused&&run.writePreflightPassed===true&&run.finalPublicInventoryPassed===true&&cmds(targeted)==='PASS'&&ledger.filter(r=>required.includes(r.testId.replace('S083-T-',''))).every(r=>r.status==='PASS');
+ const requiredRows=ledger.filter(r=>required.includes(r.testId.replace('S083-T-','')));
+ const matrixComplete=ledger.length===30&&new Set(ledger.map(r=>r.testId)).size===30&&required.every(id=>requiredRows.some(r=>r.testId==='S083-T-'+id));
+ run.targetedExecutionSucceeded=focused&&matrixComplete&&run.writePreflightPassed===true&&run.finalPublicInventoryPassed===true&&cmds(targeted)==='PASS'&&requiredRows.every(r=>r.status==='PASS');
  save();
  // Rehash the final summary, including the execution-only verdict.
  fs.writeFileSync(path.join(evidence,'EVIDENCE.sha256'),files.map(f=>hashFile(path.join(evidence,f))+'  '+f).join('\n')+'\n');
