@@ -84,6 +84,25 @@ public sealed class AudienceBulkOperationTests
     }
 
     [Fact]
+    public void Cancellation_replay_preserves_original_terminal_state_and_requires_original_revision()
+    {
+        var operation = AudienceBulkOperation.Prepare(Identity(), Now, Now.AddMinutes(10));
+        Assert.True(operation.CancelOrReplay(1, Now.AddMinutes(1)));
+        var finished = operation.FinishedAt;
+        Assert.False(operation.CancelOrReplay(1, Now.AddHours(1)));
+        Assert.Equal(finished, operation.FinishedAt);
+        Assert.Equal(2L, operation.Revision);
+        Assert.Throws<ContractOperationException>(() => operation.CancelOrReplay(2, Now.AddHours(1)));
+        var committed = AudienceBulkOperation.Prepare(Identity(), Now, Now.AddMinutes(10));
+        var receipt = committed.Commit(1, 0, Now);
+        Assert.Throws<ContractOperationException>(() => committed.CancelOrReplay(1, Now));
+        Assert.Equal(receipt, committed.ReadReceipt());
+        var expired = AudienceBulkOperation.Prepare(Identity(), Now, Now.AddMinutes(10));
+        expired.Expire(1, Now.AddMinutes(10));
+        Assert.Throws<ContractOperationException>(() => expired.CancelOrReplay(1, Now.AddMinutes(11)));
+    }
+
+    [Fact]
     public void Preparation_rejects_invalid_identity_and_accepts_clear_level_without_target()
     {
         var identity = Identity();

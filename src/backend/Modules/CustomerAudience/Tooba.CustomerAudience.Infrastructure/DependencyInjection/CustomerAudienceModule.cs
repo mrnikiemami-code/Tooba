@@ -32,6 +32,9 @@ public sealed class CustomerAudienceModule : IToobaModule
         services.AddScoped<ICustomerAudienceDirectory>(sp => sp.GetRequiredService<AudienceMasterDirectory>());
         services.AddScoped<AudienceAssignmentDirectory>();
         services.AddScoped<IAudienceBulkCommitStore, AudienceBulkCommitDirectory>();
+        services.AddScoped<AudienceBulkLifecycleDirectory>();
+        services.AddScoped<IAudienceBulkCancellationStore>(sp => sp.GetRequiredService<AudienceBulkLifecycleDirectory>());
+        services.AddScoped<IAudienceBulkExpiryStore>(sp => sp.GetRequiredService<AudienceBulkLifecycleDirectory>());
         services.AddScoped<IAudienceAssignmentStore>(sp => sp.GetRequiredService<AudienceAssignmentDirectory>());
         services.AddScoped<ICustomerAudienceAssignments>(sp => sp.GetRequiredService<AudienceAssignmentDirectory>());
         services.AddDbContext<CustomerAudienceDbContext>((sp, options) =>

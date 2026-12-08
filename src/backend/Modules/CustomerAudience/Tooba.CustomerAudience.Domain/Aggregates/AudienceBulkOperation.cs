@@ -108,6 +108,18 @@ public sealed class AudienceBulkOperation
         Finish(AudienceBulkOperationStatus.Cancelled, now);
     }
 
+    /// <summary>لغو یا بازخوانی لغو قبلی؛ فقط با نسخه اولیه و پس از تطبیق هویت و مجوز.</summary>
+    public bool CancelOrReplay(long expectedRevision, DateTimeOffset now)
+    {
+        if (Status == AudienceBulkOperationStatus.Cancelled)
+        {
+            if (expectedRevision != Revision - 1) Conflict();
+            return false;
+        }
+        Cancel(expectedRevision, now);
+        return true;
+    }
+
     /// <summary>انقضا فقط پس از سررسید و با نسخه جاری؛ رسید موفق هرگز حذف نمی‌شود.</summary>
     public void Expire(long expectedRevision, DateTimeOffset now)
     {
