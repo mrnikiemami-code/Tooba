@@ -44,41 +44,10 @@ public sealed class AudienceAssignmentDirectory(CustomerAudienceDbContext db, Au
             var adding = action is AudienceAssignmentAction.SetLevel or AudienceAssignmentAction.AddGroup;
             if (adding && target?.IsActive != true) throw new ContractOperationException(CustomerAudienceErrorCodes.Retired);
 
-            var states = await States(scope).Where(x => userIds.Contains(x.CustomerUserId))
-                .OrderBy(x => x.CustomerUserId).ToDictionaryAsync(x => x.CustomerUserId, token);
-            // Only the relevant current row per customer is loaded, never all groups.
-            var periods = await Periods(scope).Where(x => userIds.Contains(x.CustomerUserId) && x.Kind == kind && x.To == null
-                && (kind == AudienceReferenceKind.MembershipLevel || x.ReferenceId == referenceId))
-                .ToDictionaryAsync(x => x.CustomerUserId, token);
-            var starts = new List<AudienceAssignmentPeriod>();
-            var receipts = new List<AudienceCustomerRevision>(items.Length);
-            var changed = 0;
-            var now = clock.UtcNow.ToUniversalTime();
-            foreach (var item in items.OrderBy(x => x.CustomerUserId))
-            {
-                var exists = states.TryGetValue(item.CustomerUserId, out var state);
-                state ??= AudienceCustomerState.Create(scope, item.CustomerUserId);
-                state.RequireRevision(item.Revision);
-                periods.TryGetValue(item.CustomerUserId, out var current);
-                var noChange = adding ? current?.ReferenceId == referenceId : current is null;
-                if (!noChange)
-                {
-                    if (!exists) db.Set<AudienceCustomerState>().Add(state);
-                    state.Advance(item.Revision);
-                    current?.End(actor, now);
-                    if (adding) starts.Add(AudienceAssignmentPeriod.Start(ids.NewId(), state, target!, actor, now));
-                    changed++;
-                }
-                receipts.Add(new(item.CustomerUserId, state.Revision));
-            }
-
-            // Close old periods and advance versions before inserting new periods so immediate
-            // PostgreSQL unique indexes cannot see two current levels. Both saves share one transaction.
-            await db.SaveChangesAsync(token);
-            db.Set<AudienceAssignmentPeriod>().AddRange(starts);
-            await db.SaveChangesAsync(token);
+            var receipt = await ApplyBatchAsync(scope, actor, kind, referenceId, target, adding,
+                items, clock.UtcNow.ToUniversalTime(), token);
             await tx.CommitAsync(token);
-            return new(receipts, changed);
+            return receipt;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -93,6 +62,57 @@ public sealed class AudienceAssignmentDirectory(CustomerAudienceDbContext db, Au
             throw new ContractOperationException(CustomerAudienceErrorCodes.Conflict);
         }
         finally { db.ChangeTracker.Clear(); }
+    }
+
+    // Owner-local mutation primitive. The caller owns the serializable transaction,
+    // target validation, admission, and conflict translation. Never commit a batch here.
+    private async Task<AudienceAssignmentReceipt> ApplyBatchAsync(AudienceScope scope, Guid actor,
+        AudienceReferenceKind kind, Guid? referenceId, AudienceMaster? target, bool adding,
+        IReadOnlyList<AudienceCustomerRevision> items, DateTimeOffset now, CancellationToken token)
+    {
+        if (db.Database.CurrentTransaction is null || items.Count is < 1 or > 200) Invalid();
+        var userIds = items.Select(x => x.CustomerUserId).ToArray();
+        var states = await States(scope).Where(x => userIds.Contains(x.CustomerUserId))
+            .OrderBy(x => x.CustomerUserId).ToDictionaryAsync(x => x.CustomerUserId, token);
+        // Only the relevant current row per customer is loaded, never all groups.
+        var periods = await Periods(scope).Where(x => userIds.Contains(x.CustomerUserId) && x.Kind == kind && x.To == null
+            && (kind == AudienceReferenceKind.MembershipLevel || x.ReferenceId == referenceId))
+            .ToDictionaryAsync(x => x.CustomerUserId, token);
+        var starts = new List<AudienceAssignmentPeriod>();
+        var receipts = new List<AudienceCustomerRevision>(items.Length);
+        var changed = 0;
+        foreach (var item in items.OrderBy(x => x.CustomerUserId))
+        {
+            var exists = states.TryGetValue(item.CustomerUserId, out var state);
+            state ??= AudienceCustomerState.Create(scope, item.CustomerUserId);
+            state.RequireRevision(item.Revision);
+            periods.TryGetValue(item.CustomerUserId, out var current);
+            var noChange = adding ? current?.ReferenceId == referenceId : current is null;
+            if (!noChange)
+            {
+                if (!exists) db.Set<AudienceCustomerState>().Add(state);
+                state.Advance(item.Revision);
+                current?.End(actor, now);
+                if (adding) starts.Add(AudienceAssignmentPeriod.Start(ids.NewId(), state, target!, actor, now));
+                changed++;
+            }
+            receipts.Add(new(item.CustomerUserId, state.Revision));
+        }
+
+        // Close old periods and advance versions before inserting new periods so immediate
+        // PostgreSQL unique indexes cannot see two current levels. Both saves share one transaction.
+        await db.SaveChangesAsync(token);
+        db.Set<AudienceAssignmentPeriod>().AddRange(starts);
+        await db.SaveChangesAsync(token);
+        // All batch writes are flushed, not committed. Detach only batch entities so
+        // future batches do not accumulate tracked customers or detach an operation receipt.
+        foreach (var state in states.Values) db.Entry(state).State = EntityState.Detached;
+        foreach (var period in periods.Values) db.Entry(period).State = EntityState.Detached;
+        foreach (var period in starts) db.Entry(period).State = EntityState.Detached;
+        // Newly created states are not in the original lookup.
+        foreach (var entry in db.ChangeTracker.Entries<AudienceCustomerState>().ToArray())
+            if (userIds.Contains(entry.Entity.CustomerUserId)) entry.State = EntityState.Detached;
+        return new(receipts, changed);
     }
 
     /// <inheritdoc />
