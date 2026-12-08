@@ -1,6 +1,5 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Grid;
 using Tooba.CustomerAudience.Application.Assignments.Bulk;
@@ -108,11 +107,7 @@ public sealed class AudienceBulkPreviewDirectory(CustomerAudienceDbContext db, A
             await tx.CommitAsync(token);
             return (result, operation is null ? null : Describe(operation));
         }
-        catch (DbUpdateConcurrencyException) { throw Conflict(); }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
-        { throw Conflict(); }
-        catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected)
+        catch (Exception ex) when (AudienceWriteConflict.IsConflict(ex))
         { throw Conflict(); }
         finally { if (identity is not null) db.ChangeTracker.Clear(); }
     }

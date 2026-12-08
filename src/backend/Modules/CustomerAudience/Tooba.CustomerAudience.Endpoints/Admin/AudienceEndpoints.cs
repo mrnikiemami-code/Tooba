@@ -34,6 +34,8 @@ internal static class AudienceEndpoints
         group.MapGet("/references/{kind}/{id:guid}/members", ListMembers);
         group.MapGet("/assignments/{customerUserId:guid}", ReadAssignments);
         group.MapPost("/assignments", Assign);
+        // Prepared module routes; Host deliberately does not activate this module.
+        AudienceBulkEndpoints.Map(group);
     }
 
     private static async Task<IResult> List(AudienceReferenceKind kind, bool? activeOnly, string? search,
