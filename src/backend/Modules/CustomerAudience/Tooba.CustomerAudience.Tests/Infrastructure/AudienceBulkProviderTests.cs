@@ -80,6 +80,26 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         AudienceBulkReceipt receipt;
         f.Probe.ResetFailure();
         try { receipt = await f.Commit.CommitAsync(identity, 1, Filter, Ct); }
+        catch (PostgresException ex) when (ex.SqlState == "53200")
+        {
+            // The failed owner transaction has already been disposed. Prove that no
+            // membership or terminal receipt survived; leave the original failure visible.
+            var failedPhase = f.Probe.LastFailure;
+            output.WriteLine("resource failure SQL phase: " + failedPhase);
+            await using var rollbackReader = f.Open();
+            Assert.Equal(0, await f.States(rollbackReader).CountAsync());
+            Assert.Equal(0, await f.Periods(rollbackReader).CountAsync());
+            Assert.Equal(count, await rollbackReader.Set<AudienceBulkStagedCustomer>()
+                .CountAsync(x => x.OperationId == identity.OperationId));
+            var pending = await rollbackReader.Set<AudienceBulkOperation>().AsNoTracking()
+                .SingleAsync(x => x.OperationId == identity.OperationId);
+            Assert.Equal(AudienceBulkOperationStatus.Prepared, pending.Status);
+            Assert.Equal(1L, pending.Revision);
+            Assert.Null(pending.ChangedCount);
+            Assert.Null(pending.FinishedAt);
+            output.WriteLine("53200 rollback verified: no states/periods/receipt; exact stage retained.");
+            throw;
+        }
         finally
         {
             process.Refresh();

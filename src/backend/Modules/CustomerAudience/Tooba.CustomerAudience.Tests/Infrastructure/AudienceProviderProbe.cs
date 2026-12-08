@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 
 namespace Tooba.CustomerAudience.Tests.Infrastructure;
 
@@ -41,6 +42,14 @@ internal sealed class AudienceProviderProbe : DbCommandInterceptor
         // SQL template's first line only; never record parameter values, connection or credentials.
         LastFailure = command.CommandText.TrimStart().Split('\n')[0].Trim()
             + $" | {eventData.Duration.TotalMilliseconds:F0} ms | {eventData.Exception.GetType().Name}";
+        if (eventData.Exception is PostgresException postgres)
+        {
+            // Structured server origin, not SQL parameters, Detail or raw server logs.
+            var hint = postgres.Hint ?? string.Empty;
+            var setting = new[] { "max_pred_locks_per_transaction", "max_locks_per_transaction", "shared_buffers" }
+                .FirstOrDefault(name => hint.Contains(name, StringComparison.OrdinalIgnoreCase)) ?? "not-reported";
+            LastFailure += $" | SQLSTATE={postgres.SqlState}; routine={postgres.Routine}; file={postgres.File}; line={postgres.Line}; hintSetting={setting}";
+        }
         return Task.CompletedTask;
     }
 
