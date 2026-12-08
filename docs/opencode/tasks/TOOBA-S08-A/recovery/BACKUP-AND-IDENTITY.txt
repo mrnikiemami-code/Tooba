@@ -1,0 +1,11 @@
+S08-A pre-recovery fresh backup (taken before any recovery statement)
+time_utc=2026-12-08T~13:57Z
+sha256=ae0d9b901958678ef9d9630864c4dce19e23c1bd6b56563b687267d654f142cc
+bytes=14201239
+method=pg_dump -Fc in postgres-db; pg_restore -l; docker cp; remote removed; restore into scratch db with pg_restore --exit-on-error
+restore_check=OK (tooba_prec_run: opens=1, rows=0, periods=500000, states=500000, masters=4, labels=4)
+recorded_pre_run_backup=5c1cdc86...396a bytes=3677177
+recorded_backup_status=RESTORED_AND_INSPECTED_IN_SCRATCH (tooba_prec_check); original artifact was not retained on disk; identity cross-checked against live Alpha: all keys identical
+live_identity_check=market=T2b726ae4eabc412 tenant=store-alpha seller=00000000-... actor=3b2c9c70-... operation=084405c8-... reference=3092a5f4-...(G1) action=3 status=2 matched=changed=500000 masters=L1,L2,G1,G2
+scratch_databases=tooba_prec_check,tooba_prec_run created temporarily inside postgres-db ONLY for restore verification; both dropped 2026-12-08T14:5xZ after verification (DB list re-checked: only pre-existing tooba_* remain)
+disclosure=multiple recovery correction attempts occurred before the successful drain (first node drain mis-parsed psql RETURNING output and was interrupted after 15000 periods; later partial-delete runs aborted on a state-orphan pre-check; neither aborted run produced an unverified write outside the exact fixture scope). Final recovery used exact-key deletes only in dependency order with <=5000-row committed batches.

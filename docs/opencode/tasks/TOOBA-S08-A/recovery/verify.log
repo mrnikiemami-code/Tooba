@@ -1,0 +1,19 @@
+--- post-recovery verification (read-only) 2026-12-08T14:53:55.929Z
+master-L1=0
+master-L2=0
+master-G1=0
+master-G2=0
+operation=0
+staged-rows=0
+market-periods=0
+market-states=0
+market-ops=0
+market-masters=0
+market-labels=0
+other-market-prefix-ops=0
+other-market-prefix-masters=0
+prepared-transactions=0
+unrelated current=0|0|0|0|0|0
+unrelated recorded-baseline=0|0|0|0|0|0 (baseline excluded the 4 fixture labels)
+unrelated-preserved=0|0|0|0|0|0
+RECOVERY_OK
