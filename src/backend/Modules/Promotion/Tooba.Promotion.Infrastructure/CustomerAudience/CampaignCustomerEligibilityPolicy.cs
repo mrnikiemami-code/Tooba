@@ -19,51 +19,74 @@ internal sealed class CampaignCustomerEligibilityPolicy(
     IReadOnlyDictionary<Guid, Guid> promotionCampaigns,
     IReadOnlyDictionary<Guid, CampaignCustomerTargeting> byCampaign,
     ICustomerAudienceMembershipEligibility membership,
-    IReadOnlyDictionary<Guid, AudienceScope> scopes) : ICampaignCustomerEligibilityPolicy
+    IReadOnlyDictionary<Guid, AudienceScope> scopes,
+    Func<Guid, CampaignCustomerTreeNode, Guid, CancellationToken, Task<bool>>? directMembership = null) : ICampaignCustomerEligibilityPolicy
 {
     public Guid? CampaignFor(Guid promotionId) =>
         promotionCampaigns.TryGetValue(promotionId, out var campaignId) ? campaignId : null;
 
-    public async Task<bool> MatchesAsync(Guid campaignId, PromotionEligibilityFacts facts, CancellationToken token)
+    public Task<bool> MatchesAsync(Guid campaignId, PromotionEligibilityFacts facts, CancellationToken token)
     {
-        if (!byCampaign.TryGetValue(campaignId, out var targeting) || !targeting.HasTypedCriteria) return true;
+        // The old economic request carries a Party ID, not a proven Customer User ID.
+        // Preserve the independent typed test boundary, but never use it for direct selections.
+        if (byCampaign.TryGetValue(campaignId, out var targeting)
+            && CampaignCustomerTargetingPolicy.RelevantLeaves(targeting.Tree).Any(n => n.Kind == "direct_customer"))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return MatchesCustomerAsync(campaignId, facts.CustomerPartyId ?? Guid.Empty, facts, token);
+    }
+
+    public async Task<bool> MatchesCustomerAsync(Guid campaignId, Guid customerUserId, PromotionEligibilityFacts facts, CancellationToken token)
+    {
+        if (!byCampaign.TryGetValue(campaignId, out var targeting))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         if (!scopes.TryGetValue(campaignId, out var scope) || scope.Market != facts.Market
             || (scope.SellerPartyId is not null && scope.SellerPartyId != facts.SellerPartyId))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        if (facts.CustomerPartyId is not { } buyer || buyer == Guid.Empty)
-            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
         var tree = targeting.Tree;
-        var proven = new Dictionary<(AudienceReferenceKind, Guid), bool>();
-        async Task<bool> IsTyped(CampaignCustomerTreeNode node)
+        var leaves = CampaignCustomerTargetingPolicy.RelevantLeaves(tree);
+        if (leaves.Count == 0) return tree.Mode == "all";
+        if (customerUserId == Guid.Empty)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+
+        // Establish every relevant reference before evaluating boolean/negative operators.
+        // An invalid reference (including an excluded one) must not broaden the audience.
+        var proven = new Dictionary<Guid, bool>();
+        foreach (var node in leaves)
         {
-            var kind = KindOf(node.Kind);
-            if (proven.TryGetValue((kind, node.Id), out var cached)) return cached;
-            var admitted = await OwnedMemberAsync(scope, buyer, kind, node.Id, token);
-            proven[(kind, node.Id)] = admitted;
-            return admitted;
+            if (node.Kind == "direct_customer")
+            {
+                if (directMembership is null)
+                    throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+                proven[node.Id] = await directMembership(campaignId, node, customerUserId, token);
+            }
+            else
+            {
+                var result = await OwnedMemberAsync(scope, customerUserId, KindOf(node.Kind), node.Id, token);
+                if (result is null) return false;
+                proven[node.Id] = result.Value;
+            }
         }
 
-        if (await CampaignCustomerTargetingPolicy.EvaluateExcludeAsync(tree, IsTyped)) return false;
-        return await CampaignCustomerTargetingPolicy.EvaluateIncludeAsync(
-            tree, CampaignCustomerTargetingPolicy.IncludeRoot(tree).Id, IsTyped);
+        Task<bool> Probe(CampaignCustomerTreeNode node) => Task.FromResult(proven[node.Id]);
+        if (await CampaignCustomerTargetingPolicy.EvaluateExcludeAsync(tree, Probe)) return false;
+        return tree.Mode == "all" || await CampaignCustomerTargetingPolicy.EvaluateIncludeAsync(
+            tree, CampaignCustomerTargetingPolicy.IncludeRoot(tree).Id, Probe);
     }
 
-    private async Task<bool> OwnedMemberAsync(AudienceScope scope, Guid buyer, AudienceReferenceKind kind, Guid criterionId, CancellationToken token)
+    private async Task<bool?> OwnedMemberAsync(AudienceScope scope, Guid buyer, AudienceReferenceKind kind, Guid criterionId, CancellationToken token)
     {
         try
         {
-            return await membership.IsMemberAsync(scope, kind, criterionId, buyer, token);
+            return await membership.ProbeAsync(scope, kind, criterionId, buyer, token);
         }
         catch (ContractOperationException ex) when (ex.Code is CustomerAudienceErrorCodes.Missing or CustomerAudienceErrorCodes.Retired
             or CustomerAudienceErrorCodes.Conflict or CustomerAudienceErrorCodes.Invalid or CustomerAudienceErrorCodes.LanguageInvalid)
         {
-            // A reference that no longer exists, was retired, or is out of the buyer's scope is not a match.
-            return false;
+            return null;
         }
         catch (ContractOperationException)
         {
-            // The owner could not prove membership: fail closed as a typed targeting fault (campaign.validation).
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         }
     }

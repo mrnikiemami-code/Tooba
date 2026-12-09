@@ -114,12 +114,14 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
         {
             var targeting = await ReadAsync(campaign.CampaignId, campaign.Market ?? market,
                 campaign.SellerPartyId, token);
-            if (targeting is null || !targeting.HasTypedCriteria) continue;
+            if (targeting is null) continue;
+            var authoredMarket = campaign.Market ?? market;
 
             // The authored scope is authoritative; never substitute a checkout seller for
             // a platform campaign or accept a different market for a pinned campaign.
-            if (requestEdition is null || string.IsNullOrWhiteSpace(campaign.Market)
-                || campaign.Market != market || campaign.Market != currentMarket
+            if (requestEdition is null || string.IsNullOrWhiteSpace(authoredMarket)
+                || (targeting.HasTypedCriteria && campaign.Market is null)
+                || authoredMarket != market || authoredMarket != currentMarket
                 || (campaign.SellerPartyId is not null && campaign.SellerPartyId != requestSeller))
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
@@ -128,11 +130,11 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
             {
                 if (string.IsNullOrWhiteSpace(tenantId))
                     throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-                scope = new(tenantId, campaign.Market, null);
+                scope = new(tenantId, authoredMarket, null);
             }
             else if (requestEdition == ToobaEdition.Marketplace)
             {
-                scope = new(null, campaign.Market, campaign.SellerPartyId);
+                scope = new(null, authoredMarket, campaign.SellerPartyId);
             }
             else throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
             byCampaign.Add(campaign.CampaignId, targeting);
@@ -147,7 +149,14 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
                 promotionCampaigns[promotionId] = campaignId;
         }
 
-        return new CampaignCustomerEligibilityPolicy(promotionCampaigns, byCampaign, eligibility, scopes);
+        return new CampaignCustomerEligibilityPolicy(promotionCampaigns, byCampaign, eligibility, scopes, IsDirectMemberAsync);
     }
 
+    private Task<bool> IsDirectMemberAsync(Guid campaignId, CampaignCustomerTreeNode node, Guid customerUserId, CancellationToken token) =>
+        (from set in db.Set<CampaignCustomerSelectionSet>().AsNoTracking()
+         join member in db.Set<CampaignCustomerSelectionMember>().AsNoTracking()
+             on set.SelectionSetId equals member.SelectionSetId
+         where set.CampaignId == campaignId && set.CriterionId == node.Id && set.Side == node.Side
+             && member.CustomerUserId == customerUserId
+         select member).AnyAsync(token);
 }

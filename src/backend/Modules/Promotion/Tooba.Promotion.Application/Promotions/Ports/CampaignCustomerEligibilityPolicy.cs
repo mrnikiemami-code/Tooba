@@ -16,4 +16,8 @@ public interface ICampaignCustomerEligibilityPolicy
     /// cannot be proven (missing buyer identity, owner outage) throws a typed fault and never matches.
     /// </summary>
     Task<bool> MatchesAsync(Guid campaignId, PromotionEligibilityFacts facts, CancellationToken token);
+
+    /// <summary>Independent targeting boundary. The caller must supply a trusted Customer User ID,
+    /// not a Party ID; checkout identity mapping is deliberately outside this package.</summary>
+    Task<bool> MatchesCustomerAsync(Guid campaignId, Guid customerUserId, PromotionEligibilityFacts facts, CancellationToken token);
 }

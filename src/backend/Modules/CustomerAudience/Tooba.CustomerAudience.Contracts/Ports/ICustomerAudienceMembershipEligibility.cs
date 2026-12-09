@@ -12,6 +12,11 @@ public interface ICustomerAudienceMembershipEligibility
     /// آیا مشتری دقیقاً یک عضو جاری سطح یا گروه مشخص در محدوده دقیق است.
     /// مرجع ناشناخته، محدوده ناهمخوان، بازنشسته یا خارج از محدوده داخلی حالت عدم عضویت است.
     /// </summary>
-    Task<bool> IsMemberAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
+    async Task<bool> IsMemberAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
+        CancellationToken token) => await ProbeAsync(scope, kind, referenceId, customerUserId, token) == true;
+
+    /// <summary>Null means the owner cannot establish an active reference in this scope; false means
+    /// a valid active reference with no current membership. Never negate an unknown reference.</summary>
+    Task<bool?> ProbeAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
         CancellationToken token);
 }

@@ -198,14 +198,14 @@ public sealed class CampaignCustomerMembershipRuntimeIntegrationTests
         public Dictionary<Guid, bool> Member { get; } = [];
         public bool Outage { get; set; }
         public void Set(Guid id, bool value) => Member[id] = value;
-        public Task<bool> IsMemberAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
+        public Task<bool?> ProbeAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
             CancellationToken token)
         {
             if (Outage) throw new ContractOperationException(CustomerAudienceErrorCodes.Unavailable);
             Assert.Equal("IR", scope.Market);
             Assert.Equal(Seller, scope.SellerPartyId);
             Assert.Equal(Buyer, customerUserId);
-            return Task.FromResult(Member.TryGetValue(referenceId, out var value) && value);
+            return Task.FromResult<bool?>(Member.TryGetValue(referenceId, out var value) && value);
         }
     }
 

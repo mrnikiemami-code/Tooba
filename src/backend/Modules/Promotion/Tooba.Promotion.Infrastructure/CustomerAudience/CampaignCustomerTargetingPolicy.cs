@@ -22,6 +22,10 @@ internal static class CampaignCustomerTargetingPolicy
     internal static IReadOnlyList<CampaignCustomerTreeNode> TypedLeaves(CampaignCustomerTreeDefinition tree) =>
         tree.Nodes.Where(n => n.Kind is "membership_level" or "customer_group").ToArray();
 
+    internal static IReadOnlyList<CampaignCustomerTreeNode> RelevantLeaves(CampaignCustomerTreeDefinition tree) =>
+        tree.Nodes.Where(n => n.Kind != "group" && (tree.Mode != "all" || n.Side == "exclude"))
+            .OrderBy(n => n.Side == "exclude" ? 0 : 1).ThenBy(n => n.SortOrder).ThenBy(n => n.Id).ToArray();
+
     internal static CampaignCustomerTreeNode IncludeRoot(CampaignCustomerTreeDefinition tree) =>
         tree.Nodes.SingleOrDefault(n => n.ParentId is null && n.Side == "include")
         ?? throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
@@ -44,7 +48,7 @@ internal static class CampaignCustomerTargetingPolicy
     {
         var group = tree.Nodes.Single(n => n.Id == groupId);
         var children = Children(tree, groupId);
-        if (children.Count == 0) return group.Operator != "not";
+        if (children.Count == 0) return false;
         switch (group.Operator)
         {
             case "all":
@@ -79,11 +83,18 @@ internal static class CampaignCustomerTargetingPolicy
         return false;
     }
 
-    private static Task<bool> EvaluateNodeAsync(CampaignCustomerTreeDefinition tree, CampaignCustomerTreeNode node,
-        TypedMemberProbe isTyped) =>
-        node.Kind == "group" ? EvaluateIncludeAsync(tree, node.Id, isTyped)
-        : node.Kind == "direct_customer" ? Task.FromResult(false)
-        : isTyped(node);
+    private static async Task<bool> EvaluateNodeAsync(CampaignCustomerTreeDefinition tree, CampaignCustomerTreeNode node,
+        TypedMemberProbe probe)
+    {
+        if (node.Kind == "group") return await EvaluateIncludeAsync(tree, node.Id, probe);
+        var member = await probe(node);
+        return node.Operator switch
+        {
+            "in" => member,
+            "not_in" => !member,
+            _ => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation)
+        };
+    }
 
     /// <summary>The persisted tree must still validate; corrupted json never matches.</summary>
     internal static CampaignCustomerTreeDefinition ReadValidated(string definitionJson) =>

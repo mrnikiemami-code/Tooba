@@ -175,6 +175,46 @@ public sealed class CampaignCustomerTargetingRuntimeTests
     }
 
     [Fact]
+    public async Task Negative_leaf_never_inverts_an_invalid_reference()
+    {
+        var id = Guid.NewGuid();
+        var tree = Tree(Leaf(id, Guid.Empty, "include", 0, "membership_level") with { Operator = "not_in" });
+        Assert.True(await EvaluateAsync(tree, Facts(), new FakeMembership(new() { [id] = false })));
+        Assert.False(await EvaluateAsync(tree, Facts(), new FakeMembership(new() { [id] = true })));
+        Assert.False(await EvaluateAsync(tree, Facts(), new FakeMembership(new(), errorOn: (id, CustomerAudienceErrorCodes.Retired))));
+    }
+
+    [Fact]
+    public async Task All_mode_ignores_hidden_include_but_applies_exclusions()
+    {
+        var include = Guid.NewGuid();
+        var exclude = Guid.NewGuid();
+        var tree = Tree(Leaf(include, Guid.Empty, "include", 0, "membership_level"),
+            Leaf(exclude, Guid.Empty, "exclude", 0, "customer_group")) with { Mode = "all" };
+        Assert.True(await EvaluateAsync(tree, Facts(), new FakeMembership(new() { [exclude] = false }, throwOn: include)));
+        Assert.False(await EvaluateAsync(tree, Facts(), new FakeMembership(new() { [exclude] = true })));
+    }
+
+    [Fact]
+    public async Task Direct_and_typed_membership_use_explicit_customer_identity_and_exclusions()
+    {
+        var campaign = Guid.NewGuid();
+        var level = Guid.NewGuid();
+        var direct = Guid.NewGuid();
+        var tree = Tree(Leaf(level, Guid.Empty, "include", 0, "membership_level"),
+            Leaf(direct, Guid.Empty, "exclude", 0, "direct_customer"));
+        var excluded = true;
+        var policy = new CampaignCustomerEligibilityPolicy(new Dictionary<Guid, Guid>(),
+            new Dictionary<Guid, CampaignCustomerTargeting> { [campaign] = new(tree, true) },
+            new FakeMembership(new() { [level] = true }),
+            new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) },
+            (c, n, buyer, _) => { Assert.Equal(campaign, c); Assert.Equal(direct, n.Id); Assert.Equal(Buyer, buyer); return Task.FromResult(excluded); });
+        Assert.False(await policy.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
+        excluded = false;
+        Assert.True(await policy.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
+    }
+
+    [Fact]
     public async Task Unknown_authored_kind_fails_closed()
     {
         var includeRoot = Guid.NewGuid();
@@ -204,13 +244,13 @@ public sealed class CampaignCustomerTargetingRuntimeTests
     private sealed class FakeMembership(Dictionary<Guid, bool> member, Guid? throwOn = null, (Guid, string)? errorOn = null)
         : ICustomerAudienceMembershipEligibility
     {
-        public Task<bool> IsMemberAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
+        public Task<bool?> ProbeAsync(AudienceScope scope, AudienceReferenceKind kind, Guid referenceId, Guid customerUserId,
             CancellationToken token)
         {
             if (throwOn == referenceId) throw new ContractOperationException(CustomerAudienceErrorCodes.Unavailable);
             if (errorOn is { } error && error.Item1 == referenceId)
                 throw new ContractOperationException(error.Item2);
-            return Task.FromResult(member.TryGetValue(referenceId, out var value) && value);
+            return Task.FromResult<bool?>(member.TryGetValue(referenceId, out var value) && value);
         }
     }
 }
