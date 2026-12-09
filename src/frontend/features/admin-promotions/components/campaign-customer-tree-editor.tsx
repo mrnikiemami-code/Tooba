@@ -122,7 +122,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
           <AppConditionBuilder<CustomerCriterion>
             key={side} value={customerTreeSide(draft, side)}
             onChange={next => state.edit(replaceCustomerTreeSide(draft, side, next))}
-            locale={locale.language === "fa" ? "fa" : "en"} direction={locale.direction}
+            culture={locale.culture} direction={locale.direction}
             testId={"s08-tree-" + side} labels={labels} disabled={disabled}
             allowGroups={side === "include"} allowNegation={side === "include"} allowOperatorChange={side === "include"}
             maxNodes={256 - draft.nodes.filter(n => n.side !== side).length} createGroupId={() => crypto.randomUUID()}

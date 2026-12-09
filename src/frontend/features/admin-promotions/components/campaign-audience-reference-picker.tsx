@@ -14,12 +14,12 @@ type Request = (path: string, init: RequestInit) => Promise<Response>;
 const EMPTY: CampaignCustomerTreeNode[] = [];
 
 export function useCampaignAudienceLabels(scope: CampaignCustomerTreeScope, request: Request, nodes: readonly CampaignCustomerTreeNode[] = EMPTY, languageId?: string) {
-  const key = JSON.stringify(nodes.filter(n => n.kind === "membership_level" || n.kind === "customer_group")
-    .map(n => [n.kind, n.id]).sort((a, b) => a[1].localeCompare(b[1])));
+  const key = JSON.stringify([languageId ?? null, nodes.filter(n => n.kind === "membership_level" || n.kind === "customer_group")
+    .map(n => [n.kind, n.id]).sort((a, b) => a[1].localeCompare(b[1]))]);
   const [state, setState] = useState<{ key: string; values: ReadonlyMap<string, CampaignAudienceReference> }>({ key: "", values: new Map() });
   useEffect(() => {
     let current = true;
-    const entries = JSON.parse(key) as [CampaignAudienceKind, string][];
+    const [, entries] = JSON.parse(key) as [string | null, [CampaignAudienceKind, string][]];
     if (!entries.length) return;
     const api = createCampaignAudienceReferenceApi(scope, request, languageId);
     void (async () => {
@@ -83,7 +83,7 @@ export function CampaignAudienceReferencePicker({ scope, request, kind, existing
   </div>;
   return <AppGridSelectionDialog open={!disabled} onClose={onClose} onConfirm={rows => confirm(rows.map(row => row.id))}
     title={label} description={m.refDescription} columns={columns} queryAdapter={queryAdapter}
-    locale={locale.language === "fa" ? "fa" : "en"} direction={locale.direction} culture={locale.culture}
+    direction={locale.direction} culture={locale.culture}
     gridId={"promotion.customer-audience." + kind} testId="s08-audience-grid"
     allLabel={m.refAll} selectedLabel={m.refSelected} confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
     emptyLabel={m.refEmpty} clearLabel={m.refClear} rowNoun={{ fa: m.refRowNoun, en: m.refRowNoun }}

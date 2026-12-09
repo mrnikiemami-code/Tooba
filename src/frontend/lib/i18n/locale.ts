@@ -8,6 +8,11 @@ export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "fa";
 
+/** Compatibility key for shipped legacy text only; never selects an active registry language or its metadata. */
+export function legacyResourceLocaleForCulture(culture: string): Locale {
+  return new Intl.Locale(culture).language === "fa" ? "fa" : "en";
+}
+
 /** نام کوکی پایدار برای انتخاب locale نمایش. */
 export const LOCALE_COOKIE_NAME = "tooba_locale";
 

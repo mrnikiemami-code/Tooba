@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Checkbox } from "../primitives/core";
 import { cn } from "../cn";
+import { legacyResourceLocaleForCulture } from "../../lib/i18n/locale.ts";
 import {
   appConditionTreeAddChild,
   appConditionTreeCount,
@@ -59,7 +60,9 @@ export type AppConditionBuilderAddProps<TValue> = {
 export type AppConditionBuilderProps<TValue> = {
   value: AppConditionTreeGroup<TValue>;
   onChange: (value: AppConditionTreeGroup<TValue>) => void;
-  locale: "fa" | "en";
+  /** Legacy resource key for preview callers only; registry callers supply culture and direction. */
+  locale?: "fa" | "en";
+  culture?: string;
   /** Registry-owned direction for callers with active language metadata. */
   direction?: "rtl" | "ltr";
   testId: string;
@@ -101,7 +104,8 @@ function Connector({ label, operator }: { label: string; operator: "all" | "any"
 export function AppConditionBuilder<TValue>({
   value,
   onChange,
-  locale,
+  locale: resourceLocale,
+  culture = resourceLocale === "en" ? "en-US" : "fa-IR",
   direction,
   testId,
   labels,
@@ -116,6 +120,7 @@ export function AppConditionBuilder<TValue>({
   allowOperatorChange = true,
   disabled = false,
 }: AppConditionBuilderProps<TValue>) {
+  const locale = legacyResourceLocaleForCulture(culture);
   const nodeCount = appConditionTreeCount(value);
 
   const replace = (nodeId: string, next: AppConditionTreeNode<TValue>) => {
@@ -342,6 +347,7 @@ export function AppConditionBuilder<TValue>({
       className={cn("min-w-0", disabled && "opacity-70")}
       data-testid={testId}
       dir={direction ?? (locale === "fa" ? "rtl" : "ltr")}
+      lang={culture}
       aria-disabled={disabled}
     >
       {renderNode(value, 1, true)}

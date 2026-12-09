@@ -33,7 +33,7 @@ export function CampaignCustomerMultiSelect(props: CampaignCustomerMultiSelectPr
 
 function ScopedCampaignCustomerMultiSelect({ scope, committed, request, onChange, disabled, testId = "campaign-customer-select" }: CampaignCustomerMultiSelectProps) {
   const registry = useRegistryLocale();
-  const { culture, direction, calendar, language } = registry.locale;
+  const { culture, direction, calendar } = registry.locale;
   const copy = useMemo(() => promotionCustomerMessagesFor(culture), [culture]);
   const latest = useRef({ committed, request, onChange });
   latest.current = { committed, request, onChange };
@@ -96,7 +96,7 @@ function ScopedCampaignCustomerMultiSelect({ scope, committed, request, onChange
     testId={testId}
     selectedCountLabel={count => customerTargetText(copy.selectionCount, format.format(count))}
     dialog={{
-      columns, queryAdapter: binding.queryAdapter, locale: language === "fa" ? "fa" : "en",
+      columns, queryAdapter: binding.queryAdapter,
       direction, culture, description: copy.useQuickAndAdvancedSearch,
       gridId: "promotion.customer-selection." + scope.side,
       testId: testId + "-dialog", allLabel: copy.allCustomers, selectedLabel: copy.selectedCustomers,

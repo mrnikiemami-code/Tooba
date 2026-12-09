@@ -6,6 +6,7 @@ import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
 import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
 import { Button } from "../primitives/core.tsx";
 import { Dialog } from "../primitives/overlays.tsx";
+import { legacyResourceLocaleForCulture } from "../../lib/i18n/locale.ts";
 import {
   chunkAppGridSelectionDelta,
   createAppGridSelectionFilterSnapshot,
@@ -26,7 +27,6 @@ export type {
 
 import type { AppGridSelectionDialogProps, AppGridSelectionSnapshot } from "./dialog-types.ts";
 export type { AppGridSelectionDialogProps, AppGridSelectionSnapshot, AppGridSelectionConfirmation, AppGridSelectionAllMatchingAction } from "./dialog-types.ts";
-
 function selectionMap<T extends { id: string }>(rows: readonly T[]): { map: Map<string, T>; invalidCount: number } {
   const map = new Map<string, T>();
   let invalidCount = 0;
@@ -52,9 +52,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   queryAdapter,
   initialSelected = [],
   initialAllMatchingSelection = null,
-  locale = "fa",
-  direction = locale === "fa" ? "rtl" : "ltr",
-  culture = locale === "fa" ? "fa-IR" : "en-US",
+  locale: resourceLocale, culture = resourceLocale === "en" ? "en-US" : "fa-IR",
+  direction = legacyResourceLocaleForCulture(culture) === "fa" ? "rtl" : "ltr",
   gridId,
   testId,
   allLabel,
@@ -73,6 +72,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   serverSelection,
   onConfirmServerSelection,
 }: AppGridSelectionDialogProps<T>) {
+  const locale = legacyResourceLocaleForCulture(culture);
   const [tab, setTab] = useState<"all" | "selected">("all");
   const [checked, setChecked] = useState<Map<string, T>>(() => new Map());
   const [invalidInitialSelectionCount, setInvalidInitialSelectionCount] = useState(0);

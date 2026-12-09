@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { DEFAULT_LOCALE, dirForLocale, langForLocale, LOCALE_COOKIE_NAME, type Locale } from "./locale.ts";
+import { DEFAULT_LOCALE, dirForLocale, langForLocale, legacyResourceLocaleForCulture, LOCALE_COOKIE_NAME, type Locale } from "./locale.ts";
 import { localePath, parseLocalePrefix, parseRegistryPanelPrefix, registryPanelSwitchPath, stripLocalePrefix } from "./routing.ts";
 import { loadActiveRegistryLanguages, renderingFallback, resolveRegistryLanguage, type RegistryLocaleDefinition, type RegistryLocaleState } from "./registry-locale-model.ts";
 
@@ -70,7 +70,7 @@ export function LocaleProvider({ locale: serverLocale, requestedPrefix = null, c
     available: selected !== null, requestedPrefix: requested, languages: panel ? rows ?? [] : [], panel,
   }), [selected, publicLocale, loaded, requested, rows, panel]);
   // Resource fallback is not the authority for enabled languages, culture, calendar or direction.
-  const locale: Locale = panel ? (registry.locale.language === "fa" ? "fa" : "en") : publicLocale;
+  const locale: Locale = panel ? legacyResourceLocaleForCulture(registry.locale.culture) : publicLocale;
 
   useLayoutEffect(() => {
     document.documentElement.lang = panel ? registry.locale.culture : langForLocale(locale);
