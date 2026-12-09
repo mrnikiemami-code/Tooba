@@ -18,3 +18,16 @@ public sealed class ListAudienceReferencesQueryHandler(ICustomerAudienceDirector
     public Task<Result<AudienceReferencePage>> Handle(ListAudienceReferencesQuery r, CancellationToken token) =>
         AudienceOperation.ExecuteAsync(() => directory.ListAsync(r.Scope, r.Kind, r.ActiveOnly, r.Search, r.Page, r.PageSize, token));
 }
+
+/// <summary>Bounded owner-authorized resolution for reopening reference criteria.</summary>
+public sealed record ResolveAudienceReferencesQuery(AudienceScope Scope, AudienceReferenceKind Kind,
+    IReadOnlyList<Guid> Ids) : IRequest<Result<IReadOnlyList<AudienceReference>>>;
+
+/// <summary>Resolve references through the owner contract; retired items remain display facts.</summary>
+public sealed class ResolveAudienceReferencesQueryHandler(ICustomerAudienceDirectory directory)
+    : IRequestHandler<ResolveAudienceReferencesQuery, Result<IReadOnlyList<AudienceReference>>>
+{
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<AudienceReference>>> Handle(ResolveAudienceReferencesQuery r, CancellationToken token) =>
+        AudienceOperation.ExecuteAsync(() => directory.ResolveAsync(r.Scope, r.Kind, r.Ids, activeOnly: false, token));
+}

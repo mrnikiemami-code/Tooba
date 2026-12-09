@@ -29,6 +29,7 @@ internal static class AudienceEndpoints
     {
         group.WithMetadata(new AudienceRouteAuthority(owner));
         group.MapGet("/references/{kind}", List);
+        group.MapPost("/references/{kind}/resolve", Resolve);
         group.MapPost("/references/{kind}", Create);
         group.MapPut("/references/{kind}/{id:guid}/labels", Rename);
         group.MapPost("/references/{kind}/{id:guid}/retire", Retire);
@@ -47,6 +48,13 @@ internal static class AudienceEndpoints
         var grant = await access.RequireAsync(context, AudienceOperation.ReadMasters, token);
         return api.From(await sender.Send(new ListAudienceReferencesQuery(grant.Scope, kind,
             activeOnly ?? true, search, page ?? 1, pageSize ?? 20), token));
+    }
+
+    private static async Task<IResult> Resolve(AudienceReferenceKind kind, ResolveAudienceBody body,
+        ISender sender, AudienceAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var grant = await access.RequireAsync(context, AudienceOperation.ReadMasters, token);
+        return api.From(await sender.Send(new ResolveAudienceReferencesQuery(grant.Scope, kind, body.Ids), token));
     }
 
     private static async Task<IResult> Create(AudienceReferenceKind kind, CreateAudienceBody body,
@@ -109,3 +117,6 @@ public sealed record RenameAudienceBody(long ExpectedRevision, IReadOnlyList<Aud
 public sealed record RetireAudienceBody(long ExpectedRevision);
 /// <summary>Bounded explicit delta; actor and owner are never accepted from the body.</summary>
 public sealed record ApplyAudienceBody(AudienceAssignmentAction Action, Guid? ReferenceId, IReadOnlyList<AudienceCustomerRevision> Customers);
+
+/// <summary>Explicit bounded reference IDs; scope is obtained only from the authorized route.</summary>
+public sealed record ResolveAudienceBody(IReadOnlyList<Guid> Ids);
