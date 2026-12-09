@@ -18,14 +18,14 @@ namespace Tooba.CustomerAudience.Endpoints.Admin;
 
 internal static class AudienceEndpoints
 {
-    internal static void Map(IEndpointRouteBuilder app, bool referencesOnly = false)
+    internal static void Map(IEndpointRouteBuilder app)
     {
-        MapOwner(app.MapGroup("/v1/admin/customer-audience"), AudienceRouteOwner.Platform, referencesOnly);
-        MapOwner(app.MapGroup("/v1/admin/customer-audience/seller/{sellerPartyId:guid}"), AudienceRouteOwner.AdminSeller, referencesOnly);
-        MapOwner(app.MapGroup("/v1/seller/customer-audience"), AudienceRouteOwner.Seller, referencesOnly);
+        MapOwner(app.MapGroup("/v1/admin/customer-audience"), AudienceRouteOwner.Platform);
+        MapOwner(app.MapGroup("/v1/admin/customer-audience/seller/{sellerPartyId:guid}"), AudienceRouteOwner.AdminSeller);
+        MapOwner(app.MapGroup("/v1/seller/customer-audience"), AudienceRouteOwner.Seller);
     }
 
-    private static void MapOwner(RouteGroupBuilder group, AudienceRouteOwner owner, bool referencesOnly)
+    private static void MapOwner(RouteGroupBuilder group, AudienceRouteOwner owner)
     {
         group.WithMetadata(new AudienceRouteAuthority(owner));
         group.MapGet("/references/{kind}", List);
@@ -34,12 +34,9 @@ internal static class AudienceEndpoints
         group.MapPut("/references/{kind}/{id:guid}/labels", Rename);
         group.MapPost("/references/{kind}/{id:guid}/retire", Retire);
         group.MapPost("/references/{kind}/{id:guid}/reactivate", Reactivate);
-        if (referencesOnly) return;
-
         group.MapGet("/references/{kind}/{id:guid}/members", ListMembers);
         group.MapGet("/assignments/{customerUserId:guid}", ReadAssignments);
         group.MapPost("/assignments", Assign);
-        // Prepared module routes; Host deliberately does not activate this module.
         AudienceBulkEndpoints.Map(group);
     }
 

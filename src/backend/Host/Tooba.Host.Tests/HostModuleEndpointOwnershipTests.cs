@@ -29,6 +29,7 @@ public sealed class HostModuleEndpointOwnershipTests
         new("Wallet", "Tooba.Wallet.Endpoints", "MapWalletEndpoints()", "Wallet/WalletEndpoints.cs", true),
         new("Payment", "Tooba.Payment.Endpoints", "MapPaymentEndpoints()", "Payments/PaymentWebhookEndpoints.cs", true),
         new("Promotion", "Tooba.Promotion.Endpoints", "MapPromotionEndpoints()", "Promotion/PromotionEndpoints.cs", true),
+        new("CustomerAudience", "Tooba.CustomerAudience.Endpoints", "MapCustomerAudienceEndpoints()", null, true),
         new("Offer", "Tooba.Offer.Endpoints", "MapOfferModule()", null, true),
         new("Order", "Tooba.Order.Endpoints", "MapOrderEndpoints()", null, true),
     ];

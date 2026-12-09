@@ -10,7 +10,7 @@ using Tooba.CustomerAudience.Endpoints.Authorization;
 
 namespace Tooba.CustomerAudience.Endpoints.Admin;
 
-/// <summary>Prepared routes only. Explicit activation requires migration, authority and provider evidence.</summary>
+/// <summary>Owner-authorized bulk assignment routes; expiry policy remains explicit and server-owned.</summary>
 internal static class AudienceBulkEndpoints
 {
     internal static void Map(RouteGroupBuilder group)

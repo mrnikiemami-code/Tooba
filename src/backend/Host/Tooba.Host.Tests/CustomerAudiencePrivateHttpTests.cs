@@ -23,9 +23,7 @@ using Tooba.CustomerAudience.Endpoints.Errors;
 using Tooba.Catalog.Contracts.Checkout;
 using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Domain.Aggregates;
-using Tooba.CustomerAudience.Endpoints;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
-using Tooba.Host.Composition;
 using Tooba.Localization.Infrastructure.Persistence;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.Party.Domain.Aggregates;
@@ -36,8 +34,8 @@ using Xunit.Abstractions;
 
 namespace Tooba.Host.Tests;
 
-// Private actual Host, real module-owned records, real effective access and private actual InMemory
-// authorization engine. Existing Development identity seam, not a claim of production authentication.
+// Real Program route composition via TestServer, real module-owned records and effective access,
+// private InMemory authorization engine. Existing Development identity seam, not production authentication.
 [Collection("PostgresSerial")]
 public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
 {
@@ -47,28 +45,34 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Development_reference_opt_in_exposes_only_the_existing_reference_routes(bool enabled)
+    public async Task Program_maps_exact_customer_audience_inventory_once(bool marketplace)
     {
         Skip.If(Environment.GetEnvironmentVariable("TOOBA_S08_HTTP_OPT_IN") != "CONFIRMED_DEV",
             "Requires explicit existing DEV fixture opt-in.");
         Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
         Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
-        var connection = await VerifyTargetAsync("tooba_alpha");
-        await using var factory = new PrivateFactory(false, connection, Env("TOOBA_S08_HTTP_MARKET"),
-            privateRoutes: false, referenceOnly: enabled);
+        var connection = await VerifyTargetAsync(marketplace ? "tooba_marketplace" : "tooba_alpha");
+        await using var factory = new PrivateFactory(marketplace, connection, Env("TOOBA_S08_HTTP_MARKET"));
         using var client = factory.CreateClient();
         var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText?.Contains("/customer-audience", StringComparison.Ordinal) == true).ToArray();
-        Assert.Equal(enabled ? 18 : 0, routes.Length);
-        Assert.All(routes, route =>
+        var owners = new[] { "/v1/admin/customer-audience", "/v1/admin/customer-audience/seller/{sellerPartyId:guid}",
+            "/v1/seller/customer-audience" };
+        var operations = new (string Path, string Method)[]
         {
-            var path = route.RoutePattern.RawText!;
-            Assert.Contains("/references/", path);
-            Assert.DoesNotContain("/members", path);
-            Assert.DoesNotContain("/assignments", path);
-        });
-        Assert.Equal(routes.Length, routes.SelectMany(r => r.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods
-            .Select(method => (r.RoutePattern.RawText, method))).Distinct().Count());
+            ("/references/{kind}", "GET"), ("/references/{kind}/resolve", "POST"),
+            ("/references/{kind}", "POST"), ("/references/{kind}/{id:guid}/labels", "PUT"),
+            ("/references/{kind}/{id:guid}/retire", "POST"), ("/references/{kind}/{id:guid}/reactivate", "POST"),
+            ("/references/{kind}/{id:guid}/members", "GET"), ("/assignments/{customerUserId:guid}", "GET"),
+            ("/assignments", "POST"), ("/assignments/bulk/preview", "POST"), ("/assignments/bulk/prepare", "POST"),
+            ("/assignments/bulk/commit", "POST"), ("/assignments/bulk/cancel", "POST")
+        };
+        var expected = owners.SelectMany(owner => operations.Select(op => owner + op.Path + " " + op.Method))
+            .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        var actual = routes.SelectMany(route => route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods
+            .Select(method => route.RoutePattern.RawText + " " + method)).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        Assert.Equal(39, routes.Length);
+        Assert.Equal(expected, actual);
     }
 
     [SkippableTheory]
@@ -526,13 +530,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
         engine.WriteAsync(new AuthorizationRelationshipWrite { Subject = AuthorizationSubject.ForUser(actor),
             Resource = new AuthorizationResource { Type = type, Id = id }, Relation = relation, Operation = operation }, CancellationToken.None);
 
-    private sealed class TestRoutes : IPrivateHostTestRoutes
-    {
-        public void Map(IEndpointRouteBuilder endpoints) => endpoints.MapCustomerAudienceEndpoints();
-    }
-
-    private sealed class PrivateFactory(bool marketplace, string connection, string market,
-        bool privateRoutes = true, bool referenceOnly = false) : WebApplicationFactory<Program>
+    private sealed class PrivateFactory(bool marketplace, string connection, string market) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -559,7 +557,6 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 ["Tooba:Authorization:ApplySchemaOnStartup"] = "false",
                 ["Tooba:Outbox:Enabled"] = "false", ["Tooba:Messaging:Enabled"] = "false",
                 ["Tooba:CartExpiry:Enabled"] = "false", ["Tooba:PaymentReconciliation:Enabled"] = "false",
-                ["CustomerAudience:DevelopmentReferenceEndpoints:Enabled"] = referenceOnly ? "true" : "false",
                 ["CustomerAudience:Bulk:LifetimeSeconds"] = "3600",
                 ["CustomerAudience:Bulk:Maintenance:Enabled"] = "false", ["Payment:Mode"] = "Sandbox"
             }));
@@ -568,8 +565,6 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 foreach (var registration in services.Where(d => d.ServiceType == typeof(IHostedService)
                     && d.ImplementationType?.FullName != "Microsoft.AspNetCore.Hosting.GenericWebHostService").ToArray())
                     services.Remove(registration);
-                if (privateRoutes)
-                    services.AddSingleton<IPrivateHostTestRoutes, TestRoutes>();
                 services.RemoveAll<IAuthorizationService>();
                 services.RemoveAll<IAuthorizationTupleWriter>();
                 services.AddSingleton(sp => new AuthorizationSwitch(sp.GetRequiredService<InMemoryAuthorizationAdapter>(),
