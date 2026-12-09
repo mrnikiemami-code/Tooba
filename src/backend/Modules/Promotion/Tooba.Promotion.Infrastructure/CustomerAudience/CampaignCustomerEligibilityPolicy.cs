@@ -20,7 +20,7 @@ internal sealed class CampaignCustomerEligibilityPolicy(
     IReadOnlyDictionary<Guid, CampaignCustomerTargeting> byCampaign,
     ICustomerAudienceMembershipEligibility membership,
     IReadOnlyDictionary<Guid, AudienceScope> scopes,
-    Func<Guid, CampaignCustomerTreeNode, Guid, CancellationToken, Task<bool>>? directMembership = null) : ICampaignCustomerEligibilityPolicy
+    Func<Guid, CampaignCustomerTreeNode, Guid, CancellationToken, Task<bool?>>? directMembership = null) : ICampaignCustomerEligibilityPolicy
 {
     public Guid? CampaignFor(Guid promotionId) =>
         promotionCampaigns.TryGetValue(promotionId, out var campaignId) ? campaignId : null;
@@ -47,6 +47,8 @@ internal sealed class CampaignCustomerEligibilityPolicy(
         var tree = targeting.Tree;
         var leaves = CampaignCustomerTargetingPolicy.RelevantLeaves(tree);
         if (leaves.Count == 0) return tree.Mode == "all";
+        if (tree.Mode == "selected" && tree.Nodes.Any(n => n.Side == "include" && n.Kind == "group"
+            && !tree.Nodes.Any(child => child.ParentId == n.Id))) return false;
         if (customerUserId == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
@@ -59,7 +61,15 @@ internal sealed class CampaignCustomerEligibilityPolicy(
             {
                 if (directMembership is null)
                     throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-                proven[node.Id] = await directMembership(campaignId, node, customerUserId, token);
+                var direct = await directMembership(campaignId, node, customerUserId, token);
+                if (direct is null)
+                {
+                    // Unconfirmed/empty direct sets are incomplete, not a wildcard under NOT.
+                    // Empty exclusion has no effect; incomplete inclusion cannot admit a buyer.
+                    if (node.Side == "include") return false;
+                    proven[node.Id] = node.Operator == "not_in";
+                }
+                else proven[node.Id] = direct.Value;
             }
             else
             {

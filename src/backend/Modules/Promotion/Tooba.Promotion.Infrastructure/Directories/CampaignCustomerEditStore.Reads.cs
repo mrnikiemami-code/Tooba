@@ -92,7 +92,7 @@ internal sealed partial class CampaignCustomerEditStore
         CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
         if (expectedRevision < 1) Invalid();
         var campaign = await RequireCampaignAsync(scope, false, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         if (!session.IsActiveAt(clock.UtcNow) || session.Revision != expectedRevision) Conflict();
         var set = await ReadSetAsync(campaign.CampaignId, session.Side, session.CriterionId, token);

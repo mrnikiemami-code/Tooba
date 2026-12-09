@@ -22,6 +22,11 @@ function fixture(definition: CampaignCustomerTreeDefinition | null = initial) {
     const method = init.method ?? "GET";
     const body = init.body ? JSON.parse(String(init.body)) : null;
     calls.push({ path, method, body });
+    if (path.includes("/customer-audience/references/MembershipLevel")) {
+      const row = { id: id(20), kind: 1, code: "GOLD", isActive: true, revision: 1, labels: [] };
+      if (method === "GET") return json({ rows: [row], totalCount: 1, page: 1, pageSize: 20 });
+      if (method === "POST" && path.endsWith("/resolve")) return json([row]);
+    }
     if (path.endsWith("/tree") && method === "GET") return json({ definition, campaignRevision: revision });
     if (path.endsWith("/tree") && method === "PUT") {
       if (conflict || body.expectedCampaignRevision !== revision)
@@ -120,6 +125,29 @@ test("S08 new criterion requires explicit persistence and exposes owner referenc
     assert.match(criterion.id, /^[0-9a-f-]{36}$/);
     assert.equal(button(tree.container, "s08-select-" + criterion.id).disabled, false);
     assert.equal(f.calls.filter(c => c.method === "PUT").length, 1);
+  } finally { await tree.unmount(); }
+});
+
+test("S08 typed membership selection uses owner ID, explicit save and independent reopen", async () => {
+  const f = fixture(null);
+  const tree = await mount(view(f.request));
+  try {
+    await ready(tree.container);
+    await click(button(tree.container, "s08-mode-selected"));
+    await setSelectValue(q(tree.container, testId("s08-add-include")) as HTMLSelectElement, "membership_level");
+    await waitFor(() => Boolean(tree.container.querySelector(testId("s08-audience-small"))));
+    await click(button(tree.container, "s08-audience-small"));
+    await click(button(tree.container, "s08-audience-small-bulk-toggle"));
+    await click(button(tree.container, "s08-audience-confirm"));
+    assert.equal(f.calls.filter(c => c.method === "PUT").length, 0);
+    await click(button(tree.container, "s08-save"));
+    await waitFor(() => !button(tree.container, "s08-reload").disabled && button(tree.container, "s08-save").disabled);
+    assert.equal(f.getDefinition()?.nodes.find(n => n.kind === "membership_level")?.id, id(20));
+    await click(button(tree.container, "s08-reload"));
+    await ready(tree.container);
+    await waitFor(() => tree.container.textContent?.includes("GOLD") === true);
+    assert.equal(f.calls.filter(c => c.method === "PUT").length, 1);
+    assert.ok(f.calls.some(c => c.path.includes("/references/MembershipLevel?")));
   } finally { await tree.unmount(); }
 });
 

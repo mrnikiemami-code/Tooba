@@ -208,7 +208,7 @@ public sealed class CampaignCustomerTargetingRuntimeTests
             new Dictionary<Guid, CampaignCustomerTargeting> { [campaign] = new(tree, true) },
             new FakeMembership(new() { [level] = true }),
             new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) },
-            (c, n, buyer, _) => { Assert.Equal(campaign, c); Assert.Equal(direct, n.Id); Assert.Equal(Buyer, buyer); return Task.FromResult(excluded); });
+            (c, n, buyer, _) => { Assert.Equal(campaign, c); Assert.Equal(direct, n.Id); Assert.Equal(Buyer, buyer); return Task.FromResult<bool?>(excluded); });
         await Assert.ThrowsAsync<ContractOperationException>(() => policy.MatchesAsync(campaign, Facts(), default));
         Assert.False(await policy.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
         excluded = false;

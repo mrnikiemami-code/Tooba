@@ -152,11 +152,10 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
         return new CampaignCustomerEligibilityPolicy(promotionCampaigns, byCampaign, eligibility, scopes, IsDirectMemberAsync);
     }
 
-    private Task<bool> IsDirectMemberAsync(Guid campaignId, CampaignCustomerTreeNode node, Guid customerUserId, CancellationToken token) =>
-        (from set in db.Set<CampaignCustomerSelectionSet>().AsNoTracking()
-         join member in db.Set<CampaignCustomerSelectionMember>().AsNoTracking()
-             on set.SelectionSetId equals member.SelectionSetId
-         where set.CampaignId == campaignId && set.CriterionId == node.Id && set.Side == node.Side
-             && member.CustomerUserId == customerUserId
-         select member).AnyAsync(token);
+    private Task<bool?> IsDirectMemberAsync(Guid campaignId, CampaignCustomerTreeNode node, Guid customerUserId, CancellationToken token) =>
+        db.Set<CampaignCustomerSelectionSet>().AsNoTracking()
+            .Where(set => set.CampaignId == campaignId && set.CriterionId == node.Id && set.Side == node.Side && set.MemberCount > 0)
+            .Select(set => (bool?)db.Set<CampaignCustomerSelectionMember>().Any(member =>
+                member.SelectionSetId == set.SelectionSetId && member.CustomerUserId == customerUserId))
+            .SingleOrDefaultAsync(token);
 }

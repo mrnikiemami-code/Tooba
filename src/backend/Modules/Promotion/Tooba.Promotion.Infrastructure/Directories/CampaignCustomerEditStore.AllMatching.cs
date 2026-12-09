@@ -24,7 +24,7 @@ internal sealed partial class CampaignCustomerEditStore
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         var prior = await db.Set<CampaignCustomerMatchingOperation>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.SessionId == sessionId && x.OperationId == operationId, token);

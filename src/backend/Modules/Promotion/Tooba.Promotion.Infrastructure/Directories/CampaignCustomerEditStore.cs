@@ -50,7 +50,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         // Opportunistic cleanup of at most one expired edit, in the already locked campaign.
         await CleanupExpiredInLockedCampaignsAsync([campaign.CampaignId], clock.UtcNow, 1, token);
         var prior = await Sessions(scope).SingleOrDefaultAsync(x => x.SessionId == requestId, token);
@@ -91,7 +91,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     {
         Validate(scope, sessionId);
         var campaign = await RequireCampaignAsync(scope, false, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         return Snapshot(await RequireBoundSessionAsync(scope, grant, sessionId, token));
     }
 
@@ -105,7 +105,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         if (session.IsReplay("confirmed", expectedRevision))
         {
@@ -178,7 +178,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
         if (session.IsReplay("cancelled", expectedRevision))
         {
@@ -220,6 +220,18 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     private Task<CampaignCustomerSelectionSet?> ReadSetAsync(Guid campaignId, string side, Guid criterionId, CancellationToken token) =>
         db.Set<CampaignCustomerSelectionSet>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId && x.Side == side && x.CriterionId == criterionId, token);
+
+    private void RequireCampaignScope(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant, CommercialCampaign campaign)
+    {
+        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        // A platform grant is intentionally owner-wide for legacy unpinned campaigns.
+        // Once typed targeting binds a campaign to a market, all tree/session operations
+        // must execute under the same trusted effective market.
+        if (campaign.Market is not null
+            && (campaign.Market != (grant.Market ?? storeMarket.Current?.Market)
+                || (storeMarket.Current?.Market is { } current && current != campaign.Market)))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+    }
 
     private async Task<CommercialCampaign> RequireCampaignAsync(CampaignCustomerEditScope scope, bool lockRow, CancellationToken token)
     {

@@ -22,7 +22,7 @@ internal sealed partial class CampaignCustomerEditStore
         EnsureClean();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         if (campaign.Revision != expectedCampaignRevision) Conflict();
         // Typed membership criteria must still be owned, active and in scope in the owning module,
         // validated under the campaign lock before any topology is persisted.
@@ -71,7 +71,7 @@ internal sealed partial class CampaignCustomerEditStore
         CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId, token);
         await tx.CommitAsync(token);
@@ -86,7 +86,7 @@ internal sealed partial class CampaignCustomerEditStore
         if (criterionId == Guid.Empty || side is not ("include" or "exclude")) Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
-        CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(scope, grant, campaign.SellerPartyId);
+        RequireCampaignScope(scope, grant, campaign);
         await RequireCriterionAsync(campaign.CampaignId, "direct_customer", side, criterionId, token);
         var set = await ReadSetAsync(campaign.CampaignId, side, criterionId, token);
         if (set is not null && IsRestricted(grant))
@@ -111,7 +111,7 @@ internal sealed partial class CampaignCustomerEditStore
         CampaignCustomerTreeDefinition normalized, CancellationToken token)
     {
         if (!normalized.Nodes.Any(n => n.Kind is "membership_level" or "customer_group")) return;
-        var market = grant.SellerPartyId == campaign.SellerPartyId ? grant.Market : storeMarket.Current?.Market;
+        var market = grant.Market ?? storeMarket.Current?.Market;
         // A seller-owned campaign with no effective market cannot prove its audience scope; fail closed.
         if (string.IsNullOrWhiteSpace(market)) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         var currentEdition = edition.Current?.Edition

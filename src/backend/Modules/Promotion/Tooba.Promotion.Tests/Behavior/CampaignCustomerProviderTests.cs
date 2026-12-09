@@ -69,6 +69,10 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
 
         await Assert.ThrowsAsync<ContractOperationException>(() =>
             store.SaveTreeAsync(f.Scope, f.Grant with { Market = "TR" }, 2, typed, Ct));
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.SaveTreeAsync(f.Scope, f.Grant with { Market = "TR" }, 2, f.Tree, Ct));
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.ReadTreeAsync(f.Scope, f.Grant with { Market = "TR" }, Ct));
         await using var independent = f.Open();
         var unchanged = await independent.Set<CommercialCampaign>().AsNoTracking()
             .SingleAsync(x => x.CampaignId == f.CampaignId, Ct);
