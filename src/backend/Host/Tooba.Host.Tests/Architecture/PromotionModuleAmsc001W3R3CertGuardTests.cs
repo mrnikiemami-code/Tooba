@@ -135,7 +135,8 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
             manifest.RootElement.GetProperty("preCertModules").EnumerateArray(),
             m => m.GetProperty("module").GetString() == "Promotion");
 
-        // Own schema and the two unchanged historical migrations plus the two exact authoring additions.
+        // Own schema and exact historical/authoring migrations plus the approved S01–S08-A
+        // customer selection, session, receipt, tree and market-scope migrations. No wildcard allowance.
         var dbContext = File.ReadAllText(Path.Combine(
             root, ModuleRoot, "Tooba.Promotion.Infrastructure", "Persistence", "PromotionDbContext.cs"));
         Assert.Contains("public const string Schema = \"promotion\"", dbContext, StringComparison.Ordinal);
@@ -145,7 +146,15 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
             .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs", "20261204122000_PromotionAuthoringRuleSchema.cs", "20261204123000_CommercialCampaignAuthoring.cs", "20261204124000_PromotionScalarConditions.cs", "20261204125000_PromotionReferenceSetConditions.cs", "20261204126000_PromotionQualifyingQuantity.cs", "20261204127000_PromotionSelectionEditSessions.cs"],
+            ["20260823210000_InitialPromotion.cs", "20260919134400_MerchandisingCampaignFoundation.cs", "20261204120000_PromotionConditionAuthoringFoundation.cs", "20261204121000_PromotionConditionMembershipCount.cs", "20261204122000_PromotionAuthoringRuleSchema.cs", "20261204123000_CommercialCampaignAuthoring.cs", "20261204124000_PromotionScalarConditions.cs", "20261204125000_PromotionReferenceSetConditions.cs", "20261204126000_PromotionQualifyingQuantity.cs", "20261204127000_PromotionSelectionEditSessions.cs",
+             "20261205153000_CampaignCustomerSelectionFoundation.cs",
+             "20261205164000_CampaignCustomerEditSessions.cs",
+             "20261205195000_PromotionSelectionSetForeignKeyIndex.cs",
+             "20261206040000_CampaignCustomerMatchingOperations.cs",
+             "20261206043000_CampaignCustomerSessionScope.cs",
+             "20261206045000_CampaignCustomerDeltaReceipts.cs",
+             "20261206050000_CampaignCustomerTargetTree.cs",
+             "20261208155037_CampaignMarketScope.cs"],
             migrations);
 
         // Preserved global Host checkpoint and Host route-authority ZERO.
