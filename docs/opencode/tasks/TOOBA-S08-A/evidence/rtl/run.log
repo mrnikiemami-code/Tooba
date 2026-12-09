@@ -1,0 +1,8 @@
+fa 1440 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+fa 768 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+fa 480 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+fa 360 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+en 1440 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+en 768 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+en 480 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]
+en 360 addOptions [["","نوع انتخاب را انتخاب کنید…"],["customerPartyId","انتخاب مستقیم مشتری"],["membershipTier","سطح عضویت"],["customerSegment","گروه مشتریان"]]

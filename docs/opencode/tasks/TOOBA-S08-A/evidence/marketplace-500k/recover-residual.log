@@ -1,0 +1,24 @@
+Timing is on.
+BEGIN
+Time: 0.073 ms
+DELETE 0
+Time: 1.041 ms
+DELETE 1
+Time: 0.194 ms
+DELETE 0
+Time: 0.352 ms
+DELETE 0
+Time: 0.103 ms
+COMMIT
+Time: 1.050 ms
+   ?column?    | count 
+---------------+-------
+ periods       |     0
+ states        |     0
+ master_labels |     0
+ masters       |     0
+ bulk_rows     |     0
+ bulk_ops      |     0
+(6 rows)
+
+Time: 0.443 ms

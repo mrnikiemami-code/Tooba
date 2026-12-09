@@ -1,0 +1,9 @@
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Order\Tooba.Order.Tests\bin\Debug\net8.0\Tooba.Order.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+WARNING: Overwriting results file: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-A\evidence\tests\order-tooba_alpha\order-provider.trx
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-A\evidence\tests\order-tooba_alpha\order-provider.trx
+
+Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 960 ms - Tooba.Order.Tests.dll (net8.0)

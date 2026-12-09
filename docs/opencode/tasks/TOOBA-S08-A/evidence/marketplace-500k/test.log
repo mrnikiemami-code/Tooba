@@ -1,0 +1,42 @@
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:56.73]     Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [FAIL]
+  Failed Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [56 s]
+  Error Message:
+   Npgsql.NpgsqlException : Exception while reading from stream
+---- System.TimeoutException : Timeout during reading attempt
+  Stack Trace:
+     at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)
+   at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource<TResult>.GetResult(Int16 token)
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)
+   at Npgsql.NpgsqlCommand.ExecuteNonQuery(Boolean async, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(DatabaseFacade databaseFacade, String sql, IEnumerable`1 parameters, CancellationToken cancellationToken)
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DrainAsync[T](IQueryable`1 owned, Func`1 deleteBatch) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 418
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 449
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 484
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 492
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 164
+--- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+
+  Standard Output Messages:
+ preview 500000: 5120 ms; SQL commands=2501
+ stage 500000: 6874 ms; SQL commands=5003
+ confirm attempt 500000: 11269 ms; SQL commands=17; process peak working set bytes=135401472; managed heap bytes=10942992
+ confirm 500000: 11277 ms; SQL commands=17
+ independent reread 500000: 863 ms; SQL commands=5; process peak working set bytes=136093696; managed heap bytes=21177688
+ large member page 500000: 1530 ms; SQL commands=5; exact admitted total=499999
+
+
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-A\evidence\marketplace-500k\ca-marketplace-500k.trx
+
+Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 56 s - Tooba.CustomerAudience.Tests.dll (net8.0)

@@ -1,0 +1,32 @@
+fa-1440-all: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-1440-dynamic: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+fa-1440-exclude: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-1440-picker: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=["تعداد سفارش","آخرین فعالیت"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+fa-768-all: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-768-dynamic: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+fa-768-exclude: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-768-picker: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=["BUTTON","BUTTON"] clippedText=["تعداد سفارش","آخرین فعالیت"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+fa-480-all: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-480-dynamic: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+fa-480-exclude: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-480-picker: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=["BUTTON","BUTTON","BUTTON","BUTTON"] clippedText=["تعداد سفارش","آخرین فعالیت"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+fa-360-all: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-360-dynamic: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+fa-360-exclude: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+fa-360-picker: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=["BUTTON","BUTTON","BUTTON","BUTTON"] clippedText=["تعداد سفارش"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+en-1440-all: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-1440-dynamic: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+en-1440-exclude: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-1440-picker: vp=1440 docOverflow=-15 sec=[56,1057] tabOverlap=[] clippedControls=[] clippedText=["تعداد سفارش","آخرین فعالیت"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+en-768-all: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-768-dynamic: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+en-768-exclude: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-768-picker: vp=768 docOverflow=-15 sec=[40,673] tabOverlap=[] clippedControls=["BUTTON","BUTTON"] clippedText=["تعداد سفارش","آخرین فعالیت"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+en-480-all: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-480-dynamic: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+en-480-exclude: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-480-picker: vp=480 docOverflow=-15 sec=[32,401] tabOverlap=[] clippedControls=["BUTTON","BUTTON","BUTTON","BUTTON"] clippedText=["تعداد سفارش","آخرین فعالیت"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]
+en-360-all: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-360-dynamic: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR summary="۲ انتخاب‌شده"
+en-360-exclude: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=[] clippedText=[] dir=rtl/fa-IR
+en-360-picker: vp=360 docOverflow=-15 sec=[32,281] tabOverlap=[] clippedControls=["BUTTON","BUTTON","BUTTON","BUTTON"] clippedText=["تعداد سفارش"] dir=rtl/fa-IR open=1 rows=null count=انتخاب‌شده‌های دستی: ۷ selTab=["انتخاب‌شده‌های دستی: ۷","پاک‌کردن همه انتخاب‌ها","تأیید انتخاب"]

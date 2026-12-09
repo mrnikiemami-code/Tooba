@@ -145,6 +145,15 @@ public sealed class MerchandisingCampaignRuntimeTests : IAsyncLifetime
             null,
             names,
             CancellationToken.None);
+        // Products must sit on a level-3 category for the variant schema guard (7e6400fb1);
+        // create the required three-level chain and bind the product before authoring axes.
+        var rootCategory = await catalogDir.CreateCategoryAsync(
+            null, new Dictionary<string, string> { ["fa-IR"] = "ریشه RT" }, CancellationToken.None);
+        var midCategory = await catalogDir.CreateCategoryAsync(
+            rootCategory.CategoryId, new Dictionary<string, string> { ["fa-IR"] = "میانه RT" }, CancellationToken.None);
+        var leafCategory = await catalogDir.CreateCategoryAsync(
+            midCategory.CategoryId, new Dictionary<string, string> { ["fa-IR"] = "برگ RT" }, CancellationToken.None);
+        await catalogDir.AssignCategoryAsync(product.ProductId, leafCategory.CategoryId, CancellationToken.None);
         var colorId = await catalogDir.CreateAttributeDefinitionAsync(
             "color",
             CatalogAttributeValueKind.Enumeration,
@@ -156,6 +165,16 @@ public sealed class MerchandisingCampaignRuntimeTests : IAsyncLifetime
             "black",
             new Dictionary<string, string> { ["fa-IR"] = "سیاه" },
             CancellationToken.None);
+        var schemaDir = new CategoryAttributeSchemaDirectory(catalogDb, new OpenCatalogUseCaseGuard());
+        var bind = await schemaDir.BindAsync(
+            leafCategory.CategoryId,
+            colorId,
+            0,
+            new CategoryAttributeAssignmentFlags(false, true, true, false),
+            CancellationToken.None);
+        Assert.True(bind.IsSuccess, bind.IsFailure ? bind.FirstError.Code : "bind");
+        catalogDb.ProductVariantAxes.Add(CatalogProductVariantAxis.Create(product.ProductId, colorId, 0));
+        await catalogDb.SaveChangesAsync(CancellationToken.None);
         var variant = await catalogDir.CreateVariantAsync(
             product.ProductId,
             "MRT-1",

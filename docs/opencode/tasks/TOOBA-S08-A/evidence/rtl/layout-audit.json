@@ -1,0 +1,546 @@
+[
+ {
+  "label": "fa-1440-all",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-1440-dynamic",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "fa-1440-exclude",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-1440-picker",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [
+   "تعداد سفارش",
+   "آخرین فعالیت"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "fa-768-all",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-768-dynamic",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "fa-768-exclude",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-768-picker",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [
+   "BUTTON",
+   "BUTTON"
+  ],
+  "clippedText": [
+   "تعداد سفارش",
+   "آخرین فعالیت"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "fa-480-all",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-480-dynamic",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "fa-480-exclude",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-480-picker",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [
+   "BUTTON",
+   "BUTTON",
+   "BUTTON",
+   "BUTTON"
+  ],
+  "clippedText": [
+   "تعداد سفارش",
+   "آخرین فعالیت"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "fa-360-all",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-360-dynamic",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "fa-360-exclude",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "fa-360-picker",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [
+   "BUTTON",
+   "BUTTON",
+   "BUTTON",
+   "BUTTON"
+  ],
+  "clippedText": [
+   "تعداد سفارش"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "en-1440-all",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-1440-dynamic",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "en-1440-exclude",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-1440-picker",
+  "vp": 1440,
+  "docOver": -15,
+  "secX": 56,
+  "secW": 1057,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [
+   "تعداد سفارش",
+   "آخرین فعالیت"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "en-768-all",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-768-dynamic",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "en-768-exclude",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-768-picker",
+  "vp": 768,
+  "docOver": -15,
+  "secX": 40,
+  "secW": 673,
+  "tabOverlap": [],
+  "clippedControls": [
+   "BUTTON",
+   "BUTTON"
+  ],
+  "clippedText": [
+   "تعداد سفارش",
+   "آخرین فعالیت"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "en-480-all",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-480-dynamic",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "en-480-exclude",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-480-picker",
+  "vp": 480,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 401,
+  "tabOverlap": [],
+  "clippedControls": [
+   "BUTTON",
+   "BUTTON",
+   "BUTTON",
+   "BUTTON"
+  ],
+  "clippedText": [
+   "تعداد سفارش",
+   "آخرین فعالیت"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ },
+ {
+  "label": "en-360-all",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-360-dynamic",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "summary": "۲ انتخاب‌شده",
+  "totalGroups": 0,
+  "selectedOnlyVisible": 2
+ },
+ {
+  "label": "en-360-exclude",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [],
+  "clippedText": [],
+  "dir": "rtl",
+  "lang": "fa-IR"
+ },
+ {
+  "label": "en-360-picker",
+  "vp": 360,
+  "docOver": -15,
+  "secX": 32,
+  "secW": 281,
+  "tabOverlap": [],
+  "clippedControls": [
+   "BUTTON",
+   "BUTTON",
+   "BUTTON",
+   "BUTTON"
+  ],
+  "clippedText": [
+   "تعداد سفارش"
+  ],
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "searchBox": 1,
+  "open_": 1,
+  "allTabText": null,
+  "firstCheckboxes": 9,
+  "countAfter": "انتخاب‌شده‌های دستی: ۷",
+  "selectedTab": [
+   "انتخاب‌شده‌های دستی: ۷",
+   "پاک‌کردن همه انتخاب‌ها",
+   "تأیید انتخاب"
+  ],
+  "manualText": "۲ انتخاب‌شده"
+ }
+]

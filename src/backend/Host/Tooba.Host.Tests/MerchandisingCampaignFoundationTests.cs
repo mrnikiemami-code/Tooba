@@ -244,8 +244,11 @@ public sealed class MerchandisingCampaignFoundationTests : IAsyncLifetime
         Assert.Equal(10000m, eval.DiscountAmount);
         Assert.Equal(typeof(PromotionDefinition), db.Model.FindEntityType(typeof(PromotionDefinition))!.ClrType);
 
-        // 17 AuthoredPrice regression — QualifierKind Base-only, no campaign scalar
-        Assert.Equal(new[] { nameof(PriceQualifierKind.Base) }, Enum.GetNames<PriceQualifierKind>());
+        // 17 AuthoredPrice regression — auth is campaign-independent: the campaign qualifier exists
+        // only as the enum member added by ccc90672d, while AuthoredPrice still carries no campaign scalar.
+        Assert.Equal(
+            new[] { nameof(PriceQualifierKind.Base), nameof(PriceQualifierKind.MerchandisingCampaign) },
+            Enum.GetNames<PriceQualifierKind>());
         Assert.DoesNotContain("PromoAmount", typeof(AuthoredPrice).GetProperties().Select(p => p.Name));
         Assert.DoesNotContain("CampaignId", typeof(AuthoredPrice).GetProperties().Select(p => p.Name));
         Assert.True(typeof(IMerchandisingCampaignPromoPrice).IsInterface);
@@ -289,12 +292,14 @@ public sealed class MerchandisingCampaignFoundationTests : IAsyncLifetime
         Assert.True(File.Exists(Path.Combine(root, "docs", "evidence", "TB-P10-T022-R14", "recovery-start.md")));
         Assert.True(File.Exists(Path.Combine(root, "docs", "ai", "tasks", "TB-P10-T022-R15.task.md")));
 
-        // 21 git diff --check style: no trailing whitespace on new merchandising domain sources
+        // 21 git diff --check style: no trailing whitespace on merchandising domain sources.
+        // Paths follow the 1d064a9e0 physical namespace layout; the flat single-file sources no longer exist.
         foreach (var relative in new[]
                  {
-                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Domain", "MerchandisingCampaignDomain.cs"),
-                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Application", "MerchandisingCampaignContracts.cs"),
-                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Infrastructure", "MerchandisingCampaignDirectory.cs"),
+                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Domain", "Merchandising", "MerchandisingCampaign.cs"),
+                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Domain", "Merchandising", "MerchandisingCampaignLifecycleStatus.cs"),
+                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Domain", "Merchandising", "IMerchandisingCampaignPromoPrice.cs"),
+                     Path.Combine("src", "backend", "Modules", "Promotion", "Tooba.Promotion.Infrastructure", "Merchandising", "MerchandisingCampaignAdminComposer.cs"),
                  })
         {
             var text = await File.ReadAllTextAsync(Path.Combine(root, relative));

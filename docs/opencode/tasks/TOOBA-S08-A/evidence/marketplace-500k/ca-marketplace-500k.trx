@@ -1,0 +1,101 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="f677c85d-5365-447a-8091-e70d8298f938" name="User@USER-PC 2026-12-09 07:54:14" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-09T07:54:14.2088870+03:30" queuing="2026-12-09T07:54:14.2088871+03:30" start="2026-12-09T07:53:17.1335120+03:30" finish="2026-12-09T07:54:14.2172180+03:30" />
+  <TestSettings name="default" id="f0d49204-6c48-471d-ad7e-634788e92a0f">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-09_07_54_14" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="248e9efe-7c5a-467c-af2c-37ee41256195" testId="0a7c2bd2-7323-2645-c7dd-3428b488a6c1" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000" computerName="USER-PC" duration="00:00:56.5969203" startTime="2026-12-09T07:54:14.1042400+03:30" endTime="2026-12-09T07:54:14.1042571+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="248e9efe-7c5a-467c-af2c-37ee41256195">
+      <Output>
+        <StdOut>preview 500000: 5120 ms; SQL commands=2501&#xD;
+stage 500000: 6874 ms; SQL commands=5003&#xD;
+confirm attempt 500000: 11269 ms; SQL commands=17; process peak working set bytes=135401472; managed heap bytes=10942992&#xD;
+confirm 500000: 11277 ms; SQL commands=17&#xD;
+independent reread 500000: 863 ms; SQL commands=5; process peak working set bytes=136093696; managed heap bytes=21177688&#xD;
+large member page 500000: 1530 ms; SQL commands=5; exact admitted total=499999</StdOut>
+        <ErrorInfo>
+          <Message>Npgsql.NpgsqlException : Exception while reading from stream&#xD;
+---- System.TimeoutException : Timeout during reading attempt</Message>
+          <StackTrace>   at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)&#xD;
+   at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource&lt;TResult&gt;.GetResult(Int16 token)&#xD;
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+   at Npgsql.NpgsqlCommand.ExecuteNonQuery(Boolean async, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+   at Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(DatabaseFacade databaseFacade, String sql, IEnumerable`1 parameters, CancellationToken cancellationToken)&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DrainAsync[T](IQueryable`1 owned, Func`1 deleteBatch) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 418&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 449&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 484&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 492&#xD;
+   at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs:line 164&#xD;
+--- End of stack trace from previous location ---&#xD;
+----- Inner Stack Trace -----&#xD;
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="0a7c2bd2-7323-2645-c7dd-3428b488a6c1">
+      <Execution id="248e9efe-7c5a-467c-af2c-37ee41256195" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Stage_confirm_and_replay_500000" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="0a7c2bd2-7323-2645-c7dd-3428b488a6c1" executionId="248e9efe-7c5a-467c-af2c-37ee41256195" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="1" executed="1" passed="0" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:00.05]   Discovering: Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:00.09]   Discovered:  Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:00.09]   Starting:    Tooba.CustomerAudience.Tests&#xD;
+Fixture cleanup incomplete: market=T0308532645a44dd; tenant=; actor=ff623292-1584-45c7-9f3a-69eb21e71056; masters=79ed3966-b93f-44ba-ba33-d26162a6e6d2,1aca596e-2a56-449c-b758-f42402145af6,8018ce9e-e2ae-4031-82ce-9d67b6b314df,b9cc4eba-46c2-47b3-9c9e-7af4eff86fb6&#xD;
+[xUnit.net 00:00:56.73]       Npgsql.NpgsqlException : Exception while reading from stream&#xD;
+[xUnit.net 00:00:56.73]       ---- System.TimeoutException : Timeout during reading attempt&#xD;
+[xUnit.net 00:00:56.73]       Stack Trace:&#xD;
+[xUnit.net 00:00:56.73]            at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(Boolean async, DataRowLoadingMode dataRowLoadingMode, Boolean readingNotifications, Boolean isReadingPrependedMessage)&#xD;
+[xUnit.net 00:00:56.73]            at System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder`1.StateMachineBox`1.System.Threading.Tasks.Sources.IValueTaskSource&lt;TResult&gt;.GetResult(Int16 token)&#xD;
+[xUnit.net 00:00:56.73]            at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Npgsql.NpgsqlDataReader.NextResult(Boolean async, Boolean isConsuming, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Npgsql.NpgsqlCommand.ExecuteReader(Boolean async, CommandBehavior behavior, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Npgsql.NpgsqlCommand.ExecuteNonQuery(Boolean async, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Microsoft.EntityFrameworkCore.Storage.RelationalCommand.ExecuteNonQueryAsync(RelationalCommandParameterObject parameterObject, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]            at Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(DatabaseFacade databaseFacade, String sql, IEnumerable`1 parameters, CancellationToken cancellationToken)&#xD;
+[xUnit.net 00:00:56.73]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(418,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DrainAsync[T](IQueryable`1 owned, Func`1 deleteBatch)&#xD;
+[xUnit.net 00:00:56.73]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(449,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync()&#xD;
+[xUnit.net 00:00:56.73]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(484,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync()&#xD;
+[xUnit.net 00:00:56.73]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(492,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Fixture.DisposeAsync()&#xD;
+[xUnit.net 00:00:56.73]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\Infrastructure\AudienceBulkProviderTests.cs(164,0): at Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.ScaleAsync(Int32 count)&#xD;
+[xUnit.net 00:00:56.74]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:56.74]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:56.74]         &#xD;
+[xUnit.net 00:00:56.74]       Output:&#xD;
+[xUnit.net 00:00:56.74]         preview 500000: 5120 ms; SQL commands=2501&#xD;
+[xUnit.net 00:00:56.74]         stage 500000: 6874 ms; SQL commands=5003&#xD;
+[xUnit.net 00:00:56.74]         confirm attempt 500000: 11269 ms; SQL commands=17; process peak working set bytes=135401472; managed heap bytes=10942992&#xD;
+[xUnit.net 00:00:56.74]         confirm 500000: 11277 ms; SQL commands=17&#xD;
+[xUnit.net 00:00:56.74]         independent reread 500000: 863 ms; SQL commands=5; process peak working set bytes=136093696; managed heap bytes=21177688&#xD;
+[xUnit.net 00:00:56.74]         large member page 500000: 1530 ms; SQL commands=5; exact admitted total=499999&#xD;
+[xUnit.net 00:00:56.74]   Finished:    Tooba.CustomerAudience.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="USER-PC" outcome="Error" timestamp="2026-12-09T07:54:14.0979625+03:30">
+        <Text>[xUnit.net 00:00:56.73]     Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000 [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

@@ -1,0 +1,38 @@
+
+> tooba-web@0.0.1 test:customer-selection-s07
+> node --experimental-strip-types --test features/admin-promotions/api/campaign-customer-selection.test.ts && tsx --tsconfig tsconfig.mount-tests.json --test app/admin/promotions/design-preview/AppMultiSelect.mount.test.tsx
+
+(node:37980) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-promotions/api/campaign-customer-selection.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ scoped routes and bounded HTTP payload, no injected authority (16.7784ms)
+✔ confirmed matching predicate, durable receipt, and bounded selection reference (1.3098ms)
+✔ ambiguous delta retry reuses UUID and rejects different operation (0.5477ms)
+✔ typed authorization failure is not an empty page or successful selection (0.3244ms)
+✔ lost confirm is recovered from the same session, not a second commit (0.5861ms)
+✔ cancel resolves ambiguous staged delta using authoritative session revision (0.5044ms)
+✔ selected paging rejects unsupported sort and foreign probe IDs (0.3853ms)
+✔ invalid matching fingerprint and oversized request are rejected (0.1674ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 110.6503
+✔ shared AppMultiSelect keeps selection bounded, searchable and vertical (49.8668ms)
+`ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+✔ shared AppMultiSelect closes with Escape and outside pointer interaction (8.2063ms)
+✔ shared AppMultiSelect server mode renders 15,000 selections as a count, not IDs or options (15.0873ms)
+✔ local AppMultiSelect bulk action keeps the popup open and respects search and selected scope (15.5923ms)
+✔ server AppMultiSelect waits for begin, previews before staging, and awaits cancellation (360.3584ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4121.2184
