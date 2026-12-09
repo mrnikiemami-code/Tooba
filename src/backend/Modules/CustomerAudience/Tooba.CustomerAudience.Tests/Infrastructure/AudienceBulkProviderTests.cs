@@ -409,17 +409,30 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
         // Keep the operation/master keys until their dependent rows are gone.
         private const int CleanupBatchSize = 5_000;
 
-        private static async Task DrainAsync<T>(IQueryable<T> owned, Func<Task<int>> deleteBatch)
+        private static async Task DrainAsync<T>(IQueryable<T> owned, Func<Task<int>> deleteBatch, string phase = "staged")
             where T : class
         {
             var remaining = await owned.CountAsync();
-            while (remaining > 0)
+            var initial = remaining;
+            var batches = 0;
+            var timer = Stopwatch.StartNew();
+            try
             {
-                var deleted = await deleteBatch();
-                Assert.InRange(deleted, 1, Math.Min(remaining, CleanupBatchSize));
-                remaining -= deleted;
+                while (remaining > 0)
+                {
+                    var deleted = await deleteBatch();
+                    Assert.InRange(deleted, 1, Math.Min(remaining, CleanupBatchSize));
+                    remaining -= deleted;
+                    batches++;
+                }
+                Assert.False(await owned.AnyAsync());
+                Console.WriteLine($"Fixture drain {phase}: {initial} rows, {batches} batches, {timer.ElapsedMilliseconds} ms.");
             }
-            Assert.False(await owned.AnyAsync());
+            catch
+            {
+                Console.Error.WriteLine($"Fixture drain failed {phase}: initial={initial}; remaining={remaining}; completed batches={batches}; elapsed={timer.ElapsedMilliseconds} ms.");
+                throw;
+            }
         }
 
         public async ValueTask DisposeAsync()
@@ -446,25 +459,22 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                     DELETE FROM customer_audience.audience_bulk_rows r USING batch b
                     WHERE r.operation_id = b.operation_id AND r.customer_user_id = b.customer_user_id
                     """));
-                await DrainAsync(Periods(c), () => c.Database.ExecuteSqlInterpolatedAsync($"""
-                    WITH batch AS (
-                        SELECT id FROM customer_audience.audience_assignment_periods
-                        WHERE tenant_key = {tenant} AND market = {market} AND seller_key = {seller}
-                        ORDER BY customer_user_id, "from", id LIMIT {CleanupBatchSize}
-                    )
-                    DELETE FROM customer_audience.audience_assignment_periods p USING batch b
-                    WHERE p.id = b.id AND p.tenant_key = {tenant} AND p.market = {market} AND p.seller_key = {seller}
-                    """));
-                await DrainAsync(States(c), () => c.Database.ExecuteSqlInterpolatedAsync($"""
-                    WITH batch AS (
-                        SELECT customer_user_id FROM customer_audience.audience_customer_states
-                        WHERE tenant_key = {tenant} AND market = {market} AND seller_key = {seller}
-                        ORDER BY customer_user_id LIMIT {CleanupBatchSize}
-                    )
-                    DELETE FROM customer_audience.audience_customer_states s USING batch b
-                    WHERE s.tenant_key = {tenant} AND s.market = {market} AND s.seller_key = {seller}
-                      AND s.customer_user_id = b.customer_user_id
-                    """));
+                // Separate bounded key discovery from mutation. The previous DELETE ... USING
+                // combined the scope scan and target join in one plan and timed out in both editions.
+                // This keeps the owned-scope predicate and primary-key membership on each DELETE.
+                await DrainAsync(Periods(c), async () =>
+                {
+                    var keys = await Periods(c).OrderByDescending(x => x.CustomerUserId)
+                        .ThenByDescending(x => x.From).ThenByDescending(x => x.Id)
+                        .Select(x => x.Id).Take(CleanupBatchSize).ToArrayAsync();
+                    return await Periods(c).Where(x => keys.Contains(x.Id)).ExecuteDeleteAsync();
+                }, "periods");
+                await DrainAsync(States(c), async () =>
+                {
+                    var keys = await States(c).OrderByDescending(x => x.CustomerUserId)
+                        .Select(x => x.CustomerUserId).Take(CleanupBatchSize).ToArrayAsync();
+                    return await States(c).Where(x => keys.Contains(x.CustomerUserId)).ExecuteDeleteAsync();
+                }, "states");
 
                 // Only small exact-key metadata remains. Its deletion is atomic.
                 var masters = new[] { Level!.Value, OtherLevel!.Value, Group!.Value, OtherGroup!.Value };
@@ -476,12 +486,15 @@ public sealed partial class AudienceBulkProviderTests(ITestOutputHelper output)
                         && x.TenantKey == tenant && x.SellerKey == seller).ExecuteDeleteAsync();
                     await tx.CommitAsync();
                 }
-                Assert.False(await ops.AnyAsync());
-                Assert.False(await c.Set<AudienceBulkStagedCustomer>().AnyAsync(x => operationIds.Contains(x.OperationId)));
-                Assert.False(await c.Set<AudienceMasterLabel>().AnyAsync(x => masters.Contains(x.MasterId)));
-                Assert.False(await Periods(c).AnyAsync());
-                Assert.False(await States(c).AnyAsync());
-                Assert.False(await c.Masters.AnyAsync(x => masters.Contains(x.Id)));
+                // Verify committed cleanup independently, not through the mutation context.
+                await using var verification = Open();
+                Assert.False(await verification.Set<AudienceBulkOperation>().AnyAsync(x => x.Market == market
+                    && x.TenantKey == tenant && x.SellerKey == seller && x.Actor == Actor));
+                Assert.False(await verification.Set<AudienceBulkStagedCustomer>().AnyAsync(x => operationIds.Contains(x.OperationId)));
+                Assert.False(await verification.Set<AudienceMasterLabel>().AnyAsync(x => masters.Contains(x.MasterId)));
+                Assert.False(await Periods(verification).AnyAsync());
+                Assert.False(await States(verification).AnyAsync());
+                Assert.False(await verification.Masters.AnyAsync(x => masters.Contains(x.Id)));
             }
             catch
             {
