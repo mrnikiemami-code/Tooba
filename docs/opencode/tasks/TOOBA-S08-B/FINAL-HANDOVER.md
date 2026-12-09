@@ -2,6 +2,17 @@
 
 Owner requested the final S08 task for Claude. Baseline review: b35891c49076b028f502d82d67293e57d7f82500. Work only on existing branch opencode/iso-agents-002 in existing worktree D:\Users\User\source\repos\SarvNewVer-opencode-iso-002. This authorizes scoped S08-B implementation and consolidated DEV verification, not unrelated redesign or deployment. STOP_FOR_ARCHITECT_REVIEW at end.
 
+## Architect addendum — exclusion evidence and source disposition (2026-12-09)
+
+Latest reviewed tip: `b703ddf7d215a7c1e4541970c27aed0b8c324d0f`. This addendum supersedes earlier wording about the missing nonempty-exclude persistence evidence; no separate corrective task or pre-B execution is required.
+
+- Accepted: `S08-A/evidence/reference-activation/exclude-ui-acceptance.json` records real UI save 200, independent GET with the same two excluded leaf IDs (membership level and customer group), and independent reopen showing both labels. The earlier ra6 inclusion-only evidence remains as originally captured. The later evidence proves a nonempty exclude, not a mixed nonempty include+exclude in the same tree, nor actual exclusion precedence. B06/B07 remain the consolidated acceptance requirements.
+- Finding 1 is a misreading, not a source defect. `CampaignCustomerTargetTree.Validate` explicitly rejects **non-group** nodes whose ParentId IS NULL; only the two group roots have null parents. The exclude root uses any; nested exclude groups are forbidden. Each exclude leaf is therefore a direct child of that root. `EvaluateExcludeAsync` traverses precisely those children. Editor, domain and evaluator agree. A direct PUT with a null leaf parent must return 400. Do NOT change this invariant or the editor. Add a focused regression for accepted child/rejected orphan if no equivalent exists.
+- Finding 2: `RequireCampaignScope` requires the effective trusted request market to match an already-bound campaign, and `RequireTypedCriteriaAdmissibleAsync` requires a nonblank grant or StoreContext market before owner admission. Missing market rejection is by design; the cause of the reported direct PUT failure was not independently isolated. Do NOT fall back to the persisted campaign market as authorization, relax scope, inject an arbitrary market, or remove fail-closed. During B06 compare the direct API request with the successful UI request using the existing authorized market resolution, owner, actor, reference active state and revision. Assert correct-scope 200 and missing/wrong market rejection. If a genuine same-context failure is reproduced, diagnose only that affected path and preserve safeguards.
+- Exact-ID retirement of seven references is reported in the committed evidence; retain history and fixture journal. No separate seed/retire repeat merely to prove the same thing.
+- Nonempty group search request/response, mixed include+exclude, and actual persisted eligibility policy exclusion priority remain open in B06/B07. Schema-1 economic execution stays out of scope per the architectural dependency. No new pre-B gate.
+- Fast-forward from the current branch tip containing this addendum, rather than resetting to the older handover SHA. Proceed directly with the existing final B01–B10 package. No source change was needed for this disposition. Architect did not access local runtime or rerun tests.
+
 ## Read first (authority)
 - docs/architecture/S08-TWO-PACKAGE-CLOSURE.md (S08-B scope)
 - docs/architecture/S08-SELECTION-REUSE-AUDIT.md (locked component and reuse policy)
