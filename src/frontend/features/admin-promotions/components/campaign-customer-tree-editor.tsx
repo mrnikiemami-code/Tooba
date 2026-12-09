@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { AppConditionBuilder, Button, Select, type AppConditionBuilderLabels } from "../../../design-system";
+import { AppConditionBuilder, Button, Select, type AppConditionBuilderLabels, type AppConditionBuilderAddProps } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionCustomerMessagesFor } from "../../../lib/i18n/promotion-customer-messages.ts";
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerTreeScope } from "../api/campaign-customer-selection-api.ts";
@@ -9,6 +9,9 @@ import type { CampaignCustomerSide } from "../api/campaign-customer-tree-api.ts"
 import { CampaignCustomerMultiSelect } from "./campaign-customer-multi-select.tsx";
 import { customerTreeSide, replaceCustomerTreeSide, type CustomerCriterion } from "./campaign-customer-tree-model.ts";
 import { useCampaignCustomerTree } from "./use-campaign-customer-tree.ts";
+import { CampaignAudienceReferencePicker, useCampaignAudienceLabels } from "./campaign-audience-reference-picker.tsx";
+import type { CampaignAudienceKind } from "../api/campaign-audience-reference-api.ts";
+import type { AppConditionTreeNode } from "../../../design-system/app-condition-builder/condition-types.ts";
 
 export type CampaignCustomerTreeEditorProps = {
   scope: CampaignCustomerTreeScope;
@@ -34,6 +37,7 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
   const stableScope = useMemo(() => scope, [scopePath]);
   const state = useCampaignCustomerTree(stableScope, request);
   const { draft, snapshot, dirty, busy, error, notice } = state;
+  const referenceLabels = useCampaignAudienceLabels(stableScope, request, draft?.nodes, locale.languageId);
   const disabled = readOnly || busy || error !== null;
   const labels: AppConditionBuilderLabels = {
     all: copy.allOfThese, allShort: copy.all, any: copy.anyOfThese, anyShort: copy.any,
@@ -44,7 +48,8 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
     itemCount: count => format.format(count) + copy.items, combinationLabel: copy.combinationLabel,
   };
   const criterionLabel = (criterion: CustomerCriterion) => criterion.kind === "direct_customer"
-    ? copy.directCustomerSelection : criterion.kind === "membership_level" ? copy.membershipLevel : copy.customerGroups;
+    ? copy.directCustomerSelection : (criterion.kind === "membership_level" ? copy.membershipLevel : copy.customerGroups)
+      + (referenceLabels.get(criterion.id)?.label ? " — " + referenceLabels.get(criterion.id)!.label : "");
   const excludedCriteria = draft?.nodes.filter(n => n.side === "exclude" && n.kind !== "group") ?? [];
   const excludedCount = excludedCriteria.reduce((sum, node) => sum + (snapshot?.committed.get(node.id)?.memberCount ?? 0), 0);
   const activeTab = side === "exclude" ? "exclude" : draft?.mode ?? "all";
@@ -122,20 +127,19 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
             allowGroups={side === "include"} allowNegation={side === "include"} allowOperatorChange={side === "include"}
             maxNodes={256 - draft.nodes.filter(n => n.side !== side).length} createGroupId={() => crypto.randomUUID()}
             renderConditionLabel={criterionLabel}
-            renderAddCondition={({ disabled: blocked, onAdd }) => <Select aria-label={copy.chooseASelectionType}
-              data-testid={"s08-add-" + side} value="" disabled={blocked || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")} onChange={event => {
-                if (event.target.value !== "direct_customer" || draft.nodes.some(n => n.side === side && n.kind === "direct_customer")) return;
-                const id = crypto.randomUUID();
-                onAdd({ kind: "condition", id, value: { id, kind: "direct_customer", operator: "in" } });
-              }}>
-              <option value="">{copy.chooseASelectionType}</option>
-              <option value="direct_customer">{copy.directCustomerSelection}</option>
-              <option value="membership_level" disabled>{copy.membershipLevel}</option>
-              <option value="customer_group" disabled>{copy.customerGroups}</option>
-            </Select>}
+            renderAddCondition={props => <CustomerCriterionAdder {...props} side={side} scope={stableScope}
+              request={request} existingIds={new Set(draft.nodes.map(n => n.id))}
+              hasDirect={draft.nodes.some(n => n.side === side && n.kind === "direct_customer")} />}
             renderConditionEditor={({ value, onChange, disabled: blocked }) => {
               const committed = snapshot.committed.get(value.id);
-              if (value.kind !== "direct_customer") return <p role="note" className="text-sm text-warning">{copy.customerTreeReferenceUnavailable}</p>;
+              if (value.kind !== "direct_customer") return <div className="space-y-2">
+                {(!referenceLabels.get(value.id)?.active) && <p role="note" className="text-sm text-warning">{copy.customerTreeReferenceUnavailable}</p>}
+                <Select aria-label={copy.matchingOperator} value={value.operator} disabled={blocked}
+                  onChange={event => onChange({ ...value, operator: event.target.value === "not_in" ? "not_in" : "in" })}>
+                  <option value="in">{copy.includesSelectedValues}</option>
+                  <option value="not_in">{copy.excludesSelectedValues}</option>
+                </Select>
+              </div>;
               return <div className="space-y-3">
                 <Select aria-label={copy.matchingOperator} value={value.operator} disabled={blocked}
                   onChange={event => onChange({ ...value, operator: event.target.value === "not_in" ? "not_in" : "in" })}>
@@ -154,4 +158,41 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
       </div>
     </>}
   </section>;
+}
+
+function CustomerCriterionAdder({ onAdd, onAddNodes, disabled, remainingNodes, canAddNested, singleChild, side, scope, request, existingIds, hasDirect }: AppConditionBuilderAddProps<CustomerCriterion> & {
+  side: CampaignCustomerSide; scope: CampaignCustomerTreeScope; request: CampaignCustomerTreeEditorProps["request"];
+  existingIds: ReadonlySet<string>; hasDirect: boolean;
+}) {
+  const { locale } = useRegistryLocale();
+  const copy = promotionCustomerMessagesFor(locale.culture);
+  const [kind, setKind] = useState<CampaignAudienceKind | "">("");
+  const maximum = Math.max(1, side === "exclude" ? remainingNodes
+    : canAddNested && remainingNodes >= 3 ? remainingNodes - 1 : 1);
+  const addReferences = (ids: readonly string[]) => {
+    if (disabled || !kind || ids.length === 0 || ids.length > maximum || ids.some(id => existingIds.has(id))) return;
+    const leaves: AppConditionTreeNode<CustomerCriterion>[] = ids.map(id => ({ kind: "condition", id,
+      value: { id, kind, operator: "in" } }));
+    // Multiple levels/groups in one picker mean ANY of those references, not simultaneous membership in every level.
+    if (side === "include" && leaves.length > 1) onAddNodes([{ kind: "group", id: crypto.randomUUID(), operator: "any", children: leaves }]);
+    else if (!singleChild || leaves.length === 1) onAddNodes(leaves);
+    setKind("");
+  };
+  return <div className="space-y-2">
+    <Select aria-label={copy.chooseASelectionType} data-testid={"s08-add-" + side} value={kind} disabled={disabled} onChange={event => {
+      const next = event.target.value;
+      if (next === "direct_customer" && !hasDirect) {
+        const id = crypto.randomUUID();
+        onAdd({ kind: "condition", id, value: { id, kind: "direct_customer", operator: "in" } });
+        setKind("");
+      } else setKind(next === "membership_level" || next === "customer_group" ? next : "");
+    }}>
+      <option value="">{copy.chooseASelectionType}</option>
+      <option value="direct_customer" disabled={hasDirect}>{copy.directCustomerSelection}</option>
+      <option value="membership_level">{copy.membershipLevel}</option>
+      <option value="customer_group">{copy.customerGroups}</option>
+    </Select>
+    {kind && <CampaignAudienceReferencePicker key={kind} scope={scope} request={request} kind={kind} existingIds={existingIds}
+      maximum={maximum} disabled={disabled} onConfirm={addReferences} onClose={() => setKind("")} />}
+  </div>;
 }

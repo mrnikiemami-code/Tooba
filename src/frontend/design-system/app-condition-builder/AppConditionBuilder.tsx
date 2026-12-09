@@ -49,6 +49,11 @@ export type AppConditionBuilderEditorProps<TValue> = {
 export type AppConditionBuilderAddProps<TValue> = {
   disabled: boolean;
   onAdd: (condition: AppConditionTreeCondition<TValue>) => void;
+  /** Atomic bounded insertion for owner-reference pickers. */
+  onAddNodes: (nodes: readonly AppConditionTreeNode<TValue>[]) => void;
+  remainingNodes: number;
+  canAddNested: boolean;
+  singleChild: boolean;
 };
 
 export type AppConditionBuilderProps<TValue> = {
@@ -172,10 +177,15 @@ export function AppConditionBuilder<TValue>({
     const title = node.operator === "all" ? labels.all : node.operator === "any" ? labels.any : labels.not;
     const count = node.children.length;
 
-    const addCondition = (condition: AppConditionTreeCondition<TValue>) => {
-      if (!canAdd) return;
-      onChange(appConditionTreeAddChild(value, node.id, condition));
+    const addNodes = (nodes: readonly AppConditionTreeNode<TValue>[]) => {
+      if (!canAdd || nodes.length === 0 || (isNot && nodes.length > 1)
+          || nodeCount + nodes.reduce((sum, child) => sum + appConditionTreeCount(child), 0) > maxNodes
+          || nodes.some(child => depth + appConditionTreeDepth(child) > maxDepth || (!allowGroups && child.kind === "group"))) return;
+      const next = nodes.reduce<AppConditionTreeGroup<TValue>>((tree, child) => appConditionTreeAddChild(tree, node.id, child), value);
+      onChange(next);
     };
+
+    const addCondition = (condition: AppConditionTreeCondition<TValue>) => addNodes([condition]);
 
     const addGroup = () => {
       if (!canAddGroup || !allowGroups) return;
@@ -303,7 +313,8 @@ export function AppConditionBuilder<TValue>({
 
         <div className="mt-3 flex min-w-0 flex-wrap items-end gap-2 border-t border-border/60 pt-3">
           <div className="min-w-0 flex-1">
-            {renderAddCondition({ onAdd: addCondition, disabled: !canAdd })}
+            {renderAddCondition({ onAdd: addCondition, onAddNodes: addNodes, disabled: !canAdd,
+              remainingNodes: maxNodes - nodeCount, canAddNested: allowGroups && depth + 2 <= maxDepth, singleChild: isNot })}
           </div>
           {allowGroups ? (
             <Button

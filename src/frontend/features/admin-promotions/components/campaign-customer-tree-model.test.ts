@@ -48,11 +48,11 @@ test("cannot orphan populated selections, including removal through a parent gro
   assert.equal(canEditCustomerTree(snapshot(4, 15000, 500000), excluding), false);
 });
 
-test("unsupported reference nodes cannot be created or silently discarded", () => {
+test("owner reference nodes can be authored and removed without changing committed direct sets", () => {
   const next: CampaignCustomerTreeDefinition = { ...definition, nodes: [...definition.nodes,
     { id: id(7), parentId: id(1), side: "include", sortOrder: 1, kind: "membership_level", operator: "in" }] };
-  assert.equal(canEditCustomerTree(snapshot(4), next), false);
-  assert.equal(canEditCustomerTree({ ...snapshot(4), definition: next }, definition), false);
+  assert.equal(canEditCustomerTree(snapshot(4), next), true);
+  assert.equal(canEditCustomerTree({ ...snapshot(4), definition: next }, definition), true);
   assert.equal(canEditCustomerTree({ ...snapshot(4), definition: next }, next), true);
 });
 

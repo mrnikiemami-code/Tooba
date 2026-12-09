@@ -57,6 +57,11 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   clearLabel?: string;
   selectedPageResolver?: (rows: readonly T[]) => Promise<readonly T[]>;
   validateSelection?: (rows: readonly T[]) => string | null;
+  /** Explicit bounded reference rows only (never customer populations). Selection is local until confirm. */
+  boundedMatching?: {
+    maximum: number; label: string; limitLabel: string; errorLabel: string;
+    read: (query: GridServerQuery, total: number) => Promise<readonly T[]>;
+  };
   /** Legacy preview-only all-matching action. Prefer serverSelection for real large selections. */
   allMatchingAction?: AppGridSelectionAllMatchingAction;
   /** Generic server-owned selection session. The dialog never downloads the complete selected ID set. */

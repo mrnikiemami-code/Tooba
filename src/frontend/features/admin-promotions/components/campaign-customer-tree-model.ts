@@ -48,24 +48,17 @@ export function sameCustomerTree(a: CampaignCustomerTreeDefinition | null, b: Ca
   return signature(a) === signature(b);
 }
 
-/** A populated set must be cleared through its own server selection session before the node can disappear.
- * Reference-only legacy conditions remain intact until the owning module provides actual reference values.
- */
+/** Only direct membership sets have an independently committed population.
+ * Typed reference IDs are revalidated by their owner on every save. */
 export function canEditCustomerTree(snapshot: CampaignCustomerTreeSnapshot, next: CampaignCustomerTreeDefinition): boolean {
-  if (next.nodes.length > 256) return false;
+  if (next.nodes.length > 256 || new Set(next.nodes.map(n => n.id)).size !== next.nodes.length) return false;
   const nextById = new Map(next.nodes.map(n => [n.id, n]));
   for (const node of snapshot.definition?.nodes ?? []) {
     const candidate = nextById.get(node.id);
-    if (node.kind === "membership_level" || node.kind === "customer_group") {
-      if (!candidate || candidate.kind !== node.kind || candidate.side !== node.side
-          || candidate.operator !== node.operator || candidate.parentId !== node.parentId) return false;
-    }
     if (candidate && (candidate.kind !== node.kind || candidate.side !== node.side)) return false;
     if (!candidate && node.kind === "direct_customer" && (snapshot.committed.get(node.id)?.memberCount ?? 0) > 0) return false;
   }
-  // Do not introduce an unsupported reference criterion under a real campaign.
-  const previous = new Set(snapshot.definition?.nodes.map(n => n.id) ?? []);
-  return next.nodes.every(n => n.kind === "group" || n.kind === "direct_customer" || previous.has(n.id));
+  return true;
 }
 
 /** Receipt must describe exactly our acknowledged commit and all other criteria must stay unchanged.

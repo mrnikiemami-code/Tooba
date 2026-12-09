@@ -101,15 +101,15 @@ test("S08 explicit tree save preserves excluded membership and dirty state acros
   } finally { await tree.unmount(); }
 });
 
-test("S08 new criterion requires explicit persistence and never offers fake membership/group values", async () => {
+test("S08 new criterion requires explicit persistence and exposes owner reference options", async () => {
   const f = fixture(null);
   const tree = await mount(view(f.request));
   try {
     await ready(tree.container);
     await click(button(tree.container, "s08-mode-selected"));
     const add = q(tree.container, testId("s08-add-include")) as HTMLSelectElement;
-    assert.equal(add.querySelector<HTMLOptionElement>('option[value="membership_level"]')?.disabled, true);
-    assert.equal(add.querySelector<HTMLOptionElement>('option[value="customer_group"]')?.disabled, true);
+    assert.equal(add.querySelector<HTMLOptionElement>('option[value="membership_level"]')?.disabled, false);
+    assert.equal(add.querySelector<HTMLOptionElement>('option[value="customer_group"]')?.disabled, false);
     await setSelectValue(add, "direct_customer");
     assert.equal(qq(tree.container, '[data-testid^="s08-select-"]').length, 0);
     assert.equal(f.calls.length, 1);

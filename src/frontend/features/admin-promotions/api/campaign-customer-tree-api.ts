@@ -95,9 +95,8 @@ function readReceipt(raw: unknown): CampaignCustomerTreeReceipt {
   return { campaignRevision: r.campaignRevision, definition: r.definition == null ? null : readDefinition(r.definition) };
 }
 
-/** Actual campaign tree, not the design fixture or authoring-draft identity.
- * The current Host wire contract stores topology only. Membership and group reference values
- * require their owning contract before they can be authored; no customer IDs enter this tree.
+/** Actual campaign tree, not a design fixture. Typed leaves carry owner-issued reference IDs;
+ * direct customer User IDs never enter this tree. The Host revalidates all typed references on save.
  */
 export function createCampaignCustomerTreeApi(scope: CampaignCustomerTreeScope, request: Request) {
   const base = campaignCustomerTreePath(scope);

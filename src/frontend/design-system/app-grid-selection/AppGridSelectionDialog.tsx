@@ -69,6 +69,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   selectedPageResolver,
   validateSelection,
   allMatchingAction,
+  boundedMatching,
   serverSelection,
   onConfirmServerSelection,
 }: AppGridSelectionDialogProps<T>) {
@@ -491,6 +492,30 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     }
   };
 
+  const selectBoundedMatching = async () => {
+    if (!boundedMatching || serverSelection || allMatchingLoading || resultTotal <= 0 || resultTotal > boundedMatching.maximum) return;
+    const generation = serverReadGeneration.current;
+    const query = currentQuery;
+    const total = resultTotal;
+    setAllMatchingLoading(true);
+    setAllMatchingError(null);
+    try {
+      const rows = await boundedMatching.read(query, total);
+      if (generation !== serverReadGeneration.current || !serverOpenRef.current) return;
+      const incoming = selectionMap(rows);
+      const merged = new Map(checked);
+      for (const [id, row] of incoming.map) merged.set(id, row);
+      if (incoming.invalidCount || merged.size > boundedMatching.maximum) throw new Error("bounded-selection-limit");
+      const error = validateSelection?.([...merged.values()]);
+      if (error) { setAllMatchingError(error); return; }
+      userSelection.current = false;
+      setChecked(merged);
+      setConfirmationError(null);
+    } catch {
+      if (generation === serverReadGeneration.current && serverOpenRef.current) setAllMatchingError(boundedMatching.errorLabel);
+    } finally { if (serverOpenRef.current) setAllMatchingLoading(false); }
+  };
+
   const clearSelection = async () => {
     if (serverSelection) {
       const session = serverSessionRef.current;
@@ -514,6 +539,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       }
       return;
     }
+    if (boundedMatching && allMatchingLoading) return;
     setChecked(new Map());
     reread.current.clear();
     setAllMatching(null);
@@ -523,7 +549,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   };
 
   const closeDialog = async () => {
-    if (!open) return;
+    if (!open || (boundedMatching && allMatchingLoading)) return;
     if (!serverSelection) { onClose(); return; }
     if (serverBusyRef.current) return;
     const session = serverSessionRef.current;
@@ -541,6 +567,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   };
 
   const confirm = async () => {
+    if (boundedMatching && allMatchingLoading) return;
     if (serverSelection) {
       const session = serverSessionRef.current;
       if (!session || retryDelta || !onConfirmServerSelection || serverBusyRef.current) {
@@ -650,6 +677,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           </section>
         ) : null}
 
+        {!serverSelection && boundedMatching && tab === "all" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" tone="secondary" data-testid={testId + "-bounded-all"}
+              disabled={allMatchingLoading || resultTotal <= 0 || resultTotal > boundedMatching.maximum}
+              onClick={() => void selectBoundedMatching()}>{boundedMatching.label}</Button>
+            {resultTotal > boundedMatching.maximum && <p className="text-xs text-muted">{boundedMatching.limitLabel}</p>}
+          </div>
+        ) : null}
         {!serverSelection && allMatchingAction && onConfirmSelection && tab === "all" ? (
           <section className="rounded-ds border border-primary/30 bg-primary/5 p-3" data-testid={`${testId}-all-matching-action`}>
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -717,7 +752,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         <div
           className="max-h-[62vh] min-h-[18rem] overflow-auto"
           data-testid={`${testId}-grid`}
-          inert={Boolean(serverSelection && (serverBusy || serverPreview || retryDelta || serverCommittedRef.current))}
+          inert={Boolean((boundedMatching && allMatchingLoading) || (serverSelection && (serverBusy || serverPreview || retryDelta || serverCommittedRef.current)))}
           onPointerDown={(event) => {
             if ((event.target as Element).closest(".ag-selection-checkbox")) userSelection.current = true;
           }}
@@ -785,7 +820,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             </Button>
             <Button
               type="button"
-              disabled={Boolean(pickerOptions?.single && count > 1) || serverBusy || Boolean(serverSelection && (!serverSession || !onConfirmServerSelection || serverPreview || retryDelta))}
+              disabled={Boolean(boundedMatching && allMatchingLoading) || Boolean(pickerOptions?.single && count > 1) || serverBusy || Boolean(serverSelection && (!serverSession || !onConfirmServerSelection || serverPreview || retryDelta))}
               onClick={() => void confirm()}
               data-testid={`${testId}-confirm`}
             >
