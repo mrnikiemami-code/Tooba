@@ -1,0 +1,113 @@
+{
+  "startedAt": "2026-12-09T10:06:33.980Z",
+  "checks": {
+    "campaignId": "a932841a-1335-453c-ae83-8d78ae323b60",
+    "createStatus": 201,
+    "createdRefs": {
+      "level": [
+        200,
+        "01a25a44-eb2d-7000-bb16-d2b87e287cfd"
+      ],
+      "group": [
+        200,
+        "01a25a44-eb3a-7000-92c1-05280388ef42"
+      ]
+    },
+    "stamp": "S08A-EXCLUDED-A932841A",
+    "levelPicker": {
+      "small": true,
+      "options": "سطح مستثنی S08A-EXCLUDED-A932841A",
+      "picked": true
+    },
+    "groupPicker": {
+      "grid": false,
+      "small": true,
+      "options": "گروه مستثنی S08A-EXCLUDED-A932841A",
+      "picked": true
+    },
+    "excludeTreeText": "حداقل یکی از این موارد\n۲ مورد\nمعیار\nسطح عضویت — سطح مستثنی S08A-EXCLUDED-A932841A\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه مستثنی S08A-EXCLUDED-A932841A\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان",
+    "uiSaveStatus": 200,
+    "savedNodes": [
+      "group:exclude:root",
+      "membership_level:exclude:child",
+      "customer_group:exclude:child",
+      "group:include:root"
+    ],
+    "savedExcludeLeaves": [
+      "membership_level:01a25a44-eb2d-7000-bb16-d2b87e287cfd",
+      "customer_group:01a25a44-eb3a-7000-92c1-05280388ef42"
+    ],
+    "serverNodes": [
+      "group:exclude:root",
+      "membership_level:exclude:child",
+      "customer_group:exclude:child",
+      "group:include:root"
+    ],
+    "serverExcludeLeaves": [
+      "membership_level:01a25a44-eb2d-7000-bb16-d2b87e287cfd",
+      "customer_group:01a25a44-eb3a-7000-92c1-05280388ef42"
+    ],
+    "reopenExcludeShowsStamp": true,
+    "reopenExcludeLeafCount": 2,
+    "reopenExcerpt": "حداقل یکی از این موارد\n۲ مورد\nمعیار\nسطح عضویت — سطح مستثنی S08A-EXCLUDED-A932841A\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه مستثنی S08A-EXCLUDED-A932841A\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان"
+  },
+  "network": [
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a932841a-1335-453c-ae83-8d78ae323b60/customer-targeting/tree"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a932841a-1335-453c-ae83-8d78ae323b60/customer-targeting/tree"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search="
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search="
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search="
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search="
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup/resolve"
+    },
+    {
+      "method": "PUT",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a932841a-1335-453c-ae83-8d78ae323b60/customer-targeting/tree"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/a932841a-1335-453c-ae83-8d78ae323b60/customer-targeting/tree"
+    }
+  ],
+  "console": [],
+  "finishedAt": "2026-12-09T10:06:51.069Z"
+}

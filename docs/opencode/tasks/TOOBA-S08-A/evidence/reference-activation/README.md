@@ -48,7 +48,7 @@ Campaign created: `2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89` (POST 201). Evidence: `
 | Page 20+1 paging | PASS | page 1 20 rows, page 2 1 row (asserted in seed) and pager controls rendered |
 | Search narrows | PASS | group search by tag prefix re-renders fewer rows |
 | Select-all-filtered (bounded) | PASS | control `انتخاب همه نتایج مطابق فیلتر` clicked with exclude-remaining bound |
-| Mixed inclusion/exclusion | PASS | saved tree has `include` group(`all`) with membership_level + 21 customer_group + exclude side group(`any`) |
+| Mixed inclusion/exclusion (structure) | PARTIAL — see closure below | ra6 tree saved only the `include` group(`all`) with membership_level + 21 customer_group; the `exclude` root was empty (`treeSaveResponse` / `treeServer.nodes` = `group:exclude` only) |
 | Save tree | PASS 200 | revision 2; server tree has `membership_level:include` and 21 `customer_group` nodes, all 21 seeded ids present |
 | Independent reopen (`?s08Campaign=`) | PASS | refs re-resolved via `resolve` route (200/200); editor renders tag labels |
 | fa / en / ru real seed labels | PASS | `locale_fa/en/ru.labels` each contain the real seeded label text for that language |
@@ -57,6 +57,37 @@ Campaign created: `2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89` (POST 201). Evidence: `
 | Stale revision | PASS 409 | `promotion.authoring.revision_conflict` |
 
 No default/mock preview data was used; the unique tag `S08A-8A47576AE32E` appears only because of real seeded rows.
+
+## Exclude-side content closure (correction of the ra6 claim)
+
+The ra6 table above originally claimed PASS for "mixed inclusion/exclusion". That was wrong: the ra6 run saved an empty exclude root. This section supersedes that row; ra6 evidence is kept unmodified.
+
+What was done, in order:
+
+1. Reactivated the seeded level `01a25a07-f065-7000-ad16-7ada4ca9abea` through the existing owner route `POST /v1/admin/customer-audience/references/MembershipLevel/{id}/reactivate` (200, revision 2→3). Retirement stays non-destructive; reactivation restores the same identity and code.
+2. Discovered that a typed leaf placed directly under the exclude root with `parentId: null` is rejected by the domain rule `node.Side == "exclude" && node.ParentId is not null → Invalid` in `CampaignCustomerTargetTree.Validate` while the editor's exclude tree renders all criterion cards under the exclude root. The editor's save path is the one that succeeds. Details and the source reference are in the "Open findings" section.
+3. Created fresh ACTIVE references after campaign creation (owner API, all three registry languages): membership level and customer group with code prefix `S08A-EXCLUDED-<campaign8>`, plus one API probe group `S08A-EXCL-X01` used only for a tree-API rejection probe.
+4. Final UI run (campaign `a932841a-1335-453c-ae83-8d78ae323b60`): on the **exclude** tab, added the membership level (small multi-select, searched by tag) and the customer group (small merged multi-select because the active group list is ≤ 20 after cleanup), saved with the editor's own save button, reopened independently.
+
+Evidence: `exclude-ui-acceptance.json`, screenshots `17d-exclude-group-small.png` (group picker), `18-exclude-tree-before-save.png`, `19-exclude-saved.png`, `20-exclude-reopen.png`. The level picker state is captured in the same JSON (`levelPicker.options/picked`); the grid branch of the exclude picker (`s08-audience-grid`) is latent in this run because more than 20 active groups were not present — its include-side twin on ra6 is the larger-picker evidence.
+
+| Check | Result | Data |
+|---|---|---|
+| Exclude picker offers the new active level / group by tag | PASS | `levelPicker.options`, `groupPicker.options` each contain `S08A-EXCLUDED-A932841A` |
+| Editor exclude tab shows both criteria | PASS | `excludeTreeText`: `سطح عضویت — …` + `گروه مشتریان — …`, connector `یا`, header `۲ مورد` |
+| UI save accepted | PASS 200 | `uiSaveStatus` |
+| Persisted tree (UI response and independent GET) | PASS | `group:exclude:root` + `membership_level:exclude:child` + `customer_group:exclude:child` + `group:include:root`; `savedNodes == serverNodes` |
+| Independent reopen of the campaign | PASS | `reopenExcludeShowsStamp: true`, two stamped criteria in the exclude tab (`reopenExcludeLeafCount: 2`) |
+| Re-save of the persisted tree after retiring the fixtures | 400 `campaign.validation` | `exclude-resave-after-retire.json` (both campaigns, revision unchanged) |
+
+Cleanup: every reference created for this closure was retired by exact id/code within its scope (7 records, `exclude-closure-references.json`), non-destructively; the reactivated level was retired again (revision 4). Final active counts: MembershipLevel 0, CustomerGroup 0. The original `owner-references.json` manifest is untouched. Campaign rows are kept as historical DEV data, as in the original handover.
+
+Honest limits of this closure:
+
+- The ra6 mixed claim is corrected: the original ra6 save had **zero** exclude content.
+- The include side in this closure campaign is the unmodified empty include root; the include-side content (membership level + 21 groups through both picker sizes) remains covered by ra6 on campaign `2d1f49fa…`, not by this campaign.
+- The exclusion here is authored against references with **zero assigned members** and the typed entity path is NOT_RUN (no member or entity exists) — the persisted targeting content is verified, not the runtime matching of customers.
+- The exclusions were retired right after the run, so the current campaign row keeps the retired labels exactly as the ra6 campaign does.
 
 ## Retired-reference acceptance (step 6)
 
@@ -72,9 +103,15 @@ Evidence: `retire-acceptance.json`, screenshots `11-retired-reopen.png`, `12-ret
 
 Note on negative save semantics: the re-save used the campaign's own unmodified tree (the level was retired after the successful ra6 save), and the Host rejected it with 400 `validation.failed`. This is the observed admission behavior at the current source; it is recorded as-is, not interpreted further.
 
+## Open findings (found during the exclude closure, not fixed — architect decision required)
+
+1. **Exclude topology mismatch between domain and editor.** `CampaignCustomerTargetTree.Validate` requires every exclude non-group node to have `parentId: null` and rejects exclude groups that have a parent, but the editor (`campaign-customer-tree-editor.tsx`, `allowGroups={side === "include"}`) renders exclude criterion cards under the exclude root group, and its save output (`parentId = exclude root`) is what the Host accepted in `exclude-ui-acceptance.json`. A tree-API PUT that puts the same leaf directly under the exclude root with `parentId: null` is rejected with 400 `campaign.validation` (probes against `fd4a90e9…` and `c05f14f2…`; the AP-created, list-admitted active group `S08A-EXCL-X01` was also rejected), while a leaf with `parentId = exclude root` is accepted (400 only when the reference itself was retired). Whether `CampaignCustomerTargetingPolicy.EvaluateExcludeAsync` (which walks `Children(tree, ExcludeRoot.Id)` and treats a visible group as `any` over its children) and `Validate` agree on the intended shape is an architecture question. No source was changed in this execution.
+2. **Typed criteria admission fails whenever the terminal world/`market` context is unavailable.** `RequireTypedCriteriaAdmissibleAsync` fails closed with `campaign.validation` when `grant.Market` and the store market are both empty. In the reactivation window a leaf that had been admitted by the editor was then rejected by a direct API PUT of the same shape. The exact Host startup environment of the dev process could not be read (`Win32_Process.Environment` returned nothing for the running process), so the root cause was not isolated. The editor path saves successfully, so this is recorded as a fail-closed observation, not as a regression claim.
+3. **Manifest gap carried over from the earlier window.** The group `S08A-8A47576AE32E-X01` (`01a25a32-48f7-7000-b3e7-e7af3092d996`) created during the earlier exclude experiments is not in `owner-references.json`. It was retired in this closure (revision 1→2) and is listed in `exclude-closure-references.json` for completeness.
+
 ## Disposable campaigns created during acceptance
 
-`2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89` (plus earlier iteration campaigns) live in the DEV database and reference only test-owned references. Per the handover, references were retired by exact code instead of deleting or rewriting campaign rows; no campaign data outside these test campaigns was modified.
+`2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89` (ra6), the ra1–ra5 iterations, the exclude-experiment campaigns (`5dc97c41…`, `f4bd73c0…`, `fd4a90e9…`, `c05f14f2…`) and the exclude-UI closure campaigns (`431ccdca…`, `73f4dbfa…`, `a932841a…`) live in the DEV database and reference only test-owned references. Per the handover, references were retired by exact code instead of deleting or rewriting campaign rows; no campaign data outside these test campaigns was modified.
 
 ## Evidence reconciliation / NOT_RUN / baseline
 
@@ -86,7 +123,7 @@ Note on negative save semantics: the re-save used the campaign's own unmodified 
 
 ## Source and evidence identity
 
-- Source SHA executed: `a575dd85b1469aeea213783892b20b7c2737e367`.
+- Source SHA executed: `a575dd85b1469aeea213783892b20b7c2737e367`; the exclude closure was executed against the same running Host binary (build 2026-12-09 12:21, started 12:29), no rebuild or restart.
 - Evidence directory: `docs/opencode/tasks/TOOBA-S08-A/evidence/reference-activation/` (this file is the index; all JSON/log/png below it belong to one run sequence).
 - No source code was modified in this execution; the worktree diff is evidence-only (see commit for the exact change set).
 

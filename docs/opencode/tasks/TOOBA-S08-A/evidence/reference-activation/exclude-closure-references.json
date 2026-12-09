@@ -1,0 +1,171 @@
+{
+  "actor": "01a036c2-970e-7000-8eb7-94bf5cc2d8db",
+  "host": "http://127.0.0.1:5088",
+  "edition": "tooba_alpha",
+  "tagPrefix": "S08A-EXCLUDED",
+  "campaigns": [
+    {
+      "campaignId": "431ccdca-959a-47b2-83d0-cd00047a5510",
+      "note": "aborted run: group picker mount timeout"
+    },
+    {
+      "campaignId": "73f4dbfa-f8e8-471d-b5ce-a1bd11ca6987",
+      "note": "run: level only on exclude side (grid unavailable for second kind)"
+    },
+    {
+      "campaignId": "a932841a-1335-453c-ae83-8d78ae323b60",
+      "note": "final run: membership_level + customer_group on exclude side"
+    }
+  ],
+  "items": [
+    {
+      "id": "01a25a3f-05ad-7000-a58d-54960c4bbd63",
+      "kind": "CustomerGroup",
+      "code": "S08A-EXCL-X01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه مستثنی S08A-EXCL-X01"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded group S08A-EXCL-X01"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённая группа S08A-EXCL-X01"
+        }
+      ]
+    },
+    {
+      "id": "01a25a42-f3d8-7000-bd4f-6c820958e715",
+      "kind": "CustomerGroup",
+      "code": "S08A-EXCLUDED-431CCDCA-G01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه مستثنی S08A-EXCLUDED-431CCDCA"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded group S08A-EXCLUDED-431CCDCA"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённая группа S08A-EXCLUDED-431CCDCA"
+        }
+      ]
+    },
+    {
+      "id": "01a25a42-f3e5-7000-af87-bb5ca772da87",
+      "kind": "MembershipLevel",
+      "code": "S08A-EXCLUDED-431CCDCA-L01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "سطح مستثنی S08A-EXCLUDED-431CCDCA"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded level S08A-EXCLUDED-431CCDCA"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённый уровень S08A-EXCLUDED-431CCDCA"
+        }
+      ]
+    },
+    {
+      "id": "01a25a43-f23f-7000-a1ef-b1ee58e7bbce",
+      "kind": "CustomerGroup",
+      "code": "S08A-EXCLUDED-73F4DBFA-G01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه مستثنی S08A-EXCLUDED-73F4DBFA"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded group S08A-EXCLUDED-73F4DBFA"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённая группа S08A-EXCLUDED-73F4DBFA"
+        }
+      ]
+    },
+    {
+      "id": "01a25a43-f256-7000-a007-ca06a7b53e4f",
+      "kind": "MembershipLevel",
+      "code": "S08A-EXCLUDED-73F4DBFA-L01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "سطح مستثنی S08A-EXCLUDED-73F4DBFA"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded level S08A-EXCLUDED-73F4DBFA"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённый уровень S08A-EXCLUDED-73F4DBFA"
+        }
+      ]
+    },
+    {
+      "id": "01a25a44-eb3a-7000-92c1-05280388ef42",
+      "kind": "CustomerGroup",
+      "code": "S08A-EXCLUDED-A932841A-G01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه مستثنی S08A-EXCLUDED-A932841A"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded group S08A-EXCLUDED-A932841A"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённая группа S08A-EXCLUDED-A932841A"
+        }
+      ]
+    },
+    {
+      "id": "01a25a44-eb2d-7000-bb16-d2b87e287cfd",
+      "kind": "MembershipLevel",
+      "code": "S08A-EXCLUDED-A932841A-L01",
+      "revision": 2,
+      "isActive": false,
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "سطح مستثنی S08A-EXCLUDED-A932841A"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "Excluded level S08A-EXCLUDED-A932841A"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Исключённый уровень S08A-EXCLUDED-A932841A"
+        }
+      ]
+    }
+  ],
+  "activeAfterCleanup": 0,
+  "closedAt": "2026-12-09T10:09:58.751Z"
+}

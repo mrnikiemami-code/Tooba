@@ -1,0 +1,25 @@
+{
+  "campaignId": "fd4a90e9-4be5-4173-80e5-72b5dd809558",
+  "at": "2026-12-09T10:08:36.629Z",
+  "before": {
+    "revision": 6,
+    "nodes": [
+      "group:exclude:root",
+      "membership_level:exclude:child",
+      "group:include:root"
+    ]
+  },
+  "resave": {
+    "status": 400,
+    "errorCode": "campaign.validation",
+    "campaignRevision": null
+  },
+  "after": {
+    "revision": 6,
+    "nodes": [
+      "group:exclude:root",
+      "membership_level:exclude:child",
+      "group:include:root"
+    ]
+  }
+}
