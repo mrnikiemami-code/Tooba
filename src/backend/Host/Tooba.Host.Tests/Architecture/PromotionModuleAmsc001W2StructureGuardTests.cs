@@ -137,15 +137,53 @@ public sealed class PromotionModuleAmsc001W2StructureGuardTests
         }
 
         // The real W2 homes exist exactly once.
-        // Exact allowed file identities, retaining all original legacy use cases and the authorized authoring additions.
+        // Exact allowed file identities, retaining legacy and authoring use cases plus the
+        // explicitly delivered S01–S08-A customer selection, tree and campaign draft requests.
         Assert.Equal(
-            ["ActivateSellerPromotionCommand.cs", "AppendPromotionCampaignRuleCommand.cs", "AppendPromotionConditionNodeCommand.cs", "ApplyPromotionMembershipDeltaCommand.cs", "ApplyPromotionSelectionEditDeltaCommand.cs", "BeginPromotionSelectionEditCommand.cs", "CancelPromotionSelectionEditCommand.cs", "ConfirmPromotionSelectionEditCommand.cs", "CreatePromotionAuthoringDraftCommand.cs", "CreatePromotionCampaignDraftCommand.cs", "CreateSellerPromotionCommand.cs",
-             "DeactivateAdminPromotionCommand.cs", "DeactivateSellerPromotionCommand.cs", "UpdateSellerPromotionCommand.cs"],
+            ["ActivateSellerPromotionCommand.cs",
+             "AppendPromotionCampaignRuleCommand.cs",
+             "AppendPromotionConditionNodeCommand.cs",
+             "ApplyCampaignCustomerDeltaCommand.cs",
+             "ApplyPromotionMembershipDeltaCommand.cs",
+             "ApplyPromotionSelectionEditDeltaCommand.cs",
+             "BeginCampaignCustomerEditCommand.cs",
+             "BeginPromotionSelectionEditCommand.cs",
+             "CancelCampaignCustomerEditCommand.cs",
+             "CancelPromotionSelectionEditCommand.cs",
+             "ClearCampaignCustomerSelectionCommand.cs",
+             "ConfirmCampaignCustomerEditCommand.cs",
+             "ConfirmPromotionSelectionEditCommand.cs",
+             "CreatePromotionAuthoringDraftCommand.cs",
+             "CreatePromotionCampaignDraftCommand.cs",
+             "CreateSellerPromotionCommand.cs",
+             "DeactivateAdminPromotionCommand.cs",
+             "DeactivateSellerPromotionCommand.cs",
+             "SaveCampaignCustomerTargetTreeCommand.cs",
+             "SelectAllCampaignCustomersCommand.cs",
+             "UpdateSellerPromotionCommand.cs"],
             Directory.EnumerateFiles(Path.Combine(root, App, "Promotions", "Commands"), "*.cs")
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(
-            ["GetAdminPromotionQuery.cs", "GetPromotionAuthoringDraftQuery.cs", "GetPromotionCampaignDraftQuery.cs", "GetPromotionSelectionEditSessionQuery.cs", "GetSellerPromotionQuery.cs", "ListAdminPromotionsQuery.cs",
-             "ListSellerPromotionsQuery.cs", "ProbePromotionSelectionEditQuery.cs", "ReadPromotionCampaignRulesQuery.cs", "ReadPromotionConditionNodesQuery.cs", "ReadPromotionMembershipQuery.cs", "ReadPromotionSelectionEditPageQuery.cs"],
+            ["GetAdminPromotionQuery.cs",
+             "GetCampaignCustomerEditQuery.cs",
+             "GetPromotionAuthoringDraftQuery.cs",
+             "GetPromotionCampaignDraftQuery.cs",
+             "GetPromotionSelectionEditSessionQuery.cs",
+             "GetSellerPromotionQuery.cs",
+             "InspectCampaignCustomerCommittedSelectionQuery.cs",
+             "ListAdminPromotionsQuery.cs",
+             "ListPromotionCampaignDraftsQuery.cs",
+             "ListSellerPromotionsQuery.cs",
+             "PreviewCampaignCustomerMatchesQuery.cs",
+             "ProbeCampaignCustomerSelectionQuery.cs",
+             "ProbePromotionSelectionEditQuery.cs",
+             "ReadCampaignCustomerCandidatesQuery.cs",
+             "ReadCampaignCustomerTargetTreeQuery.cs",
+             "ReadPromotionCampaignRulesQuery.cs",
+             "ReadPromotionConditionNodesQuery.cs",
+             "ReadPromotionMembershipQuery.cs",
+             "ReadPromotionSelectionEditPageQuery.cs",
+             "ReadSelectedCampaignCustomersQuery.cs"],
             Directory.EnumerateFiles(Path.Combine(root, App, "Promotions", "Queries"), "*.cs")
                 .Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray());
         Assert.Equal(8, Directory.EnumerateFiles(Path.Combine(root, App, "Merchandising", "Admin", "Commands"), "*.cs").Count());
