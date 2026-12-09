@@ -69,9 +69,13 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
     public async Task<CampaignCustomerTargeting?> ReadAsync(Guid campaignId, string? market, Guid? sellerPartyId,
         CancellationToken token)
     {
-        _ = market;
-        _ = sellerPartyId;
         if (campaignId == Guid.Empty) return null;
+        var campaign = await db.Set<CommercialCampaign>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token)
+            ?? throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (campaign.SellerPartyId != sellerPartyId
+            || (campaign.Market is not null && campaign.Market != market))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         // One campaign owns exactly one tree row; a single-row read is atomic and needs no wrapping transaction.
         var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token);
@@ -97,50 +101,42 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
             .Where(x => byPromotion.Keys.Contains(x.CampaignId))
             .Select(x => new { x.CampaignId, x.SellerPartyId, x.Market })
             .ToListAsync(token);
-        var owner = requestSeller is { } seller && seller != Guid.Empty ? seller : (Guid?)null;
-        string? market;
-        string? tenantId;
-        AudienceScope memberScope;
-        var requestEdition = edition.Current?.Edition;
-        if (requestEdition is null)
-        {
-            // No edition context (background/batched callers): scope comes from the evaluated store request only.
-            market = requestMarket;
-            tenantId = null;
-            memberScope = new(null, market ?? "", owner);
-        }
-        else
-        {
-            var current = storeMarket.Current?.Market;
-            var tenant = commerce.Current?.Tenant?.TenantId.Value.Trim();
-            // The boundary names the buyer's own market; it never overrides the campaign's authored market.
-            if (requestEdition == ToobaEdition.SingleStore && string.IsNullOrWhiteSpace(tenant))
-                throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-            market = requestMarket ?? current;
-            tenantId = tenant;
-            // Store-owned (platform) audiences resolve under the tenant; seller-owned under the seller.
-            memberScope = owner is null ? new(tenantId, market ?? "", null) : new(null, market ?? "", owner);
-        }
+        if (campaigns.Count != byPromotion.Count)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
+        var requestEdition = edition.Current?.Edition;
+        var currentMarket = storeMarket.Current?.Market;
+        var tenantId = commerce.Current?.Tenant?.TenantId.Value.Trim();
+        var market = requestMarket ?? currentMarket;
         var byCampaign = new Dictionary<Guid, CampaignCustomerTargeting>();
+        var scopes = new Dictionary<Guid, AudienceScope>();
         foreach (var campaign in campaigns)
         {
-            var scope = CampaignScope(campaign.SellerPartyId, campaign.Market, market, tenantId, requestEdition, owner);
-            // An unpinned campaign shares the buyer scope; a pinned campaign must match it, never silently degrade.
-            if (scope is null)
-            {
-                if (campaign.Market is null && requestEdition is null) continue;
-                throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-            }
+            var targeting = await ReadAsync(campaign.CampaignId, campaign.Market ?? market,
+                campaign.SellerPartyId, token);
+            if (targeting is null || !targeting.HasTypedCriteria) continue;
 
-            var targeting = await ReadAsync(campaign.CampaignId, scope.Market, scope.SellerPartyId, token);
-            // Typed trees are only built while an edition is resolved, so a trusted market always exists here.
-            if (targeting is { HasTypedCriteria: true })
-                byCampaign[campaign.CampaignId] = targeting;
-            // A tree without typed criteria stays readable and unchanged; eligibility keeps the unconstrained
-            // legacy behavior instead of failing when such unpinned campaigns appear in a scoped evaluation.
-            else if (targeting is not null)
-                byCampaign[campaign.CampaignId] = targeting;
+            // The authored scope is authoritative; never substitute a checkout seller for
+            // a platform campaign or accept a different market for a pinned campaign.
+            if (requestEdition is null || string.IsNullOrWhiteSpace(campaign.Market)
+                || campaign.Market != market || campaign.Market != currentMarket
+                || (campaign.SellerPartyId is not null && campaign.SellerPartyId != requestSeller))
+                throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+
+            AudienceScope scope;
+            if (requestEdition == ToobaEdition.SingleStore)
+            {
+                if (string.IsNullOrWhiteSpace(tenantId))
+                    throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+                scope = new(tenantId, campaign.Market, null);
+            }
+            else if (requestEdition == ToobaEdition.Marketplace)
+            {
+                scope = new(null, campaign.Market, campaign.SellerPartyId);
+            }
+            else throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+            byCampaign.Add(campaign.CampaignId, targeting);
+            scopes.Add(campaign.CampaignId, scope);
         }
 
         if (byCampaign.Count == 0) return null;
@@ -151,27 +147,7 @@ internal sealed class CampaignCustomerMembershipDirectory(PromotionDbContext db,
                 promotionCampaigns[promotionId] = campaignId;
         }
 
-        return new CampaignCustomerEligibilityPolicy(promotionCampaigns, byCampaign, eligibility, memberScope);
+        return new CampaignCustomerEligibilityPolicy(promotionCampaigns, byCampaign, eligibility, scopes);
     }
 
-    /// <summary>
-    /// The only place a campaign's audience market is decided: the campaign's authored market wins,
-    /// otherwise the effective store market; seller-owned campaigns also require an explicit scope.
-    /// </summary>
-    private static AudienceScope? CampaignScope(Guid? campaignSeller, string? campaignMarket, string? effectiveMarket,
-        string? tenantId, ToobaEdition? requestEdition, Guid? requestSeller)
-    {
-        var market = string.IsNullOrWhiteSpace(campaignMarket) ? effectiveMarket : campaignMarket;
-        if (string.IsNullOrWhiteSpace(market)) return null;
-        if (requestEdition == ToobaEdition.SingleStore)
-        {
-            if (string.IsNullOrWhiteSpace(tenantId)) return null;
-            // A seller-scoped evaluation is already excluded by SingleStore's own scope guard.
-            return new(tenantId, market, requestSeller);
-        }
-
-        // Marketplace: the seller whose storefront/checkout is being evaluated, else the campaign owner.
-        var seller = requestSeller ?? (campaignSeller is { } owner && owner != Guid.Empty ? owner : (Guid?)null);
-        return new(null, market, seller);
-    }
 }

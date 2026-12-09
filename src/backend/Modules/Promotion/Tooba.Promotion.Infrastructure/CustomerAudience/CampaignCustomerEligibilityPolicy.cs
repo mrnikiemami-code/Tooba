@@ -19,7 +19,7 @@ internal sealed class CampaignCustomerEligibilityPolicy(
     IReadOnlyDictionary<Guid, Guid> promotionCampaigns,
     IReadOnlyDictionary<Guid, CampaignCustomerTargeting> byCampaign,
     ICustomerAudienceMembershipEligibility membership,
-    AudienceScope scope) : ICampaignCustomerEligibilityPolicy
+    IReadOnlyDictionary<Guid, AudienceScope> scopes) : ICampaignCustomerEligibilityPolicy
 {
     public Guid? CampaignFor(Guid promotionId) =>
         promotionCampaigns.TryGetValue(promotionId, out var campaignId) ? campaignId : null;
@@ -27,6 +27,9 @@ internal sealed class CampaignCustomerEligibilityPolicy(
     public async Task<bool> MatchesAsync(Guid campaignId, PromotionEligibilityFacts facts, CancellationToken token)
     {
         if (!byCampaign.TryGetValue(campaignId, out var targeting) || !targeting.HasTypedCriteria) return true;
+        if (!scopes.TryGetValue(campaignId, out var scope) || scope.Market != facts.Market
+            || (scope.SellerPartyId is not null && scope.SellerPartyId != facts.SellerPartyId))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         if (facts.CustomerPartyId is not { } buyer || buyer == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
@@ -36,7 +39,7 @@ internal sealed class CampaignCustomerEligibilityPolicy(
         {
             var kind = KindOf(node.Kind);
             if (proven.TryGetValue((kind, node.Id), out var cached)) return cached;
-            var admitted = await OwnedMemberAsync(buyer, kind, node.Id, token);
+            var admitted = await OwnedMemberAsync(scope, buyer, kind, node.Id, token);
             proven[(kind, node.Id)] = admitted;
             return admitted;
         }
@@ -46,7 +49,7 @@ internal sealed class CampaignCustomerEligibilityPolicy(
             tree, CampaignCustomerTargetingPolicy.IncludeRoot(tree).Id, IsTyped);
     }
 
-    private async Task<bool> OwnedMemberAsync(Guid buyer, AudienceReferenceKind kind, Guid criterionId, CancellationToken token)
+    private async Task<bool> OwnedMemberAsync(AudienceScope scope, Guid buyer, AudienceReferenceKind kind, Guid criterionId, CancellationToken token)
     {
         try
         {

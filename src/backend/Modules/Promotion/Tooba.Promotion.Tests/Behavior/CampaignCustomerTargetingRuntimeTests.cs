@@ -48,7 +48,7 @@ public sealed class CampaignCustomerTargetingRuntimeTests
         var policy = new CampaignCustomerEligibilityPolicy(
             new Dictionary<Guid, Guid>(),
             new Dictionary<Guid, CampaignCustomerTargeting> { [campaign] = new(definition, true) },
-            membership, new AudienceScope("tenant", "IR", null));
+            membership, new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) });
         return policy.MatchesAsync(campaign, facts, default);
     }
 
@@ -195,7 +195,7 @@ public sealed class CampaignCustomerTargetingRuntimeTests
                     Nodes = definition.Nodes.Select(n => n.Id == leaf ? n with { Kind = "membership" } : n).ToArray()
                 }, true)
             },
-            new FakeMembership(new Dictionary<Guid, bool> { [leaf] = true }), new AudienceScope("tenant", "IR", null));
+            new FakeMembership(new Dictionary<Guid, bool> { [leaf] = true }), new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) });
 
         var ex = await Assert.ThrowsAsync<ContractOperationException>(() => broken.MatchesAsync(campaign, Facts(), default));
         Assert.Equal(PromotionErrorCodes.CampaignValidation, ex.Code);

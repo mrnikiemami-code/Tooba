@@ -95,6 +95,21 @@ public sealed class CampaignCustomerMembershipRuntimeIntegrationTests
     }
 
     [Fact]
+    public async Task Typed_campaign_rejects_other_market_and_seller()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var owner = new Owner();
+        var directory = Directory(db, owner);
+        var (rule, _) = await Seed(db, Guid.NewGuid(), market: "IR", typed: true);
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            directory.CreateAsync([rule], "US", Seller, default));
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            directory.CreateAsync([rule], "IR", Guid.NewGuid(), default));
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            directory.ReadAsync(rule.CampaignId!.Value, "IR", Guid.NewGuid(), default));
+    }
+
+    [Fact]
     public async Task Untyped_campaign_rule_and_legacy_schema0_promotion_keep_unconstrained_eligibility()
     {
         await using var db = new PromotionDbContext(Db());

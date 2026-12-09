@@ -43,6 +43,10 @@ internal sealed partial class CampaignCustomerEditStore
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId, token);
         var tree = existing ?? CampaignCustomerTargetTree.Create(campaign.CampaignId, normalized);
         db.Attach(campaign);
+        // RequireCampaignAsync is no-tracking. BindMarket ran before Attach, so EF would
+        // otherwise take the new value as its original snapshot and never persist it.
+        if (normalized.Nodes.Any(n => n.Kind is "membership_level" or "customer_group"))
+            db.Entry(campaign).Property(x => x.Market).IsModified = true;
         if (existing is null) db.Add(tree); else db.Attach(tree);
         try
         {
