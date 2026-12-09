@@ -1,0 +1,70 @@
+{
+  "campaignId": "2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89",
+  "levelId": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+  "checks": {
+    "retiredLabelStillIdentifiable": true,
+    "activePickerEmpty": true,
+    "reopenExcerpt": "مشتریان مشمول کمپین\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۲ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nسطح عضویت — سطح عضویت آزمایشی 1 S08A-8A47576AE32E\n\nمقادیر واقعی این نوع شرط هنوز از مرجع اصلی در دسترس نیست.\n\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nو\nحداقل یکی از این موارد\n۲۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nحذف مجموعه\nمعیار\nگروه مشتریان — گروه آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 2 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 3 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 4 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب",
+    "smallPickerAfterRetire": "خاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 21 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان\nسطح عضویت\nتأیید انتخابانصراف\nافزودن مجموعه\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان\nافزودن مجموعه\n\nتأیید داخل پنجره انتخاب مشتریان، انتخاب همان معیار را در سرور ذخیره می‌کند.",
+    "activeList": {
+      "status": 200,
+      "body": {
+        "rows": [],
+        "totalCount": 0,
+        "page": 1,
+        "pageSize": 20
+      }
+    },
+    "resolve": {
+      "status": 200,
+      "body": [
+        {
+          "id": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+          "kind": "MembershipLevel",
+          "code": "S08A-8A47576AE32E-L01",
+          "isActive": false,
+          "revision": 2,
+          "labels": [
+            {
+              "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+              "text": "سطح عضویت آزمایشی 1 S08A-8A47576AE32E"
+            },
+            {
+              "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+              "text": "DEV membership level 1 S08A-8A47576AE32E"
+            },
+            {
+              "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+              "text": "Тестовый уровень 1 S08A-8A47576AE32E"
+            }
+          ]
+        }
+      ]
+    },
+    "noopResave": {
+      "status": 400
+    }
+  },
+  "network": [
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup/resolve"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search="
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search="
+    }
+  ]
+}

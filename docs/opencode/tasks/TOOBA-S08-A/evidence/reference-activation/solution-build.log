@@ -1,0 +1,5 @@
+D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PricingModuleAmsc001W3R3CertGuardTests.cs(456,9): warning xUnit2013: Do not use Assert.Equal() to check for collection size. Use Assert.Single instead. (https://xunit.net/xunit.analyzers/rules/xUnit2013) [D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Tooba.Host.Tests.csproj]
+    546 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:13.44

@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "edition": "tooba_alpha",
+  "host": "localhost:5088",
+  "actor": "01a036c2-970e-7000-8eb7-94bf5cc2d8db",
+  "tag": "S08A-8A47576AE32E",
+  "startedAt": "2026-12-09T08:59:59.444Z",
+  "items": [
+    {
+      "kind": "MembershipLevel",
+      "code": "S08A-8A47576AE32E-L01",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "سطح عضویت آزمایشی 1 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV membership level 1 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовый уровень 1 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G01",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 1 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 1 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 1 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f090-7000-bf79-3917b945b838",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G02",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 2 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 2 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 2 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f09b-7000-99f1-8beb8dd50d29",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G03",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 3 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 3 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 3 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0a4-7000-b419-0adebe8c5b7b",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G04",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 4 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 4 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 4 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0ad-7000-96bd-581a072675b1",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G05",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 5 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 5 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 5 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0b5-7000-92f6-b8e07403ce6a",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G06",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 6 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 6 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 6 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0bd-7000-ab3d-5d7d0d562164",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G07",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 7 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 7 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 7 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0c6-7000-9b4b-88ec5083e19a",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G08",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 8 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 8 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 8 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0ce-7000-9f22-afd220ea69ae",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G09",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 9 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 9 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 9 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0d7-7000-8e2e-c52578bacf97",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G10",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 10 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 10 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 10 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0df-7000-b0b8-fc1a5433f6d8",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G11",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 11 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 11 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 11 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0ea-7000-918a-6556eba21eb5",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G12",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 12 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 12 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 12 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0f2-7000-a879-364e20283155",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G13",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 13 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 13 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 13 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f0fa-7000-a862-746d2fd3330a",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G14",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 14 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 14 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 14 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f103-7000-baee-5cb82f8c82cc",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G15",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 15 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 15 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 15 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f10b-7000-9667-21829851c44c",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G16",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 16 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 16 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 16 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f113-7000-99ba-3c3aa800b1a8",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G17",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 17 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 17 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 17 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f120-7000-8bfc-c2e25a840829",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G18",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 18 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 18 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 18 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f128-7000-92b5-ed9aebb939fc",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G19",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 19 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 19 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 19 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f130-7000-824f-168c26640d11",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G20",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 20 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 20 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 20 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f138-7000-939a-7a90ee37a01f",
+      "revision": 2,
+      "active": false
+    },
+    {
+      "kind": "CustomerGroup",
+      "code": "S08A-8A47576AE32E-G21",
+      "labels": [
+        {
+          "languageId": "01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+          "text": "گروه آزمایشی 21 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a06a53-4196-7000-9b98-fb3706490005",
+          "text": "DEV customer group 21 S08A-8A47576AE32E"
+        },
+        {
+          "languageId": "01a0844c-829e-7000-ab25-64b381896053",
+          "text": "Тестовая группа 21 S08A-8A47576AE32E"
+        }
+      ],
+      "id": "01a25a07-f140-7000-afc6-24fa70e0e2aa",
+      "revision": 2,
+      "active": false
+    }
+  ],
+  "preparedAt": "2026-12-09T08:59:59.745Z",
+  "counts": {
+    "membershipLevels": 1,
+    "customerGroups": 21,
+    "groupPageLengths": [
+      20,
+      1
+    ]
+  },
+  "lastAction": "cleanup",
+  "updatedAt": "2026-12-09T09:09:41.807Z"
+}

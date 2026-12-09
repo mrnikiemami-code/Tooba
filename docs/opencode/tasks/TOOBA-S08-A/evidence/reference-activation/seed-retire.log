@@ -1,0 +1,5 @@
+POST /v1/admin/customer-audience/references/MembershipLevel/resolve 200 
+POST /v1/admin/customer-audience/references/MembershipLevel/01a25a07-f065-7000-ad16-7ada4ca9abea/retire 200 
+POST /v1/admin/customer-audience/references/MembershipLevel/resolve 200 
+POST /v1/admin/customer-audience/references/MembershipLevel/01a25a07-f065-7000-ad16-7ada4ca9abea/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-L01 200 

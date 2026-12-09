@@ -1,0 +1,591 @@
+{
+  "stamp": "ra6",
+  "startedAt": "2026-12-09T09:05:17.335Z",
+  "steps": [],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 201,
+      "url": "/v1/admin/promotion-campaigns",
+      "body": "{\"creationId\":\"2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89\",\"name\":\"S08-A reference activation ra6\",\"effectiveFrom\":\"2026-12-10T05:30:00.000Z\",\"effectiveTo\":\"2026-12-20T14:30:00.000Z\"}"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve",
+      "body": "{\"ids\":[\"01a25a07-f065-7000-ad16-7ada4ca9abea\"]}"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=2&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve",
+      "body": "{\"ids\":[\"01a25a07-f065-7000-ad16-7ada4ca9abea\"]}"
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup/resolve",
+      "body": "{\"ids\":[\"01a25a07-f090-7000-bf79-3917b945b838\",\"01a25a07-f09b-7000-99f1-8beb8dd50d29\",\"01a25a07-f0a4-7000-b419-0adebe8c5b7b\",\"01a25a07-f0ad-7000-96bd-581a072675b1\",\"01a25a07-f0b5-7000-92f6-b8e07403ce6"
+    },
+    {
+      "label": "workspace",
+      "method": "PUT",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89/customer-targeting/tree",
+      "body": "{\"expectedCampaignRevision\":1,\"definition\":{\"mode\":\"selected\",\"nodes\":[{\"id\":\"78710513-9aa2-4e7a-b044-819ecafc1147\",\"parentId\":null,\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "reopen",
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve",
+      "body": "{\"ids\":[\"01a25a07-f065-7000-ad16-7ada4ca9abea\"]}"
+    },
+    {
+      "label": "reopen",
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup/resolve",
+      "body": "{\"ids\":[\"01a25a07-f090-7000-bf79-3917b945b838\",\"01a25a07-f09b-7000-99f1-8beb8dd50d29\",\"01a25a07-f0a4-7000-b419-0adebe8c5b7b\",\"01a25a07-f0ad-7000-96bd-581a072675b1\",\"01a25a07-f0b5-7000-92f6-b8e07403ce6"
+    }
+  ],
+  "checks": {
+    "campaignId": "2d1f49fa-42eb-4cc9-bcb0-a4d04e72dd89",
+    "createStatus": 201,
+    "smallPickerVisible": true,
+    "smallOptions": "سطح عضویت آزمایشی 1 S08A-8A47576AE32E",
+    "smallFilteredCount": 1,
+    "smallConfirmEnabled": true,
+    "afterLevelAdd": "مشتریان مشمول کمپین\nبازگشت\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nشرایط مشتریان هنوز ذخیره نشده‌اند.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nسطح عضویت — سطح عضویت آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان\nافزودن مجموعه\n\nتأیید داخل پنجره انتخاب مشتریان، انتخاب همان معیار را در سرور ذخیره می‌کند.",
+    "largePickerVisible": true,
+    "gridRoleRows": 21,
+    "gridCount": "انتخاب‌شده‌ها: ۰",
+    "pagerTexts": [
+      "قبلی",
+      "۱",
+      "۲",
+      "بعدی"
+    ],
+    "afterBoundedAll": "انتخاب همه نتایج مطابق فیلتر",
+    "afterGroupAdd": "مشتریان مشمول کمپین\nبازگشت\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nشرایط مشتریان هنوز ذخیره نشده‌اند.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۲ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nسطح عضویت — سطح عضویت آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nو\nحداقل یکی از این موارد\n۲۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nحذف مجموعه\nمعیار\nگروه مشتریان — گروه آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 2 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 3 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 4 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 5 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 6 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 7 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باش",
+    "saveEnabled": true,
+    "treeSaveStatus": 200,
+    "treeSaveResponse": {
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "78710513-9aa2-4e7a-b044-819ecafc1147",
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "7121bf28-a79d-4336-836d-4a3be265b40b",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+            "parentId": "7121bf28-a79d-4336-836d-4a3be265b40b",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "membership_level",
+            "operator": "in"
+          },
+          {
+            "id": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "parentId": "7121bf28-a79d-4336-836d-4a3be265b40b",
+            "side": "include",
+            "sortOrder": 1,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "01a25a07-f090-7000-bf79-3917b945b838",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f09b-7000-99f1-8beb8dd50d29",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 1,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0a4-7000-b419-0adebe8c5b7b",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 2,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0ad-7000-96bd-581a072675b1",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 3,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0b5-7000-92f6-b8e07403ce6a",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 4,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0bd-7000-ab3d-5d7d0d562164",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 5,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0c6-7000-9b4b-88ec5083e19a",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 6,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0ce-7000-9f22-afd220ea69ae",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 7,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0d7-7000-8e2e-c52578bacf97",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 8,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0df-7000-b0b8-fc1a5433f6d8",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 9,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0ea-7000-918a-6556eba21eb5",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 10,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0f2-7000-a879-364e20283155",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 11,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f0fa-7000-a862-746d2fd3330a",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 12,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f103-7000-baee-5cb82f8c82cc",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 13,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f10b-7000-9667-21829851c44c",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 14,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f113-7000-99ba-3c3aa800b1a8",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 15,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f120-7000-8bfc-c2e25a840829",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 16,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f128-7000-92b5-ed9aebb939fc",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 17,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f130-7000-824f-168c26640d11",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 18,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f138-7000-939a-7a90ee37a01f",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 19,
+            "kind": "customer_group",
+            "operator": "in"
+          },
+          {
+            "id": "01a25a07-f140-7000-afc6-24fa70e0e2aa",
+            "parentId": "f24d5a10-f9b9-4e16-bafe-da7df79400b7",
+            "side": "include",
+            "sortOrder": 20,
+            "kind": "customer_group",
+            "operator": "in"
+          }
+        ]
+      },
+      "campaignRevision": 2
+    },
+    "treeServer": {
+      "revision": 2,
+      "nodes": [
+        "group:exclude",
+        "group:include",
+        "membership_level:include",
+        "group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include",
+        "customer_group:include"
+      ]
+    },
+    "reopenText": "مشتریان مشمول کمپین\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۲ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nسطح عضویت — سطح عضویت آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nو\nحداقل یکی از این موارد\n۲۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nحذف مجموعه\nمعیار\nگروه مشتریان — گروه آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 2 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 3 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 4 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 5 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 6 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه مشتریان — گروه آزمایشی 7 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nیا\nمعیار\nگروه",
+    "locale_fa": {
+      "document": {
+        "dir": "rtl",
+        "lang": "fa-IR"
+      },
+      "expectDir": "rtl",
+      "labels": [
+        "سطح عضویت — سطح عضویت آزمایشی 1 S08A-8A47576AE32E",
+        "گروه مشتریان — گروه آزمایشی 1 S08A-8A47576AE32E",
+        "گروه مشتریان — گروه آزمایشی 2 S08A-8A47576AE32E"
+      ]
+    },
+    "locale_en": {
+      "document": {
+        "dir": "ltr",
+        "lang": "en-US"
+      },
+      "expectDir": "ltr",
+      "labels": [
+        "Membership level — DEV membership level 1 S08A-8A47576AE32E",
+        "Customer groups — DEV customer group 1 S08A-8A47576AE32E",
+        "Customer groups — DEV customer group 2 S08A-8A47576AE32E"
+      ]
+    },
+    "locale_ru": {
+      "document": {
+        "dir": "ltr",
+        "lang": "ru-RU"
+      },
+      "expectDir": "ltr",
+      "labels": [
+        "Membership level — Тестовый уровень 1 S08A-8A47576AE32E",
+        "Customer groups — Тестовая группа 1 S08A-8A47576AE32E",
+        "Customer groups — Тестовая группа 2 S08A-8A47576AE32E"
+      ]
+    },
+    "rtl_1440": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "id": "s08-mode-all",
+          "w": 341,
+          "h": 44
+        },
+        {
+          "id": "s08-mode-selected",
+          "w": 341,
+          "h": 44
+        },
+        {
+          "id": "s08-excluded",
+          "w": 341,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "rtl_768": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "id": "s08-mode-all",
+          "w": 213,
+          "h": 44
+        },
+        {
+          "id": "s08-mode-selected",
+          "w": 213,
+          "h": 44
+        },
+        {
+          "id": "s08-excluded",
+          "w": 213,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "rtl_480": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "id": "s08-mode-all",
+          "w": 125,
+          "h": 44
+        },
+        {
+          "id": "s08-mode-selected",
+          "w": 125,
+          "h": 44
+        },
+        {
+          "id": "s08-excluded",
+          "w": 125,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "rtl_360": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "id": "s08-mode-all",
+          "w": 85,
+          "h": 44
+        },
+        {
+          "id": "s08-mode-selected",
+          "w": 85,
+          "h": 44
+        },
+        {
+          "id": "s08-excluded",
+          "w": 85,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "auth": {
+      "noActor": 401,
+      "denied": 403
+    },
+    "staleRevision": {
+      "status": 409,
+      "code": "promotion.authoring.revision_conflict"
+    }
+  },
+  "manifest": {
+    "tag": "S08A-8A47576AE32E",
+    "level": "S08A-8A47576AE32E-L01",
+    "levelId": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+    "group": "S08A-8A47576AE32E-G01",
+    "groupId": "01a25a07-f090-7000-bf79-3917b945b838"
+  },
+  "finishedAt": "2026-12-09T09:05:44.692Z"
+}

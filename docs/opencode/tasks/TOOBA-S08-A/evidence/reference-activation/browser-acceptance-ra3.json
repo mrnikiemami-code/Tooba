@@ -1,0 +1,93 @@
+{
+  "stamp": "ra3",
+  "startedAt": "2026-12-09T09:03:43.093Z",
+  "steps": [],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 201,
+      "url": "/v1/admin/promotion-campaigns",
+      "body": "{\"creationId\":\"e4ef9b60-16d0-4689-a43c-4bb6625e2e27\",\"name\":\"S08-A reference activation ra3\",\"effectiveFrom\":\"2026-12-10T05:30:00.000Z\",\"effectiveTo\":\"2026-12-20T14:30:00.000Z\"}"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/e4ef9b60-16d0-4689-a43c-4bb6625e2e27",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/e4ef9b60-16d0-4689-a43c-4bb6625e2e27/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/e4ef9b60-16d0-4689-a43c-4bb6625e2e27/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    }
+  ],
+  "checks": {
+    "campaignId": "e4ef9b60-16d0-4689-a43c-4bb6625e2e27",
+    "createStatus": 201,
+    "smallPickerVisible": true,
+    "smallOptions": "سطح عضویت آزمایشی 1 S08A-8A47576AE32E",
+    "smallFilteredCount": 1,
+    "smallConfirmEnabled": true
+  },
+  "manifest": {
+    "tag": "S08A-8A47576AE32E",
+    "level": "S08A-8A47576AE32E-L01",
+    "levelId": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+    "group": "S08A-8A47576AE32E-G01",
+    "groupId": "01a25a07-f090-7000-bf79-3917b945b838"
+  },
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('s08-audience-confirm')\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" data-testid=\"s08-audience-confirm\" class=\"inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-primary text-primary-foreground\">تأیید انتخاب</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <input type=\"search\" autocomplete=\"off\" aria-label=\"جستجوی مقدار\" value=\"S08A-8A47576AE32E\" placeholder=\"جستجوی مقدار\" data-testid=\"s08-audience-small-search\" class=\"min-h-11 w-full rounded-ds border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary\"/> from <div class=\"relative min-w-0 w-full\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <input type=\"search\" autocomplete=\"off\" aria-label=\"جستجوی مقدار\" value=\"S08A-8A47576AE32E\" placeholder=\"جستجوی مقدار\" data-testid=\"s08-audience-small-search\" class=\"min-h-11 w-full rounded-ds border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary\"/> from <div class=\"relative min-w-0 w-full\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    58 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <input type=\"search\" autocomplete=\"off\" aria-label=\"جستجوی مقدار\" value=\"S08A-8A47576AE32E\" placeholder=\"جستجوی مقدار\" data-testid=\"s08-audience-small-search\" class=\"min-h-11 w-full rounded-ds border border-border bg-surface px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary\"/> from <div class=\"relative min-w-0 w-full\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at D:\\tmp\\s08fe\\reference-activation-acceptance.cjs:73:52"
+}

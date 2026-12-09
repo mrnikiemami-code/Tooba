@@ -1,0 +1,131 @@
+{
+  "stamp": "ra4",
+  "startedAt": "2026-12-09T09:04:34.594Z",
+  "steps": [],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 201,
+      "url": "/v1/admin/promotion-campaigns",
+      "body": "{\"creationId\":\"48aa2830-5b47-4edd-91f9-21096b491270\",\"name\":\"S08-A reference activation ra4\",\"effectiveFrom\":\"2026-12-10T05:30:00.000Z\",\"effectiveTo\":\"2026-12-20T14:30:00.000Z\"}"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/48aa2830-5b47-4edd-91f9-21096b491270",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/48aa2830-5b47-4edd-91f9-21096b491270/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/48aa2830-5b47-4edd-91f9-21096b491270/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel/resolve",
+      "body": "{\"ids\":[\"01a25a07-f065-7000-ad16-7ada4ca9abea\"]}"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    }
+  ],
+  "checks": {
+    "campaignId": "48aa2830-5b47-4edd-91f9-21096b491270",
+    "createStatus": 201,
+    "smallPickerVisible": true,
+    "smallOptions": "سطح عضویت آزمایشی 1 S08A-8A47576AE32E",
+    "smallFilteredCount": 1,
+    "smallConfirmEnabled": true,
+    "afterLevelAdd": "مشتریان مشمول کمپین\nبازگشت\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nشرایط مشتریان هنوز ذخیره نشده‌اند.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nسطح عضویت — سطح عضویت آزمایشی 1 S08A-8A47576AE32E\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان\nافزودن مجموعه\n\nتأیید داخل پنجره انتخاب مشتریان، انتخاب همان معیار را در سرور ذخیره می‌کند.",
+    "largePickerVisible": true,
+    "gridRoleRows": 21
+  },
+  "manifest": {
+    "tag": "S08A-8A47576AE32E",
+    "level": "S08A-8A47576AE32E-L01",
+    "levelId": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+    "group": "S08A-8A47576AE32E-G01",
+    "groupId": "01a25a07-f090-7000-bf79-3917b945b838"
+  },
+  "error": "TypeError: (intermediate value).catch is not a function\n    at D:\\tmp\\s08fe\\reference-activation-acceptance.cjs:86:67"
+}

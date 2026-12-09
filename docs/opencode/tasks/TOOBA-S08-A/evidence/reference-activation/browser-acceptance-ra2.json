@@ -1,0 +1,92 @@
+{
+  "stamp": "ra2",
+  "startedAt": "2026-12-09T09:02:47.117Z",
+  "steps": [],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "status": 201,
+      "url": "/v1/admin/promotion-campaigns",
+      "body": "{\"creationId\":\"6f14a0be-0b26-48c0-be1c-c97ea4be3f84\",\"name\":\"S08-A reference activation ra2\",\"effectiveFrom\":\"2026-12-10T05:30:00.000Z\",\"effectiveTo\":\"2026-12-20T14:30:00.000Z\"}"
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/6f14a0be-0b26-48c0-be1c-c97ea4be3f84",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/6f14a0be-0b26-48c0-be1c-c97ea4be3f84/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/6f14a0be-0b26-48c0-be1c-c97ea4be3f84/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null
+    }
+  ],
+  "checks": {
+    "campaignId": "6f14a0be-0b26-48c0-be1c-c97ea4be3f84",
+    "createStatus": 201,
+    "smallPickerVisible": true,
+    "smallOptions": "سطح عضویت آزمایشی 1 S08A-8A47576AE32E",
+    "smallFilteredCount": 1
+  },
+  "manifest": {
+    "tag": "S08A-8A47576AE32E",
+    "level": "S08A-8A47576AE32E-L01",
+    "levelId": "01a25a07-f065-7000-ad16-7ada4ca9abea",
+    "group": "S08A-8A47576AE32E-G01",
+    "groupId": "01a25a07-f090-7000-bf79-3917b945b838"
+  },
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('s08-audience-small-options').locator('label').filter({ hasText: 'S08A-8A47576AE32E-L01' }).first()\u001b[22m\n\n    at D:\\tmp\\s08fe\\reference-activation-acceptance.cjs:70:23"
+}

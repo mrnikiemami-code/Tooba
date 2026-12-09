@@ -1,0 +1,106 @@
+POST /v1/admin/customer-audience/references/MembershipLevel/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f090-7000-bf79-3917b945b838/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f090-7000-bf79-3917b945b838/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G01 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f09b-7000-99f1-8beb8dd50d29/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f09b-7000-99f1-8beb8dd50d29/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G02 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0a4-7000-b419-0adebe8c5b7b/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0a4-7000-b419-0adebe8c5b7b/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G03 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0ad-7000-96bd-581a072675b1/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0ad-7000-96bd-581a072675b1/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G04 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0b5-7000-92f6-b8e07403ce6a/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0b5-7000-92f6-b8e07403ce6a/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G05 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0bd-7000-ab3d-5d7d0d562164/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0bd-7000-ab3d-5d7d0d562164/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G06 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0c6-7000-9b4b-88ec5083e19a/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0c6-7000-9b4b-88ec5083e19a/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G07 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0ce-7000-9f22-afd220ea69ae/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0ce-7000-9f22-afd220ea69ae/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G08 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0d7-7000-8e2e-c52578bacf97/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0d7-7000-8e2e-c52578bacf97/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G09 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0df-7000-b0b8-fc1a5433f6d8/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0df-7000-b0b8-fc1a5433f6d8/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G10 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0ea-7000-918a-6556eba21eb5/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0ea-7000-918a-6556eba21eb5/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G11 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0f2-7000-a879-364e20283155/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0f2-7000-a879-364e20283155/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G12 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0fa-7000-a862-746d2fd3330a/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f0fa-7000-a862-746d2fd3330a/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G13 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f103-7000-baee-5cb82f8c82cc/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f103-7000-baee-5cb82f8c82cc/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G14 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f10b-7000-9667-21829851c44c/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f10b-7000-9667-21829851c44c/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G15 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f113-7000-99ba-3c3aa800b1a8/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f113-7000-99ba-3c3aa800b1a8/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G16 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f120-7000-8bfc-c2e25a840829/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f120-7000-8bfc-c2e25a840829/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G17 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f128-7000-92b5-ed9aebb939fc/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f128-7000-92b5-ed9aebb939fc/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G18 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f130-7000-824f-168c26640d11/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f130-7000-824f-168c26640d11/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G19 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f138-7000-939a-7a90ee37a01f/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f138-7000-939a-7a90ee37a01f/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G20 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f140-7000-afc6-24fa70e0e2aa/retire 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/resolve 200 
+POST /v1/admin/customer-audience/references/CustomerGroup/01a25a07-f140-7000-afc6-24fa70e0e2aa/retire 409 customer-audience.conflict
+GET /v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S08A-8A47576AE32E-G21 200 
