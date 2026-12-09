@@ -69,11 +69,21 @@ async function prepare() {
   assert(!fs.existsSync(file), "Manifest already exists. Do not repeat writes; inspect exact recorded codes/IDs.");
   // The existing AccessControl bootstrap reconciles only an already assigned system administrator.
   // It cannot self-enroll a caller. Invoke only when the existing authorized admin lacks current catalog grants.
+  const capabilityPath = "/v1/admin/access-control/me/capabilities";
+  const required = ["customeraudience.view", "customeraudience.manage"];
+  const allowed = caps => required.every(id => caps.permissions.some(p =>
+    p.permissionId === id && p.deniedByCeiling === false && p.scopeResourceId == null
+    && (p.scopeKind === 1 || p.scopeKind === "GlobalWithinOwner")));
+  let caps = await ok("GET", capabilityPath);
+  assert.equal(caps.userId.toLowerCase(), actor.toLowerCase(), "Unexpected resolved actor");
   let first = await request("GET", base + "MembershipLevel?activeOnly=true&page=1&pageSize=20");
-  if (first.status === 403) {
+  if (!allowed(caps) || first.status === 403) {
+    assert(caps.roleCodes.includes("platform-admin"), "Not an existing system administrator; no bootstrap performed");
     await ok("POST", "/v1/admin/access-control/bootstrap");
+    caps = await ok("GET", capabilityPath);
     first = await request("GET", base + "MembershipLevel?activeOnly=true&page=1&pageSize=20");
   }
+  assert(allowed(caps), "Required whole-owner view/manage permissions unavailable; no seed mutation performed");
   assert.equal(first.status, 200, "Reference authority unavailable; no seed mutation performed");
   assert.equal(first.data.totalCount, 0, "Expected the previously verified empty active level scope; no unrelated modifications");
   const groups = await list("CustomerGroup");
