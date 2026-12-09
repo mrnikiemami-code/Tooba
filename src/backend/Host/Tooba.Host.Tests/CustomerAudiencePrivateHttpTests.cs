@@ -161,15 +161,19 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             }
             Guid language;
             string[] cultures;
+            AudienceLabelValue[] registryLabels;
             await using (var db = Db<LocalizationDbContext>(connection, LocalizationDbContext.Schema, x => new(x)))
             {
                 language = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.LanguageId).FirstAsync();
                 cultures = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.Culture).ToArrayAsync();
+                registryLabels = (await db.Languages.Where(x => x.IsActive)
+                    .Select(x => new { x.LanguageId, x.Culture }).ToArrayAsync())
+                    .Select(x => new AudienceLabelValue(x.LanguageId, tag + "-" + x.Culture)).ToArray();
             }
             await using (var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x)))
             {
                 db.Masters.Add(AudienceMaster.Create(platformGroup, new(tenant, market, null),
-                    AudienceReferenceKind.CustomerGroup, "G" + platformGroup.ToString("N"), [new(language, tag)], now));
+                    AudienceReferenceKind.CustomerGroup, "G" + platformGroup.ToString("N"), registryLabels, now));
                 db.Masters.Add(AudienceMaster.Create(platformLevel, new(tenant, market, null),
                     AudienceReferenceKind.MembershipLevel, "L" + platformLevel.ToString("N"), [new(language, tag)], now));
                 db.Masters.Add(AudienceMaster.Create(foreignGroup, new(tenant, otherMarket, null),
@@ -204,7 +208,12 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             Assert.Equal(platformGroup, Assert.Single(list.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
             var resolvedGroup = await Send(client, admin, platform + "/references/CustomerGroup/resolve",
                 HttpMethod.Post, new { ids = new[] { platformGroup } }, HttpStatusCode.OK);
-            Assert.Equal(platformGroup, Assert.Single(resolvedGroup.EnumerateArray()).GetProperty("id").GetGuid());
+            var resolvedRow = Assert.Single(resolvedGroup.EnumerateArray());
+            Assert.Equal(platformGroup, resolvedRow.GetProperty("id").GetGuid());
+            var actualLabels = resolvedRow.GetProperty("labels").EnumerateArray().ToDictionary(
+                x => x.GetProperty("languageId").GetGuid(), x => x.GetProperty("text").GetString());
+            Assert.Equal(registryLabels.Length, actualLabels.Count);
+            Assert.All(registryLabels, label => Assert.Equal(label.Text, actualLabels[label.LanguageId]));
             var levels = await Send(client, admin, platform + "/references/MembershipLevel?search=" + tag,
                 HttpMethod.Get, null, HttpStatusCode.OK);
             Assert.Equal(platformLevel, Assert.Single(levels.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
@@ -240,6 +249,17 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 HttpStatusCode.NotFound, "customer-audience.missing");
             if (marketplace)
             {
+                var sellerReferences = await Send(client, sellerA, sellerPath + "/references/CustomerGroup?search=" + tag,
+                    HttpMethod.Get, null, HttpStatusCode.OK);
+                Assert.Equal(1, sellerReferences.GetProperty("totalCount").GetInt32());
+                Assert.Equal(groupA, Assert.Single(sellerReferences.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
+                await Send(client, sellerA, sellerPath + "/references/CustomerGroup/resolve", HttpMethod.Post,
+                    new { ids = new[] { groupB } }, HttpStatusCode.NotFound, "customer-audience.missing");
+                var adminSellerReferences = await Send(client, admin, platform + "/seller/" + a.PartyId.ToString("D")
+                    + "/references/CustomerGroup?search=" + tag, HttpMethod.Get, null, HttpStatusCode.OK);
+                Assert.Equal(groupA, Assert.Single(adminSellerReferences.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
+                await Send(client, new(denied, Guid.Empty, a.PartyId), sellerPath + "/references/CustomerGroup",
+                    HttpMethod.Get, null, HttpStatusCode.Forbidden, "seller.authorization.denied");
                 await BulkAsync(client, sellerA, sellerPath, groupA, tag + "A", ids.Count);
                 await MembersAsync(client, sellerA, sellerPath, groupA, tag + "A", ids);
                 await MembersAsync(client, admin, platform + "/seller/" + a.PartyId.ToString("D"), groupA, tag + "A", ids);
@@ -284,8 +304,24 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             await Write(engine, admin.User, AuthorizationObjectTypes.Permission, "customeraudience.view", AuthorizationRelations.Granted, AuthorizationRelationshipOperation.Delete);
             await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.Forbidden, "admin.authorization.denied");
             await Write(engine, admin.User, AuthorizationObjectTypes.Permission, "customeraudience.view", AuthorizationRelations.Granted);
+            await using (var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x)))
+            {
+                var manage = await db.RolePermissions.SingleAsync(x => x.RoleId == admin.Role && x.PermissionId == "customeraudience.manage");
+                manage.Enabled = false;
+                await db.SaveChangesAsync();
+                await Send(client, admin, platform + "/references/CustomerGroup?search=" + tag, HttpMethod.Get, null, HttpStatusCode.OK);
+                await Send(client, admin, platform + $"/references/CustomerGroup/{platformGroup:D}/retire",
+                    HttpMethod.Post, new { expectedRevision = 1L }, HttpStatusCode.Forbidden, "admin.authorization.denied");
+                manage.Enabled = true;
+                await db.SaveChangesAsync();
+            }
             engine.Fault = true;
-            try { await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.ServiceUnavailable, "admin.authorization.unavailable"); }
+            try
+            {
+                await Send(client, admin, MemberPath(platform, platformGroup), HttpMethod.Get, null, HttpStatusCode.ServiceUnavailable, "admin.authorization.unavailable");
+                await Send(client, admin, platform + "/references/CustomerGroup", HttpMethod.Get, null,
+                    HttpStatusCode.ServiceUnavailable, "admin.authorization.unavailable");
+            }
             finally { engine.Fault = false; }
             await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
             await BulkAsync(client, admin, platform, platformLevel, tag + "A", ids.Count, "SetLevel");
@@ -310,6 +346,8 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 HttpMethod.Post, new { expectedRevision = 1L }, HttpStatusCode.OK);
             Assert.False(retired.GetProperty("isActive").GetBoolean());
             Assert.Equal(2L, retired.GetProperty("revision").GetInt64());
+            await Send(client, admin, platform + $"/references/CustomerGroup/{platformGroup:D}/retire",
+                HttpMethod.Post, new { expectedRevision = 1L }, HttpStatusCode.Conflict, "customer-audience.conflict");
             var activeList = await Send(client, admin, platform + "/references/CustomerGroup?search=" + tag,
                 HttpMethod.Get, null, HttpStatusCode.OK);
             Assert.Equal(0, activeList.GetProperty("totalCount").GetInt32());
