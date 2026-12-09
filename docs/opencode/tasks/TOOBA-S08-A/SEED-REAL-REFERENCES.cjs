@@ -73,7 +73,7 @@ async function prepare() {
   const required = ["customeraudience.view", "customeraudience.manage"];
   const allowed = caps => required.every(id => caps.permissions.some(p =>
     p.permissionId === id && p.deniedByCeiling === false && p.scopeResourceId == null
-    && (p.scopeKind === 1 || p.scopeKind === "GlobalWithinOwner")));
+    && (p.scopeKind === 1 || String(p.scopeKind).toLowerCase() === "globalwithinowner")));
   let caps = await ok("GET", capabilityPath);
   assert.equal(caps.userId.toLowerCase(), actor.toLowerCase(), "Unexpected resolved actor");
   let first = await request("GET", base + "MembershipLevel?activeOnly=true&page=1&pageSize=20");
