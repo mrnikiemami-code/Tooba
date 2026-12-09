@@ -29,6 +29,7 @@ public sealed class CustomerAudienceModule : IToobaModule
             services.AddHostedService<AudienceBulkExpiryWorker>();
         services.AddScoped<IAudienceBulkExpiryPolicy, AudienceBulkExpiryPolicy>();
         services.AddScoped<IAudienceMemberDirectory, AudienceMemberDirectory>();
+        services.AddScoped<IAudienceCandidateDirectory, AudienceCandidateDirectory>();
         services.AddScoped<AudienceBulkPreviewDirectory>();
         services.AddScoped<IAudienceBulkPreviewStore>(sp => sp.GetRequiredService<AudienceBulkPreviewDirectory>());
         services.AddScoped<IAudienceBulkPreparationStore>(sp => sp.GetRequiredService<AudienceBulkPreviewDirectory>());

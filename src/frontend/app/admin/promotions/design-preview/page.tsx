@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { CampaignCustomerSelectionReview, CampaignCustomerTreeReview, CommercialCampaignAdminReview, type CampaignCustomerTreeScope, type CampaignCustomerScope } from "../../../../features/admin-promotions";
+import { CustomerAudienceScreen, type AudienceOwner } from "../../../../features/admin-customer-audience";
 import { PromotionDesignPreviewScreen } from "./design-preview-screen.tsx";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
@@ -18,13 +19,18 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 export default async function AdminPromotionDesignPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ previewOwner?: string; s07Campaign?: string; s07Criterion?: string; s07Side?: string; s07Seller?: string; s08Campaign?: string; s08Seller?: string; s08Workspace?: string }>;
+  searchParams: Promise<{ previewOwner?: string; s07Campaign?: string; s07Criterion?: string; s07Side?: string; s07Seller?: string; s08Campaign?: string; s08Seller?: string; s08Workspace?: string; s08Audience?: string }>;
 }) {
-  const { previewOwner, s07Campaign, s07Criterion, s07Side, s07Seller, s08Campaign, s08Seller, s08Workspace } = await searchParams;
+  const { previewOwner, s07Campaign, s07Criterion, s07Side, s07Seller, s08Campaign, s08Seller, s08Workspace, s08Audience } = await searchParams;
   // Explicit persisted-criterion review only. Never connect preview fixture IDs to mutating APIs.
   const guid = (v: unknown): v is string => typeof v === "string"
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
     && v !== "00000000-0000-0000-0000-000000000000";
+  // CustomerAudience management over the real owner routes in the current admin/seller scope.
+  if (s08Audience === "1" && (s08Seller === undefined || guid(s08Seller))) {
+    const owner: AudienceOwner = s08Seller ? { kind: "admin-seller", sellerPartyId: s08Seller.toLowerCase() } : { kind: "platform" };
+    return <Suspense fallback={null}><div className="p-4 lg:p-6"><CustomerAudienceScreen owner={owner} /></div></Suspense>;
+  }
   if (s08Workspace === "1" && (s08Seller === undefined || guid(s08Seller))) {
     const owner = s08Seller ? { kind: "admin-seller" as const, sellerPartyId: s08Seller.toLowerCase() } : { kind: "platform" as const };
     return <Suspense fallback={null}><div className="p-4 lg:p-6"><CommercialCampaignAdminReview owner={owner} /></div></Suspense>;

@@ -845,6 +845,30 @@ const ADMIN_ERROR_MESSAGES: Record<string, { fa: string; en: string }> = {
     fa: "هم‌زمانی در ثبت ادعا رخ داد؛ دوباره تلاش کنید.",
     en: "A concurrency conflict occurred while recording the claim; try again.",
   },
+  "customer-audience.invalid": {
+    fa: "ورودی نامعتبر است؛ مقادیر را بررسی کنید.",
+    en: "The input is invalid; review the values.",
+  },
+  "customer-audience.missing": {
+    fa: "مرجع در محدوده مجاز پیدا نشد.",
+    en: "The reference was not found in the authorized scope.",
+  },
+  "customer-audience.conflict": {
+    fa: "این مرجع تغییر کرده است؛ وضعیت فعلی بازخوانی می‌شود.",
+    en: "The reference changed; the current state will be reloaded.",
+  },
+  "customer-audience.retired": {
+    fa: "مرجع بازنشسته است و تغییر جدید نمی‌پذیرد.",
+    en: "The reference is retired and does not accept new changes.",
+  },
+  "customer-audience.language_invalid": {
+    fa: "زبان ارسالی در Registry فعال نیست.",
+    en: "The submitted language is not an active registry language.",
+  },
+  "customer-audience.unavailable": {
+    fa: "سرویس مالک داده موقتاً در دسترس نیست؛ نتیجه با همان شناسه بازخوانی شود.",
+    en: "The owner service is temporarily unavailable; re-read the result with the same identity.",
+  },
 };
 
 const TECHNICAL_UI_PATTERNS = [

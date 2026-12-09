@@ -37,6 +37,7 @@ internal static class AudienceEndpoints
         group.MapGet("/references/{kind}/{id:guid}/members", ListMembers);
         group.MapGet("/assignments/{customerUserId:guid}", ReadAssignments);
         group.MapPost("/assignments", Assign);
+        AudienceCandidateEndpoints.Map(group);
         AudienceBulkEndpoints.Map(group);
     }
 

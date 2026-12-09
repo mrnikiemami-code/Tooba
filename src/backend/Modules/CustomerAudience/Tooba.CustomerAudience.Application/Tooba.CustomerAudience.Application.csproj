@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../Tooba.CustomerAudience.Domain/Tooba.CustomerAudience.Domain.csproj" />
     <ProjectReference Include="../Tooba.CustomerAudience.Contracts/Tooba.CustomerAudience.Contracts.csproj" />
+    <ProjectReference Include="../../Order/Tooba.Order.Contracts/Tooba.Order.Contracts.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/Tooba.BuildingBlocks/Tooba.BuildingBlocks.csproj" />
     <PackageReference Include="MediatR" Version="12.5.0" />
   </ItemGroup>
