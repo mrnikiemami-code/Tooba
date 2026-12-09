@@ -1,0 +1,6 @@
+registry (GET /v1/admin/customer-audience/references/MembershipLevel): HTTP 404
+registry body: 
+audience_masters rows in tooba_alpha: 0
+audience_masters rows in tooba_marketplace: 0
+conclusion: no master exists in DEV and the Host does not map the owner registry routes, so no real
+membership-level/customer-group reference can be created, retired or resolved through this Host build.

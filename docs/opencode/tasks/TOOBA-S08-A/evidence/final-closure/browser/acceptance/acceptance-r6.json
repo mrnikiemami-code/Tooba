@@ -1,0 +1,261 @@
+{
+  "stamp": "r6",
+  "startedAt": "2026-12-09T06:52:30.058Z",
+  "steps": [
+    {
+      "at": "2026-12-09T06:52:32.000Z",
+      "k": "create",
+      "v": {
+        "url": "/v1/admin/promotion-campaigns",
+        "status": 201,
+        "body": {
+          "campaignId": "3d870d01-bd7c-4c2d-b22c-b96154674703",
+          "name": "S08-A acceptance r6",
+          "effectiveFrom": "2026-12-10T05:30:00+00:00",
+          "effectiveTo": "2026-12-20T14:30:00+00:00",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "at": "2026-12-09T06:52:32.107Z",
+      "k": "consoleError",
+      "v": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "at": "2026-12-09T06:52:32.108Z",
+      "k": "consoleError",
+      "v": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "at": "2026-12-09T06:52:58.277Z",
+      "k": "dropdown-buttons",
+      "v": []
+    }
+  ],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns",
+      "body": "{\"creationId\":\"3d870d01-bd7c-4c2d-b22c-b96154674703\",\"name\":\"S08-A acceptance r6\",\"effectiveFrom\":\"2026-12-10T05:30:00.000Z\",\"effectiveTo\":\"2026-12-20T14:30:00.000Z\"}",
+      "status": 201
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null,
+      "status": 404
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null,
+      "status": 404
+    },
+    {
+      "label": "workspace",
+      "method": "PUT",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/tree",
+      "body": "{\"expectedCampaignRevision\":1,\"definition\":{\"mode\":\"selected\",\"nodes\":[{\"id\":\"3782f22d-1e1e-4416-ae8d-28bdae9fa17e\",\"parentId\":null,\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/committed/include/ec97c420-f8f1-4a31-8a75-d86db4ca4ec4",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/edit-sessions",
+      "body": "{\"requestId\":\"cfc95290-6590-44f0-ab63-22ccac8392d5\",\"side\":\"include\",\"criterionId\":\"ec97c420-f8f1-4a31-8a75-d86db4ca4ec4\",\"expectedCampaignRevision\":2,\"expectedSetRevision\":0}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/edit-sessions/cfc95290-6590-44f0-ab63-22ccac8392d5/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/edit-sessions/cfc95290-6590-44f0-ab63-22ccac8392d5/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/3d870d01-bd7c-4c2d-b22c-b96154674703/customer-targeting/edit-sessions/cfc95290-6590-44f0-ab63-22ccac8392d5/probe",
+      "body": "{\"expectedRevision\":1,\"ids\":[\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"01a1db2f-e248-7000-8e47-bcc8277adb7f\",\"01a1db20-ac6a-7000-a6ae-1e69089e4419\",\"01a1da9c-7119-",
+      "status": 200
+    }
+  ],
+  "checks": {
+    "createStatus": 201,
+    "campaignId": "3d870d01-bd7c-4c2d-b22c-b96154674703",
+    "createReceiptIdentity": "opaque",
+    "replayStatus": 201,
+    "replaySameId": true,
+    "listIds": [],
+    "excludeReferencePickerNoMasters": "unverified",
+    "saveEnabledAfterDirectCriterion": true,
+    "treeSaveStatus": 200,
+    "treeSaveRequest": {
+      "expectedCampaignRevision": 1,
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "3782f22d-1e1e-4416-ae8d-28bdae9fa17e",
+            "parentId": null,
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "e90c5607-21e5-4f58-9ac7-3ed5e8dcc492",
+            "parentId": null,
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "ec97c420-f8f1-4a31-8a75-d86db4ca4ec4",
+            "parentId": "e90c5607-21e5-4f58-9ac7-3ed5e8dcc492",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      }
+    },
+    "treeSaveResponse": {
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "3782f22d-1e1e-4416-ae8d-28bdae9fa17e",
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "e90c5607-21e5-4f58-9ac7-3ed5e8dcc492",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "ec97c420-f8f1-4a31-8a75-d86db4ca4ec4",
+            "parentId": "e90c5607-21e5-4f58-9ac7-3ed5e8dcc492",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      },
+      "campaignRevision": 2
+    },
+    "treeAfterSaveServer": {
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "3782f22d-1e1e-4416-ae8d-28bdae9fa17e",
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "e90c5607-21e5-4f58-9ac7-3ed5e8dcc492",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "ec97c420-f8f1-4a31-8a75-d86db4ca4ec4",
+            "parentId": "e90c5607-21e5-4f58-9ac7-3ed5e8dcc492",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      },
+      "campaignRevision": 2
+    }
+  },
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('campaign-customer-select-dropdown').locator('button').last()\u001b[22m\n\n    at D:\\tmp\\s08fe\\browser-acceptance2.cjs:120:25"
+}

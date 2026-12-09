@@ -1,0 +1,15 @@
+preview 500000: 3254 ms; SQL commands=2501
+stage 500000: 6117 ms; SQL commands=5003
+confirm attempt 500000: 10328 ms; SQL commands=17; process peak working set bytes=137461760; managed heap bytes=13832984
+confirm 500000: 10332 ms; SQL commands=17
+independent reread 500000: 655 ms; SQL commands=5; process peak working set bytes=137461760; managed heap bytes=20826832
+large member page 500000: 385 ms; SQL commands=5; exact admitted total=499999
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)
+[xUnit.net 00:00:00.04]   Discovering: Tooba.CustomerAudience.Tests
+[xUnit.net 00:00:00.07]   Discovered:  Tooba.CustomerAudience.Tests
+[xUnit.net 00:00:00.08]   Starting:    Tooba.CustomerAudience.Tests
+Fixture drain staged: 0 rows, 0 batches, 7 ms.
+Fixture drain periods: 500000 rows, 100 batches, 4256 ms.
+Fixture drain states: 500000 rows, 100 batches, 3105 ms.
+[xUnit.net 00:00:29.21]   Finished:    Tooba.CustomerAudience.Tests
+

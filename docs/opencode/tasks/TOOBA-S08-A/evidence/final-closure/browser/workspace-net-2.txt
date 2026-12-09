@@ -1,0 +1,38 @@
+REQ | GET | http://localhost:3000/admin/promotions/design-preview?s08Workspace=1 | 
+RES | 200 | http://localhost:3000/admin/promotions/design-preview?s08Workspace=1
+REQ | GET | http://localhost:3000/_next/static/css/app/layout.css?v=1796795744168 | 
+REQ | GET | http://localhost:3000/_next/static/chunks/webpack.js?v=1796795744168 | 
+REQ | GET | http://localhost:3000/_next/static/chunks/main-app.js?v=1796795744168 | 
+REQ | GET | http://localhost:3000/_next/static/chunks/app-pages-internals.js | 
+REQ | GET | http://localhost:3000/_next/static/chunks/app/admin/layout.js | 
+REQ | GET | http://localhost:3000/_next/static/chunks/app/global-error.js | 
+REQ | GET | http://localhost:3000/_next/static/chunks/app/error.js | 
+REQ | GET | http://localhost:3000/_next/static/chunks/app/admin/promotions/design-preview/page.js | 
+REQ | GET | http://localhost:3000/_next/static/chunks/app/layout.js | 
+REQ | GET | http://localhost:3000/_next/static/css/app/admin/promotions/design-preview/page.css?v=1796795744168 | 
+RES | 200 | http://localhost:3000/_next/static/css/app/layout.css?v=1796795744168
+RES | 200 | http://localhost:3000/_next/static/css/app/admin/promotions/design-preview/page.css?v=1796795744168
+RES | 200 | http://localhost:3000/_next/static/chunks/webpack.js?v=1796795744168
+RES | 200 | http://localhost:3000/_next/static/chunks/app/global-error.js
+RES | 200 | http://localhost:3000/_next/static/chunks/app/error.js
+RES | 200 | http://localhost:3000/_next/static/chunks/app-pages-internals.js
+RES | 200 | http://localhost:3000/_next/static/chunks/app/admin/layout.js
+RES | 200 | http://localhost:3000/_next/static/chunks/main-app.js?v=1796795744168
+RES | 200 | http://localhost:3000/_next/static/chunks/app/layout.js
+RES | 200 | http://localhost:3000/_next/static/chunks/app/admin/promotions/design-preview/page.js
+REQ | GET | http://localhost:3000/v1/languages | 
+REQ | GET | http://localhost:3000/_next/static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js | 
+RES | 200 | http://localhost:3000/_next/static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js
+RES | 200 | http://localhost:3000/v1/languages
+REQ | GET | http://localhost:3000/v1/admin/dev-context | 
+REQ | GET | http://localhost:3000/icon.svg?0474389e4838d11f | 
+RES | 200 | http://localhost:3000/v1/admin/dev-context
+REQ | GET | http://localhost:3000/v1/admin/access-control/me/capabilities | 01a036c2-970e-7000-8eb7-94bf5cc2d8db
+RES | 200 | http://localhost:3000/icon.svg?0474389e4838d11f
+RES | 200 | http://localhost:3000/v1/admin/access-control/me/capabilities
+REQ | GET | http://localhost:3000/v1/admin/access-control/me/capabilities | 01a036c2-970e-7000-8eb7-94bf5cc2d8db
+REQ | GET | http://localhost:3000/v1/admin/promotion-campaigns?page=1&pageSize=20 | 01a036c2-970e-7000-8eb7-94bf5cc2d8db
+REQ | GET | http://localhost:3000/v1/admin/promotion-campaigns?page=1&pageSize=20 | 01a036c2-970e-7000-8eb7-94bf5cc2d8db
+RES | 200 | http://localhost:3000/v1/admin/access-control/me/capabilities
+RES | 404 | http://localhost:3000/v1/admin/promotion-campaigns?page=1&pageSize=20
+RES | 404 | http://localhost:3000/v1/admin/promotion-campaigns?page=1&pageSize=20

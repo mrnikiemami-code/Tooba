@@ -1,0 +1,33 @@
+{
+  "stamp": "run2",
+  "steps": [],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "status": 200
+    }
+  ],
+  "checks": {},
+  "probes": {},
+  "error": "page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\"\n    at D:\\tmp\\s08fe\\browser-acceptance.cjs:71:29"
+}

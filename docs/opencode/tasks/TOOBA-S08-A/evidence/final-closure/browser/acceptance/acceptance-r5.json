@@ -1,0 +1,48 @@
+{
+  "stamp": "r5",
+  "startedAt": "2026-12-09T06:50:28.424Z",
+  "steps": [
+    {
+      "at": "2026-12-09T06:50:29.652Z",
+      "k": "consoleError",
+      "v": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "at": "2026-12-09T06:50:29.652Z",
+      "k": "consoleError",
+      "v": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+  ],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/seller/01a030d1-40cb-7000-8abe-6d31739956c5?page=1&pageSize=20",
+      "body": null,
+      "status": 404
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/seller/01a030d1-40cb-7000-8abe-6d31739956c5?page=1&pageSize=20",
+      "body": null,
+      "status": 404
+    }
+  ],
+  "checks": {},
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('commercial-new')\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" data-testid=\"commercial-new\" class=\"inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-primary text-primary-foreground\">ایجاد کمپین</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    58 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not enabled\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at D:\\tmp\\s08fe\\browser-acceptance2.cjs:57:46"
+}

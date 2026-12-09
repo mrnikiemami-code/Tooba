@@ -1,0 +1,574 @@
+{
+  "stamp": "r7",
+  "startedAt": "2026-12-09T06:56:48.703Z",
+  "steps": [
+    {
+      "at": "2026-12-09T06:56:50.648Z",
+      "k": "create",
+      "v": {
+        "url": "/v1/admin/promotion-campaigns",
+        "status": 201,
+        "body": {
+          "campaignId": "72033bac-fb25-40c0-a44f-2a73a38d224b",
+          "name": "S08-A acceptance r7",
+          "effectiveFrom": "2026-12-10T05:30:00+00:00",
+          "effectiveTo": "2026-12-20T14:30:00+00:00",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "at": "2026-12-09T06:56:50.775Z",
+      "k": "consoleError",
+      "v": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "at": "2026-12-09T06:56:50.776Z",
+      "k": "consoleError",
+      "v": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+  ],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns",
+      "body": "{\"creationId\":\"72033bac-fb25-40c0-a44f-2a73a38d224b\",\"name\":\"S08-A acceptance r7\",\"effectiveFrom\":\"2026-12-10T05:30:00.000Z\",\"effectiveTo\":\"2026-12-20T14:30:00.000Z\"}",
+      "status": 201
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null,
+      "status": 404
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+      "body": null,
+      "status": 404
+    },
+    {
+      "label": "workspace",
+      "method": "PUT",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": "{\"expectedCampaignRevision\":1,\"definition\":{\"mode\":\"selected\",\"nodes\":[{\"id\":\"f8130a75-b33a-48b4-9688-9fbf201f0b11\",\"parentId\":null,\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/committed/include/5e11a083-a880-4027-bf33-659e4edffa14",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions",
+      "body": "{\"requestId\":\"a6c3755a-62a8-47cd-ae69-a3cac0b498d0\",\"side\":\"include\",\"criterionId\":\"5e11a083-a880-4027-bf33-659e4edffa14\",\"expectedCampaignRevision\":2,\"expectedSetRevision\":0}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/probe",
+      "body": "{\"expectedRevision\":1,\"ids\":[\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"01a1db2f-e248-7000-8e47-bcc8277adb7f\",\"01a1db20-ac6a-7000-a6ae-1e69089e4419\",\"01a1da9c-7119-",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"9\",\"sort\":[],\"filters\":[]}}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/probe",
+      "body": "{\"expectedRevision\":1,\"ids\":[\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"01a1db2f-e248-7000-8e47-bcc8277adb7f\",\"01a1db20-ac6a-7000-a6ae-1e69089e4419\",\"01a1da9c-7119-",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/matching/preview",
+      "body": "{\"page\":1,\"pageSize\":20,\"search\":\"9\",\"sort\":[],\"filters\":[]}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/select-all",
+      "body": "{\"expectedRevision\":1,\"operationId\":\"1538ef0e-9a33-4778-b9fc-39a57d41f246\",\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"9\",\"sort\":[],\"filters\":[]},\"expectedMatchingCount\":8,\"confirmedFingerprint\":\"566F83",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/candidates/query",
+      "body": "{\"expectedRevision\":2,\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"9\",\"sort\":[],\"filters\":[]}}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/probe",
+      "body": "{\"expectedRevision\":2,\"ids\":[\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"01a1db2f-e248-7000-8e47-bcc8277adb7f\",\"01a1db20-ac6a-7000-a6ae-1e69089e4419\",\"01a1da9c-7119-",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/confirm",
+      "body": "{\"expectedRevision\":2}",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/committed/include/5e11a083-a880-4027-bf33-659e4edffa14",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/committed/include/5e11a083-a880-4027-bf33-659e4edffa14",
+      "body": null,
+      "status": 200
+    },
+    {
+      "label": "reopen",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/committed/include/5e11a083-a880-4027-bf33-659e4edffa14",
+      "body": null,
+      "status": 200
+    }
+  ],
+  "checks": {
+    "createStatus": 201,
+    "campaignId": "72033bac-fb25-40c0-a44f-2a73a38d224b",
+    "createReceiptIdentity": "opaque",
+    "replayStatus": 201,
+    "replaySameId": true,
+    "listTotalAfterReplay": 6,
+    "listIds": [
+      "72033bac-fb25-40c0-a44f-2a73a38d224b",
+      "3d870d01-bd7c-4c2d-b22c-b96154674703",
+      "c72a6494-f5f3-4830-94f8-fceea699ab2a",
+      "29fa7455-f7ba-4176-9e35-705916fc6a21",
+      "1c670fb7-e973-45a3-aa93-32829cccbdcb",
+      "e4f40cee-d86d-4233-8e60-1d1a663a07d5"
+    ],
+    "replaySameIdChangedPayload": {
+      "status": 409,
+      "body": {
+        "type": "about:blank",
+        "title": "The draft has changed or is no longer editable. Reload before continuing.",
+        "status": 409,
+        "instance": "/v1/admin/promotion-campaigns",
+        "errorCode": "promotion.authoring.revision_conflict",
+        "traceId": "804a022e214e0df9a57880b422a03e6f",
+        "correlationId": "ec3e5eb6fbe64441a48c5d46763a95cb",
+        "requestId": "0HNQLNQF3P760:00000002"
+      }
+    },
+    "listTotalAfterChangedReplay": 6,
+    "excludeReferencePickerText": "مشتریان مشمول کمپین\nبازگشت\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nشرایط مشتریان هنوز ذخیره نشده‌اند.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nهر مشتری که با یکی از موارد زیر تطبیق داشته باشد، حتی اگر مشمول باشد، تخفیف نمی‌گیرد.\n\nحداقل یکی از این موارد\n۰ مورد\n\nهنوز معیاری اضافه نشده است\n\nنوع معیار را انتخاب کنید تا فوراً اضافه شود.\n\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان\n\nدریافت مرجع ناموفق بود.\n\nتلاش مجددانصراف\n\nتأیید داخل پنجره انتخاب مشتریان، انتخاب همان معیار را در سرور ذخیره می‌کند.",
+    "treeNodesAfterExcludeAttempt": [],
+    "saveEnabledAfterDirectCriterion": true,
+    "treeSaveStatus": 200,
+    "treeSaveRequest": {
+      "expectedCampaignRevision": 1,
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "f8130a75-b33a-48b4-9688-9fbf201f0b11",
+            "parentId": null,
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "parentId": null,
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "5e11a083-a880-4027-bf33-659e4edffa14",
+            "parentId": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      }
+    },
+    "treeSaveResponse": {
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "f8130a75-b33a-48b4-9688-9fbf201f0b11",
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "5e11a083-a880-4027-bf33-659e4edffa14",
+            "parentId": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      },
+      "campaignRevision": 2
+    },
+    "treeAfterSaveServer": {
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "f8130a75-b33a-48b4-9688-9fbf201f0b11",
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "5e11a083-a880-4027-bf33-659e4edffa14",
+            "parentId": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      },
+      "campaignRevision": 2
+    },
+    "pickerIsLargeDialog": true,
+    "pickerDialogTestId": "s08-select-5e11a083-a880-4027-bf33-659e4edffa14-dialog",
+    "pickerGridRows": 0,
+    "pickerCountLabel": "مشتریان انتخاب‌شده: ۰",
+    "pickerTabAll": true,
+    "pickerTabSelected": true,
+    "pickerGridPageButtons": [
+      "فیلتر پیشرفته",
+      "مشتری",
+      "راه ارتباطی",
+      "تعداد سفارش",
+      "آخرین فعالیت",
+      "وضعیت",
+      "قبلی",
+      "۱",
+      "بعدی"
+    ],
+    "pickerRowCheckboxes": 0,
+    "pickerPicked": 0,
+    "pickerFilterInputs": 11,
+    "pickerRowsAfterFilter": 0,
+    "pickerSelectAllActionVisible": true,
+    "selectAllCommit": {
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/a6c3755a-62a8-47cd-ae69-a3cac0b498d0/select-all"
+    },
+    "selectAllCompletedVisible": true,
+    "pickerConfirmEnabled": true,
+    "pickerConfirmText": "تأیید انتخاب",
+    "editorTextAfterPicker": "مشتریان مشمول کمپین\nبازگشت\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nشرایط مشتریان ذخیره و بازخوانی شد.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nانتخاب مستقیم مشتری\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\n۸ مشتری انتخاب‌شده\nنوع انتخاب را انتخاب کنید…\nانتخاب مستقیم مشتری\nسطح عضویت\nگروه مشتریان\nافزودن مجموعه\n\nتأیید داخل پنجره انتخاب مشتریان، انتخاب همان معیار را در سرور ذخیره می‌کند.",
+    "treeAfterPickerServer": {
+      "definition": {
+        "mode": "selected",
+        "nodes": [
+          {
+            "id": "f8130a75-b33a-48b4-9688-9fbf201f0b11",
+            "side": "exclude",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "any"
+          },
+          {
+            "id": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "group",
+            "operator": "all"
+          },
+          {
+            "id": "5e11a083-a880-4027-bf33-659e4edffa14",
+            "parentId": "d57c2e66-a659-43e6-9321-3cc2578b6912",
+            "side": "include",
+            "sortOrder": 0,
+            "kind": "direct_customer",
+            "operator": "in"
+          }
+        ]
+      },
+      "campaignRevision": 3
+    },
+    "staleRevisionStatus": 409,
+    "staleRevisionCode": "promotion.authoring.revision_conflict",
+    "reopenEditorVisible": true,
+    "reopenHasSavedCriterion": true,
+    "noActorStatus": 401,
+    "noActorCode": "admin.actor.missing",
+    "unrelatedActorStatus": 403,
+    "unrelatedActorCode": "admin.authorization.denied",
+    "headerlessStatus": 401,
+    "noActorCreateStatus": 401,
+    "locale_fa": {
+      "document": {
+        "dir": "rtl",
+        "lang": "fa-IR"
+      },
+      "editor": {
+        "dir": "rtl",
+        "lang": "fa-IR"
+      },
+      "expectDir": "rtl",
+      "headLine": "مشتریان مشمول کمپین"
+    },
+    "locale_en": {
+      "document": {
+        "dir": "ltr",
+        "lang": "en-US"
+      },
+      "editor": {
+        "dir": "ltr",
+        "lang": "en-US"
+      },
+      "expectDir": "ltr",
+      "headLine": "Customers covered by the campaign"
+    },
+    "locale_ru": {
+      "document": {
+        "dir": "ltr",
+        "lang": "ru-RU"
+      },
+      "editor": {
+        "dir": "ltr",
+        "lang": "ru-RU"
+      },
+      "expectDir": "ltr",
+      "headLine": "Customers covered by the campaign"
+    },
+    "rtl_1440": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "t": "s08-mode-all",
+          "w": 341,
+          "h": 44
+        },
+        {
+          "t": "s08-mode-selected",
+          "w": 341,
+          "h": 44
+        },
+        {
+          "t": "s08-excluded",
+          "w": 341,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "rtl_768": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "t": "s08-mode-all",
+          "w": 213,
+          "h": 44
+        },
+        {
+          "t": "s08-mode-selected",
+          "w": 213,
+          "h": 44
+        },
+        {
+          "t": "s08-excluded",
+          "w": 213,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "rtl_480": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "t": "s08-mode-all",
+          "w": 125,
+          "h": 44
+        },
+        {
+          "t": "s08-mode-selected",
+          "w": 125,
+          "h": 44
+        },
+        {
+          "t": "s08-excluded",
+          "w": 125,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    },
+    "rtl_360": {
+      "dir": "rtl",
+      "tabs": [
+        {
+          "t": "s08-mode-all",
+          "w": 85,
+          "h": 44
+        },
+        {
+          "t": "s08-mode-selected",
+          "w": 85,
+          "h": 44
+        },
+        {
+          "t": "s08-excluded",
+          "w": 85,
+          "h": 44
+        }
+      ],
+      "overflow": 0
+    }
+  },
+  "finishedAt": "2026-12-09T06:57:34.226Z"
+}

@@ -1,0 +1,77 @@
+{
+  "stamp": "run3",
+  "steps": [
+    {
+      "at": "2026-12-09T06:40:58.906Z",
+      "k": "create-response",
+      "v": {
+        "status": 201,
+        "body": {
+          "campaignId": "e4f40cee-d86d-4233-8e60-1d1a663a07d5",
+          "name": "S08-A real acceptance run3",
+          "effectiveFrom": "2026-12-10T05:30:00+00:00",
+          "effectiveTo": "2026-12-20T14:30:00+00:00",
+          "revision": 1
+        }
+      }
+    }
+  ],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns",
+      "status": 201
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/e4f40cee-d86d-4233-8e60-1d1a663a07d5",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/e4f40cee-d86d-4233-8e60-1d1a663a07d5/customer-targeting/tree",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/e4f40cee-d86d-4233-8e60-1d1a663a07d5/customer-targeting/tree",
+      "status": 200
+    }
+  ],
+  "checks": {
+    "createStatus": 201,
+    "campaignId": "e4f40cee-d86d-4233-8e60-1d1a663a07d5",
+    "duplicateNewNameStatus": 201,
+    "listCountAfterDuplicate": 2
+  },
+  "probes": {},
+  "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('campaign-customer-select') to be visible\u001b[22m\n\n    at D:\\tmp\\s08fe\\browser-acceptance.cjs:90:56"
+}

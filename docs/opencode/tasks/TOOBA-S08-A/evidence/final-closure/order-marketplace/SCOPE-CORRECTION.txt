@@ -1,0 +1,4 @@
+Failed attempts (no checkout customers in that scope; kept for transparency):
+seller 01a22980-af8c-7000-898f-2de6244022d9: The specified DEV scope has no checkout customers (exit 1, 2026-12-09)
+seller 01a22980-afe3-7000-8a21-d2c83ee0659b: The specified DEV scope has no checkout customers (exit 1, 2026-12-09)
+checkout rows in tooba_marketplace: 3, all IR, all seller_party_id=22222222-2222-2222-2222-222222222222; seller 22222222... run exited 0 (see test.log/order-provider.trx).

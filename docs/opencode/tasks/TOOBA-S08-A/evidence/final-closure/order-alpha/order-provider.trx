@@ -1,0 +1,70 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="902c8f44-3b73-427a-a23e-bcd015179716" name="User@USER-PC 2026-12-09 09:22:37" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-09T09:22:37.6182211+03:30" queuing="2026-12-09T09:22:37.6182214+03:30" start="2026-12-09T09:22:30.2655594+03:30" finish="2026-12-09T09:22:37.6209480+03:30" />
+  <TestSettings name="default" id="c7979a8a-44ae-4d29-b4ab-59376f4abc43">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-09_09_22_37" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="ed7f7cc4-2968-4f92-bd6d-0e47db7a5634" testId="2ade5968-2a78-d22d-a24a-ffcc00ea1fe9" testName="Tooba.Order.Tests.Architecture.AdminCustomerSelectionProviderTests.Scoped_count_stream_filter_page_and_admission_match_real_order_population" computerName="USER-PC" duration="00:00:01.4440960" startTime="2026-12-09T09:22:37.5614635+03:30" endTime="2026-12-09T09:22:37.5614720+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ed7f7cc4-2968-4f92-bd6d-0e47db7a5634">
+      <Output>
+        <StdOut>Real Order scoped count: 8; elapsed 34 ms.&#xD;
+Real Order scoped stream: 8; elapsed 15 ms; SQL readers 1.&#xD;
+Actual Order scale: 15k=NOT_RUN; 500k=NOT_RUN.&#xD;
+Order plan count: planning 0.101 ms; execution 0.043 ms.&#xD;
+Aggregate; index=-; rows=1; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+  Aggregate; index=-; rows=8; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+    Hash Join; index=-; rows=11; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+      Seq Scan; index=-; rows=11; loops=1; shared hit/read=2/0; temp read/write=0/0&#xD;
+      Hash; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+        Seq Scan; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+Order plan stream: planning 0.084 ms; execution 0.026 ms.&#xD;
+Unique; index=-; rows=8; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+  Sort; index=-; rows=11; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+    Hash Join; index=-; rows=11; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+      Seq Scan; index=-; rows=11; loops=1; shared hit/read=2/0; temp read/write=0/0&#xD;
+      Hash; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+        Seq Scan; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+Real Order explicit admission: 9 requested; 6 ms; SQL readers 1.&#xD;
+Order plan explicit-admission: planning 0.175 ms; execution 0.030 ms.&#xD;
+Unique; index=-; rows=8; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+  Sort; index=-; rows=11; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+    Hash Join; index=-; rows=11; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+      Seq Scan; index=-; rows=11; loops=1; shared hit/read=2/0; temp read/write=0/0&#xD;
+      Hash; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+        Seq Scan; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+Real Order selected-first: 8 matched; 6 ms; SQL readers 1.&#xD;
+Order plan selected-first: planning 0.077 ms; execution 0.035 ms.&#xD;
+Aggregate; index=-; rows=8; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+  Hash Join; index=-; rows=11; loops=1; shared hit/read=3/0; temp read/write=0/0&#xD;
+    Seq Scan; index=-; rows=11; loops=1; shared hit/read=2/0; temp read/write=0/0&#xD;
+    Hash; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+      Seq Scan; index=-; rows=11; loops=1; shared hit/read=1/0; temp read/write=0/0&#xD;
+Scope, exact identity digest, aggregate filter, page/hydration and 20/200 bounds verified.</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.Order.Tests.Architecture.AdminCustomerSelectionProviderTests.Scoped_count_stream_filter_page_and_admission_match_real_order_population" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\order\tooba.order.tests\bin\debug\net8.0\tooba.order.tests.dll" id="2ade5968-2a78-d22d-a24a-ffcc00ea1fe9">
+      <Execution id="ed7f7cc4-2968-4f92-bd6d-0e47db7a5634" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Order\Tooba.Order.Tests\bin\Debug\net8.0\Tooba.Order.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.Order.Tests.Architecture.AdminCustomerSelectionProviderTests" name="Scoped_count_stream_filter_page_and_admission_match_real_order_population" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="2ade5968-2a78-d22d-a24a-ffcc00ea1fe9" executionId="ed7f7cc4-2968-4f92-bd6d-0e47db7a5634" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:05.51]   Discovering: Tooba.Order.Tests&#xD;
+[xUnit.net 00:00:05.58]   Discovered:  Tooba.Order.Tests&#xD;
+[xUnit.net 00:00:05.58]   Starting:    Tooba.Order.Tests&#xD;
+[xUnit.net 00:00:07.05]   Finished:    Tooba.Order.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

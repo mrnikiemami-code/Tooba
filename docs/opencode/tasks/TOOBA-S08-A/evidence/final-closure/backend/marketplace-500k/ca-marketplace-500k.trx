@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="52bf244b-c026-4177-a22e-1a3d59e9866d" name="User@USER-PC 2026-12-09 10:03:04" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-09T10:03:04.0613908+03:30" queuing="2026-12-09T10:03:04.0613911+03:30" start="2026-12-09T10:02:31.9871641+03:30" finish="2026-12-09T10:03:04.0639260+03:30" />
+  <TestSettings name="default" id="073fe2d8-e545-421a-ae81-702700a55a36">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-09_10_03_04" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="f819a4bf-3dcf-4926-9756-b2cd64c30498" testId="0a7c2bd2-7323-2645-c7dd-3428b488a6c1" testName="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000" computerName="USER-PC" duration="00:00:31.6439928" startTime="2026-12-09T10:03:04.0028320+03:30" endTime="2026-12-09T10:03:04.0028416+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f819a4bf-3dcf-4926-9756-b2cd64c30498">
+      <Output>
+        <StdOut>preview 500000: 4016 ms; SQL commands=2501&#xD;
+stage 500000: 7838 ms; SQL commands=5003&#xD;
+confirm attempt 500000: 10203 ms; SQL commands=17; process peak working set bytes=135344128; managed heap bytes=12191672&#xD;
+confirm 500000: 10207 ms; SQL commands=17&#xD;
+independent reread 500000: 679 ms; SQL commands=5; process peak working set bytes=135794688; managed heap bytes=11495128&#xD;
+large member page 500000: 341 ms; SQL commands=5; exact admitted total=499999</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests.Stage_confirm_and_replay_500000" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\modules\customeraudience\tooba.customeraudience.tests\bin\debug\net8.0\tooba.customeraudience.tests.dll" id="0a7c2bd2-7323-2645-c7dd-3428b488a6c1">
+      <Execution id="f819a4bf-3dcf-4926-9756-b2cd64c30498" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\CustomerAudience\Tooba.CustomerAudience.Tests\bin\Debug\net8.0\Tooba.CustomerAudience.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="Tooba.CustomerAudience.Tests.Infrastructure.AudienceBulkProviderTests" name="Stage_confirm_and_replay_500000" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="0a7c2bd2-7323-2645-c7dd-3428b488a6c1" executionId="f819a4bf-3dcf-4926-9756-b2cd64c30498" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:00.05]   Discovering: Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:00.08]   Discovered:  Tooba.CustomerAudience.Tests&#xD;
+[xUnit.net 00:00:00.09]   Starting:    Tooba.CustomerAudience.Tests&#xD;
+Fixture drain staged: 0 rows, 0 batches, 8 ms.&#xD;
+Fixture drain periods: 500000 rows, 100 batches, 4172 ms.&#xD;
+Fixture drain states: 500000 rows, 100 batches, 3386 ms.&#xD;
+[xUnit.net 00:00:31.75]   Finished:    Tooba.CustomerAudience.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

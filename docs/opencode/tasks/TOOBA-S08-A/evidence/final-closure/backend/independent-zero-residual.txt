@@ -1,0 +1,16 @@
+Independent zero-residual check after 500K lifecycle rerun 2026-12-09T06:33:25Z
+system_identifier tooba_alpha: 7644592530349551654
+tooba_alpha|masters=0
+tooba_alpha|labels=0
+tooba_alpha|states=0
+tooba_alpha|periods=0
+tooba_alpha|ops=0
+tooba_alpha|rows=0
+tooba_alpha|prepared_xacts=0
+tooba_marketplace|ops=0
+tooba_marketplace|masters=0
+tooba_marketplace|labels=0
+tooba_marketplace|prepared_xacts=0
+tooba_marketplace|rows=0
+tooba_marketplace|states=0
+tooba_marketplace|periods=0

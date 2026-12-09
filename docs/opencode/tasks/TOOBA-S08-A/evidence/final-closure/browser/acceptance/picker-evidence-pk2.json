@@ -1,0 +1,73 @@
+{
+  "stamp": "pk2",
+  "campaignId": "72033bac-fb25-40c0-a44f-2a73a38d224b",
+  "checks": {
+    "gridRows": 0,
+    "countLabel": "مشتریان انتخاب‌شده: ۸",
+    "countLabelAfterRowPick": "مشتریان انتخاب‌شده: ۸",
+    "editorAfterCancel": "مشتریان مشمول کمپین\nبازخوانی از سرور\nذخیره شرایط مشتریان\n\nمشتریان مشمول و مستثنی را از همین بخش مدیریت کنید.\n\nهمه مشتریان\nانتخاب پویا\nمشتریان مستثنی\n۰\n\nتعریف مخاطب پویا\n\nهمه این موارد\n۱ مورد\nهمه\nحداقل یکی\nنتیجه برعکس شود\nمعیار\nانتخاب مستقیم مشتری\nشامل موارد انتخاب‌شده باشد\nشامل موارد انتخاب‌شده نباشد\n۸ مشتری انتخاب‌شده\nانتخاب مستقیم مشتری\n\nجستجوی سریع و پیشرفته، انتخاب در صفحه‌های مختلف و بازبینی "
+  },
+  "steps": [],
+  "network": [
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/access-control/me/capabilities",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/tree",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/committed/include/5e11a083-a880-4027-bf33-659e4edffa14",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/committed/include/5e11a083-a880-4027-bf33-659e4edffa14",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions",
+      "body": "{\"requestId\":\"53fb334e-ae90-48a1-bada-76fe9fc96f1a\",\"side\":\"include\",\"criterionId\":\"5e11a083-a880-4027-bf33-659e4edffa14\",\"expectedCampaignRevision\":3,\"expected"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/53fb334e-ae90-48a1-bada-76fe9fc96f1a/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/53fb334e-ae90-48a1-bada-76fe9fc96f1a/candidates/query",
+      "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "/v1/admin/promotion-campaigns/72033bac-fb25-40c0-a44f-2a73a38d224b/customer-targeting/edit-sessions/53fb334e-ae90-48a1-bada-76fe9fc96f1a/probe",
+      "body": "{\"expectedRevision\":1,\"ids\":[\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"01a1db2f-e248-7000-8e47-bcc8277adb7f\",\"01a1db20-ac6a"
+    }
+  ]
+}

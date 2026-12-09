@@ -1,0 +1,159 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="e5c066e0-05a0-4876-bde2-8b5a63964ef3" name="User@USER-PC 2026-12-09 09:14:45" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-09T09:14:45.0582463+03:30" queuing="2026-12-09T09:14:45.0582466+03:30" start="2026-12-09T09:14:21.9621877+03:30" finish="2026-12-09T09:14:58.7391193+03:30" />
+  <TestSettings name="default" id="dc294f8a-dde7-48b7-8751-223ed32bf03a">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-09_09_14_45" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="a54a0af1-af53-415d-94d4-a566fca8246e" testId="641d4e4c-03b1-0051-f2e8-71cfb0452b02" testName="Tooba.Host.Tests.MerchandisingCampaignFoundationTests.Merchandising_campaign_foundation_covers_required_cases" computerName="USER-PC" duration="00:00:00.4912350" startTime="2026-12-09T09:14:52.6387930+03:30" endTime="2026-12-09T09:14:54.8425893+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a54a0af1-af53-415d-94d4-a566fca8246e" />
+    <UnitTestResult executionId="492b7385-9661-4e4e-bf0b-daf0b437509e" testId="0a10eea0-7a12-c64e-54fc-55371eefaa6a" testName="Tooba.Host.Tests.MerchandisingCampaignAdminTests.Admin_list_create_publish_schedule_and_archive_on_postgres" computerName="USER-PC" duration="00:00:00.3497165" startTime="2026-12-09T09:14:56.5937064+03:30" endTime="2026-12-09T09:14:58.6758774+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="492b7385-9661-4e4e-bf0b-daf0b437509e" />
+    <UnitTestResult executionId="d7ceeeaf-b74c-4617-ad91-5f6405a01ab7" testId="e0666f96-89bf-ca55-5cdc-eb66ea57f15b" testName="Tooba.Host.Tests.MerchandisingCampaignRuntimeTests.Merchandising_campaign_runtime_selection_availability_locale_price_and_seed" computerName="USER-PC" duration="00:00:03.4389436" startTime="2026-12-09T09:14:47.5135705+03:30" endTime="2026-12-09T09:14:52.6381253+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d7ceeeaf-b74c-4617-ad91-5f6405a01ab7" />
+    <UnitTestResult executionId="01ee51af-f8c8-4969-99c4-e280677b612b" testId="aadcfe63-0ccf-269c-b284-6bf67bed374f" testName="Tooba.Host.Tests.MerchandisingCampaignAdminTests.Admin_endpoints_hide_raw_amazing_code_and_qualifiers" computerName="USER-PC" duration="00:00:00.0018300" startTime="2026-12-09T09:14:54.8431653+03:30" endTime="2026-12-09T09:14:56.5933449+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="01ee51af-f8c8-4969-99c4-e280677b612b" />
+    <UnitTestResult executionId="3baf27ca-3874-4af1-8fb2-f092e963d281" testId="3497e464-507b-1bf8-b299-94f4d8e2f871" testName="Tooba.Host.Tests.ProductVariantMatrixTests.Empty_axes_message_and_no_fake_singleton" computerName="USER-PC" duration="00:00:01.6931064" startTime="2026-12-09T09:14:41.1724310+03:30" endTime="2026-12-09T09:14:45.0374631+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3baf27ca-3874-4af1-8fb2-f092e963d281" />
+    <UnitTestResult executionId="be74199d-b698-4738-9ac7-7d7117d13dc3" testId="da60ebff-af18-1c39-8d73-a161003ba8c2" testName="Tooba.Host.Tests.CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted" computerName="USER-PC" duration="00:00:00.0010000" startTime="2026-12-09T09:14:58.6765670+03:30" endTime="2026-12-09T09:14:58.6804965+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="NotExecuted" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="be74199d-b698-4738-9ac7-7d7117d13dc3">
+      <Output>
+        <ErrorInfo>
+          <Message>Explicit verified DEV preflight required; not a PASS.</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="3788f968-442c-47f2-b5b2-c700aee34619" testId="591fc24d-4297-d9a2-66a6-483f08591303" testName="Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact" computerName="USER-PC" duration="00:00:00.7823617" startTime="2026-12-09T09:14:45.0486135+03:30" endTime="2026-12-09T09:14:47.5097351+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3788f968-442c-47f2-b5b2-c700aee34619">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Contains() Failure: Sub-string not found&#xD;
+String:    "catalog.attribute.variant_axis.value_kind"···&#xD;
+Not found: "گزینه‌دار"</Message>
+          <StackTrace>   at Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\ProductVariantMatrixTests.cs:line 260&#xD;
+   at Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\ProductVariantMatrixTests.cs:line 297&#xD;
+--- End of stack trace from previous location ---</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.Host.Tests.MerchandisingCampaignFoundationTests.Merchandising_campaign_foundation_covers_required_cases" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="641d4e4c-03b1-0051-f2e8-71cfb0452b02">
+      <Execution id="a54a0af1-af53-415d-94d4-a566fca8246e" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.MerchandisingCampaignFoundationTests" name="Merchandising_campaign_foundation_covers_required_cases" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.ProductVariantMatrixTests.Empty_axes_message_and_no_fake_singleton" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="3497e464-507b-1bf8-b299-94f4d8e2f871">
+      <Execution id="3baf27ca-3874-4af1-8fb2-f092e963d281" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.ProductVariantMatrixTests" name="Empty_axes_message_and_no_fake_singleton" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.MerchandisingCampaignAdminTests.Admin_list_create_publish_schedule_and_archive_on_postgres" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="0a10eea0-7a12-c64e-54fc-55371eefaa6a">
+      <Execution id="492b7385-9661-4e4e-bf0b-daf0b437509e" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.MerchandisingCampaignAdminTests" name="Admin_list_create_publish_schedule_and_archive_on_postgres" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.MerchandisingCampaignAdminTests.Admin_endpoints_hide_raw_amazing_code_and_qualifiers" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="aadcfe63-0ccf-269c-b284-6bf67bed374f">
+      <Execution id="01ee51af-f8c8-4969-99c4-e280677b612b" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.MerchandisingCampaignAdminTests" name="Admin_endpoints_hide_raw_amazing_code_and_qualifiers" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="591fc24d-4297-d9a2-66a6-483f08591303">
+      <Execution id="3788f968-442c-47f2-b5b2-c700aee34619" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.ProductVariantMatrixTests" name="Matrix_generation_reconcile_readiness_and_category_impact" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="da60ebff-af18-1c39-8d73-a161003ba8c2">
+      <Execution id="be74199d-b698-4738-9ac7-7d7117d13dc3" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.CatalogWorkspaceInactiveAxisDevTests" name="Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.MerchandisingCampaignRuntimeTests.Merchandising_campaign_runtime_selection_availability_locale_price_and_seed" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="e0666f96-89bf-ca55-5cdc-eb66ea57f15b">
+      <Execution id="d7ceeeaf-b74c-4617-ad91-5f6405a01ab7" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.MerchandisingCampaignRuntimeTests" name="Merchandising_campaign_runtime_selection_availability_locale_price_and_seed" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="641d4e4c-03b1-0051-f2e8-71cfb0452b02" executionId="a54a0af1-af53-415d-94d4-a566fca8246e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0a10eea0-7a12-c64e-54fc-55371eefaa6a" executionId="492b7385-9661-4e4e-bf0b-daf0b437509e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e0666f96-89bf-ca55-5cdc-eb66ea57f15b" executionId="d7ceeeaf-b74c-4617-ad91-5f6405a01ab7" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="aadcfe63-0ccf-269c-b284-6bf67bed374f" executionId="01ee51af-f8c8-4969-99c4-e280677b612b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3497e464-507b-1bf8-b299-94f4d8e2f871" executionId="3baf27ca-3874-4af1-8fb2-f092e963d281" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="da60ebff-af18-1c39-8d73-a161003ba8c2" executionId="be74199d-b698-4738-9ac7-7d7117d13dc3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="591fc24d-4297-d9a2-66a6-483f08591303" executionId="3788f968-442c-47f2-b5b2-c700aee34619" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="7" executed="6" passed="5" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.3+b1b99bdeb3 (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:18.73]   Discovering: Tooba.Host.Tests&#xD;
+[xUnit.net 00:00:18.91]   Discovered:  Tooba.Host.Tests&#xD;
+[xUnit.net 00:00:18.92]   Starting:    Tooba.Host.Tests&#xD;
+[testcontainers.org 00:00:00.05] Connected to Docker:&#xD;
+  Host: npipe://./pipe/docker_engine&#xD;
+  Server Version: 29.4.2&#xD;
+  Kernel Version: 6.6.87.2-microsoft-standard-WSL2&#xD;
+  API Version: 1.54&#xD;
+  Operating System: Docker Desktop&#xD;
+  Total Memory: 31.22 GB&#xD;
+  Labels: &#xD;
+    com.docker.desktop.address=npipe://\\.\pipe\docker_cli&#xD;
+[testcontainers.org 00:00:00.17] Docker container 9c3241c9fe62 created&#xD;
+[testcontainers.org 00:00:00.20] Start Docker container 9c3241c9fe62&#xD;
+[testcontainers.org 00:00:00.34] Wait for Docker container 9c3241c9fe62 to complete readiness checks&#xD;
+[testcontainers.org 00:00:00.34] Docker container 9c3241c9fe62 ready&#xD;
+[testcontainers.org 00:00:00.45] Docker container af7a85e9917d created&#xD;
+[testcontainers.org 00:00:00.47] Start Docker container af7a85e9917d&#xD;
+[testcontainers.org 00:00:00.61] Wait for Docker container af7a85e9917d to complete readiness checks&#xD;
+[testcontainers.org 00:00:00.63] Execute "pg_isready --host localhost --dbname tooba_product_variant_matrix --username tooba" at Docker container af7a85e9917d&#xD;
+[testcontainers.org 00:00:01.74] Execute "pg_isready --host localhost --dbname tooba_product_variant_matrix --username tooba" at Docker container af7a85e9917d&#xD;
+[testcontainers.org 00:00:01.81] Docker container af7a85e9917d ready&#xD;
+[testcontainers.org 00:00:03.51] Delete Docker container af7a85e9917d&#xD;
+[testcontainers.org 00:00:03.90] Docker container 137504a17652 created&#xD;
+[testcontainers.org 00:00:03.90] Start Docker container 137504a17652&#xD;
+[testcontainers.org 00:00:04.06] Wait for Docker container 137504a17652 to complete readiness checks&#xD;
+[testcontainers.org 00:00:04.07] Execute "pg_isready --host localhost --dbname tooba_product_variant_matrix --username tooba" at Docker container 137504a17652&#xD;
+[testcontainers.org 00:00:05.14] Execute "pg_isready --host localhost --dbname tooba_product_variant_matrix --username tooba" at Docker container 137504a17652&#xD;
+[testcontainers.org 00:00:05.20] Docker container 137504a17652 ready&#xD;
+[testcontainers.org 00:00:05.99] Delete Docker container 137504a17652&#xD;
+[xUnit.net 00:00:25.29]       Assert.Contains() Failure: Sub-string not found&#xD;
+[xUnit.net 00:00:25.29]       String:    "catalog.attribute.variant_axis.value_kind"···&#xD;
+[xUnit.net 00:00:25.29]       Not found: "گزینه‌دار"&#xD;
+[xUnit.net 00:00:25.29]       Stack Trace:&#xD;
+[xUnit.net 00:00:25.29]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\ProductVariantMatrixTests.cs(260,0): at Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact()&#xD;
+[xUnit.net 00:00:25.29]         D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\ProductVariantMatrixTests.cs(297,0): at Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact()&#xD;
+[xUnit.net 00:00:25.29]         --- End of stack trace from previous location ---&#xD;
+[testcontainers.org 00:00:06.36] Docker container fc959593623f created&#xD;
+[testcontainers.org 00:00:06.37] Start Docker container fc959593623f&#xD;
+[testcontainers.org 00:00:06.53] Wait for Docker container fc959593623f to complete readiness checks&#xD;
+[testcontainers.org 00:00:06.54] Execute "pg_isready --host localhost --dbname tooba_merch_runtime --username tooba" at Docker container fc959593623f&#xD;
+[testcontainers.org 00:00:07.62] Execute "pg_isready --host localhost --dbname tooba_merch_runtime --username tooba" at Docker container fc959593623f&#xD;
+[testcontainers.org 00:00:07.69] Docker container fc959593623f ready&#xD;
+[testcontainers.org 00:00:11.13] Delete Docker container fc959593623f&#xD;
+[testcontainers.org 00:00:11.52] Docker container 2a06153b069c created&#xD;
+[testcontainers.org 00:00:11.52] Start Docker container 2a06153b069c&#xD;
+[testcontainers.org 00:00:11.70] Wait for Docker container 2a06153b069c to complete readiness checks&#xD;
+[testcontainers.org 00:00:11.71] Execute "pg_isready --host localhost --dbname tooba_merch_promo --username tooba" at Docker container 2a06153b069c&#xD;
+[testcontainers.org 00:00:12.78] Execute "pg_isready --host localhost --dbname tooba_merch_promo --username tooba" at Docker container 2a06153b069c&#xD;
+[testcontainers.org 00:00:12.83] Docker container 2a06153b069c ready&#xD;
+[testcontainers.org 00:00:13.33] Delete Docker container 2a06153b069c&#xD;
+[testcontainers.org 00:00:13.70] Docker container 80c4f6461433 created&#xD;
+[testcontainers.org 00:00:13.71] Start Docker container 80c4f6461433&#xD;
+[testcontainers.org 00:00:13.91] Wait for Docker container 80c4f6461433 to complete readiness checks&#xD;
+[testcontainers.org 00:00:13.92] Execute "pg_isready --host localhost --dbname tooba_merch_admin --username tooba" at Docker container 80c4f6461433&#xD;
+[testcontainers.org 00:00:14.99] Execute "pg_isready --host localhost --dbname tooba_merch_admin --username tooba" at Docker container 80c4f6461433&#xD;
+[testcontainers.org 00:00:15.05] Docker container 80c4f6461433 ready&#xD;
+[testcontainers.org 00:00:15.06] Delete Docker container 80c4f6461433&#xD;
+[testcontainers.org 00:00:15.45] Docker container fbc4686ec53b created&#xD;
+[testcontainers.org 00:00:15.45] Start Docker container fbc4686ec53b&#xD;
+[testcontainers.org 00:00:15.62] Wait for Docker container fbc4686ec53b to complete readiness checks&#xD;
+[testcontainers.org 00:00:15.63] Execute "pg_isready --host localhost --dbname tooba_merch_admin --username tooba" at Docker container fbc4686ec53b&#xD;
+[testcontainers.org 00:00:16.71] Execute "pg_isready --host localhost --dbname tooba_merch_admin --username tooba" at Docker container fbc4686ec53b&#xD;
+[testcontainers.org 00:00:16.76] Docker container fbc4686ec53b ready&#xD;
+[testcontainers.org 00:00:17.12] Delete Docker container fbc4686ec53b&#xD;
+[xUnit.net 00:00:36.46]       Explicit verified DEV preflight required; not a PASS.&#xD;
+[xUnit.net 00:00:36.46]   Finished:    Tooba.Host.Tests&#xD;
+Test 'Tooba.Host.Tests.CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted' was skipped in the test run.&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="USER-PC" outcome="Error" timestamp="2026-12-09T09:14:47.5111499+03:30">
+        <Text>[xUnit.net 00:00:25.29]     Tooba.Host.Tests.ProductVariantMatrixTests.Matrix_generation_reconcile_readiness_and_category_impact [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="USER-PC" outcome="Warning" timestamp="2026-12-09T09:14:58.6811665+03:30">
+        <Text>[xUnit.net 00:00:36.46]     Tooba.Host.Tests.CatalogWorkspaceInactiveAxisDevTests.Inactive_bound_axis_is_rejected_and_same_active_axis_is_accepted [SKIP]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

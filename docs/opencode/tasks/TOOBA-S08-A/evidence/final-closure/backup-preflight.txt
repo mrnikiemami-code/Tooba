@@ -1,0 +1,29 @@
+# Preflight — 2026-12-09 (final closure), read-only except backup
+Source HEAD: e2cbd702a30e2df524ad242b87e23e1008f401e1 (ff from 41f93604b; origin/opencode/iso-agents-002 equal)
+Architect commits verified: 5e6546558, e6e99f8a2, 493ae51ae, 7bc8fa930, 6f931db5e, e2cbd702a (13 files)
+Backups (inside postgres-db container, not committed — contain data):
+  /var/lib/postgresql/alpha-finalclosure-backup.dump  sha256 a9f6f23813f3460affb56ee614ab552098a200611511a8467bf25d5276dc2aea  3687342 B  (pg_restore -l OK)
+  /var/lib/postgresql/mkt-finalclosure-backup.dump    sha256 5ce7f3432bcc3e04524be3bab35e031c6ac669148ecb131762976729f374c05e   903797 B  (pg_restore -l OK)
+tooba_alpha|7644592530349551654|0|0|0|0|0
+ERROR:  relation "__EFMigrationsHistory" does not exist
+LINE 1: ...ence.audience_masters); SELECT "MigrationId" FROM "__EFMigra...
+                                                             ^
+tooba_marketplace|7644592530349551654|0|0|0|0|0
+ERROR:  relation "__EFMigrationsHistory" does not exist
+LINE 1: ...ence.audience_masters); SELECT "MigrationId" FROM "__EFMigra...
+                                                             ^
+next=200
+ERROR:  column "MigrationId" does not exist
+LINE 1: SELECT max("MigrationId") FROM customer_audience.__ef_migrat...
+                   ^
+HINT:  Perhaps you meant to reference the column "__ef_migrations_history.migration_id".
+ERROR:  column "MigrationId" does not exist
+LINE 1: SELECT max("MigrationId") FROM customer_audience.__ef_migrat...
+                   ^
+HINT:  Perhaps you meant to reference the column "__ef_migrations_history.migration_id".
+tooba_alpha ca max: 20261208080101_AddAudienceBulkOperations
+tooba_alpha promotion max: 20261208155037_CampaignMarketScope
+tooba_alpha promotion count: 18
+tooba_marketplace ca max: 20261208080101_AddAudienceBulkOperations
+tooba_marketplace promotion max: 20261208155037_CampaignMarketScope
+tooba_marketplace promotion count: 18

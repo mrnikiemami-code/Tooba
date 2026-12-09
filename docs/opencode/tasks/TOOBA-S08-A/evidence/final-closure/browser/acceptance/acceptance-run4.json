@@ -1,0 +1,90 @@
+{
+  "stamp": "run4",
+  "steps": [
+    {
+      "at": "2026-12-09T06:42:11.674Z",
+      "k": "create-response",
+      "v": {
+        "status": 201,
+        "body": {
+          "campaignId": "29fa7455-f7ba-4176-9e35-705916fc6a21",
+          "name": "S08-A real acceptance run4",
+          "effectiveFrom": "2026-12-10T05:30:00+00:00",
+          "effectiveTo": "2026-12-20T14:30:00+00:00",
+          "revision": 1
+        }
+      }
+    }
+  ],
+  "network": [
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/access-control/me/capabilities",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns?page=1&pageSize=20",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "POST",
+      "url": "/v1/admin/promotion-campaigns",
+      "status": 201
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/29fa7455-f7ba-4176-9e35-705916fc6a21",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/29fa7455-f7ba-4176-9e35-705916fc6a21/customer-targeting/tree",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/29fa7455-f7ba-4176-9e35-705916fc6a21/customer-targeting/tree",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "PUT",
+      "url": "/v1/admin/promotion-campaigns/29fa7455-f7ba-4176-9e35-705916fc6a21/customer-targeting/tree",
+      "status": 200
+    },
+    {
+      "label": "workspace",
+      "method": "GET",
+      "url": "/v1/admin/promotion-campaigns/29fa7455-f7ba-4176-9e35-705916fc6a21/customer-targeting/tree",
+      "status": 200
+    }
+  ],
+  "checks": {
+    "createStatus": 201,
+    "campaignId": "29fa7455-f7ba-4176-9e35-705916fc6a21",
+    "duplicateNewNameStatus": 201,
+    "listCountAfterDuplicate": 4,
+    "saveModeStatus": 200
+  },
+  "probes": {},
+  "error": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId(/^s08-select-/).first() to be visible\u001b[22m\n\n    at D:\\tmp\\s08fe\\browser-acceptance.cjs:92:52"
+}
