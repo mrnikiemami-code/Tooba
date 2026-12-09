@@ -1,0 +1,7 @@
+Live spot re-check after push 2026-12-09 (Host :5088 build current at source HEAD):
+duplicate create replay (same creationId): sent GET list before/after
+list before replay: totalCount 6
+create replay: {"campaignId":"72033bac-fb25-40c0-a44f-2a73a38d224b","name":"S08-A acceptance r7","effectiveFrom":"2026-12-10T05:30:00+00:00","effectiveTo":"2026-12-20T14:30:00+00:00","revision":3}  (HTTP 201)
+list after replay: totalCount 6
+stale PUT (expectedCampaignRevision 1, current definition): promotion.authoring.revision_conflict HTTP 409
+committed reread: {"side":"include","criterionId":"5e11a083-a880-4027-bf33-659e4edffa14","selectionSetId":"a6c3755a-62a8-47cd-ae69-a3cac0b498d0","memberCount":8,"setRevision":2,"campaignRevision":3}
