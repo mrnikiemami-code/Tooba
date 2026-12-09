@@ -18,6 +18,14 @@ public static class CustomerAudienceEndpointModule
         return app;
     }
 
+    /// <summary>Maps only existing reference management routes for explicit DEV authoring verification.
+    /// Member reads, assignments and bulk operations are not activated by this seam.</summary>
+    public static IEndpointRouteBuilder MapCustomerAudienceReferenceEndpoints(this IEndpointRouteBuilder app)
+    {
+        AudienceEndpoints.Map(app, referencesOnly: true);
+        return app;
+    }
+
     /// <summary>Registers the scope boundary and module-owned errors.</summary>
     public static IServiceCollection AddCustomerAudienceEndpointPresentation(this IServiceCollection services)
     {

@@ -517,7 +517,13 @@ app.MapPaymentEndpoints();
 app.MapOfferModule();
 app.MapPartyEndpoints();
 app.MapCustomerProfileModuleEndpoints();
-// CustomerAudience routes remain unmapped until verified schema and authority checks.
+// Default remains unmapped. Only explicitly opted-in Development reference management
+// is exposed for the S08-A authoring gate; full CustomerAudience activation remains separate.
+if (app.Environment.IsDevelopment()
+    && app.Configuration.GetValue<bool>("CustomerAudience:DevelopmentReferenceEndpoints:Enabled"))
+{
+    app.MapCustomerAudienceReferenceEndpoints();
+}
 PrivateHostTestRoutes.MapIfRegistered(app);
 app.MapUserPreferenceModuleEndpoints();
 app.MapOperatorProfileModuleEndpoints();

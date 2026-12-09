@@ -47,6 +47,33 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
     [SkippableTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Development_reference_opt_in_exposes_only_the_existing_reference_routes(bool enabled)
+    {
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S08_HTTP_OPT_IN") != "CONFIRMED_DEV",
+            "Requires explicit existing DEV fixture opt-in.");
+        Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
+        Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
+        var connection = await VerifyTargetAsync("tooba_alpha");
+        await using var factory = new PrivateFactory(false, connection, Env("TOOBA_S08_HTTP_MARKET"),
+            privateRoutes: false, referenceOnly: enabled);
+        using var client = factory.CreateClient();
+        var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText?.Contains("/customer-audience", StringComparison.Ordinal) == true).ToArray();
+        Assert.Equal(enabled ? 18 : 0, routes.Length);
+        Assert.All(routes, route =>
+        {
+            var path = route.RoutePattern.RawText!;
+            Assert.Contains("/references/", path);
+            Assert.DoesNotContain("/members", path);
+            Assert.DoesNotContain("/assignments", path);
+        });
+        Assert.Equal(routes.Length, routes.SelectMany(r => r.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods
+            .Select(method => (r.RoutePattern.RawText, method))).Distinct().Count());
+    }
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Real_module_routes_enforce_owner_grants_and_read_exact_members(bool marketplace)
     {
         Skip.If(Environment.GetEnvironmentVariable("TOOBA_S08_HTTP_OPT_IN") != "CONFIRMED_DEV",
@@ -170,6 +197,19 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             const string platform = "/v1/admin/customer-audience";
             const string sellerPath = "/v1/seller/customer-audience";
             var ids = customers.Select(x => x.User).ToHashSet();
+            // Real reference list and resolve use the same owner authority as the campaign picker.
+            var list = await Send(client, admin, platform + "/references/CustomerGroup?search=" + tag,
+                HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(1, list.GetProperty("totalCount").GetInt32());
+            Assert.Equal(platformGroup, Assert.Single(list.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
+            var resolvedGroup = await Send(client, admin, platform + "/references/CustomerGroup/resolve",
+                HttpMethod.Post, new { ids = new[] { platformGroup } }, HttpStatusCode.OK);
+            Assert.Equal(platformGroup, Assert.Single(resolvedGroup.EnumerateArray()).GetProperty("id").GetGuid());
+            var levels = await Send(client, admin, platform + "/references/MembershipLevel?search=" + tag,
+                HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(platformLevel, Assert.Single(levels.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
+            await Send(client, admin, platform + "/references/CustomerGroup/resolve", HttpMethod.Post,
+                new { ids = new[] { foreignGroup } }, HttpStatusCode.NotFound, "customer-audience.missing");
             // Real filtered bulk lifecycle with exact fixture-only population, no other customer writes.
             await BulkAsync(client, admin, platform, platformGroup, tag + "A", ids.Count);
             await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
@@ -266,6 +306,16 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 Assert.Empty(await db.Set<AudienceBulkStagedCustomer>().Where(r => db.Set<AudienceBulkOperation>()
                     .Any(o => groups.Contains(o.ReferenceId ?? Guid.Empty) && o.OperationId == r.OperationId)).ToArrayAsync());
             }
+            var retired = await Send(client, admin, platform + $"/references/CustomerGroup/{platformGroup:D}/retire",
+                HttpMethod.Post, new { expectedRevision = 1L }, HttpStatusCode.OK);
+            Assert.False(retired.GetProperty("isActive").GetBoolean());
+            Assert.Equal(2L, retired.GetProperty("revision").GetInt64());
+            var activeList = await Send(client, admin, platform + "/references/CustomerGroup?search=" + tag,
+                HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(0, activeList.GetProperty("totalCount").GetInt32());
+            var retiredResolve = await Send(client, admin, platform + "/references/CustomerGroup/resolve",
+                HttpMethod.Post, new { ids = new[] { platformGroup } }, HttpStatusCode.OK);
+            Assert.False(Assert.Single(retiredResolve.EnumerateArray()).GetProperty("isActive").GetBoolean());
         }
         finally
         {
@@ -443,7 +493,8 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
         public void Map(IEndpointRouteBuilder endpoints) => endpoints.MapCustomerAudienceEndpoints();
     }
 
-    private sealed class PrivateFactory(bool marketplace, string connection, string market) : WebApplicationFactory<Program>
+    private sealed class PrivateFactory(bool marketplace, string connection, string market,
+        bool privateRoutes = true, bool referenceOnly = false) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -470,6 +521,7 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 ["Tooba:Authorization:ApplySchemaOnStartup"] = "false",
                 ["Tooba:Outbox:Enabled"] = "false", ["Tooba:Messaging:Enabled"] = "false",
                 ["Tooba:CartExpiry:Enabled"] = "false", ["Tooba:PaymentReconciliation:Enabled"] = "false",
+                ["CustomerAudience:DevelopmentReferenceEndpoints:Enabled"] = referenceOnly ? "true" : "false",
                 ["CustomerAudience:Bulk:LifetimeSeconds"] = "3600",
                 ["CustomerAudience:Bulk:Maintenance:Enabled"] = "false", ["Payment:Mode"] = "Sandbox"
             }));
@@ -478,7 +530,8 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
                 foreach (var registration in services.Where(d => d.ServiceType == typeof(IHostedService)
                     && d.ImplementationType?.FullName != "Microsoft.AspNetCore.Hosting.GenericWebHostService").ToArray())
                     services.Remove(registration);
-                services.AddSingleton<IPrivateHostTestRoutes, TestRoutes>();
+                if (privateRoutes)
+                    services.AddSingleton<IPrivateHostTestRoutes, TestRoutes>();
                 services.RemoveAll<IAuthorizationService>();
                 services.RemoveAll<IAuthorizationTupleWriter>();
                 services.AddSingleton(sp => new AuthorizationSwitch(sp.GetRequiredService<InMemoryAuthorizationAdapter>(),
