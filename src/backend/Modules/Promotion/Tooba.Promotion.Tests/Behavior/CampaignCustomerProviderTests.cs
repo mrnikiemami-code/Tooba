@@ -42,6 +42,42 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
 
     [CampaignCustomerProviderFact]
     [Trait("Evidence", "PromotionPostgres")]
+    public async Task First_typed_save_persists_market_and_conflicting_market_cannot_replace_it()
+    {
+        await using var f = await Fixture.CreateAsync(1);
+        var admission = new RecordingMembershipAdmission();
+        await using var writer = f.Open();
+        var store = f.CreateStore(writer, admission);
+        var typed = f.Tree with
+        {
+            Nodes = f.Tree.Nodes.Select(n => n.Id == f.Criterion
+                ? n with { Kind = "membership_level" } : n).ToArray()
+        };
+
+        var saved = await store.SaveTreeAsync(f.Scope, f.Grant, 1, typed, Ct);
+        Assert.Equal(2L, saved.CampaignRevision);
+        Assert.Equal("IR", admission.Market);
+        await using (var reader = f.Open())
+        {
+            var persisted = await reader.Set<CommercialCampaign>().AsNoTracking()
+                .SingleAsync(x => x.CampaignId == f.CampaignId, Ct);
+            Assert.Equal("IR", persisted.Market);
+            Assert.Equal(2L, persisted.Revision);
+            var reopened = await f.CreateStore(reader, admission).ReadTreeAsync(f.Scope, f.Grant, Ct);
+            Assert.Equal(typed.Nodes.Single(n => n.Id == f.Criterion), reopened.Definition!.Nodes.Single(n => n.Id == f.Criterion));
+        }
+
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.SaveTreeAsync(f.Scope, f.Grant with { Market = "TR" }, 2, typed, Ct));
+        await using var independent = f.Open();
+        var unchanged = await independent.Set<CommercialCampaign>().AsNoTracking()
+            .SingleAsync(x => x.CampaignId == f.CampaignId, Ct);
+        Assert.Equal("IR", unchanged.Market);
+        Assert.Equal(2L, unchanged.Revision);
+    }
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
     public async Task Tree_delta_replay_scope_confirm_cancel_and_independent_reread()
     {
         await using var f = await Fixture.CreateAsync(201);
@@ -348,8 +384,8 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         }
 
         public PromotionDbContext Open() => new(options);
-        public CampaignCustomerEditStore CreateStore(PromotionDbContext context) =>
-            new(context, clock, new TestGuard(), Directory, new UnusedMembershipAdmission(),
+        public CampaignCustomerEditStore CreateStore(PromotionDbContext context, ICampaignCustomerMembershipAdmission? admission = null) =>
+            new(context, clock, new TestGuard(), Directory, admission ?? new UnusedMembershipAdmission(),
                 new FixedEdition(ToobaEdition.Marketplace), UnresolvedCommerce.Instance, UnresolvedStoreMarket.Instance);
 
         public async Task<CampaignCustomerEditSnapshot> StartAsync()
@@ -401,6 +437,20 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
         public Task RequireAdmissibleTreeAsync(IReadOnlyList<CampaignCustomerTreeNode> nodes, string? market,
             Guid? sellerPartyId, ToobaEdition requestEdition, string? tenantId, CancellationToken token) =>
             throw new NotSupportedException("No typed criterion belongs to this fixture.");
+    }
+
+    private sealed class RecordingMembershipAdmission : ICampaignCustomerMembershipAdmission
+    {
+        public string? Market { get; private set; }
+        public Task RequireAdmissibleTreeAsync(IReadOnlyList<CampaignCustomerTreeNode> nodes, string? market,
+            Guid? sellerPartyId, ToobaEdition requestEdition, string? tenantId, CancellationToken token)
+        {
+            Market = market;
+            Assert.Equal(ToobaEdition.Marketplace, requestEdition);
+            Assert.NotNull(sellerPartyId);
+            Assert.Contains(nodes, n => n.Kind == "membership_level");
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FixedEdition(ToobaEdition edition) : ICurrentEdition

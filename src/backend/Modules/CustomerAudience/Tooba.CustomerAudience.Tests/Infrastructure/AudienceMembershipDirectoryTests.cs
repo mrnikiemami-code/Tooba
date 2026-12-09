@@ -39,6 +39,9 @@ public sealed class AudienceMembershipDirectoryTests
         var directory = new AudienceMembershipDirectory(db, Marketplace());
         Assert.True(await directory.IsMemberAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, master, Customer, default));
         Assert.False(await directory.IsMemberAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, missing, Customer, default));
+        Assert.Null(await directory.ProbeAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, missing, Customer, default));
+        Assert.Equal(false, await directory.ProbeAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, master, Guid.NewGuid(), default));
+        Assert.Equal(true, await directory.ProbeAsync(new(null, "IR", Seller), AudienceReferenceKind.CustomerGroup, master, Customer, default));
         Assert.False(await directory.IsMemberAsync(new(null, "IR", Seller), AudienceReferenceKind.MembershipLevel, master, Customer, default));
         await Assert.ThrowsAsync<ContractOperationException>(() => directory.IsMemberAsync(new(null, "US", Seller),
             AudienceReferenceKind.CustomerGroup, master, Customer, default));

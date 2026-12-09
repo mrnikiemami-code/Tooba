@@ -51,17 +51,17 @@ public sealed class CampaignCustomerMembershipRuntimeIntegrationTests
         var prepared = await directory.CreateAsync([rule], "IR", Seller, default);
         Assert.NotNull(prepared);
         Assert.Equal(campaign, prepared!.CampaignFor(rule.PromotionId));
-        Assert.True(await prepared.MatchesAsync(campaign, Facts(), default));
+        Assert.True(await prepared.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
 
         // Exclude is evaluated before include: membership of the excluded group drops the buyer.
         owner.Set(Group, true);
-        Assert.False(await prepared.MatchesAsync(campaign, Facts(), default));
+        Assert.False(await prepared.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
         owner.Set(Group, false);
         // Include requires the authored membership level.
         owner.Set(Level, false);
-        Assert.False(await prepared.MatchesAsync(campaign, Facts(), default));
+        Assert.False(await prepared.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
         owner.Set(Level, true);
-        Assert.True(await prepared.MatchesAsync(campaign, Facts(), default));
+        Assert.True(await prepared.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
 
         // But the evaluation boundary keeps the schema-1 rule inert regardless of the audience answer.
         var result = await PromotionDecisionEngine.EvaluateAsync([rule], Request("IR", Seller, Buyer), Redeemable,
@@ -83,7 +83,7 @@ public sealed class CampaignCustomerMembershipRuntimeIntegrationTests
         // An owner outage is fail-closed: the targeting primitives surface a typed CampaignValidation.
         var prepared = await directory.CreateAsync([rule], "IR", Seller, default);
         Assert.NotNull(prepared);
-        var fault = await Assert.ThrowsAsync<ContractOperationException>(() => prepared!.MatchesAsync(campaign, Facts(), default));
+        var fault = await Assert.ThrowsAsync<ContractOperationException>(() => prepared!.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
         Assert.Equal(PromotionErrorCodes.CampaignValidation, fault.Code);
 
         // The decision engine never reaches the audience owner because the schema-1 rule is filtered first,

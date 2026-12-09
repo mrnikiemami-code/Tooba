@@ -27,12 +27,13 @@ internal sealed class CampaignCustomerEligibilityPolicy(
 
     public Task<bool> MatchesAsync(Guid campaignId, PromotionEligibilityFacts facts, CancellationToken token)
     {
-        // The old economic request carries a Party ID, not a proven Customer User ID.
-        // Preserve the independent typed test boundary, but never use it for direct selections.
-        if (byCampaign.TryGetValue(campaignId, out var targeting)
-            && CampaignCustomerTargetingPolicy.RelevantLeaves(targeting.Tree).Any(n => n.Kind == "direct_customer"))
+        // The economic request carries a Party ID, not a proven Customer User ID.
+        // Do not infer one identity from the other. The independent contract below is
+        // the future integration boundary; schema-1 economic activation remains gated.
+        if (!byCampaign.TryGetValue(campaignId, out var targeting)
+            || CampaignCustomerTargetingPolicy.RelevantLeaves(targeting.Tree).Count != 0)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        return MatchesCustomerAsync(campaignId, facts.CustomerPartyId ?? Guid.Empty, facts, token);
+        return MatchesCustomerAsync(campaignId, Guid.Empty, facts, token);
     }
 
     public async Task<bool> MatchesCustomerAsync(Guid campaignId, Guid customerUserId, PromotionEligibilityFacts facts, CancellationToken token)

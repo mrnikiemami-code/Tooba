@@ -49,7 +49,7 @@ public sealed class CampaignCustomerTargetingRuntimeTests
             new Dictionary<Guid, Guid>(),
             new Dictionary<Guid, CampaignCustomerTargeting> { [campaign] = new(definition, true) },
             membership, new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) });
-        return policy.MatchesAsync(campaign, facts, default);
+        return policy.MatchesCustomerAsync(campaign, facts.CustomerPartyId ?? Guid.Empty, facts, default);
     }
 
     private static PromotionEligibilityFacts Facts(Guid? buyer = null) =>
@@ -209,6 +209,7 @@ public sealed class CampaignCustomerTargetingRuntimeTests
             new FakeMembership(new() { [level] = true }),
             new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) },
             (c, n, buyer, _) => { Assert.Equal(campaign, c); Assert.Equal(direct, n.Id); Assert.Equal(Buyer, buyer); return Task.FromResult(excluded); });
+        await Assert.ThrowsAsync<ContractOperationException>(() => policy.MatchesAsync(campaign, Facts(), default));
         Assert.False(await policy.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
         excluded = false;
         Assert.True(await policy.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
@@ -237,7 +238,7 @@ public sealed class CampaignCustomerTargetingRuntimeTests
             },
             new FakeMembership(new Dictionary<Guid, bool> { [leaf] = true }), new Dictionary<Guid, AudienceScope> { [campaign] = new("tenant", "IR", null) });
 
-        var ex = await Assert.ThrowsAsync<ContractOperationException>(() => broken.MatchesAsync(campaign, Facts(), default));
+        var ex = await Assert.ThrowsAsync<ContractOperationException>(() => broken.MatchesCustomerAsync(campaign, Buyer, Facts(), default));
         Assert.Equal(PromotionErrorCodes.CampaignValidation, ex.Code);
     }
 
