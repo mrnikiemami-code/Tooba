@@ -6,13 +6,13 @@ import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
 import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
 import { Button } from "../primitives/core.tsx";
 import { Dialog } from "../primitives/overlays.tsx";
+import { ServerAllMatchingPanels } from "./ServerAllMatchingPanels.tsx";
 import { legacyResourceLocaleForCulture } from "../../lib/i18n/locale.ts";
 import {
   chunkAppGridSelectionDelta,
   createAppGridSelectionFilterSnapshot,
   createAppGridSelectionOperationKey,
   getAppGridSelectionPageDelta,
-  hasAppGridSelectionFilters,
   type AppGridSelectionFilterSnapshot, type AppGridServerSelectionCommit,
   type AppGridServerSelectionSnapshot,
 } from "./server-selection.ts";
@@ -625,61 +625,16 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           </Button>
         </div>
 
-        {serverSelection && onConfirmServerSelection && tab === "all" && !matchingLocked ? (
-          <section className="rounded-ds border border-primary/30 bg-primary/5 p-3" data-testid={`${testId}-server-all-matching-action`}>
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{serverSelection.labels.resultCountLabel(resultTotal)}</p>
-                <p className="mt-1 text-xs text-muted">
-                  {serverSelection.labels.description(
-                    resultTotal,
-                    hasAppGridSelectionFilters(createAppGridSelectionFilterSnapshot(currentQuery)),
-                  )}
-                </p>
-              </div>
-              <Button
-                type="button"
-                tone="secondary"
-                disabled={resultTotal <= 0 || serverBusy || serverReadPending || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current || !serverSession}
-                className="shrink-0 text-sm"
-                onClick={() => void openServerPreview()}
-                data-testid={`${testId}-server-select-all-matching`}
-              >
-                {serverSelection.labels.selectAllMatchingLabel}
-              </Button>
-            </div>
-          </section>
-        ) : null}
-
-        {allMatchingConfirmOpen && serverSelection && serverPreview ? (
-          <section className="rounded-ds border border-warning/40 bg-warning/5 p-3" data-testid={`${testId}-server-all-matching-confirmation`}>
-            <p className="text-sm font-semibold">{serverSelection.labels.confirmationTitle}</p>
-            <p className="mt-1 text-xs text-muted">
-              {serverSelection.labels.confirmationDescription(
-                serverPreview.count,
-                hasAppGridSelectionFilters(serverPreview.filter),
-              )}
-            </p>
-            <div className="mt-3 flex flex-wrap justify-end gap-2">
-              <Button type="button" tone="ghost" disabled={serverBusy} onClick={() => { setAllMatchingConfirmOpen(false); setServerPreview(null); }}>
-                {serverSelection.labels.cancelLabel}
-              </Button>
-              <Button type="button" disabled={serverBusy || !serverSession} onClick={() => void selectAllMatching()}>
-                {serverBusy ? serverSelection.labels.processingLabel : serverSelection.labels.confirmLabel}
-              </Button>
-            </div>
-          </section>
-        ) : null}
-
-        {serverSelection && serverAllMatchingCompleted && serverSession ? (
-          <section className="rounded-ds border border-success/30 bg-success/5 p-3" role="status" data-testid={`${testId}-server-all-matching-completed`}>
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <p className="text-sm font-semibold">{serverSelection.labels.completedLabel(serverSession.selectedCount)}</p>
-              <Button type="button" tone="ghost" className="shrink-0 text-xs" disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => void clearSelection()}>
-                {serverSelection.labels.clearLabel}
-              </Button>
-            </div>
-          </section>
+        {serverSelection ? (
+          <ServerAllMatchingPanels
+            testId={testId} labels={serverSelection.labels} currentQuery={currentQuery} resultTotal={resultTotal}
+            session={serverSession} preview={serverPreview} showAction={Boolean(onConfirmServerSelection && tab === "all" && !matchingLocked)}
+            confirmationOpen={allMatchingConfirmOpen} completed={serverAllMatchingCompleted}
+            busy={serverBusy} readPending={serverReadPending} locked={Boolean(retryDelta) || serverCommittedRef.current}
+            onPreview={() => void openServerPreview()} onConfirm={() => void selectAllMatching()}
+            onCancelPreview={() => { setAllMatchingConfirmOpen(false); setServerPreview(null); }}
+            onClear={() => void clearSelection()}
+          />
         ) : null}
 
         {!serverSelection && boundedMatching && tab === "all" ? (

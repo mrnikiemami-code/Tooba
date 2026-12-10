@@ -1,4 +1,8 @@
 using System.Globalization;
+using System.Reflection;
+using MediatR;
+using Tooba.CustomerAudience.Application.Assignments.Ports;
+using Tooba.CustomerAudience.Endpoints.Admin;
 using Tooba.CustomerAudience.Contracts.Errors;
 using Tooba.CustomerAudience.Endpoints.Authorization;
 using Tooba.CustomerAudience.Endpoints.Errors;
@@ -15,6 +19,19 @@ public sealed class AudiencePresentationTests
         Assert.Equal(new[] { "customeraudience.view", "customeraudience.manage" }, AudienceAccess.Required(AudienceOperation.ManageMasters));
         Assert.Equal(new[] { "customeraudience.view", "order.view" }, AudienceAccess.Required(AudienceOperation.ReadAssignments));
         Assert.Equal(new[] { "customeraudience.view", "customeraudience.assign", "order.view" }, AudienceAccess.Required(AudienceOperation.Assign));
+    }
+
+    [Fact]
+    public void Candidate_routes_require_mediator_instead_of_injecting_the_directory()
+    {
+        foreach (var name in new[] { "Query", "Hydrate" })
+        {
+            var method = typeof(AudienceCandidateEndpoints).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.NotNull(method);
+            var parameters = method!.GetParameters();
+            Assert.Contains(parameters, x => x.ParameterType == typeof(ISender));
+            Assert.DoesNotContain(parameters, x => x.ParameterType == typeof(IAudienceCandidateDirectory));
+        }
     }
 
     [Fact]
