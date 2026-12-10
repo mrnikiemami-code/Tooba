@@ -1,0 +1,164 @@
+{
+  "checks": [
+    {
+      "id": "B1",
+      "name": "candidate search shows the disposable population",
+      "pass": true,
+      "detail": "rows=3"
+    },
+    {
+      "id": "B2",
+      "name": "explicit selection commits one identity with a receipt",
+      "pass": true,
+      "detail": "post={\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"customers\":[{\"customerUserId\":\"e6c8b2bb-7b57-4b5a-93c4-ee45a3b94c6d\",\"revision\":0}]}; members=1"
+    },
+    {
+      "id": "B3",
+      "name": "all-matching confirmation and selection count render",
+      "pass": true,
+      "detail": "confirmation=\"تأیید انتخاب همهٔ نتایج مطابق  همهٔ ۲ نتیجهٔ مطابق انتخاب می‌شوند. این انتخاب جا\"; completed=\"۲ انتخاب شد  پاک‌کردن انتخاب\""
+    },
+    {
+      "id": "B4",
+      "name": "clear resets the prepared selection without a write",
+      "pass": true,
+      "detail": "members=1"
+    },
+    {
+      "id": "B5",
+      "name": "cancel after prepare performs no write",
+      "pass": true,
+      "detail": "members=1"
+    },
+    {
+      "id": "B6",
+      "name": "bulk commit persists the remaining identity and reports the authoritative receipt",
+      "pass": true,
+      "detail": "members=2; commit={\"operationId\":\"3aca4488-f3a4-4cad-bbd1-82402e30b100\",\"matchedCount\":2,\"changedCount\":1,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC"
+    },
+    {
+      "id": "B7",
+      "name": "reopening the panel after commit shows persisted membership",
+      "pass": true,
+      "detail": "۲ عضو جاری"
+    },
+    {
+      "id": "B8",
+      "name": "RTL/LTR presentation preserved",
+      "pass": true,
+      "detail": "fa=rtl; en=ltr"
+    },
+    {
+      "id": "B9",
+      "name": "candidate traffic stays bounded",
+      "pass": true,
+      "detail": "hydrates=[1]; queries=[[1,20],[1,20],[1,20],[1,20],[1,20],[1,20],[1,20],[1,20]]"
+    }
+  ],
+  "requests": {
+    "hydrate": [
+      {
+        "body": "{\"customerUserIds\":[\"e6c8b2bb-7b57-4b5a-93c4-ee45a3b94c6d\"]}",
+        "status": 200
+      }
+    ],
+    "query": [
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      },
+      {
+        "body": "{\"query\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "status": 200
+      }
+    ],
+    "assignments": [
+      {
+        "status": 200,
+        "body": "{\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"customers\":[{\"customerUserId\":\"e6c8b2bb-7b57-4b5a-93c4-ee45a3b94c6d\",\"revision\":0}]}",
+        "response": "{\"customers\":[{\"customerUserId\":\"e6c8b2bb-7b57-4b5a-93c4-ee45a3b94c6d\",\"revision\":1}],\"changedCount\":1}"
+      }
+    ],
+    "bulk": [
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/preview",
+        "status": 200,
+        "body": "{\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"filter\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "response": "{\"matchedCount\":2,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"queryFingerprint\":\"F49D24D74D4B3E73B72B6826B120E1BA8008F45E7CACA14B6092FB348C95CF6F\",\"targetRevision\":1}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/prepare",
+        "status": 200,
+        "body": "{\"selection\":{\"operationId\":\"0993d8b1-6b26-4297-892a-b7384f2ebfb3\",\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"preview\":{\"matchedCount\":2,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"queryFingerprint\":\"F49D24D74D4B3E73B72B6826B120E1BA8008F45E7CACA14B6092FB348C95CF6F\",\"targetRevision\":1}},\"filter\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "response": "{\"operationId\":\"0993d8b1-6b26-4297-892a-b7384f2ebfb3\",\"status\":\"Prepared\",\"revision\":1,\"expiresAt\":\"2026-12-10T09:59:42.606589+00:00\",\"matchedCount\":2}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/cancel",
+        "status": 200,
+        "body": "{\"selection\":{\"operationId\":\"0993d8b1-6b26-4297-892a-b7384f2ebfb3\",\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"preview\":{\"matchedCount\":2,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"queryFingerprint\":\"F49D24D74D4B3E73B72B6826B120E1BA8008F45E7CACA14B6092FB348C95CF6F\",\"targetRevision\":1}},\"expectedRevision\":1}",
+        "response": "{\"operationId\":\"0993d8b1-6b26-4297-892a-b7384f2ebfb3\",\"status\":\"Cancelled\",\"revision\":2,\"expiresAt\":\"2026-12-10T09:59:42.606589+00:00\",\"matchedCount\":2}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/preview",
+        "status": 200,
+        "body": "{\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"filter\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+        "response": "{\"matchedCount\":10,\"selectionFingerprint\":\"175D849B362C956B3205626BAE2A11F97AAE76E0F6FA00A14B39A1A19BE62BD1\",\"queryFingerprint\":\"D93148BAC89C21E71A34A2EE05A2220EE8D7211AEC2932F590F6FFB67BB7B171\",\"targetRevision\":1}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/prepare",
+        "status": 200,
+        "body": "{\"selection\":{\"operationId\":\"2254e9fe-948e-4aec-83cf-2cea0a7f9450\",\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"preview\":{\"matchedCount\":10,\"selectionFingerprint\":\"175D849B362C956B3205626BAE2A11F97AAE76E0F6FA00A14B39A1A19BE62BD1\",\"queryFingerprint\":\"D93148BAC89C21E71A34A2EE05A2220EE8D7211AEC2932F590F6FFB67BB7B171\",\"targetRevision\":1}},\"filter\":{\"page\":1,\"pageSize\":20,\"sort\":[],\"filters\":[]}}",
+        "response": "{\"operationId\":\"2254e9fe-948e-4aec-83cf-2cea0a7f9450\",\"status\":\"Prepared\",\"revision\":1,\"expiresAt\":\"2026-12-10T09:59:43.631416+00:00\",\"matchedCount\":10}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/cancel",
+        "status": 200,
+        "body": "{\"selection\":{\"operationId\":\"2254e9fe-948e-4aec-83cf-2cea0a7f9450\",\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"preview\":{\"matchedCount\":10,\"selectionFingerprint\":\"175D849B362C956B3205626BAE2A11F97AAE76E0F6FA00A14B39A1A19BE62BD1\",\"queryFingerprint\":\"D93148BAC89C21E71A34A2EE05A2220EE8D7211AEC2932F590F6FFB67BB7B171\",\"targetRevision\":1}},\"expectedRevision\":1}",
+        "response": "{\"operationId\":\"2254e9fe-948e-4aec-83cf-2cea0a7f9450\",\"status\":\"Cancelled\",\"revision\":2,\"expiresAt\":\"2026-12-10T09:59:43.631416+00:00\",\"matchedCount\":10}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/preview",
+        "status": 200,
+        "body": "{\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"filter\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "response": "{\"matchedCount\":2,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"queryFingerprint\":\"F49D24D74D4B3E73B72B6826B120E1BA8008F45E7CACA14B6092FB348C95CF6F\",\"targetRevision\":1}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/prepare",
+        "status": 200,
+        "body": "{\"selection\":{\"operationId\":\"3aca4488-f3a4-4cad-bbd1-82402e30b100\",\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"preview\":{\"matchedCount\":2,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"queryFingerprint\":\"F49D24D74D4B3E73B72B6826B120E1BA8008F45E7CACA14B6092FB348C95CF6F\",\"targetRevision\":1}},\"filter\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "response": "{\"operationId\":\"3aca4488-f3a4-4cad-bbd1-82402e30b100\",\"status\":\"Prepared\",\"revision\":1,\"expiresAt\":\"2026-12-10T09:59:46.827414+00:00\",\"matchedCount\":2}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/assignments/bulk/commit",
+        "status": 200,
+        "body": "{\"selection\":{\"operationId\":\"3aca4488-f3a4-4cad-bbd1-82402e30b100\",\"action\":\"AddGroup\",\"referenceId\":\"01a25f2d-6b7d-7000-bc9c-a0d796a80e3c\",\"preview\":{\"matchedCount\":2,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"queryFingerprint\":\"F49D24D74D4B3E73B72B6826B120E1BA8008F45E7CACA14B6092FB348C95CF6F\",\"targetRevision\":1}},\"expectedRevision\":1,\"filter\":{\"page\":1,\"pageSize\":20,\"search\":\"S10V1796893139\",\"sort\":[],\"filters\":[]}}",
+        "response": "{\"operationId\":\"3aca4488-f3a4-4cad-bbd1-82402e30b100\",\"matchedCount\":2,\"changedCount\":1,\"selectionFingerprint\":\"E68AA68B4116FDE7879517C6394077649D0BF2FB58FBCBAC3A4A9E8208947EA8\",\"committedAt\":\"2026-12-10T08:59:46.965149+00:00\"}"
+      }
+    ]
+  },
+  "failures": []
+}
