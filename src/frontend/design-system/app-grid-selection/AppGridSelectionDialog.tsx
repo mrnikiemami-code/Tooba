@@ -357,6 +357,10 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       if (!session || retryDelta || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview || serverCommittedRef.current) { setServerPageSelectedIds(ids => [...ids]); return; }
       if (pageRows.length !== pageIds.current.size || pageRows.some(row => !pageIds.current.has(row.id))) return;
       const delta = getAppGridSelectionPageDelta(serverPageSelectedIds, rows, pageRows);
+      const limit = serverSelection.explicitLimit;
+      if ((serverSelection.lockMatchingSnapshot && serverAllMatchingCompleted) || (limit && session.selectedCount + delta.add.length - delta.remove.length > limit.maximum)) {
+        setServerError(limit?.label ?? serverSelection.labels.errorLabel); setServerPageSelectedIds(ids => [...ids]); return;
+      }
       const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
       if (batches.length === 0) return;
       const run = async () => {
@@ -415,6 +419,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   };
 
   const count = serverSelection ? serverSession?.selectedCount ?? 0 : checked.size;
+  const matchingLocked = Boolean(serverSelection?.lockMatchingSnapshot && serverAllMatchingCompleted);
 
   const openServerPreview = async () => {
     const session = serverSessionRef.current;
@@ -612,15 +617,15 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
-          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
+          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
-          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
+          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
             {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
         </div>
 
-        {serverSelection && onConfirmServerSelection && tab === "all" ? (
+        {serverSelection && onConfirmServerSelection && tab === "all" && !matchingLocked ? (
           <section className="rounded-ds border border-primary/30 bg-primary/5 p-3" data-testid={`${testId}-server-all-matching-action`}>
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -757,7 +762,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             if ((event.target as Element).closest(".ag-selection-checkbox")) userSelection.current = true;
           }}
         >
-          {serverSelection && (!open || !serverSession) ? null : tab === "all" ? (
+          {matchingLocked || (serverSelection && (!open || !serverSession)) ? null : tab === "all" ? (
             <AppDataGrid
               {...allGrid}
               culture={culture}

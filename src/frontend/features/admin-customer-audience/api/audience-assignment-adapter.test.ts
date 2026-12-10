@@ -1,110 +1,92 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AudienceApiError } from "./audience-api.ts";
+import { AudienceApiError, type AudienceAction } from "./audience-api.ts";
 import { createAudienceAssignmentAdapter } from "./audience-assignment-adapter.ts";
-import type { AudienceCustomerRow } from "./audience-population.ts";
-
+import { createAudiencePopulation, type AudienceCustomerRow } from "./audience-population.ts";
 const id = (n: number) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
-const row = (n: number, memberRevision: number | null = null): AudienceCustomerRow => ({
-  id: id(n), displayName: "Customer " + n, orderCount: 3,
-  lastOrderAt: "2026-12-01T00:00:00Z", status: "Active", memberRevision,
-});
-// Mirrors the owner member directory: a display-name search resolves a customer to its classification row.
-const ownerRows = new Map<number, { customerUserId: string; revision: number }>();
-
-function harness(overrides: { members?: Map<string, number>; previewCount?: number } = {}) {
-  const calls: string[] = [];
-  const members = overrides.members ?? new Map<string, number>();
-  ownerRows.clear();
-  for (const [customerUserId, revision] of members) ownerRows.set(Number(customerUserId.replace(/\D/g, "").slice(-6)), { customerUserId, revision });
-  let revision = 10;
-  const writes: Array<Array<{ customerUserId: string; revision: number }>> = [];
-  const bulk = {
-    preview: async (_a: never, ref: string | null, page: number, search?: string) => {
-      calls.push(`preview:${ref}:${page}:${search ?? ""}`); return { matchedCount: overrides.previewCount ?? 12,
-        selectionFingerprint: "A".repeat(64), queryFingerprint: "B".repeat(64), targetRevision: 3 };
+const row = (n: number): AudienceCustomerRow => ({ id: id(n), customerUserId: id(n), displayName: "Same Name", orderCount: 3, lastOrderAt: null, status: "Active" });
+const query = { page: 1, pageSize: 20, sorts: [], filters: {} };
+const filter = { search: " ali ", filters: {} };
+function harness(action: AudienceAction = "AddGroup", losePrepare = false) {
+  const writes: Array<readonly { customerUserId: string; revision: number }[]> = [], calls: string[] = [], reads: string[][] = [];
+  let attempts = 0;
+  return { ...createAudienceAssignmentAdapter({
+    action, referenceId: action === "ClearLevel" ? null : id(99),
+    candidates: async () => ({ rows: [row(1), row(2)], total: 500000 }),
+    readTargets: async ids => { reads.push([...ids]); return ids.map(key => ({ row: row(Number(key.slice(-12))), revision: key === id(1) ? 0 : 7 })); },
+    writeExplicit: async targets => { writes.push(targets); return { changedCount: 1 }; },
+    bulk: {
+      preview: async () => { calls.push("preview"); return { matchedCount: 500000, selectionFingerprint: "A".repeat(64), queryFingerprint: "B".repeat(64), targetRevision: 3 }; },
+      prepare: async selection => {
+        calls.push("prepare:" + selection.operationId);
+        if (losePrepare && attempts++ === 0) throw new AudienceApiError(0, "host-unreachable");
+        return { operationId: selection.operationId, revision: 1, expiresAt: "2027-01-01T00:00:00Z", matchedCount: 500000 };
+      },
+      commit: async selection => { calls.push("commit:" + selection.operationId); return { operationId: selection.operationId, changedCount: 499999 }; },
+      cancel: async selection => { calls.push("cancel:" + selection.operationId); },
     },
-    prepare: async (selection: { operationId: string }) => {
-      calls.push(`prepare:${selection.operationId}`);
-      return { operationId: selection.operationId, revision: 1, expiresAt: "2026-12-09T10:00:00Z", matchedCount: 12 };
-    },
-    commit: async (selection: { operationId: string }, expectedRevision: number, _page: number, search?: string) => {
-      calls.push(`commit:${selection.operationId}:${expectedRevision}:${search ?? ""}`);
-      return { operationId: selection.operationId, changedCount: 12 };
-    },
-    cancel: async (selection: { operationId: string }, expectedRevision: number) => {
-      calls.push(`cancel:${selection.operationId}:${expectedRevision}`); return {};
-    },
-  };
-  const pages: AudienceCustomerRow[][] = [[row(1, members.get(id(1)) ?? null), row(2, members.get(id(2)) ?? null)]];
-  const adapter = createAudienceAssignmentAdapter({
-    bulk, action: "AddGroup", referenceId: id(99),
-    candidates: async () => ({ rows: pages[0]!, total: pages[0]!.length }),
-    currentMembers: async () => [...members].map(([customerUserId, rev]) => ({ customerUserId, revision: rev })),
-    resolveMembers: async rows => {
-      const found = new Map<string, { revision: number }>();
-      for (const candidate of rows) {
-        const match = ownerRows.get(Number(candidate.displayName.replace("Customer ", "")));
-        if (match) found.set(candidate.id.toLowerCase(), { revision: match.revision });
-      }
-      return found;
-    },
-    writeExplicit: async customers => {
-      writes.push([...customers]); revision += 100;
-      for (const customer of customers) members.set(customer.customerUserId, customer.revision + 1);
-      return { changedCount: customers.length };
-    },
-  });
-  return { adapter, calls, writes, members };
+  }), writes, calls, reads };
 }
-
-test("explicit delta writes real revisions and never stages ids", async () => {
-  // The owner has this customer in its member directory at revision 0 (created by a first membership).
-  const { adapter, writes, calls } = harness({ members: new Map([[id(1), 0]]) });
-  const session = await adapter.adapter.begin();
-  assert.equal(session.revision, 1);
-  await adapter.queryAdapter({ page: 1, pageSize: 20, sorts: [], filters: {} });
-  const next = await adapter.adapter.applyDelta(session.selectionId, 1, [id(1)], []);
-  assert.deepEqual(writes, [[{ customerUserId: id(1), revision: 0 }]]);
-  assert.equal(next.revision, 2);
-  assert.equal(next.selectedCount, 1);
-  assert.deepEqual(await adapter.adapter.probe(next.selectionId, [id(1), id(2)]), [id(1)]);
-  const receipt = await adapter.adapter.commit(next.selectionId, 2);
-  assert.equal(receipt.selectedCount, 1);
-  assert.equal(calls.filter(call => call.startsWith("prepare") || call.startsWith("commit")).length, 0);
-});
-
-test("stale revision is rejected before any write", async () => {
-  const { adapter, writes } = harness();
-  const session = await adapter.adapter.begin();
-  await assert.rejects(adapter.adapter.applyDelta(session.selectionId, 7, [id(1)], []),
-    (error: unknown) => error instanceof AudienceApiError && error.status === 409);
+test("500K population is not enumerated; new targets use exact revisions and write only on confirm", async () => {
+  const { adapter, queryAdapter, reads, writes } = harness();
+  const start = await adapter.begin();
+  assert.equal((await queryAdapter(query)).total, 500000);
+  assert.deepEqual(await adapter.probe(start.selectionId, [id(1), id(2)]), []);
+  assert.equal(reads.length, 0);
+  const next = await adapter.applyDelta(start.selectionId, start.revision, [id(1), id(2)], []);
+  assert.deepEqual(reads, [[id(1), id(2)]]);
+  assert.deepEqual(await adapter.probe(next.selectionId, [id(1), id(2), id(3)]), [id(1), id(2)]);
+  assert.equal((await adapter.readSelectedPage(next.selectionId, query)).total, 2);
   assert.equal(writes.length, 0);
+  const one = await adapter.applyDelta(next.selectionId, next.revision, [], [id(2)]);
+  const receipt = await adapter.commit(one.selectionId, one.revision);
+  assert.deepEqual(writes, [[{ customerUserId: id(1), revision: 0 }]]);
+  assert.deepEqual(await adapter.commit(one.selectionId, one.revision), receipt);
+  assert.equal(writes.length, 1);
 });
-
-test("all matching reuses one prepared operation identity and its filter", async () => {
-  const { adapter, calls } = harness();
-  const session = await adapter.adapter.begin();
-  const filter = { search: "  ali  ", filters: {} };
-  assert.equal(await adapter.adapter.previewMatching!(session.selectionId, 1, filter), 12);
-  const next = await adapter.adapter.selectAllMatching(session.selectionId, 1, filter, "key");
-  assert.equal(next.selectedCount, 12);
-  assert.match(calls[0]!, /^preview:00000000-0000-4000-8000-000000000099:1:ali$/);
-  assert.match(calls[1]!, /^preview:00000000-0000-4000-8000-000000000099:1:ali$/);
-  assert.match(calls[2]!, /^prepare:/);
-  const prepared = calls[2]!.split(":")[1]!;
-  const receipt = await adapter.adapter.commit(next.selectionId, next.revision);
-  assert.equal(receipt.selectedCount, 12);
-  assert.equal(calls[3], `commit:${prepared}:1:ali`);
+for (const action of ["SetLevel", "ClearLevel", "AddGroup", "RemoveGroup"] as const) {
+  test(action + " cancellation does not mutate; explicit confirm uses observed revision", async () => {
+    const { adapter, writes } = harness(action);
+    const start = await adapter.begin(), next = await adapter.applyDelta(start.selectionId, start.revision, [id(2)], []);
+    await adapter.cancel(next.selectionId, next.revision);
+    assert.equal(writes.length, 0);
+    const fresh = await adapter.begin(), chosen = await adapter.applyDelta(fresh.selectionId, fresh.revision, [id(2)], []);
+    await adapter.commit(chosen.selectionId, chosen.revision);
+    assert.deepEqual(writes, [[{ customerUserId: id(2), revision: 7 }]]);
+  });
+}
+test("lost prepare retries same operation; immutable matching returns actual changed count", async () => {
+  const { adapter, calls, reads, writes } = harness("AddGroup", true);
+  const start = await adapter.begin();
+  assert.equal(await adapter.previewMatching!(start.selectionId, 1, filter), 500000);
+  await assert.rejects(adapter.selectAllMatching(start.selectionId, 1, filter, "stable"));
+  const next = await adapter.selectAllMatching(start.selectionId, 1, filter, "stable");
+  assert.equal(calls[1], calls[2]); assert.equal(next.selectedCount, 500000);
+  await assert.rejects(adapter.applyDelta(next.selectionId, next.revision, [], [id(1)]));
+  assert.equal((await adapter.commit(next.selectionId, next.revision)).selectedCount, 499999);
+  assert.equal(reads.length + writes.length, 0);
 });
-
-test("unsupported bulk predicates are refused, not approximated", async () => {
-  const { adapter, calls } = harness();
-  const session = await adapter.adapter.begin();
-  await assert.rejects(adapter.adapter.previewMatching!(session.selectionId, 1,
-    { search: "", filters: { status: { kind: "status", values: ["Active"] } } }), RangeError);
-  await assert.rejects(adapter.adapter.selectAllMatching(session.selectionId, 1,
-    { search: "", filters: {}, advancedFilter: { conditions: [{ id: "c1", field: "status", value: { kind: "status", values: ["Active"] } }], connectors: [] } }, "key"), RangeError);
-  await adapter.adapter.cancel(session.selectionId, 1);
-  assert.equal(calls.length, 0);
+test("prepared cancel uses same identity; no commit", async () => {
+  const { adapter, calls } = harness(), start = await adapter.begin();
+  await adapter.previewMatching!(start.selectionId, 1, filter);
+  const next = await adapter.selectAllMatching(start.selectionId, 1, filter, "key");
+  await adapter.cancel(next.selectionId, next.revision);
+  assert.equal(calls[2], calls[1]!.replace("prepare:", "cancel:"));
+});
+test("stale, oversized and unsupported filter fail before write", async () => {
+  const { adapter, writes, reads } = harness(), start = await adapter.begin();
+  await assert.rejects(adapter.applyDelta(start.selectionId, 9, [id(1)], []));
+  await assert.rejects(adapter.applyDelta(start.selectionId, 1, Array.from({ length: 201 }, (_, i) => id(i + 1)), []));
+  await assert.rejects(adapter.previewMatching!(start.selectionId, 1, { filters: { status: { kind: "status", values: ["Active"] } } }));
+  assert.equal(writes.length + reads.length, 0);
+});
+test("population uses exact customer ID not display name or member enumeration", async () => {
+  const calls: string[] = [];
+  const population = createAudiencePopulation({
+    candidates: { page: async () => ({ rows: [row(1), row(2)], total: 500000 }), hydrate: async ids => ids.map(key => row(Number(key.slice(-12)))) },
+    assignments: async key => { calls.push(key); return { rows: [], revision: key === id(1) ? 0 : 7, total: 0, page: 1, pageSize: 20 }; },
+  });
+  assert.equal((await population.page(query)).total, 500000); assert.deepEqual(calls, []);
+  assert.deepEqual((await population.readTargets([id(1), id(2)])).map(t => [t.row.id, t.revision]), [[id(1), 0], [id(2), 7]]);
+  assert.deepEqual(calls, [id(1), id(2)]);
 });

@@ -5,7 +5,7 @@ import {
   AppGridSelectionDialog, Button, ErrorState, Input,
   type AppGridServerSelectionCommit,
 } from "../../../design-system";
-import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid";
+import type { GridColumnDef } from "../../../design-system/data-grid";
 import { useLocale, useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { customerAudienceMessagesFor, customerAudienceText, type CustomerAudienceMessages } from "../../../lib/i18n/customer-audience-messages.ts";
 import {
@@ -15,7 +15,7 @@ import {
 import { createAudienceBulkApi } from "../api/audience-bulk-api.ts";
 import { createAudienceCandidateApi } from "../api/audience-candidate-api.ts";
 import { createAudiencePopulation, type AudienceCustomerRow } from "../api/audience-population.ts";
-import { createAudienceAssignmentAdapter } from "../api/audience-assignment-adapter.ts";
+import { AUDIENCE_EXPLICIT_LIMIT, createAudienceAssignmentAdapter } from "../api/audience-assignment-adapter.ts";
 
 const PAGE_SIZE = 20;
 
@@ -45,8 +45,8 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
   const bulk = useMemo(() => createAudienceBulkApi(owner), [owner]);
   const population = useMemo(() => createAudiencePopulation({
     candidates: createAudienceCandidateApi(owner),
-    members: (page, search) => api.members(reference.kind, reference.id, page, search),
-  }), [owner, api, reference.kind, reference.id]);
+    assignments: id => api.assignments(id, true, 1),
+  }), [owner, api]);
   const [members, setMembers] = useState<AudienceMemberPage | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -92,14 +92,14 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
     return createAudienceAssignmentAdapter({
       bulk, action, referenceId,
       candidates: population.page,
-      currentMembers: population.currentMembers,
-      resolveMembers: population.resolveMembers,
+      readTargets: population.readTargets,
+      onUnknownOutcome: () => { setAssignmentError(m.unknownOutcome); setReceipt(null); },
       writeExplicit: async customers => {
         const result = await api.assign(action, referenceId, customers);
         return { changedCount: result.changedCount };
       },
     });
-  }, [bulk, action, reference.id, population, api]);
+  }, [bulk, action, reference.id, population, api, m]);
 
   const columns = useMemo<GridColumnDef<AudienceCustomerRow>[]>(() => {
     const format = new Intl.NumberFormat(registry.locale.culture);
@@ -112,9 +112,6 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
       { id: "activity", header: m.columnsActivity, accessor: row => row.lastOrderAt ?? "",
         cell: row => row.lastOrderAt ? date.format(new Date(row.lastOrderAt)) : "—", width: 140, minWidth: 110 },
       { id: "status", header: m.columnsStatus, accessor: row => row.status === "Active" ? m.activeStatus : m.inactiveStatus, width: 100, minWidth: 80 },
-      { id: "membership", header: m.columnsMembership, accessor: row => row.memberRevision === null ? "" : String(row.memberRevision),
-        cell: row => row.memberRevision === null ? null : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{m.memberBadge}</span>,
-        width: 110, minWidth: 90 },
     ];
   }, [m, registry.locale.culture, registry.locale.calendar]);
 
@@ -237,7 +234,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs">
               <span>{m.chooseAction}</span>
-              <select className="h-8 rounded-ds border border-border bg-surface px-2" data-testid="audience-assignment-action" value={action}
+              <select className="h-8 rounded-ds border border-border bg-surface px-2" data-testid="audience-assignment-action" disabled={dialogOpen} value={action}
                 onChange={event => { setAction(event.target.value as MutableAction); setSessionKey(key => key + 1); setReceipt(null); setAssignmentError(""); }}>
                 {reference.kind === "MembershipLevel"
                   ? <><option value="SetLevel">{m.actionSetLevel}</option><option value="ClearLevel">{m.actionClearLevel}</option></>
@@ -258,7 +255,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
       {dialogOpen ? <AppGridSelectionDialog<AudienceCustomerRow>
         key={action + ":" + sessionKey + ":" + reloadToken}
         open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
+        onClose={() => { setDialogOpen(false); setReloadToken(token => token + 1); }}
         onConfirm={() => setDialogOpen(false)}
         onConfirmServerSelection={confirmed}
         title={m.assignmentDialogTitle}
@@ -271,13 +268,13 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
         gridId={"customer-audience.assignment." + reference.kind + "." + action}
         testId="audience-assignment-dialog"
         allLabel={m.columnsName}
-        selectedLabel={m.membersTitle}
+        selectedLabel={m.pendingTargets}
         confirmLabel={m.save}
         cancelLabel={m.cancel}
         emptyLabel={m.noMembers}
         rowNoun={{ fa: m.memberName, en: m.memberName }}
         pickerOptions={{ pageSize: PAGE_SIZE, searchDebounceMs: 250 }}
-        serverSelection={{ adapter: binding.adapter, labels }}
+        serverSelection={{ adapter: binding.adapter, labels, explicitLimit: { maximum: AUDIENCE_EXPLICIT_LIMIT, label: m.explicitLimit }, lockMatchingSnapshot: true }}
       /> : null}
     </section>
   );

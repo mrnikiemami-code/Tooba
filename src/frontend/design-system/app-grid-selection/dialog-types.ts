@@ -68,6 +68,8 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   serverSelection?: {
     adapter: AppGridServerSelectionAdapter<T>;
     labels: AppGridServerSelectionLabels;
+    explicitLimit?: { maximum: number; label: string };
+    lockMatchingSnapshot?: boolean;
   };
   /** Receives only the committed server selection reference and count, never all selected rows. */
   onConfirmServerSelection?: (selection: AppGridServerSelectionCommit) => void | Promise<void>;
