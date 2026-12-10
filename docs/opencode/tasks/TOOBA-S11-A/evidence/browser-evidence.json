@@ -4,13 +4,13 @@
       "id": "S11A-07",
       "name": "fa example 230k -> 180k -> 50k and tier gift counts",
       "pass": true,
-      "detail": "{\"rule\":\"قانون مرجع پایدار: شناسه: campaign-draft-bundle:rule\",\"validation\":\"همهٔ مزایای این قانون کامل‌اند.\",\"tierGifts\":\"۱\",\"repeatGifts\":\"۳\",\"currency\":\"ارز ثبت‌شده: IRR\",\"normal\":\"۲۳۰٬۰۰۰ IRR\",\"price\":\"۱۸۰٬۰۰۰ IRR\",\"discount\":\"۵۰٬۰۰۰ IRR\",\"sets\":\"۱\",\"allocations\":\"تخصیص تخفیف به اجزا\\nکفش ورزشی آرمان مدل ۲۱\\n۲۱٬۷۳۹ IRR\\nپرینتر لیزری چاپ‌گستر\\n۱۰٬۸۷۰ IRR\\nکاغذ A4 بستهٔ ۵۰۰ برگ\\n۱۷٬۳۹۱ IRR\\nجمع تخصیص‌ها دقیقاً برابر تخفیف است.\",\"policy\":\"تصمیم‌های باز مالک\\n\\n• معنای مقدار در انتخاب N (تعداد هر جزء) و امکان تکرار آن.\\n• تکرار مجموعهٔ کامل و سقف آن در هر سفارش.\\n• اشتراک جزء بین بسته‌های هم‌پوشان و اولویت برنده.\\n• رفتار با هدیه یا جزء ناموجود: مسدودسازی، جایگزینی یا انتظار.\\n• بستهٔ چندفروشنده و مسئولیت تأمین هزینه.\\n• تخصیص بازگشت و بازپرداخت جزئی؛ تأیید در سطح مالک.\",\"issues\":\"\",\"statusDir\":\"rtl\",\"bundleDir\":\"rtl\"}"
+      "detail": "{\"rule\":\"قانون مرجع پایدار: شناسه: campaign-draft-bundle:rule\",\"validation\":\"همهٔ مزایای این قانون کامل‌اند.\",\"tierGifts\":\"۱\",\"repeatGifts\":\"۳\",\"currency\":\"ارز ثبت‌شده: IRR\",\"normal\":\"۲۳۰٬۰۰۰ IRR\",\"price\":\"۱۸۰٬۰۰۰ IRR\",\"discount\":\"۵۰٬۰۰۰ IRR\",\"sets\":\"۱\",\"allocations\":\"تخصیص تخفیف به اجزا\\nکفش ورزشی آرمان مدل ۲۱\\n۲۱٬۷۳۹ IRR\\nپرینتر لیزری چاپ‌گستر\\n۱۰٬۸۷۰ IRR\\nکاغذ A4 بستهٔ ۵۰۰ برگ\\n۱۷٬۳۹۱ IRR\\nجمع تخصیص‌ها دقیقاً برابر تخفیف است.\",\"policy\":\"تصمیم‌های باز مالک\\n\\n• معنای مقدار در انتخاب N (تعداد هر جزء) و امکان تکرار آن.\\n• تکرار مجموعهٔ کامل و سقف آن در هر سفارش.\\n• اشتراک جزء بین بسته‌های هم‌پوشان و اولویت برنده.\\n• رفتار با هدیه یا جزء ناموجود: مسدودسازی، جایگزینی یا انتظار.\\n• بستهٔ چندفروشنده و مسئولیت تأمین هزینه.\\n• تخصیص بازگشت و بازپرداخت جزئی؛ تأیید در سطح مالک.\",\"titleInputs\":[\"promotion-preview-bundle-title-01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"promotion-preview-bundle-title-01a06a53-4196-7000-9b98-fb3706490005\",\"promotion-preview-bundle-title-01a0844c-829e-7000-ab25-64b381896053\"],\"nameInputs\":[\"promotion-preview-name-01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"promotion-preview-name-01a06a53-4196-7000-9b98-fb3706490005\",\"promotion-preview-name-01a0844c-829e-7000-ab25-64b381896053\"],\"switchPresent\":false,\"docLang\":\"fa-IR\",\"docDir\":\"rtl\",\"sectionDir\":\"rtl\"}"
     },
     {
       "id": "S11A-09-fa",
-      "name": "fa RTL sections",
+      "name": "fa RTL from the registry",
       "pass": true,
-      "detail": "status=rtl; bundle=rtl"
+      "detail": "lang=fa-IR; dir=rtl; section=rtl"
     },
     {
       "id": "S11A-05",
@@ -20,7 +20,7 @@
     },
     {
       "id": "S11A-06",
-      "name": "policy list and incomplete/unresolved markers visible",
+      "name": "policy list and unresolved markers visible",
       "pass": true,
       "detail": "تصمیم‌های باز مالک  • معنای مقدار در انتخاب N (تعداد هر جزء) و امکان تکرار آن. • تکرار مجموعهٔ کامل و سقف آن در هر سفارش"
     },
@@ -31,22 +31,40 @@
       "detail": "{\"sw\":1423,\"cw\":1440}"
     },
     {
+      "id": "S11A-L01",
+      "name": "no independent fa/en header switch; registry drives locale/direction",
+      "pass": true,
+      "detail": "switch=false; lang=fa-IR; dir=rtl"
+    },
+    {
+      "id": "S11A-L02",
+      "name": "localized bundle title inputs keyed by stable language ids; no economic field translated",
+      "pass": true,
+      "detail": "{\"titles\":[\"promotion-preview-bundle-title-01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"promotion-preview-bundle-title-01a06a53-4196-7000-9b98-fb3706490005\",\"promotion-preview-bundle-title-01a0844c-829e-7000-ab25-64b381896053\"],\"names\":[\"promotion-preview-name-01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"promotion-preview-name-01a06a53-4196-7000-9b98-fb3706490005\",\"promotion-preview-name-01a0844c-829e-7000-ab25-64b381896053\"]}"
+    },
+    {
       "id": "S11A-03",
       "name": "benefit editor surfaces an actionable incomplete state",
-      "pass": true,
+      "pass": {},
       "detail": "هیچ مزیتی برای این قانون تعریف نشده است."
     },
     {
       "id": "S11A-09-en",
       "name": "en LTR English economic resources",
       "pass": true,
-      "detail": "{\"normal\":\"230,000 IRR\",\"price\":\"180,000 IRR\",\"discount\":\"50,000 IRR\",\"currency\":\"Registered currency: IRR\",\"bundleDir\":\"ltr\",\"title\":\"Paid economic bundle\",\"validation\":\"Every benefit in this rule is complete.\"}"
+      "detail": "{\"lang\":\"en-US\",\"title\":\"Paid economic bundle\"}"
     },
     {
       "id": "S11A-09-ru",
       "name": "registered-language ru resolution for the new resources",
       "pass": true,
       "detail": "Платный экономический набор"
+    },
+    {
+      "id": "S11A-L03",
+      "name": "same economic result under fa/en/ru",
+      "pass": true,
+      "detail": "{\"fa\":[\"۲۳۰٬۰۰۰ IRR\",\"۱۸۰٬۰۰۰ IRR\",\"۵۰٬۰۰۰ IRR\"],\"en\":[\"230,000 IRR\",\"180,000 IRR\",\"50,000 IRR\"],\"ru\":[\"230 000 IRR\",\"180 000 IRR\",\"50 000 IRR\"],\"allocs\":[\"2121739,10870,4,500,17391\",\"2121739,10870,4,500,17391\",\"2121739,10870,4,500,17391\"]}"
     },
     {
       "id": "S11A-09-narrow",

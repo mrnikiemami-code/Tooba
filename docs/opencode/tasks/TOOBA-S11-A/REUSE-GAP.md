@@ -29,3 +29,8 @@ Baseline `86254993c`, task commit/source `bd86ea9ca`. The existing Promotion des
 - GiftBundle component UOM remains a proposal (not silently applied to approved gift semantics); the paid bundle carries UOM.
 - Choose-N quantity semantics, choose-N repetition, component reuse across overlapping bundles, unavailable-gift policy, mixed-seller funding, stacking/best-deal and refund allocation remain owner decisions (see `DECISION-REGISTER.md`); the UI shows them as unresolved instead of defaulting.
 - Legacy preview shell/chrome localization (its existing fa/en interface toggle and `preview-i18n` dictionaries) is untouched; it is pre-existing and outside this task's new-resource scope.
+
+## PROMO-LANG-001 amendment
+
+- The preview header's independent Persian/EN buttons were removed. The legacy `previewMessages` fa/en dictionaries remain only as fallback text selected by the registry language; registry culture/direction/formatting are authoritative.
+- Campaign display names in Basic now render one input per active registry language keyed by the stable registry language ID (fixture pseudo-keys remain a read fallback). The paid bundle has a registry-keyed display-title input; no economic field is localized. The preview's single campaign description remains one preview field (retained preview-model limitation; the shared multilingual contract applies to display name and bundle title in this task).

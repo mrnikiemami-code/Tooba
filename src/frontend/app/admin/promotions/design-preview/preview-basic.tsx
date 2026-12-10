@@ -4,6 +4,7 @@ import { Badge, Button, Card, Field, Input, SearchableSelect, Textarea } from ".
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
 import dayjs from "dayjs";
 import { previewLocaleLanguageId, PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import { previewChoiceOptions } from "./preview-choice.tsx";
 import { previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
@@ -38,12 +39,23 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
 }) {
   const fa=locale==="fa";
   const lang=previewLocaleLanguageId(locale);
+  const registry=useRegistryLocale();
+  // Shared multilingual input for customer-facing campaign content only: stable registry language IDs,
+  // with the old fixture keys used solely as a display fallback until the field is edited.
+  const languages=registry.languages.filter(row=>row.active);
+  const languageKey=(row:{languageId?:string;culture:string})=>row.languageId??row.culture;
+  const legacyKey=(row:{culture:string})=>row.culture.toLowerCase().startsWith("fa")?"lang-fa":"lang-en";
+  const nameValue=(row:{languageId?:string;culture:string})=>campaign.names[languageKey(row)]??campaign.names[legacyKey(row)]??"";
   const currency=campaign.currencyCode??PREVIEW_STORE_CURRENCY;
   return <section className="min-w-0" data-testid="promotion-preview-basic">
     <Card className="!p-4">
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] sm:items-end">
-          <Field id="preview-name" label={fa?"نام کمپین *":"Campaign name *"}><Input value={campaign.names[lang]??""} onChange={e=>onPatch({names:{...campaign.names,[lang]:e.target.value}})} /></Field>
+          {languages.length>0?<div className="grid min-w-0 gap-2 sm:grid-cols-3" data-testid="promotion-preview-names">
+            {languages.map(row=><Field key={languageKey(row)} id={"preview-name-"+languageKey(row)} label={(fa?"نام کمپین":"Campaign name")+" — "+(row.nativeName??row.code)}>
+              <Input value={nameValue(row)} dir={row.direction==="rtl"?"rtl":"ltr"} data-testid={"promotion-preview-name-"+languageKey(row)} onChange={e=>onPatch({names:{...campaign.names,[languageKey(row)]:e.target.value}})} />
+            </Field>)}
+          </div>:<Field id="preview-name" label={fa?"نام کمپین *":"Campaign name *"}><Input value={campaign.names[lang]??""} onChange={e=>onPatch({names:{...campaign.names,[lang]:e.target.value}})} /></Field>}
           <div className="space-y-1">
             <span className="block text-sm font-medium">{messages.statusVersionLabel}</span>
             <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-ds border border-border bg-secondary/40 px-3">

@@ -16,7 +16,7 @@ Status: DESIGN PREVIEW — no economic activation. Sources reconciled: `docs/arc
 | SetPrice | Conditional adjustment only; never mutates or raises the base price | Engine §2 |
 | Currency | Central currency registry; no implied FX; never equate IRR and Toman from display | Engine §6; task item 4 |
 | Bundle vs gift | Paid economic bundle (multi-Offer set price) is distinct from GiftBundle and from a catalog pack SKU | Engine §4 P14 vs P10; task item 4 |
-| Localization | Central Language Registry only; registry direction/culture; no FA/EN-only mechanism | Engine §1; AQ-01 |
+| Localization | Central Language Registry only; registry direction/culture; no FA/EN-only mechanism. Preview switch removed; multilingual input limited to customer-facing content with stable language IDs; economic fields never translated | Engine §1 and §13 (PROMO-LANG-001); AQ-01 |
 
 ## B. Architect proposals shown in this preview (not approved as business policy)
 

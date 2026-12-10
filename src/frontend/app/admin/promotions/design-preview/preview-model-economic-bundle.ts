@@ -33,6 +33,8 @@ export type PreviewEconomicBundle = {
   chooseCount: number | null;
   repeatMode: "once" | "per-set";
   repeatCap: number | null;
+  /** عنوان نمایشی مشتری‌رو، کلید = شناسهٔ پایدار زبان در رجیستری؛ فیلدهای اقتصادی ترجمه نمی‌شوند. */
+  displayTitles: Record<string, string>;
   /** اجزایی که در بستهٔ فعال دیگری هم هستند (نمونهٔ تصمیم باز). */
   overlappingOfferIds: string[];
 };
@@ -73,6 +75,7 @@ export function previewDefaultEconomicBundle(): PreviewEconomicBundle {
     chooseCount: null,
     repeatMode: "once",
     repeatCap: null,
+    displayTitles: {},
     overlappingOfferIds: [],
   };
 }

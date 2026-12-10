@@ -66,6 +66,20 @@ export function PreviewEconomicBundle() {
       </div>
       <p className="text-[11px] text-muted">{m.fixtureBadge} · {m.exampleCartNote} · {m.previewOnly}</p>
 
+      <div className="grid gap-2 sm:grid-cols-3" data-testid="promotion-preview-bundle-titles">
+        {registry.languages.filter((row) => row.active).map((row) => {
+          const key = row.languageId ?? row.culture;
+          return (
+            <Field key={key} id={`bundle-title-${key}`} label={`${m.bundleTitleField} — ${row.nativeName ?? row.code}`}>
+              <Input value={bundle.displayTitles[key] ?? ""} dir={row.direction === "rtl" ? "rtl" : "ltr"}
+                data-testid={`promotion-preview-bundle-title-${key}`}
+                onChange={(event) => setBundle((current) => ({ ...current, displayTitles: { ...current.displayTitles, [key]: event.target.value } }))} />
+            </Field>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-muted">{m.bundleTitleHint}</p>
+
       <Card className="!p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-bold text-foreground">{m.bundleComponents}</p>

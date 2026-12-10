@@ -37,6 +37,7 @@ import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
 import { PreviewTierEditor } from "./preview-tier-editor.tsx";
 import { PreviewBenefitStatus } from "./preview-benefit-status.tsx";
 import { PreviewEconomicBundle } from "./preview-economic-bundle.tsx";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { PreviewSimulator } from "./preview-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewTemplates } from "./preview-templates.tsx";
@@ -82,7 +83,9 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const [currencyStatus,setCurrencyStatus]=useState<"loading"|"ready"|"unavailable">("loading");
   const [currencyAttempt,setCurrencyAttempt]=useState(0);
   useEffect(()=>{let current=true;setCurrencyStatus("loading");void loadAdminOfferCurrencies().then(rows=>{if(current){setCurrencies(rows);setCurrencyStatus(rows.length?"ready":"unavailable");}}).catch(()=>{if(current){setCurrencies([]);setCurrencyStatus("unavailable");}});return()=>{current=false;};},[currencyAttempt]);
-  const [locale, setLocale] = useState<PreviewLocale>("fa");
+  // The active registry is the interface-language authority; the legacy fa/en dictionaries are fallback text only.
+  const registry = useRegistryLocale();
+  const locale: PreviewLocale = registry.locale.culture.toLowerCase().startsWith("fa") ? "fa" : "en";
   const [screen, setScreen] = useState<Screen>("campaigns");
   const [campaigns, setCampaigns] = useState<PreviewCampaign[]>(() => PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
   const [draft, setDraft] = useState<PreviewCampaign | null>(null);
@@ -285,16 +288,9 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const ruleCampaign: PreviewCampaign | null = draft && activeRule ? { ...draft, rewards: activeRule.rewards, condition: activeRule.condition } : draft;
 
   return (
-    <div dir={previewDirection(locale)} lang={locale} className="min-w-0 space-y-3" data-testid="promotion-design-preview">
+    <div dir={registry.locale.direction} lang={registry.locale.culture} className="min-w-0 space-y-3" data-testid="promotion-design-preview">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">{m.pageTitle}</h1>
-        <div className="flex gap-1" data-testid="promotion-preview-interface-language">
-          {(["fa", "en"] as const).map((option) => (
-            <Button key={option} type="button" tone={locale === option ? "primary" : "ghost"} aria-pressed={locale === option} onClick={() => setLocale(option)} data-testid={"promotion-preview-iface-" + option}>
-              {option === "fa" ? "فارسی" : "EN"}
-            </Button>
-          ))}
-        </div>
       </header>
       <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted" data-testid="promotion-preview-banner">
         {fa ? "پیش‌نمایش طراحی با داده نمونه؛ هیچ تغییری در فروشگاه ذخیره نمی‌شود." : "Design preview with sample data; no store changes are saved."}

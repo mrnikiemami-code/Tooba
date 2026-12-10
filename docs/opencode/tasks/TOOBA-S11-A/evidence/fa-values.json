@@ -10,7 +10,18 @@
   "sets": "۱",
   "allocations": "تخصیص تخفیف به اجزا\nکفش ورزشی آرمان مدل ۲۱\n۲۱٬۷۳۹ IRR\nپرینتر لیزری چاپ‌گستر\n۱۰٬۸۷۰ IRR\nکاغذ A4 بستهٔ ۵۰۰ برگ\n۱۷٬۳۹۱ IRR\nجمع تخصیص‌ها دقیقاً برابر تخفیف است.",
   "policy": "تصمیم‌های باز مالک\n\n• معنای مقدار در انتخاب N (تعداد هر جزء) و امکان تکرار آن.\n• تکرار مجموعهٔ کامل و سقف آن در هر سفارش.\n• اشتراک جزء بین بسته‌های هم‌پوشان و اولویت برنده.\n• رفتار با هدیه یا جزء ناموجود: مسدودسازی، جایگزینی یا انتظار.\n• بستهٔ چندفروشنده و مسئولیت تأمین هزینه.\n• تخصیص بازگشت و بازپرداخت جزئی؛ تأیید در سطح مالک.",
-  "issues": "",
-  "statusDir": "rtl",
-  "bundleDir": "rtl"
+  "titleInputs": [
+    "promotion-preview-bundle-title-01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+    "promotion-preview-bundle-title-01a06a53-4196-7000-9b98-fb3706490005",
+    "promotion-preview-bundle-title-01a0844c-829e-7000-ab25-64b381896053"
+  ],
+  "nameInputs": [
+    "promotion-preview-name-01a06a53-4139-7000-bb9b-3078a0d2e5c4",
+    "promotion-preview-name-01a06a53-4196-7000-9b98-fb3706490005",
+    "promotion-preview-name-01a0844c-829e-7000-ab25-64b381896053"
+  ],
+  "switchPresent": false,
+  "docLang": "fa-IR",
+  "docDir": "rtl",
+  "sectionDir": "rtl"
 }

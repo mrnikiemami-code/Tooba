@@ -37,3 +37,19 @@
 ## Owner decisions required
 
 See `DECISION-REGISTER.md` section C (choose-N semantics, bundle repetition, overlapping component reuse, mixed sellers, unavailable gift/stock behavior, stacking/best-deal and contract-price precedence, coupon policy, funding/budget release, tax/shipping/payment ordering, refund allocation, loyalty owner, gift–trigger exclusion confirmation). Owner design approval remains **PENDING_OWNER**.
+
+## PROMO-LANG-001 owner amendment (mandatory, applied)
+
+The owner-approved language amendment (`TASK.md` addendum; `COMPOSABLE-PROMOTION-ENGINE.md` §13 at f77c796ff) was merged and implemented before delivery.
+
+- The standalone fa/en header switch was **removed**. The screen derives its legacy resource locale from the active registry language (`fa` culture → fa dictionary, otherwise the existing en fallback dictionary) while the document language, direction, calendar and number/currency formatting come from `useRegistryLocale()`. The registry — not a fixture switch — is the authority.
+- Customer-facing multilingual input uses stable registry language IDs: Basic renders one campaign-name input per active language (value fallback to the old fixture key until edited), and the paid bundle carries a display-title input per active language keyed by its registry `languageId`. Economic fields (price, quantities, amounts, funding, limits, eligibility) remain single-valued and are never translated.
+- Same economic result across languages: fa/en/ru render the same normalized 230,000/180,000/50,000 and the same numeric allocation stream; exact amounts are asserted by unit tests: 21,739 / 10,870 / 17,391. Language, market and currency stay independent.
+
+| Supplemental case | Status | Evidence |
+|---|---|---|
+| S11A-L01 no fixed fa/en switch; registry drives locale/direction | PASS | `browser-evidence.json` S11A-L01 (`switch=false`, `lang=fa-IR`, `dir=rtl`); header markup no longer contains the switch |
+| S11A-L02 shared multilingual content with stable language IDs; no economic field translated | PASS | Bundle title inputs keyed by the three registry languageIds (`browser-evidence.json` S11A-L02); Basic name inputs per active language; all economic values rendered once (`fa-values.json`) |
+| S11A-L03 actual RTL/LTR and a registered non-fa/en language; identical economic result | PASS | fa rtl / en ltr / ru (`Платный экономический набор`) at 1440; normalized amounts identical across languages; 390 px bundle section has no internal overflow |
+
+Final validation run after the amendment: typecheck exit 0 (`typecheck-final.log`), 80/80 focused model + message tests (`unit-tests-final.log`), architecture 8 pass / 3 pre-existing fails with no new violation paths (`architecture-final.log`), build compiled successfully (`frontend-build-lang-amendment.log`), browser 12/12 (`browser-evidence.json`). Screenshots in this directory reflect the amended source; pre-amendment captures remain in the earlier commit history.
