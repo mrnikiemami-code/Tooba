@@ -7,6 +7,7 @@ import dayjs from "dayjs";
 import { PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { previewCampaignCurrencyLocked } from "./preview-currency-model.ts";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import { previewChoiceOptions } from "./preview-choice.tsx";
 import { previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
@@ -58,6 +59,7 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
     onPatch({names:{...campaign.names,...(alias?{[alias]:value}:{}),[languageKey(editingLanguage)]:value}});
   };
   const currency=campaign.currencyCode??PREVIEW_STORE_CURRENCY;
+  const currencyLocked=previewCampaignCurrencyLocked(campaign);
   return <section className="min-w-0" data-testid="promotion-preview-basic">
     <Card className="!p-4">
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -87,7 +89,9 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
         </div>
         <div className="min-w-0 space-y-1">
           <span className="block text-sm font-medium">{messages.currencyLabel} *</span>
-          <SearchableSelect label={messages.currencyLabel} placeholder={fa?"انتخاب ارز":"Select currency"} searchLabel={fa?"جستجوی ارز":"Search currency"} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:(fa?row.nativeName:row.englishName)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>onPatch({currencyCode:code})} disabled={currencyStatus!=="ready"} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
+          <SearchableSelect label={messages.currencyLabel} placeholder={fa?"انتخاب ارز":"Select currency"} searchLabel={fa?"جستجوی ارز":"Search currency"} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:(fa?row.nativeName:row.englishName)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>{if(!currencyLocked)onPatch({currencyCode:code});}} disabled={currencyStatus!=="ready"||currencyLocked} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
+          <p className="text-xs text-muted">{previewMessagesForRegistry.basicCurrencyHint}</p>
+          {currencyLocked?<p className="text-xs text-muted" data-testid="promotion-preview-currency-locked">{previewMessagesForRegistry.basicCurrencyLocked}</p>:null}
           {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{fa?"مرجع ارز در دسترس نیست.":"Currency reference unavailable."}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{fa?"تلاش مجدد":"Retry"}</Button></div>:null}
           {currency&&currency!==PREVIEW_STORE_CURRENCY?<p className="text-xs text-muted">{fa?"سبد نمونه ریالی است؛ شبیه‌سازی ارز دیگر بدون سبد هم‌ارز انجام نمی‌شود.":"Sample carts are IRR; other currencies require a matching cart."}</p>:null}
         </div>

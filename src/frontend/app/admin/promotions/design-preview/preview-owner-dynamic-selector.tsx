@@ -7,6 +7,8 @@ import {
   type AppConditionTreeGroup,
   type AppConditionTreeNode,
 } from "../../../../design-system";
+import { PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
+import { previewAlignSelectorCurrency, previewSelectorCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerVariantAttribute } from "./preview-owner-variant-attribute.tsx";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
@@ -95,7 +97,8 @@ function SelectorLeafEditor({
 }) {
   const fa = locale === "fa";
   const fields = ownerSelectorFields(type);
-  const changeField = (field: SelectorField) => onChange(ownerNewSelectorLeaf(field, node.id));
+  const campaignCurrency=usePreviewCampaignCurrency();
+  const changeField = (field: SelectorField) => { const leaf=ownerNewSelectorLeaf(field,node.id); onChange(campaignCurrency===undefined?leaf:previewAlignSelectorCurrency(leaf,campaignCurrency)); };
 
   return (
     <div className="min-w-0 space-y-3" data-testid={"promotion-offer-filter-" + node.id}>
@@ -106,7 +109,7 @@ function SelectorLeafEditor({
             {fields.map((field) => <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>)}
           </Select>
         </label>
-        <OwnerOperatorSelect
+        {!(node.field==="currency"&&campaignCurrency!==undefined)?<OwnerOperatorSelect
           value={node.operator}
           options={node.field === "salePrice" ? NUMERIC_OPERATORS : SELECTION_OPERATORS}
           locale={locale}
@@ -115,16 +118,18 @@ function SelectorLeafEditor({
             operator,
             refs: ownerIsSingle(operator) ? node.refs.slice(0, 1) : node.refs,
           })}
-        />
+        />:null}
       </div>
 
       {node.field === "salePrice" ? (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {sampleOnly
+          {campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewSelectorCurrencyMismatch(node,campaignCurrency)} repair={()=>onChange(previewAlignSelectorCurrency(node,campaignCurrency))}/>:sampleOnly
             ? <OwnerReferencePicker kind="currency" single label={fa ? "ارز قیمت" : "Price currency"} locale={locale} value={node.currency ? [node.currency] : []} options={previewOfferSelectorOptions("currency", locale)} onChange={(rows) => onChange({ ...node, currency: rows[0] ?? null })} />
             : <OwnerCurrencyPicker value={node.currency} locale={locale} onChange={(currency) => onChange({ ...node, currency })} />}
           <OwnerNumericBounds operator={node.operator} from={node.from} to={node.to} locale={locale} onChange={(from, to) => onChange({ ...node, from, to })} />
         </div>
+      ) : node.field === "currency" && campaignCurrency!==undefined ? (
+        <PreviewInheritedCurrency code={campaignCurrency} mismatch={previewSelectorCurrencyMismatch(node,campaignCurrency)} repair={()=>onChange(previewAlignSelectorCurrency(node,campaignCurrency))}/>
       ) : node.field === "attribute" ? (
         <OwnerVariantAttribute value={node} locale={locale} onChange={onChange} />
       ) : (
@@ -160,6 +165,7 @@ export function OwnerDynamicSelector({
   onChange: (value: SelectorGroup) => void;
 }) {
   const fa = locale === "fa";
+  const campaignCurrency=usePreviewCampaignCurrency();
   const currentCount = ownerSelectorStats(value).count;
   const appValue = selectorToAppGroup(value);
 
@@ -193,7 +199,8 @@ export function OwnerDynamicSelector({
                 const field = event.target.value as SelectorField | "";
                 if (!field) return;
                 const id = nextSelectorId(value);
-                const node = ownerNewSelectorLeaf(field, id);
+                const leaf = ownerNewSelectorLeaf(field, id);
+                const node=campaignCurrency===undefined?leaf:previewAlignSelectorCurrency(leaf,campaignCurrency);
                 const condition: AppConditionTreeCondition<SelectorLeaf> = {
                   kind: "condition",
                   id,

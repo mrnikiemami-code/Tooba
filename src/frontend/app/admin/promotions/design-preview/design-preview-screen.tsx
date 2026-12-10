@@ -28,6 +28,8 @@ import {
 import { PREVIEW_CAMPAIGNS, previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
 import { previewMessages, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 import { PreviewCampaignList } from "./preview-campaign-list.tsx";
+import { previewCampaignCurrencyLocked, previewCampaignCurrencyMismatch } from "./preview-currency-model.ts";
+import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
 import { PreviewRuleManagement } from "./preview-rule-management.tsx";
 import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
@@ -102,7 +104,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const fa = locale === "fa";
   const m = previewMessages(locale);
   const lang = previewLocaleLanguageId(locale);
-  const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller", sellerId:draft.ownerSellerId} : ownerContext);
+  const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     const copy = previewCloneCampaign(row);
@@ -124,7 +126,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (mode !== "edit") return;
     setDraft((current) => (current ? fn(current) : current));
   };
-  const patch = (next: Partial<PreviewCampaign>) => mutate((current) => ({ ...current, ...next }));
+  const patch = (next: Partial<PreviewCampaign>) => mutate((current) => next.currencyCode !== undefined && next.currencyCode !== current.currencyCode && previewCampaignCurrencyLocked(current) ? current : ({ ...current, ...next }));
 
   const rules = draft ? previewCampaignRules(draft) : [];
   const activeRule = rules.find((rule) => rule.id === selectedRuleId) ?? rules[0];
@@ -243,6 +245,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
     const currency = draft.currencyCode ?? "IRR";
     if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(fa?"ارز معتبر انتخاب کنید.":"Select a valid currency.");
+    if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
     return errors;
   };
   const errors = draft && mode === "edit" ? validation() : [];

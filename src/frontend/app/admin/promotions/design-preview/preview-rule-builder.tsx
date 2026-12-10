@@ -33,6 +33,8 @@ import {
   type PreviewTreeIssueCode,
 } from "./preview-model.ts";
 import { previewFieldOptions } from "./preview-fixtures.ts";
+import { PreviewCampaignCurrencyContext, PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
+import { previewNewConditionInCurrency, previewConditionCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
 import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, ownerSelectorStats, type OwnerConditionType } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
@@ -315,6 +317,8 @@ function RuleConditionEditor({
   onChange: (next: PreviewPredicate) => void;
 }) {
   const [conversion, setConversion] = useState<OwnerConditionType | null>(null);
+  const currency=usePreviewCampaignCurrency()??"";
+  const newPredicate=(type:OwnerConditionType)=>({...ownerNewPredicate(type,predicate.id),ownerCondition:previewNewConditionInCurrency(type,currency)});
   const fa = locale === "fa";
   const stats = previewTreeStats(root);
   const issues = previewTreeIssues(root, ownerContext.kind === "single-store")
@@ -344,12 +348,12 @@ function RuleConditionEditor({
               ? "این شرط از نسخه قبلی حفظ شده است. برای تبدیل آن، نوع جدید را انتخاب کنید."
               : "This condition is preserved from an earlier version. Choose a new type to convert it."}
           </p>
-          <PredicateEditor
+          {predicate.field==="currency"?<PreviewInheritedCurrency code={currency} mismatch={previewConditionCurrencyMismatch(predicate,currency)} repair={()=>onChange({...predicate,operator:"eq",value:{kind:"enum",value:currency}})}/>:<PredicateEditor
             predicate={predicate}
             locale={locale}
             messages={messages}
             onChange={onChange}
-          />
+          />}
           <OwnerConditionSelect value="" locale={locale} onChange={setConversion} />
           <MessageBox
             open={conversion !== null}
@@ -364,7 +368,7 @@ function RuleConditionEditor({
                 <Button
                   type="button"
                   onClick={() => {
-                    if (conversion) onChange(ownerNewPredicate(conversion, predicate.id));
+                    if (conversion) onChange(newPredicate(conversion));
                     setConversion(null);
                   }}
                 >
@@ -413,13 +417,14 @@ export function PreviewRuleBuilder({
   }, []);
 
   const root = campaign.condition;
+  const currency=campaign.currencyCode??"IRR";
   const stats = previewTreeStats(root);
   const nestedSelectorMetrics = previewNestedSelectorMetrics(root);
   const issues = previewTreeIssues(root, ownerContext.kind === "single-store");
   const fa = locale === "fa";
 
   return (
-    <section className="min-w-0 space-y-3" data-testid="promotion-preview-rule-builder">
+    <PreviewCampaignCurrencyContext.Provider value={currency}><section className="min-w-0 space-y-3" data-testid="promotion-preview-rule-builder">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">{fa ? "شرایط این قانون" : "Conditions for this Rule"}</h2>
@@ -467,7 +472,7 @@ export function PreviewRuleBuilder({
                 locale={locale}
                 onChange={(type) => {
                   const id = previewNextNodeId(root, "condition");
-                  onAdd({ kind: "condition", id, value: ownerNewPredicate(type, id) });
+                  onAdd({ kind: "condition", id, value: {...ownerNewPredicate(type, id),ownerCondition:previewNewConditionInCurrency(type,currency)} });
                 }}
               />
             </div>
@@ -502,7 +507,7 @@ export function PreviewRuleBuilder({
           ))}
         </ul>
       ) : null}
-    </section>
+    </section></PreviewCampaignCurrencyContext.Provider>
   );
 }
 

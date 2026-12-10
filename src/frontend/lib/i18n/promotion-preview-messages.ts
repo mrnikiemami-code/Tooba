@@ -6,6 +6,12 @@
  */
 
 const fa = {
+  basicCurrencyHint: "ارز مبنای کمپین؛ همه شروط پولی از همین ارز استفاده می‌کنند.",
+  basicCurrencyLocked: "برای تغییر ارز، ابتدا شرط‌های وابسته به ارز را حذف کنید؛ هیچ مبلغی خودکار تبدیل نمی‌شود.",
+  basicCurrencyInherited: "ارز کمپین (از اطلاعات پایه)",
+  basicCurrencyMissing: "ابتدا ارز کمپین را در اطلاعات پایه انتخاب کنید.",
+  basicCurrencyConflict: "شرط ارزی با ارز کمپین هماهنگ نیست؛ آن را اصلاح کنید.",
+  basicCurrencyRepair: "هماهنگ کردن با ارز کمپین (پاک کردن مبلغ ناسازگار)",
   basicCampaignName: "نام کمپین",
   basicTranslated: "زبان تکمیل شده",
   basicContentLanguage: "زبان محتوا",
@@ -198,6 +204,12 @@ const fa = {
 export type PromotionPreviewMessages = { readonly [K in keyof typeof fa]: string };
 
 const en: PromotionPreviewMessages = {
+  basicCurrencyHint: "Campaign base currency; all monetary conditions use it.",
+  basicCurrencyLocked: "Remove currency-dependent conditions before changing currency; amounts are never converted automatically.",
+  basicCurrencyInherited: "Campaign currency (from Basic)",
+  basicCurrencyMissing: "Select the campaign currency in Basic first.",
+  basicCurrencyConflict: "A currency condition conflicts with the campaign currency; correct it.",
+  basicCurrencyRepair: "Align with campaign currency (clear incompatible amount)",
   basicCampaignName: "Campaign name",
   basicTranslated: "languages completed",
   basicContentLanguage: "Content language",
@@ -388,6 +400,12 @@ const en: PromotionPreviewMessages = {
 };
 
 const ru: PromotionPreviewMessages = {
+  basicCurrencyHint: "Базовая валюта кампании; все денежные условия используют её.",
+  basicCurrencyLocked: "Перед сменой валюты удалите зависящие от неё условия; суммы не конвертируются автоматически.",
+  basicCurrencyInherited: "Валюта кампании (основные сведения)",
+  basicCurrencyMissing: "Сначала выберите валюту кампании в основных сведениях.",
+  basicCurrencyConflict: "Валюта условия не совпадает с валютой кампании; исправьте условие.",
+  basicCurrencyRepair: "Согласовать валюту кампании (очистить несовместимую сумму)",
   basicCampaignName: "Название кампании",
   basicTranslated: "языков заполнено",
   basicContentLanguage: "Язык контента",

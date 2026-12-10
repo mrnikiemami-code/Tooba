@@ -1,6 +1,8 @@
 "use client";
 import { Button, Checkbox, Input, SearchableSelect, Select } from "../../../../design-system";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
+import { PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
+import { previewAlignConditionCurrency, previewNewConditionInCurrency, previewOwnerCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
@@ -15,6 +17,7 @@ type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;
 export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange}:Props) {
   const fa=locale==="fa";
   const family=ownerMeta(value.type)[4];
+  const campaignCurrency=usePreviewCampaignCurrency();
   const patch=(next:Partial<OwnerCondition>)=>onChange({...value,...next});
   const operators=ownerOperators(value.type);
   const dynamic=(value.type==="offer"||value.type==="variant");
@@ -23,9 +26,9 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
   return <div className="min-w-0 space-y-3" data-testid={"promotion-owner-condition-"+value.type}>
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <div className="grid min-w-0 gap-1"><span className="text-sm">{fa?"نوع شرط":"Condition type"}</span>
-        <OwnerConditionSelect value={value.type} locale={locale} onChange={type=>onChange(ownerNewCondition(type))}/>
+        <OwnerConditionSelect value={value.type} locale={locale} onChange={type=>onChange(campaignCurrency===undefined?ownerNewCondition(type):previewNewConditionInCurrency(type,campaignCurrency))}/>
       </div>
-      {operators.length>0 && value.type!=="offer"?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
+      {operators.length>0 && value.type!=="offer" && !(value.type==="currency"&&campaignCurrency!==undefined)?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
     </div>
     {ownerHasScope(value.type)?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"محدوده شرط":"Condition scope"}</span>
@@ -43,7 +46,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{fa?"مستقیم":"Direct"}</Button>
       <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{fa?"پویا":"Dynamic"}</Button>
     </div>:null}
-    {family==="reference"?(dynamic&&value.mode==="dynamic"?
+    {family==="reference"?(value.type==="currency"&&campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewOwnerCurrencyMismatch(value,campaignCurrency)} repair={()=>onChange(previewAlignConditionCurrency(value,campaignCurrency))}/>:dynamic&&value.mode==="dynamic"?
       <OwnerDynamicSelector value={value.selector} type={value.type as "offer"|"variant"} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={selector=>patch({selector})}/>:
       <OwnerReferencePicker key={value.type+":"+value.scope+":"+(value.seller?.id??"")} kind={value.type as ReferenceKind} sellerId={value.type==="shipping"&&value.scope==="seller"?value.seller?.id:undefined} label={label} value={value.refs} single={ownerIsSingle(value.operator)} locale={locale} onChange={refs=>patch({refs})}/>):null}
     </>}
@@ -62,7 +65,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
         <OwnerDateInput id="history-to" label={fa?"تا تاریخ":"End date"} value={value.dateTo} locale={locale} onChange={dateTo=>patch({dateTo})}/>
       </div>:null}
     </div>:null}
-    {value.type==="historyAmount"||value.type==="cartAmount"?<OwnerCurrencyPicker value={value.currency} locale={locale} onChange={currency=>patch({currency})}/>:null}
+    {value.type==="historyAmount"||value.type==="cartAmount"?(campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewOwnerCurrencyMismatch(value,campaignCurrency)} repair={()=>onChange(previewAlignConditionCurrency(value,campaignCurrency))}/>:<OwnerCurrencyPicker value={value.currency} locale={locale} onChange={currency=>patch({currency})}/>):null}
     {value.type==="cartWeight"?<label className="grid gap-1 text-sm"><span>{fa?"واحد وزن":"Weight unit"}</span>
       <Select value={value.weightUnit} onChange={event=>patch({weightUnit:event.target.value==="g"?"g":"kg"})}><option value="kg">{fa?"کیلوگرم":"Kilogram"}</option><option value="g">{fa?"گرم":"Gram"}</option></Select>
     </label>:null}
