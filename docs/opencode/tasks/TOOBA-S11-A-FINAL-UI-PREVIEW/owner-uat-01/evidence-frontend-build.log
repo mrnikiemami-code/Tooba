@@ -1,0 +1,984 @@
+
+> tooba-web@0.0.1 build
+> next build
+
+   ▲ Next.js 15.5.23
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 11.5s
+   Linting and checking validity of types ...
+
+./app/admin/admin-consolidated-package-section.tsx
+112:9  Warning: The 'packages' logical expression could make the dependencies of useMemo Hook (at line 115) change on every render. To fix this, wrap the initialization of 'packages' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+112:9  Warning: The 'packages' logical expression could make the dependencies of useMemo Hook (at line 119) change on every render. To fix this, wrap the initialization of 'packages' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/admin/admin-fulfillment-work-queue.test.ts
+10:3  Warning: 'formatFulfillmentStatus' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-order-detail-screen.tsx
+851:48  Warning: React Hook useMemo has unnecessary dependencies: 'audit.currentCycleNumber', 'audit.expiresAt', and 'audit.serverTime'. Either exclude them or remove the dependency array.  react-hooks/exhaustive-deps
+855:54  Warning: React Hook useMemo has unnecessary dependencies: 'audit.expiresAt' and 'audit.serverTime'. Either exclude them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/admin-order-operational-delivery-section.tsx
+568:9  Warning: 'workflowBlocked' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-order-operational-delivery.mount.test.ts
+2339:7  Warning: 'PACKING_KEY' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-order-operations.test.ts
+10:3  Warning: 'sellerQuickActionLabels' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-return-workspace-276.mount.test.ts
+167:14  Warning: 'call' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-return-workspace-280.mount.test.ts
+16:10  Warning: 'act' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-screens.tsx
+332:7  Warning: 'orderColumns' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-shipment-plan-270r2.mount.test.ts
+55:7  Warning: 'EMPTY' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/admin-shipment-plan-modal.tsx
+231:9  Warning: The 'options' logical expression could make the dependencies of useMemo Hook (at line 243) change on every render. To fix this, wrap the initialization of 'options' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+231:9  Warning: The 'options' logical expression could make the dependencies of useMemo Hook (at line 262) change on every render. To fix this, wrap the initialization of 'options' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/admin/campaigns/admin-campaign-workspace.tsx
+242:9  Warning: The 'members' logical expression could make the dependencies of useMemo Hook (at line 243) change on every render. To fix this, wrap the initialization of 'members' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/admin/catalog-attribute-ui.tsx
+830:6  Warning: React Hook useMemo has a missing dependency: 'onUnbind'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/catalog-facet-api.ts
+86:10  Warning: 'text' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/catalog-mega-menu-api.ts
+65:10  Warning: 'text' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/catalog-units-screen.tsx
+228:5  Warning: React Hook useMemo has missing dependencies: 'onDeactivate' and 'openEdit'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/category-reservation-panel.tsx
+45:6  Warning: React Hook useEffect has a missing dependency: 'refresh'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/content-article-admin-screen.tsx
+50:3  Warning: 'formatArticleDate' is defined but never used.  @typescript-eslint/no-unused-vars
+252:6  Warning: React Hook useEffect has a missing dependency: 'form'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+984:19  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+1251:21  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+1290:19  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./app/admin/content-article-media-panel.tsx
+137:11  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+198:19  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./app/admin/content-author-admin-screen.tsx
+64:6  Warning: React Hook useEffect has a missing dependency: 'form'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+308:17  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+326:17  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./app/admin/content-author-list.tsx
+67:9  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./app/admin/content-category-admin-screen.tsx
+511:21  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./app/admin/landing-pages/admin-banner-slider-settings.tsx
+223:15  Warning: The attribute aria-invalid is not supported by the role tab.  jsx-a11y/role-supports-aria-props
+264:13  Warning: The attribute aria-invalid is not supported by the role button. This role is implicit on the element button.  jsx-a11y/role-supports-aria-props
+
+./app/admin/landing-pages/admin-hero-slider-settings.tsx
+276:15  Warning: The attribute aria-invalid is not supported by the role tab.  jsx-a11y/role-supports-aria-props
+317:13  Warning: The attribute aria-invalid is not supported by the role button. This role is implicit on the element button.  jsx-a11y/role-supports-aria-props
+
+./app/admin/landing-pages/admin-landing-pages-screen.tsx
+204:6  Warning: React Hook useCallback has an unnecessary dependency: 'homePageId'. Either exclude it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/menus/admin-menu-editor.tsx
+62:9  Warning: The 'items' logical expression could make the dependencies of useMemo Hook (at line 68) change on every render. To fix this, wrap the initialization of 'items' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+72:6  Warning: React Hook useEffect has a missing dependency: 'selected'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/offer-reservation-panel.tsx
+41:6  Warning: React Hook useEffect has a missing dependency: 'refresh'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+41:7  Warning: React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked.  react-hooks/exhaustive-deps
+
+./app/admin/offers/offer-workspace-recovery.mount.test.ts
+9:10  Warning: 'toast' is defined but never used.  @typescript-eslint/no-unused-vars
+21:15  Warning: 'OfferWorkspaceAdapter' is defined but never used.  @typescript-eslint/no-unused-vars
+33:54  Warning: 'Calls' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/offers/page.tsx
+192:9  Warning: The 'offerLocale' object makes the dependencies of useMemo Hook (at line 193) change on every render. To fix this, wrap the initialization of 'offerLocale' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/admin/operational-group-occurrence-store.ts
+371:11  Warning: 'durable' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/design-preview-screen.tsx
+12:3  Warning: 'previewDirection' is defined but never used.  @typescript-eslint/no-unused-vars
+102:10  Warning: 'simCoupon' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+103:10  Warning: 'simUnknown' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+202:46  Warning: 'index' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-benefit-fields.tsx
+8:26  Warning: 'PREVIEW_SELLERS' is defined but never used.  @typescript-eslint/no-unused-vars
+11:26  Warning: 'previewBundleNormalTotal' is defined but never used.  @typescript-eslint/no-unused-vars
+11:72  Warning: 'previewFixedExample' is defined but never used.  @typescript-eslint/no-unused-vars
+143:10  Warning: 'offerOptions' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-fixtures-campaigns.ts
+13:3  Warning: 'enumValue' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-funding.tsx
+43:7  Warning: 'sellerIdFor' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+149:9  Warning: 'registry' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-limits.tsx
+9:25  Warning: 'Checkbox' is defined but never used.  @typescript-eslint/no-unused-vars
+42:23  Warning: 'locale' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-architect.test.ts
+4:88  Warning: 'previewNewPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-benefits.test.ts
+4:8  Warning: 'fs' is defined but never used.  @typescript-eslint/no-unused-vars
+5:8  Warning: 'path' is defined but never used.  @typescript-eslint/no-unused-vars
+7:10  Warning: 'fileURLToPath' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'PREVIEW_CAMPAIGN_STATUSES' is defined but never used.  @typescript-eslint/no-unused-vars
+11:3  Warning: 'PREVIEW_FACT_FIELDS' is defined but never used.  @typescript-eslint/no-unused-vars
+15:3  Warning: 'PREVIEW_PATTERNS' is defined but never used.  @typescript-eslint/no-unused-vars
+17:3  Warning: 'PREVIEW_REJECTION_REASONS' is defined but never used.  @typescript-eslint/no-unused-vars
+19:3  Warning: 'PREVIEW_SCALE' is defined but never used.  @typescript-eslint/no-unused-vars
+20:3  Warning: 'PREVIEW_STACKING_POLICIES' is defined but never used.  @typescript-eslint/no-unused-vars
+21:3  Warning: 'PREVIEW_TREE_MAX_DEPTH' is defined but never used.  @typescript-eslint/no-unused-vars
+22:3  Warning: 'PREVIEW_TREE_MAX_NODES' is defined but never used.  @typescript-eslint/no-unused-vars
+23:3  Warning: 'previewAddChild' is defined but never used.  @typescript-eslint/no-unused-vars
+26:3  Warning: 'previewBoundedChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+27:3  Warning: 'previewCampaignRules' is defined but never used.  @typescript-eslint/no-unused-vars
+28:3  Warning: 'previewCampaignScopes' is defined but never used.  @typescript-eslint/no-unused-vars
+29:3  Warning: 'previewCampaignTreeIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+33:3  Warning: 'previewCloneTier' is defined but never used.  @typescript-eslint/no-unused-vars
+35:3  Warning: 'previewDirection' is defined but never used.  @typescript-eslint/no-unused-vars
+36:3  Warning: 'previewEvaluatePredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+37:3  Warning: 'previewEvaluateTree' is defined but never used.  @typescript-eslint/no-unused-vars
+38:3  Warning: 'previewFindNode' is defined but never used.  @typescript-eslint/no-unused-vars
+44:3  Warning: 'previewLineTotal' is defined but never used.  @typescript-eslint/no-unused-vars
+45:3  Warning: 'previewNewGroup' is defined but never used.  @typescript-eslint/no-unused-vars
+46:3  Warning: 'previewNewPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+47:3  Warning: 'previewNewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+48:3  Warning: 'previewRemoveNode' is defined but never used.  @typescript-eslint/no-unused-vars
+49:3  Warning: 'previewRepeatMultiplier' is defined but never used.  @typescript-eslint/no-unused-vars
+50:3  Warning: 'previewRevisionSnapshot' is defined but never used.  @typescript-eslint/no-unused-vars
+55:3  Warning: 'previewScopeFromSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+56:3  Warning: 'previewScopeIsDynamic' is defined but never used.  @typescript-eslint/no-unused-vars
+57:3  Warning: 'previewScopeLines' is defined but never used.  @typescript-eslint/no-unused-vars
+58:3  Warning: 'previewScopeModeOf' is defined but never used.  @typescript-eslint/no-unused-vars
+59:3  Warning: 'previewSelectLines' is defined but never used.  @typescript-eslint/no-unused-vars
+63:3  Warning: 'previewTierBenefits' is defined but never used.  @typescript-eslint/no-unused-vars
+64:3  Warning: 'previewTierContains' is defined but never used.  @typescript-eslint/no-unused-vars
+65:3  Warning: 'previewTierForQuantity' is defined but never used.  @typescript-eslint/no-unused-vars
+66:3  Warning: 'previewTierMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+67:3  Warning: 'previewMarginalMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+68:3  Warning: 'previewTierOverlaps' is defined but never used.  @typescript-eslint/no-unused-vars
+69:3  Warning: 'previewLineFactsOf' is defined but never used.  @typescript-eslint/no-unused-vars
+70:3  Warning: 'previewNeutralFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+71:3  Warning: 'previewTextFor' is defined but never used.  @typescript-eslint/no-unused-vars
+72:3  Warning: 'previewTreeIssues' is defined but never used.  @typescript-eslint/no-unused-vars
+73:3  Warning: 'previewTreeStats' is defined but never used.  @typescript-eslint/no-unused-vars
+74:3  Warning: 'previewUnwrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+75:3  Warning: 'previewWrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+76:8  Warning: 'PreviewCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+77:8  Warning: 'PreviewConditionNode' is defined but never used.  @typescript-eslint/no-unused-vars
+78:8  Warning: 'PreviewFundingSplit' is defined but never used.  @typescript-eslint/no-unused-vars
+79:8  Warning: 'PreviewLineSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+81:8  Warning: 'PreviewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+85:3  Warning: 'PREVIEW_CARTS' is defined but never used.  @typescript-eslint/no-unused-vars
+86:3  Warning: 'PREVIEW_FIELD_OPTIONS' is defined but never used.  @typescript-eslint/no-unused-vars
+87:3  Warning: 'PREVIEW_OFFERS' is defined but never used.  @typescript-eslint/no-unused-vars
+88:3  Warning: 'PREVIEW_PATTERN_DEPENDENCIES' is defined but never used.  @typescript-eslint/no-unused-vars
+91:3  Warning: 'previewOfferChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+92:3  Warning: 'previewPatternDependency' is defined but never used.  @typescript-eslint/no-unused-vars
+93:3  Warning: 'previewSearchChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+97:3  Warning: 'PREVIEW_LABEL_KEYS' is defined but never used.  @typescript-eslint/no-unused-vars
+98:3  Warning: 'formatPreviewMoney' is defined but never used.  @typescript-eslint/no-unused-vars
+99:3  Warning: 'formatPreviewPercent' is defined but never used.  @typescript-eslint/no-unused-vars
+100:3  Warning: 'previewEvidenceLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+101:3  Warning: 'previewFactLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+102:3  Warning: 'previewMessages' is defined but never used.  @typescript-eslint/no-unused-vars
+103:3  Warning: 'previewMessagesEn' is defined but never used.  @typescript-eslint/no-unused-vars
+104:3  Warning: 'previewMessagesFa' is defined but never used.  @typescript-eslint/no-unused-vars
+105:3  Warning: 'previewOperatorLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+106:3  Warning: 'previewRejectionLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+107:3  Warning: 'previewRewardKindLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+108:3  Warning: 'previewStackingLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+111:64  Warning: 'setPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-conditions.test.ts
+4:8  Warning: 'fs' is defined but never used.  @typescript-eslint/no-unused-vars
+5:8  Warning: 'path' is defined but never used.  @typescript-eslint/no-unused-vars
+7:10  Warning: 'fileURLToPath' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'PREVIEW_CAMPAIGN_STATUSES' is defined but never used.  @typescript-eslint/no-unused-vars
+11:3  Warning: 'PREVIEW_FACT_FIELDS' is defined but never used.  @typescript-eslint/no-unused-vars
+14:3  Warning: 'PREVIEW_FUNDING_FULL_BPS' is defined but never used.  @typescript-eslint/no-unused-vars
+15:3  Warning: 'PREVIEW_PATTERNS' is defined but never used.  @typescript-eslint/no-unused-vars
+16:3  Warning: 'PREVIEW_SHARED_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+17:3  Warning: 'PREVIEW_REJECTION_REASONS' is defined but never used.  @typescript-eslint/no-unused-vars
+18:3  Warning: 'PREVIEW_REWARD_KINDS' is defined but never used.  @typescript-eslint/no-unused-vars
+19:3  Warning: 'PREVIEW_SCALE' is defined but never used.  @typescript-eslint/no-unused-vars
+20:3  Warning: 'PREVIEW_STACKING_POLICIES' is defined but never used.  @typescript-eslint/no-unused-vars
+24:3  Warning: 'previewAllocate' is defined but never used.  @typescript-eslint/no-unused-vars
+25:3  Warning: 'previewApplyRate' is defined but never used.  @typescript-eslint/no-unused-vars
+26:3  Warning: 'previewBoundedChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+28:3  Warning: 'previewCampaignScopes' is defined but never used.  @typescript-eslint/no-unused-vars
+31:3  Warning: 'previewCartSubtotal' is defined but never used.  @typescript-eslint/no-unused-vars
+33:3  Warning: 'previewCloneTier' is defined but never used.  @typescript-eslint/no-unused-vars
+34:3  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
+35:3  Warning: 'previewDirection' is defined but never used.  @typescript-eslint/no-unused-vars
+39:3  Warning: 'previewFundingIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+40:3  Warning: 'previewFundingMode' is defined but never used.  @typescript-eslint/no-unused-vars
+41:3  Warning: 'previewFundingPolicyGates' is defined but never used.  @typescript-eslint/no-unused-vars
+42:3  Warning: 'previewFundingRequiresAllocation' is defined but never used.  @typescript-eslint/no-unused-vars
+43:3  Warning: 'previewGiftMode' is defined but never used.  @typescript-eslint/no-unused-vars
+44:3  Warning: 'previewLineTotal' is defined but never used.  @typescript-eslint/no-unused-vars
+47:3  Warning: 'previewNewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+49:3  Warning: 'previewRepeatMultiplier' is defined but never used.  @typescript-eslint/no-unused-vars
+51:3  Warning: 'previewRewardBenefit' is defined but never used.  @typescript-eslint/no-unused-vars
+52:3  Warning: 'previewRoundMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+53:3  Warning: 'previewBenefitFamily' is defined but never used.  @typescript-eslint/no-unused-vars
+54:3  Warning: 'PREVIEW_BENEFIT_FAMILIES' is defined but never used.  @typescript-eslint/no-unused-vars
+55:3  Warning: 'previewScopeFromSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+56:3  Warning: 'previewScopeIsDynamic' is defined but never used.  @typescript-eslint/no-unused-vars
+57:3  Warning: 'previewScopeLines' is defined but never used.  @typescript-eslint/no-unused-vars
+58:3  Warning: 'previewScopeModeOf' is defined but never used.  @typescript-eslint/no-unused-vars
+59:3  Warning: 'previewSelectLines' is defined but never used.  @typescript-eslint/no-unused-vars
+61:3  Warning: 'previewSimulationIsConsistent' is defined but never used.  @typescript-eslint/no-unused-vars
+62:3  Warning: 'previewSplitFunding' is defined but never used.  @typescript-eslint/no-unused-vars
+63:3  Warning: 'previewTierBenefits' is defined but never used.  @typescript-eslint/no-unused-vars
+64:3  Warning: 'previewTierContains' is defined but never used.  @typescript-eslint/no-unused-vars
+65:3  Warning: 'previewTierForQuantity' is defined but never used.  @typescript-eslint/no-unused-vars
+66:3  Warning: 'previewTierMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+67:3  Warning: 'previewMarginalMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+68:3  Warning: 'previewTierOverlaps' is defined but never used.  @typescript-eslint/no-unused-vars
+70:3  Warning: 'previewNeutralFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+71:3  Warning: 'previewTextFor' is defined but never used.  @typescript-eslint/no-unused-vars
+76:8  Warning: 'PreviewCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+78:8  Warning: 'PreviewFundingSplit' is defined but never used.  @typescript-eslint/no-unused-vars
+79:8  Warning: 'PreviewLineSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+80:8  Warning: 'PreviewReward' is defined but never used.  @typescript-eslint/no-unused-vars
+81:8  Warning: 'PreviewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+84:3  Warning: 'PREVIEW_CAMPAIGNS' is defined but never used.  @typescript-eslint/no-unused-vars
+85:3  Warning: 'PREVIEW_CARTS' is defined but never used.  @typescript-eslint/no-unused-vars
+86:3  Warning: 'PREVIEW_FIELD_OPTIONS' is defined but never used.  @typescript-eslint/no-unused-vars
+87:3  Warning: 'PREVIEW_OFFERS' is defined but never used.  @typescript-eslint/no-unused-vars
+88:3  Warning: 'PREVIEW_PATTERN_DEPENDENCIES' is defined but never used.  @typescript-eslint/no-unused-vars
+89:3  Warning: 'PREVIEW_TEMPLATE_CONFIGS' is defined but never used.  @typescript-eslint/no-unused-vars
+91:3  Warning: 'previewOfferChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+92:3  Warning: 'previewPatternDependency' is defined but never used.  @typescript-eslint/no-unused-vars
+93:3  Warning: 'previewSearchChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+94:3  Warning: 'previewTemplateSeed' is defined but never used.  @typescript-eslint/no-unused-vars
+97:3  Warning: 'PREVIEW_LABEL_KEYS' is defined but never used.  @typescript-eslint/no-unused-vars
+98:3  Warning: 'formatPreviewMoney' is defined but never used.  @typescript-eslint/no-unused-vars
+99:3  Warning: 'formatPreviewPercent' is defined but never used.  @typescript-eslint/no-unused-vars
+100:3  Warning: 'previewEvidenceLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+101:3  Warning: 'previewFactLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+102:3  Warning: 'previewMessages' is defined but never used.  @typescript-eslint/no-unused-vars
+103:3  Warning: 'previewMessagesEn' is defined but never used.  @typescript-eslint/no-unused-vars
+104:3  Warning: 'previewMessagesFa' is defined but never used.  @typescript-eslint/no-unused-vars
+105:3  Warning: 'previewOperatorLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+106:3  Warning: 'previewRejectionLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+107:3  Warning: 'previewRewardKindLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+108:3  Warning: 'previewStackingLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+111:37  Warning: 'rewardById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:49  Warning: 'rewardContext' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-i18n.test.ts
+12:3  Warning: 'PREVIEW_FULL_PLATFORM_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+13:3  Warning: 'PREVIEW_FULL_SELLER_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+14:3  Warning: 'PREVIEW_FUNDING_FULL_BPS' is defined but never used.  @typescript-eslint/no-unused-vars
+15:3  Warning: 'PREVIEW_PATTERNS' is defined but never used.  @typescript-eslint/no-unused-vars
+16:3  Warning: 'PREVIEW_SHARED_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+19:3  Warning: 'PREVIEW_SCALE' is defined but never used.  @typescript-eslint/no-unused-vars
+21:3  Warning: 'PREVIEW_TREE_MAX_DEPTH' is defined but never used.  @typescript-eslint/no-unused-vars
+22:3  Warning: 'PREVIEW_TREE_MAX_NODES' is defined but never used.  @typescript-eslint/no-unused-vars
+23:3  Warning: 'previewAddChild' is defined but never used.  @typescript-eslint/no-unused-vars
+24:3  Warning: 'previewAllocate' is defined but never used.  @typescript-eslint/no-unused-vars
+25:3  Warning: 'previewApplyRate' is defined but never used.  @typescript-eslint/no-unused-vars
+26:3  Warning: 'previewBoundedChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+27:3  Warning: 'previewCampaignRules' is defined but never used.  @typescript-eslint/no-unused-vars
+28:3  Warning: 'previewCampaignScopes' is defined but never used.  @typescript-eslint/no-unused-vars
+29:3  Warning: 'previewCampaignTreeIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+30:3  Warning: 'previewCartFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+31:3  Warning: 'previewCartSubtotal' is defined but never used.  @typescript-eslint/no-unused-vars
+32:3  Warning: 'previewCloneCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+33:3  Warning: 'previewCloneTier' is defined but never used.  @typescript-eslint/no-unused-vars
+34:3  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
+36:3  Warning: 'previewEvaluatePredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+37:3  Warning: 'previewEvaluateTree' is defined but never used.  @typescript-eslint/no-unused-vars
+38:3  Warning: 'previewFindNode' is defined but never used.  @typescript-eslint/no-unused-vars
+39:3  Warning: 'previewFundingIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+40:3  Warning: 'previewFundingMode' is defined but never used.  @typescript-eslint/no-unused-vars
+41:3  Warning: 'previewFundingPolicyGates' is defined but never used.  @typescript-eslint/no-unused-vars
+42:3  Warning: 'previewFundingRequiresAllocation' is defined but never used.  @typescript-eslint/no-unused-vars
+43:3  Warning: 'previewGiftMode' is defined but never used.  @typescript-eslint/no-unused-vars
+44:3  Warning: 'previewLineTotal' is defined but never used.  @typescript-eslint/no-unused-vars
+45:3  Warning: 'previewNewGroup' is defined but never used.  @typescript-eslint/no-unused-vars
+46:3  Warning: 'previewNewPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+47:3  Warning: 'previewNewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+48:3  Warning: 'previewRemoveNode' is defined but never used.  @typescript-eslint/no-unused-vars
+49:3  Warning: 'previewRepeatMultiplier' is defined but never used.  @typescript-eslint/no-unused-vars
+50:3  Warning: 'previewRevisionSnapshot' is defined but never used.  @typescript-eslint/no-unused-vars
+51:3  Warning: 'previewRewardBenefit' is defined but never used.  @typescript-eslint/no-unused-vars
+52:3  Warning: 'previewRoundMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+53:3  Warning: 'previewBenefitFamily' is defined but never used.  @typescript-eslint/no-unused-vars
+54:3  Warning: 'PREVIEW_BENEFIT_FAMILIES' is defined but never used.  @typescript-eslint/no-unused-vars
+55:3  Warning: 'previewScopeFromSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+56:3  Warning: 'previewScopeIsDynamic' is defined but never used.  @typescript-eslint/no-unused-vars
+57:3  Warning: 'previewScopeLines' is defined but never used.  @typescript-eslint/no-unused-vars
+58:3  Warning: 'previewScopeModeOf' is defined but never used.  @typescript-eslint/no-unused-vars
+59:3  Warning: 'previewSelectLines' is defined but never used.  @typescript-eslint/no-unused-vars
+60:3  Warning: 'previewSimulate' is defined but never used.  @typescript-eslint/no-unused-vars
+61:3  Warning: 'previewSimulationIsConsistent' is defined but never used.  @typescript-eslint/no-unused-vars
+62:3  Warning: 'previewSplitFunding' is defined but never used.  @typescript-eslint/no-unused-vars
+63:3  Warning: 'previewTierBenefits' is defined but never used.  @typescript-eslint/no-unused-vars
+64:3  Warning: 'previewTierContains' is defined but never used.  @typescript-eslint/no-unused-vars
+65:3  Warning: 'previewTierForQuantity' is defined but never used.  @typescript-eslint/no-unused-vars
+66:3  Warning: 'previewTierMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+67:3  Warning: 'previewMarginalMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+68:3  Warning: 'previewTierOverlaps' is defined but never used.  @typescript-eslint/no-unused-vars
+69:3  Warning: 'previewLineFactsOf' is defined but never used.  @typescript-eslint/no-unused-vars
+70:3  Warning: 'previewNeutralFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+72:3  Warning: 'previewTreeIssues' is defined but never used.  @typescript-eslint/no-unused-vars
+73:3  Warning: 'previewTreeStats' is defined but never used.  @typescript-eslint/no-unused-vars
+74:3  Warning: 'previewUnwrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+75:3  Warning: 'previewWrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+76:8  Warning: 'PreviewCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+77:8  Warning: 'PreviewConditionNode' is defined but never used.  @typescript-eslint/no-unused-vars
+78:8  Warning: 'PreviewFundingSplit' is defined but never used.  @typescript-eslint/no-unused-vars
+79:8  Warning: 'PreviewLineSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+80:8  Warning: 'PreviewReward' is defined but never used.  @typescript-eslint/no-unused-vars
+81:8  Warning: 'PreviewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+84:3  Warning: 'PREVIEW_CAMPAIGNS' is defined but never used.  @typescript-eslint/no-unused-vars
+85:3  Warning: 'PREVIEW_CARTS' is defined but never used.  @typescript-eslint/no-unused-vars
+86:3  Warning: 'PREVIEW_FIELD_OPTIONS' is defined but never used.  @typescript-eslint/no-unused-vars
+87:3  Warning: 'PREVIEW_OFFERS' is defined but never used.  @typescript-eslint/no-unused-vars
+88:3  Warning: 'PREVIEW_PATTERN_DEPENDENCIES' is defined but never used.  @typescript-eslint/no-unused-vars
+89:3  Warning: 'PREVIEW_TEMPLATE_CONFIGS' is defined but never used.  @typescript-eslint/no-unused-vars
+90:3  Warning: 'previewCart' is defined but never used.  @typescript-eslint/no-unused-vars
+91:3  Warning: 'previewOfferChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+92:3  Warning: 'previewPatternDependency' is defined but never used.  @typescript-eslint/no-unused-vars
+93:3  Warning: 'previewSearchChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+94:3  Warning: 'previewTemplateSeed' is defined but never used.  @typescript-eslint/no-unused-vars
+111:10  Warning: 'campaignById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:24  Warning: 'fixedReward' is defined but never used.  @typescript-eslint/no-unused-vars
+111:37  Warning: 'rewardById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:49  Warning: 'rewardContext' is defined but never used.  @typescript-eslint/no-unused-vars
+111:64  Warning: 'setPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-scenarios.ts
+12:6  Warning: 'ScenarioCartLine' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-scopes.test.ts
+4:8  Warning: 'fs' is defined but never used.  @typescript-eslint/no-unused-vars
+5:8  Warning: 'path' is defined but never used.  @typescript-eslint/no-unused-vars
+7:10  Warning: 'fileURLToPath' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'PREVIEW_CAMPAIGN_STATUSES' is defined but never used.  @typescript-eslint/no-unused-vars
+11:3  Warning: 'PREVIEW_FACT_FIELDS' is defined but never used.  @typescript-eslint/no-unused-vars
+12:3  Warning: 'PREVIEW_FULL_PLATFORM_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+13:3  Warning: 'PREVIEW_FULL_SELLER_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+14:3  Warning: 'PREVIEW_FUNDING_FULL_BPS' is defined but never used.  @typescript-eslint/no-unused-vars
+15:3  Warning: 'PREVIEW_PATTERNS' is defined but never used.  @typescript-eslint/no-unused-vars
+16:3  Warning: 'PREVIEW_SHARED_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+17:3  Warning: 'PREVIEW_REJECTION_REASONS' is defined but never used.  @typescript-eslint/no-unused-vars
+18:3  Warning: 'PREVIEW_REWARD_KINDS' is defined but never used.  @typescript-eslint/no-unused-vars
+20:3  Warning: 'PREVIEW_STACKING_POLICIES' is defined but never used.  @typescript-eslint/no-unused-vars
+21:3  Warning: 'PREVIEW_TREE_MAX_DEPTH' is defined but never used.  @typescript-eslint/no-unused-vars
+22:3  Warning: 'PREVIEW_TREE_MAX_NODES' is defined but never used.  @typescript-eslint/no-unused-vars
+23:3  Warning: 'previewAddChild' is defined but never used.  @typescript-eslint/no-unused-vars
+24:3  Warning: 'previewAllocate' is defined but never used.  @typescript-eslint/no-unused-vars
+25:3  Warning: 'previewApplyRate' is defined but never used.  @typescript-eslint/no-unused-vars
+27:3  Warning: 'previewCampaignRules' is defined but never used.  @typescript-eslint/no-unused-vars
+29:3  Warning: 'previewCampaignTreeIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+30:3  Warning: 'previewCartFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+31:3  Warning: 'previewCartSubtotal' is defined but never used.  @typescript-eslint/no-unused-vars
+33:3  Warning: 'previewCloneTier' is defined but never used.  @typescript-eslint/no-unused-vars
+34:3  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
+35:3  Warning: 'previewDirection' is defined but never used.  @typescript-eslint/no-unused-vars
+36:3  Warning: 'previewEvaluatePredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+37:3  Warning: 'previewEvaluateTree' is defined but never used.  @typescript-eslint/no-unused-vars
+38:3  Warning: 'previewFindNode' is defined but never used.  @typescript-eslint/no-unused-vars
+39:3  Warning: 'previewFundingIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+40:3  Warning: 'previewFundingMode' is defined but never used.  @typescript-eslint/no-unused-vars
+41:3  Warning: 'previewFundingPolicyGates' is defined but never used.  @typescript-eslint/no-unused-vars
+42:3  Warning: 'previewFundingRequiresAllocation' is defined but never used.  @typescript-eslint/no-unused-vars
+43:3  Warning: 'previewGiftMode' is defined but never used.  @typescript-eslint/no-unused-vars
+44:3  Warning: 'previewLineTotal' is defined but never used.  @typescript-eslint/no-unused-vars
+47:3  Warning: 'previewNewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+48:3  Warning: 'previewRemoveNode' is defined but never used.  @typescript-eslint/no-unused-vars
+49:3  Warning: 'previewRepeatMultiplier' is defined but never used.  @typescript-eslint/no-unused-vars
+50:3  Warning: 'previewRevisionSnapshot' is defined but never used.  @typescript-eslint/no-unused-vars
+51:3  Warning: 'previewRewardBenefit' is defined but never used.  @typescript-eslint/no-unused-vars
+52:3  Warning: 'previewRoundMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+53:3  Warning: 'previewBenefitFamily' is defined but never used.  @typescript-eslint/no-unused-vars
+54:3  Warning: 'PREVIEW_BENEFIT_FAMILIES' is defined but never used.  @typescript-eslint/no-unused-vars
+60:3  Warning: 'previewSimulate' is defined but never used.  @typescript-eslint/no-unused-vars
+61:3  Warning: 'previewSimulationIsConsistent' is defined but never used.  @typescript-eslint/no-unused-vars
+62:3  Warning: 'previewSplitFunding' is defined but never used.  @typescript-eslint/no-unused-vars
+63:3  Warning: 'previewTierBenefits' is defined but never used.  @typescript-eslint/no-unused-vars
+64:3  Warning: 'previewTierContains' is defined but never used.  @typescript-eslint/no-unused-vars
+65:3  Warning: 'previewTierForQuantity' is defined but never used.  @typescript-eslint/no-unused-vars
+66:3  Warning: 'previewTierMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+67:3  Warning: 'previewMarginalMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+68:3  Warning: 'previewTierOverlaps' is defined but never used.  @typescript-eslint/no-unused-vars
+69:3  Warning: 'previewLineFactsOf' is defined but never used.  @typescript-eslint/no-unused-vars
+70:3  Warning: 'previewNeutralFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+71:3  Warning: 'previewTextFor' is defined but never used.  @typescript-eslint/no-unused-vars
+72:3  Warning: 'previewTreeIssues' is defined but never used.  @typescript-eslint/no-unused-vars
+73:3  Warning: 'previewTreeStats' is defined but never used.  @typescript-eslint/no-unused-vars
+74:3  Warning: 'previewUnwrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+75:3  Warning: 'previewWrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+76:8  Warning: 'PreviewCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+77:8  Warning: 'PreviewConditionNode' is defined but never used.  @typescript-eslint/no-unused-vars
+78:8  Warning: 'PreviewFundingSplit' is defined but never used.  @typescript-eslint/no-unused-vars
+79:8  Warning: 'PreviewLineSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+80:8  Warning: 'PreviewReward' is defined but never used.  @typescript-eslint/no-unused-vars
+81:8  Warning: 'PreviewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+84:3  Warning: 'PREVIEW_CAMPAIGNS' is defined but never used.  @typescript-eslint/no-unused-vars
+85:3  Warning: 'PREVIEW_CARTS' is defined but never used.  @typescript-eslint/no-unused-vars
+86:3  Warning: 'PREVIEW_FIELD_OPTIONS' is defined but never used.  @typescript-eslint/no-unused-vars
+88:3  Warning: 'PREVIEW_PATTERN_DEPENDENCIES' is defined but never used.  @typescript-eslint/no-unused-vars
+89:3  Warning: 'PREVIEW_TEMPLATE_CONFIGS' is defined but never used.  @typescript-eslint/no-unused-vars
+92:3  Warning: 'previewPatternDependency' is defined but never used.  @typescript-eslint/no-unused-vars
+94:3  Warning: 'previewTemplateSeed' is defined but never used.  @typescript-eslint/no-unused-vars
+97:3  Warning: 'PREVIEW_LABEL_KEYS' is defined but never used.  @typescript-eslint/no-unused-vars
+98:3  Warning: 'formatPreviewMoney' is defined but never used.  @typescript-eslint/no-unused-vars
+99:3  Warning: 'formatPreviewPercent' is defined but never used.  @typescript-eslint/no-unused-vars
+100:3  Warning: 'previewEvidenceLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+101:3  Warning: 'previewFactLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+102:3  Warning: 'previewMessages' is defined but never used.  @typescript-eslint/no-unused-vars
+103:3  Warning: 'previewMessagesEn' is defined but never used.  @typescript-eslint/no-unused-vars
+104:3  Warning: 'previewMessagesFa' is defined but never used.  @typescript-eslint/no-unused-vars
+105:3  Warning: 'previewOperatorLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+106:3  Warning: 'previewRejectionLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+107:3  Warning: 'previewRewardKindLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+108:3  Warning: 'previewStackingLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+111:24  Warning: 'fixedReward' is defined but never used.  @typescript-eslint/no-unused-vars
+111:37  Warning: 'rewardById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:49  Warning: 'rewardContext' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-templates.test.ts
+4:8  Warning: 'fs' is defined but never used.  @typescript-eslint/no-unused-vars
+5:8  Warning: 'path' is defined but never used.  @typescript-eslint/no-unused-vars
+7:10  Warning: 'fileURLToPath' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'PREVIEW_CAMPAIGN_STATUSES' is defined but never used.  @typescript-eslint/no-unused-vars
+11:3  Warning: 'PREVIEW_FACT_FIELDS' is defined but never used.  @typescript-eslint/no-unused-vars
+12:3  Warning: 'PREVIEW_FULL_PLATFORM_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+13:3  Warning: 'PREVIEW_FULL_SELLER_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+14:3  Warning: 'PREVIEW_FUNDING_FULL_BPS' is defined but never used.  @typescript-eslint/no-unused-vars
+16:3  Warning: 'PREVIEW_SHARED_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+17:3  Warning: 'PREVIEW_REJECTION_REASONS' is defined but never used.  @typescript-eslint/no-unused-vars
+18:3  Warning: 'PREVIEW_REWARD_KINDS' is defined but never used.  @typescript-eslint/no-unused-vars
+19:3  Warning: 'PREVIEW_SCALE' is defined but never used.  @typescript-eslint/no-unused-vars
+20:3  Warning: 'PREVIEW_STACKING_POLICIES' is defined but never used.  @typescript-eslint/no-unused-vars
+21:3  Warning: 'PREVIEW_TREE_MAX_DEPTH' is defined but never used.  @typescript-eslint/no-unused-vars
+22:3  Warning: 'PREVIEW_TREE_MAX_NODES' is defined but never used.  @typescript-eslint/no-unused-vars
+23:3  Warning: 'previewAddChild' is defined but never used.  @typescript-eslint/no-unused-vars
+24:3  Warning: 'previewAllocate' is defined but never used.  @typescript-eslint/no-unused-vars
+25:3  Warning: 'previewApplyRate' is defined but never used.  @typescript-eslint/no-unused-vars
+26:3  Warning: 'previewBoundedChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+27:3  Warning: 'previewCampaignRules' is defined but never used.  @typescript-eslint/no-unused-vars
+28:3  Warning: 'previewCampaignScopes' is defined but never used.  @typescript-eslint/no-unused-vars
+29:3  Warning: 'previewCampaignTreeIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+30:3  Warning: 'previewCartFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+32:3  Warning: 'previewCloneCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+33:3  Warning: 'previewCloneTier' is defined but never used.  @typescript-eslint/no-unused-vars
+34:3  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
+35:3  Warning: 'previewDirection' is defined but never used.  @typescript-eslint/no-unused-vars
+36:3  Warning: 'previewEvaluatePredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+37:3  Warning: 'previewEvaluateTree' is defined but never used.  @typescript-eslint/no-unused-vars
+38:3  Warning: 'previewFindNode' is defined but never used.  @typescript-eslint/no-unused-vars
+40:3  Warning: 'previewFundingMode' is defined but never used.  @typescript-eslint/no-unused-vars
+41:3  Warning: 'previewFundingPolicyGates' is defined but never used.  @typescript-eslint/no-unused-vars
+42:3  Warning: 'previewFundingRequiresAllocation' is defined but never used.  @typescript-eslint/no-unused-vars
+43:3  Warning: 'previewGiftMode' is defined but never used.  @typescript-eslint/no-unused-vars
+45:3  Warning: 'previewNewGroup' is defined but never used.  @typescript-eslint/no-unused-vars
+46:3  Warning: 'previewNewPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+47:3  Warning: 'previewNewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+48:3  Warning: 'previewRemoveNode' is defined but never used.  @typescript-eslint/no-unused-vars
+49:3  Warning: 'previewRepeatMultiplier' is defined but never used.  @typescript-eslint/no-unused-vars
+50:3  Warning: 'previewRevisionSnapshot' is defined but never used.  @typescript-eslint/no-unused-vars
+51:3  Warning: 'previewRewardBenefit' is defined but never used.  @typescript-eslint/no-unused-vars
+52:3  Warning: 'previewRoundMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+53:3  Warning: 'previewBenefitFamily' is defined but never used.  @typescript-eslint/no-unused-vars
+54:3  Warning: 'PREVIEW_BENEFIT_FAMILIES' is defined but never used.  @typescript-eslint/no-unused-vars
+55:3  Warning: 'previewScopeFromSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+56:3  Warning: 'previewScopeIsDynamic' is defined but never used.  @typescript-eslint/no-unused-vars
+57:3  Warning: 'previewScopeLines' is defined but never used.  @typescript-eslint/no-unused-vars
+58:3  Warning: 'previewScopeModeOf' is defined but never used.  @typescript-eslint/no-unused-vars
+59:3  Warning: 'previewSelectLines' is defined but never used.  @typescript-eslint/no-unused-vars
+62:3  Warning: 'previewSplitFunding' is defined but never used.  @typescript-eslint/no-unused-vars
+63:3  Warning: 'previewTierBenefits' is defined but never used.  @typescript-eslint/no-unused-vars
+64:3  Warning: 'previewTierContains' is defined but never used.  @typescript-eslint/no-unused-vars
+65:3  Warning: 'previewTierForQuantity' is defined but never used.  @typescript-eslint/no-unused-vars
+66:3  Warning: 'previewTierMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+67:3  Warning: 'previewMarginalMoneyMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+68:3  Warning: 'previewTierOverlaps' is defined but never used.  @typescript-eslint/no-unused-vars
+69:3  Warning: 'previewLineFactsOf' is defined but never used.  @typescript-eslint/no-unused-vars
+70:3  Warning: 'previewNeutralFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+71:3  Warning: 'previewTextFor' is defined but never used.  @typescript-eslint/no-unused-vars
+73:3  Warning: 'previewTreeStats' is defined but never used.  @typescript-eslint/no-unused-vars
+74:3  Warning: 'previewUnwrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+75:3  Warning: 'previewWrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+77:8  Warning: 'PreviewConditionNode' is defined but never used.  @typescript-eslint/no-unused-vars
+78:8  Warning: 'PreviewFundingSplit' is defined but never used.  @typescript-eslint/no-unused-vars
+79:8  Warning: 'PreviewLineSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+80:8  Warning: 'PreviewReward' is defined but never used.  @typescript-eslint/no-unused-vars
+81:8  Warning: 'PreviewTierRow' is defined but never used.  @typescript-eslint/no-unused-vars
+91:3  Warning: 'previewOfferChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+93:3  Warning: 'previewSearchChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+97:3  Warning: 'PREVIEW_LABEL_KEYS' is defined but never used.  @typescript-eslint/no-unused-vars
+98:3  Warning: 'formatPreviewMoney' is defined but never used.  @typescript-eslint/no-unused-vars
+99:3  Warning: 'formatPreviewPercent' is defined but never used.  @typescript-eslint/no-unused-vars
+100:3  Warning: 'previewEvidenceLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+101:3  Warning: 'previewFactLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+102:3  Warning: 'previewMessages' is defined but never used.  @typescript-eslint/no-unused-vars
+103:3  Warning: 'previewMessagesEn' is defined but never used.  @typescript-eslint/no-unused-vars
+104:3  Warning: 'previewMessagesFa' is defined but never used.  @typescript-eslint/no-unused-vars
+105:3  Warning: 'previewOperatorLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+106:3  Warning: 'previewRejectionLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+107:3  Warning: 'previewRewardKindLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+108:3  Warning: 'previewStackingLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+111:10  Warning: 'campaignById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:24  Warning: 'fixedReward' is defined but never used.  @typescript-eslint/no-unused-vars
+111:37  Warning: 'rewardById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:49  Warning: 'rewardContext' is defined but never used.  @typescript-eslint/no-unused-vars
+111:64  Warning: 'setPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-model-tiers.test.ts
+4:8  Warning: 'fs' is defined but never used.  @typescript-eslint/no-unused-vars
+5:8  Warning: 'path' is defined but never used.  @typescript-eslint/no-unused-vars
+7:10  Warning: 'fileURLToPath' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'PREVIEW_CAMPAIGN_STATUSES' is defined but never used.  @typescript-eslint/no-unused-vars
+11:3  Warning: 'PREVIEW_FACT_FIELDS' is defined but never used.  @typescript-eslint/no-unused-vars
+12:3  Warning: 'PREVIEW_FULL_PLATFORM_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+13:3  Warning: 'PREVIEW_FULL_SELLER_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
+14:3  Warning: 'PREVIEW_FUNDING_FULL_BPS' is defined but never used.  @typescript-eslint/no-unused-vars
+15:3  Warning: 'PREVIEW_PATTERNS' is defined but never used.  @typescript-eslint/no-unused-vars
+17:3  Warning: 'PREVIEW_REJECTION_REASONS' is defined but never used.  @typescript-eslint/no-unused-vars
+18:3  Warning: 'PREVIEW_REWARD_KINDS' is defined but never used.  @typescript-eslint/no-unused-vars
+19:3  Warning: 'PREVIEW_SCALE' is defined but never used.  @typescript-eslint/no-unused-vars
+20:3  Warning: 'PREVIEW_STACKING_POLICIES' is defined but never used.  @typescript-eslint/no-unused-vars
+21:3  Warning: 'PREVIEW_TREE_MAX_DEPTH' is defined but never used.  @typescript-eslint/no-unused-vars
+22:3  Warning: 'PREVIEW_TREE_MAX_NODES' is defined but never used.  @typescript-eslint/no-unused-vars
+23:3  Warning: 'previewAddChild' is defined but never used.  @typescript-eslint/no-unused-vars
+24:3  Warning: 'previewAllocate' is defined but never used.  @typescript-eslint/no-unused-vars
+25:3  Warning: 'previewApplyRate' is defined but never used.  @typescript-eslint/no-unused-vars
+26:3  Warning: 'previewBoundedChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+27:3  Warning: 'previewCampaignRules' is defined but never used.  @typescript-eslint/no-unused-vars
+28:3  Warning: 'previewCampaignScopes' is defined but never used.  @typescript-eslint/no-unused-vars
+29:3  Warning: 'previewCampaignTreeIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+30:3  Warning: 'previewCartFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+31:3  Warning: 'previewCartSubtotal' is defined but never used.  @typescript-eslint/no-unused-vars
+32:3  Warning: 'previewCloneCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+34:3  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
+35:3  Warning: 'previewDirection' is defined but never used.  @typescript-eslint/no-unused-vars
+36:3  Warning: 'previewEvaluatePredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+37:3  Warning: 'previewEvaluateTree' is defined but never used.  @typescript-eslint/no-unused-vars
+38:3  Warning: 'previewFindNode' is defined but never used.  @typescript-eslint/no-unused-vars
+39:3  Warning: 'previewFundingIsValid' is defined but never used.  @typescript-eslint/no-unused-vars
+40:3  Warning: 'previewFundingMode' is defined but never used.  @typescript-eslint/no-unused-vars
+41:3  Warning: 'previewFundingPolicyGates' is defined but never used.  @typescript-eslint/no-unused-vars
+42:3  Warning: 'previewFundingRequiresAllocation' is defined but never used.  @typescript-eslint/no-unused-vars
+43:3  Warning: 'previewGiftMode' is defined but never used.  @typescript-eslint/no-unused-vars
+44:3  Warning: 'previewLineTotal' is defined but never used.  @typescript-eslint/no-unused-vars
+45:3  Warning: 'previewNewGroup' is defined but never used.  @typescript-eslint/no-unused-vars
+46:3  Warning: 'previewNewPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+48:3  Warning: 'previewRemoveNode' is defined but never used.  @typescript-eslint/no-unused-vars
+50:3  Warning: 'previewRevisionSnapshot' is defined but never used.  @typescript-eslint/no-unused-vars
+51:3  Warning: 'previewRewardBenefit' is defined but never used.  @typescript-eslint/no-unused-vars
+52:3  Warning: 'previewRoundMinor' is defined but never used.  @typescript-eslint/no-unused-vars
+53:3  Warning: 'previewBenefitFamily' is defined but never used.  @typescript-eslint/no-unused-vars
+54:3  Warning: 'PREVIEW_BENEFIT_FAMILIES' is defined but never used.  @typescript-eslint/no-unused-vars
+55:3  Warning: 'previewScopeFromSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+56:3  Warning: 'previewScopeIsDynamic' is defined but never used.  @typescript-eslint/no-unused-vars
+57:3  Warning: 'previewScopeLines' is defined but never used.  @typescript-eslint/no-unused-vars
+58:3  Warning: 'previewScopeModeOf' is defined but never used.  @typescript-eslint/no-unused-vars
+59:3  Warning: 'previewSelectLines' is defined but never used.  @typescript-eslint/no-unused-vars
+60:3  Warning: 'previewSimulate' is defined but never used.  @typescript-eslint/no-unused-vars
+61:3  Warning: 'previewSimulationIsConsistent' is defined but never used.  @typescript-eslint/no-unused-vars
+62:3  Warning: 'previewSplitFunding' is defined but never used.  @typescript-eslint/no-unused-vars
+69:3  Warning: 'previewLineFactsOf' is defined but never used.  @typescript-eslint/no-unused-vars
+70:3  Warning: 'previewNeutralFacts' is defined but never used.  @typescript-eslint/no-unused-vars
+71:3  Warning: 'previewTextFor' is defined but never used.  @typescript-eslint/no-unused-vars
+72:3  Warning: 'previewTreeIssues' is defined but never used.  @typescript-eslint/no-unused-vars
+73:3  Warning: 'previewTreeStats' is defined but never used.  @typescript-eslint/no-unused-vars
+74:3  Warning: 'previewUnwrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+75:3  Warning: 'previewWrapNode' is defined but never used.  @typescript-eslint/no-unused-vars
+76:8  Warning: 'PreviewCampaign' is defined but never used.  @typescript-eslint/no-unused-vars
+77:8  Warning: 'PreviewConditionNode' is defined but never used.  @typescript-eslint/no-unused-vars
+78:8  Warning: 'PreviewFundingSplit' is defined but never used.  @typescript-eslint/no-unused-vars
+79:8  Warning: 'PreviewLineSelector' is defined but never used.  @typescript-eslint/no-unused-vars
+80:8  Warning: 'PreviewReward' is defined but never used.  @typescript-eslint/no-unused-vars
+84:3  Warning: 'PREVIEW_CAMPAIGNS' is defined but never used.  @typescript-eslint/no-unused-vars
+85:3  Warning: 'PREVIEW_CARTS' is defined but never used.  @typescript-eslint/no-unused-vars
+86:3  Warning: 'PREVIEW_FIELD_OPTIONS' is defined but never used.  @typescript-eslint/no-unused-vars
+87:3  Warning: 'PREVIEW_OFFERS' is defined but never used.  @typescript-eslint/no-unused-vars
+88:3  Warning: 'PREVIEW_PATTERN_DEPENDENCIES' is defined but never used.  @typescript-eslint/no-unused-vars
+89:3  Warning: 'PREVIEW_TEMPLATE_CONFIGS' is defined but never used.  @typescript-eslint/no-unused-vars
+90:3  Warning: 'previewCart' is defined but never used.  @typescript-eslint/no-unused-vars
+91:3  Warning: 'previewOfferChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+92:3  Warning: 'previewPatternDependency' is defined but never used.  @typescript-eslint/no-unused-vars
+93:3  Warning: 'previewSearchChoicePage' is defined but never used.  @typescript-eslint/no-unused-vars
+94:3  Warning: 'previewTemplateSeed' is defined but never used.  @typescript-eslint/no-unused-vars
+97:3  Warning: 'PREVIEW_LABEL_KEYS' is defined but never used.  @typescript-eslint/no-unused-vars
+98:3  Warning: 'formatPreviewMoney' is defined but never used.  @typescript-eslint/no-unused-vars
+99:3  Warning: 'formatPreviewPercent' is defined but never used.  @typescript-eslint/no-unused-vars
+100:3  Warning: 'previewEvidenceLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+101:3  Warning: 'previewFactLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+102:3  Warning: 'previewMessages' is defined but never used.  @typescript-eslint/no-unused-vars
+103:3  Warning: 'previewMessagesEn' is defined but never used.  @typescript-eslint/no-unused-vars
+104:3  Warning: 'previewMessagesFa' is defined but never used.  @typescript-eslint/no-unused-vars
+105:3  Warning: 'previewOperatorLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+106:3  Warning: 'previewRejectionLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+107:3  Warning: 'previewRewardKindLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+108:3  Warning: 'previewStackingLabel' is defined but never used.  @typescript-eslint/no-unused-vars
+111:10  Warning: 'campaignById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:24  Warning: 'fixedReward' is defined but never used.  @typescript-eslint/no-unused-vars
+111:37  Warning: 'rewardById' is defined but never used.  @typescript-eslint/no-unused-vars
+111:49  Warning: 'rewardContext' is defined but never used.  @typescript-eslint/no-unused-vars
+111:64  Warning: 'setPredicate' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-offer-discounts-tab.tsx
+110:9  Warning: The 'activeOffer' logical expression could make the dependencies of useMemo Hook (at line 154) change on every render. To fix this, wrap the initialization of 'activeOffer' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/admin/promotions/design-preview/preview-reward-editor.tsx
+9:10  Warning: 'useMemo' is defined but never used.  @typescript-eslint/no-unused-vars
+14:61  Warning: 'previewRewardRepeatable' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-rule-builder.tsx
+94:3  Warning: 'locale' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/promotions/design-preview/preview-simulator.tsx
+13:46  Warning: 'PromotionSimulatorMessages' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/settings/page.tsx
+186:6  Warning: React Hook useEffect has a missing dependency: 'refresh'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/shipping-services/shipping-method-language-model.ts
+93:24  Warning: '_sortOrder' is defined but never used.  @typescript-eslint/no-unused-vars
+93:43  Warning: '_index' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/shipping-services/shipping-one-level-packaging-tab.tsx
+185:6  Warning: React Hook useEffect has a missing dependency: 'bindingOverride'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/shipping-services/shipping-one-level-quote-tab.tsx
+173:11  Warning: 'isCurrent' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/shipping-services/shipping-one-level-rates-tab.tsx
+217:6  Warning: React Hook useEffect has a missing dependency: 'bindingOverride'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/admin/shipping-services/shipping-one-level-schedule-tab.test.ts
+15:3  Warning: 'ONE_LEVEL_SCHEDULE_READ_ONLY_FA' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/shipping-services/shipping-one-level-schedule-tab.tsx
+178:6  Warning: React Hook useEffect has a missing dependency: 'bindingOverride'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+194:9  Warning: 'summary' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/shipping-services/shipping-one-level-tabs.tsx
+451:10  Warning: 'WiringShell' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/admin/shipping-services/shipping-operational-quote-dialog.tsx
+37:3  Warning: 'availabilityLabelFa' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/fulfillment/fulfillment-api.ts
+20:10  Warning: 'formatQuantityDisplay' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/payment/storefront-payment-handoff.tsx
+19:8  Warning: 'StorefrontPendingPaymentPage' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/returns/return-api.ts
+18:30  Warning: 'number' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/returns/return-projections.ts
+1:52  Warning: 'RefundDestination' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/returns/return-request-modal-278.mount.test.ts
+42:3  Warning: 'serializeReturnSubmission' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/returns/return-request-modal.tsx
+30:3  Warning: 'unitsToWireNumber' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/storefront/storefront-cart-api.test.ts
+136:5  Warning: 'clearCartSession' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+386:61  Warning: 'init' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/storefront/storefront-home-repair-sections.tsx
+31:10  Warning: 'StorefrontProductCardView' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/storefront/storefront-shipping-api.ts
+39:10  Warning: 'asNullableNumber' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/storefront/storefront-shipping-captured-preview.test.ts
+13:7  Warning: 'GROUP' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/storefront/storefront-shipping-group-cards.tsx
+21:10  Warning: 'formatJalaliDate' is defined but never used.  @typescript-eslint/no-unused-vars
+134:13  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./app/storefront/storefront-shipping-unavailable-methods.tsx
+29:11  Warning: The attribute aria-disabled is not supported by the role listitem.  jsx-a11y/role-supports-aria-props
+
+./app/storefront/storefront-shipping.tsx
+7:64  Warning: 'Package' is defined but never used.  @typescript-eslint/no-unused-vars
+7:94  Warning: 'Store' is defined but never used.  @typescript-eslint/no-unused-vars
+24:8  Warning: 'StorefrontShippingMethod' is defined but never used.  @typescript-eslint/no-unused-vars
+62:3  Warning: 'pickEligibleDeliveryDate' is defined but never used.  @typescript-eslint/no-unused-vars
+63:3  Warning: 'pickEligibleDeliveryWindow' is defined but never used.  @typescript-eslint/no-unused-vars
+68:3  Warning: 'isGroupScheduleComplete' is defined but never used.  @typescript-eslint/no-unused-vars
+331:9  Warning: The 'provinces' logical expression could make the dependencies of useMemo Hook (at line 563) change on every render. To fix this, wrap the initialization of 'provinces' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/storefront/stories/home-stories.tsx
+8:15  Warning: 'PublicStoryCard' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/storefront/stories/story-modal.tsx
+194:6  Warning: React Hook useCallback has missing dependencies: 'items' and 'stories'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+214:6  Warning: React Hook useCallback has a missing dependency: 'items'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+396:6  Warning: React Hook useEffect has missing dependencies: 'currentItem' and 'currentStory'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/stories/management/StoryManagementScreen.tsx
+71:3  Warning: 'storyRefusalReasonFa' is defined but never used.  @typescript-eslint/no-unused-vars
+289:10  Warning: 'showCreate' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./app/stories/story-api.ts
+8:10  Warning: 'toHostGridQuery' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/vendor-panel/coupons/commercial-campaign-review.tsx
+36:62  Warning: React Hook useMemo has a missing dependency: 'scope'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./app/vendor-panel/products/page.tsx
+187:9  Warning: The 'offerLocale' object makes the dependencies of useMemo Hook (at line 188) change on every render. To fix this, wrap the initialization of 'offerLocale' in its own useMemo() Hook.  react-hooks/exhaustive-deps
+
+./app/vendor-panel/products/seller-offer-api.ts
+6:113  Warning: 'asNullableNumber' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/wallet/wallet-ui.tsx
+574:6  Warning: React Hook useMemo has a missing dependency: 'giftCardStatusOptions'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./lib/i18n/middleware-locale.ts
+9:15  Warning: 'Locale' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./lib/offer-workspace/offer-actions.ts
+3:148  Warning: 'validatePrice' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./lib/offer-workspace/offer-workspace.tsx
+9:3  Warning: 'applySavedInventoryDraft' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'changedInventoryRows' is defined but never used.  @typescript-eslint/no-unused-vars
+13:3  Warning: 'detailVersionChanged' is defined but never used.  @typescript-eslint/no-unused-vars
+17:3  Warning: 'parseDecimal' is defined but never used.  @typescript-eslint/no-unused-vars
+21:3  Warning: 'validateDraft' is defined but never used.  @typescript-eslint/no-unused-vars
+46:3  Warning: 'OfferCommercialPatch' is defined but never used.  @typescript-eslint/no-unused-vars
+48:3  Warning: 'OfferHistoryPage' is defined but never used.  @typescript-eslint/no-unused-vars
+303:6  Warning: React Hook useEffect has a missing dependency: 'detail'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+328:6  Warning: React Hook useEffect has a missing dependency: 'setSaveNotice'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./lib/storefront-composition/fashion-demo-preview.ts
+745:38  Warning: '_context' is defined but never used.  @typescript-eslint/no-unused-vars
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
+   Collecting page data ...
+   Generating static pages (0/131) ...
+   Generating static pages (32/131) 
+   Generating static pages (65/131) 
+   Generating static pages (98/131) 
+ ✓ Generating static pages (131/131)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                            Size  First Load JS
+┌ ƒ /                                               2.59 kB         290 kB
+├ ƒ /_not-found                                       194 B         103 kB
+├ ƒ /[slug]                                           194 B         103 kB
+├ ƒ /admin                                          5.81 kB         814 kB
+├ ƒ /admin/access-control                             373 B         151 kB
+├ ƒ /admin/campaigns                                4.41 kB         843 kB
+├ ƒ /admin/campaigns/[campaignId]                     135 B         144 kB
+├ ƒ /admin/campaigns/new                              135 B         144 kB
+├ ƒ /admin/catalog/attributes                         533 B         867 kB
+├ ƒ /admin/catalog/categories                         454 B         914 kB
+├ ƒ /admin/catalog/categories/[categoryId]            453 B         914 kB
+├ ƒ /admin/catalog/categories/[categoryId]/[tab]      454 B         914 kB
+├ ƒ /admin/catalog/category-schema                    534 B         867 kB
+├ ƒ /admin/catalog/products/[productId]/attributes  6.14 kB         160 kB
+├ ƒ /admin/catalog/units                            7.82 kB         847 kB
+├ ƒ /admin/content                                    250 B        1.05 MB
+├ ƒ /admin/content/articles/[articleId]             32.5 kB         911 kB
+├ ƒ /admin/content/articles/[articleId]/preview      4.1 kB         159 kB
+├ ƒ /admin/content/articles/new                      4.4 kB         857 kB
+├ ƒ /admin/content/authors                          8.54 kB         853 kB
+├ ƒ /admin/content/authors/[authorId]               6.33 kB         856 kB
+├ ƒ /admin/content/categories                         439 B         863 kB
+├ ƒ /admin/content/categories/[categoryId]            437 B         863 kB
+├ ƒ /admin/content/help                             6.67 kB         113 kB
+├ ƒ /admin/customer-audience                          348 B         864 kB
+├ ƒ /admin/customers                                4.42 kB         839 kB
+├ ƒ /admin/fulfillments                               249 B        1.05 MB
+├ ƒ /admin/fulfillments/[fulfillmentId]               250 B        1.05 MB
+├ ƒ /admin/gift-cards                                 298 B         859 kB
+├ ƒ /admin/gift-cards/[id]                            551 B         859 kB
+├ ƒ /admin/landing-pages                            5.95 kB         862 kB
+├ ƒ /admin/landing-pages/[pageId]                     204 B        1.03 MB
+├ ƒ /admin/landing-pages/[pageId]/preview           4.37 kB         292 kB
+├ ƒ /admin/landing-pages/new                          204 B        1.03 MB
+├ ƒ /admin/languages                                2.73 kB         842 kB
+├ ƒ /admin/menus                                     4.9 kB         138 kB
+├ ƒ /admin/menus/[menuId]                             142 B         157 kB
+├ ƒ /admin/menus/new                                  143 B         157 kB
+├ ƒ /admin/offers                                   7.84 kB         876 kB
+├ ƒ /admin/offers/[offerId]                         2.77 kB         902 kB
+├ ƒ /admin/offers/new                               7.56 kB         907 kB
+├ ƒ /admin/orders                                     250 B        1.05 MB
+├ ƒ /admin/orders/[checkoutId]                        249 B        1.05 MB
+├ ƒ /admin/orders/[checkoutId]/operations           6.71 kB         921 kB
+├ ƒ /admin/page-composition                           250 B        1.05 MB
+├ ƒ /admin/payouts                                    250 B        1.05 MB
+├ ƒ /admin/products                                 6.12 kB         853 kB
+├ ƒ /admin/products/[productId]                     22.8 kB        1.08 MB
+├ ƒ /admin/products/new                             4.99 kB        1.06 MB
+├ ƒ /admin/promotions                               2.71 kB         865 kB
+├ ƒ /admin/promotions/design-preview                 117 kB        1.02 MB
+├ ƒ /admin/receipts                                  5.6 kB         840 kB
+├ ƒ /admin/returns                                    250 B        1.05 MB
+├ ƒ /admin/returns/[returnRequestId]                  250 B        1.05 MB
+├ ƒ /admin/reviews                                  5.17 kB         840 kB
+├ ƒ /admin/sellers                                  4.34 kB         839 kB
+├ ƒ /admin/sellers/[sellerId]/access-control          507 B         151 kB
+├ ƒ /admin/settings                                 21.3 kB         870 kB
+├ ƒ /admin/settlement                                 250 B        1.05 MB
+├ ƒ /admin/shipping-services                        39.3 kB         959 kB
+├ ƒ /admin/shipping-services/authoring/[draftId]    1.43 kB         890 kB
+├ ƒ /admin/shipping-services/design-preview         22.3 kB         830 kB
+├ ƒ /admin/shipping-services/marketplace            1.39 kB         917 kB
+├ ƒ /admin/stories                                    250 B        1.05 MB
+├ ƒ /admin/stories/[storyId]                          250 B        1.05 MB
+├ ƒ /admin/stories/new                                249 B        1.05 MB
+├ ƒ /admin/tickets                                  1.08 kB         153 kB
+├ ƒ /admin/tickets/[id]                             1.47 kB         153 kB
+├ ƒ /admin/wallets                                    297 B         859 kB
+├ ƒ /api/auth/csrf                                    194 B         103 kB
+├ ƒ /api/auth/login                                   194 B         103 kB
+├ ƒ /api/auth/logout                                  194 B         103 kB
+├ ƒ /api/auth/me                                      194 B         103 kB
+├ ƒ /api/auth/otp-complete                            194 B         103 kB
+├ ƒ /api/auth/otp-request                             194 B         103 kB
+├ ƒ /api/auth/refresh                                 194 B         103 kB
+├ ƒ /api/customer/[...path]                           194 B         103 kB
+├ ƒ /api/customer/support/tickets                     194 B         103 kB
+├ ƒ /api/customer/support/tickets/[id]                194 B         103 kB
+├ ƒ /api/customer/support/tickets/[id]/close          194 B         103 kB
+├ ƒ /api/customer/support/tickets/[id]/reopen         194 B         103 kB
+├ ƒ /api/customer/support/tickets/[id]/replies        194 B         103 kB
+├ ƒ /api/seller/[...path]                             194 B         103 kB
+├ ƒ /api/storefront/revalidate                        194 B         103 kB
+├ ƒ /best-seller                                      159 B         191 kB
+├ ƒ /blogs                                          2.67 kB         187 kB
+├ ƒ /blogs/[slug]                                   1.49 kB         168 kB
+├ ƒ /blogs/author/[slug]                            2.42 kB         154 kB
+├ ƒ /blogs/category/[slug]                          2.42 kB         154 kB
+├ ƒ /brand/[slug]                                     159 B         191 kB
+├ ƒ /brands                                           159 B         191 kB
+├ ƒ /cart                                           13.8 kB         211 kB
+├ ƒ /category/[slug]                                3.09 kB         194 kB
+├ ƒ /checkout                                         194 B         103 kB
+├ ƒ /customer-panel                                 7.24 kB         114 kB
+├ ƒ /customer-panel/addresses                       4.65 kB         112 kB
+├ ƒ /customer-panel/dev/wallet-checkout                4 kB         136 kB
+├ ƒ /customer-panel/gift-cards                        297 B         859 kB
+├ ƒ /customer-panel/notifications                     400 B         128 kB
+├ ƒ /customer-panel/orders                           5.3 kB         112 kB
+├ ƒ /customer-panel/orders/[checkoutId]             14.2 kB         192 kB
+├ ƒ /customer-panel/profile                         3.45 kB         138 kB
+├ ƒ /customer-panel/settings                        4.09 kB         114 kB
+├ ƒ /customer-panel/tickets                           572 B         152 kB
+├ ƒ /customer-panel/tickets/[id]                      687 B         152 kB
+├ ƒ /customer-panel/tickets/new                       373 B         152 kB
+├ ƒ /customer-panel/wallet                            298 B         859 kB
+├ ƒ /customer-panel/wishlist                        5.91 kB         142 kB
+├ ƒ /design-system                                  5.89 kB         825 kB
+├ ƒ /design/offer-shipping                          9.17 kB         112 kB
+├ ƒ /evidence/tb-p10-t022-r13-r2                    7.11 kB         267 kB
+├ ○ /icon.svg                                           0 B            0 B
+├ ƒ /landing/[slug]                                   254 B         288 kB
+├ ƒ /login                                          4.59 kB         177 kB
+├ ƒ /most-viewed                                      159 B         191 kB
+├ ƒ /new-products                                     159 B         191 kB
+├ ƒ /offers                                           159 B         191 kB
+├ ƒ /order/confirmation                             5.06 kB         189 kB
+├ ƒ /payment                                        6.53 kB         200 kB
+├ ƒ /payment/result                                 7.27 kB         185 kB
+├ ƒ /payment/sandbox                                 3.5 kB         182 kB
+├ ƒ /products                                       3.31 kB         194 kB
+├ ƒ /products/[slug]                                12.5 kB         225 kB
+├ ƒ /sale                                             159 B         191 kB
+├ ƒ /seller-profile/[publicId]                        159 B         191 kB
+├ ƒ /sellers                                          159 B         191 kB
+├ ƒ /shipping                                       27.8 kB         217 kB
+├ ƒ /sitemap.xml                                      194 B         103 kB
+├ ƒ /template-preview/auto-parts                      649 B         300 kB
+├ ƒ /template-preview/auto-parts/full                 655 B         300 kB
+├ ƒ /template-preview/beauty                          647 B         300 kB
+├ ƒ /template-preview/beauty/full                     652 B         300 kB
+├ ƒ /template-preview/building-materials              655 B         300 kB
+├ ƒ /template-preview/building-materials/full         657 B         300 kB
+├ ƒ /template-preview/fashion                       1.74 kB         296 kB
+├ ƒ /template-preview/fashion/full                  1.75 kB         296 kB
+├ ƒ /template-preview/home-appliances                 655 B         300 kB
+├ ƒ /template-preview/home-appliances/full            659 B         300 kB
+├ ƒ /template-preview/interior-decor                  652 B         300 kB
+├ ƒ /template-preview/interior-decor/full             657 B         300 kB
+├ ƒ /template-preview/plants                          645 B         300 kB
+├ ƒ /template-preview/plants/full                     650 B         300 kB
+├ ƒ /template-preview/shoes                           644 B         300 kB
+├ ƒ /template-preview/shoes/full                      650 B         300 kB
+├ ƒ /template-preview/tile-ceramic                    649 B         300 kB
+├ ƒ /template-preview/tile-ceramic/full               654 B         300 kB
+├ ƒ /template-preview/tools-hardware                  649 B         300 kB
+├ ƒ /template-preview/tools-hardware/full             655 B         300 kB
+├ ƒ /trending                                         159 B         191 kB
+├ ƒ /vendor-panel                                   6.63 kB         821 kB
+├ ƒ /vendor-panel/access-control                      742 B         151 kB
+├ ƒ /vendor-panel/analytics                         3.99 kB         818 kB
+├ ƒ /vendor-panel/coupons                           6.26 kB         875 kB
+├ ƒ /vendor-panel/coupons/[id]/edit                   291 B         114 kB
+├ ƒ /vendor-panel/coupons/new                         252 B         114 kB
+├ ƒ /vendor-panel/customer-audience                   348 B         864 kB
+├ ƒ /vendor-panel/customers                           826 B         107 kB
+├ ƒ /vendor-panel/fulfillments                      2.27 kB         858 kB
+├ ƒ /vendor-panel/fulfillments/[fulfillmentId]      4.42 kB         860 kB
+├ ƒ /vendor-panel/gift-cards                          826 B         107 kB
+├ ƒ /vendor-panel/notifications                       419 B         128 kB
+├ ƒ /vendor-panel/orders                            2.81 kB         817 kB
+├ ƒ /vendor-panel/orders/[sellerOrderId]            2.79 kB         842 kB
+├ ƒ /vendor-panel/products                          5.49 kB         877 kB
+├ ƒ /vendor-panel/products/[offerId]                4.52 kB         927 kB
+├ ƒ /vendor-panel/products/new                      6.28 kB         909 kB
+├ ƒ /vendor-panel/returns                           4.08 kB         851 kB
+├ ƒ /vendor-panel/returns/[returnRequestId]         4.25 kB         855 kB
+├ ƒ /vendor-panel/reviews                            5.2 kB         115 kB
+├ ƒ /vendor-panel/settings                          3.94 kB         818 kB
+├ ƒ /vendor-panel/stories                           3.24 kB         899 kB
+├ ƒ /vendor-panel/stories/[storyId]                 3.28 kB         899 kB
+├ ƒ /vendor-panel/stories/new                       3.25 kB         899 kB
+├ ƒ /vendor-panel/tickets                             962 B         153 kB
+├ ƒ /vendor-panel/tickets/[id]                        801 B         152 kB
+├ ƒ /vendor-panel/tickets/new                         430 B         152 kB
+└ ƒ /vendor-panel/wallet                            6.45 kB         143 kB
++ First Load JS shared by all                        103 kB
+  ├ chunks/1255-d3668eefd1b4a69b.js                 46.1 kB
+  ├ chunks/4bd1b696-100b9d70ed4e49c1.js             54.2 kB
+  └ other shared chunks (total)                     2.91 kB
+
+
+ƒ Middleware                                        35.2 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

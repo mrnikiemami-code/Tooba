@@ -1,0 +1,11 @@
+# OWNER-UAT-01 runtime availability — Next :3000, Host :5088
+architect SHA: 3c402fa59c3c1d1665dc0f5f55ba1b3d38834d6a
+fa/admin/promotions/design-preview -> 200
+en/admin/promotions/design-preview -> 200
+ru/admin/promotions/design-preview -> 200
+fa/admin/promotions/design-preview?previewOwner=marketplace-seller -> 200
+fa/admin/promotions/design-preview?previewOwner=single-store -> 200
+host health -> 200
+
+## scope: backend/database changes on branch (expect NONE from this UAT)
+NONE
