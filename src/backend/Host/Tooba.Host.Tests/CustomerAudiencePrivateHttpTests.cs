@@ -18,6 +18,7 @@ using Tooba.AccessControl.Domain.Aggregates;
 using Tooba.AccessControl.Infrastructure.Authorization;
 using Tooba.AccessControl.Infrastructure.Persistence;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Grid;
 using Tooba.BuildingBlocks.Localization;
 using Tooba.CustomerAudience.Endpoints.Errors;
 using Tooba.Catalog.Contracts.Checkout;
@@ -25,6 +26,7 @@ using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.CustomerAudience.Domain.Aggregates;
 using Tooba.CustomerAudience.Infrastructure.Persistence;
 using Tooba.Localization.Infrastructure.Persistence;
+using Tooba.Order.Contracts.Admin;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.Party.Domain.Aggregates;
 using Tooba.Party.Infrastructure.Persistence;
@@ -65,14 +67,20 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             ("/references/{kind}/{id:guid}/retire", "POST"), ("/references/{kind}/{id:guid}/reactivate", "POST"),
             ("/references/{kind}/{id:guid}/members", "GET"), ("/assignments/{customerUserId:guid}", "GET"),
             ("/assignments", "POST"), ("/assignments/bulk/preview", "POST"), ("/assignments/bulk/prepare", "POST"),
-            ("/assignments/bulk/commit", "POST"), ("/assignments/bulk/cancel", "POST")
+            ("/assignments/bulk/commit", "POST"), ("/assignments/bulk/cancel", "POST"),
+            ("/assignment-candidates/query", "POST"), ("/assignment-candidates/hydrate", "POST")
         };
         var expected = owners.SelectMany(owner => operations.Select(op => owner + op.Path + " " + op.Method))
             .OrderBy(x => x, StringComparer.Ordinal).ToArray();
         var actual = routes.SelectMany(route => route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods
             .Select(method => route.RoutePattern.RawText + " " + method)).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-        Assert.Equal(39, routes.Length);
+        Assert.Equal(45, routes.Length);
+        Assert.Equal(45, actual.Length);
         Assert.Equal(expected, actual);
+        // Every bounded candidate route is owned by the same three explicit owner groups, never a fourth surface.
+        Assert.Equal(6, actual.Count(x => x.Contains("/assignment-candidates/", StringComparison.Ordinal)));
+        Assert.All(actual.Where(x => x.Contains("/assignment-candidates/", StringComparison.Ordinal)),
+            x => Assert.Contains(owners, owner => x.StartsWith(owner + "/", StringComparison.Ordinal)));
     }
 
     [SkippableTheory]
@@ -227,6 +235,23 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             await BulkAsync(client, admin, platform, platformGroup, tag + "A", ids.Count);
             await MembersAsync(client, admin, platform, platformGroup, tag + "A", ids);
             await Send(client, admin, platform + $"/assignments/{customers[0].User:D}", HttpMethod.Get, null, HttpStatusCode.OK);
+            // The independent Order reference for candidate totals shares the fixture's lifetime.
+            await using var orderScope = factory.Services.CreateAsyncScope();
+            // Order resolves its connection from the trusted commerce context, exactly as an incoming request does.
+            orderScope.ServiceProvider.GetRequiredService<ICommerceContextAssigner>().Assign(marketplace
+                ? new CommerceContext(new EditionContext(ToobaEdition.Marketplace, "s08-private-http"), null,
+                    new ConnectionReference("marketplace"), "s08-private-http")
+                : OutboxTestContextFactory.SingleStore("store-alpha", "tenant-alpha", "s08-private-http"));
+            var candidateSource = orderScope.ServiceProvider.GetRequiredService<IAdminCustomerSelectionSource>();
+            await CandidateRoutesAsync(client, new AdminCustomerSelectionScope(marketplace ? a.PartyId : null, market),
+                candidateSource, admin, marketplace ? sellerPath : null, platform, a.PartyId, tag, customers, foreign, foreignMarket,
+                async (permission, enabled) =>
+                {
+                    await using var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x));
+                    var grant = await db.RolePermissions.SingleAsync(x => x.RoleId == admin.Role && x.PermissionId == permission);
+                    grant.Enabled = enabled;
+                    await db.SaveChangesAsync();
+                });
             await Send(client, admin, MemberPath(platform, foreignGroup), HttpMethod.Get, null, HttpStatusCode.NotFound, "customer-audience.missing");
             Assert.NotEmpty(cultures);
             using var localeScope = factory.Services.CreateScope();
@@ -411,6 +436,124 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
             if (errors.Count != 0) throw new AggregateException("Fixture cleanup incomplete; journal retained.", errors);
             File.Delete(journal);
             output.WriteLine("Independent scoped fixture cleanup verified.");
+        }
+    }
+
+    /// <summary>
+    /// The bounded assignment-candidate directory: owner authorization, trusted scope isolation,
+    /// the 20-row page and 1..20 hydration caps, and that body-supplied owner identity is ignored.
+    /// </summary>
+    private async Task CandidateRoutesAsync(HttpClient client, AdminCustomerSelectionScope trusted,
+        IAdminCustomerSelectionSource source, Actor admin, string? sellerPath,
+        string platform, Guid sellerId, string tag, Customer[] customers, Customer foreign, Customer foreignMarket,
+        Func<string, bool, Task> setGrant)
+    {
+        var ids = customers.Select(x => x.User).ToHashSet();
+        var ordered = ids.OrderBy(x => x).ToArray();
+        object Query(int pageSize = 20, string? search = null) => new { query = new { page = 1, pageSize, search = search ?? tag + "A",
+            sort = Array.Empty<object>(), filters = Array.Empty<object>() } };
+        object Hydrate(IEnumerable<Guid> body) => new { customerUserIds = body.ToArray() };
+
+        var page = await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post, Query(), HttpStatusCode.OK);
+        Assert.Equal(ids.Count, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(20, page.GetProperty("items").GetArrayLength());
+        var firstIds = page.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("customerUserId").GetGuid()).ToArray();
+        Assert.True(ids.IsSupersetOf(firstIds));
+        Assert.All(page.GetProperty("items").EnumerateArray(), x => Assert.False(string.IsNullOrWhiteSpace(x.GetProperty("displayName").GetString())));
+
+        // Independent Order reference over the same trusted scope: the candidate total must agree exactly.
+        Assert.Equal(await source.CountMatchingAsync(new GridQueryRequest(1, 20, tag + "A", [], []), CancellationToken.None, trusted),
+            page.GetProperty("totalCount").GetInt32());
+
+        // 20 + 1: the second page carries exactly the remainder and never repeats page one.
+        var second = await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post,
+            new { query = new { page = 2, pageSize = 20, search = tag + "A", sort = Array.Empty<object>(), filters = Array.Empty<object>() } },
+            HttpStatusCode.OK);
+        var secondIds = second.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("customerUserId").GetGuid()).ToArray();
+        Assert.Equal(Math.Min(20, ids.Count - 20), secondIds.Length);
+        Assert.Empty(firstIds.Intersect(secondIds));
+        Assert.True(ids.SetEquals(firstIds.Concat(secondIds)));
+
+        // Search is evaluated by Order over the real recipient name "<tag>A"; it narrows to the fixture population.
+        Assert.Equal(ids.Count, (await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post,
+            Query(search: (tag + "a").ToLowerInvariant()), HttpStatusCode.OK)).GetProperty("totalCount").GetInt32());
+        // A nonmatching search inside the same owner is an empty page, never the unfiltered population.
+        Assert.Equal(0, (await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post,
+            Query(search: Guid.NewGuid().ToString("N")), HttpStatusCode.OK)).GetProperty("totalCount").GetInt32());
+
+        // Hydration resolves display data only for the exact visible identities, in ascending identity order.
+        var hydrated = await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            Hydrate(firstIds), HttpStatusCode.OK);
+        var rows = hydrated.EnumerateArray().ToArray();
+        Assert.Equal(20, rows.Length);
+        Assert.True(firstIds.ToHashSet().SetEquals(rows.Select(x => x.GetProperty("customerUserId").GetGuid())));
+        Assert.All(rows, x => Assert.False(string.IsNullOrWhiteSpace(x.GetProperty("displayName").GetString())));
+        Assert.Equal(rows.Select(x => x.GetProperty("customerUserId").GetGuid()).OrderBy(x => x),
+            rows.Select(x => x.GetProperty("customerUserId").GetGuid()));
+        // Hydration accepts 1..20 identities only; an empty batch is rejected rather than silently succeeded.
+        await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            Hydrate([]), HttpStatusCode.BadRequest, "customer-audience.invalid");
+
+        // Market isolation: the same seller's customer in the other market is never a candidate or hydrated.
+        Assert.Equal(0, (await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            Hydrate([foreignMarket.User]), HttpStatusCode.OK)).GetArrayLength());
+        Assert.Equal(0, (await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post,
+            Query(search: foreignMarket.User.ToString("N")), HttpStatusCode.OK)).GetProperty("totalCount").GetInt32());
+        // The platform owner is tenant-wide within the authorised market, so another seller's customer in the
+        // same market IS a candidate there — identical to the S08-A bulk engine's platform scope.
+        var platformForeign = await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            Hydrate([foreign.User]), HttpStatusCode.OK);
+        Assert.Equal(foreign.User, Assert.Single(platformForeign.EnumerateArray()).GetProperty("customerUserId").GetGuid());
+
+        // Body-supplied owner identity is never consulted; scope comes only from the authorised route.
+        var spoofed = await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post,
+            new { query = new { page = 1, pageSize = 20, search = tag + "A", sort = Array.Empty<object>(), filters = Array.Empty<object>() },
+                sellerPartyId = Guid.NewGuid(), market = "ZZ", actor = Guid.NewGuid() }, HttpStatusCode.OK);
+        Assert.Equal(ids.Count, spoofed.GetProperty("totalCount").GetInt32());
+
+        // Both bounds are enforced by Order's trusted contract; the route fails closed as invalid, never widens.
+        await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post, Query(pageSize: 0),
+            HttpStatusCode.BadRequest, "customer-audience.invalid");
+        await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post, Query(pageSize: 21),
+            HttpStatusCode.BadRequest, "customer-audience.invalid");
+        await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            new { customerUserIds = Enumerable.Range(0, 21).Select(_ => Guid.NewGuid()).ToArray() },
+            HttpStatusCode.BadRequest, "customer-audience.invalid");
+        await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            new { customerUserIds = new[] { ordered[0], ordered[0] } }, HttpStatusCode.BadRequest, "customer-audience.invalid");
+        await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            new { customerUserIds = new[] { Guid.Empty } }, HttpStatusCode.BadRequest, "customer-audience.invalid");
+
+        // Authorization: the candidate read needs order.view beside customer-audience view on the same owner.
+        await setGrant("order.view", false);
+        await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post, Query(),
+            HttpStatusCode.Forbidden, "admin.authorization.denied");
+        await Send(client, admin, platform + "/assignment-candidates/hydrate", HttpMethod.Post,
+            Hydrate(ordered.Take(1)), HttpStatusCode.Forbidden, "admin.authorization.denied");
+        await setGrant("order.view", true);
+        // The other half of ReadAssignments denies identically when revoked.
+        await setGrant("customeraudience.view", false);
+        await Send(client, admin, platform + "/assignment-candidates/query", HttpMethod.Post,
+            Query(), HttpStatusCode.Forbidden, "admin.authorization.denied");
+        await setGrant("customeraudience.view", true);
+
+        if (sellerPath is not null)
+        {
+            var adminSeller = platform + "/seller/" + sellerId.ToString("D");
+            var sellerTrusted = new AdminCustomerSelectionScope(sellerId, trusted.Market);
+            var sellerPage = await Send(client, admin, adminSeller + "/assignment-candidates/query", HttpMethod.Post, Query(), HttpStatusCode.OK);
+            Assert.Equal(await source.CountMatchingAsync(new GridQueryRequest(1, 20, tag + "A", [], []),
+                CancellationToken.None, sellerTrusted), sellerPage.GetProperty("totalCount").GetInt32());
+            Assert.Equal(1, (await Send(client, admin, adminSeller + "/assignment-candidates/hydrate", HttpMethod.Post,
+                Hydrate(ordered.Take(1)), HttpStatusCode.OK)).GetArrayLength());
+            Assert.Equal(0, (await Send(client, admin, adminSeller + "/assignment-candidates/hydrate", HttpMethod.Post,
+                Hydrate([foreignMarket.User]), HttpStatusCode.OK)).GetArrayLength());
+            // Seller isolation: the seller-owned route never reaches another seller's customer in the same market.
+            Assert.Equal(0, (await Send(client, admin, adminSeller + "/assignment-candidates/hydrate", HttpMethod.Post,
+                Hydrate([foreign.User]), HttpStatusCode.OK)).GetArrayLength());
+            // An unknown seller identity is not disclosed: the candidate read fails closed as missing.
+            await Send(client, admin, platform + "/seller/" + Guid.NewGuid().ToString("D") + "/assignment-candidates/hydrate",
+                HttpMethod.Post, Hydrate(ordered.Take(1)), HttpStatusCode.NotFound, "customer-audience.missing");
         }
     }
 
