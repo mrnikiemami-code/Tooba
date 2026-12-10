@@ -106,3 +106,11 @@ Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §16.4, com
   - S11A-SPS02: both bundle types use explicitly selected OfferIds, retain total bundle price; no new matching Offer auto-included, no cross-owner selection; invalid existing broad target visibly rejected/incomplete.
   - S11A-SPS03: document financial guard, publish/checkout revalidation and negative runtime test plan; unresolved financial-policy thresholds explicitly pending, not fabricated PASS.
 - Report actual design evidence or NOT_RUN. Do not run unrelated rebuild loops, do not change production schema or enable runtime; stop for owner design approval.
+
+## Owner-approved correction — PROMO-BENEFIT-GIFT-001 (2026-12-10)
+
+Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §17, commit 86cf0c61c854f78183574eae667aba66f517e2e1. Remove automatic same-purchased-item gift mode from the design; this supersedes older P08/same-mode proposals. Retain GiftProduct as one explicitly chosen authorized OfferId, independent of qualifying conditions. No inferred gift from matched items, cart, product/variant/brand/category, cheapest/most expensive purchase or dynamic membership. A search filter is not a persisted target. Do not auto-convert older same-mode drafts; show incomplete until an authorized Offer is explicitly selected. GiftBundle/GiftChoice are unchanged by this decision; quantity/repetition, stock, funding, refund policies retain their existing decisions/gates.
+
+- S11A-G01: GiftProduct editor has no automatic same-item option, uses explicit Offer selector and existing scope/scale controls; works with either product or non-product conditions.
+- S11A-G02: Samsung condition with 9 cables and 1 TV never infers the TV or any gift from the purchase; unsupported old same-mode draft is visibly invalid; no silent conversion or target expansion. Preserve historical P08 ID with superseded-mode disposition, not fabricated PASS.
+- Report actual design evidence or NOT_RUN. No new runtime, schema, publication or local infrastructure changes. Preserve earlier acceptance matrix and evidence.
