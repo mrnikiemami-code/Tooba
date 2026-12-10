@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "preparedBy": "OPENCODE_WORKER",
+  "notAReceipt": "This file prepares inputs only. It is not an architect receipt, does not contain a decision, and must not be treated as ARCHITECT_ACCEPT. The architect must author ARCHITECT-REVIEW.json and run docs/opencode/test-infra/architect-review-gate.cjs.",
+  "taskId": "TOOBA-S10-FINAL-DELIVERY-CLOSURE",
+  "base": "2702505aadbf56352867e73de451a096bf017609",
+  "candidate": "2702505aadbf56352867e73de451a096bf017609",
+  "candidateNote": "Zero product-source change in this task; the candidate product SHA equals the required base. Earlier product source for the accepted runtime evidence is 554563595623d367cb5644237ccdcbf5a07c9494.",
+  "evidenceCommit": "276e8872b38318ab3b1e05ede65983908714fe3b",
+  "productChangedFiles": [],
+  "issuedMatrix": null,
+  "issuedMatrixNote": "The S08 final package was not issued with a v1.1.0 ACCEPTANCE-MATRIX.json; the S09/S10 briefs are custom acceptance instructions. The gate requires the architect-issued matrix; none may be fabricated by the worker.",
+  "checks": [
+    {
+      "id": "AQ-01",
+      "status": "PASS_SCOPED",
+      "reason": "Registry-driven fa/en/ru feature resources with fallback, server error titles over the active languages registry plus '*' fallback, RTL/LTR verified. Shared AppDataGrid legacy fa/en chrome is pre-existing platform debt outside the S08 scope.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/frontend/lib/i18n/customer-audience-messages.ts", "finding": "fa/en/ru resource map with culture lookup and fallback" },
+        { "revision": "candidate", "path": "src/frontend/features/admin-customer-audience/index.tsx", "finding": "registry locale/direction drives the screen" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/audience-acceptance.json", "blob": "94fbbdcffab9db34ce5172533121cabc3e430bd6", "observation": "F15 fa/en/ru actual strings and F16 computed rtl/ltr with zero overflow at four widths" }
+      ]
+    },
+    {
+      "id": "AQ-02",
+      "status": "PASS",
+      "reason": "Domain invariants, application ports, stable contracts, infrastructure persistence and thin endpoints verified; localized error catalogs present.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Domain/Aggregates/AudienceAssignmentPeriod.cs", "finding": "period start/end invariants" },
+        { "revision": "candidate", "path": "src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Endpoints/Errors/AudienceErrorCatalog.cs", "finding": "stable semantic error codes and statuses" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/ACCEPTANCE-MATRIX.md", "blob": "068bf85fa8d68b26b3046a196931ab33635c950c", "observation": "B03/B04 real HTTP evidence both editions" }
+      ]
+    },
+    {
+      "id": "AQ-03",
+      "status": "PASS",
+      "reason": "Routes compose; feature owns behavior; typed clients own transport; shared components render; server owns domain policy.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/frontend/app/admin/customer-audience/page.tsx", "finding": "route composes the feature screen only" },
+        { "revision": "candidate", "path": "src/frontend/features/admin-customer-audience/api/audience-assignment-adapter.ts", "finding": "bounded pending targets and revision-checked writes" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/focused-tests.log", "observation": "adapter/request-header/nav focused tests 27/27" }
+      ]
+    },
+    {
+      "id": "AQ-04",
+      "status": "BLOCKED",
+      "reason": "Two candidate read routes bypass MediatR/Result: endpoints invoke IAudienceCandidateDirectory directly instead of a query handler.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Endpoints/Admin/AudienceCandidateEndpoints.cs", "startLine": 26, "endLine": 57, "finding": "injects IAudienceCandidateDirectory and calls ReadCandidatePageAsync (line 35) / ReadByUserIdsAsync (line 49); no ISender dispatch" },
+        { "revision": "candidate", "path": "src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Endpoints/Admin/AudienceEndpoints.cs", "startLine": 44, "endLine": 100, "finding": "the 13 canonical operations dispatch MediatR with Result semantics — the contract the candidate routes bypass" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S09-FINAL-ARCHITECTURE-AUDIT/ARCHITECTURE-AUDIT.md", "observation": "S09 source audit recorded the operational checklist; canonical CQRS reconciliation is this finding" }
+      ]
+    },
+    {
+      "id": "AQ-05",
+      "status": "PASS",
+      "reason": "Shared dialog/adapter/multiselect/grid/i18n reused; shared ordered batching primitive; no duplicate selection engine.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/frontend/features/admin-customer-audience/components/customer-audience-members-panel.tsx", "finding": "uses AppGridSelectionDialog server selection contract" },
+        { "revision": "candidate", "path": "src/backend/BuildingBlocks/Tooba.BuildingBlocks/Grid/OrderedSelectionBatches.cs", "startLine": 4, "endLine": 19, "finding": "shared bounded batch primitive used by both owners" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/architecture/S08-SELECTION-REUSE-AUDIT.md", "observation": "owner-locked reuse policy" }
+      ]
+    },
+    {
+      "id": "AQ-06",
+      "status": "PASS_SCOPED",
+      "reason": "Canonical folders/namespaces; feature imports route-layer header helpers, matching the existing platform convention used by other features. Stable-entrypoint extraction is platform-wide debt, not S08-specific.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/frontend/features/admin-customer-audience/api/audience-api.ts", "startLine": 6, "endLine": 7, "finding": "imports adminHeaders/currentActor from app route modules" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S10-FINAL-DELIVERY-CLOSURE/CANONICAL-AQ-RECONCILIATION.md", "observation": "same deep-import convention in admin-customers, admin-promotions, admin-dashboard" }
+      ]
+    },
+    {
+      "id": "AQ-07",
+      "status": "FAIL_OPEN",
+      "reason": "Shared AppGridSelectionDialog is 840 lines per the size guard (839 physical) against the 800 new-file threshold; +5 versus the S08-A run. Guard unchanged, no baseline exception.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/frontend/design-system/app-grid-selection/AppGridSelectionDialog.tsx", "finding": "oversized shared component carrying S08 growth" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/test-architecture.log", "blob": "2623561d23da1bae2f1f24c5f771176ac02d27a3", "observation": "NEW_OVERSIZED_FILE AppGridSelectionDialog.tsx: 840 > 800; all other violation values identical to baseline" },
+        { "path": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/s10-services-and-sizedebt.txt", "observation": "current physical wc -l 839; services healthy" }
+      ]
+    },
+    {
+      "id": "AQ-08",
+      "status": "PASS",
+      "reason": "Contracts-only foreign references; no foreign DbContext; no Host production change in S08.",
+      "sourceRefs": [
+        { "revision": "candidate", "path": "src/backend/Modules/Promotion/Tooba.Promotion.Infrastructure/Tooba.Promotion.Infrastructure.csproj", "startLine": 22, "endLine": 31, "finding": "Contracts-only cross-module references" },
+        { "revision": "candidate", "path": "src/backend/Modules/CustomerAudience/Tooba.CustomerAudience.Application/Tooba.CustomerAudience.Application.csproj", "startLine": 10, "endLine": 13, "finding": "Application depends on Domain/Contracts/Order.Contracts only" }
+      ],
+      "evidenceRefs": [
+        { "path": "docs/opencode/tasks/TOOBA-S08-B/evidence/runtime/host-architecture-s08b.trx", "blob": "c8a0d77011edfc817769928f107854e84781091b", "observation": "1371 passed / 94 failed; failure names strict subset of the 97-name baseline (0 new)" }
+      ]
+    }
+  ],
+  "validation": {
+    "build": { "status": "REUSED_PASS", "note": "No product change in S10; accepted builds/tests retained. No rebuild performed for documentation-only change." },
+    "architectureGuards": { "status": "BASELINE_RED", "note": "Host 94 failures (strict subset of 97 baseline); FE architecture 8 pass / 3 fail with the same actual violation values except the dialog +5." },
+    "acceptanceVerifier": { "status": "NOT_RUN", "note": "No issued v1.1.0 acceptance matrix for this custom package; no fabricatable verifier." },
+    "cleanup": { "status": "PASS", "evidenceRef": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/cleanup-journal.json (blob 7c5a27f1593a4868747e6a2ce5f52e8a0248fd5b); S10 large-picker fixtures retired 21/21 and campaign deleted." }
+  },
+  "tests": [
+    { "id": "S10-LARGE-PICKER", "status": "PASS", "evidenceRef": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/large-picker-acceptance.json (blob f44f35624b6090f58991488c6381e2cc0d9ac664)" },
+    { "id": "ACCEPTED-S08-RUNTIME", "status": "REUSED_PASS", "evidenceRef": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/ACCEPTANCE-MATRIX.md (blob 068bf85fa8d68b26b3046a196931ab33635c950c)" }
+  ],
+  "findings": [
+    { "id": "AQ04-MEDIATOR-BYPASS", "disposition": "UNRESOLVED", "owner": "ARCHITECT", "sourceRefs": ["AudienceCandidateEndpoints.cs:28,35,41,49"] },
+    { "id": "AQ07-DIALOG-SIZE", "disposition": "UNRESOLVED", "owner": "ARCHITECT", "sourceRefs": ["AppGridSelectionDialog.tsx"] },
+    { "id": "AQ01-SHARED-GRID-I18N", "disposition": "UNRELATED_BASELINE", "owner": "ARCHITECT", "baselineReason": "pre-existing shared grid fa/en chrome; documented in PROMOTION-REFERENCE-SCALE-DECISIONS" },
+    { "id": "AQ06-DEEP-HEADER-IMPORTS", "disposition": "UNRELATED_BASELINE", "owner": "ARCHITECT", "baselineReason": "established platform convention across features" }
+  ],
+  "gateStatus": "NOT_RUN_PENDING_ARCHITECT",
+  "gateSelfTest": { "command": "node docs/opencode/test-infra/architect-review-gate.cjs --self-test", "result": "PASS: positive fixture + 14 negative controls", "evidenceRef": "docs/opencode/tasks/TOOBA-S08-B/evidence/correction-closure/architect-review-gate-self-test.log" }
+}
