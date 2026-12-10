@@ -1,0 +1,4 @@
+# Live logs are appended by the running DEV processes; preserved tails are committed instead.
+host-5088-s10.out.log
+next-3000-s10.out.log
+*.err.log
