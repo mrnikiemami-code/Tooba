@@ -1,0 +1,28 @@
+{
+  "tag": "S08F1796880653",
+  "principle": "Exact fixture IDs only; references retired non-destructively; own disposable membership rows and checkouts deleted; no broad SQL.",
+  "customers": [
+    "668e8b7a-0f72-44a8-ab92-562ef6376a81",
+    "f04e5f51-4543-40e9-b7e6-ab84441754b6",
+    "c7b9dcbc-0a4b-476a-9cab-205f94d9667c"
+  ],
+  "checkoutsDeleted": [
+    "08710520-4790-4822-928b-7b51171f4842",
+    "854e33e2-e84c-4782-be5c-b8ee6d1dec64",
+    "c1d36994-d62d-4ded-8d60-279b9a4d3cb0"
+  ],
+  "referencesRetired": [
+    { "kind": "MembershipLevel", "id": "01a25e6f-46b7-7000-a67b-e2320ec06b5c", "code": "S08F1796880653-LVL", "revision": "1->2" },
+    { "kind": "MembershipLevel", "id": "01a25e6f-477c-7000-8a40-c049663516bf", "code": "S08F1796880653-LVL2", "revision": "1->2" },
+    { "kind": "CustomerGroup", "id": "01a25e6f-4849-7000-ba1a-d27bb52674b7", "code": "S08F1796880653-GRP", "revision": "1->2" }
+  ],
+  "campaignDeleted": { "campaignId": "89f4a6ec-1a59-4ccf-b7ea-f97e6ccf1ba5", "rows": ["target_tree", "edit_sessions", "selection_sets", "commercial_campaign"] },
+  "membershipRowsDeleted": "audience_assignment_periods + audience_customer_states for the three disposable customers only (6 periods, 3 states)",
+  "postcheck": {
+    "checkoutsWithTag": 0,
+    "customerStatesForDisposableCustomers": 0,
+    "activeMastersWithTag": 0,
+    "campaignRows": 0
+  },
+  "retained": "Retired references and all earlier evidence are preserved; history was never hard-deleted for tenant data outside the fixtures."
+}

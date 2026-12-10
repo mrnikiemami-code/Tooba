@@ -1,0 +1,55 @@
+(node:36508) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/admin-nav-integrity.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ admin shell marks settings nav live and clears settings from deferred (1.3523ms)
+✔ technical category-schema is not in live nav group (0.1038ms)
+✔ product list and add-product never double-active (0.1639ms)
+✔ category and attribute library active independently (0.1495ms)
+✔ deep category routes keep category leaf active (0.0959ms)
+✔ landing pages live in ops after home composition (0.0993ms)
+✔ menus live in ops after landing pages (0.0892ms)
+✔ sales campaigns live in moderation after promotions (0.1001ms)
+✔ content group sits between ops and finance with Articles label (0.2063ms)
+✔ content articles categories and authors active independently (0.1327ms)
+✔ customer audience is a live permission-gated admin route (0.18ms)
+(node:28660) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/vendor-panel/panel-nav-integrity.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ vendor shell exports deferred hrefs and filters live-only nav (0.495ms)
+✔ vendor shell menuItems keep tickets live behind support.view (0.1334ms)
+✔ customer audience has its own seller route without activating deferred customer listing (0.2506ms)
+(node:36048) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-customer-audience/api/audience-assignment-adapter.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 500K population is not enumerated; new targets use exact revisions and write only on confirm (2.4685ms)
+✔ SetLevel cancellation does not mutate; explicit confirm uses observed revision (0.2071ms)
+✔ ClearLevel cancellation does not mutate; explicit confirm uses observed revision (0.1281ms)
+✔ AddGroup cancellation does not mutate; explicit confirm uses observed revision (0.1113ms)
+✔ RemoveGroup cancellation does not mutate; explicit confirm uses observed revision (0.1303ms)
+✔ lost prepare retries same operation; immutable matching returns actual changed count (0.4324ms)
+✔ prepared cancel uses same identity; no commit (0.1511ms)
+✔ stale, oversized and unsupported filter fail before write (0.2654ms)
+✔ population uses exact customer ID not display name or member enumeration (0.3092ms)
+✔ 200 explicit targets remain bounded across pages; 201st rejected without reads or writes (0.6959ms)
+✔ lost bulk commit response replays the same durable operation, not a new prepare (0.1532ms)
+(node:36368) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-customer-audience/api/audience-request-headers.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ seller requests use seller actor and scope; old client rejects changed identity (0.6528ms)
+(node:35996) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/customer-audience-messages.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ active registry culture selects complete Russian resources, independent of legacy locale (1.3254ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 148.7908

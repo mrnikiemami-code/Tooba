@@ -1,0 +1,45 @@
+{
+  "checks": [
+    {
+      "id": "F13-save",
+      "name": "mixed include+exclude saved 200",
+      "pass": true,
+      "detail": "status=200; body={\"expectedCampaignRevision\":1,\"definition\":{\"mode\":\"selected\",\"nodes\":[{\"id\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"parentId\":null,\"side\":\"include\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"all\"},{\"id\":\"01a25e6f-46b7-7000-a67b-e2320ec06b5c\",\"parentId\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"side\":\"include\",\"sortOrder\":0,\"kind\":\"membership_level\",\"operator\":\"in\"},{\"id\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"parentId\":null,\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id\":\"01a25e6f-4849-7000-ba1a-d27bb52674b7\",\"parentId\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"customer_group\",\"operator\":\"in\"}]}}"
+    },
+    {
+      "id": "F13",
+      "name": "persisted tree has exact include/exclude identities and sides",
+      "pass": true,
+      "detail": "campaignRevision=2; includeLevel=true; excludeGroup=true; parented=true; nodes=[{\"id\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id\":\"01a25e6f-4849-7000-ba1a-d27bb52674b7\",\"parentId\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"customer_group\",\"operator\":\"in\"},{\"id\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"side\":\"include\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"all\"},{\"id\":\"01a25e6f-46b7-7000-a67b-e2320ec06b5c\",\"parentId\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"side\":\"include\",\"sortOrder\":0,\"kind\":\"membership_level\",\"operator\":\"in\"}]"
+    },
+    {
+      "id": "F14",
+      "name": "nonempty group search returns a narrowed result",
+      "pass": true,
+      "detail": "activeOnly=true&page=1&pageSize=20&search= -> {\"rows\":[{\"id\":\"01a25e6f-46b7-7000-a67b-e2320ec06b5c\",\"kind\":\"MembershipLevel\",\"code\":\"S08F1796880653-LVL\",\"isActive\":true,\"revision\":1,\"lab || activeOnly=true&page=1&pageSize=20&search= -> {\"rows\":[{\"id\":\"01a25e6f-4849-7000-ba1a-d27bb52674b7\",\"kind\":\"CustomerGroup\",\"code\":\"S08F1796880653-GRP\",\"isActive\":true,\"revision\":1,\"label"
+    }
+  ],
+  "requests": {
+    "referenceSearches": [
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/references/MembershipLevel?activeOnly=true&page=1&pageSize=20&search=",
+        "status": 200,
+        "body": "{\"rows\":[{\"id\":\"01a25e6f-46b7-7000-a67b-e2320ec06b5c\",\"kind\":\"MembershipLevel\",\"code\":\"S08F1796880653-LVL\",\"isActive\":true,\"revision\":1,\"labels\":[{\"languageId\":\"01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"text\":\"سطح S08F1796880653\"},{\"languageId\":\"01a06a53-4196-7000-9b98-fb3706490005\",\"text\":\"S08F1796880653 Level\"},{\"languageId\":\"01a0844c-829e-7000-ab25-64b381896053\",\"text\":\"Уровень S08F1796880653\"}]},{\"id\":\"01a25e6f-477c-7000-8a40-c049663516bf\",\"kind\":\"MembershipLevel\",\"code\":\"S08F1796880653-LVL2\",\"isActive\":true,\"revision\":1,\"labels\":[{\"languageId\":\"01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"text\":\"سطح S08F1796880653\"},{\"languageId\":\"01a06a53-4196-7000-9b98-fb3706490005\",\"text\":\"S08F1796880653 Level\"},{\"languageId\":\"01a0844c-829e-7000-ab25-64b381896053\",\"text\":\"Уровень S08F1796880653\"}]}],\"totalCount\":2,\"page\":1,\"pageSize\":20}"
+      },
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/customer-audience/references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=",
+        "status": 200,
+        "body": "{\"rows\":[{\"id\":\"01a25e6f-4849-7000-ba1a-d27bb52674b7\",\"kind\":\"CustomerGroup\",\"code\":\"S08F1796880653-GRP\",\"isActive\":true,\"revision\":1,\"labels\":[{\"languageId\":\"01a06a53-4139-7000-bb9b-3078a0d2e5c4\",\"text\":\"گروه S08F1796880653\"},{\"languageId\":\"01a06a53-4196-7000-9b98-fb3706490005\",\"text\":\"S08F1796880653 Group\"},{\"languageId\":\"01a0844c-829e-7000-ab25-64b381896053\",\"text\":\"Группа S08F1796880653\"}]}],\"totalCount\":1,\"page\":1,\"pageSize\":20}"
+      }
+    ],
+    "saves": [
+      {
+        "url": "http://127.0.0.1:3000/v1/admin/promotion-campaigns/89f4a6ec-1a59-4ccf-b7ea-f97e6ccf1ba5/customer-targeting/tree",
+        "status": 200,
+        "body": "{\"expectedCampaignRevision\":1,\"definition\":{\"mode\":\"selected\",\"nodes\":[{\"id\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"parentId\":null,\"side\":\"include\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"all\"},{\"id\":\"01a25e6f-46b7-7000-a67b-e2320ec06b5c\",\"parentId\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"side\":\"include\",\"sortOrder\":0,\"kind\":\"membership_level\",\"operator\":\"in\"},{\"id\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"parentId\":null,\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id\":\"01a25e6f-4849-7000-ba1a-d27bb52674b7\",\"parentId\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"customer_group\",\"operator\":\"in\"}]}}",
+        "response": "{\"definition\":{\"mode\":\"selected\",\"nodes\":[{\"id\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"any\"},{\"id\":\"01a25e6f-4849-7000-ba1a-d27bb52674b7\",\"parentId\":\"26441a30-2d03-4d3b-9240-6ac84f1720b7\",\"side\":\"exclude\",\"sortOrder\":0,\"kind\":\"customer_group\",\"operator\":\"in\"},{\"id\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"side\":\"include\",\"sortOrder\":0,\"kind\":\"group\",\"operator\":\"all\"},{\"id\":\"01a25e6f-46b7-7000-a67b-e2320ec06b5c\",\"parentId\":\"1f805614-15f3-4f9e-9396-042072563ea0\",\"side\":\"include\",\"sortOrder\":0,\"kind\":\"membership_level\",\"operator\":\"in\"}]},\"campaignRevision\":2}"
+      }
+    ]
+  },
+  "failures": []
+}
