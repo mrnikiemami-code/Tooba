@@ -1,0 +1,10 @@
+# A47 commit and remote branch verification
+branch: opencode/iso-agents-002
+local HEAD: 634c6d22c5c0007694a346dc8d4d9f503382c3dd
+remote ref: 634c6d22c5c0007694a346dc8d4d9f503382c3dd	refs/heads/opencode/iso-agents-002
+head/tail (git log --oneline -3):
+634c6d22c feat(promotion-preview): deliver S11-A final interactive design preview
+6ed20281f docs(promotion): final S11-A design for benefits, funding, limits and simulator
+e5e347d59 docs(promotion): plan simple funding design and financial owner gates
+ahead/behind vs origin:
+0	0
