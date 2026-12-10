@@ -15,6 +15,8 @@ import {
   previewNewGroup,
   previewNewReward,
   previewTextFor,
+  previewRegistryCampaignName,
+  previewRegistryNameValue,
   previewTreeIssues,
   type PreviewCampaign,
   type PreviewCampaignStatus,
@@ -239,7 +241,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const validation = (): string[] => {
     if (!draft) return [m.basicValidationName];
     const errors: string[] = [];
-    if (!Object.values(draft.names).some(name=>name.trim())) errors.push(m.basicValidationName);
+    if (!registry.languages.filter(row=>row.active).some(row=>previewRegistryNameValue(draft.names,row).trim())) errors.push(m.basicValidationName);
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
@@ -346,7 +348,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         <section className="min-w-0 space-y-3" data-testid="promotion-preview-workspace">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold">{previewTextFor(draft.names, lang) || (fa ? "کمپین جدید" : "New campaign")}</h2>
+              <h2 className="text-base font-semibold">{previewRegistryCampaignName(draft.names, registry.locale, registry.languages) || (fa ? "کمپین جدید" : "New campaign")}</h2>
               <Badge tone={previewStatusTone(draft.status)}>{previewStatusLabel(draft.status, locale)}</Badge>
               {mode === "view" ? <Badge tone="neutral">{m.readOnlyBadge}</Badge> : null}
             </div>
@@ -355,7 +357,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               {mode === "edit" ? (
                 <>
                   <Button type="button" onClick={save} data-testid="promotion-preview-save-draft">{fa ? "ذخیره در پیش‌نمایش" : "Save preview draft"}</Button>
-                  <Button type="button" tone="secondary" onClick={() => setNotice(m.reviewGate)} data-testid="promotion-preview-review">{m.reviewPublish}</Button>
+                  <Button type="button" tone="secondary" onClick={() => { if(errors.length){setScreen("basic");setNotice(errors.join(" • "));}else setNotice(m.reviewGate); }} data-testid="promotion-preview-review">{m.reviewPublish}</Button>
                 </>
               ) : null}
             </div>

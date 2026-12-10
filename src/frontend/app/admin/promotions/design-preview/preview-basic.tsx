@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Badge, Button, Card, Field, Input, SearchableSelect, Select, Textarea } from "../../../../design-system";
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
 import dayjs from "dayjs";
-import { PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
+import { PREVIEW_STORE_CURRENCY, previewRegistryLanguageKey, previewRegistryNameValue, previewRegistryNamePatch, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { previewCampaignCurrencyLocked } from "./preview-currency-model.ts";
@@ -44,10 +44,8 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
   const registry=useRegistryLocale();
   const previewMessagesForRegistry=promotionPreviewMessagesFor(registry.locale.culture);
   const languages=registry.languages.filter(row=>row.active);
-  const languageKey=(row:{languageId?:string;culture:string})=>row.languageId??row.culture;
-  // Legacy fixture aliases are only used for their own languages.
-  const legacyKey=(row:{urlPrefix:string})=>row.urlPrefix==="fa"?"lang-fa":row.urlPrefix==="en"?"lang-en":undefined;
-  const nameValue=(row:typeof languages[number])=>campaign.names[languageKey(row)]??campaign.names[legacyKey(row)??""]??"";
+  const languageKey=previewRegistryLanguageKey;
+  const nameValue=(row:typeof languages[number])=>previewRegistryNameValue(campaign.names,row);
   const [selectedLanguage,setSelectedLanguage]=useState("");
   const editingLanguage=languages.find(row=>languageKey(row)===selectedLanguage)
     ??languages.find(row=>row.culture===registry.locale.culture)
@@ -55,8 +53,7 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
   const nameCount=languages.filter(row=>nameValue(row).trim()).length;
   const editName=(value:string)=>{
     if(!editingLanguage)return;
-    const alias=legacyKey(editingLanguage);
-    onPatch({names:{...campaign.names,...(alias?{[alias]:value}:{}),[languageKey(editingLanguage)]:value}});
+    onPatch({names:previewRegistryNamePatch(campaign.names,editingLanguage,value)});
   };
   const currency=campaign.currencyCode??PREVIEW_STORE_CURRENCY;
   const currencyLocked=previewCampaignCurrencyLocked(campaign);

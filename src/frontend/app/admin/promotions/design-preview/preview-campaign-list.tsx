@@ -9,6 +9,7 @@
  */
 
 import { useMemo } from "react";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { Copy, Eye, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { AppDataGrid, Badge, Button, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../../../../design-system";
 import { AppGridRowActionsCell } from "../../../../design-system/app-data-grid";
@@ -20,6 +21,7 @@ import {
   previewPattern,
   previewScopeModeOf,
   previewTextFor,
+  previewRegistryCampaignName,
   type PreviewCampaign,
   type PreviewCampaignStatus,
   type PreviewLocale,
@@ -67,9 +69,10 @@ export function PreviewCampaignList({
 }) {
   const fa = locale === "fa";
   const lang = previewLocaleLanguageId(locale);
+  const registry = useRegistryLocale();
 
   const columns = useMemo<GridColumnDef<PreviewCampaign>[]>(() => [
-    { id: "name", header: fa ? "نام کمپین" : "Campaign", accessor: (row) => previewTextFor(row.names, lang), width: 210, minWidth: 150, filterKind: "text" },
+    { id: "name", header: fa ? "نام کمپین" : "Campaign", accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
     { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages), width: 160, minWidth: 120, filterKind: "text" },
     {
       id: "status",
@@ -121,7 +124,7 @@ export function PreviewCampaignList({
       filterable: false,
       exportable: false,
     },
-  ], [fa, lang, locale, messages, onView, onEdit, onDuplicate, onLifecycle, onDelete]);
+  ], [fa, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete]);
 
   const queryAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
   const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale, direction: fa ? "rtl" : "ltr" });

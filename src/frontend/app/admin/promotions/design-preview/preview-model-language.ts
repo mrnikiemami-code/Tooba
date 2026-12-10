@@ -71,3 +71,25 @@ export function previewTextFor(text: PreviewLocalizedText, languageId: string): 
   if (fallback !== undefined && fallback.trim().length > 0) return fallback;
   return "";
 }
+
+/** Campaign content editing resolves the registry ID first; fixture aliases are only read for their own language. */
+export const previewRegistryLanguageKey = (row: Pick<RegistryLocaleDefinition, "languageId" | "culture">) => row.languageId ?? row.culture;
+const legacyCampaignNameKey = (row: Pick<RegistryLocaleDefinition, "urlPrefix">) => row.urlPrefix === "fa" ? "lang-fa" : row.urlPrefix === "en" ? "lang-en" : undefined;
+export function previewRegistryNameValue(names: PreviewLocalizedText, row: RegistryLocaleDefinition): string {
+  const alias = legacyCampaignNameKey(row);
+  return names[previewRegistryLanguageKey(row)] ?? (alias ? names[alias] : undefined) ?? "";
+}
+export function previewRegistryNamePatch(names: PreviewLocalizedText, row: RegistryLocaleDefinition, value: string): PreviewLocalizedText {
+  const alias = legacyCampaignNameKey(row);
+  return { ...names, ...(alias ? { [alias]: value } : {}), [previewRegistryLanguageKey(row)]: value };
+}
+/** Display fallback is separate from editing: never populate a different language's input from it. */
+export function previewRegistryCampaignName(names: PreviewLocalizedText, selected: RegistryLocaleDefinition, languages: readonly RegistryLocaleDefinition[]): string {
+  const active = languages.filter(row => row.active);
+  const candidates = [selected, ...active.filter(row => row.isDefault), ...active];
+  for (const row of candidates) {
+    const name = previewRegistryNameValue(names, row);
+    if (name.trim()) return name;
+  }
+  return active.length === 0 ? Object.values(names).find(name => name.trim()) ?? "" : "";
+}

@@ -7,6 +7,7 @@
  * به‌صورت خلاصه نشان می‌دهد تا «مشاهده» با ویرایش قاطی نشود.
  */
 
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { Badge, Card, formatJalaliDateTime } from "../../../../design-system";
 import {
   PREVIEW_STORE_CURRENCY,
@@ -14,6 +15,7 @@ import {
   previewEmptyCustomerTarget,
   previewLocaleLanguageId,
   previewTextFor,
+  previewRegistryCampaignName,
   previewTreeStats,
   type PreviewConditionNode,
   type PreviewCampaign,
@@ -61,6 +63,7 @@ function ReadOnlyCondition({node,locale,messages}:{node:PreviewConditionNode;loc
 
 export function PreviewReadOnly({ campaign, locale, messages }: { campaign: PreviewCampaign; locale: PreviewLocale; messages: PreviewMessages }) {
   const lang = previewLocaleLanguageId(locale);
+  const registry = useRegistryLocale();
   const rules = previewCampaignRules(campaign);
   const scopes = [campaign.qualifyingScope, campaign.benefitScope].filter(Boolean);
   return (
@@ -68,7 +71,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
       <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted">{messages.readOnlyNote}</p>
       <Card className="!p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-black text-foreground">{previewTextFor(campaign.names, lang) || messages.dash}</h3>
+          <h3 className="text-base font-black text-foreground">{previewRegistryCampaignName(campaign.names, registry.locale, registry.languages) || messages.dash}</h3>
           <Badge tone={previewStatusTone(campaign.status)}>{previewStatusLabel(campaign.status, locale)}</Badge>
           <Badge tone="neutral">{messages.readOnlyBadge}</Badge>
           <span className="text-[11px] text-muted">v{campaign.version}</span>
