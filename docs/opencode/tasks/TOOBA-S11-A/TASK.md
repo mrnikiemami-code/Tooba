@@ -140,3 +140,13 @@ Canonical architecture §19, commit 12f52ec100e7b543cc427b559671520325ae2a5e. Si
 - S11A-GC01: administrator design demonstrates 1 of 10 products, 1 of 3 existing bundles and 2 of 5 mixed options; use same picker and read-only bundle composition.
 - S11A-GC02: customer preview rejects repeated option and same variant via another Offer, supports fixed quantity two in one option, disables unavailable options and permits changing selection without automatic replacement.
 - S11A-GC03: explicitly document pending repeat-round semantics, insufficient available distinct options, waiver, checkout races, refund and funding; no guessed runtime defaults. Design only; actual owner/checkout enforcement NOT_RUN until implementation. Preserve previous acceptance evidence, no production changes or new build loop.
+
+
+## Owner-approved amendment — PROMO-BENEFIT-SHIPPING-001 (2026-12-10)
+
+Canonical architecture §20, commit 27f15dc92fbf5a51f778524c925ea6f15504119d. ShippingDiscount has three simple authoring choices: free shipping (same 100% rate), percentage, or fixed amount. Target is eligible shipping cost only, never product or catalog bundle. All eligible methods or explicitly selected valid Shipping method references, independent of COND-15 eligibility. Reuse shared selector, limits and funding; no new discount engine.
+
+- Platform may cover authorized eligible shipping groups; seller only its own attributable shipping cost, SingleStore its store scope. No implicit attribution of consolidated shipping. Authoritative selected shipping quote/rate and ownership from Shipping/Checkout; re-evaluate on method/group/quote change; missing facts unknown/pending, never fabricate zero cost or confirmed free shipping. No negative shipping or reduction beyond eligible charge.
+- S11A-SH01: preview three types, eligible methods all/selected, free=100%, 80k at 50% => 40k remaining, fixed 30k => 50k remaining, floor zero, no product-target selector.
+- S11A-SH02: show A/B/C shipping costs 80k/120k/100k, platform free shipping => 0 when all eligible, seller A free shipping => 220k total remaining; method change re-evaluation and unresolved/missing quote state. Illustrative common currency only.
+- S11A-SH03: clearly gate unresolved multi-group fixed amount basis, tax, consolidated allocation, stacking, rounding and returns for owner contract design. Actual execution and financial proof NOT_RUN in S11-A. Preserve prior evidence and acceptance IDs, no production runtime or new build loop.
