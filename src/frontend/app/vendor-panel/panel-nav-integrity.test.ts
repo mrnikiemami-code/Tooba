@@ -14,6 +14,7 @@ const LIVE_HREFS = [
   "/vendor-panel/notifications",
   "/vendor-panel/stories",
   "/vendor-panel/coupons",
+  "/vendor-panel/customer-audience",
   "/vendor-panel/reviews",
   "/vendor-panel/fulfillments",
   "/vendor-panel/returns",
@@ -85,4 +86,9 @@ test("vendor shell menuItems keep tickets live behind support.view", () => {
     }
     assert.ok(menuBlock.includes(`"${href}"`), `live href missing from menuItems: ${href}`);
   }
+});
+
+test("customer audience has its own seller route without activating deferred customer listing", () => {
+  assert.match(shellSource, /id: "customer-audience"[^\n]*href: "\/vendor-panel\/customer-audience"[^\n]*viewPermission: "customeraudience.view"/);
+  assert.ok(fs.existsSync(path.join(root, "app/vendor-panel/customer-audience/page.tsx")));
 });

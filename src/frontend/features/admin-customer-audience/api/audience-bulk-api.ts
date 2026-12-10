@@ -2,10 +2,8 @@
  * Authorized all-matching assignment: preview -> prepare -> commit/cancel on the owner route.
  * Selection payloads carry only the preview fingerprints; the Host binds scope, actor and expiry.
  */
-import { adminHeaders } from "../../../app/admin/admin-api.ts";
-import { SELLER_PARTY_HEADER, readSellerPartyId } from "../../../app/vendor-panel/seller-api.ts";
 import { toHostGridQuery } from "../../../design-system/app-data-grid/grid-query-mapper.ts";
-import { AudienceApiError, audienceBasePath, type AudienceAction, type AudienceOwner } from "./audience-api.ts";
+import { AudienceApiError, audienceBasePath, createAudienceRequestHeaders, type AudienceAction, type AudienceOwner } from "./audience-api.ts";
 
 export type BulkPreview = { matchedCount: number; selectionFingerprint: string; queryFingerprint: string; targetRevision: number | null };
 /** Selection content for prepare: the owner echoes the preview it was issued from. */
@@ -31,13 +29,13 @@ export function bulkFilter(page: number, search = ""): Record<string, unknown> {
 
 export function createAudienceBulkApi(owner: AudienceOwner) {
   const base = audienceBasePath(owner) + "/assignments/bulk";
+  const headers = createAudienceRequestHeaders(owner);
   async function post(path: string, value: unknown): Promise<unknown> {
     let response: Response;
+    const requestHeaders = headers({ "Content-Type": "application/json" });
     try {
       response = await fetch(base + path, { method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: owner.kind === "seller"
-          ? { ...adminHeaders({ "Content-Type": "application/json" }), [SELLER_PARTY_HEADER]: readSellerPartyId() ?? "" }
-          : adminHeaders({ "Content-Type": "application/json" }),
+        headers: requestHeaders,
         body: JSON.stringify(value) });
     } catch { throw new AudienceApiError(0, "host-unreachable"); }
     const data: unknown = await response.json().catch(() => null);
@@ -56,10 +54,10 @@ export function createAudienceBulkApi(owner: AudienceOwner) {
   return {
     async preview(action: AudienceAction, referenceId: string | null, page: number, search = ""): Promise<BulkPreview> {
       const p = record(await post("/preview", { action, referenceId, filter: bulkFilter(page, search) }));
-      if (!count(p.matchedCount) || !fingerprint(p.selectionFingerprint)
+      if (!count(p.matchedCount) || !fingerprint(p.selectionFingerprint) || !fingerprint(p.queryFingerprint)
           || (p.targetRevision != null && !(count(p.targetRevision) && p.targetRevision > 0))) return invalid();
       return { matchedCount: p.matchedCount, selectionFingerprint: p.selectionFingerprint,
-        queryFingerprint: typeof p.queryFingerprint === "string" ? p.queryFingerprint : "",
+        queryFingerprint: p.queryFingerprint as string,
         targetRevision: p.targetRevision == null ? null : p.targetRevision as number };
     },
     async prepare(selection: BulkSelection, page: number, search = ""): Promise<BulkPreparation> {
@@ -68,7 +66,7 @@ export function createAudienceBulkApi(owner: AudienceOwner) {
     /** A retried commit with the same selection is the same operation, not a new write. */
     async commit(selection: BulkSelection, expectedRevision: number, page: number, search = ""): Promise<BulkReceipt> {
       const r = record(await post("/commit", { selection, expectedRevision, filter: bulkFilter(page, search) }));
-      if (!guid(r.operationId) || !count(r.matchedCount) || !count(r.changedCount) || !fingerprint(r.selectionFingerprint)
+      if (!guid(r.operationId) || !count(r.matchedCount) || !count(r.changedCount) || r.changedCount > r.matchedCount || !fingerprint(r.selectionFingerprint)
           || typeof r.committedAt !== "string") return invalid();
       return { operationId: r.operationId.toLowerCase(), matchedCount: r.matchedCount, changedCount: r.changedCount,
         selectionFingerprint: r.selectionFingerprint, committedAt: r.committedAt };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { capabilityPermissionIds, createAdminAccessApi, createSellerAccessApi, hasCapability } from "../../app/access-control/access-control-api";
+import { createAdminAccessApi, createSellerAccessApi, hasGlobalOwnerCapability } from "../../app/access-control/access-control-api";
 import { useRegistryLocale } from "../../lib/i18n/locale-context";
 import type { AudienceOwner } from "./api/audience-api.ts";
 import { CustomerAudienceReferences } from "./components/customer-audience-references.tsx";
@@ -14,25 +14,26 @@ export type { AudienceOwner } from "./api/audience-api.ts";
  */
 export function CustomerAudienceScreen({ owner }: { owner: AudienceOwner }) {
   const registry = useRegistryLocale();
-  const [capabilities, setCapabilities] = useState<Set<string> | null>(null);
+  const [capabilities, setCapabilities] = useState<Awaited<ReturnType<ReturnType<typeof createAdminAccessApi>["getMyCapabilities"]>> | null>(null);
   useEffect(() => {
     let current = true;
     setCapabilities(null);
     const request = (owner.kind === "seller" ? createSellerAccessApi() : createAdminAccessApi()).getMyCapabilities();
     void request.then(effective => {
-      if (current) setCapabilities(capabilityPermissionIds(effective));
+      if (current) setCapabilities(effective);
     }).catch(() => { if (current) setCapabilities(null); });
     return () => { current = false; };
   }, [owner]);
 
   if (!registry.available) return null;
   // manage is granted only for the active administration surface; the seller panel gets it from its role scope.
-  const canManage = capabilities !== null && hasCapability(capabilities, "customeraudience.manage");
-  const canAssign = capabilities !== null && hasCapability(capabilities, "customeraudience.assign")
-    && hasCapability(capabilities, "order.view");
+  const view = hasGlobalOwnerCapability(capabilities, "customeraudience.view");
+  const canManage = view && hasGlobalOwnerCapability(capabilities, "customeraudience.manage");
+  const canReadMembers = view && hasGlobalOwnerCapability(capabilities, "order.view");
+  const canAssign = canReadMembers && hasGlobalOwnerCapability(capabilities, "customeraudience.assign");
   return (
     <div className="min-w-0" dir={registry.locale.direction} data-testid="customer-audience-screen">
-      <CustomerAudienceReferences owner={owner} canManage={canManage} canAssign={canAssign} />
+      <CustomerAudienceReferences key={owner.kind === "admin-seller" ? owner.sellerPartyId : owner.kind} owner={owner} canManage={canManage} canReadMembers={canReadMembers} canAssign={canAssign} />
     </div>
   );
 }

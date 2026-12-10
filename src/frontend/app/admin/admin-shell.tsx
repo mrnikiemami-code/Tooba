@@ -48,6 +48,7 @@ import { isActiveAdminNavItem } from "./admin-nav-active";
 import { useLocale, useRegistryLocale, useLocalizedPath } from "../../lib/i18n/locale-context";
 import { parseRegistryPanelPrefix } from "../../lib/i18n/routing";
 import { PanelLanguageSwitcher } from "../../lib/i18n/panel-language-switcher";
+import { customerAudienceMessagesFor } from "../../lib/i18n/customer-audience-messages";
 
 type NavItemDef = {
   id: string;
@@ -125,6 +126,7 @@ const navGroupDefs: NavGroupDef[] = [
     items: [
       { id: "sellers", labelKey: "sellers", href: "/admin/sellers", icon: Store, live: true, viewPermission: "seller.view" },
       { id: "customers", labelKey: "customers", href: "/admin/customers", icon: Users, live: true },
+      { id: "customer-audience", labelKey: "customerAudience", href: "/admin/customer-audience", icon: Users, live: true, viewPermission: "customeraudience.view" },
     ],
   },
   {
@@ -178,7 +180,7 @@ function crumbFor(pathname: string, search: string, labels: AdminNavLabels): str
 function itemAllowed(item: NavItemDef, caps: Set<string> | null): boolean {
   if (!item.live) return false;
   if (!item.viewPermission) return true;
-  if (caps === null) return true;
+  if (caps === null) return item.id !== "customer-audience";
   return hasViewCapability(caps, item.viewPermission);
 }
 
@@ -198,7 +200,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [caps, setCaps] = useState<Set<string> | null>(null);
-  const labels = useMemo(() => adminNavLabels(locale), [locale]);
+  const labels = useMemo(() => ({ ...adminNavLabels(locale), customerAudience: customerAudienceMessagesFor(registry.locale.language).navLabel }), [locale, registry.locale.language]);
 
   useEffect(() => {
      void prepareAdminDevActor()

@@ -2,11 +2,9 @@
  * Bounded candidate page over the Order-owned population through the module-owned
  * /assignment-candidates/query route. Never returns more than the owner contract allows (20 rows).
  */
-import { adminHeaders } from "../../../app/admin/admin-api.ts";
-import { SELLER_PARTY_HEADER, readSellerPartyId } from "../../../app/vendor-panel/seller-api.ts";
 import { toHostGridQuery } from "../../../design-system/app-data-grid/grid-query-mapper.ts";
 import type { GridServerQuery } from "../../../design-system/data-grid/types.ts";
-import { AudienceApiError, audienceBasePath, type AudienceOwner } from "./audience-api.ts";
+import { AudienceApiError, audienceBasePath, createAudienceRequestHeaders, type AudienceOwner } from "./audience-api.ts";
 
 export type AudienceCandidateRow = {
   id: string;
@@ -38,13 +36,13 @@ export function candidateQuery(query: GridServerQuery) {
 
 export function createAudienceCandidateApi(owner: AudienceOwner) {
   const base = audienceBasePath(owner);
+  const headers = createAudienceRequestHeaders(owner);
   async function send(path: string, value: unknown): Promise<unknown> {
     let response: Response;
+    const requestHeaders = headers({ "Content-Type": "application/json" });
     try {
       response = await fetch(base + path, { method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: owner.kind === "seller"
-          ? { ...adminHeaders({ "Content-Type": "application/json" }), [SELLER_PARTY_HEADER]: readSellerPartyId() ?? "" }
-          : adminHeaders({ "Content-Type": "application/json" }),
+        headers: requestHeaders,
         body: JSON.stringify(value) });
     } catch { throw new AudienceApiError(0, "host-unreachable"); }
     const data: unknown = await response.json().catch(() => null);

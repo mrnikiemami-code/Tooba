@@ -38,6 +38,7 @@ export type AdminNavLabels = {
   menus: string;
   sellers: string;
   customers: string;
+  customerAudience: string;
   reviews: string;
   tickets: string;
   giftCards: string;
@@ -87,6 +88,7 @@ const faNav: AdminNavLabels = {
   menus: "منوها",
   sellers: "فروشندگان",
   customers: "مشتریان",
+  customerAudience: "گروه‌ها و سطوح عضویت",
   reviews: "نظرات",
   tickets: "تیکت پشتیبانی",
   giftCards: "کارت هدیه",
@@ -136,6 +138,7 @@ const enNav: AdminNavLabels = {
   menus: "Menus",
   sellers: "Sellers",
   customers: "Customers",
+  customerAudience: "Customer audience",
   reviews: "Reviews",
   tickets: "Support tickets",
   giftCards: "Gift cards",

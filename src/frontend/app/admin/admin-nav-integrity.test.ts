@@ -191,3 +191,8 @@ test("content articles categories and authors active independently", () => {
     false,
   );
 });
+
+test("customer audience is a live permission-gated admin route", () => {
+  assert.match(shellSource, /id: "customer-audience"[^\n]*href: "\/admin\/customer-audience"[^\n]*viewPermission: "customeraudience.view"/);
+  assert.ok(fs.existsSync(path.join(root, "app/admin/customer-audience/page.tsx")));
+});

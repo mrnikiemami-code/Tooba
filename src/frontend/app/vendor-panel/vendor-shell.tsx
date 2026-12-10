@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLocale, useRegistryLocale, useLocalizedPath } from "../../lib/i18n/locale-context";
 import { parseRegistryPanelPrefix } from "../../lib/i18n/routing";
 import { PanelLanguageSwitcher } from "../../lib/i18n/panel-language-switcher";
+import { customerAudienceMessagesFor } from "../../lib/i18n/customer-audience-messages";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -26,6 +27,7 @@ import {
   Ticket,
   Truck,
   Wallet,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -63,6 +65,7 @@ const menuItems: NavItem[] = [
   { id: "orders", label: "سفارشات", icon: ShoppingBag, href: "/vendor-panel/orders", live: true, viewPermission: "order.view" },
   { id: "analytics", label: "آمار و نمودار", icon: BarChart3, href: "/vendor-panel/analytics", live: true },
   { id: "coupons", label: "تخفیف‌ها", icon: Tag, href: "/vendor-panel/coupons", live: true, viewPermission: "promotion.view" },
+  { id: "customer-audience", label: "گروه‌ها و سطوح عضویت", icon: Users, href: "/vendor-panel/customer-audience", live: true, viewPermission: "customeraudience.view" },
   { id: "reviews", label: "نظرات", icon: Star, href: "/vendor-panel/reviews", live: true, viewPermission: "review.view" },
   { id: "wallet", label: "کیف پول", icon: Wallet, href: "/vendor-panel/wallet", live: true, viewPermission: "settlement.view" },
   { id: "tickets", label: "تیکت‌ها", icon: Ticket, href: "/vendor-panel/tickets", live: true, viewPermission: "support.view" },
@@ -95,7 +98,7 @@ function isActivePath(pathname: string, href: string): boolean {
 function itemAllowed(item: NavItem, caps: Set<string> | null): boolean {
   if (!item.live) return false;
   if (!item.viewPermission) return true;
-  if (caps === null) return true;
+  if (caps === null) return item.id !== "customer-audience";
   return hasViewCapability(caps, item.viewPermission);
 }
 
@@ -378,6 +381,7 @@ function NavLink({
   dense?: boolean;
 }) {
   const active = isActivePath(pathname, item.href);
+  const registry = useRegistryLocale();
   const locale = useLocale();
   const localizePath = useLocalizedPath();
   const english: Record<string, string> = { dashboard: "Dashboard", products: "Products", orders: "Orders", analytics: "Analytics", coupons: "Discounts", reviews: "Reviews", wallet: "Wallet", tickets: "Tickets", notifications: "Notifications", stories: "Stories", fulfillments: "Shipping", returns: "Returns", "access-control": "Access control", settings: "Settings" };
@@ -392,7 +396,7 @@ function NavLink({
       data-live={item.live ? "true" : "false"}
     >
       <item.icon className="w-5 h-5 shrink-0" />
-      <span className="flex-1 truncate">{locale === "fa" ? item.label : english[item.id] ?? item.label}</span>
+      <span className="flex-1 truncate">{item.id === "customer-audience" ? customerAudienceMessagesFor(registry.locale.language).navLabel : locale === "fa" ? item.label : english[item.id] ?? item.label}</span>
       {!item.live ? <span className={`text-[10px] ${active ? "text-white/80" : "text-gray-400"}`}>{locale === "fa" ? "به‌زودی" : "Coming soon"}</span> : null}
       {active ? <ChevronLeft className="w-4 h-4 shrink-0" /> : null}
     </Link>

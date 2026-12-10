@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppGridSelectionDialog, Button, ErrorState, Input,
   type AppGridServerSelectionCommit,
@@ -40,7 +40,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
 }) {
   const locale = useLocale();
   const registry = useRegistryLocale();
-  const m = customerAudienceMessagesFor(locale);
+  const m = customerAudienceMessagesFor(registry.locale.language);
   const api = useMemo(() => createAudienceApi(owner), [owner]);
   const bulk = useMemo(() => createAudienceBulkApi(owner), [owner]);
   const population = useMemo(() => createAudiencePopulation({
@@ -66,21 +66,27 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
   const [assignmentError, setAssignmentError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
 
+  const memberGeneration = useRef(0);
+  const historyGeneration = useRef(0);
+  useEffect(() => () => { memberGeneration.current++; historyGeneration.current++; }, []);
   const loadMembers = useCallback(async (targetPage: number, targetSearch: string) => {
+    const generation = ++memberGeneration.current;
     setLoading(true); setFailure("");
     try {
       const result = await api.members(reference.kind, reference.id, targetPage, targetSearch);
-      setMembers(result); setPage(result.page); onChanged(result.total);
-    } catch (caught) { setMembers(null); setFailure(failureText(caught, m)); }
-    finally { setLoading(false); }
-  }, [api, reference.kind, reference.id, m, onChanged]);
+      if (generation !== memberGeneration.current) return;
+      setMembers(result); setPage(result.page);
+    } catch (caught) { if (generation === memberGeneration.current) { setMembers(null); setFailure(failureText(caught, m)); } }
+    finally { if (generation === memberGeneration.current) setLoading(false); }
+  }, [api, reference.kind, reference.id, m]);
   useEffect(() => { void loadMembers(1, ""); }, [loadMembers]);
   useEffect(() => { if (reloadToken > 0) void loadMembers(page, search); }, [reloadToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadHistory = useCallback(async (customer: AudienceMemberPage["rows"][number], targetPage: number) => {
+    const generation = ++historyGeneration.current;
     setHistoryError("");
-    try { setHistory(await api.assignments(customer.customerUserId, false, targetPage)); setHistoryPage(targetPage); }
-    catch (caught) { setHistory(null); setHistoryError(failureText(caught, m)); }
+    try { const result = await api.assignments(customer.customerUserId, false, targetPage); if (generation === historyGeneration.current) { setHistory(result); setHistoryPage(targetPage); } }
+    catch (caught) { if (generation === historyGeneration.current) { setHistory(null); setHistoryError(failureText(caught, m)); } }
   }, [api, m]);
   const openHistory = (customer: AudienceMemberPage["rows"][number]) => {
     setHistoryCustomer(customer); setHistory(null); setHistoryOpen(true); void loadHistory(customer, 1);
@@ -141,8 +147,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
   const confirmed = (selection: AppGridServerSelectionCommit) => {
     setAssignmentError("");
     setReceipt(selection.selectedCount);
-    setDialogOpen(false);
-    setReloadToken(token => token + 1);
+    onChanged(selection.selectedCount);
   };
 
   const format = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
@@ -167,7 +172,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
           onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void loadMembers(1, search); }} />
         <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" disabled={loading || page <= 1} data-testid="audience-members-prev" onClick={() => void loadMembers(page - 1, search)}>{m.previous}</Button>
         <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" disabled={loading || page >= pages} data-testid="audience-members-next" onClick={() => void loadMembers(page + 1, search)}>{m.next}</Button>
-        <span className="text-xs text-gray-500" data-testid="audience-members-page">{customerAudienceText(m.pageOf, page) + " / " + pages}</span>
+        <span className="text-xs text-gray-500" data-testid="audience-members-page">{customerAudienceText(m.pageOf, format.format(page)) + " / " + format.format(pages)}</span>
         <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" disabled={loading} data-testid="audience-members-reload" onClick={() => void loadMembers(page, search)}>{m.refresh}</Button>
       </div>
       {failure ? <ErrorState title={m.loadFailed} detail={failure} onRetry={() => void loadMembers(page, search)} retryLabel={m.refresh} /> : null}
@@ -196,7 +201,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
         <section className="space-y-2 rounded-ds border border-border p-3" data-testid="audience-history-panel">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-gray-900">{m.historyTitle} — {historyCustomer.displayName}</h3>
-            <Button type="button" tone="ghost" className="min-h-7 px-2 text-xs" data-testid="audience-history-close" onClick={() => { setHistoryOpen(false); setHistoryCustomer(null); }}>{m.close}</Button>
+            <Button type="button" tone="ghost" className="min-h-7 px-2 text-xs" data-testid="audience-history-close" onClick={() => { historyGeneration.current++; setHistoryOpen(false); setHistoryCustomer(null); }}>{m.close}</Button>
           </div>
           <p className="text-xs text-gray-500">{m.historyHint}</p>
           {historyError ? <p role="alert" className="text-xs text-red-700" data-testid="audience-history-error">{historyError}</p> : null}
@@ -219,7 +224,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
             <div className="flex items-center gap-2 text-xs">
               <Button type="button" tone="secondary" className="min-h-7 px-2 text-xs" disabled={historyPage <= 1}
                 onClick={() => historyCustomer && void loadHistory(historyCustomer, historyPage - 1)}>{m.previous}</Button>
-              <span>{customerAudienceText(m.pageOf, historyPage)}</span>
+              <span>{customerAudienceText(m.pageOf, format.format(historyPage))}</span>
               <Button type="button" tone="secondary" className="min-h-7 px-2 text-xs" disabled={historyPage * PAGE_SIZE >= history.total}
                 onClick={() => historyCustomer && void loadHistory(historyCustomer, historyPage + 1)}>{m.next}</Button>
             </div>

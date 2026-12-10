@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Pencil, Plus, RefreshCw, Undo2 } from "lucide-react";
 import {
@@ -10,7 +10,6 @@ import {
 import type { GridColumnDef } from "../../../design-system/data-grid";
 import { useLocale, useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { customerAudienceMessagesFor, customerAudienceText, type CustomerAudienceMessages } from "../../../lib/i18n/customer-audience-messages.ts";
-import { loadAdminLanguages } from "../../admin-languages";
 import {
   AudienceApiError, createAudienceApi, type AudienceKind, type AudienceLabel, type AudienceOwner, type AudienceReferenceRow,
 } from "../api/audience-api.ts";
@@ -31,14 +30,15 @@ function failureText(error: unknown, m: CustomerAudienceMessages): string {
 }
 
 /** Reference list over the owner route with a bounded page adapter; a row opens members/assignment. */
-export function CustomerAudienceReferences({ owner, canManage, canAssign }: {
+export function CustomerAudienceReferences({ owner, canManage, canAssign, canReadMembers }: {
   owner: AudienceOwner;
   canManage: boolean;
   canAssign: boolean;
+  canReadMembers: boolean;
 }) {
   const locale = useLocale();
   const registry = useRegistryLocale();
-  const m = customerAudienceMessagesFor(locale);
+  const m = customerAudienceMessagesFor(registry.locale.language);
   const api = useMemo(() => createAudienceApi(owner), [owner]);
   const [kind, setKind] = useState<AudienceKind>("MembershipLevel");
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -53,38 +53,32 @@ export function CustomerAudienceReferences({ owner, canManage, canAssign }: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [retireTarget, setRetireTarget] = useState<AudienceReferenceRow | null>(null);
   const [openRow, setOpenRow] = useState<AudienceReferenceRow | null>(null);
-  const [languages, setLanguages] = useState<{ languageId: string; code: string; nativeName: string; direction: "rtl" | "ltr"; culture: string }[]>([]);
+  const languages = useMemo(() => registry.languages.flatMap(row => row.active && row.languageId ? [{ languageId: row.languageId, code: row.code, nativeName: row.nativeName, direction: row.direction, culture: row.culture }] : []), [registry.languages]);
+  const generation = useRef(0);
+  useEffect(() => () => { generation.current++; }, []);
 
   const load = useCallback(async (targetPage = page, targetSearch = search, targetKind = kind, targetInactive = includeInactive) => {
+    const request = ++generation.current;
     setLoading(true); setError("");
     try {
       const result = await api.references(targetKind, targetPage, targetSearch, !targetInactive);
+      if (request !== generation.current) return;
       setRows(result.rows); setTotal(result.total); setPage(result.page);
       setOpenRow(current => current
         ? result.rows.find(row => row.id === current.id && row.kind === current.kind) ?? current
         : null);
     } catch (caught) {
+      if (request !== generation.current) return;
       setRows([]); setTotal(0);
       setError(caught instanceof AudienceApiError && (caught.status === 401 || caught.status === 403) ? m.denied
         : caught instanceof AudienceApiError && caught.status !== 0 && caught.status < 500 ? m.loadFailed : m.unavailable);
-    } finally { setLoading(false); }
+    } finally { if (request === generation.current) setLoading(false); }
   }, [api, page, search, kind, includeInactive, m.denied, m.loadFailed, m.unavailable]);
 
-  useEffect(() => {
-    let current = true;
-    void loadAdminLanguages().then(result => {
-      if (!current || result.state !== "ok" || !result.data) return;
-      setLanguages(result.data.filter(row => row.languageId && row.active).map(row => ({
-        languageId: row.languageId!, code: row.code, nativeName: row.nativeName, direction: row.direction,
-        culture: row.culture,
-      })));
-    });
-    return () => { current = false; };
-  }, []);
   useEffect(() => { void load(); }, [load]);
 
   const label = (row: AudienceReferenceRow) => row.labels.find(item => item.languageId === registry.locale.languageId)?.text
-    ?? row.labels[0]?.text ?? row.code;
+    ?? row.code;
 
   const openDraft = (row: AudienceReferenceRow | null) => {
     setMessage(""); setError("");
@@ -130,21 +124,21 @@ export function CustomerAudienceReferences({ owner, canManage, canAssign }: {
   };
 
   const columns = useMemo((): GridColumnDef<AudienceReferenceRow>[] => [
-    { id: "label", header: m.labelsColumn, accessor: label, cell: row => <button type="button" className="text-start font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setOpenRow(row)} data-testid={"audience-row-" + row.code}>{label(row)}</button>, width: 260, minWidth: 160 },
+    { id: "label", header: m.labelsColumn, accessor: label, cell: row => <button type="button" className="text-start font-semibold text-primary underline-offset-2 hover:underline" disabled={!canReadMembers} onClick={() => setOpenRow(row)} data-testid={"audience-row-" + row.code}>{label(row)}</button>, width: 260, minWidth: 160 },
     { id: "code", header: m.code, accessor: row => row.code, cell: row => <span dir="ltr" className="font-mono text-xs">{row.code}</span>, width: 200, minWidth: 120 },
     { id: "status", header: m.status, accessor: row => row.active ? m.active : m.retired, cell: row => <span className={row.active ? "text-emerald-700" : "text-muted"} data-testid={"audience-status-" + row.code}>{row.active ? m.active : m.retired}</span>, width: 110, minWidth: 90 },
     { id: "revision", header: m.revision, accessor: row => row.revision, width: 90, minWidth: 70 },
     {
       id: "actions", header: m.actions, accessor: () => "", width: 260, minWidth: 220,
       cell: row => <div className="flex items-center gap-1">
-        <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" data-testid={"audience-members-" + row.code} onClick={() => setOpenRow(row)}>{m.members}</Button>
+        <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" disabled={!canReadMembers} data-testid={"audience-members-" + row.code} onClick={() => setOpenRow(row)}>{m.members}</Button>
         <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" disabled={!canManage} data-testid={"audience-edit-" + row.code} onClick={() => openDraft(row)} aria-label={m.editLabels}><Pencil size={13} aria-hidden /></Button>
         <Button type="button" tone="ghost" className={"min-h-8 px-2 text-xs " + (row.active ? "text-danger" : "")} disabled={!canManage || busy}
           data-testid={"audience-" + (row.active ? "retire-" : "reactivate-") + row.code}
           onClick={() => row.active ? setRetireTarget(row) : void retire(row, true)}>{row.active ? <Undo2 size={13} aria-hidden /> : m.reactivate}</Button>
       </div>,
     },
-  ], [m, busy, canManage, registry.locale.languageId]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [m, busy, canManage, canReadMembers, registry.locale.languageId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const queryAdapter = useMemo(() => createClientGridQueryAdapter(rows, columns), [rows, columns]);
   const grid = useLegacyAdminGridDirectProps({ gridId: "grid.admin.customer-audience." + kind, columns, queryAdapter,
@@ -226,7 +220,7 @@ export function CustomerAudienceReferences({ owner, canManage, canAssign }: {
 
       {openRow ? (
         <Dialog open onClose={() => setOpenRow(null)} title={label(openRow) + " — " + openRow.code} size="2xl">
-          <CustomerAudienceMembersPanel owner={owner} reference={openRow} canAssign={canAssign} onChanged={() => void load()} />
+          <CustomerAudienceMembersPanel key={openRow.id} owner={owner} reference={openRow} canAssign={canAssign} onChanged={() => void load()} />
         </Dialog>
       ) : null}
     </section>

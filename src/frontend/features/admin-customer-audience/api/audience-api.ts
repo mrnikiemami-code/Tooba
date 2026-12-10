@@ -3,8 +3,8 @@
  * explicit assignment delta. Every call goes to the module-owned route of the current owner scope;
  * actor identity stays in the existing admin header and is never part of a request body.
  */
-import { adminHeaders } from "../../../app/admin/admin-api.ts";
-import { SELLER_PARTY_HEADER, readSellerPartyId } from "../../../app/vendor-panel/seller-api.ts";
+import { adminHeaders, ADMIN_DEV_ACTOR_HEADER } from "../../../app/admin/admin-api.ts";
+import { currentActor, readSellerPartyId, sellerHeaders } from "../../../app/vendor-panel/seller-api.ts";
 
 export type AudienceOwner =
   | { kind: "platform" }
@@ -80,13 +80,23 @@ export function audienceBasePath(owner: AudienceOwner): string {
     + (owner.kind === "admin-seller" ? "/seller/" + owner.sellerPartyId.toLowerCase() : "");
 }
 
-function headers(extra?: Record<string, string>): Record<string, string> {
-  return adminHeaders(extra);
-}
-
-/** Seller routes authorize from the trusted seller-panel header, never from a body field. */
-function sellerHeaders(extra?: Record<string, string>): Record<string, string> {
-  return { ...adminHeaders(), [SELLER_PARTY_HEADER]: readSellerPartyId() ?? "", ...(extra ?? {}) };
+/** Capture the existing panel identity for this client; never reuse admin actor on a seller route.
+ * A stale client cannot send a pending operation under a newly selected panel identity. */
+export function createAudienceRequestHeaders(owner: AudienceOwner) {
+  if (owner.kind === "seller") {
+    const sellerId = readSellerPartyId(), actor = currentActor();
+    return (extra?: Record<string, string>) => {
+      if (!sellerId || readSellerPartyId() !== sellerId || currentActor() !== actor)
+        throw new AudienceApiError(409, "customer-audience.conflict");
+      return sellerHeaders(sellerId, actor, extra);
+    };
+  }
+  const actor = adminHeaders()[ADMIN_DEV_ACTOR_HEADER];
+  return (extra?: Record<string, string>) => {
+    const headers = adminHeaders(extra);
+    if (headers[ADMIN_DEV_ACTOR_HEADER] !== actor) throw new AudienceApiError(409, "customer-audience.conflict");
+    return headers;
+  };
 }
 
 function parseLabel(raw: unknown): AudienceLabel {
@@ -108,9 +118,11 @@ const PAGE_SIZE = 20;
 
 export function createAudienceApi(owner: AudienceOwner) {
   const base = audienceBasePath(owner);
+  const headers = createAudienceRequestHeaders(owner);
   async function send(path: string, init: RequestInit): Promise<unknown> {
     let response: Response;
-    try { response = await fetch(base + path, { ...init, headers: (owner.kind === "seller" ? sellerHeaders : headers)(init.body ? { "Content-Type": "application/json" } : undefined), credentials: "same-origin", cache: "no-store" }); }
+    const requestHeaders = headers(init.body ? { "Content-Type": "application/json" } : undefined);
+    try { response = await fetch(base + path, { ...init, headers: requestHeaders, credentials: "same-origin", cache: "no-store" }); }
     catch { throw new AudienceApiError(0, "host-unreachable"); }
     const data: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -199,13 +211,13 @@ export function createAudienceApi(owner: AudienceOwner) {
       if (customers.some(c => !guid(c.customerUserId) || !count(c.revision)) || new Set(customers.map(c => c.customerUserId)).size !== customers.length) throw new RangeError("invalid-assignment-customers");
       if (action === "ClearLevel" ? referenceId !== null : !guid(referenceId)) throw new RangeError("invalid-assignment-reference");
       const data = record(await send("/assignments", body({ method: "POST" }, { action, referenceId, customers })));
-      if (!count(data.changedCount) || !Array.isArray(data.customers) || data.customers.length !== customers.length) return invalid();
+      if (!count(data.changedCount) || data.changedCount > customers.length || !Array.isArray(data.customers) || data.customers.length !== customers.length) return invalid();
       const result = data.customers.map((raw): AudienceCustomerRevision => {
         const row = record(raw);
         if (!guid(row.customerUserId) || !count(row.revision)) return invalid();
         return { customerUserId: row.customerUserId.toLowerCase(), revision: row.revision };
       });
-      if (result.some(row => !customers.some(c => c.customerUserId.toLowerCase() === row.customerUserId))) return invalid();
+      if (new Set(result.map(row => row.customerUserId)).size !== result.length || result.some(row => !customers.some(c => c.customerUserId.toLowerCase() === row.customerUserId))) return invalid();
       return { customers: result, changedCount: data.changedCount };
     },
   };
