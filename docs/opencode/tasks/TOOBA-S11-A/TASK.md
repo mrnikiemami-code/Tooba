@@ -159,3 +159,12 @@ Canonical architecture §21, commit 59e969bb0c1974136ee232fc5cfe9ed14d7c8974. Ca
 - S11A-CA01: two types and three targets; 5m goods minus 1m direct discount => 4m base, 10% => 400k future credit; payable unchanged by cashback. No implicit FX or seller-scope expansion.
 - S11A-CA02: illustrative pending entitlement after successful payment, unlock after fulfillment and return-window expiry, purchase use only later with authorized sellers; no bank withdrawal, separate seller wallet or automatic credit in preview. Funding attribution remains distinct from consumption seller.
 - S11A-CA03: explicitly gate real P32 execution on Wallet/Order/Returns/Settlement contracts and idempotent lifecycle proof; pending policies include fixed-amount application/repetition, prior credit spend basis, partial fulfillment/returns, late reversal, expiry, redemption scope/currency and settlement. No guessed financial defaults or reuse of refund-only port. Design evidence only; actual ledger/checkout execution NOT_RUN. Preserve previous acceptance and no unrelated rebuild loop.
+
+
+## Owner-approved platform scope — PROMO-BENEFIT-LOYALTY-001 (2026-12-10)
+
+Canonical architecture §22, commit 962b7495816150e6bc760b00aabe91a713e499d7. Owner explicitly approved shared platform-level points, not independent seller programs. Points ledger is separate from money Wallet and owned by the future loyalty club; Promotion only issues calculated award obligations and CustomerAudience stays independent.
+
+- S11A-LP01: show one platform-level points program, no seller-specific points ledger or money conversion in Promotion. Preserve valid tenant and campaign scope.
+- S11A-LP02: preview proposed fixed points and points per complete spend increment (100k => 10, 3.5m => 350), net eligible goods excluding tax/shipping/gifts, no reduction of current payable, and proposed deferred release after return window. Label these policy details as proposed for owner review, not independently approved by the platform-scope decision.
+- S11A-LP03: P33 stays P2 gated until actual loyalty owner contracts and Order/Returns lifecycle proof; no actual award, ledger, membership upgrade or club implementation in this task. Keep other benefit paths independent. Report design evidence or NOT_RUN; preserve prior evidence and no unrelated rebuild loop.
