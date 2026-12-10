@@ -114,3 +114,8 @@ Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §17, commi
 - S11A-G01: GiftProduct editor has no automatic same-item option, uses explicit Offer selector and existing scope/scale controls; works with either product or non-product conditions.
 - S11A-G02: Samsung condition with 9 cables and 1 TV never infers the TV or any gift from the purchase; unsupported old same-mode draft is visibly invalid; no silent conversion or target expansion. Preserve historical P08 ID with superseded-mode disposition, not fabricated PASS.
 - Report actual design evidence or NOT_RUN. No new runtime, schema, publication or local infrastructure changes. Preserve earlier acceptance matrix and evidence.
+
+
+## Owner-approved clarification — PROMO-ITEM-PICKER-001
+
+Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §17.1, commit 62c2be101907c6080e60625f2bd1ff31d37444ef. Use business-facing product selection labels for GiftProduct, GiftBundle components, paid economic bundle components and unit SetPrice; choose product, variant and supplier where needed, resolving to explicit authorized OfferId. Hide redundant variant/supplier controls only when the eligible choice is unique. Marketplace seller scope is fixed to that seller; platform must resolve authorized supplier explicitly when ambiguous; SingleStore uses its store scope. No dynamic reward target, implicit first/cheapest supplier, or new composite-SKU implementation. Supplemental S11A-IP01: demonstrate labels, exact offer identity and scope/ambiguity behavior in the design preview; report evidence or NOT_RUN. Existing shared selector limits and all prior decisions remain.
