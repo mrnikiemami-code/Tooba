@@ -1,0 +1,59 @@
+{
+  "checks": [
+    {
+      "id": "S11A-07",
+      "name": "fa example 230k -> 180k -> 50k and tier gift counts",
+      "pass": true,
+      "detail": "{\"rule\":\"قانون مرجع پایدار: شناسه: campaign-draft-bundle:rule\",\"validation\":\"همهٔ مزایای این قانون کامل‌اند.\",\"tierGifts\":\"۱\",\"repeatGifts\":\"۳\",\"currency\":\"ارز ثبت‌شده: IRR\",\"normal\":\"۲۳۰٬۰۰۰ IRR\",\"price\":\"۱۸۰٬۰۰۰ IRR\",\"discount\":\"۵۰٬۰۰۰ IRR\",\"sets\":\"۱\",\"allocations\":\"تخصیص تخفیف به اجزا\\nکفش ورزشی آرمان مدل ۲۱\\n۲۱٬۷۳۹ IRR\\nپرینتر لیزری چاپ‌گستر\\n۱۰٬۸۷۰ IRR\\nکاغذ A4 بستهٔ ۵۰۰ برگ\\n۱۷٬۳۹۱ IRR\\nجمع تخصیص‌ها دقیقاً برابر تخفیف است.\",\"policy\":\"تصمیم‌های باز مالک\\n\\n• معنای مقدار در انتخاب N (تعداد هر جزء) و امکان تکرار آن.\\n• تکرار مجموعهٔ کامل و سقف آن در هر سفارش.\\n• اشتراک جزء بین بسته‌های هم‌پوشان و اولویت برنده.\\n• رفتار با هدیه یا جزء ناموجود: مسدودسازی، جایگزینی یا انتظار.\\n• بستهٔ چندفروشنده و مسئولیت تأمین هزینه.\\n• تخصیص بازگشت و بازپرداخت جزئی؛ تأیید در سطح مالک.\",\"issues\":\"\",\"statusDir\":\"rtl\",\"bundleDir\":\"rtl\"}"
+    },
+    {
+      "id": "S11A-09-fa",
+      "name": "fa RTL sections",
+      "pass": true,
+      "detail": "status=rtl; bundle=rtl"
+    },
+    {
+      "id": "S11A-05",
+      "name": "currency and separate bundle model visible",
+      "pass": true,
+      "detail": "ارز ثبت‌شده: IRR"
+    },
+    {
+      "id": "S11A-06",
+      "name": "policy list and incomplete/unresolved markers visible",
+      "pass": true,
+      "detail": "تصمیم‌های باز مالک  • معنای مقدار در انتخاب N (تعداد هر جزء) و امکان تکرار آن. • تکرار مجموعهٔ کامل و سقف آن در هر سفارش"
+    },
+    {
+      "id": "S11A-09-overflow-fa-1440",
+      "name": "no page overflow at 1440",
+      "pass": true,
+      "detail": "{\"sw\":1423,\"cw\":1440}"
+    },
+    {
+      "id": "S11A-03",
+      "name": "benefit editor surfaces an actionable incomplete state",
+      "pass": true,
+      "detail": "هیچ مزیتی برای این قانون تعریف نشده است."
+    },
+    {
+      "id": "S11A-09-en",
+      "name": "en LTR English economic resources",
+      "pass": true,
+      "detail": "{\"normal\":\"230,000 IRR\",\"price\":\"180,000 IRR\",\"discount\":\"50,000 IRR\",\"currency\":\"Registered currency: IRR\",\"bundleDir\":\"ltr\",\"title\":\"Paid economic bundle\",\"validation\":\"Every benefit in this rule is complete.\"}"
+    },
+    {
+      "id": "S11A-09-ru",
+      "name": "registered-language ru resolution for the new resources",
+      "pass": true,
+      "detail": "Платный экономический набор"
+    },
+    {
+      "id": "S11A-09-narrow",
+      "name": "narrow viewport: economic bundle section has no internal horizontal overflow",
+      "pass": true,
+      "detail": "{\"pageSw\":373,\"pageCw\":390,\"sectionSw\":309,\"sectionCw\":309}"
+    }
+  ],
+  "failures": []
+}

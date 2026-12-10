@@ -35,6 +35,8 @@ import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
 import { PreviewRuleBuilder } from "./preview-rule-builder.tsx";
 import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
 import { PreviewTierEditor } from "./preview-tier-editor.tsx";
+import { PreviewBenefitStatus } from "./preview-benefit-status.tsx";
+import { PreviewEconomicBundle } from "./preview-economic-bundle.tsx";
 import { PreviewSimulator } from "./preview-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewTemplates } from "./preview-templates.tsx";
@@ -411,8 +413,10 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
 
               {screen === "rewards" && activeRule ? (
                 <>
+                  <PreviewBenefitStatus ruleId={activeRule.id} rewards={activeRule.rewards} />
                   <PreviewRewardEditor rewards={activeRule.rewards} locale={locale} messages={m} onChange={setActiveRewards} />
                   {ruleCampaign ? <PreviewTierEditor campaign={ruleCampaign} cart={simCart} locale={locale} messages={m} onChange={setActiveRewards} /> : null}
+                  <PreviewEconomicBundle />
                 </>
               ) : null}
 

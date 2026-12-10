@@ -153,7 +153,8 @@ export function previewBenefitFamily(kind: PreviewRewardKind): PreviewBenefitFam
  * فقط پک/انتخاب/مشابه وقتی اعلام شوند معنا پیدا می‌کنند.
  */
 export function previewGiftMode(reward: PreviewReward): PreviewGiftMode | null {
-  if (reward.kind !== "gift-line") return reward.kind === "bundle-price" ? "pack" : null;
+  // A paid economic bundle is NOT a gift shape; only gift-line carries same/different/pack/choice.
+  if (reward.kind !== "gift-line") return null;
   if (reward.giftMode) return reward.giftMode;
   if ((reward.choices?.length ?? 0) > 0) return "choice";
   if ((reward.components?.length ?? 0) > 0) return "pack";
@@ -172,7 +173,8 @@ export function previewRewardBenefit(reward: PreviewReward): PreviewBenefitFamil
     if (mode === "choice") return "gift-choice";
     return "gift-product";
   }
-  if (reward.kind === "bundle-price") return "gift-bundle";
+  // P14 bundle target price is SetPrice on a multi-Offer set (proposal), never a GiftBundle.
+  if (reward.kind === "bundle-price") return "set-price";
   return previewBenefitFamily(reward.kind);
 }
 

@@ -1,0 +1,26 @@
+(node:34156) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-economic-bundle.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ BUNDLE: illustrative 230k set prices at 180k with a 50k discount and exact allocation (1.0427ms)
+✔ BUNDLE: repetition applies only to complete sets and honors the cap (0.1592ms)
+✔ BUNDLE: incomplete, unavailable, overlap, mixed seller, duplicate and price issues are explicit (0.3207ms)
+✔ BUNDLE: choose-N is visible with its unresolved repetition marked, never silently repeated (0.1125ms)
+✔ TIER: 30–40 qualifying units awards 20% + one gift; gifted units never count toward the trigger (0.3473ms)
+✔ TIER: every 30 purchased units yields floor(q/30) gifts with an explicit cap (0.0898ms)
+✔ STATUS: incomplete benefits produce actionable issue codes for the editor (0.3731ms)
+(node:6708) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-economic-messages.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ economic resources resolve fa/en/ru from the registry culture and fall back to en (0.4834ms)
+✔ all three resource maps expose exactly the same keys (0.4692ms)
+✔ templates substitute named values without touching other text (0.1323ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 101.5192
