@@ -64,3 +64,9 @@ Unlimited level definitions; at most one current level per customer per scope (u
 - Tool self-test executed: `architect-review-gate.cjs --self-test` → **PASS (positive fixture + 14 negative controls)**; log committed (`architect-review-gate-self-test.log`).
 - Prepared inputs: `ARCHITECT-REVIEW-INPUTS.json` (this directory) with actual base/candidate/evidence SHAs and evidence blob IDs.
 - Gate run status: **NOT_RUN** — no architect-authored `ARCHITECT-REVIEW.json`, no issued v1.1.0 `ACCEPTANCE-MATRIX.json` for this custom S08 package, and no independent architect decision exist. Nothing in this task asserts ACCEPT or a successful gate receipt.
+
+## S10 final validation amendment (corrections at `b3f242c0`)
+
+- **AQ-04 status: PASS**, superseding the earlier BLOCKED finding. `AudienceCandidateEndpoints.cs` now injects `ISender` and dispatches `ReadAudienceCandidatePageQuery` / `HydrateAudienceCandidatesQuery`; handlers live in `Tooba.CustomerAudience.Application/Assignments/Queries/AudienceCandidateQueries.cs` and return `Result<T>` through `AudienceOperation`, preserving scope and caps. New tests: `AudienceCandidateQueryTests` (bounds/scope/error, directory untouched on invalid input) and the `AudiencePresentationTests` mediator-injection regression; 4/4 passed.
+- **AQ-07 status: PASS (scoped)**, superseding the earlier OPEN/FAIL. `AppGridSelectionDialog.tsx` is 795 guard-counted lines (physical 794) and `ServerAllMatchingPanels.tsx` 95 (physical 94); the dialog no longer appears in the size-guard violation output. Remaining `FE-FOLDER-001/002` and other oversized-file violations are unchanged pre-existing unrelated debt; no guard/baseline change.
+- Everything else in this document remains as recorded; the two canonical blockers are resolved and no longer block S10 delivery.

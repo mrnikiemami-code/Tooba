@@ -26,3 +26,15 @@ Exactly one genuinely missing acceptance check from the disposition:
 - **Large reference picker with nonempty server-side search** — created 21 identifiable disposable groups, confirmed the picker switches from the local multiselect to the paginated `AppGridSelectionDialog` (`s08-audience-grid`), typed `S10P-2`, and captured the real request `GET /references/CustomerGroup?activeOnly=true&page=1&pageSize=20&search=S10P-2` → `totalCount 2` (`S10P-20`, `S10P-21`). Evidence: `evidence/correction-closure/large-picker-acceptance.json` and `s10-large-picker-search-fa.png`. Fixtures were retired (21/21) and the disposable campaign was deleted; postchecks show 0 active `S10P-*` masters and 0 campaign rows.
 
 No other scenario was executed; everything else reuses the accepted evidence listed above. Marketplace seller browser acceptance remains NOT_RUN on this SingleStore deployment; owner visual acceptance remains pending.
+
+## S10 final validation addendum (architect-owned corrections)
+
+Validated source SHA `b3f242c0b2803e02fbb858180362236c78121a8a` (seven-file correction over base `4272129d8`), evidence commits `71d6e224` (validation) and `4ebaa539` (preserved service-log tails).
+
+- **AQ-04** — candidate query/hydrate now dispatch `ISender` to registered MediatR handlers returning `Result<T>`; authorized seller/market scope, 20-row/20-identity bounds, duplicate/empty rejection and the existing `customer-audience.invalid` contract preserved; no direct directory injection; no Host production change. Executed: affected backend builds (0 errors), new `AudienceCandidateQueryTests` + `AudiencePresentationTests` (4/4), affected candidate HTTP acceptance both editions (6/6).
+- **AQ-07** — `ServerAllMatchingPanels.tsx` extracted (95 guard-counted lines); `AppGridSelectionDialog.tsx` 840 → 795 (physical 794). The dialog no longer appears in the size-guard violation output; remaining guard failures are pre-existing unrelated files; no guard/baseline change. Executed: typecheck 0, architecture guards 8/12 with the dialog violation removed, grid 101/101, customer-targeting 60/60, one frontend build + Next refresh, focused browser run 9/9 (candidate search, explicit selection, all-matching confirmation/count, clear, cancel, commit+reopen, RTL/LTR, bounded traffic).
+- Performance invariants unchanged (no diff in Order/Promotion/bulk/infrastructure/Host); 15K/500K evidence reused.
+- Fixture cleanup exact: 2 checkouts, 2 states, 2 periods deleted; group retired; postcheck 0/0/0.
+- Remaining boundaries unchanged: Marketplace seller browser NOT_RUN (SingleStore), owner visual PENDING_OWNER, pre-existing unrelated architecture debt recorded.
+
+Canonical blockers from the previous S10 package (AQ-04 mediator bypass, AQ-07 dialog size) are now resolved by the architect correction and validated above. The architect-review gate remains NOT_RUN pending the architect-authored receipt; inputs are updated in `ARCHITECT-REVIEW-INPUTS.json`.
