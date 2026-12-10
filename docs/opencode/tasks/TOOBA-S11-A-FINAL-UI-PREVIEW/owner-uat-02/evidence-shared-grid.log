@@ -1,0 +1,17 @@
+{
+  "total": 33,
+  "failed": [
+    {
+      "id": "G03-03",
+      "pass": false,
+      "detail": {
+        "hasPanel": true,
+        "insidePicker": false,
+        "panelVisible": true,
+        "checkboxHitTestable": false,
+        "hitClass": "ag-cell ag-cell-not-inline-editing ag-cell-normal-height ag-",
+        "pickerOpenAfterPopover": true
+      }
+    }
+  ]
+}

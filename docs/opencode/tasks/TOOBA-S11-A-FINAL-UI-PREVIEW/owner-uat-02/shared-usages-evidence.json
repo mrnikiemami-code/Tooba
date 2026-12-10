@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "id": "G07-01",
+      "pass": true,
+      "detail": "rows=12; closed=true"
+    },
+    {
+      "id": "G07-02",
+      "pass": true,
+      "detail": "rows=20; closed=true"
+    },
+    {
+      "id": "G07-03",
+      "pass": true,
+      "detail": "rows=20; closed=true"
+    },
+    {
+      "id": "G07-04",
+      "pass": true,
+      "detail": "rows=8; closed=true"
+    },
+    {
+      "id": "G07-05",
+      "pass": true,
+      "detail": "pageSizes=20; idArrays=false; queries=1"
+    }
+  ],
+  "queries": [
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": []
+    }
+  ]
+}

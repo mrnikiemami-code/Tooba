@@ -1,0 +1,307 @@
+{
+  "checks": [
+    {
+      "id": "G05-01",
+      "pass": true,
+      "detail": "rows=8"
+    },
+    {
+      "id": "G06-04",
+      "pass": true,
+      "detail": "no unreachable banner in picker"
+    },
+    {
+      "id": "G02-04",
+      "pass": true,
+      "detail": "انتخاب‌شده‌های دستی: ۱"
+    },
+    {
+      "id": "G02-05",
+      "pass": true,
+      "detail": "انتخاب‌شده‌های دستی: ۳"
+    },
+    {
+      "id": "G02-06",
+      "pass": true,
+      "detail": "انتخاب‌شده‌های دستی: ۲"
+    },
+    {
+      "id": "G01-01",
+      "pass": true,
+      "detail": "emptyRows=0"
+    },
+    {
+      "id": "G01-02",
+      "pass": true,
+      "detail": "filteredRows=1/8"
+    },
+    {
+      "id": "G01-03",
+      "pass": true,
+      "detail": "{\"all\":{\"x\":127,\"y\":66,\"width\":1152,\"height\":768},\"zero\":{\"x\":127,\"y\":66,\"width\":1152,\"height\":768},\"one\":{\"x\":127,\"y\":66,\"width\":1152,\"height\":768},\"multi\":{\"x\":127,\"y\":66,\"width\":1152,\"height\":768},\"empty\":{\"x\":127,\"y\":66,\"width\":1152,\"height\":768},\"filtered\":{\"x\":127,\"y\":66,\"width\":1152,\"height\":768}}"
+    },
+    {
+      "id": "G03-01",
+      "pass": true,
+      "detail": {
+        "openDialogs": 2,
+        "filterOnTop": true,
+        "pickerOpen": true
+      }
+    },
+    {
+      "id": "G03-02",
+      "pass": true,
+      "detail": "add=2; remove=1; resetRows=8"
+    },
+    {
+      "id": "G03-03",
+      "pass": false,
+      "detail": {
+        "hasPanel": true,
+        "insidePicker": false,
+        "panelVisible": true,
+        "checkboxHitTestable": false,
+        "hitClass": "ag-cell ag-cell-not-inline-editing ag-cell-normal-height ag-",
+        "pickerOpenAfterPopover": true
+      }
+    },
+    {
+      "id": "G03-04",
+      "pass": true,
+      "detail": "button=true; escape=true"
+    },
+    {
+      "id": "G02-01",
+      "pass": true,
+      "detail": "closed=true; parent=تعریف مخاطب پویا  نوع انتخاب را اضافه کنید؛ انتخاب مستقیم، س"
+    },
+    {
+      "id": "G05-04",
+      "pass": true,
+      "detail": "reopened=انتخاب‌شده‌های دستی: ۲; before=انتخاب‌شده‌های دستی: ۲"
+    },
+    {
+      "id": "G02-02",
+      "pass": true,
+      "detail": "parentKept=true; reopen=انتخاب‌شده‌های دستی: ۲"
+    },
+    {
+      "id": "G02-03",
+      "pass": true,
+      "detail": "escape closed without change"
+    },
+    {
+      "id": "G02-07",
+      "pass": true,
+      "detail": "انتخاب‌شده‌های دستی: ۰"
+    },
+    {
+      "id": "G05-02",
+      "pass": true,
+      "detail": "rows=1"
+    },
+    {
+      "id": "G05-05",
+      "pass": true,
+      "detail": "parent=تعریف مخاطب پویا  نوع انتخاب را اضافه کنید؛ انتخاب مستقیم، سطح عضویت و گروه مشتر; idsInPicker=2; previewMarker=true"
+    },
+    {
+      "id": "G01-04",
+      "pass": true,
+      "detail": "loadingDialogHeight=768"
+    },
+    {
+      "id": "G01-05",
+      "pass": true,
+      "detail": "errorText=جستجوی سریع و پیشرفته، انتخاب در صفحه‌های مختلف و بازبینی انتخاب‌ها در همین پنجره.  همه مشتریان انتخ; height=768"
+    },
+    {
+      "id": "G04-1440",
+      "pass": true,
+      "detail": "1440: dir=rtl; scrollers=1; dialogScrolls=false; bodyLock=hidden; footer=true; hit=true; tabDelta=0; restored=true; open=false; hscroll=false"
+    },
+    {
+      "id": "G04-768",
+      "pass": true,
+      "detail": "768: dir=rtl; scrollers=1; dialogScrolls=false; bodyLock=hidden; footer=true; hit=true; tabDelta=0; restored=true; open=false; hscroll=false"
+    },
+    {
+      "id": "G04-390",
+      "pass": true,
+      "detail": "390: dir=rtl; scrollers=1; dialogScrolls=false; bodyLock=hidden; footer=true; hit=true; tabDelta=0; restored=true; open=false; hscroll=false"
+    },
+    {
+      "id": "G04-en",
+      "pass": true,
+      "detail": "en: dir=ltr; scrollers=1; dialogScrolls=false; bodyLock=hidden; footer=true; hit=true; tabDelta=0; restored=true; open=false; hscroll=false"
+    },
+    {
+      "id": "G04-ru",
+      "pass": true,
+      "detail": "ru: dir=ltr; scrollers=1; dialogScrolls=false; bodyLock=hidden; footer=true; hit=true; tabDelta=0; restored=true; open=false; hscroll=false"
+    },
+    {
+      "id": "G08-fa",
+      "pass": true,
+      "detail": {
+        "direction": "rtl",
+        "atStart": false
+      }
+    },
+    {
+      "id": "G08-en",
+      "pass": true,
+      "detail": {
+        "direction": "ltr",
+        "atStart": true
+      }
+    },
+    {
+      "id": "G08-ru",
+      "pass": true,
+      "detail": {
+        "direction": "ltr",
+        "atStart": true
+      }
+    },
+    {
+      "id": "G06-01",
+      "pass": true,
+      "detail": "POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200, POST 200"
+    },
+    {
+      "id": "G06-02",
+      "pass": true,
+      "detail": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"091"
+    },
+    {
+      "id": "G06-03",
+      "pass": true,
+      "detail": "dev-context=200; capabilities=200"
+    },
+    {
+      "id": "G06-05",
+      "pass": true,
+      "detail": "only GET/POST reads observed"
+    }
+  ],
+  "customerNetwork": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/admin/dev-context",
+      "status": 200,
+      "body": "{\"actorUserId\":\"01a036c2-970e-7000-8eb7-94bf5cc2d8db\",\"actorLabel\":\"admin-actor@tooba.local\",\"tenantId\":\"store-alpha\"}"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/admin/access-control/me/capabilities",
+      "status": 200,
+      "body": "{\"userId\":\"01a036c2-970e-7000-8eb7-94bf5cc2d8db\",\"ownerScopeKind\":\"Platform\",\"permissions\":[{\"permissionId\":\"accesscontrol.manage\",\"module\":\"AccessControl\",\"scopeKind\":\"GlobalWithinOwner\",\"inheritedViaRoleCodes\":[\"platform-admin\"],\"deniedBy"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"}],\"page\":1,\"pageSize\":20,\"to"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"}],\"page\":1,\"pageSize\":20,\"to"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/customers/query",
+      "status": 200,
+      "body": "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4"
+    }
+  ],
+  "errorState": {
+    "errorRect": {
+      "x": 127,
+      "y": 66,
+      "width": 1152,
+      "height": 768
+    }
+  }
+}

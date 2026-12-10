@@ -1,0 +1,7 @@
+# OWNER-UAT-02 runtime
+HEAD: 1db02bd9feb5a262b8faba2eaf6530ba875130d6
+required b04927957 ancestor: yes
+host health -> 200
+fa/admin/promotions/design-preview -> 200
+en/admin/promotions/design-preview -> 200
+ru/admin/promotions/design-preview -> 200
