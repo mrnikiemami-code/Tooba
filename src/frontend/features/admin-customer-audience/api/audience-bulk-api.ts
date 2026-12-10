@@ -48,7 +48,7 @@ export function createAudienceBulkApi(owner: AudienceOwner) {
   function preparation(raw: unknown): BulkPreparation {
     const p = record(raw);
     const status = p.status === "Prepared" || p.status === "Committed" || p.status === "Cancelled" || p.status === "Expired" ? p.status : invalid();
-    if (!guid(p.operationId) || !Number.isSafeInteger(p.revision) || typeof p.expiresAt !== "string" || !count(p.matchedCount)) return invalid();
+    if (!guid(p.operationId) || !count(p.revision) || p.revision < 1 || typeof p.expiresAt !== "string" || !Number.isFinite(Date.parse(p.expiresAt)) || !count(p.matchedCount)) return invalid();
     return { operationId: p.operationId.toLowerCase(), status, revision: p.revision as number, expiresAt: p.expiresAt, matchedCount: p.matchedCount };
   }
   return {
@@ -67,7 +67,7 @@ export function createAudienceBulkApi(owner: AudienceOwner) {
     async commit(selection: BulkSelection, expectedRevision: number, page: number, search = ""): Promise<BulkReceipt> {
       const r = record(await post("/commit", { selection, expectedRevision, filter: bulkFilter(page, search) }));
       if (!guid(r.operationId) || !count(r.matchedCount) || !count(r.changedCount) || r.changedCount > r.matchedCount || !fingerprint(r.selectionFingerprint)
-          || typeof r.committedAt !== "string") return invalid();
+          || typeof r.committedAt !== "string" || !Number.isFinite(Date.parse(r.committedAt))) return invalid();
       return { operationId: r.operationId.toLowerCase(), matchedCount: r.matchedCount, changedCount: r.changedCount,
         selectionFingerprint: r.selectionFingerprint, committedAt: r.committedAt };
     },

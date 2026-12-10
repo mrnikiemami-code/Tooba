@@ -7,9 +7,9 @@ const id = (n: number) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0
 const row = (n: number): AudienceCustomerRow => ({ id: id(n), customerUserId: id(n), displayName: "Same Name", orderCount: 3, lastOrderAt: null, status: "Active" });
 const query = { page: 1, pageSize: 20, sorts: [], filters: {} };
 const filter = { search: " ali ", filters: {} };
-function harness(action: AudienceAction = "AddGroup", losePrepare = false) {
+function harness(action: AudienceAction = "AddGroup", losePrepare = false, loseCommit = false) {
   const writes: Array<readonly { customerUserId: string; revision: number }[]> = [], calls: string[] = [], reads: string[][] = [];
-  let attempts = 0;
+  let attempts = 0, commitAttempts = 0;
   return { ...createAudienceAssignmentAdapter({
     action, referenceId: action === "ClearLevel" ? null : id(99),
     candidates: async () => ({ rows: [row(1), row(2)], total: 500000 }),
@@ -20,10 +20,10 @@ function harness(action: AudienceAction = "AddGroup", losePrepare = false) {
       prepare: async selection => {
         calls.push("prepare:" + selection.operationId);
         if (losePrepare && attempts++ === 0) throw new AudienceApiError(0, "host-unreachable");
-        return { operationId: selection.operationId, revision: 1, expiresAt: "2027-01-01T00:00:00Z", matchedCount: 500000 };
+        return { operationId: selection.operationId, status: "Prepared", revision: 1, expiresAt: "2027-01-01T00:00:00Z", matchedCount: 500000 };
       },
-      commit: async selection => { calls.push("commit:" + selection.operationId); return { operationId: selection.operationId, changedCount: 499999 }; },
-      cancel: async selection => { calls.push("cancel:" + selection.operationId); },
+      commit: async selection => { calls.push("commit:" + selection.operationId); if (loseCommit && commitAttempts++ === 0) throw new AudienceApiError(0, "host-unreachable"); return { operationId: selection.operationId, matchedCount: 500000, changedCount: 499999, selectionFingerprint: selection.preview.selectionFingerprint, committedAt: "2026-12-10T00:00:00Z" }; },
+      cancel: async selection => { calls.push("cancel:" + selection.operationId); return { operationId: selection.operationId, status: "Cancelled", revision: 2, expiresAt: "2027-01-01T00:00:00Z", matchedCount: 500000 }; },
     },
   }), writes, calls, reads };
 }
@@ -89,4 +89,27 @@ test("population uses exact customer ID not display name or member enumeration",
   assert.equal((await population.page(query)).total, 500000); assert.deepEqual(calls, []);
   assert.deepEqual((await population.readTargets([id(1), id(2)])).map(t => [t.row.id, t.revision]), [[id(1), 0], [id(2), 7]]);
   assert.deepEqual(calls, [id(1), id(2)]);
+});
+
+test("200 explicit targets remain bounded across pages; 201st rejected without reads or writes", async () => {
+  const { adapter, reads, writes } = harness(); let session = await adapter.begin();
+  for (let offset = 0; offset < 200; offset += 20) {
+    session = await adapter.applyDelta(session.selectionId, session.revision, Array.from({ length: 20 }, (_, i) => id(offset + i + 1)), []);
+  }
+  assert.equal(session.selectedCount, 200);
+  assert.equal(reads.length, 10); assert.ok(reads.every(batch => batch.length === 20));
+  await assert.rejects(adapter.applyDelta(session.selectionId, session.revision, [id(201)], []));
+  assert.equal(reads.length, 10); assert.equal(writes.length, 0);
+  assert.equal((await adapter.readSelectedPage(session.selectionId, { ...query, page: 10 })).rows.length, 20);
+  await adapter.commit(session.selectionId, session.revision);
+  assert.equal(writes.length, 1); assert.equal(writes[0]!.length, 200);
+});
+test("lost bulk commit response replays the same durable operation, not a new prepare", async () => {
+  const { adapter, calls } = harness("AddGroup", false, true); const start = await adapter.begin();
+  await adapter.previewMatching!(start.selectionId, start.revision, filter);
+  const next = await adapter.selectAllMatching(start.selectionId, start.revision, filter, "key");
+  await assert.rejects(adapter.commit(next.selectionId, next.revision));
+  const receipt = await adapter.commit(next.selectionId, next.revision);
+  assert.equal(calls[2], calls[3]); assert.equal(receipt.selectedCount, 499999);
+  assert.equal(calls.filter(c => c.startsWith("prepare")).length, 1);
 });

@@ -12,7 +12,7 @@ import {
   AudienceApiError, createAudienceApi, type AudienceAssignmentPage, type AudienceKind, type AudienceMemberPage,
   type AudienceOwner, type AudienceReferenceRow,
 } from "../api/audience-api.ts";
-import { createAudienceBulkApi } from "../api/audience-bulk-api.ts";
+import { createAudienceBulkApi, type BulkReceipt } from "../api/audience-bulk-api.ts";
 import { createAudienceCandidateApi } from "../api/audience-candidate-api.ts";
 import { createAudiencePopulation, type AudienceCustomerRow } from "../api/audience-population.ts";
 import { AUDIENCE_EXPLICIT_LIMIT, createAudienceAssignmentAdapter } from "../api/audience-assignment-adapter.ts";
@@ -63,6 +63,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
   const [receipt, setReceipt] = useState<number | null>(null);
+  const [bulkReceipt, setBulkReceipt] = useState<BulkReceipt | null>(null);
   const [assignmentError, setAssignmentError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -100,6 +101,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
       candidates: population.page,
       readTargets: population.readTargets,
       onUnknownOutcome: () => { setAssignmentError(m.unknownOutcome); setReceipt(null); },
+      onBulkReceipt: setBulkReceipt,
       writeExplicit: async customers => {
         const result = await api.assign(action, referenceId, customers);
         return { changedCount: result.changedCount };
@@ -126,7 +128,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
     resultCountLabel: (count: number) => customerAudienceText(m.resultCountTemplate, formatNumber(registry.locale.culture, count)),
     description: () => m.selectionDescription,
     confirmationTitle: m.confirmationTitle,
-    confirmationDescription: (count: number) => customerAudienceText(m.confirmationTemplate, formatNumber(registry.locale.culture, count)),
+    confirmationDescription: (count: number) => customerAudienceText(m.confirmationTemplate, formatNumber(registry.locale.culture, count)) + " " + m.matchingReplacesExplicit,
     confirmLabel: m.confirmLabel,
     cancelLabel: m.cancel,
     processingLabel: m.processingLabel,
@@ -240,20 +242,26 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
             <label className="flex flex-col gap-1 text-xs">
               <span>{m.chooseAction}</span>
               <select className="h-8 rounded-ds border border-border bg-surface px-2" data-testid="audience-assignment-action" disabled={dialogOpen} value={action}
-                onChange={event => { setAction(event.target.value as MutableAction); setSessionKey(key => key + 1); setReceipt(null); setAssignmentError(""); }}>
+                onChange={event => { setAction(event.target.value as MutableAction); setSessionKey(key => key + 1); setReceipt(null); setBulkReceipt(null); setAssignmentError(""); }}>
                 {reference.kind === "MembershipLevel"
                   ? <><option value="SetLevel">{m.actionSetLevel}</option><option value="ClearLevel">{m.actionClearLevel}</option></>
                   : <><option value="AddGroup">{m.actionAddGroup}</option><option value="RemoveGroup">{m.actionRemoveGroup}</option></>}
               </select>
             </label>
             <Button type="button" className="min-h-8 px-2 text-xs" disabled={!reference.active || dialogOpen}
-              data-testid="audience-assignment-open" onClick={() => { setAssignmentError(""); setReceipt(null); setSessionKey(key => key + 1); setDialogOpen(true); }}>{m.selectCustomers}</Button>
+              data-testid="audience-assignment-open" onClick={() => { setAssignmentError(""); setReceipt(null); setBulkReceipt(null); setSessionKey(key => key + 1); setDialogOpen(true); }}>{m.selectCustomers}</Button>
           </div>
           {!reference.active ? <p className="text-xs text-amber-700" data-testid="audience-assignment-retired">{m.excludeRetired}</p> : null}
           {assignmentError ? <p role="alert" className="text-xs text-red-700" data-testid="audience-assignment-error">{assignmentError}</p> : null}
           {receipt !== null ? <p className="text-xs text-emerald-700" data-testid="audience-assignment-receipt">
             {receipt > 0 ? customerAudienceText(m.assignmentApplied, format.format(receipt)) : m.noChange}
           </p> : null}
+          {bulkReceipt ? <div className="break-words rounded-ds border border-border p-2 text-xs" data-testid="audience-bulk-receipt">
+            <p>{m.operationId}: <span dir="ltr" className="font-mono">{bulkReceipt.operationId}</span></p>
+            <p>{customerAudienceText(m.resultCountTemplate, format.format(bulkReceipt.matchedCount))}</p>
+            <p>{customerAudienceText(m.receiptTemplate, format.format(bulkReceipt.changedCount))}</p>
+            <p>{date.format(new Date(bulkReceipt.committedAt))}</p>
+          </div> : null}
         </div>
       ) : null}
 
@@ -264,7 +272,7 @@ export function CustomerAudienceMembersPanel({ owner, reference, canAssign, onCh
         onConfirm={() => setDialogOpen(false)}
         onConfirmServerSelection={confirmed}
         title={m.assignmentDialogTitle}
-        description={m.pickHint}
+        description={(action === "SetLevel" ? m.actionSetLevel : action === "ClearLevel" ? m.actionClearLevel : action === "AddGroup" ? m.actionAddGroup : m.actionRemoveGroup) + (action === "ClearLevel" ? "" : " — " + (reference.labels.find(label => label.languageId === registry.locale.languageId)?.text ?? reference.code)) + ". " + m.pickHint}
         columns={columns}
         queryAdapter={binding.queryAdapter}
         locale={locale}

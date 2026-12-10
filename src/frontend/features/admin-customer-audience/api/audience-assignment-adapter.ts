@@ -3,12 +3,13 @@
 import type { GridServerPage, GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { APP_GRID_SELECTION_MAX_DELTA_IDS, type AppGridSelectionFilterSnapshot, type AppGridServerSelectionAdapter, type AppGridServerSelectionSnapshot } from "../../../design-system/app-grid-selection/server-selection.ts";
 import { AudienceApiError, type AudienceAction } from "./audience-api.ts";
-import type { BulkPreview, BulkSelection } from "./audience-bulk-api.ts";
+import type { BulkPreparation, BulkPreview, BulkReceipt, BulkSelection } from "./audience-bulk-api.ts";
 import type { AudienceCustomerRow } from "./audience-population.ts";
 export const AUDIENCE_EXPLICIT_LIMIT = APP_GRID_SELECTION_MAX_DELTA_IDS;
 export const AUDIENCE_SELECTION_PAGE_SIZE = 20;
 type Target = { row: AudienceCustomerRow; revision: number };
-type Prepared = { operationId: string; revision: number; expiresAt: string; matchedCount: number };
+type Prepared = BulkPreparation;
+const isAmbiguous = (error: unknown) => !(error instanceof AudienceApiError) || error.status === 0 || error.status >= 500;
 const conflict = (): never => { throw new AudienceApiError(409, "customer-audience.conflict"); };
 function searchOf(filter: AppGridSelectionFilterSnapshot) {
   if (Object.keys(filter.filters ?? {}).length || filter.advancedFilter?.conditions.length) throw new RangeError("unsupported-audience-bulk-predicate");
@@ -18,19 +19,20 @@ export function createAudienceAssignmentAdapter(options: {
   bulk: {
     preview: (action: AudienceAction, referenceId: string | null, page: number, search?: string) => Promise<BulkPreview>;
     prepare: (selection: BulkSelection, page: number, search?: string) => Promise<Prepared>;
-    commit: (selection: BulkSelection, expectedRevision: number, page: number, search?: string) => Promise<{ operationId: string; changedCount: number }>;
-    cancel: (selection: BulkSelection, expectedRevision: number) => Promise<unknown>;
+    commit: (selection: BulkSelection, expectedRevision: number, page: number, search?: string) => Promise<BulkReceipt>;
+    cancel: (selection: BulkSelection, expectedRevision: number) => Promise<BulkPreparation>;
   };
   action: AudienceAction; referenceId: string | null;
   candidates: (query: GridServerQuery) => Promise<GridServerPage<AudienceCustomerRow>>;
   readTargets: (ids: readonly string[]) => Promise<Target[]>;
   writeExplicit: (customers: readonly { customerUserId: string; revision: number }[]) => Promise<{ changedCount: number }>;
   onUnknownOutcome?: () => void;
+  onBulkReceipt?: (receipt: BulkReceipt) => void;
 }) {
   const { bulk, action, referenceId, candidates, readTargets, writeExplicit } = options;
   let selectionId = "", revision = 1, selected = new Map<string, Target>();
   let previewed: { search: string; preview: BulkPreview; revision: number } | undefined;
-  let operation: { key: string; search: string; selection: BulkSelection; prepared?: Prepared } | undefined;
+  let operation: { key: string; search: string; selection: BulkSelection; prepared?: Prepared; uncertainPrepare?: boolean } | undefined;
   let ambiguous = false;
   let receipt: { selectionId: string; selectedCount: number } | undefined;
   const requireSession = (id: string, expected = revision) => {
@@ -46,8 +48,22 @@ export function createAudienceAssignmentAdapter(options: {
     if (!operation) return conflict();
     const pending = operation;
     if (!pending.prepared) {
-      const result = await bulk.prepare(pending.selection, 1, pending.search);
-      if (result.operationId !== pending.selection.operationId || result.matchedCount !== pending.selection.preview.matchedCount) return conflict();
+      let result: Prepared;
+      try {
+        result = await bulk.prepare(pending.selection, 1, pending.search);
+      } catch (error) {
+        if (isAmbiguous(error)) pending.uncertainPrepare = true;
+        else if (!pending.uncertainPrepare && operation === pending) operation = undefined;
+        throw error;
+      }
+      if (result.operationId !== pending.selection.operationId || result.matchedCount !== pending.selection.preview.matchedCount) {
+        pending.uncertainPrepare = true; return conflict();
+      }
+      if (result.status === "Expired" || result.status === "Cancelled") {
+        if (operation === pending) operation = undefined;
+        return conflict();
+      }
+      if (result.status !== "Prepared") { pending.uncertainPrepare = true; return conflict(); }
       pending.prepared = result;
     }
     return pending.prepared;
@@ -56,12 +72,15 @@ export function createAudienceAssignmentAdapter(options: {
     if (!operation) return;
     const pending = operation;
     const prepared = await prepareExact();
-    await bulk.cancel(pending.selection, prepared.revision);
-    operation = undefined;
+    const cancelled = await bulk.cancel(pending.selection, prepared.revision);
+    if (cancelled.operationId !== pending.selection.operationId || (cancelled.status !== "Cancelled" && cancelled.status !== "Expired")) return conflict();
+    if (operation === pending) operation = undefined;
   }
   const adapter: AppGridServerSelectionAdapter<AudienceCustomerRow> = {
     selectedSortSupported: false,
     begin: async () => {
+      if (operation && !receipt) await discardPrepared();
+      if (ambiguous) options.onUnknownOutcome?.();
       selectionId = crypto.randomUUID(); revision = 1; selected = new Map();
       previewed = undefined; operation = undefined; ambiguous = false; receipt = undefined; return snapshot();
     },
@@ -127,9 +146,19 @@ export function createAudienceAssignmentAdapter(options: {
       if (receipt) return receipt;
       if (operation) {
         if (!operation.prepared) return conflict();
-        const result = await bulk.commit(operation.selection, operation.prepared.revision, 1, operation.search);
-        if (result.operationId !== operation.selection.operationId) return conflict();
-        receipt = { selectionId: result.operationId, selectedCount: result.changedCount };
+        const pending = operation;
+        try {
+          const result = await bulk.commit(pending.selection, pending.prepared!.revision, 1, pending.search);
+          if (result.operationId !== pending.selection.operationId || result.matchedCount !== pending.selection.preview.matchedCount ||
+              result.selectionFingerprint.toLowerCase() !== pending.selection.preview.selectionFingerprint.toLowerCase()) {
+            throw new AudienceApiError(0, "admin.invalid-response");
+          }
+          receipt = { selectionId: result.operationId, selectedCount: result.changedCount };
+          options.onBulkReceipt?.(result);
+        } catch (error) {
+          if (ambiguous || isAmbiguous(error)) { ambiguous = true; options.onUnknownOutcome?.(); }
+          throw error;
+        }
       } else {
         const targets = [...selected.values()].map(t => ({ customerUserId: t.row.customerUserId, revision: t.revision }));
         if (!targets.length) return { selectionId, selectedCount: 0 };
@@ -137,7 +166,7 @@ export function createAudienceAssignmentAdapter(options: {
           const result = await writeExplicit(targets);
           receipt = { selectionId, selectedCount: result.changedCount };
         } catch (error) {
-          if (ambiguous || !(error instanceof AudienceApiError) || error.status === 0 || error.status >= 500) {
+          if (ambiguous || isAmbiguous(error)) {
             ambiguous = true; options.onUnknownOutcome?.();
           }
           throw error;
