@@ -83,3 +83,13 @@ Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §15, commi
 - S11A-P01: percentage editor shows target and percentage, no redundant basis field; amount cap remains in Limits.
 - S11A-P02: fixed amount editor has exactly the two approved choices. Illustrative one-time application to 10 shampoo + 5 soap at 20,000 (one currency; adequate item prices; no caps) yields 300,000 per unit versus 20,000 across target items. Splitting/merging cart lines without changing relevant facts does not alter the result. No per-line option, no silent target expansion.
 - Record design acceptance evidence or honest NOT_RUN; retain earlier matrix. Production math, allocation, rounding, returns and combination remain gated.
+
+## Owner-approved amendment — PROMO-BENEFIT-SETPRICE-001 (2026-12-10)
+
+Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §16, commit 38d2f76e8fe0baa619d87611aac8caad5499e545. Same S11-A design scope; preserve previous acceptance criteria and evidence; no new economic implementation or unrelated rebuild.
+
+- SetPrice has two modes: special price per eligible unit (three approved target options from §14), and special total price for a paid economic bundle. Paid bundle is not GiftBundle or independent catalog SKU. Both fixed required components/quantities and selectable choose-N bundles are owner-approved.
+- Use existing shared Offer selection, owner scope, quantities/UOM, campaign currency and multilingual display title where applicable. No price increase when special price exceeds current authoritative price. Incomplete bundle does not receive bundle price; once/repeating application explicit, extra items outside a complete bundle do not receive that bundle adjustment; no unit double use within this benefit. Keep caps in Limits.
+- S11A-SP01: both SetPrice modes and valid target/unit preview, including no price increase (100k normal, 80k special => 20k saving).
+- S11A-SP02: fixed bundle component quantities and chosen total price (1 shampoo x100k + 2 soap x50k + 1 toothpaste x80k = 280k normal, 180k bundle => 100k saving); selectable bundle example choose 3 of 4; complete/incomplete, once/repeated and surplus-item states visible, no cross-owner expansion.
+- S11A-SP03: explicitly distinguish approved modes from open choose-N distinct-type/unit semantics, overlap selection, UOM, stock, stacking, rounding, allocation and returns policies. Label illustrative assumptions; no fabricated execution evidence or guessed economic decisions. Retain S11A-01..12 and prior amendments, report design evidence or NOT_RUN.
