@@ -73,3 +73,13 @@ Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §14, commi
   - S11A-T02: matched-items option enabled for valid product selection, disabled for basket amount/weight/item count/first purchase alone; invalidated saved target shown as incomplete with no automatic expansion.
   - S11A-T03: correct platform, seller and SingleStore cart labels/scope; separate selected-item target and illustrative cross-item example; no cross-seller benefit.
 - Record PASS/FAIL/NOT_RUN with actual design evidence, not production runtime claims. Other reward unit/repetition, gift, bundle and stacking details remain subject to their own owner decisions. No additional unrelated build/retest loop.
+
+## Owner-approved amendment — PROMO-BENEFIT-PRICE-001 (2026-12-10)
+
+Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §15, commit 05a5a5f7b306770bf8eb85a92e09741b44682d02. Apply to the same S11-A design scope; no production runtime change, no new task or unrelated rebuild loop.
+
+- Percentage: select target per §14 and enter percentage; no unit/line calculation-basis selector. Amount cap belongs in Limits.
+- Fixed amount: exactly two choices, per eligible unit and one fixed amount across all target items per benefit application. Do not offer per-cart-line basis. Use campaign currency and registered formatting. Keep repeat semantics separate; do not infer quantity/UOM or rounding policy not yet decided.
+- S11A-P01: percentage editor shows target and percentage, no redundant basis field; amount cap remains in Limits.
+- S11A-P02: fixed amount editor has exactly the two approved choices. Illustrative one-time application to 10 shampoo + 5 soap at 20,000 (one currency; adequate item prices; no caps) yields 300,000 per unit versus 20,000 across target items. Splitting/merging cart lines without changing relevant facts does not alter the result. No per-line option, no silent target expansion.
+- Record design acceptance evidence or honest NOT_RUN; retain earlier matrix. Production math, allocation, rounding, returns and combination remain gated.
