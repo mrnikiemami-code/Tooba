@@ -102,7 +102,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const fa = locale === "fa";
   const m = previewMessages(locale);
   const lang = previewLocaleLanguageId(locale);
-  const edition = previewEditionOf(ownerContext);
+  const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller", sellerId:draft.ownerSellerId} : ownerContext);
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     const copy = previewCloneCampaign(row);
@@ -237,7 +237,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const validation = (): string[] => {
     if (!draft) return [m.basicValidationName];
     const errors: string[] = [];
-    if (!previewTextFor(draft.names, lang).trim()) errors.push(m.basicValidationName);
+    if (!Object.values(draft.names).some(name=>name.trim())) errors.push(m.basicValidationName);
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);

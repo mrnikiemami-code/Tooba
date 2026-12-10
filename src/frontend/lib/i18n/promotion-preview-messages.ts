@@ -6,6 +6,15 @@
  */
 
 const fa = {
+  basicCampaignName: "نام کمپین",
+  basicTranslated: "زبان تکمیل شده",
+  basicContentLanguage: "زبان محتوا",
+  basicLanguagesUnavailable: "فهرست زبان‌های فعال در دسترس نیست.",
+  basicOwnerHint: "مالک کمپین مسئول مدیریت و انتشار آن است؛ مالک الزاماً تأمین‌کننده هزینه تخفیف نیست.",
+  basicSellerOwner: "کمپین فروشنده فقط در دامنه مجاز همان فروشنده تعریف می‌شود.",
+  basicPlatformOwner: "کمپین پلتفرم در دامنه مجاز پلتفرم تعریف می‌شود.",
+  basicStoreOwner: "فروشگاه",
+  basicFixedOwnerHint: "مالک از محیط جاری تعیین می‌شود و قابل تغییر نیست؛ سهم هزینه در تب تأمین مالی تعیین می‌شود.",
   sampleBadge: "پیش‌نمایش — دادهٔ نمونه",
   issueNoBenefits: "هیچ مزیتی تعریف نشده است.",
   validationComplete: "همهٔ مزایا کامل‌اند.",
@@ -189,6 +198,15 @@ const fa = {
 export type PromotionPreviewMessages = { readonly [K in keyof typeof fa]: string };
 
 const en: PromotionPreviewMessages = {
+  basicCampaignName: "Campaign name",
+  basicTranslated: "languages completed",
+  basicContentLanguage: "Content language",
+  basicLanguagesUnavailable: "The active language registry is unavailable.",
+  basicOwnerHint: "The owner manages and publishes the campaign; ownership does not determine who pays for the benefit.",
+  basicSellerOwner: "A seller campaign is limited to that seller's authorized scope.",
+  basicPlatformOwner: "A platform campaign uses the platform's authorized scope.",
+  basicStoreOwner: "Store",
+  basicFixedOwnerHint: "Ownership is fixed by the current context; funding shares are configured in Funding.",
   sampleBadge: "Preview — sample data",
   issueNoBenefits: "No benefit is defined.",
   validationComplete: "All benefits are complete.",
@@ -370,6 +388,15 @@ const en: PromotionPreviewMessages = {
 };
 
 const ru: PromotionPreviewMessages = {
+  basicCampaignName: "Название кампании",
+  basicTranslated: "языков заполнено",
+  basicContentLanguage: "Язык контента",
+  basicLanguagesUnavailable: "Реестр активных языков недоступен.",
+  basicOwnerHint: "Владелец управляет и публикует кампанию; он не обязательно финансирует скидку.",
+  basicSellerOwner: "Кампания продавца ограничена разрешённой областью этого продавца.",
+  basicPlatformOwner: "Кампания платформы действует в разрешённой области платформы.",
+  basicStoreOwner: "Магазин",
+  basicFixedOwnerHint: "Владелец определяется текущим контекстом; доли задаются в разделе финансирования.",
   sampleBadge: "Предпросмотр — демо-данные",
   issueNoBenefits: "Выгоды не заданы.",
   validationComplete: "Все выгоды заполнены.",

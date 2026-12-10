@@ -1,9 +1,10 @@
 "use client";
 
-import { Badge, Button, Card, Field, Input, SearchableSelect, Textarea } from "../../../../design-system";
+import { useState } from "react";
+import { Badge, Button, Card, Field, Input, SearchableSelect, Select, Textarea } from "../../../../design-system";
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
 import dayjs from "dayjs";
-import { previewLocaleLanguageId, PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
+import { PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
@@ -39,25 +40,44 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
  ownerContext:PreviewOwnerContext; currencies:readonly AdminOfferCurrencyOption[]; currencyStatus:"loading"|"ready"|"unavailable"; onRetryCurrencies:()=>void;
 }) {
   const fa=locale==="fa";
-  const lang=previewLocaleLanguageId(locale);
   const registry=useRegistryLocale();
   const previewMessagesForRegistry=promotionPreviewMessagesFor(registry.locale.culture);
-  // Shared multilingual input for customer-facing campaign content only: stable registry language IDs,
-  // with the old fixture keys used solely as a display fallback until the field is edited.
   const languages=registry.languages.filter(row=>row.active);
   const languageKey=(row:{languageId?:string;culture:string})=>row.languageId??row.culture;
-  const legacyKey=(row:{culture:string})=>row.culture.toLowerCase().startsWith("fa")?"lang-fa":"lang-en";
-  const nameValue=(row:{languageId?:string;culture:string})=>campaign.names[languageKey(row)]??campaign.names[legacyKey(row)]??"";
+  // Legacy fixture aliases are only used for their own languages.
+  const legacyKey=(row:{urlPrefix:string})=>row.urlPrefix==="fa"?"lang-fa":row.urlPrefix==="en"?"lang-en":undefined;
+  const nameValue=(row:typeof languages[number])=>campaign.names[languageKey(row)]??campaign.names[legacyKey(row)??""]??"";
+  const [selectedLanguage,setSelectedLanguage]=useState("");
+  const editingLanguage=languages.find(row=>languageKey(row)===selectedLanguage)
+    ??languages.find(row=>row.culture===registry.locale.culture)
+    ??languages.find(row=>row.isDefault)??languages[0];
+  const nameCount=languages.filter(row=>nameValue(row).trim()).length;
+  const editName=(value:string)=>{
+    if(!editingLanguage)return;
+    const alias=legacyKey(editingLanguage);
+    onPatch({names:{...campaign.names,...(alias?{[alias]:value}:{}),[languageKey(editingLanguage)]:value}});
+  };
   const currency=campaign.currencyCode??PREVIEW_STORE_CURRENCY;
   return <section className="min-w-0" data-testid="promotion-preview-basic">
     <Card className="!p-4">
       <div className="grid min-w-0 gap-4 sm:grid-cols-2">
         <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] sm:items-end">
-          {languages.length>0?<div className="grid min-w-0 gap-2 sm:grid-cols-3" data-testid="promotion-preview-names">
-            {languages.map(row=><Field key={languageKey(row)} id={"preview-name-"+languageKey(row)} label={(fa?"نام کمپین":"Campaign name")+" — "+(row.nativeName??row.code)}>
-              <Input value={nameValue(row)} dir={row.direction==="rtl"?"rtl":"ltr"} data-testid={"promotion-preview-name-"+languageKey(row)} onChange={e=>onPatch({names:{...campaign.names,[languageKey(row)]:e.target.value}})} />
-            </Field>)}
-          </div>:<Field id="preview-name" label={fa?"نام کمپین *":"Campaign name *"}><Input value={campaign.names[lang]??""} onChange={e=>onPatch({names:{...campaign.names,[lang]:e.target.value}})} /></Field>}
+          <div className="min-w-0 space-y-2" data-testid="promotion-preview-names">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">{previewMessagesForRegistry.basicCampaignName} *</span>
+              <span className="text-xs text-muted" data-testid="promotion-preview-name-count">{new Intl.NumberFormat(registry.locale.culture).format(nameCount)} / {new Intl.NumberFormat(registry.locale.culture).format(languages.length)} {previewMessagesForRegistry.basicTranslated}</span>
+            </div>
+            {editingLanguage?<div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:items-end">
+              <Field id="preview-content-language" label={previewMessagesForRegistry.basicContentLanguage}>
+                <Select data-testid="promotion-preview-content-language" value={languageKey(editingLanguage)} onChange={event=>setSelectedLanguage(event.target.value)}>
+                  {languages.map(row=><option key={languageKey(row)} value={languageKey(row)}>{row.nativeName||row.code}{nameValue(row).trim()?" ✓":""}</option>)}
+                </Select>
+              </Field>
+              <Field id={"preview-name-"+languageKey(editingLanguage)} label={editingLanguage.nativeName||editingLanguage.code}>
+                <Input value={nameValue(editingLanguage)} dir={editingLanguage.direction} data-testid={"promotion-preview-name-"+languageKey(editingLanguage)} onChange={event=>editName(event.target.value)}/>
+              </Field>
+            </div>:<p className="text-xs text-muted">{previewMessagesForRegistry.basicLanguagesUnavailable}</p>}
+          </div>
           <div className="space-y-1">
             <span className="block text-sm font-medium">{messages.statusVersionLabel}</span>
             <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-ds border border-border bg-secondary/40 px-3">
@@ -65,7 +85,7 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
             </div>
           </div>
         </div>
-        <div className={ownerContext.kind==="marketplace-admin"?"min-w-0 space-y-1":"min-w-0 space-y-1 sm:col-span-2"}>
+        <div className="min-w-0 space-y-1">
           <span className="block text-sm font-medium">{messages.currencyLabel} *</span>
           <SearchableSelect label={messages.currencyLabel} placeholder={fa?"انتخاب ارز":"Select currency"} searchLabel={fa?"جستجوی ارز":"Search currency"} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:(fa?row.nativeName:row.englishName)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>onPatch({currencyCode:code})} disabled={currencyStatus!=="ready"} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
           {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{fa?"مرجع ارز در دسترس نیست.":"Currency reference unavailable."}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{fa?"تلاش مجدد":"Retry"}</Button></div>:null}
@@ -74,8 +94,9 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
         {ownerContext.kind==="marketplace-admin"?<div className="min-w-0 space-y-1">
           <span className="block text-sm font-medium">{messages.ownerLabel}</span>
           <SearchableSelect label={messages.ownerLabel} placeholder={fa?"انتخاب مالک":"Select owner"} searchLabel={fa?"جستجوی فروشنده":"Search seller"} emptyLabel={messages.choiceEmpty} fitViewport value={campaign.ownerSellerId??""} options={[{value:"",label:fa?"پلتفرم":"Platform"},...previewChoiceOptions(PREVIEW_SELLERS,locale)]} onChange={id=>onPatch({ownerSellerId:id||null})} testId="promotion-preview-owner" />
-          <p className="text-xs text-muted">{fa?"مالک نمونه؛ مستقل از دامنه و تأمین مالی":"Sample owner; independent of scope and funding"}</p>
-        </div>:null}
+          <p className="text-xs text-muted">{previewMessagesForRegistry.basicOwnerHint}</p>
+          <p className="text-xs text-muted">{campaign.ownerSellerId?previewMessagesForRegistry.basicSellerOwner:previewMessagesForRegistry.basicPlatformOwner}</p>
+        </div>:<div className="min-w-0 space-y-1"><Field id="preview-fixed-owner" label={messages.ownerLabel}><div className="rounded-ds border border-border bg-secondary/40 px-3 py-2 text-sm">{ownerContext.kind==="single-store"?previewMessagesForRegistry.basicStoreOwner:(previewChoiceOptions(PREVIEW_SELLERS,locale).find(row=>row.value===ownerContext.sellerId)?.label??ownerContext.sellerId)}</div></Field><p className="text-xs text-muted">{previewMessagesForRegistry.basicFixedOwnerHint}</p></div>}
         <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} locale={locale} onChange={validFrom=>onPatch({validFrom})}/>
         <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} locale={locale} onChange={validTo=>onPatch({validTo})}/>
         <div className="sm:col-span-2"><Field id="preview-description" label={messages.descriptionLabel}><Textarea value={description} onChange={e=>onDescriptionChange(e.target.value)}/></Field></div>
