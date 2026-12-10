@@ -1,0 +1,24 @@
+# A39 shared component compliance — design-system imports in S11-A preview files
+src/frontend/app/admin/promotions/design-preview/preview-benefit-fields.tsx:5:import { Badge, Checkbox, Field, Input, Select } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-benefit-fields.tsx:6:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-benefit-targets.tsx:5:import { Badge, Field, Input, Select } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-benefit-targets.tsx:6:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-limits.tsx:9:import { Badge, Button, Checkbox, Field, Input, Select } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-limits.tsx:10:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-funding.tsx:10:import { Badge, Button, Field, Input, Select } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-funding.tsx:11:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-reward-editor.tsx:10:import { Badge, Button, Card, Field, Input, Select } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-reward-editor.tsx:11:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-simulator.tsx:10:import { Badge, Button, Card, Checkbox, Field, Input, Select } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-simulator.tsx:11:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-basic.tsx:3:import { Badge, Button, Card, Field, Input, SearchableSelect, Textarea } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-basic.tsx:4:import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
+src/frontend/app/admin/promotions/design-preview/preview-basic.tsx:7:import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+src/frontend/app/admin/promotions/design-preview/preview-campaign-list.tsx:6: * از همان AppDataGrid موجود استفاده می‌کند: جستجو، فیلتر، مرتب‌سازی و صفحه‌بندی با آداپتور
+src/frontend/app/admin/promotions/design-preview/preview-campaign-list.tsx:13:import { AppDataGrid, Badge, Button, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../../../../design-system";
+src/frontend/app/admin/promotions/design-preview/preview-campaign-list.tsx:14:import { AppGridRowActionsCell } from "../../../../design-system/app-data-grid";
+src/frontend/app/admin/promotions/design-preview/preview-campaign-list.tsx:15:import type { GridColumnDef } from "../../../../design-system/data-grid/types";
+src/frontend/app/admin/promotions/design-preview/preview-campaign-list.tsx:140:      <AppDataGrid<PreviewCampaign> {...props} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }} />
+
+# Replacement selector scan (expect none)
+none

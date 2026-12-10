@@ -1,0 +1,279 @@
+{
+  "checks": [
+    {
+      "id": "A01",
+      "name": "existing campaign design opens",
+      "pass": true,
+      "detail": "http://127.0.0.1:3000/fa/admin/promotions/design-preview"
+    },
+    {
+      "id": "A35",
+      "name": "Persian RTL verified",
+      "pass": true,
+      "detail": "dir=rtl"
+    },
+    {
+      "id": "A46",
+      "name": "existing preview URL opens the new implementation",
+      "pass": true,
+      "detail": "http://127.0.0.1:3000/fa/admin/promotions/design-preview"
+    },
+    {
+      "id": "A02",
+      "name": "single combination checkbox, default off",
+      "pass": true,
+      "detail": "present=true; defaultOff=true"
+    },
+    {
+      "id": "A03",
+      "name": "accepted Conditions UI renders unchanged",
+      "pass": true,
+      "detail": "rule-builder present"
+    },
+    {
+      "id": "A04",
+      "name": "accepted Customers UI renders unchanged",
+      "pass": true,
+      "detail": "target-customers present"
+    },
+    {
+      "id": "A05",
+      "name": "percentage has exactly three targets",
+      "pass": true,
+      "detail": "کالاهای منطبق با شرایط دریافت | کل سبد خرید | کالاهای انتخابی"
+    },
+    {
+      "id": "A06",
+      "name": "fixed amount has exactly two bases",
+      "pass": true,
+      "detail": "به ازای هر واحد کالای هدف | یک مبلغ ثابت روی مجموع کالاهای هدف"
+    },
+    {
+      "id": "A07",
+      "name": "unit SetPrice uses explicit Offer rows with increase guard and reduction",
+      "pass": true,
+      "detail": "unit=true; increaseGuard=true"
+    },
+    {
+      "id": "A08",
+      "name": "bundle special price uses the shared read-only bundle definition",
+      "pass": true,
+      "detail": "بستهٔ مشترک کاتالوگ: بستهٔ مراقبت روزانه · نسخه 3  حالت قیمت ویژه بستهٔ ثابت بستهٔ انتخابی قیمت کل بسته  اجزای بسته (فقط"
+    },
+    {
+      "id": "A09",
+      "name": "automatic same-item gift mode removed",
+      "pass": true,
+      "detail": "product,bundle,choice"
+    },
+    {
+      "id": "A10",
+      "name": "explicit product gift editor works",
+      "pass": true,
+      "detail": "product editor"
+    },
+    {
+      "id": "A11",
+      "name": "gift bundle reuses the shared bundle",
+      "pass": true,
+      "detail": "بستهٔ مراقبت روزانه · نسخه 3  ترکیب بسته فقط‌خواندنی است.  offer-1 · 1 piece  offer-3 · 2 piece  off"
+    },
+    {
+      "id": "A12",
+      "name": "gift choice grid disables unavailable options without substitution",
+      "pass": true,
+      "detail": "disabled=1"
+    },
+    {
+      "id": "A13",
+      "name": "shipping has exactly three modes",
+      "pass": true,
+      "detail": "free,percentage,fixed"
+    },
+    {
+      "id": "A14",
+      "name": "cashback is separate from current payable",
+      "pass": true,
+      "detail": "اعتبار خرید بعدی درصد مبلغ مبلغ اعتبار خرید بعدی در انتظار (پس از پرداخت موفق) آزادشده (پس"
+    },
+    {
+      "id": "A15",
+      "name": "loyalty points are platform-wide and P2-gated",
+      "pass": true,
+      "detail": "برنامهٔ امتیاز مشترک پلتفرم امتیاز ثابت امتیاز به ازای هر مضرب کامل مبلغ مضرب مبلغ امتیاز "
+    },
+    {
+      "id": "A16",
+      "name": "repeat controls follow the approved matrix",
+      "pass": true,
+      "detail": "percent=این مزیت تکرارپذیر نیست.; fixedControls=1"
+    },
+    {
+      "id": "A17a",
+      "name": "funding default exposes the four modes for Marketplace",
+      "pass": true,
+      "detail": "platform,seller,partner,shared"
+    },
+    {
+      "id": "A17",
+      "name": "campaign default and benefit override work",
+      "pass": true,
+      "detail": "overrides=9; editors=7"
+    },
+    {
+      "id": "A18",
+      "name": "allocation rows can be added and removed",
+      "pass": true,
+      "detail": "4->9->4"
+    },
+    {
+      "id": "A19",
+      "name": "allocation total validates exactly 100%",
+      "pass": true,
+      "detail": "invalid=true; valid=true"
+    },
+    {
+      "id": "A20",
+      "name": "agreement pending/error states are visible",
+      "pass": true,
+      "detail": "تأمین مالی پیش‌فرض کمپین  پلتفرم / فروشنده / شریک · IRR نوع تأمین‌کننده پلتفرم / فروشگاه فروشندهٔ کمپین شریک تجاری تأمین"
+    },
+    {
+      "id": "A21",
+      "name": "funding budget summary is read-only",
+      "pass": true,
+      "detail": "no inputs"
+    },
+    {
+      "id": "A22",
+      "name": "campaign budget design works with empty-not-unlimited validation",
+      "pass": true,
+      "detail": "بودجهٔ کمپین محدود نامحدود مبلغ  خالی به معنی نامحدود نیست.  دورهٔ بودجه بودجهٔ کمپین سقف "
+    },
+    {
+      "id": "A23",
+      "name": "usage limits design works",
+      "pass": true,
+      "detail": "caps inputs"
+    },
+    {
+      "id": "A24",
+      "name": "seller/funder limits separated from contractual limits",
+      "pass": true,
+      "detail": "separated"
+    },
+    {
+      "id": "A25",
+      "name": "limit-exceeded scenarios visible",
+      "pass": true,
+      "detail": "rows=6"
+    },
+    {
+      "id": "A27",
+      "name": "all 20 simulator scenarios are available",
+      "pass": true,
+      "detail": "sc01,sc02,sc03,sc04,sc05,sc06,sc07,sc08,sc09,sc10,sc11,sc12,sc13,sc14,sc15,sc16,sc17,sc18,sc19,sc20"
+    },
+    {
+      "id": "A26",
+      "name": "sample customer and basket controls work",
+      "pass": true,
+      "detail": "customers=3"
+    },
+    {
+      "id": "A28",
+      "name": "True/False/Unknown are separate states",
+      "pass": true,
+      "detail": "شرایط نامشخص • اولین خرید"
+    },
+    {
+      "id": "A29",
+      "name": "simulator financial summary renders consistently",
+      "pass": true,
+      "detail": "۱٬۶۰۰٬۰۰۰ IRR"
+    },
+    {
+      "id": "A30",
+      "name": "payable-before-tax is explicitly labeled with tax not calculated",
+      "pass": true,
+      "detail": "مالیات محاسبه نشده است — سیاست مالیات هنوز تصویب نشده؛ مبلغ نهایی شامل مالیات نیست."
+    },
+    {
+      "id": "A31",
+      "name": "stale results cannot misrepresent edited inputs",
+      "pass": true,
+      "detail": "stale=true; reset=true; multi=true"
+    },
+    {
+      "id": "A25b",
+      "name": "exhausted-budget scenario shows the rejection reason",
+      "pass": true,
+      "detail": "reasonVisible=true"
+    },
+    {
+      "id": "A41",
+      "name": "no real API or database mutations during the preview run",
+      "pass": true,
+      "detail": "GET only"
+    },
+    {
+      "id": "A36",
+      "name": "English LTR view",
+      "pass": true,
+      "detail": "dir=ltr"
+    },
+    {
+      "id": "A37",
+      "name": "Russian localization resolves from the registry",
+      "pass": true,
+      "detail": "dir=ltr; Предпросмотр — демо-данные  Ничего реального не сохраняется,"
+    },
+    {
+      "id": "A32",
+      "name": "SingleStore funding labels and options",
+      "pass": true,
+      "detail": "platform,partner,shared"
+    },
+    {
+      "id": "A34",
+      "name": "Marketplace seller edition funding and simulator scope",
+      "pass": true,
+      "detail": "platform,seller,partner,shared"
+    },
+    {
+      "id": "A38",
+      "name": "responsive design without internal overflow",
+      "pass": true,
+      "detail": "{\"reward\":{\"pageSw\":373,\"pageCw\":390,\"sectionSw\":309,\"sectionCw\":309},\"simulator\":{\"pageSw\":373,\"pageCw\":390,\"sectionSw\":309,\"sectionCw\":309}}"
+    },
+    {
+      "id": "A48",
+      "name": "temporary registered language extends the preview without component changes",
+      "pass": true,
+      "detail": "tempInput=1; all=4"
+    }
+  ],
+  "network": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/languages"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/admin/dev-context"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/admin/access-control/me/capabilities"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/admin/offers/currencies"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/v1/admin/payment-methods?includeInactive=false"
+    }
+  ],
+  "failures": []
+}

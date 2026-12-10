@@ -1,0 +1,7 @@
+# A46 preview availability — existing Next :3000 and Host :5088
+fa/admin/promotions/design-preview -> 200
+en/admin/promotions/design-preview -> 200
+ru/admin/promotions/design-preview -> 200
+fa/admin/promotions/design-preview?previewOwner=single-store -> 200
+fa/admin/promotions/design-preview?previewOwner=marketplace-seller -> 200
+host health -> 200

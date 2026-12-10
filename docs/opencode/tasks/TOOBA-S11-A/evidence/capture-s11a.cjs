@@ -82,7 +82,7 @@ async function capture(page) {
     await fa.click('[data-testid="promotion-preview-nav-rewards"]');
     await fa.waitForSelector('[data-testid="promotion-preview-benefit-issues"]', { timeout: 60000 });
     const incompleteText = await fa.locator('[data-testid="promotion-preview-benefit-issues"]').innerText();
-    ok('S11A-03', 'benefit editor surfaces an actionable incomplete state', /هیچ مزیتی/, incompleteText.replace(/\n/g, ' ').slice(0, 160));
+    ok('S11A-03', 'benefit editor surfaces an actionable incomplete state', /هیچ مزیتی/.test(incompleteText), incompleteText.replace(/\n/g, ' ').slice(0, 160));
     await fa.screenshot({ path: `${out}/benefits-incomplete-fa-1440.png`, fullPage: true });
     fs.writeFileSync(`${out}/fa-values.json`, JSON.stringify(faValues, null, 2));
     await fa.close();

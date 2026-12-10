@@ -147,6 +147,11 @@ export type PreviewCampaign = {
   priority: number;
   exclusiveGroup: string | null;
   limits: PreviewLimits;
+  /** S11-A final design: single combination checkbox (default off) and preview-only funding/limits state. */
+  combinableWithCampaigns?: boolean;
+  fundingPlan?: import("./preview-model-final-preview.ts").PreviewFundingPlan;
+  benefitFunding?: Record<string, import("./preview-model-final-preview.ts").PreviewFundingPlan>;
+  finalLimits?: import("./preview-model-final-preview.ts").PreviewFinalLimits;
   claimPolicy: PreviewClaimPolicy;
   couponCode: string | null;
   /** اختیاری: چند قانون مستقل با شرط و پاداش خودشان. */

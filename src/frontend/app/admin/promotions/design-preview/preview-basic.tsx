@@ -5,6 +5,7 @@ import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali
 import dayjs from "dayjs";
 import { previewLocaleLanguageId, PREVIEW_STORE_CURRENCY, type PreviewCampaign, type PreviewLocale } from "./preview-model.ts";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
 import { previewChoiceOptions } from "./preview-choice.tsx";
 import { previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
@@ -40,6 +41,7 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
   const fa=locale==="fa";
   const lang=previewLocaleLanguageId(locale);
   const registry=useRegistryLocale();
+  const previewMessagesForRegistry=promotionPreviewMessagesFor(registry.locale.culture);
   // Shared multilingual input for customer-facing campaign content only: stable registry language IDs,
   // with the old fixture keys used solely as a display fallback until the field is edited.
   const languages=registry.languages.filter(row=>row.active);
@@ -77,6 +79,14 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
         <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} locale={locale} onChange={validFrom=>onPatch({validFrom})}/>
         <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} locale={locale} onChange={validTo=>onPatch({validTo})}/>
         <div className="sm:col-span-2"><Field id="preview-description" label={messages.descriptionLabel}><Textarea value={description} onChange={e=>onDescriptionChange(e.target.value)}/></Field></div>
+        <div className="min-w-0 space-y-1 sm:col-span-2" data-testid="preview-combination">
+          <label className="inline-flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" className="h-4 w-4" checked={campaign.combinableWithCampaigns === true} onChange={e=>onPatch({combinableWithCampaigns: e.target.checked})} />
+            {previewMessagesForRegistry.combinable}
+          </label>
+          <p className="text-xs text-muted">{previewMessagesForRegistry.combinableHint}</p>
+          <p className="text-xs text-warning">{previewMessagesForRegistry.combinablePending}</p>
+        </div>
       </div>
       {errors.length>0?<ul className="mt-3 space-y-1" role="alert">{errors.map(error=><li key={error} className="text-xs text-danger">{error}</li>)}</ul>:null}
     </Card>

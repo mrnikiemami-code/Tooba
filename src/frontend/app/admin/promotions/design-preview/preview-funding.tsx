@@ -1,390 +1,257 @@
 "use client";
 
 /**
- * TOOBA-PROMOTION-P0 — تأمین مالی و محدودیت‌ها (پیش‌نمایش طراحی).
- *
- * - زبانهٔ «تأمین مالی»: بودجه/مصرف جدا، و تأمین مستقل هر سود. فقط حالت «مشترک» سه سهم را باز می‌کند.
- * - زبانهٔ «محدودیت‌ها»: سقف‌های مصرف، پشته‌سازی، اولویت و سیاست کد؛ جدا از دامنه و تأمین.
- * - تصمیم‌های تجاری باز فقط برچسب «نیازمند تصویب» دارند و هیچ سیاستی اختراع نمی‌شود.
+ * TOOBA-S11-A FINAL UI PREVIEW — Funding tab (design only).
+ * Campaign default + per-benefit inheritance/override, multi-party exact-100% allocations,
+ * agreement states, read-only budget summary and illustrative funding examples.
  */
 
-import { Badge, Card, Checkbox, Field, Input, Select } from "../../../../design-system";
+import { useMemo } from "react";
+import { Badge, Button, Field, Input, Select } from "../../../../design-system";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import {
-  PREVIEW_FUNDING_FULL_BPS,
-  PREVIEW_STACKING_POLICIES,
-  previewFundingIsValid,
-  previewFundingMode,
-  previewFundingPolicyGates,
-  previewFundingTotalBps,
-  previewLimitState,
-  previewTierBenefits,
-  type PreviewCampaign,
-  type PreviewClaimPolicy,
-  type PreviewFundingSplit,
-  type PreviewLimits,
-  type PreviewLocale,
-  type PreviewReward,
-  type PreviewStackingPolicy,
-} from "./preview-model.ts";
-import {
-  formatPreviewFundingSplit,
-  formatPreviewMoney,
-  formatPreviewNumber,
-  formatPreviewPercent,
-  previewRewardKindLabel,
-  previewStackingLabel,
-  type PreviewMessages,
-} from "./preview-i18n.ts";
+  PREVIEW_PARTNERS, previewBudgetAvailable, previewDefaultFinalLimits, previewFundingPlanFor,
+  previewFundingPlanIssues, previewFundingSplitByPlan, previewFundingExampleCosts, previewResolveFundingPlan,
+  type PreviewAgreementStatus, type PreviewEdition, type PreviewFundingAllocation, type PreviewFundingPlan,
+} from "./preview-model-final-preview.ts";
+import { previewCampaignRules, type PreviewCampaign } from "./preview-model.ts";
+import type { PreviewReward } from "./preview-model-rewards.ts";
 
-export function PreviewFundingBars({ split, ariaLabel }: { split: PreviewFundingSplit; ariaLabel: string }) {
-  const total = Math.max(1, previewFundingTotalBps(split));
-  const segments: Array<{ key: string; bps: number; className: string }> = [
-    { key: "platform", bps: split.platformBps, className: "bg-primary" },
-    { key: "seller", bps: split.sellerBps, className: "bg-info" },
-    { key: "partner", bps: split.partnerBps, className: "bg-warning" },
-  ];
-  return (
-    <div role="img" aria-label={ariaLabel} className="flex h-2 w-full overflow-hidden rounded-full bg-secondary">
-      {segments.map((segment) => (segment.bps > 0 ? <div key={segment.key} className={`h-full ${segment.className}`} style={{ width: `${(segment.bps / total) * 100}%` }} /> : null))}
-    </div>
-  );
+type Messages = ReturnType<typeof promotionPreviewMessagesFor>;
+
+const AGREEMENT_KEYS = {
+  approved: "agreementApproved",
+  pending: "agreementPending",
+  missing: "agreementMissing",
+  expired: "agreementExpired",
+  "not-required": "agreementNotRequired",
+} as const;
+
+const ISSUE_KEYS = {
+  "funding-total": "fundingInvalidTotal",
+  "funding-negative": "fundingInvalidNegative",
+  "funding-duplicate": "fundingInvalidDuplicate",
+  "funding-zero": "fundingInvalidZero",
+  "funding-agreement": "fundingGiftCostPending",
+  "funding-identity": "fundingNoDebt",
+} as const;
+
+const defaultModeFor = (campaign: PreviewCampaign, edition: PreviewEdition): PreviewFundingPlan["mode"] =>
+  edition === "marketplace-seller" || campaign.ownerSellerId ? "seller" : "platform";
+
+const sellerIdFor = (campaign: PreviewCampaign, edition: PreviewEdition): string | null =>
+  edition === "marketplace-seller" ? "seller-1" : campaign.ownerSellerId ?? "seller-1";
+
+function planForCampaign(campaign: PreviewCampaign, edition: PreviewEdition): PreviewFundingPlan {
+  return campaign.fundingPlan ?? previewFundingPlanFor(defaultModeFor(campaign, edition), edition);
 }
 
-export function PreviewFundingSplitEditor({
-  split,
-  index,
-  locale,
-  messages,
-  onChange,
-}: {
-  split: PreviewFundingSplit;
-  index: number;
-  locale: PreviewLocale;
-  messages: PreviewMessages;
-  onChange: (split: PreviewFundingSplit) => void;
-}) {
-  const toBps = (text: string): number => {
-    const parsed = Number(text.trim());
-    if (!Number.isFinite(parsed) || parsed < 0) return 0;
-    return Math.min(PREVIEW_FUNDING_FULL_BPS, Math.round(parsed * 100));
-  };
-  const valid = previewFundingIsValid(split);
-  const rows: Array<{ key: "platformBps" | "sellerBps" | "partnerBps"; label: string }> = [
-    { key: "platformBps", label: messages.platformShare },
-    { key: "sellerBps", label: messages.sellerShare },
-    { key: "partnerBps", label: messages.partnerShare },
-  ];
-  return (
-    <div className="space-y-1" data-testid={`promotion-preview-funding-split-${index}`}>
-      <div className="grid gap-1.5 sm:grid-cols-3">
-        {rows.map((row) => (
-          <Field key={row.key} id={`split-${index}-${row.key}`} label={row.label}>
-            <Input type="number" inputMode="decimal" min={0} max={100} step={1} dir="ltr" value={String(split[row.key] / 100)} onChange={(event) => onChange({ ...split, [row.key]: toBps(event.target.value) })} />
-          </Field>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <PreviewFundingBars split={split} ariaLabel={formatPreviewFundingSplit(split, locale)} />
-        <Badge tone={valid ? "success" : "danger"}>{messages.fundingTotal.replace("{total}", formatPreviewPercent(previewFundingTotalBps(split), locale))}</Badge>
-        <span className="text-[11px] text-muted">{valid ? messages.fundingSumOk : messages.fundingInvalid}</span>
-      </div>
-    </div>
-  );
-}
-
-function NumericField({ id, label, hint, value, step = 1, onChange }: { id: string; label: string; hint?: string; value: number | null; step?: number; onChange: (value: number | null) => void }) {
-  return (
-    <Field id={id} label={label} hint={hint}>
-      <Input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        step={step}
-        dir="ltr"
-        value={value === null ? "" : String(value)}
-        placeholder="—"
-        onChange={(event) => {
-          const trimmed = event.target.value.trim();
-          if (trimmed.length === 0) return onChange(null);
-          const parsed = Number(trimmed);
-          onChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : null);
-        }}
-      />
-    </Field>
-  );
-}
-
-const MODE_OPTIONS: Array<{ mode: "seller" | "platform" | "partner" | "shared"; key: keyof PreviewMessages }> = [
-  { mode: "seller", key: "fundingModeSeller" },
-  { mode: "platform", key: "fundingModePlatform" },
-  { mode: "partner", key: "fundingModePartner" },
-  { mode: "shared", key: "fundingModeShared" },
-];
-
-function splitForMode(mode: "seller" | "platform" | "partner" | "shared", current: PreviewFundingSplit): PreviewFundingSplit {
-  if (mode === "seller") return { platformBps: 0, sellerBps: PREVIEW_FUNDING_FULL_BPS, partnerBps: 0 };
-  if (mode === "platform") return { platformBps: PREVIEW_FUNDING_FULL_BPS, sellerBps: 0, partnerBps: 0 };
-  if (mode === "partner") return { platformBps: 0, sellerBps: 0, partnerBps: PREVIEW_FUNDING_FULL_BPS };
-  return previewFundingIsValid(current) && previewFundingMode(current) === "shared" ? current : { platformBps: 6000, sellerBps: 4000, partnerBps: 0 };
-}
-
-function FundingEditor({
-  label,
-  split,
-  index,
-  locale,
-  messages,
-  onChange,
-}: {
-  label: string;
-  split: PreviewFundingSplit;
-  index: number;
-  locale: PreviewLocale;
-  messages: PreviewMessages;
-  onChange: (split: PreviewFundingSplit) => void;
-}) {
-  const mode = previewFundingMode(split);
-  const resolved = mode === "invalid" ? "shared" : mode;
-  const shared = resolved === "shared";
-  const gates = previewFundingPolicyGates(split);
-  return (
-    <div className="space-y-1.5 rounded-lg border border-border p-2">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <p className="text-xs font-bold text-foreground">{label}</p>
-        <Badge tone={shared ? "info" : "neutral"}>{messages[MODE_OPTIONS.find((option) => option.mode === resolved)?.key ?? "fundingModeShared"]}</Badge>
-      </div>
-      <Field id={`funding-mode-${index}`} label={messages.fundingModeLabel}>
-        <Select value={resolved} onChange={(event) => onChange(splitForMode(event.target.value as "seller" | "platform" | "partner" | "shared", split))}>
-          {MODE_OPTIONS.map((option) => (
-            <option key={option.mode} value={option.mode}>
-              {messages[option.key]}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {shared ? (
-        <>
-          <PreviewFundingSplitEditor split={split} index={index} locale={locale} messages={messages} onChange={onChange} />
-          <p className="text-[11px] text-muted">{messages.fundingSharedHint}</p>
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <PreviewFundingBars split={split} ariaLabel={formatPreviewFundingSplit(split, locale)} />
-          <span className="text-[11px] text-muted">{messages.fundingSinglePayer} · {formatPreviewFundingSplit(split, locale)}</span>
-        </div>
-      )}
-      {gates.length > 0 ? (
-        <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 px-2 py-1 text-[11px] font-bold text-warning">
-          {messages.fundingPartnerGate}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function TierBenefitFunding({
-  reward,
-  baseIndex,
-  locale,
-  messages,
-  onChange,
-}: {
-  reward: Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
-  baseIndex: number;
-  locale: PreviewLocale;
-  messages: PreviewMessages;
-  onChange: (reward: PreviewReward) => void;
-}) {
-  const update = (tierIndex: number, benefitIndex: number, split: PreviewFundingSplit) => {
-    const tiers = reward.tiers.map((tier, index) => {
-      if (index !== tierIndex) return tier;
-      const benefits = previewTierBenefits(tier).map((benefit, benefitIdx) => (benefitIdx === benefitIndex ? { ...benefit, funding: split } : benefit));
-      return { ...tier, benefits, percentageBps: null, fixedAmountMinor: null };
-    });
-    onChange({ ...reward, tiers });
-  };
-  return (
-    <div className="space-y-2">
-      <p className="text-[11px] font-bold text-muted">{messages.tierBenefitFunding}</p>
-      {reward.tiers.map((tier, tierIndex) => (
-        <div key={tier.id} className="space-y-1">
-          {previewTierBenefits(tier).map((benefit, benefitIndex) => (
-            <FundingEditor
-              key={`${tier.id}-${benefitIndex}`}
-              label={`${messages.tiersTitle} ${tierIndex + 1} · ${previewRewardKindLabel(reward.kind, locale)}`}
-              split={benefit.funding ?? reward.funding}
-              index={baseIndex + tierIndex * 10 + benefitIndex}
-              locale={locale}
-              messages={messages}
-              onChange={(split) => update(tierIndex, benefitIndex, split)}
-            />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
+function money(minor: number, currency: string, culture: string): string {
+  return `${new Intl.NumberFormat(culture).format(Math.round(minor))} ${currency}`;
 }
 
 export function PreviewFunding({
-  campaign,
-  locale,
-  messages,
-  onChangeLimits,
-  section = "funding",
-  onChangeStacking,
-  onChangeRewards,
+  campaign, edition, currency, onPatch,
 }: {
   campaign: PreviewCampaign;
-  locale: PreviewLocale;
-  messages: PreviewMessages;
-  onChangeLimits: (limits: PreviewLimits) => void;
-  section?: "funding" | "limits";
-  onChangeRewards: (rewards: PreviewReward[]) => void;
-  onChangeStacking: (patch: Partial<Pick<PreviewCampaign, "stacking" | "priority" | "exclusiveGroup" | "claimPolicy" | "couponCode">>) => void;
+  edition: PreviewEdition;
+  currency: string;
+  onPatch: (patch: Partial<PreviewCampaign>) => void;
 }) {
-  const limits = campaign.limits;
-  const state = previewLimitState(limits);
-  const patch = (next: Partial<PreviewLimits>) => onChangeLimits({ ...limits, ...next });
-  const replaceReward = (reward: PreviewReward) => onChangeRewards(campaign.rewards.map((item) => (item.id === reward.id ? reward : item)));
+  const registry = useRegistryLocale();
+  const m = promotionPreviewMessagesFor(registry.locale.culture);
+  const plan = planForCampaign(campaign, edition);
+  const overrides = campaign.benefitFunding ?? {};
+  const limits = campaign.finalLimits ?? previewDefaultFinalLimits();
+  const rules = previewCampaignRules(campaign);
+  const examples = useMemo(() => previewFundingExampleCosts(), []);
+  const shared = previewFundingPlanFor("shared", edition);
+  const sharedBefore = previewFundingSplitByPlan(shared, examples.discount);
+  const sharedAfter = previewFundingSplitByPlan(shared, examples.cappedDiscount);
 
-  const gatedItems: Array<keyof PreviewMessages> = ["gatedB2b", "gatedCoupon", "gatedManual", "gatedTax", "gatedReturns", "gatedPayment", "gatedShipping", "gatedWinner"];
+  const setPlan = (next: PreviewFundingPlan) => onPatch({ fundingPlan: next });
+  const setOverride = (benefitId: string, next: PreviewFundingPlan | undefined) => {
+    const map = { ...overrides };
+    if (next) map[benefitId] = next; else delete map[benefitId];
+    onPatch({ benefitFunding: map });
+  };
 
   return (
-    <section className="space-y-3" data-testid={section === "funding" ? "promotion-preview-funding" : "promotion-preview-limits"}>
+    <section className="space-y-3" data-testid="promotion-preview-funding">
       <div>
-        <h2 className="text-lg font-black text-foreground">{section === "funding" ? messages.fundingTitle : messages.fundingTitle + " · " + messages.limitsPolicyTitle}</h2>
-        <p className="mt-1 max-w-2xl text-xs text-muted">{messages.fundingSubtitle}</p>
+        <h2 className="text-lg font-black text-foreground">{m.fundingDefaultTitle}</h2>
+        <p className="mt-1 max-w-3xl text-xs text-muted">{m.sampleNote} · {m.fundingNoDebt}</p>
       </div>
 
-      {section === "funding" ? (
-        <>
-          <Card className="!p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-black text-foreground">{messages.budget}</h3>
-              <Badge tone={(state.budgetRatio ?? 0) >= 0.95 ? "danger" : (state.budgetRatio ?? 0) >= 0.8 ? "warning" : "success"}>
-                {formatPreviewPercent(Math.round((state.budgetRatio ?? 0) * PREVIEW_FUNDING_FULL_BPS), locale)}
-              </Badge>
-            </div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              <NumericField id="limit-budget" label={messages.budgetAmount} value={limits.budgetMinor} onChange={(value) => patch({ budgetMinor: value })} />
-              <div data-testid="limit-consumed">
-                <p className="text-xs text-muted">{messages.budgetConsumed}</p>
-                <p className="mt-2 tabular-nums text-sm">{formatPreviewMoney(limits.consumedMinor, locale)}</p>
-              </div>
-              <div className="text-[11px]">
-                <p className="font-bold text-muted">{messages.budgetRemaining}</p>
-                <p className="mt-2 tabular-nums text-foreground">{state.budgetRemainingMinor === null ? messages.noBudget : formatPreviewMoney(state.budgetRemainingMinor, locale)}</p>
-              </div>
-            </div>
-            <div className="mt-2">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-secondary" role="img" aria-label={messages.budget}>
-                <div className={(state.budgetRatio ?? 0) >= 0.95 ? "h-full bg-danger" : (state.budgetRatio ?? 0) >= 0.8 ? "h-full bg-warning" : "h-full bg-primary"} style={{ width: `${Math.round((state.budgetRatio ?? 0) * 100)}%` }} />
-              </div>
-              <p className="mt-1 text-[11px] text-muted">{messages.budgetUsage.replace("{used}", formatPreviewMoney(limits.consumedMinor, locale)).replace("{total}", limits.budgetMinor === null ? messages.unlimited : formatPreviewMoney(limits.budgetMinor, locale))}</p>
-            </div>
-            <p className="mt-2 text-[11px] text-muted">{messages.budgetNote}</p>
-          </Card>
+      <PlanEditor label={m.fundingDefaultTitle} plan={plan} edition={edition} currency={currency} messages={m} onChange={setPlan} testId="promotion-preview-funding-default" />
 
-          <Card className="!p-3">
-            <h3 className="text-sm font-black text-foreground">{messages.fundingPerReward}</h3>
-            <p className="mt-1 text-[11px] text-muted">{messages.fundingPerBenefitNote}</p>
-            <div className="mt-2 space-y-3">
-              {campaign.rewards.length === 0 ? <p className="text-[11px] text-muted">{messages.noRewards}</p> : null}
-              {campaign.rewards.map((reward, index) => (
-                <div key={reward.id} className="space-y-1.5">
-                  <FundingEditor label={`${index + 1}. ${previewRewardKindLabel(reward.kind, locale)}`} split={reward.funding} index={index} locale={locale} messages={messages} onChange={(split) => replaceReward({ ...reward, funding: split })} />
-                  {reward.kind === "quantity-tier" || reward.kind === "spend-tier" ? (
-                    <TierBenefitFunding reward={reward} baseIndex={1000 + index * 100} locale={locale} messages={messages} onChange={replaceReward} />
-                  ) : null}
-                </div>
-              ))}
-            </div>
-            <p className="mt-2 text-[11px] text-muted">{messages.nothingSaved}</p>
-          </Card>
-        </>
-      ) : (
-        <>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Card className="!p-3">
-              <h3 className="text-sm font-black text-foreground">{messages.limitsCapsTitle}</h3>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <NumericField id="limit-total" label={messages.quotaTotal} value={limits.totalRedemptionsCap} onChange={(value) => patch({ totalRedemptionsCap: value })} />
-                <div data-testid="limit-used">
-                  <p className="text-xs text-muted">{messages.quotaUsed}</p>
-                  <p className="mt-2 tabular-nums text-sm">{formatPreviewNumber(limits.usedTotal, locale)}</p>
-                </div>
-                <NumericField id="limit-per-customer" label={messages.quotaPerCustomer} value={limits.perCustomerCap} onChange={(value) => patch({ perCustomerCap: value })} />
-                <div data-testid="limit-customer-used">
-                  <p className="text-xs text-muted">{messages.quotaCustomerUsed}</p>
-                  <p className="mt-2 tabular-nums text-sm">{formatPreviewNumber(limits.usedByCustomer, locale)}</p>
-                </div>
-              </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <NumericField id="limit-floor" label={messages.minPriceFloor} value={limits.minPriceFloorMinor} onChange={(value) => patch({ minPriceFloorMinor: value })} />
-                <div className="text-[11px]">
-                  <p className="font-bold text-muted">{messages.budgetRemaining}</p>
-                  <p className="mt-2 tabular-nums text-foreground">
-                    {state.totalRemaining === null ? messages.unlimited : `${formatPreviewNumber(state.totalRemaining, locale)} / ${formatPreviewNumber(limits.totalRedemptionsCap ?? 0, locale)}`}
-                  </p>
-                </div>
-              </div>
-              <p className="mt-2 text-[11px] text-muted">{messages.limitsHint}</p>
-            </Card>
+      <div className="rounded-ds border border-border p-2" data-testid="promotion-preview-funding-budget">
+        <p className="text-[11px] font-bold text-foreground">{m.fundingBudgetSummary}</p>
+        <p className="mt-1 text-[11px] text-muted">
+          {m.limitsBudgetTitle}: {limits.budgetMode === "unlimited" ? m.limitsUnlimited : money(limits.budgetMinor ?? 0, currency, registry.locale.culture)} ·{" "}
+          {m.limitsReserved}: {money(limits.reservedMinor, currency, registry.locale.culture)} ·{" "}
+          {m.limitsConsumed}: {money(limits.consumedMinor, currency, registry.locale.culture)} ·{" "}
+          {m.limitsAvailable}: {previewBudgetAvailable(limits) === null ? m.limitsUnlimited : money(previewBudgetAvailable(limits)!, currency, registry.locale.culture)}
+        </p>
+        <p className="mt-1 text-[11px] text-muted">{m.fundingReadOnlyBudget}</p>
+      </div>
 
-            <Card className="!p-3">
-              <h3 className="text-sm font-black text-foreground">{messages.stackingTitle}</h3>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <Field id="stacking-policy" label={messages.stacking} hint={messages.stackingHint}>
-                  <Select value={campaign.stacking} onChange={(event) => onChangeStacking({ stacking: event.target.value as PreviewStackingPolicy })}>
-                    {PREVIEW_STACKING_POLICIES.map((policy) => (
-                      <option key={policy} value={policy}>
-                        {previewStackingLabel(policy, locale)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <NumericField id="stacking-priority" label={messages.priority} hint={messages.priorityHint} value={campaign.priority} onChange={(value) => onChangeStacking({ priority: value ?? 0 })} />
-                <Field id="stacking-group" label={messages.exclusiveGroupLabel}>
-                  <Input value={campaign.exclusiveGroup ?? ""} placeholder={messages.exclusiveGroupPlaceholder} onChange={(event) => onChangeStacking({ exclusiveGroup: event.target.value.trim() || null })} />
-                </Field>
-                <Field id="claim-policy" label={messages.claimPolicyLabel}>
-                  <Select value={campaign.claimPolicy} onChange={(event) => onChangeStacking({ claimPolicy: event.target.value as PreviewClaimPolicy })}>
-                    <option value="auto">{messages.claimAuto}</option>
-                    <option value="code">{messages.claimCode}</option>
-                  </Select>
-                </Field>
-                <Field id="coupon-binding" label={messages.couponBinding}>
-                  <Input value={campaign.couponCode ?? ""} placeholder={messages.couponBindingPlaceholder} dir="ltr" onChange={(event) => onChangeStacking({ couponCode: event.target.value.trim().toUpperCase() || null })} />
-                </Field>
-                <div className="text-[11px]">
-                  <p className="font-bold text-muted">{messages.status}</p>
-                  <p className="mt-2 text-foreground">{messages.limitsSavedNote}</p>
-                </div>
-              </div>
-              <div className="mt-2 rounded-ds border border-border p-2" data-testid="promotion-preview-scope-protection"><Checkbox label={locale === "fa" ? "جلوگیری از اعمال تخفیف‌های دیگر (نیازمند تعیین سیاست)" : "Exclude other discounts (policy approval required)"} checked={campaign.scope?.protectedFromOtherDiscounts ?? false} disabled onChange={() => undefined} /><p className="text-[11px] text-muted">{messages.gatedBadge}</p></div>
-              <p className="mt-2 text-[11px] text-muted">{messages.stackingSeparateNote}</p>
-            </Card>
+      <div className="space-y-2" data-testid="promotion-preview-funding-benefits">
+        <p className="text-sm font-black text-foreground">{m.fundingPerBenefit}</p>
+        {rules.every((rule) => rule.rewards.length === 0) ? <p className="text-[11px] text-muted">{m.issueNoBenefits}</p> : null}
+        {rules.map((rule) => (
+          <div key={rule.id} className="space-y-1.5 rounded-lg border border-border p-2" data-testid={`promotion-preview-funding-rule-${rule.id}`}>
+            <p className="text-[11px] font-bold text-foreground">{rule.id}</p>
+            {rule.rewards.map((reward) => (
+              <BenefitFundingRow key={reward.id} reward={reward} plan={previewResolveFundingPlan(plan, overrides, reward.id)}
+                isOverride={Boolean(overrides[reward.id])} edition={edition} currency={currency} messages={m}
+                onOverride={() => setOverride(reward.id, plan)} onRestore={() => setOverride(reward.id, undefined)}
+                onEdit={(next) => setOverride(reward.id, next)} />
+            ))}
           </div>
+        ))}
+      </div>
 
-          <Card className="!p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-black text-foreground">{messages.gatedTitle}</h3>
-                <p className="mt-1 text-[11px] text-muted">{messages.gatedSubtitle}</p>
-              </div>
-              <Badge tone="warning">{messages.gatedBadge}</Badge>
-            </div>
-            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-              {gatedItems.map((key) => (
-                <div key={key} className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-secondary/30 px-2 py-1.5">
-                  <Checkbox label={messages[key]} checked={false} disabled onChange={() => undefined} />
-                  <Badge tone="warning">{messages.gatedBadge}</Badge>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </>
-      )}
+      <div className="rounded-lg border border-border p-2" data-testid="promotion-preview-funding-examples">
+        <p className="text-[11px] font-bold text-foreground">{m.fundingExamples}</p>
+        <p className="mt-1 text-[11px] text-muted">{m.fundingCostBasis} · {m.fundingCostAfterCaps}</p>
+        <ul className="mt-1 space-y-0.5 text-[11px] text-muted">
+          <li>{m.fundingModePlatform}: {m.agreementNotRequired} · 100%</li>
+          <li>{m.fundingModeSeller}: {money(examples.discount, currency, registry.locale.culture)} → {money(examples.discount, currency, registry.locale.culture)}</li>
+          <li>{m.fundingModePartner}: {m.fundingGiftCostPending}</li>
+          <li>{m.fundingModeShared}: {money(examples.discount, currency, registry.locale.culture)} → {sharedBefore.map((row) => money(row.amountMinor, currency, registry.locale.culture)).join(" / ")}</li>
+          <li>{m.fundingModeShared} + cap: {money(examples.cappedDiscount, currency, registry.locale.culture)} → {sharedAfter.map((row) => money(row.amountMinor, currency, registry.locale.culture)).join(" / ")}</li>
+          <li>{m.fundingInvalidTotal}: 90% / 110%</li>
+          <li>{m.agreementExpired}: {PREVIEW_PARTNERS[1]!.labels["lang-fa"]}</li>
+          <li>{m.fundingGiftCostPending}</li>
+          <li>{m.fundingPointsNotMoney}</li>
+        </ul>
+        <p className="mt-1 text-[11px] text-warning">{m.fundingMultiPartnerPending}</p>
+      </div>
     </section>
+  );
+}
+
+function BenefitFundingRow({
+  reward, plan, isOverride, edition, currency, messages, onOverride, onRestore, onEdit,
+}: {
+  reward: PreviewReward;
+  plan: PreviewFundingPlan;
+  isOverride: boolean;
+  edition: PreviewEdition;
+  currency: string;
+  messages: Messages;
+  onOverride: () => void;
+  onRestore: () => void;
+  onEdit: (next: PreviewFundingPlan) => void;
+}) {
+  const registry = useRegistryLocale();
+  const validation = previewFundingPlanIssues(plan, edition);
+  return (
+    <div className="rounded-lg bg-secondary/30 p-1.5" data-testid={`promotion-preview-funding-benefit-${reward.id}`}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-bold text-foreground">{reward.id}</span>
+        <Badge tone={isOverride ? "info" : "neutral"}>{isOverride ? messages.fundingOverride : messages.fundingInherited}</Badge>
+        <Badge tone={validation.issues.length ? "danger" : "success"}>{promotionPreviewText(messages.fundingTotalExact, {})} {validation.totalBps / 100}%</Badge>
+        <span className="text-[10px] text-muted">
+          {plan.allocations.map((row) => `${messages.fundingPartyType} ${row.partyType}: ${row.shareBps / 100}%`).join(" · ")}
+        </span>
+        <span className="ms-auto flex gap-1">
+          {isOverride ? <Button type="button" tone="ghost" className="px-2 text-[10px]" data-testid={`promotion-preview-funding-restore-${reward.id}`} onClick={onRestore}>{messages.fundingRestore}</Button> : <Button type="button" tone="ghost" className="px-2 text-[10px]" data-testid={`promotion-preview-funding-override-${reward.id}`} onClick={onOverride}>{messages.fundingOverride}</Button>}
+        </span>
+      </div>
+      {isOverride ? <PlanEditor label={messages.fundingOverride} plan={plan} edition={edition} currency={currency} messages={messages} onChange={onEdit} testId={`promotion-preview-funding-editor-${reward.id}`} compact /> : null}
+    </div>
+  );
+}
+
+function PlanEditor({
+  label, plan, edition, currency, messages, onChange, testId, compact = false,
+}: {
+  label: string;
+  plan: PreviewFundingPlan;
+  edition: PreviewEdition;
+  currency: string;
+  messages: Messages;
+  onChange: (plan: PreviewFundingPlan) => void;
+  testId: string;
+  compact?: boolean;
+}) {
+  const registry = useRegistryLocale();
+  const validation = previewFundingPlanIssues(plan, edition);
+  const modeOptions: Array<{ mode: PreviewFundingPlan["mode"]; label: string }> = [
+    { mode: "platform", label: messages.fundingModePlatform },
+    ...(edition === "single-store" ? [] : [{ mode: "seller" as const, label: messages.fundingModeSeller }]),
+    { mode: "partner", label: messages.fundingModePartner },
+    { mode: "shared", label: messages.fundingModeShared },
+  ];
+  const setMode = (mode: PreviewFundingPlan["mode"]) => onChange(previewFundingPlanFor(mode, edition));
+  const updateRow = (id: string, patch: Partial<PreviewFundingAllocation>) =>
+    onChange({ ...plan, allocations: plan.allocations.map((row) => row.id === id ? { ...row, ...patch } : row) });
+  const addRow = () => onChange({
+    ...plan,
+    allocations: [...plan.allocations, {
+      id: `a-${plan.allocations.length + 1}-${registry.locale.languageId ?? "new"}`.slice(0, 40),
+      partyType: "partner", partyId: PREVIEW_PARTNERS[0]!.id, shareBps: 0, agreement: "approved",
+    }],
+  });
+  return (
+    <div className="space-y-1.5 rounded-lg border border-border p-2" data-testid={testId}>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <p className="text-[11px] font-bold text-foreground">{label}</p>
+        <Badge tone="info">{edition === "single-store" ? messages.fundingEditionSingle : messages.fundingEditionMarket} · {currency}</Badge>
+      </div>
+      <Field id={`${testId}-mode`} label={messages.fundingPartyType}>
+        <Select value={plan.mode} data-testid={`${testId}-mode`} onChange={(event) => setMode(event.target.value as PreviewFundingPlan["mode"])}>
+          {modeOptions.map((option) => <option key={option.mode} value={option.mode}>{option.label}</option>)}
+        </Select>
+      </Field>
+      <div className="space-y-1">
+        {plan.allocations.map((row) => (
+          <div key={row.id} className="grid gap-1 rounded-lg border border-border p-1.5 sm:grid-cols-5" data-testid={`${testId}-row-${row.id}`}>
+            <Field id={`${row.id}-type`} label={messages.fundingPartyType}>
+              <Select value={row.partyType} onChange={(event) => updateRow(row.id, { partyType: event.target.value as PreviewFundingAllocation["partyType"], partyId: event.target.value === "partner" ? PREVIEW_PARTNERS[0]!.id : row.partyId })}>
+                <option value="platform">{messages.fundingModePlatform}</option>
+                {edition !== "single-store" ? <option value="seller">{messages.fundingModeSeller}</option> : null}
+                <option value="partner">{messages.fundingModePartner}</option>
+              </Select>
+            </Field>
+            <Field id={`${row.id}-party`} label={messages.fundingPartyIdentity}>
+              {row.partyType === "partner" ? (
+                <Select value={row.partyId ?? ""} data-testid={`${testId}-row-${row.id}-party`} onChange={(event) => {
+                  const partner = PREVIEW_PARTNERS.find((item) => item.id === event.target.value);
+                  updateRow(row.id, { partyId: event.target.value, agreement: partner?.agreement ?? "missing" });
+                }}>
+                  {PREVIEW_PARTNERS.map((partner) => <option key={partner.id} value={partner.id}>{partner.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? partner.id}</option>)}
+                </Select>
+              ) : row.partyType === "seller" ? (
+                <Input value={row.partyId ?? ""} dir="ltr" onChange={(event) => updateRow(row.id, { partyId: event.target.value })} />
+              ) : (
+                <Input value={row.partyId ?? (edition === "single-store" ? "store" : "platform")} dir="ltr" onChange={(event) => updateRow(row.id, { partyId: event.target.value })} />
+              )}
+            </Field>
+            <Field id={`${row.id}-share`} label={messages.fundingShare}>
+              <Input type="number" inputMode="decimal" min={0} max={100} step={1} dir="ltr" data-testid={`${testId}-row-${row.id}-share`} value={String(row.shareBps / 100)}
+                onChange={(event) => updateRow(row.id, { shareBps: Math.round((Number(event.target.value) || 0) * 100) })} />
+            </Field>
+            <Field id={`${row.id}-agreement`} label={messages.fundingAgreement}>
+              <Select value={row.agreement} data-testid={`${testId}-row-${row.id}-agreement`} onChange={(event) => updateRow(row.id, { agreement: event.target.value as PreviewAgreementStatus })}>
+                {(Object.keys(AGREEMENT_KEYS) as Array<keyof typeof AGREEMENT_KEYS>).map((status) => <option key={status} value={status}>{messages[AGREEMENT_KEYS[status]]}</option>)}
+              </Select>
+            </Field>
+            <div className="flex items-end">
+              <Button type="button" tone="ghost" className="px-2 text-[11px] text-danger" data-testid={`${testId}-row-${row.id}-remove`} onClick={() => onChange({ ...plan, allocations: plan.allocations.filter((item) => item.id !== row.id) })}>{messages.remove}</Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" tone="secondary" className="min-h-8 px-2 text-[11px]" data-testid={`${testId}-add`} onClick={addRow}>{messages.fundingAddRow}</Button>
+        <Badge tone={validation.issues.length ? "danger" : "success"}>{promotionPreviewText(messages.fundingTotalExact, {})} {validation.totalBps / 100}%</Badge>
+        {validation.issues.length > 0 ? <span className="text-[11px] text-danger">{validation.issues.map((issue) => messages[ISSUE_KEYS[issue]]).join(" · ")}</span> : null}
+      </div>
+      {!compact ? <p className="text-[11px] text-muted">{messages.fundingNoNormalize} · {messages.fundingCostAfterCaps}</p> : null}
+    </div>
   );
 }

@@ -53,7 +53,29 @@ export const PREVIEW_REWARD_KINDS: readonly PreviewRewardKind[] = [
   "referral",
 ];
 
-type PreviewRewardBase = { id: string; funding: PreviewFundingSplit };
+/**
+ * TOOBA-S11-A final design fields, kept optional so the accepted preview model and its tests
+ * stay intact while the approved design (targets, bases, shared bundle, gift choice, funding
+ * recipes, repeat matrix) is authored in this preview only.
+ */
+export type PreviewRewardDesign = {
+  targetMode?: "matched" | "cart" | "selected";
+  amountBasis?: "per-unit" | "total";
+  offerPrices?: Array<{ offerId: string; priceMinor: number }>;
+  giftBundleId?: string;
+  giftSellerId?: string;
+  choiceOptions?: Array<{ id: string; offerId: string; variantId: string; bundleId: string | null; quantity: number; available: boolean }>;
+  bundleId?: string;
+  bundleMode?: "fixed" | "choose-n";
+  methodMode?: "all" | "selected";
+  incrementMinor?: number;
+  pointsPerIncrement?: number;
+  repeatStep?: number | null;
+  repeatCap?: number | null;
+  repeatEnabled?: boolean;
+};
+
+type PreviewRewardBase = { id: string; funding: PreviewFundingSplit; design?: PreviewRewardDesign };
 
 /**
  * شکل هدیه، نه موتور دوم: «مشابه» و «متفاوت» فقط انتخاب‌گر GiftProduct هستند،

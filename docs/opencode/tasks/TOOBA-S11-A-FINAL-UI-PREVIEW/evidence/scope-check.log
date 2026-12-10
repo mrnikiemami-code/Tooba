@@ -1,0 +1,25 @@
+# A42 scope check — backend/database changes
+branch: opencode/iso-agents-002
+
+## changes under src/backend, migrations or SQL (expect none)
+NONE
+
+## S11-A task-relevant changed paths
+ M docs/opencode/tasks/TOOBA-S11-A/evidence/capture-s11a.cjs
+ M docs/opencode/tasks/TOOBA-S11-A/evidence/next-3000-lang.out.log
+ M src/frontend/app/admin/promotions/design-preview/design-preview-screen.tsx
+ M src/frontend/app/admin/promotions/design-preview/preview-basic.tsx
+ M src/frontend/app/admin/promotions/design-preview/preview-funding.tsx
+ M src/frontend/app/admin/promotions/design-preview/preview-model-campaign.ts
+ M src/frontend/app/admin/promotions/design-preview/preview-model-rewards.ts
+ M src/frontend/app/admin/promotions/design-preview/preview-reward-editor.tsx
+ M src/frontend/app/admin/promotions/design-preview/preview-simulator.tsx
+?? docs/opencode/tasks/TOOBA-S11-A-FINAL-UI-PREVIEW/
+?? src/frontend/app/admin/promotions/design-preview/preview-benefit-fields.tsx
+?? src/frontend/app/admin/promotions/design-preview/preview-benefit-targets.tsx
+?? src/frontend/app/admin/promotions/design-preview/preview-limits.tsx
+?? src/frontend/app/admin/promotions/design-preview/preview-model-final-preview.test.ts
+?? src/frontend/app/admin/promotions/design-preview/preview-model-final-preview.ts
+?? src/frontend/app/admin/promotions/design-preview/preview-model-scenarios.ts
+?? src/frontend/lib/i18n/promotion-preview-messages.ts
+?? src/frontend/lib/i18n/promotion-simulator-messages.ts

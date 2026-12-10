@@ -36,10 +36,11 @@ import { PreviewRuleBuilder } from "./preview-rule-builder.tsx";
 import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
 import { PreviewTierEditor } from "./preview-tier-editor.tsx";
 import { PreviewBenefitStatus } from "./preview-benefit-status.tsx";
-import { PreviewEconomicBundle } from "./preview-economic-bundle.tsx";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { PreviewSimulator } from "./preview-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
+import { PreviewLimits } from "./preview-limits.tsx";
+import { previewEditionOf, previewRuleSelectsItems } from "./preview-model-final-preview.ts";
 import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
@@ -101,6 +102,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const fa = locale === "fa";
   const m = previewMessages(locale);
   const lang = previewLocaleLanguageId(locale);
+  const edition = previewEditionOf(ownerContext);
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     const copy = previewCloneCampaign(row);
@@ -410,31 +412,28 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               {screen === "rewards" && activeRule ? (
                 <>
                   <PreviewBenefitStatus ruleId={activeRule.id} rewards={activeRule.rewards} />
-                  <PreviewRewardEditor rewards={activeRule.rewards} locale={locale} messages={m} onChange={setActiveRewards} />
+                  <PreviewRewardEditor rewards={activeRule.rewards} locale={locale} messages={m}
+                    currency={draft.currencyCode ?? "IRR"} edition={edition}
+                    matchedAvailable={previewRuleSelectsItems(activeRule.condition)} onChange={setActiveRewards} />
                   {ruleCampaign ? <PreviewTierEditor campaign={ruleCampaign} cart={simCart} locale={locale} messages={m} onChange={setActiveRewards} /> : null}
-                  <PreviewEconomicBundle />
                 </>
               ) : null}
 
-              {screen === "funding" && ruleCampaign ? (
-                <PreviewFunding section="funding" campaign={ruleCampaign} locale={locale} messages={m} onChangeLimits={(limits) => patch({ limits })} onChangeStacking={patch} onChangeRewards={setActiveRewards} />
+              {screen === "funding" ? (
+                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode ?? "IRR"} onPatch={patch} />
               ) : null}
 
-              {screen === "limits" && ruleCampaign ? (
-                <PreviewFunding section="limits" campaign={ruleCampaign} locale={locale} messages={m} onChangeLimits={(limits) => patch({ limits })} onChangeStacking={patch} onChangeRewards={setActiveRewards} />
+              {screen === "limits" ? (
+                <PreviewLimits campaign={draft} currency={draft.currencyCode ?? "IRR"} locale={locale} messages={m}
+                  onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} />
               ) : null}
 
               {screen === "simulator" ? (
                 <PreviewSimulator
-                  campaigns={[{ ...draft, status: "active" }]}
-                  cart={simCart}
-                  locale={locale}
-                  messages={m}
-                  couponCode={simCoupon}
-                  unknownFields={simUnknown}
-                  onCartChange={setSimCart}
-                  onCouponChange={setSimCoupon}
-                  onUnknownFieldsChange={setSimUnknown}
+                  currency={draft.currencyCode ?? "IRR"}
+                  edition={edition}
+                  comboEnabled={draft.combinableWithCampaigns === true}
+                  onComboChange={(enabled) => patch({ combinableWithCampaigns: enabled })}
                 />
               ) : null}
             </>
