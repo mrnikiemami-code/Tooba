@@ -18,6 +18,10 @@ using Tooba.AccessControl.Infrastructure.Authorization;
 using Tooba.AccessControl.Infrastructure.Persistence;
 using Tooba.BuildingBlocks;
 using Tooba.Catalog.Contracts.Checkout;
+using Tooba.CustomerAudience.Contracts.Dtos;
+using Tooba.CustomerAudience.Domain.Aggregates;
+using Tooba.CustomerAudience.Infrastructure.Persistence;
+using Tooba.Localization.Infrastructure.Persistence;
 using Tooba.Order.Infrastructure.Persistence;
 using Tooba.Persistence;
 using Tooba.Promotion.Domain.Aggregates;
@@ -193,6 +197,207 @@ public sealed class CampaignCustomerSellerFixtureHttpTests(ITestOutputHelper out
             await CleanupAsync(connection, a, b, deniedActor, excludedCustomer, excludedCheckout, excludedOrder);
             File.Delete(journal);
             output.WriteLine("Independent fixture cleanup verified: all owned rows absent.");
+        }
+    }
+
+    /// <summary>
+    /// B06: a mixed include+exclude tree with real owner classifications persists exact nodes and sides,
+    /// reopens independently, and later saves fail closed under a stale revision, a wrong trusted market,
+    /// a missing market or a retired reference. The correct-scope save is the same route/body shape the UI sends.
+    /// </summary>
+    [SkippableFact]
+    public async Task Seller_mixed_include_exclude_tree_persists_exact_nodes_and_rejects_wrong_or_missing_market()
+    {
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S06_SELLER_OPT_IN") !=
+            "CONFIRMED_SHARED_DEV_FIXTURE", "Requires explicit shared DEV fixture approval.");
+        Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
+        Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
+        Assert.Equal("CONFIRMED_SINGLESTORE_ONLY", Env("TOOBA_S06_SELLER_RUNTIME_GUARD"));
+        var connection = await VerifyTargetAsync();
+        var market = Env("TOOBA_S06_SELLER_MARKET");
+        Assert.True(market.Length <= 16 && market == market.Trim());
+        var otherMarket = market == "IR" ? "TR" : "IR";
+        var journal = Path.GetFullPath(Env("TOOBA_S06_SELLER_FIXTURE_JOURNAL"));
+        Assert.False(File.Exists(journal), "Prior fixture journal exists; reconcile it before any new writes.");
+        var a = OwnerFixture.Create();
+        var b = OwnerFixture.Create();
+        var deniedActor = Guid.NewGuid();
+        var excludedCustomer = Guid.NewGuid();
+        var excludedCheckout = Guid.NewGuid();
+        var excludedOrder = Guid.NewGuid();
+        var level = Guid.NewGuid();
+        var group = Guid.NewGuid();
+
+        await using var factory = new FixtureHost(connection);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false, HandleCookies = false
+        });
+        client.Timeout = TimeSpan.FromSeconds(60);
+        var engine = factory.Services.GetRequiredService<InMemoryAuthorizationAdapter>();
+        Assert.Same(engine, factory.Services.GetRequiredService<IAuthorizationService>());
+
+        var manifest = JsonSerializer.Serialize(new
+        {
+            database = "tooba_marketplace", systemId = Env("TOOBA_S06_AUTH_PG_SYSTEM_ID"),
+            market, otherMarket, a, b, deniedActor, excludedCustomer, excludedCheckout, excludedOrder,
+            audience = new[] { level, group }
+        });
+        await using (var stream = new FileStream(journal, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+        {
+            await using var writer = new StreamWriter(stream);
+            await writer.WriteAsync(manifest);
+            await writer.FlushAsync();
+            stream.Flush(flushToDisk: true);
+        }
+        try
+        {
+            await SeedAsync(connection, a, b, market, otherMarket, excludedCustomer, excludedCheckout, excludedOrder);
+            await MemberAsync(engine, a.Actor, a.Seller);
+
+            // Real seller-owned active classifications admitted by the owner module during save.
+            Guid defaultLanguage;
+            await using (var locale = new LocalizationDbContext(Options<LocalizationDbContext>(connection, LocalizationDbContext.Schema)))
+                defaultLanguage = await locale.Languages.Where(x => x.IsActive && x.IsDefault).Select(x => x.LanguageId).SingleAsync();
+            var now = DateTimeOffset.UtcNow;
+            await using (var db = new CustomerAudienceDbContext(Options<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema)))
+            {
+                db.Masters.Add(AudienceMaster.Create(level, new(null, market, a.Seller),
+                    AudienceReferenceKind.MembershipLevel, "S08B-L-" + level.ToString("N")[..12],
+                    [new(defaultLanguage, "S08B level")], now));
+                db.Masters.Add(AudienceMaster.Create(group, new(null, market, a.Seller),
+                    AudienceReferenceKind.CustomerGroup, "S08B-G-" + group.ToString("N")[..12],
+                    [new(defaultLanguage, "S08B group")], now));
+                await db.SaveChangesAsync();
+            }
+
+            var path = SellerPath(a.Campaign);
+            object MixedTree(long revision) => new
+            {
+                expectedCampaignRevision = revision,
+                definition = new
+                {
+                    mode = "selected",
+                    nodes = new object[]
+                    {
+                        new { id = a.Include, parentId = (Guid?)null, side = "include", sortOrder = 0, kind = "group", @operator = "all" },
+                        new { id = a.Exclude, parentId = (Guid?)null, side = "exclude", sortOrder = 0, kind = "group", @operator = "any" },
+                        new { id = a.Criterion, parentId = (Guid?)a.Include, side = "include", sortOrder = 0, kind = "direct_customer", @operator = "in" },
+                        new { id = level, parentId = (Guid?)a.Include, side = "include", sortOrder = 1, kind = "membership_level", @operator = "in" },
+                        // The exclusion is a direct child of the exclude root: no nested exclude group.
+                        new { id = group, parentId = (Guid?)a.Exclude, side = "exclude", sortOrder = 0, kind = "customer_group", @operator = "in" }
+                    }
+                }
+            };
+            // The correct-scope save is byte-identical to the UI editor's PUT for the same owner, actor and revision.
+            var saved = await Send(client, a.Actor, a.Seller, HttpMethod.Put, path + "/tree", MixedTree(1),
+                HttpStatusCode.OK, null, "mixed-save-200");
+            Assert.Equal(2L, saved.GetProperty("campaignRevision").GetInt64());
+            output.WriteLine("mixed-save-response: " + saved.GetRawText());
+
+            // Independent reopen from a fresh Host/factory instance reads the exact persisted topology.
+            await using (var reopened = new FixtureHost(connection))
+            {
+                using var reopenClient = reopened.CreateClient(new WebApplicationFactoryClientOptions
+                {
+                    AllowAutoRedirect = false, HandleCookies = false
+                });
+                var reopenEngine = reopened.Services.GetRequiredService<InMemoryAuthorizationAdapter>();
+                await MemberAsync(reopenEngine, a.Actor, a.Seller);
+                var read = await Send(reopenClient, a.Actor, a.Seller, HttpMethod.Get, path + "/tree", null,
+                    HttpStatusCode.OK, null, "independent-reopen-200");
+                Assert.Equal(2L, read.GetProperty("campaignRevision").GetInt64());
+                var definition = read.GetProperty("definition");
+                Assert.Equal("selected", definition.GetProperty("mode").GetString());
+                var nodes = definition.GetProperty("nodes").EnumerateArray().ToArray();
+                Assert.Equal(5, nodes.Length);
+                AssertNode(nodes, a.Include, null, "include", "group");
+                AssertNode(nodes, a.Exclude, null, "exclude", "group");
+                AssertNode(nodes, a.Criterion, a.Include, "include", "direct_customer");
+                AssertNode(nodes, level, a.Include, "include", "membership_level");
+                // The persisted exclusion leaf is the exact owner reference on the exclude side.
+                AssertNode(nodes, group, a.Exclude, "exclude", "customer_group");
+                output.WriteLine("independent-reopen-response: " + read.GetRawText());
+            }
+
+            // A stale campaign revision never overwrites the persisted tree.
+            await Send(client, a.Actor, a.Seller, HttpMethod.Put, path + "/tree", MixedTree(1),
+                HttpStatusCode.Conflict, "promotion.authoring.revision_conflict", "stale-save-409");
+
+            // A different trusted market for the same campaign fails closed instead of re-scoping it.
+            await using (var wrong = new FixtureHost(connection, otherMarket))
+            {
+                using var wrongClient = wrong.CreateClient(new WebApplicationFactoryClientOptions
+                {
+                    AllowAutoRedirect = false, HandleCookies = false
+                });
+                await MemberAsync(wrong.Services.GetRequiredService<InMemoryAuthorizationAdapter>(), a.Actor, a.Seller);
+                await Send(wrongClient, a.Actor, a.Seller, HttpMethod.Put, path + "/tree", MixedTree(2),
+                    HttpStatusCode.BadRequest, "campaign.validation", "wrong-market-save-400");
+            }
+            // No trusted market at all is also refused before any tree write.
+            await using (var missing = new FixtureHost(connection, omitMarket: true))
+            {
+                using var missingClient = missing.CreateClient(new WebApplicationFactoryClientOptions
+                {
+                    AllowAutoRedirect = false, HandleCookies = false
+                });
+                await MemberAsync(missing.Services.GetRequiredService<InMemoryAuthorizationAdapter>(), a.Actor, a.Seller);
+                await Send(missingClient, a.Actor, a.Seller, HttpMethod.Get, path + "/tree", null,
+                    HttpStatusCode.ServiceUnavailable, "admin.authorization.unavailable", "missing-market-503");
+            }
+
+            // Retiring a referenced classification keeps historical display but blocks any new admission.
+            await using (var db = new CustomerAudienceDbContext(Options<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema)))
+            {
+                var master = await db.Masters.SingleAsync(x => x.Id == group);
+                master.Retire(1, DateTimeOffset.UtcNow);
+                await db.SaveChangesAsync();
+            }
+            var historical = await Send(client, a.Actor, a.Seller, HttpMethod.Get, path + "/tree", null,
+                HttpStatusCode.OK, null, "retired-historical-read-200");
+            AssertNode(historical.GetProperty("definition").GetProperty("nodes").EnumerateArray().ToArray(),
+                group, a.Exclude, "exclude", "customer_group");
+            await Send(client, a.Actor, a.Seller, HttpMethod.Put, path + "/tree", MixedTree(2),
+                HttpStatusCode.BadRequest, "campaign.validation", "retired-not-admitted-400");
+            output.WriteLine("Mixed include/exclude persistence, stale/wrong/missing-market rejection and retired discipline verified.");
+        }
+        finally
+        {
+            var errors = new List<Exception>();
+            try { await CleanupAsync(connection, a, b, deniedActor, excludedCustomer, excludedCheckout, excludedOrder); }
+            catch (Exception ex) { errors.Add(ex); }
+            try
+            {
+                await using var db = new CustomerAudienceDbContext(Options<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                Guid[] ids = [level, group];
+                await db.Set<AudienceMasterLabel>().Where(x => ids.Contains(x.MasterId)).ExecuteDeleteAsync();
+                await db.Masters.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await db.Masters.AnyAsync(x => ids.Contains(x.Id)));
+            }
+            catch (Exception ex) { errors.Add(ex); }
+            if (errors.Count != 0)
+                throw new AggregateException("Fixture cleanup incomplete: retain local journal; no rerun before recovery.", errors);
+            File.Delete(journal);
+            output.WriteLine("Independent mixed-tree fixture cleanup verified.");
+        }
+    }
+
+    private static void AssertNode(JsonElement[] nodes, Guid id, Guid? parentId, string side, string kind)
+    {
+        var node = Assert.Single(nodes.Where(x => x.GetProperty("id").GetGuid() == id));
+        Assert.Equal(side, node.GetProperty("side").GetString());
+        Assert.Equal(kind, node.GetProperty("kind").GetString());
+        if (parentId is { } parent)
+        {
+            Assert.Equal(parent, node.GetProperty("parentId").GetGuid());
+        }
+        else
+        {
+            Assert.False(node.TryGetProperty("parentId", out var value) && value.ValueKind != JsonValueKind.Null,
+                "A root node has no persisted parent.");
         }
     }
 
@@ -490,20 +695,19 @@ public sealed class CampaignCustomerSellerFixtureHttpTests(ITestOutputHelper out
         return cs.ConnectionString;
     }
 
-    private sealed class FixtureHost(string connection) : WebApplicationFactory<Program>
+    private sealed class FixtureHost(string connection, string? marketOverride = null, bool omitMarket = false)
+        : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment(Environments.Development);
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            var settings = new Dictionary<string, string?>
             {
                 ["Tooba:Edition"] = "Marketplace",
                 ["Tooba:DeploymentId"] = "s06-private-seller-fixture",
                 ["Tooba:Marketplace:ConnectionReference"] = "marketplace",
                 ["Tooba:PostgreSQL:ConnectionReferences:marketplace"] = connection,
-                ["Tooba:StoreCommerce:Market"] = Env("TOOBA_S06_SELLER_MARKET"),
-                ["Tooba:StoreCommerce:AllowedMarkets:0"] = Env("TOOBA_S06_SELLER_MARKET"),
                 ["Tooba:StoreCommerce:DefaultCurrency"] = "IRR",
                 ["Tooba:StoreCommerce:SalesChannel"] = "Marketplace",
                 ["Tooba:Authorization:Mode"] = "InMemory",
@@ -513,7 +717,15 @@ public sealed class CampaignCustomerSellerFixtureHttpTests(ITestOutputHelper out
                 ["Tooba:CartExpiry:Enabled"] = "false",
                 ["Tooba:PaymentReconciliation:Enabled"] = "false",
                 ["Payment:Mode"] = "Sandbox"
-            }));
+            };
+            // The wrong/missing-market variants deliberately exercise the fail-closed scope guard.
+            if (!omitMarket)
+            {
+                var market = marketOverride ?? Env("TOOBA_S06_SELLER_MARKET");
+                settings["Tooba:StoreCommerce:Market"] = market;
+                settings["Tooba:StoreCommerce:AllowedMarkets:0"] = market;
+            }
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(settings));
             builder.ConfigureTestServices(services =>
             {
                 foreach (var registration in services.Where(d => d.ServiceType == typeof(IHostedService)

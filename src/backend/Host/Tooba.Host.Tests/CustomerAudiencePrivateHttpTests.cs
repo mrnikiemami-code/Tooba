@@ -440,6 +440,255 @@ public sealed class CustomerAudiencePrivateHttpTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The real management lifecycle over the owner contract: creation with registry labels, active listing,
+    /// label rename, stale-revision conflicts, retire/reactivate with independent rereads, retired-target
+    /// rejection, stale assignment revisions and the current/closed assignment history.
+    /// </summary>
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Real_module_management_lifecycle_round_trips_and_rejects_stale_or_retired(bool marketplace)
+    {
+        Skip.If(Environment.GetEnvironmentVariable("TOOBA_S08_HTTP_OPT_IN") != "CONFIRMED_DEV",
+            "Requires explicit existing DEV fixture opt-in.");
+        Assert.Equal("1", Environment.GetEnvironmentVariable("TOOBA_SKIP_DEVELOPMENT_BOOTSTRAP"));
+        Assert.NotEqual("1", Environment.GetEnvironmentVariable("TOOBA_DUAL_EDITION_SWITCH"));
+        var dbName = marketplace ? "tooba_marketplace" : "tooba_alpha";
+        var connection = await VerifyTargetAsync(dbName);
+        var market = Env("TOOBA_S08_HTTP_MARKET");
+        var tenant = marketplace ? null : "store-alpha";
+        var tag = "S08" + Guid.NewGuid().ToString("N");
+        var now = DateTimeOffset.UtcNow;
+        var a = BusinessParty.CreateOrganization(tag + "A", null, now);
+        a.GrantCapability("seller", now);
+        var admin = new Actor(Guid.NewGuid(), Guid.NewGuid(), null);
+        var customer = NewCustomer(a.PartyId, market, tag + "A");
+        var roleIds = new[] { admin.Role };
+        var sellerIds = new[] { a.PartyId };
+        var customerIds = new[] { customer.User };
+        var checkoutIds = new[] { customer.Checkout };
+        var created = new List<Guid>();
+
+        await using var factory = new PrivateFactory(marketplace, connection, market);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        // The same private real adapter tuples the admin surface requires beside the durable grants.
+        var engine = factory.Services.GetRequiredService<AuthorizationSwitch>();
+        await Write(engine, admin.User, AuthorizationObjectTypes.Tenant, tenant ?? "marketplace-platform", AuthorizationRelations.Member);
+        foreach (var permission in Grants)
+            await Write(engine, admin.User, AuthorizationObjectTypes.Permission, permission, AuthorizationRelations.Granted);
+        var journal = Path.Combine(Path.GetTempPath(), "tooba-s08-http-mgmt-" + dbName + ".json");
+        Assert.False(File.Exists(journal), "Prior fixture journal exists; recover only these exact IDs before any new writes.");
+        async Task Journal()
+        {
+            await using var file = new FileStream(journal, FileMode.Create, FileAccess.Write, FileShare.Read);
+            await JsonSerializer.SerializeAsync(file, new { dbName, market, tag, roles = roleIds, sellerIds,
+                masters = created.ToArray(), customerIds, checkoutIds });
+            await file.FlushAsync();
+            file.Flush(true);
+        }
+        await Journal();
+        try
+        {
+            await using (var db = Db<PartyDbContext>(connection, PartyDbContext.Schema, x => new(x)))
+            {
+                db.Parties.Add(a);
+                await db.SaveChangesAsync();
+            }
+            await using (var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x)))
+            {
+                db.Roles.Add(new AccessRole { Id = admin.Role, TenantId = tenant, OwnerScopeKind = AccessOwnerScopeKind.Platform,
+                    Code = tag + "R", Name = tag, CreatedAt = now, UpdatedAt = now });
+                db.Assignments.Add(new UserRoleAssignment { Id = Guid.NewGuid(), UserId = admin.User,
+                    RoleId = admin.Role, OwnerScopeKind = AccessOwnerScopeKind.Platform, AssignedAt = now });
+                foreach (var permission in Grants)
+                    db.RolePermissions.Add(new RolePermission { Id = Guid.NewGuid(), RoleId = admin.Role,
+                        PermissionId = permission, ScopeKind = AccessScopeKind.GlobalWithinOwner, Enabled = true });
+                await db.SaveChangesAsync();
+            }
+            await using (var db = Db<OrderDbContext>(connection, OrderDbContext.Schema, x => new(x)))
+            {
+                db.Checkouts.Add(MakeCheckout(customer, now));
+                await db.SaveChangesAsync();
+            }
+            Guid defaultLanguage;
+            string[] cultures;
+            Guid[] activeLanguages;
+            await using (var db = Db<LocalizationDbContext>(connection, LocalizationDbContext.Schema, x => new(x)))
+            {
+                defaultLanguage = await db.Languages.Where(x => x.IsActive && x.IsDefault).Select(x => x.LanguageId).SingleAsync();
+                activeLanguages = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.LanguageId).Take(2).ToArrayAsync();
+                cultures = await db.Languages.Where(x => x.IsActive).OrderBy(x => x.SortOrder).Select(x => x.Culture).ToArrayAsync();
+            }
+            // The default registry language must be present; a second active language exercises the registry list.
+            var labelLanguages = new[] { defaultLanguage }.Concat(
+                activeLanguages.Where(x => x != defaultLanguage).Take(1)).ToArray();
+            Object[] Labels(string text) => labelLanguages.Select(id => (Object)new { languageId = id, text }).ToArray();
+
+            const string platform = "/v1/admin/customer-audience";
+            // 1. Creation through the real owner route: normalized code, registry labels, revision 1 and active.
+            var group = await Send(client, admin, platform + "/references/CustomerGroup", HttpMethod.Post,
+                new { code = "  " + tag + "g1  ", labels = Labels(tag + "-g1") }, HttpStatusCode.OK);
+            var groupId = group.GetProperty("id").GetGuid(); created.Add(groupId);
+            Assert.Equal(tag.ToUpperInvariant() + "G1", group.GetProperty("code").GetString());
+            Assert.True(group.GetProperty("isActive").GetBoolean());
+            Assert.Equal(1L, group.GetProperty("revision").GetInt64());
+            Assert.Equal(activeLanguages.Length, group.GetProperty("labels").GetArrayLength());
+            // Duplicate code is a conflict, never a second row.
+            await Send(client, admin, platform + "/references/CustomerGroup", HttpMethod.Post,
+                new { code = tag + "G1", labels = Labels(tag + "-dup") }, HttpStatusCode.Conflict, "customer-audience.conflict");
+            // A label list without the default registry language is rejected as invalid, not stored partially.
+            await Send(client, admin, platform + "/references/CustomerGroup", HttpMethod.Post,
+                new { code = tag + "GX", labels = new[] { new { languageId = Guid.NewGuid(), text = tag } } },
+                HttpStatusCode.BadRequest, "customer-audience.language_invalid");
+
+            // 2. Active listing and resolve return the same independent state.
+            var listed = await Send(client, admin, platform + "/references/CustomerGroup?search=" + tag + "G1", HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(1, listed.GetProperty("totalCount").GetInt32());
+            Assert.Equal(groupId, Assert.Single(listed.GetProperty("rows").EnumerateArray()).GetProperty("id").GetGuid());
+            var resolved = await Send(client, admin, platform + "/references/CustomerGroup/resolve", HttpMethod.Post,
+                new { ids = new[] { groupId } }, HttpStatusCode.OK);
+            var resolvedRow = Assert.Single(resolved.EnumerateArray());
+            Assert.All(resolvedRow.GetProperty("labels").EnumerateArray(),
+                label => Assert.Equal(tag + "-g1", label.GetProperty("text").GetString()));
+
+            // 3. Version-checked rename, then the stale revision is refused without a write.
+            var renamed = await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/labels", HttpMethod.Put,
+                new { expectedRevision = 1L, labels = Labels(tag + "-g1b") }, HttpStatusCode.OK);
+            Assert.Equal(2L, renamed.GetProperty("revision").GetInt64());
+            var reread = await Send(client, admin, platform + "/references/CustomerGroup/resolve", HttpMethod.Post,
+                new { ids = new[] { groupId } }, HttpStatusCode.OK);
+            Assert.All(Assert.Single(reread.EnumerateArray()).GetProperty("labels").EnumerateArray(),
+                label => Assert.Equal(tag + "-g1b", label.GetProperty("text").GetString()));
+            await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/labels", HttpMethod.Put,
+                new { expectedRevision = 1L, labels = Labels(tag + "-stale") }, HttpStatusCode.Conflict, "customer-audience.conflict");
+
+            // 4. Two membership levels drive the assignment/history lifecycle for the admitted customer.
+            var levelOne = await Send(client, admin, platform + "/references/MembershipLevel", HttpMethod.Post,
+                new { code = tag + "L1", labels = Labels(tag + "-l1") }, HttpStatusCode.OK);
+            var levelTwo = await Send(client, admin, platform + "/references/MembershipLevel", HttpMethod.Post,
+                new { code = tag + "L2", labels = Labels(tag + "-l2") }, HttpStatusCode.OK);
+            var levelOneId = levelOne.GetProperty("id").GetGuid(); var levelTwoId = levelTwo.GetProperty("id").GetGuid();
+            created.Add(levelOneId); created.Add(levelTwoId);
+            await Journal();
+
+            object Assign(string action, Guid? reference, long revision) =>
+                new { action, referenceId = reference, customers = new[] { new { customerUserId = customer.User, revision } } };
+            var added = await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("AddGroup", groupId, 0), HttpStatusCode.OK);
+            Assert.Equal(1, added.GetProperty("changedCount").GetInt32());
+            // A repeated identical add is a no-op with the same authoritative revision, never a duplicate period.
+            var again = await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("AddGroup", groupId, 1), HttpStatusCode.OK);
+            Assert.Equal(0, again.GetProperty("changedCount").GetInt32());
+            // A stale customer revision is refused before any write.
+            await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("AddGroup", groupId, 0),
+                HttpStatusCode.Conflict, "customer-audience.conflict");
+            var levelAdded = await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("SetLevel", levelOneId, 1), HttpStatusCode.OK);
+            Assert.Equal(1, levelAdded.GetProperty("changedCount").GetInt32());
+            // Replacing the level closes the first period and starts the second in the same scope.
+            var levelSwapped = await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("SetLevel", levelTwoId, 2), HttpStatusCode.OK);
+            Assert.Equal(1, levelSwapped.GetProperty("changedCount").GetInt32());
+            var history = await Send(client, admin, platform + $"/assignments/{customer.User:D}?currentOnly=false&page=1&pageSize=20",
+                HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(3, history.GetProperty("totalCount").GetInt32());
+            Assert.Equal(3L, history.GetProperty("revision").GetInt64());
+            var periods = history.GetProperty("rows").EnumerateArray().ToArray();
+            // A null end is omitted by the serializer; an absent "to" therefore means still current.
+            static bool IsClosed(JsonElement row) => row.TryGetProperty("to", out var to) && to.ValueKind == JsonValueKind.String;
+            static bool IsCurrent(JsonElement row) => !IsClosed(row);
+            // Level and group kinds each keep exactly one current period; the replaced level is closed, never deleted.
+            Assert.Equal(2, periods.Count(IsCurrent));
+            Assert.Single(periods.Where(x => x.GetProperty("referenceId").GetGuid() == levelOneId && IsClosed(x)));
+            Assert.Single(periods.Where(x => x.GetProperty("referenceId").GetGuid() == levelTwoId && IsCurrent(x)));
+            Assert.Single(periods.Where(x => x.GetProperty("referenceId").GetGuid() == groupId && IsCurrent(x)));
+            var currentOnly = await Send(client, admin, platform + $"/assignments/{customer.User:D}", HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(2, currentOnly.GetProperty("totalCount").GetInt32());
+
+            // 5. Retire with the expected revision; the second retire and the stale retire fail closed.
+            var retired = await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/retire", HttpMethod.Post,
+                new { expectedRevision = 2L }, HttpStatusCode.OK);
+            Assert.False(retired.GetProperty("isActive").GetBoolean());
+            Assert.Equal(3L, retired.GetProperty("revision").GetInt64());
+            await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/retire", HttpMethod.Post,
+                new { expectedRevision = 2L }, HttpStatusCode.Conflict, "customer-audience.conflict");
+            await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/retire", HttpMethod.Post,
+                new { expectedRevision = 3L }, HttpStatusCode.Conflict, "customer-audience.retired");
+            // The default active list no longer carries it; an independent resolve still reports it inactive.
+            var activeAfterRetire = await Send(client, admin, platform + "/references/CustomerGroup?search=" + tag + "G1", HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(0, activeAfterRetire.GetProperty("totalCount").GetInt32());
+            var retiredResolve = await Send(client, admin, platform + "/references/CustomerGroup/resolve", HttpMethod.Post,
+                new { ids = new[] { groupId } }, HttpStatusCode.OK);
+            Assert.False(Assert.Single(retiredResolve.EnumerateArray()).GetProperty("isActive").GetBoolean());
+            // Assigning INTO a retired target is refused; it never silently reappears active.
+            await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("AddGroup", groupId, 3),
+                HttpStatusCode.Conflict, "customer-audience.retired");
+
+            // 6. Reactivate with the expected revision; stale and already-active attempts are conflicts.
+            var reactivated = await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/reactivate", HttpMethod.Post,
+                new { expectedRevision = 3L }, HttpStatusCode.OK);
+            Assert.True(reactivated.GetProperty("isActive").GetBoolean());
+            Assert.Equal(4L, reactivated.GetProperty("revision").GetInt64());
+            await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/reactivate", HttpMethod.Post,
+                new { expectedRevision = 3L }, HttpStatusCode.Conflict, "customer-audience.conflict");
+            await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/reactivate", HttpMethod.Post,
+                new { expectedRevision = 4L }, HttpStatusCode.Conflict, "customer-audience.conflict");
+            // Retirement is non-destructive: the membership period stayed open, so re-adding is an idempotent no-op.
+            var readded = await Send(client, admin, platform + "/assignments", HttpMethod.Post, Assign("AddGroup", groupId, 3), HttpStatusCode.OK);
+            Assert.Equal(0, readded.GetProperty("changedCount").GetInt32());
+            // Members reread exposes exactly the admitted customer with its authoritative revision.
+            var members = await Send(client, admin, platform + $"/references/CustomerGroup/{groupId:D}/members?page=1&pageSize=20",
+                HttpMethod.Get, null, HttpStatusCode.OK);
+            Assert.Equal(1, members.GetProperty("totalCount").GetInt32());
+            var memberRow = Assert.Single(members.GetProperty("rows").EnumerateArray());
+            Assert.Equal(customer.User, memberRow.GetProperty("customerUserId").GetGuid());
+            Assert.Equal(3L, memberRow.GetProperty("revision").GetInt64());
+            Assert.NotEmpty(cultures);
+        }
+        finally
+        {
+            var errors = new List<Exception>();
+            async Task Clean(Func<Task> work) { try { await work(); } catch (Exception ex) { errors.Add(ex); } }
+            await Clean(async () =>
+            {
+                await using var db = Db<CustomerAudienceDbContext>(connection, CustomerAudienceDbContext.Schema, x => new(x));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await db.Set<AudienceAssignmentPeriod>().Where(x => created.Contains(x.ReferenceId)).ExecuteDeleteAsync();
+                await db.Set<AudienceCustomerState>().Where(x => customerIds.Contains(x.CustomerUserId)).ExecuteDeleteAsync();
+                await db.Set<AudienceMasterLabel>().Where(x => created.Contains(x.MasterId)).ExecuteDeleteAsync();
+                await db.Masters.Where(x => created.Contains(x.Id)).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await db.Set<AudienceAssignmentPeriod>().AnyAsync(x => created.Contains(x.ReferenceId)));
+                Assert.False(await db.Set<AudienceCustomerState>().AnyAsync(x => customerIds.Contains(x.CustomerUserId)));
+                Assert.False(await db.Masters.AnyAsync(x => created.Contains(x.Id)));
+            });
+            await Clean(async () =>
+            {
+                await using var db = Db<AccessControlDbContext>(connection, AccessControlDbContext.Schema, x => new(x));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await db.Assignments.Where(x => roleIds.Contains(x.RoleId)).ExecuteDeleteAsync();
+                await db.RolePermissions.Where(x => roleIds.Contains(x.RoleId)).ExecuteDeleteAsync();
+                await db.Roles.Where(x => roleIds.Contains(x.Id)).ExecuteDeleteAsync();
+                await tx.CommitAsync();
+                Assert.False(await db.Roles.AnyAsync(x => roleIds.Contains(x.Id)));
+            });
+            await Clean(async () =>
+            {
+                await using var db = Db<OrderDbContext>(connection, OrderDbContext.Schema, x => new(x));
+                await db.Checkouts.Where(x => checkoutIds.Contains(x.CheckoutId)).ExecuteDeleteAsync();
+                Assert.False(await db.Checkouts.AnyAsync(x => checkoutIds.Contains(x.CheckoutId)));
+            });
+            await Clean(async () =>
+            {
+                await using var db = Db<PartyDbContext>(connection, PartyDbContext.Schema, x => new(x));
+                await db.Parties.Where(x => sellerIds.Contains(x.PartyId)).ExecuteDeleteAsync();
+                await db.Capabilities.Where(x => sellerIds.Contains(x.PartyId)).ExecuteDeleteAsync();
+                Assert.False(await db.Parties.AnyAsync(x => sellerIds.Contains(x.PartyId)));
+            });
+            if (errors.Count != 0) throw new AggregateException("Fixture cleanup incomplete; journal retained.", errors);
+            File.Delete(journal);
+            output.WriteLine("Independent management-lifecycle fixture cleanup verified.");
+        }
+    }
+
+    /// <summary>
     /// The bounded assignment-candidate directory: owner authorization, trusted scope isolation,
     /// the 20-row page and 1..20 hydration caps, and that body-supplied owner identity is ignored.
     /// </summary>
