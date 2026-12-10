@@ -616,7 +616,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid={testId} data-app-grid-contained="" dir={direction} lang={culture}>
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
+        <div className="flex shrink-0 flex-wrap items-center gap-2" role="tablist" aria-label={title}>
           <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
@@ -710,14 +710,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         ) : null}
 
         <div
-          className="min-h-[10rem] flex-1 overflow-auto"
+          className="min-h-0 flex-1 overflow-auto overscroll-contain"
           data-testid={`${testId}-grid`}
           inert={Boolean((boundedMatching && allMatchingLoading) || (serverSelection && (serverBusy || serverPreview || retryDelta || serverCommittedRef.current)))}
           onPointerDown={(event) => {
             if ((event.target as Element).closest(".ag-selection-checkbox")) userSelection.current = true;
           }}
         >
-          {matchingLocked || (serverSelection && (!open || !serverSession)) ? null : tab === "all" ? (
+          {!open || matchingLocked || (serverSelection && !serverSession) ? null : tab === "all" ? (
             <AppDataGrid
               {...allGrid}
               autoHeight
@@ -761,7 +761,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         </div>
 
         {confirmationError ? <p role="alert" className="text-sm text-danger">{confirmationError}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>
             {selectedLabel}: {count.toLocaleString(culture)}
             {!serverSelection && allMatching ? ` · ${allMatching.selectedCount.toLocaleString(culture)} ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}

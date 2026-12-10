@@ -166,10 +166,10 @@ export function Dialog({
     <dialog
       ref={ref}
       style={{
-        position: "fixed", inset: 0, margin: "auto", height: "fit-content", maxHeight: "calc(100dvh - 2rem)",
-        ...(contained ? { display: "flex", flexDirection: "column", overflow: "hidden" } : null),
+        position: "fixed", inset: 0, margin: "auto", height: contained ? "min(48rem, calc(100dvh - 2rem))" : "fit-content", maxHeight: "calc(100dvh - 2rem)",
+        ...(contained ? { display: open ? "flex" : "none", flexDirection: "column", overflow: "hidden" } : null),
       }}
-      onClose={onClose}
+      onClose={() => { if (open) onClose(); }}
       onCancel={(event) => {
         // Native Escape closes the dialog before React can update the owning state.
         // Route it through the existing controlled onClose so dirty-form guards still run.

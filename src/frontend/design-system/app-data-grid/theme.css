@@ -68,7 +68,7 @@
 
 /* Inside a contained dialog (single-scroll), the grid grows to content and the dialog's
    flexed body is the only scrolling region — never a second scrollbar on the dialog itself. */
-[data-app-grid-contained] [data-app-grid-viewport] {
+[data-app-grid-viewport][data-app-grid-autoheight] {
   height: auto;
 }
 

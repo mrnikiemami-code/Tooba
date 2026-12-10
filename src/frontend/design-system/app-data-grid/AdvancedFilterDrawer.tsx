@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Portal } from "../primitives/Portal";
 import { cn } from "../cn";
 import { Button } from "../primitives/core";
@@ -8,6 +8,7 @@ import { Button } from "../primitives/core";
 /** کشوی فیلتر پیشرفته — بازطراحی بصری؛ ۵۲۰px دسکتاپ، header/footer چسبان. */
 export function AdvancedFilterDrawer({
   open,
+  nestedModal = false,
   onClose,
   title,
   subtitle,
@@ -17,6 +18,7 @@ export function AdvancedFilterDrawer({
   children,
 }: {
   open: boolean;
+  nestedModal?: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
@@ -26,13 +28,16 @@ export function AdvancedFilterDrawer({
   children: ReactNode;
 }) {
   const [entered, setEntered] = useState(false);
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+  const modalRef = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    // A native modal dialog lives in the browser top layer; a body portal would sit behind
-    // it even with a higher z-index. Keep the drawer in the active dialog when nested.
-    setPortalContainer(open ? document.querySelector<HTMLElement>("dialog[open]") : null);
-  }, [open]);
+  // The filter is a second native modal when opened from a grid picker.
+  // Native top-layer ordering, focus and inertness cannot be reproduced with a body z-index.
+  useLayoutEffect(() => {
+    const modal = modalRef.current;
+    if (!open || !nestedModal || !modal) return;
+    if (!modal.open) modal.showModal();
+    return () => { if (modal.open) modal.close(); };
+  }, [open, nestedModal]);
 
   useEffect(() => {
     if (!open) {
@@ -42,18 +47,17 @@ export function AdvancedFilterDrawer({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    window.addEventListener("keydown", onKey);
+    if (!nestedModal) window.addEventListener("keydown", onKey);
     const frame = window.requestAnimationFrame(() => setEntered(true));
     return () => {
       window.removeEventListener("keydown", onKey);
       window.cancelAnimationFrame(frame);
     };
-  }, [open, onClose]);
+  }, [open, onClose, nestedModal]);
 
   if (!open) return null;
 
-  return (
-    <Portal container={portalContainer ?? undefined}>
+  const content = (
       <div
         className={cn(
           "fixed inset-0 z-[var(--z-drawer)] transition-opacity duration-150",
@@ -98,6 +102,12 @@ export function AdvancedFilterDrawer({
           </footer>
         </aside>
       </div>
-    </Portal>
   );
+  if (!nestedModal) return <Portal>{content}</Portal>;
+  return <dialog ref={modalRef} aria-label={title}
+    className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 backdrop:bg-transparent"
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}
+    data-testid="advanced-filter-native-modal">
+    {content}
+  </dialog>;
 }

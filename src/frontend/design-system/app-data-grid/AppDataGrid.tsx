@@ -183,6 +183,7 @@ export function AppDataGrid<T extends { id: string }>({
   const gridApiRef = useRef<GridApi<T> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [popupParent, setPopupParent] = useState<HTMLElement | null>(null);
+  const gridShellRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
   const refreshTokenRef = useRef(refreshToken);
@@ -364,7 +365,8 @@ export function AppDataGrid<T extends { id: string }>({
   );
 
   useEffect(() => {
-    setPopupParent(document.body);
+    // A native modal is in the browser top layer. Body popups would be behind it and inert.
+    setPopupParent(gridShellRef.current?.closest("dialog") ?? document.body);
   }, []);
 
   useEffect(() => {
@@ -733,7 +735,7 @@ export function AppDataGrid<T extends { id: string }>({
   );
 
   return (
-    <div dir={direction} lang={culture} className="w-full" data-app-grid-shell data-grid-id={gridId}>
+    <div ref={gridShellRef} dir={direction} lang={culture} className="w-full" data-app-grid-shell data-grid-id={gridId}>
       <div data-app-grid-toolbar>
         <div data-app-grid-toolbar-row>
           {capabilities.search ? (
@@ -883,6 +885,7 @@ export function AppDataGrid<T extends { id: string }>({
       </div>
 
       <AdvancedFilterDrawer
+        nestedModal={popupParent?.tagName === "DIALOG"}
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title={messages.advancedFilterTitle}
