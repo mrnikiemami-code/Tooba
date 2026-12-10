@@ -5,7 +5,7 @@
    ▲ Next.js 15.5.23
 
    Creating an optimized production build ...
- ✓ Compiled successfully in 11.5s
+ ✓ Compiled successfully in 12.2s
    Linting and checking validity of types ...
 
 ./app/admin/admin-consolidated-package-section.tsx
@@ -802,11 +802,11 @@ Route (app)                                            Size  First Load JS
 ├ ƒ /admin/campaigns                                4.41 kB         843 kB
 ├ ƒ /admin/campaigns/[campaignId]                     135 B         144 kB
 ├ ƒ /admin/campaigns/new                              135 B         144 kB
-├ ƒ /admin/catalog/attributes                         533 B         867 kB
+├ ƒ /admin/catalog/attributes                         533 B         868 kB
 ├ ƒ /admin/catalog/categories                         454 B         914 kB
 ├ ƒ /admin/catalog/categories/[categoryId]            453 B         914 kB
 ├ ƒ /admin/catalog/categories/[categoryId]/[tab]      454 B         914 kB
-├ ƒ /admin/catalog/category-schema                    534 B         867 kB
+├ ƒ /admin/catalog/category-schema                    534 B         868 kB
 ├ ƒ /admin/catalog/products/[productId]/attributes  6.14 kB         160 kB
 ├ ƒ /admin/catalog/units                            7.82 kB         847 kB
 ├ ƒ /admin/content                                    250 B        1.05 MB
@@ -814,7 +814,7 @@ Route (app)                                            Size  First Load JS
 ├ ƒ /admin/content/articles/[articleId]/preview      4.1 kB         159 kB
 ├ ƒ /admin/content/articles/new                      4.4 kB         857 kB
 ├ ƒ /admin/content/authors                          8.54 kB         853 kB
-├ ƒ /admin/content/authors/[authorId]               6.33 kB         856 kB
+├ ƒ /admin/content/authors/[authorId]               6.33 kB         857 kB
 ├ ƒ /admin/content/categories                         439 B         863 kB
 ├ ƒ /admin/content/categories/[categoryId]            437 B         863 kB
 ├ ƒ /admin/content/help                             6.67 kB         113 kB
@@ -840,7 +840,7 @@ Route (app)                                            Size  First Load JS
 ├ ƒ /admin/orders/[checkoutId]/operations           6.71 kB         921 kB
 ├ ƒ /admin/page-composition                           250 B        1.05 MB
 ├ ƒ /admin/payouts                                    250 B        1.05 MB
-├ ƒ /admin/products                                 6.12 kB         853 kB
+├ ƒ /admin/products                                 6.12 kB         854 kB
 ├ ƒ /admin/products/[productId]                     22.8 kB        1.08 MB
 ├ ƒ /admin/products/new                             4.99 kB        1.06 MB
 ├ ƒ /admin/promotions                               2.71 kB         865 kB
@@ -851,10 +851,10 @@ Route (app)                                            Size  First Load JS
 ├ ƒ /admin/reviews                                  5.17 kB         840 kB
 ├ ƒ /admin/sellers                                  4.34 kB         839 kB
 ├ ƒ /admin/sellers/[sellerId]/access-control          507 B         151 kB
-├ ƒ /admin/settings                                 21.3 kB         870 kB
+├ ƒ /admin/settings                                 21.3 kB         871 kB
 ├ ƒ /admin/settlement                                 250 B        1.05 MB
 ├ ƒ /admin/shipping-services                        39.3 kB         959 kB
-├ ƒ /admin/shipping-services/authoring/[draftId]    1.43 kB         890 kB
+├ ƒ /admin/shipping-services/authoring/[draftId]    1.43 kB         891 kB
 ├ ƒ /admin/shipping-services/design-preview         22.3 kB         830 kB
 ├ ƒ /admin/shipping-services/marketplace            1.39 kB         917 kB
 ├ ƒ /admin/stories                                    250 B        1.05 MB
@@ -945,21 +945,21 @@ Route (app)                                            Size  First Load JS
 ├ ƒ /trending                                         159 B         191 kB
 ├ ƒ /vendor-panel                                   6.63 kB         821 kB
 ├ ƒ /vendor-panel/access-control                      742 B         151 kB
-├ ƒ /vendor-panel/analytics                         3.99 kB         818 kB
+├ ƒ /vendor-panel/analytics                         3.99 kB         819 kB
 ├ ƒ /vendor-panel/coupons                           6.26 kB         875 kB
 ├ ƒ /vendor-panel/coupons/[id]/edit                   291 B         114 kB
 ├ ƒ /vendor-panel/coupons/new                         252 B         114 kB
 ├ ƒ /vendor-panel/customer-audience                   348 B         864 kB
 ├ ƒ /vendor-panel/customers                           826 B         107 kB
 ├ ƒ /vendor-panel/fulfillments                      2.27 kB         858 kB
-├ ƒ /vendor-panel/fulfillments/[fulfillmentId]      4.42 kB         860 kB
+├ ƒ /vendor-panel/fulfillments/[fulfillmentId]      4.42 kB         861 kB
 ├ ƒ /vendor-panel/gift-cards                          826 B         107 kB
 ├ ƒ /vendor-panel/notifications                       419 B         128 kB
 ├ ƒ /vendor-panel/orders                            2.81 kB         817 kB
 ├ ƒ /vendor-panel/orders/[sellerOrderId]            2.79 kB         842 kB
 ├ ƒ /vendor-panel/products                          5.49 kB         877 kB
 ├ ƒ /vendor-panel/products/[offerId]                4.52 kB         927 kB
-├ ƒ /vendor-panel/products/new                      6.28 kB         909 kB
+├ ƒ /vendor-panel/products/new                      6.28 kB         910 kB
 ├ ƒ /vendor-panel/returns                           4.08 kB         851 kB
 ├ ƒ /vendor-panel/returns/[returnRequestId]         4.25 kB         855 kB
 ├ ƒ /vendor-panel/reviews                            5.2 kB         115 kB

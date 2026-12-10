@@ -2,8 +2,9 @@
 
 - Date: 2026-12-10
 - Branch: `opencode/iso-agents-002`
-- Architect SHA deployed: `3c402fa59c3c1d1665dc0f5f55ba1b3d38834d6a` (fast-forward from `24ce0d0ab`; includes `aa698b5a4`, `b794ce1cc`, `3c402fa59`)
-- Environment: existing worktree, Next.js `:3000` (fresh production build of the architect SHA), Host `:5088`
+- Required architect SHA: `3c402fa59c3c1d1665dc0f5f55ba1b3d38834d6a` (contains `aa698b5a4`, `b794ce1cc`, `3c402fa59`)
+- Deployed branch HEAD: `b04927957` — a newer architect commit (`owner-uat-02` picker/modal fixes) landed during verification and was preserved via rebase; the required SHA is an ancestor of the deployed HEAD (verified in `evidence-server-health.log`).
+- Environment: existing worktree, Next.js `:3000` (fresh production build of the deployed HEAD), Host `:5088`
 - Source corrections: **not modified by this task** — deployment and verification only. The only added files are verification scripts and evidence.
 
 ## Verification summary
@@ -14,7 +15,7 @@
 | New model tests (`preview-registry-name`, `preview-currency-model`) | PASS — 6/6 | `evidence-focused-tests.log` |
 | Full preview model suite | PASS — 100/100 | `evidence-focused-tests.log` |
 | Architecture guards | 8/11 pass; 3 failures are the unchanged pre-existing debt (FE-FOLDER-001/002, FE-SIZE); zero matches for `design-preview`/preview files | `evidence-architecture-guards.log` |
-| Consolidated build | PASS — compiled successfully in 11.5 s | `evidence-frontend-build.log` |
+| Consolidated build | PASS — compiled successfully in 12.2 s | `evidence-frontend-build.log` |
 | Architect browser verifier (U01) | PASS — 10 registry languages, 1 visible name input, RTL UI | `evidence-compact-languages.log` |
 | U01/U02/U03 browser verification | PASS — 17/17 checks | `currency-ownership-evidence.json`, `evidence-currency-ownership.log` |
 | Runtime availability | fa/en/ru + both owner contexts 200; Host health 200 | `evidence-server-health.log` |
@@ -71,6 +72,7 @@
 
 - U02 mismatch/repair and review-rejection rows are NOT_RUN in the browser because the preview cannot author a conflicting currency once authorship inherits and locks. Their logic is unit-tested (6/6 new tests, 100/100 total). No source was changed to manufacture a fixture, per the "do not reimplement" instruction.
 - Historical evidence (including the original A48 run) is preserved unchanged.
+- All U01/U02/U03 checks were re-executed on the final deployed HEAD (`b04927957`) after preserving the concurrent architect commit; results are identical (U01 verifier PASS, 17/17 UAT checks PASS).
 - No backend, API, database, or runtime-engine changes were made or exercised; all observed `/v1` calls were GET.
 
 ## Status
