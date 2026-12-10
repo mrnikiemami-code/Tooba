@@ -21,6 +21,7 @@ Variants: `/en/...`, `/ru/...`, and `?previewOwner=single-store` / `?previewOwne
 | Architecture guards (`npm run test:architecture`) | 8/11 pass; 3 fail = pre-existing debt only (FE-FOLDER-001 23 files, FE-FOLDER-002, FE-SIZE 13 files); none under `promotions/design-preview`; no new violations | `evidence/architecture-guards.log` |
 | Consolidated frontend build (`npm run build`) | PASS — “✓ Compiled successfully in 10.9s” | `evidence/frontend-build.log` |
 | Browser acceptance (Playwright, real app) | PASS — 42/42 checks, 26+ screenshots | `evidence/browser-evidence.json`, `evidence/screens/` |
+| Selection dialog single-scroll (owner-required design fix) | PASS — 4/4 checks at desktop and 390 px; one scroll region, dialog and page never scroll | `evidence/single-scroll-evidence.json`, `evidence/single-scroll-run.log`, `evidence/screens/single-scroll-{desktop,narrow}.png` |
 | No API/DB mutations | PASS — all 5 captured `/v1/*` requests GET; 0 mutating | `evidence/browser-evidence.json` (`network`) |
 | Backend/database scope | NONE under `src/backend`, `*.sql`, migrations | `evidence/scope-check.log` |
 | Preview availability | 200 for fa/en/ru and both owner contexts; Host health 200 | `evidence/server-health.log` |
@@ -102,6 +103,14 @@ Central localization resources (registry-driven, fa/en/ru + fallback):
 
 - `src/frontend/lib/i18n/promotion-preview-messages.ts` (new)
 - `src/frontend/lib/i18n/promotion-simulator-messages.ts` (new)
+
+Shared design-system single-scroll fix (owner directive: exactly one scroll per dialog):
+
+- `src/frontend/design-system/primitives/overlays.tsx` — optional `contained` Dialog mode (non-scrolling dialog, flex body, background scroll lock)
+- `src/frontend/design-system/app-grid-selection/AppGridSelectionDialog.tsx` — uses contained mode; one flexed grid body
+- `src/frontend/design-system/app-data-grid/AppDataGrid.tsx` — optional `autoHeight` grid mode
+- `src/frontend/design-system/app-data-grid/theme.css` — grid auto-height inside contained dialogs
+- `docs/opencode/tasks/TOOBA-S11-A-FINAL-UI-PREVIEW/evidence/verify-single-scroll.cjs` — browser check for the single-scroll rule
 
 Prior-task evidence fix mandated by this task (§13):
 

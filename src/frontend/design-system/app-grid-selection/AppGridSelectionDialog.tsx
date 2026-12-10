@@ -612,8 +612,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   };
 
   return (
-    <Dialog open={open} onClose={() => void closeDialog()} title={title} showCloseButton={false} size="2xl">
-      <div className="min-w-0 space-y-3" data-testid={testId} dir={direction} lang={culture}>
+    <Dialog open={open} onClose={() => void closeDialog()} title={title} showCloseButton={false} size="2xl" contained>
+      <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid={testId} data-app-grid-contained="" dir={direction} lang={culture}>
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={title}>
@@ -710,7 +710,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         ) : null}
 
         <div
-          className="max-h-[62vh] min-h-[18rem] overflow-auto"
+          className="min-h-[10rem] flex-1 overflow-auto"
           data-testid={`${testId}-grid`}
           inert={Boolean((boundedMatching && allMatchingLoading) || (serverSelection && (serverBusy || serverPreview || retryDelta || serverCommittedRef.current)))}
           onPointerDown={(event) => {
@@ -720,6 +720,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           {matchingLocked || (serverSelection && (!open || !serverSession)) ? null : tab === "all" ? (
             <AppDataGrid
               {...allGrid}
+              autoHeight
               culture={culture}
               key={pickerOptions ? "picker-all" : undefined}
               rowCountNoun={rowNoun}
@@ -743,6 +744,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           ) : (
             <AppDataGrid
               {...selectedGrid}
+              autoHeight
               culture={culture}
               key={pickerOptions ? "picker-selected" : undefined}
               rowCountNoun={rowNoun}

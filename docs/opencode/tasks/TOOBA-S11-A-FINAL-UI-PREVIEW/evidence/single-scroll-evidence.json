@@ -1,0 +1,62 @@
+{
+  "checks": [
+    {
+      "id": "single-scroll:desktop",
+      "pass": true,
+      "detail": {
+        "dialogScrolls": false,
+        "dialogOverflowY": "hidden",
+        "bodyOverflow": "hidden",
+        "gridFound": true,
+        "wrapperScrolls": true,
+        "scrollables": [
+          {
+            "testid": "promotion-condition-offer-selector-grid",
+            "cls": "min-h-[10rem] flex-1 overflow-auto",
+            "overflowY": "auto",
+            "scrollHeight": 857,
+            "clientHeight": 449,
+            "barWidth": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "scroll-restore:desktop",
+      "pass": true,
+      "detail": {
+        "bodyOverflow": "",
+        "dialogOpen": false
+      }
+    },
+    {
+      "id": "single-scroll:narrow",
+      "pass": true,
+      "detail": {
+        "dialogScrolls": false,
+        "dialogOverflowY": "hidden",
+        "bodyOverflow": "hidden",
+        "gridFound": true,
+        "wrapperScrolls": true,
+        "scrollables": [
+          {
+            "testid": "promotion-condition-offer-selector-grid",
+            "cls": "min-h-[10rem] flex-1 overflow-auto",
+            "overflowY": "auto",
+            "scrollHeight": 1070,
+            "clientHeight": 493,
+            "barWidth": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "scroll-restore:narrow",
+      "pass": true,
+      "detail": {
+        "bodyOverflow": "",
+        "dialogOpen": false
+      }
+    }
+  ]
+}

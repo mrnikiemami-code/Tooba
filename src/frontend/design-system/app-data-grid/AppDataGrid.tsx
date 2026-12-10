@@ -112,6 +112,11 @@ export interface AppDataGridProps<T extends { id: string }> {
    * بلندتر می‌کند و رفتار گریدهای دیگر را تغییر نمی‌دهد.
    */
   rowHeight?: number;
+  /**
+   * «autoHeight» گرید را به ارتفاع محتوا می‌کشد تا ناحیهٔ اسکرولِ بیرونی (مثلاً بدنهٔ دیالوگ
+   * تک‌اسکروله) تنها اسکرول‌کننده باشد؛ هرگز دو اسکرول تودرتو نمی‌سازد.
+   */
+  autoHeight?: boolean;
 }
 
 const GRID_ROW_HEIGHT = 56;
@@ -150,6 +155,7 @@ export function AppDataGrid<T extends { id: string }>({
   externalFilterFields = [],
   statusFilterOptions = [],
   rowHeight = GRID_ROW_HEIGHT,
+  autoHeight = false,
 }: AppDataGridProps<T>) {
   const capabilities = useMemo(() => resolveAppGridCapabilities(capabilitiesInput), [capabilitiesInput]);
   const messages = useMemo(
@@ -993,9 +999,10 @@ export function AppDataGrid<T extends { id: string }>({
         </div>
       ) : null}
 
-      <div data-app-grid-viewport className="ag-theme-quartz ag-theme-tooba w-full">
+      <div data-app-grid-viewport data-app-grid-autoheight={autoHeight ? "" : undefined} className="ag-theme-quartz ag-theme-tooba w-full">
         <AgGridReact<T>
           theme="legacy"
+          domLayout={autoHeight ? "autoHeight" : "normal"}
           rowHeight={rowHeight}
           headerHeight={GRID_HEADER_HEIGHT}
           popupParent={popupParent ?? undefined}

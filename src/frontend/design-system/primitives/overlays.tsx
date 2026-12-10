@@ -124,6 +124,7 @@ export function Dialog({
   children,
   showCloseButton = true,
   size = "md",
+  contained = false,
 }: {
   title: string;
   open: boolean;
@@ -132,6 +133,11 @@ export function Dialog({
   /** وقتی دکمه‌های صریح در children هست، دکمهٔ پیش‌فرض «بستن» را پنهان کنید. */
   showCloseButton?: boolean;
   size?: "md" | "lg" | "xl" | "2xl";
+  /**
+   * Single-scroll mode: the dialog itself never scrolls; children own one scroll region
+   * (e.g. a grid body). Background page scroll is locked while open.
+   */
+  contained?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -140,6 +146,12 @@ export function Dialog({
     if (open && !node.open) node.showModal();
     if (!open && node.open) node.close();
   }, [open]);
+  useEffect(() => {
+    if (!contained || !open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [contained, open]);
   // Native <dialog> defaults to width:fit-content, so long fa copy stays one line and clips.
   // Cap with max-w + w-full and min-w-0 so paragraphs wrap to the next line inside the box.
   const widthClass =
@@ -153,7 +165,10 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      style={{ position: "fixed", inset: 0, margin: "auto", height: "fit-content", maxHeight: "calc(100dvh - 2rem)" }}
+      style={{
+        position: "fixed", inset: 0, margin: "auto", height: "fit-content", maxHeight: "calc(100dvh - 2rem)",
+        ...(contained ? { display: "flex", flexDirection: "column", overflow: "hidden" } : null),
+      }}
       onClose={onClose}
       onCancel={(event) => {
         // Native Escape closes the dialog before React can update the owning state.
@@ -162,12 +177,13 @@ export function Dialog({
         onClose();
       }}
       className={cn(
-        "z-[var(--z-modal)] box-border overflow-x-hidden overflow-y-auto whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds",
+        "z-[var(--z-modal)] box-border overflow-x-hidden whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds",
+        contained ? "overflow-hidden" : "overflow-y-auto",
         widthClass,
       )}
     >
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
-      <div className="min-w-0 w-full whitespace-normal break-words">{children}</div>
+      <h2 className="mb-3 shrink-0 text-lg font-semibold">{title}</h2>
+      <div className={cn("min-w-0 w-full whitespace-normal break-words", contained && "flex min-h-0 flex-1 flex-col")}>{children}</div>
       {showCloseButton ? (
         <div className="mt-4 flex justify-end">
           <Button type="button" tone="secondary" onClick={onClose}>

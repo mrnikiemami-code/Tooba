@@ -66,6 +66,12 @@
   height: var(--app-grid-body-height);
 }
 
+/* Inside a contained dialog (single-scroll), the grid grows to content and the dialog's
+   flexed body is the only scrolling region — never a second scrollbar on the dialog itself. */
+[data-app-grid-contained] [data-app-grid-viewport] {
+  height: auto;
+}
+
 [data-app-grid-viewport] .ag-theme-tooba {
   width: 100%;
   height: 100%;
