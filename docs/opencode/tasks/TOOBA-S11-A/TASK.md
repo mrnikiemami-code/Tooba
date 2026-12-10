@@ -60,3 +60,16 @@ Mandatory in S11-A; canonical decision: docs/architecture/COMPOSABLE-PROMOTION-E
   - S11A-L02: shared multilingual content input and stable language IDs; no economic fields translated.
   - S11A-L03: actual RTL/LTR and a registered non-fa/en language when available; same sample economic result across languages. Explicit NOT_RUN/BLOCKED for unavailable language or resources; never fabricate acceptance.
 - This is a design-preview amendment, not authorization for new economic runtime, schema changes, local environment changes or additional unrelated rebuilds. Include evidence for the three cases in the final report and stop for owner design approval.
+
+## Owner-approved amendment — PROMO-BENEFIT-TARGET-001 (2026-12-10)
+
+Canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §14, commit 6d34ce43ea00d9eb57f3966531ab440b14b2da54. Apply to the S11-A design preview; preserve original evidence and acceptance criteria. If S11-A implementation has already stopped, report the delta against this decision for architect review instead of restarting unrelated work.
+
+- Each independent rule is a selectable tab; show only its own condition summary and benefits, keyed by stable rule ID. Benefit editor does not create/manage rules. No new Goods tab and no new AND/OR/NOT UI for Conditions. Each benefit owns its target.
+- Percentage and fixed-amount benefits have three target options: qualifying items from this rule; whole cart (platform/SingleStore) or all seller-owned items in cart (seller campaign); independently selected eligible items. Use owner-scoped shared selectors. Qualifying items option enabled only if the same rule has a valid product-selecting condition (Product/Variant/Brand/Category/Offer or selected-product quantity). Non-product conditions do not establish qualifying lines. Incomplete or ambiguous target is invalid, never silently expanded to all cart.
+- Show context-sensitive cart labels and enforce design scope. The illustrative 3m seller A + 2m seller B basket yields 500k platform / 300k A / 200k B at 10%, absent other caps. Do not change existing condition fact scope, economic runtime, schema or owner policies.
+- Supplemental design acceptance:
+  - S11A-T01: independent rule tabs, stable per-rule benefits and read-only condition summary; no new Goods tab.
+  - S11A-T02: matched-items option enabled for valid product selection, disabled for basket amount/weight/item count/first purchase alone; invalidated saved target shown as incomplete with no automatic expansion.
+  - S11A-T03: correct platform, seller and SingleStore cart labels/scope; separate selected-item target and illustrative cross-item example; no cross-seller benefit.
+- Record PASS/FAIL/NOT_RUN with actual design evidence, not production runtime claims. Other reward unit/repetition, gift, bundle and stacking details remain subject to their own owner decisions. No additional unrelated build/retest loop.
