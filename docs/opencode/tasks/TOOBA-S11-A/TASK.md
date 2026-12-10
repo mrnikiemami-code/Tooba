@@ -150,3 +150,12 @@ Canonical architecture §20, commit 27f15dc92fbf5a51f778524c925ea6f15504119d. Sh
 - S11A-SH01: preview three types, eligible methods all/selected, free=100%, 80k at 50% => 40k remaining, fixed 30k => 50k remaining, floor zero, no product-target selector.
 - S11A-SH02: show A/B/C shipping costs 80k/120k/100k, platform free shipping => 0 when all eligible, seller A free shipping => 220k total remaining; method change re-evaluation and unresolved/missing quote state. Illustrative common currency only.
 - S11A-SH03: clearly gate unresolved multi-group fixed amount basis, tax, consolidated allocation, stacking, rounding and returns for owner contract design. Actual execution and financial proof NOT_RUN in S11-A. Preserve prior evidence and acceptance IDs, no production runtime or new build loop.
+
+
+## Owner-approved amendment — PROMO-BENEFIT-CASHBACK-001 (2026-12-10)
+
+Canonical architecture §21, commit 59e969bb0c1974136ee232fc5cfe9ed14d7c8974. Cashback is deferred non-withdrawable purchase credit in the shared platform customer Wallet, not bank payout, current order discount or separate seller wallet. Two authoring types: percentage and fixed amount, using the three §14 targets and authorized seller/platform scope. Percentage base is eligible net goods after direct discounts, excluding shipping, tax and gift value. Existing funding and Limits tabs apply.
+
+- S11A-CA01: two types and three targets; 5m goods minus 1m direct discount => 4m base, 10% => 400k future credit; payable unchanged by cashback. No implicit FX or seller-scope expansion.
+- S11A-CA02: illustrative pending entitlement after successful payment, unlock after fulfillment and return-window expiry, purchase use only later with authorized sellers; no bank withdrawal, separate seller wallet or automatic credit in preview. Funding attribution remains distinct from consumption seller.
+- S11A-CA03: explicitly gate real P32 execution on Wallet/Order/Returns/Settlement contracts and idempotent lifecycle proof; pending policies include fixed-amount application/repetition, prior credit spend basis, partial fulfillment/returns, late reversal, expiry, redemption scope/currency and settlement. No guessed financial defaults or reuse of refund-only port. Design evidence only; actual ledger/checkout execution NOT_RUN. Preserve previous acceptance and no unrelated rebuild loop.
