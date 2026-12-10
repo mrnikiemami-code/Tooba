@@ -1,0 +1,64 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="6bfe6641-8d95-4e5d-a45b-8bdf37ad1964" name="User@USER-PC 2026-12-10 07:49:20" runUser="USER-PC\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-10T07:49:20.2853629+03:30" queuing="2026-12-10T07:49:20.2853631+03:30" start="2026-12-10T07:49:17.0359171+03:30" finish="2026-12-10T07:49:20.4624568+03:30" />
+  <TestSettings name="default" id="f8e13232-fde7-4df3-a47f-c40e74f7999e">
+    <Deployment runDeploymentRoot="User_USER-PC_2026-12-10_07_49_20" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="6f4175de-914c-4e13-8439-f7a204fc06e0" testId="350c2b52-d711-0814-b2bf-37609f10f5bc" testName="Tooba.Host.Tests.CampaignCustomerEligibilityPostgresTests.Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions(marketplace: True)" computerName="USER-PC" duration="00:00:02.0045970" startTime="2026-12-10T07:49:17.6181282+03:30" endTime="2026-12-10T07:49:19.6268302+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6f4175de-914c-4e13-8439-f7a204fc06e0">
+      <Output>
+        <StdOut>Real owner probe, exclusion priority, negative/retired fail-closed, wrong scope and outage verified.&#xD;
+Independent eligibility fixture cleanup verified.</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="9b351758-dbe1-4c69-b1e2-fef03d582d54" testId="7a5b7f01-ea95-0b60-d542-1a48b12cf69a" testName="Tooba.Host.Tests.CampaignCustomerEligibilityPostgresTests.Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions(marketplace: False)" computerName="USER-PC" duration="00:00:00.7758294" startTime="2026-12-10T07:49:19.6316940+03:30" endTime="2026-12-10T07:49:20.4034112+03:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9b351758-dbe1-4c69-b1e2-fef03d582d54">
+      <Output>
+        <StdOut>Real owner probe, exclusion priority, negative/retired fail-closed, wrong scope and outage verified.&#xD;
+Independent eligibility fixture cleanup verified.</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Tooba.Host.Tests.CampaignCustomerEligibilityPostgresTests.Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions(marketplace: True)" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="350c2b52-d711-0814-b2bf-37609f10f5bc">
+      <Execution id="6f4175de-914c-4e13-8439-f7a204fc06e0" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.CampaignCustomerEligibilityPostgresTests" name="Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions" />
+    </UnitTest>
+    <UnitTest name="Tooba.Host.Tests.CampaignCustomerEligibilityPostgresTests.Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions(marketplace: False)" storage="d:\users\user\source\repos\sarvnewver-opencode-iso-002\src\backend\host\tooba.host.tests\bin\debug\net8.0\tooba.host.tests.dll" id="7a5b7f01-ea95-0b60-d542-1a48b12cf69a">
+      <Execution id="9b351758-dbe1-4c69-b1e2-fef03d582d54" />
+      <TestMethod codeBase="D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="Tooba.Host.Tests.CampaignCustomerEligibilityPostgresTests" name="Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="350c2b52-d711-0814-b2bf-37609f10f5bc" executionId="6f4175de-914c-4e13-8439-f7a204fc06e0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7a5b7f01-ea95-0b60-d542-1a48b12cf69a" executionId="9b351758-dbe1-4c69-b1e2-fef03d582d54" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="2" executed="2" passed="2" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.3+b1b99bdeb3 (64-bit .NET 8.0.24)&#xD;
+[xUnit.net 00:00:00.14]   Discovering: Tooba.Host.Tests&#xD;
+[xUnit.net 00:00:00.30]   Discovered:  Tooba.Host.Tests&#xD;
+[xUnit.net 00:00:00.31]   Starting:    Tooba.Host.Tests&#xD;
+{"Timestamp":"2026-12-10T04:19:18.6018247\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.Host","Message":"AccessControl InMemory Marketplace projection recovery eligible=True users=3 tenantMembers=1 partyMembers=2","State":{"Message":"AccessControl InMemory Marketplace projection recovery eligible=True users=3 tenantMembers=1 partyMembers=2","Eligible":true,"Users":3,"TenantMembers":1,"PartyMembers":2,"{OriginalFormat}":"AccessControl InMemory Marketplace projection recovery eligible={Eligible} users={Users} tenantMembers={TenantMembers} partyMembers={PartyMembers}"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:18.6324467\u002B00:00","EventId":1,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting starting","State":{"Message":"Hosting starting","{OriginalFormat}":"Hosting starting"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:18.6737437\u002B00:00","EventId":2,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting started","State":{"Message":"Hosting started","{OriginalFormat}":"Hosting started"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:19.6229716\u002B00:00","EventId":3,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopping","State":{"Message":"Hosting stopping","{OriginalFormat}":"Hosting stopping"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:19.6232634\u002B00:00","EventId":3,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopping","State":{"Message":"Hosting stopping","{OriginalFormat}":"Hosting stopping"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:19.6234340\u002B00:00","EventId":4,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopped","State":{"Message":"Hosting stopped","{OriginalFormat}":"Hosting stopped"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:19.6234340\u002B00:00","EventId":4,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopped","State":{"Message":"Hosting stopped","{OriginalFormat}":"Hosting stopped"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.0315675\u002B00:00","EventId":0,"LogLevel":"Information","Category":"Tooba.Host","Message":"AccessControl InMemory projection recovery eligible=True users=3 tenantMembers=1 partyMembers=2","State":{"Message":"AccessControl InMemory projection recovery eligible=True users=3 tenantMembers=1 partyMembers=2","Eligible":true,"Users":3,"TenantMembers":1,"PartyMembers":2,"{OriginalFormat}":"AccessControl InMemory projection recovery eligible={Eligible} users={Users} tenantMembers={TenantMembers} partyMembers={PartyMembers}"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.0346294\u002B00:00","EventId":1,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting starting","State":{"Message":"Hosting starting","{OriginalFormat}":"Hosting starting"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.0455993\u002B00:00","EventId":2,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting started","State":{"Message":"Hosting started","{OriginalFormat}":"Hosting started"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.4024748\u002B00:00","EventId":3,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopping","State":{"Message":"Hosting stopping","{OriginalFormat}":"Hosting stopping"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.4026132\u002B00:00","EventId":4,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopped","State":{"Message":"Hosting stopped","{OriginalFormat}":"Hosting stopped"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.4026124\u002B00:00","EventId":3,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopping","State":{"Message":"Hosting stopping","{OriginalFormat}":"Hosting stopping"},"Scopes":[]}&#xD;
+{"Timestamp":"2026-12-10T04:19:20.4026523\u002B00:00","EventId":4,"LogLevel":"Debug","Category":"Microsoft.Extensions.Hosting.Internal.Host","Message":"Hosting stopped","State":{"Message":"Hosting stopped","{OriginalFormat}":"Hosting stopped"},"Scopes":[]}&#xD;
+[xUnit.net 00:00:03.11]   Finished:    Tooba.Host.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

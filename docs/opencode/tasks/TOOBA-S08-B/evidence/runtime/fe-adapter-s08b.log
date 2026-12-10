@@ -1,0 +1,16 @@
+(node:31840) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-customer-audience/api/audience-assignment-adapter.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ explicit delta writes real revisions and never stages ids (2.714ms)
+✔ stale revision is rejected before any write (0.3448ms)
+✔ all matching reuses one prepared operation identity and its filter (0.3425ms)
+✔ unsupported bulk predicates are refused, not approximated (0.1666ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 125.5552

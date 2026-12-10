@@ -1,0 +1,13 @@
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:12.19]     Tooba.Host.Tests.CampaignCustomerAuthorizationHttpTests.Revoked_capability_and_unavailable_authority_fail_closed_through_host_http(marketplace: False) [SKIP]
+[xUnit.net 00:00:12.20]     Tooba.Host.Tests.CampaignCustomerAuthorizationHttpTests.Revoked_capability_and_unavailable_authority_fail_closed_through_host_http(marketplace: True) [SKIP]
+  Skipped Tooba.Host.Tests.CampaignCustomerAuthorizationHttpTests.Revoked_capability_and_unavailable_authority_fail_closed_through_host_http(marketplace: False) [1 ms]
+  Skipped Tooba.Host.Tests.CampaignCustomerAuthorizationHttpTests.Revoked_capability_and_unavailable_authority_fail_closed_through_host_http(marketplace: True) [1 ms]
+WARNING: Overwriting results file: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-B\evidence\runtime\campaign-http-s08b.trx
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-B\evidence\runtime\campaign-http-s08b.trx
+
+Passed!  - Failed:     0, Passed:     2, Skipped:     2, Total:     4, Duration: 11 s - Tooba.Host.Tests.dll (net8.0)

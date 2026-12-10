@@ -1,0 +1,49 @@
+{
+  "generatedFor": "TOOBA-S08-B final acceptance",
+  "principle": "Non-destructive retirement only for browser references; every automated fixture deletes exactly its own journaled IDs and asserts absence.",
+  "browserEvidenceReferences": [
+    {
+      "code": "S08B-UI-LVL",
+      "kind": "MembershipLevel",
+      "id": "01a25e2f-21c8-7000-a0b1-2c4942ae1a3d",
+      "createdRevision": 1,
+      "retiredRevision": 2,
+      "disposition": "retired via real POST /v1/admin/customer-audience/references/MembershipLevel/{id}/retire"
+    },
+    {
+      "code": "S08B-UI-GRP",
+      "kind": "CustomerGroup",
+      "id": "01a25e2f-2304-7000-919e-89d403a89f61",
+      "createdRevision": 1,
+      "retiredRevision": 2,
+      "disposition": "retired via real POST /v1/admin/customer-audience/references/CustomerGroup/{id}/retire"
+    }
+  ],
+  "postcheck": {
+    "activeListSearchS08B-UI": { "totalCount": 0, "rows": [] },
+    "note": "History intentionally retained; no hard delete and no broad SQL was issued."
+  },
+  "automatedFixtures": [
+    {
+      "test": "CustomerAudiencePrivateHttpTests.Real_module_routes_enforce_owner_grants_and_read_exact_members",
+      "cleanup": "temp journal tooba-s08-http-<db>.json; deletes exact parties/capabilities/roles/assignments/role permissions/ceilings/checkouts/orders/masters/labels/periods/states/bulk rows; asserts absence; journal removed"
+    },
+    {
+      "test": "CustomerAudiencePrivateHttpTests.Real_module_management_lifecycle_round_trips_and_rejects_stale_or_retired",
+      "cleanup": "temp journal tooba-s08-http-mgmt-<db>.json; deletes exact created masters/labels/periods/states/role/checkouts/party; asserts absence; journal removed"
+    },
+    {
+      "test": "CampaignCustomerSellerFixtureHttpTests (both cases)",
+      "cleanup": "explicit journal path; deletes exact campaigns/trees/sets/sessions/members/checkouts/roles/grants and the two audience masters; asserts absence; journal removed"
+    },
+    {
+      "test": "CampaignCustomerEligibilityPostgresTests.Typed_eligibility_uses_the_real_tree_and_owner_membership_in_both_editions",
+      "cleanup": "temp journal tooba-s08b-eligibility-<db>.json; deletes exact campaigns/rules/trees/sets/members and masters/labels/periods/states; asserts absence; journal removed"
+    }
+  ],
+  "residual": {
+    "journalsRemaining": 0,
+    "unfinishedBulkOperations": 0,
+    "note": "All bulk provider fixtures drain/expire their own operations; the supplement asserts zero residual staged rows per operation."
+  }
+}

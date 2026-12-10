@@ -1,0 +1,6 @@
+date(UTC): 2026-12-09T14:36:20Z
+host /health: 200
+next / : 308
+next /fa : 200
+next /admin : 200
+postgres: docker exec postgres-db pg_isready -> ok (5432 listening)

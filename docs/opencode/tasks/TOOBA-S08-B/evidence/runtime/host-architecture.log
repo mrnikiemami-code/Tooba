@@ -1,0 +1,999 @@
+Test run for D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\bin\Debug\net8.0\Tooba.Host.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.46]     Tooba.Host.Tests.Architecture.MediaModuleAmsc001W3CertGuardTests.Media_is_microservice_extractable_with_zero_foreign_coupling [FAIL]
+[xUnit.net 00:00:00.46]     Tooba.Host.Tests.Architecture.HostAdminAmcW16R1GuardTests.Host_Admin_count_and_W17_through_W20_artifacts_present [FAIL]
+[xUnit.net 00:00:00.46]     Tooba.Host.Tests.Architecture.StoreContextModuleAmsc001W2StructureGuardTests.StoreContext_contract_keeps_default_currency_semantics_only [FAIL]
+  Failed Tooba.Host.Tests.Architecture.MediaModuleAmsc001W3CertGuardTests.Media_is_microservice_extractable_with_zero_foreign_coupling [6 ms]
+  Error Message:
+   unexpected foreign reference: ..\..\Party\Tooba.Party.Contracts\Tooba.Party.Contracts.csproj
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.MediaModuleAmsc001W3CertGuardTests.Media_is_microservice_extractable_with_zero_foreign_coupling() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\MediaModuleAmsc001W3CertGuardTests.cs:line 276
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW16R1GuardTests.Host_Admin_count_and_W17_through_W20_artifacts_present [5 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW16R1GuardTests.Host_Admin_count_and_W17_through_W20_artifacts_present() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW16R1GuardTests.cs:line 88
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.StoreContextModuleAmsc001W2StructureGuardTests.StoreContext_contract_keeps_default_currency_semantics_only [4 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "using Tooba.BuildingBlocks;\r\n\r\nnamespace "···
+Not found: "string? SalesChannel);"
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.StoreContextModuleAmsc001W2StructureGuardTests.StoreContext_contract_keeps_default_currency_semantics_only() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\StoreContextModuleAmsc001W2StructureGuardTests.cs:line 302
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.47]     Tooba.Host.Tests.Architecture.HostAdminAmcW16R1GuardTests.Category_readiness_uses_Domain_non_throwing_API_without_hierarchy_duplication [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW16R1GuardTests.Category_readiness_uses_Domain_non_throwing_API_without_hierarchy_duplication [< 1 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Catalog\Tooba.Catalog.Domain\CatalogCategoryTreeRules.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminAmcW16R1GuardTests.Category_readiness_uses_Domain_non_throwing_API_without_hierarchy_duplication() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW16R1GuardTests.cs:line 33
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.47]     Tooba.Host.Tests.Architecture.HostAdminAmcW30PwTaxonomyGuardTests.Taxonomy_routes_owned_by_ProductWorkspace_and_absent_from_Host [FAIL]
+[xUnit.net 00:00:00.47]     Tooba.Host.Tests.Architecture.HostAdminCanon001GuardTests.Contract_files_expose_no_persistence_types [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW30PwTaxonomyGuardTests.Taxonomy_routes_owned_by_ProductWorkspace_and_absent_from_Host [6 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW30PwTaxonomyGuardTests.Taxonomy_routes_owned_by_ProductWorkspace_and_absent_from_Host() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW30PwTaxonomyGuardTests.cs:line 25
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminCanon001GuardTests.Contract_files_expose_no_persistence_types [5 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Party\Tooba.Party.Contracts\IPartyAdminSellerReadGateway.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminCanon001GuardTests.Contract_files_expose_no_persistence_types() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminCanon001GuardTests.cs:line 110
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.47]     Tooba.Host.Tests.Architecture.HostAdminAmcW30PwTaxonomyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW30PwTaxonomyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [7 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW30PwTaxonomyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW30PwTaxonomyGuardTests.cs:line 107
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.50]     Tooba.Host.Tests.Architecture.HostConfigurationAmcW1GuardTests.Configuration_exact_nine_files_one_type_each_exact_namespace [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostConfigurationAmcW1GuardTests.Configuration_exact_nine_files_one_type_each_exact_namespace [4 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                      ↓ (pos 1)
+Expected: ["ControlPlaneRegistry.cs", "MarketplaceOptions.cs", "PlatformOptionsValidator.cs", "PostgreSqlOptions.cs", "SingleStoreOptions.cs", ···]
+Actual:   ["ControlPlaneRegistry.cs", "DualEditionDevTarget.cs", "MarketplaceAdminDevOptions.cs", "MarketplaceOptions.cs", "MarketplaceReferenceDataOptions.cs", ···]
+                                      ↑ (pos 1)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostConfigurationAmcW1GuardTests.Configuration_exact_nine_files_one_type_each_exact_namespace() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostConfigurationAmcW1GuardTests.cs:line 50
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.51]     Tooba.Host.Tests.Architecture.HostAdminAmcCheckoutAbuseGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcCheckoutAbuseGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcCheckoutAbuseGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcCheckoutAbuseGuardTests.cs:line 43
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.51]     Tooba.Host.Tests.Architecture.HostAdminAmcStoreLandingGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcStoreLandingGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcStoreLandingGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcStoreLandingGuardTests.cs:line 33
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.StoreContextModuleAmsc001W2StructureGuardTests.StoreContext_production_members_carry_persian_xml_documentation [FAIL]
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.HostAdminAmcStoreMenuGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.HostAdminAmcW20GuardTests.W19_aggregate_GET_and_ProductWorkspace_route_count_preserved [FAIL]
+  Failed Tooba.Host.Tests.Architecture.StoreContextModuleAmsc001W2StructureGuardTests.StoreContext_production_members_carry_persian_xml_documentation [2 ms]
+  Error Message:
+   Tooba.StoreContext.Contracts/Current/StoreCommerceContext.cs: summary at line 23 has no Persian prose: '    public IReadOnlyList<string>? AllowedMarkets { get; init; }'
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.StoreContextModuleAmsc001W2StructureGuardTests.StoreContext_production_members_carry_persian_xml_documentation() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\StoreContextModuleAmsc001W2StructureGuardTests.cs:line 343
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcStoreMenuGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcStoreMenuGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcStoreMenuGuardTests.cs:line 34
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW20GuardTests.W19_aggregate_GET_and_ProductWorkspace_route_count_preserved [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW20GuardTests.W19_aggregate_GET_and_ProductWorkspace_route_count_preserved() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW20GuardTests.cs:line 48
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.HostConfigurationAmcCertGuardTests.Configuration_certified_exact_tree_binding_failfast_and_boundaries [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostConfigurationAmcCertGuardTests.Configuration_certified_exact_tree_binding_failfast_and_boundaries [5 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                      ↓ (pos 1)
+Expected: ["ControlPlaneRegistry.cs", "MarketplaceOptions.cs", "PlatformOptionsValidator.cs", "PostgreSqlOptions.cs", "SingleStoreOptions.cs", ···]
+Actual:   ["ControlPlaneRegistry.cs", "DualEditionDevTarget.cs", "MarketplaceAdminDevOptions.cs", "MarketplaceOptions.cs", "MarketplaceReferenceDataOptions.cs", ···]
+                                      ↑ (pos 1)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostConfigurationAmcCertGuardTests.Configuration_certified_exact_tree_binding_failfast_and_boundaries() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostConfigurationAmcCertGuardTests.cs:line 44
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.HostAdminAmcW36StoreAppearanceGuardTests.Host_Admin_count_15_KEEP_platform_floor_StoreAppearance_evacuated [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW36StoreAppearanceGuardTests.Host_Admin_count_15_KEEP_platform_floor_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW36StoreAppearanceGuardTests.Host_Admin_count_15_KEEP_platform_floor_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW36StoreAppearanceGuardTests.cs:line 60
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.HostAdminAmcW29PwIdentityGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW29PwIdentityGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW29PwIdentityGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW29PwIdentityGuardTests.cs:line 108
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.53]     Tooba.Host.Tests.Architecture.HostAdminAmcW36StoreAppearanceGuardTests.Store_appearance_settings_owned_by_Catalog_and_absent_from_Host_Admin [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW36StoreAppearanceGuardTests.Store_appearance_settings_owned_by_Catalog_and_absent_from_Host_Admin [< 1 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW36StoreAppearanceGuardTests.Store_appearance_settings_owned_by_Catalog_and_absent_from_Host_Admin() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW36StoreAppearanceGuardTests.cs:line 45
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.60]     Tooba.Host.Tests.Architecture.HostAdminAmcW6GuardTests.FacetDirectory_uses_Result_not_exceptions_or_message_as_code [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW6GuardTests.FacetDirectory_uses_Result_not_exceptions_or_message_as_code [17 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Catalog\Tooba.Catalog.Domain\CatalogDomain.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminAmcW6GuardTests.FacetDirectory_uses_Result_not_exceptions_or_message_as_code() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW6GuardTests.cs:line 129
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.60]     Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_owns_its_http_surface_with_zero_host_http_ownership [FAIL]
+  Failed Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_owns_its_http_surface_with_zero_host_http_ownership [77 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 25
+Actual:   30
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_owns_its_http_surface_with_zero_host_http_ownership() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\FulfillmentModuleAmsc001W3CertGuardTests.cs:line 415
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.61]     Tooba.Host.Tests.Architecture.HostAdminAmcW19R1GuardTests.W19_ownership_boundaries_and_counts_preserved [FAIL]
+[xUnit.net 00:00:00.61]     Tooba.Host.Tests.Architecture.HostAdminAmcW19R1GuardTests.Domain_exposes_Try_probes_sharing_core_with_throwing_APIs [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW19R1GuardTests.W19_ownership_boundaries_and_counts_preserved [6 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW19R1GuardTests.W19_ownership_boundaries_and_counts_preserved() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW19R1GuardTests.cs:line 65
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW19R1GuardTests.Domain_exposes_Try_probes_sharing_core_with_throwing_APIs [< 1 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Catalog\Tooba.Catalog.Domain\CatalogCategoryTreeRules.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminAmcW19R1GuardTests.Domain_exposes_Try_probes_sharing_core_with_throwing_APIs() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW19R1GuardTests.cs:line 41
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.62]     Tooba.Host.Tests.Architecture.HostStorefrontAmcR3GuardTests.Downstream_host_adapters_use_catalog_composer_port [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostStorefrontAmcR3GuardTests.Downstream_host_adapters_use_catalog_composer_port [< 1 ms]
+  Error Message:
+   System.IO.DirectoryNotFoundException : Could not find a part of the path 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Wishlist\Tooba.Wishlist.Application\Presentation\WishlistPresentationComposer.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostStorefrontAmcR3GuardTests.Downstream_host_adapters_use_catalog_composer_port() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostStorefrontAmcR3GuardTests.cs:line 104
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.63]     Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_owns_exactly_one_error_descriptor_per_owned_code [FAIL]
+  Failed Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_owns_exactly_one_error_descriptor_per_owned_code [2 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 91
+Actual:   131
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_owns_exactly_one_error_descriptor_per_owned_code() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\FulfillmentModuleAmsc001W3CertGuardTests.cs:line 176
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.64]     Tooba.Host.Tests.Architecture.HostSellerAmcR2GuardTests.Catalog_seller_endpoint_reachable_requests_follow_canonical_cqrs_and_validator_classification [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostSellerAmcR2GuardTests.Catalog_seller_endpoint_reachable_requests_follow_canonical_cqrs_and_validator_classification [3 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "using MediatR;\r\nusing Tooba.BuildingBlock"···
+Not found: "ListSellerCatalogVariantsQuery"
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostSellerAmcR2GuardTests.Catalog_seller_endpoint_reachable_requests_follow_canonical_cqrs_and_validator_classification() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostSellerAmcR2GuardTests.cs:line 79
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.65]     Tooba.Host.Tests.Architecture.HostSellerAmcR2GuardTests.Catalog_owns_seller_variant_model_parity_and_published_ordering [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostSellerAmcR2GuardTests.Catalog_owns_seller_variant_model_parity_and_published_ordering [< 1 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "using Microsoft.EntityFrameworkCore;\r\nusi"···
+Not found: "Take(100)"
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostSellerAmcR2GuardTests.Catalog_owns_seller_variant_model_parity_and_published_ordering() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostSellerAmcR2GuardTests.cs:line 123
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.66]     Tooba.Host.Tests.Architecture.InventoryModuleAmsc001W3CertGuardTests.Inventory_has_zero_hardcoded_fault_text_and_one_stable_code_owner [FAIL]
+[xUnit.net 00:00:00.66]     Tooba.Host.Tests.Architecture.HostStorefrontAmcR1GuardTests.Catalog_owns_template_preview_cqrs_infra_and_routes [FAIL]
+  Failed Tooba.Host.Tests.Architecture.InventoryModuleAmsc001W3CertGuardTests.Inventory_has_zero_hardcoded_fault_text_and_one_stable_code_owner [15 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 29
+Actual:   37
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.InventoryModuleAmsc001W3CertGuardTests.Inventory_has_zero_hardcoded_fault_text_and_one_stable_code_owner() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\InventoryModuleAmsc001W3CertGuardTests.cs:line 109
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostStorefrontAmcR1GuardTests.Catalog_owns_template_preview_cqrs_infra_and_routes [< 1 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "using MediatR;\r\nusing Tooba.BuildingBlock"···
+Not found: "Results.Json"
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostStorefrontAmcR1GuardTests.Catalog_owns_template_preview_cqrs_infra_and_routes() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostStorefrontAmcR1GuardTests.cs:line 68
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.66]     Tooba.Host.Tests.Architecture.HostAdminAmcW8GuardTests.Attribute_Definitions_path_namespace_exact_and_validators_classified [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW8GuardTests.Attribute_Definitions_path_namespace_exact_and_validators_classified [6 ms]
+  Error Message:
+   Assert.False() Failure
+Expected: False
+Actual:   True
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW8GuardTests.Attribute_Definitions_path_namespace_exact_and_validators_classified() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW8GuardTests.cs:line 115
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.67]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R2CertGuardTests.Fresh_certification_truth_is_recorded_in_sot_and_manifest [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R2CertGuardTests.Fresh_certification_truth_is_recorded_in_sot_and_manifest [17 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: Null
+Actual:   String
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R2CertGuardTests.Fresh_certification_truth_is_recorded_in_sot_and_manifest() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W3R2CertGuardTests.cs:line 84
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.70]     Tooba.Host.Tests.Architecture.HostGridAmcR5R1GuardTests.Catalog_owns_review_product_and_title_batch_contracts [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostGridAmcR5R1GuardTests.Catalog_owns_review_product_and_title_batch_contracts [< 1 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostGridAmcR5R1GuardTests.Catalog_owns_review_product_and_title_batch_contracts() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostGridAmcR5R1GuardTests.cs:line 41
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.70]     Tooba.Host.Tests.Architecture.HostGridAmcR5R1GuardTests.Host_Grid_remains_absent_and_R5_R1_evidence_present [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostGridAmcR5R1GuardTests.Host_Grid_remains_absent_and_R5_R1_evidence_present [5 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "{\r\n  "program": "TMAR — Tooba Microservic"···
+Not found: ""lastAcceptedTask": "TB-TMAR-HOST-GRID-AM"···
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostGridAmcR5R1GuardTests.Host_Grid_remains_absent_and_R5_R1_evidence_present() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostGridAmcR5R1GuardTests.cs:line 95
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.71]     Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_directory_stays_under_the_arch_size_ceiling [FAIL]
+  Failed Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_directory_stays_under_the_arch_size_ceiling [< 1 ms]
+  Error Message:
+   FulfillmentDirectory.cs is 1110 LOC (ARCH-SIZE-001 ceiling 800)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_directory_stays_under_the_arch_size_ceiling() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\FulfillmentModuleAmsc001W3CertGuardTests.cs:line 514
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.71]     Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_error_codes_resolve_to_localized_resources_in_both_cultures [FAIL]
+  Failed Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_error_codes_resolve_to_localized_resources_in_both_cultures [1 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "<?xml version="1.0" encoding="utf-8"?>\r\n<"···
+Not found: "name="fulfillment.dispatch.plan_required""
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_error_codes_resolve_to_localized_resources_in_both_cultures() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\FulfillmentModuleAmsc001W3CertGuardTests.cs:line 232
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.72]     Tooba.Host.Tests.Architecture.HostAdminAmcW35HoldPolicyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+[xUnit.net 00:00:00.72]     Tooba.Host.Tests.Architecture.UserPreferenceModuleAmsc001W3CertGuardTests.UserPreference_is_arch_complete_002_certified_in_manifest_and_sot [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW35HoldPolicyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW35HoldPolicyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW35HoldPolicyGuardTests.cs:line 54
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.UserPreferenceModuleAmsc001W3CertGuardTests.UserPreference_is_arch_complete_002_certified_in_manifest_and_sot [30 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                         ↓ (pos 25)
+Expected: [···, "Returns", "Settlement", "StoreContext", "Story", "Support", ···]
+Actual:   [···, "Returns", "Settlement", "Shipping", "StoreContext", "Story", ···]
+                                         ↑ (pos 25)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.UserPreferenceModuleAmsc001W3CertGuardTests.UserPreference_is_arch_complete_002_certified_in_manifest_and_sot() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\UserPreferenceModuleAmsc001W3CertGuardTests.cs:line 135
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.72]     Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_schema_and_migrations_are_unchanged [FAIL]
+  Failed Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_schema_and_migrations_are_unchanged [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                                                                                                                                                                                              ↓ (pos 11)
+Expected: [···, "20260910120000_AddConsolidatedPackages.cs", "20260910170000_AddShippingServiceCatalog.cs", "20261015120000_AddShippingOneLevelCatalog.cs", "20261016120000_AddFulfillmentShippingGroups.cs", "FulfillmentDbContextModelSnapshot.cs"]
+Actual:   [···, "20261015120000_AddShippingOneLevelCatalog.cs", "20261016120000_AddFulfillmentShippingGroups.cs", "20261022101415_ShippingTypeCatalog.Designer.cs", "20261022101415_ShippingTypeCatalog.cs", "20261022182208_AddFulfillmentOutboxPendingIndex.De"···, ···]
+                                                                                                                  ↑ (pos 11)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.FulfillmentModuleAmsc001W3CertGuardTests.Fulfillment_schema_and_migrations_are_unchanged() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\FulfillmentModuleAmsc001W3CertGuardTests.cs:line 441
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.74]     Tooba.Host.Tests.Architecture.HostAdminAmcW14R1GuardTests.Host_Admin_remains_52_and_W14R1_seo_surface_preserved [FAIL]
+[xUnit.net 00:00:00.74]     Tooba.Host.Tests.Architecture.HostAdminAmcW14R1GuardTests.Domain_owns_single_slug_normalization_core_with_Try_and_throwing_APIs [FAIL]
+[xUnit.net 00:00:00.75]     Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R2RepairGuardTests.Boundaries_stay_contracts_only_and_persistence_is_module_owned [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW14R1GuardTests.Host_Admin_remains_52_and_W14R1_seo_surface_preserved [< 1 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW14R1GuardTests.Host_Admin_remains_52_and_W14R1_seo_surface_preserved() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW14R1GuardTests.cs:line 104
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW14R1GuardTests.Domain_owns_single_slug_normalization_core_with_Try_and_throwing_APIs [< 1 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Catalog\Tooba.Catalog.Domain\CatalogCategorySlugNormalizer.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminAmcW14R1GuardTests.Domain_owns_single_slug_normalization_core_with_Try_and_throwing_APIs() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW14R1GuardTests.cs:line 32
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R2RepairGuardTests.Boundaries_stay_contracts_only_and_persistence_is_module_owned [17 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+Expected: ["20260823085546_InitialPricing.cs", "20261126170000_R10PriceChangeFacts.cs"]
+Actual:   ["20260823085546_InitialPricing.cs", "20261126170000_R10PriceChangeFacts.cs", "20261128120000_OfferPriceRetirementFact.cs"]
+                                                                                        ↑ (pos 2)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R2RepairGuardTests.Boundaries_stay_contracts_only_and_persistence_is_module_owned() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PricingModuleAmsc001W3R2RepairGuardTests.cs:line 523
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.75]     Tooba.Host.Tests.Architecture.HostMediaEvacuationGuardTests.Media_admin_authorization_uses_the_neutral_platform_seam [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostMediaEvacuationGuardTests.Media_admin_authorization_uses_the_neutral_platform_seam [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 3
+Actual:   5
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostMediaEvacuationGuardTests.Media_admin_authorization_uses_the_neutral_platform_seam() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostMediaEvacuationGuardTests.cs:line 72
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.77]     Tooba.Host.Tests.Architecture.LocalizationModuleAmsc001W3CertGuardTests.Localization_http_surface_is_module_owned_and_host_residue_is_adapter_only [FAIL]
+  Failed Tooba.Host.Tests.Architecture.LocalizationModuleAmsc001W3CertGuardTests.Localization_http_surface_is_module_owned_and_host_residue_is_adapter_only [18 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                                 ↓ (pos 1)
+Expected: ["HostLocalizationAdminAuthorizer.cs", "Program.cs", "ToobaModuleComposition.cs"]
+Actual:   ["HostLocalizationAdminAuthorizer.cs", "MarketplaceDevelopmentBootstrap.cs", "MarketplaceReferenceDataOptions.cs", "Program.cs", "ToobaModuleComposition.cs"]
+                                                 ↑ (pos 1)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.LocalizationModuleAmsc001W3CertGuardTests.Localization_http_surface_is_module_owned_and_host_residue_is_adapter_only() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\LocalizationModuleAmsc001W3CertGuardTests.cs:line 209
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.78]     Tooba.Host.Tests.Architecture.HostAdminAmcW34TemplateSeedsGuardTests.Host_Admin_count_15_StoreAppearance_and_HoldPolicy_evacuated [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW34TemplateSeedsGuardTests.Host_Admin_count_15_StoreAppearance_and_HoldPolicy_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW34TemplateSeedsGuardTests.Host_Admin_count_15_StoreAppearance_and_HoldPolicy_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW34TemplateSeedsGuardTests.cs:line 128
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.78]     Tooba.Host.Tests.Architecture.HostAdminAmcLandingPageSeedGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcLandingPageSeedGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcLandingPageSeedGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcLandingPageSeedGuardTests.cs:line 40
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.81]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R2CertGuardTests.Route_request_and_validator_matrix_truth_is_exact_and_proven_from_disk [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R2CertGuardTests.Route_request_and_validator_matrix_truth_is_exact_and_proven_from_disk [4 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R2CertGuardTests.Route_request_and_validator_matrix_truth_is_exact_and_proven_from_disk() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W3R2CertGuardTests.cs:line 119
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.81]     Tooba.Host.Tests.Architecture.WishlistModuleAmsc001W2StructureGuardTests.Manifest_records_wishlist_structure_authority_with_disk_accurate_allowlists [FAIL]
+  Failed Tooba.Host.Tests.Architecture.WishlistModuleAmsc001W2StructureGuardTests.Manifest_records_wishlist_structure_authority_with_disk_accurate_allowlists [20 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 32
+Actual:   33
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.WishlistModuleAmsc001W2StructureGuardTests.Manifest_records_wishlist_structure_authority_with_disk_accurate_allowlists() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\WishlistModuleAmsc001W2StructureGuardTests.cs:line 278
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.84]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3CertGuardTests.ProductWorkspace_host_residue_is_composition_only_and_routes_are_preserved [FAIL]
+[xUnit.net 00:00:00.84]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3CertGuardTests.ProductWorkspace_uses_canonical_result_localization_and_typed_fault_mechanisms [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3CertGuardTests.ProductWorkspace_host_residue_is_composition_only_and_routes_are_preserved [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3CertGuardTests.ProductWorkspace_host_residue_is_composition_only_and_routes_are_preserved() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W3CertGuardTests.cs:line 218
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3CertGuardTests.ProductWorkspace_uses_canonical_result_localization_and_typed_fault_mechanisms [1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 14
+Actual:   15
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3CertGuardTests.ProductWorkspace_uses_canonical_result_localization_and_typed_fault_mechanisms() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W3CertGuardTests.cs:line 132
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.86]     Tooba.Host.Tests.Architecture.HostAdminAmcW7GuardTests.Categories_path_namespace_exact_and_validators_classified [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW7GuardTests.Categories_path_namespace_exact_and_validators_classified [5 ms]
+  Error Message:
+   Assert.False() Failure
+Expected: False
+Actual:   True
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW7GuardTests.Categories_path_namespace_exact_and_validators_classified() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW7GuardTests.cs:line 124
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.87]     Tooba.Host.Tests.Architecture.WishlistModuleAmsc001W3CertGuardTests.Wishlist_is_arch_complete_002_certified_in_manifest_and_sot [FAIL]
+  Failed Tooba.Host.Tests.Architecture.WishlistModuleAmsc001W3CertGuardTests.Wishlist_is_arch_complete_002_certified_in_manifest_and_sot [34 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 32
+Actual:   33
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.WishlistModuleAmsc001W3CertGuardTests.Wishlist_is_arch_complete_002_certified_in_manifest_and_sot() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\WishlistModuleAmsc001W3CertGuardTests.cs:line 152
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.87]     Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Certified_modules_satisfy_root_allowlists_and_namespace_alignment [FAIL]
+[xUnit.net 00:00:00.87]     Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Manifest_is_well_formed_and_only_declared_modules_are_certified [FAIL]
+  Failed Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Certified_modules_satisfy_root_allowlists_and_namespace_alignment [221 ms]
+  Error Message:
+   Assert.Equal() Failure: Strings differ
+                                  ↓ (pos 23)
+Expected: "Tooba.Catalog.Contracts.Cart"
+Actual:   "Tooba.Catalog.Contracts"
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.AssertNamespaceAlignment(String projectPath, String projectName) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\TmarCompleteReferenceStructureGateTests.cs:line 242
+   at Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Certified_modules_satisfy_root_allowlists_and_namespace_alignment() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\TmarCompleteReferenceStructureGateTests.cs:line 82
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Manifest_is_well_formed_and_only_declared_modules_are_certified [2 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                         ↓ (pos 25)
+Expected: [···, "Returns", "Settlement", "StoreContext", "Story", "Support", ···]
+Actual:   [···, "Returns", "Settlement", "Shipping", "StoreContext", "Story", ···]
+                                         ↑ (pos 25)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Manifest_is_well_formed_and_only_declared_modules_are_certified() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\TmarCompleteReferenceStructureGateTests.cs:line 27
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.88]     Tooba.Host.Tests.Architecture.WalletModuleAmsc001W3CertGuardTests.Wallet_is_arch_complete_002_certified_in_manifest_and_sot [FAIL]
+  Failed Tooba.Host.Tests.Architecture.WalletModuleAmsc001W3CertGuardTests.Wallet_is_arch_complete_002_certified_in_manifest_and_sot [23 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 32
+Actual:   33
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.WalletModuleAmsc001W3CertGuardTests.Wallet_is_arch_complete_002_certified_in_manifest_and_sot() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\WalletModuleAmsc001W3CertGuardTests.cs:line 151
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.88]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W1MigrateGuardTests.Workspace_mutations_are_dispatched_as_module_local_CQRS_commands [FAIL]
+[xUnit.net 00:00:00.88]     Tooba.Host.Tests.Architecture.HostGridAmcR3GuardTests.Catalog_owns_product_title_id_lookup_contract [FAIL]
+[xUnit.net 00:00:00.88]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W1MigrateGuardTests.ProductWorkspace_host_surface_stays_composition_only_and_routes_are_preserved [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W1MigrateGuardTests.Workspace_mutations_are_dispatched_as_module_local_CQRS_commands [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                                                                                                                                                                    ↓ (pos 13)
+Expected: [···, "RestoreWorkspaceProductCommand.cs", "UnpublishWorkspaceProductCommand.cs", "UpdateWorkspaceProductCatalogTitleCommand.cs", "UpdateWorkspaceProductCoreCommand.cs", "UpdateWorkspaceProductQuantityPolicyCommand.cs"]
+Actual:   [···, "UnpublishWorkspaceProductCommand.cs", "UpdateWorkspaceProductCatalogTitleCommand.cs", "UpdateWorkspaceProductCoreCommand.cs", "UpdateWorkspaceProductPhysicalSpecificationCommand"···, "UpdateWorkspaceProductQuantityPolicyCommand.cs"]
+                                                                                                                                               ↑ (pos 13)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W1MigrateGuardTests.Workspace_mutations_are_dispatched_as_module_local_CQRS_commands() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W1MigrateGuardTests.cs:line 95
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostGridAmcR3GuardTests.Catalog_owns_product_title_id_lookup_contract [< 1 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostGridAmcR3GuardTests.Catalog_owns_product_title_id_lookup_contract() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostGridAmcR3GuardTests.cs:line 26
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W1MigrateGuardTests.ProductWorkspace_host_surface_stays_composition_only_and_routes_are_preserved [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W1MigrateGuardTests.ProductWorkspace_host_surface_stays_composition_only_and_routes_are_preserved() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W1MigrateGuardTests.cs:line 267
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.89]     Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Validator_matrix_is_exhaustive_for_all_sixteen_endpoint_reachable_requests [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Validator_matrix_is_exhaustive_for_all_sixteen_endpoint_reachable_requests [2 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 16
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Validator_matrix_is_exhaustive_for_all_sixteen_endpoint_reachable_requests() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PaymentModuleAmsc001W3CertGuardTests.cs:line 409
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.89]     Tooba.Host.Tests.Architecture.HostAdminAmcReservationPolicyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+[xUnit.net 00:00:00.89]     Tooba.Host.Tests.Architecture.PartyModuleAmsc001W1MigrateGuardTests.Error_codes_owner_declares_IsKnown_guard_over_all_eleven_codes [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcReservationPolicyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcReservationPolicyGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcReservationPolicyGuardTests.cs:line 50
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.PartyModuleAmsc001W1MigrateGuardTests.Error_codes_owner_declares_IsKnown_guard_over_all_eleven_codes [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 11
+Actual:   12
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PartyModuleAmsc001W1MigrateGuardTests.Error_codes_owner_declares_IsKnown_guard_over_all_eleven_codes() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PartyModuleAmsc001W1MigrateGuardTests.cs:line 52
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.89]     Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Uncertified_modules_are_explicitly_not_claimed [FAIL]
+  Failed Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Uncertified_modules_are_explicitly_not_claimed [18 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                         ↓ (pos 25)
+Expected: [···, "Returns", "Settlement", "StoreContext", "Story", "Support", ···]
+Actual:   [···, "Returns", "Settlement", "Shipping", "StoreContext", "Story", ···]
+                                         ↑ (pos 25)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.TmarCompleteReferenceStructureGateTests.Uncertified_modules_are_explicitly_not_claimed() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\TmarCompleteReferenceStructureGateTests.cs:line 205
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.91]     Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Canonical_seams_are_present_and_single_owned [FAIL]
+[xUnit.net 00:00:00.91]     Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Composed_catalog_has_no_duplicate_payment_descriptor [FAIL]
+[xUnit.net 00:00:00.92]     Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Bilingual_resources_resolve_every_payment_owned_code_through_the_composed_localizer [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Canonical_seams_are_present_and_single_owned [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 30
+Actual:   39
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Canonical_seams_are_present_and_single_owned() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PaymentModuleAmsc001W3CertGuardTests.cs:line 253
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Composed_catalog_has_no_duplicate_payment_descriptor [1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 26
+Actual:   35
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Composed_catalog_has_no_duplicate_payment_descriptor() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PaymentModuleAmsc001W3CertGuardTests.cs:line 288
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Bilingual_resources_resolve_every_payment_owned_code_through_the_composed_localizer [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 26
+Actual:   35
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Bilingual_resources_resolve_every_payment_owned_code_through_the_composed_localizer() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PaymentModuleAmsc001W3CertGuardTests.cs:line 320
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.93]     Tooba.Host.Tests.Architecture.HostAdminAmcW26PwLifecycleGuardTests.Lifecycle_POSTs_owned_by_ProductWorkspace_and_absent_from_Host [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW26PwLifecycleGuardTests.Lifecycle_POSTs_owned_by_ProductWorkspace_and_absent_from_Host [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW26PwLifecycleGuardTests.Lifecycle_POSTs_owned_by_ProductWorkspace_and_absent_from_Host() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW26PwLifecycleGuardTests.cs:line 26
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.93]     Tooba.Host.Tests.Architecture.HostAdminAmcW26PwLifecycleGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [FAIL]
+[xUnit.net 00:00:00.93]     Tooba.Host.Tests.Architecture.HostAdminAmcW27PwVariantsGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [FAIL]
+[xUnit.net 00:00:00.93]     Tooba.Host.Tests.Architecture.HostAdminAmcW27PwVariantsGuardTests.Variant_routes_owned_by_ProductWorkspace_and_absent_from_Host [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW26PwLifecycleGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW26PwLifecycleGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW26PwLifecycleGuardTests.cs:line 71
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW27PwVariantsGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW27PwVariantsGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW27PwVariantsGuardTests.cs:line 75
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW27PwVariantsGuardTests.Variant_routes_owned_by_ProductWorkspace_and_absent_from_Host [5 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW27PwVariantsGuardTests.Variant_routes_owned_by_ProductWorkspace_and_absent_from_Host() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW27PwVariantsGuardTests.cs:line 25
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.93]     Tooba.Host.Tests.Architecture.PartyModuleAmsc001W3CertGuardTests.Canonical_seams_are_present_and_single_owned [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PartyModuleAmsc001W3CertGuardTests.Canonical_seams_are_present_and_single_owned [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 11
+Actual:   12
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PartyModuleAmsc001W3CertGuardTests.Canonical_seams_are_present_and_single_owned() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PartyModuleAmsc001W3CertGuardTests.cs:line 72
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.93]     Tooba.Host.Tests.Architecture.PartyModuleAmsc001W3CertGuardTests.Validator_matrix_is_exhaustive_for_all_four_endpoint_reachable_requests [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PartyModuleAmsc001W3CertGuardTests.Validator_matrix_is_exhaustive_for_all_four_endpoint_reachable_requests [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 2
+Actual:   3
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PartyModuleAmsc001W3CertGuardTests.Validator_matrix_is_exhaustive_for_all_four_endpoint_reachable_requests() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PartyModuleAmsc001W3CertGuardTests.cs:line 118
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.94]     Tooba.Host.Tests.Architecture.HostAdminAmcW7GuardTests.CategoryDirectory_uses_Result_not_exceptions_or_message_as_code [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW7GuardTests.CategoryDirectory_uses_Result_not_exceptions_or_message_as_code [1 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Catalog\Tooba.Catalog.Domain\CatalogCategoryTreeRules.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminAmcW7GuardTests.CategoryDirectory_uses_Result_not_exceptions_or_message_as_code() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW7GuardTests.cs:line 144
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.00]     Tooba.Host.Tests.Architecture.HostAdminAmcW12GuardTests.Error_catalog_owns_category_change_and_assignment_level_codes [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW12GuardTests.Error_catalog_owns_category_change_and_assignment_level_codes [< 1 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Catalog\Tooba.Catalog.Domain\CatalogCategoryTreeRules.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostAdminAmcW12GuardTests.Error_catalog_owns_category_change_and_assignment_level_codes() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW12GuardTests.cs:line 167
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.00]     Tooba.Host.Tests.Architecture.MediaModuleAmsc001W1MigrateGuardTests.Production_code_has_zero_foreign_module_edges [FAIL]
+  Failed Tooba.Host.Tests.Architecture.MediaModuleAmsc001W1MigrateGuardTests.Production_code_has_zero_foreign_module_edges [20 ms]
+  Error Message:
+   foreign module edge in src/backend/Modules/Media/Tooba.Media.Endpoints/Admin/MediaAdminEndpoints.cs: using Tooba.Party.Contracts.Ports;
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.MediaModuleAmsc001W1MigrateGuardTests.Production_code_has_zero_foreign_module_edges() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\MediaModuleAmsc001W1MigrateGuardTests.cs:line 230
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.01]     Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Boundaries_stay_contracts_only_and_persistence_is_module_owned [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Boundaries_stay_contracts_only_and_persistence_is_module_owned [26 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+Expected: [···, "20260911080000_AddManualPaymentEvidence.cs", "20260912080000_AddUnpaidTimeoutAndMethodHolds.cs"]
+Actual:   [···, "20260911080000_AddManualPaymentEvidence.cs", "20260912080000_AddUnpaidTimeoutAndMethodHolds.cs", "20261202090000_AddPaymentMethodReference.cs", "20261202110000_EnforcePaymentMethodReferences.cs", "20261203120000_RemovePaymentMethodExecutionType.cs"]
+                                                                                                                  ↑ (pos 5)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W3CertGuardTests.Boundaries_stay_contracts_only_and_persistence_is_module_owned() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PaymentModuleAmsc001W3CertGuardTests.cs:line 505
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.02]     Tooba.Host.Tests.Architecture.HostAdminAmcW28PwDeleteGuardTests.Product_DELETE_owned_by_Catalog_and_absent_from_Host_ProductWorkspace [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW28PwDeleteGuardTests.Product_DELETE_owned_by_Catalog_and_absent_from_Host_ProductWorkspace [5 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW28PwDeleteGuardTests.Product_DELETE_owned_by_Catalog_and_absent_from_Host_ProductWorkspace() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW28PwDeleteGuardTests.cs:line 40
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.02]     Tooba.Host.Tests.Architecture.HostAdminAmcW1GuardTests.Slnx_groups_Catalog_under_Modules_Catalog_folder [FAIL]
+[xUnit.net 00:00:01.02]     Tooba.Host.Tests.Architecture.HostAdminAmcW28PwDeleteGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW1GuardTests.Slnx_groups_Catalog_under_Modules_Catalog_folder [4 ms]
+  Error Message:
+   Assert.NotNull() Failure: Value is null
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW1GuardTests.Slnx_groups_Catalog_under_Modules_Catalog_folder() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW1GuardTests.cs:line 99
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW28PwDeleteGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW28PwDeleteGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW28PwDeleteGuardTests.cs:line 85
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.05]     Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W1MigrateGuardTests.Payment_owned_error_codes_are_declared_in_the_contracts_home [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W1MigrateGuardTests.Payment_owned_error_codes_are_declared_in_the_contracts_home [1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 30
+Actual:   39
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PaymentModuleAmsc001W1MigrateGuardTests.Payment_owned_error_codes_are_declared_in_the_contracts_home() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PaymentModuleAmsc001W1MigrateGuardTests.cs:line 237
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.08]     Tooba.Host.Tests.Architecture.TaxModuleAmsc001W3CertGuardTests.Tax_is_contracts_only_and_microservice_extractable [FAIL]
+  Failed Tooba.Host.Tests.Architecture.TaxModuleAmsc001W3CertGuardTests.Tax_is_contracts_only_and_microservice_extractable [1 ms]
+  Error Message:
+   Tooba.Tax.Infrastructure carries an unexpected project edge ../../Offer/Tooba.Offer.Contracts/Tooba.Offer.Contracts.csproj
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.TaxModuleAmsc001W3CertGuardTests.Tax_is_contracts_only_and_microservice_extractable() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\TaxModuleAmsc001W3CertGuardTests.cs:line 392
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.09]     Tooba.Host.Tests.Architecture.HostGridAmcR4GuardTests.Party_owns_sellers_grid_policy_engine_port_and_row_model [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostGridAmcR4GuardTests.Party_owns_sellers_grid_policy_engine_port_and_row_model [< 1 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostGridAmcR4GuardTests.Party_owns_sellers_grid_policy_engine_port_and_row_model() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostGridAmcR4GuardTests.cs:line 29
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.09]     Tooba.Host.Tests.Architecture.TaxModuleAmsc001W3CertGuardTests.Tax_is_arch_complete_002_certified_in_manifest_and_sot [FAIL]
+  Failed Tooba.Host.Tests.Architecture.TaxModuleAmsc001W3CertGuardTests.Tax_is_arch_complete_002_certified_in_manifest_and_sot [24 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                         ↓ (pos 25)
+Expected: [···, "Returns", "Settlement", "StoreContext", "Story", "Support", ···]
+Actual:   [···, "Returns", "Settlement", "Shipping", "StoreContext", "Story", ···]
+                                         ↑ (pos 25)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.TaxModuleAmsc001W3CertGuardTests.Tax_is_arch_complete_002_certified_in_manifest_and_sot() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\TaxModuleAmsc001W3CertGuardTests.cs:line 140
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.12]     Tooba.Host.Tests.Architecture.CartModuleAmsc001W3CertGuardTests.Cart_schema_and_migrations_are_unchanged [FAIL]
+  Failed Tooba.Host.Tests.Architecture.CartModuleAmsc001W3CertGuardTests.Cart_schema_and_migrations_are_unchanged [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                                                                                                                                                                    ↓ (pos 4)
+Expected: ["20260823100150_InitialCart.Designer.cs", "20260823100150_InitialCart.cs", "20260909130200_DecimalCartQuantity.cs", "20260919183000_CartLineMerchandisingCampaignId.cs", "CartDbContextModelSnapshot.cs"]
+Actual:   [···, "20260823100150_InitialCart.cs", "20260909130200_DecimalCartQuantity.cs", "20260919183000_CartLineMerchandisingCampaignId.cs", "20261129120000_RecordOfferUsageFacts.cs", "CartDbContextModelSnapshot.cs"]
+                                                                                                                                               ↑ (pos 4)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.CartModuleAmsc001W3CertGuardTests.Cart_schema_and_migrations_are_unchanged() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\CartModuleAmsc001W3CertGuardTests.cs:line 329
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.16]     Tooba.Host.Tests.Architecture.HostAdminAmcW32PwShellFinalGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW32PwShellFinalGuardTests.Host_Admin_count_15_StoreAppearance_evacuated [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW32PwShellFinalGuardTests.Host_Admin_count_15_StoreAppearance_evacuated() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW32PwShellFinalGuardTests.cs:line 45
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.17]     Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R3CertGuardTests.Boundaries_stay_contracts_only_and_persistence_stays_module_owned [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R3CertGuardTests.Boundaries_stay_contracts_only_and_persistence_stays_module_owned [15 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+Expected: ["20260823085546_InitialPricing.cs", "20261126170000_R10PriceChangeFacts.cs"]
+Actual:   ["20260823085546_InitialPricing.cs", "20261126170000_R10PriceChangeFacts.cs", "20261128120000_OfferPriceRetirementFact.cs"]
+                                                                                        ↑ (pos 2)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R3CertGuardTests.Boundaries_stay_contracts_only_and_persistence_stays_module_owned() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PricingModuleAmsc001W3R3CertGuardTests.cs:line 468
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.17]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.Endpoint_reachable_inventory_is_exactly_17_proven_from_disk [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.Endpoint_reachable_inventory_is_exactly_17_proven_from_disk [12 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.Endpoint_reachable_inventory_is_exactly_17_proven_from_disk() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.cs:line 57
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.18]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W2StructureGuardTests.ProductWorkspace_root_allowlists_are_enforced_and_no_gitkeep_ceremony_remains [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W2StructureGuardTests.ProductWorkspace_root_allowlists_are_enforced_and_no_gitkeep_ceremony_remains [10 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 14
+Actual:   15
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W2StructureGuardTests.ProductWorkspace_root_allowlists_are_enforced_and_no_gitkeep_ceremony_remains() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W2StructureGuardTests.cs:line 158
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.19]     Tooba.Host.Tests.Architecture.HostAdminAmcW31PwListGridGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [FAIL]
+[xUnit.net 00:00:01.19]     Tooba.Host.Tests.Architecture.HostAdminAmcW19GuardTests.Aggregate_GET_owned_once_by_ProductWorkspace_and_absent_from_Host [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW31PwListGridGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT [< 1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 15
+Actual:   17
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW31PwListGridGuardTests.Host_Admin_count_15_StoreAppearance_evacuated_PW_shells_ABSENT() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW31PwListGridGuardTests.cs:line 77
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW19GuardTests.Aggregate_GET_owned_once_by_ProductWorkspace_and_absent_from_Host [3 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW19GuardTests.Aggregate_GET_owned_once_by_ProductWorkspace_and_absent_from_Host() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW19GuardTests.cs:line 23
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.19]     Tooba.Host.Tests.Architecture.HostAdminAmcW31PwListGridGuardTests.List_grid_owned_by_ProductWorkspace_and_absent_from_Host [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW31PwListGridGuardTests.List_grid_owned_by_ProductWorkspace_and_absent_from_Host [4 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: 17
+Actual:   18
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW31PwListGridGuardTests.List_grid_owned_by_ProductWorkspace_and_absent_from_Host() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW31PwListGridGuardTests.cs:line 29
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.20]     Tooba.Host.Tests.Architecture.HostReviewsAmcGuardTests.SoT_hostReviewsAmc_r1_present [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostReviewsAmcGuardTests.SoT_hostReviewsAmc_r1_present [1 ms]
+  Error Message:
+   Assert.Contains() Failure: Sub-string not found
+String:    "{\r\n  "program": "TMAR — Tooba Microservic"···
+Not found: ""hostReviewsAmcR1""
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostReviewsAmcGuardTests.SoT_hostReviewsAmc_r1_present() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostReviewsAmcGuardTests.cs:line 114
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.21]     Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R3CertGuardTests.Pricing_is_freshly_certified_in_manifest_and_sot [FAIL]
+  Failed Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R3CertGuardTests.Pricing_is_freshly_certified_in_manifest_and_sot [5 ms]
+  Error Message:
+   Assert.Equal() Failure: Collections differ
+                                         ↓ (pos 25)
+Expected: [···, "Returns", "Settlement", "StoreContext", "Story", "Support", ···]
+Actual:   [···, "Returns", "Settlement", "Shipping", "StoreContext", "Story", ···]
+                                         ↑ (pos 25)
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.PricingModuleAmsc001W3R3CertGuardTests.Pricing_is_freshly_certified_in_manifest_and_sot() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\PricingModuleAmsc001W3R3CertGuardTests.cs:line 85
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.23]     Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.Validator_matrix_classifies_every_request_exactly_once_and_sums_to_17 [FAIL]
+[xUnit.net 00:00:01.24]     Tooba.Host.Tests.Architecture.HostAdminAmcW9GuardTests.Attribute_Schema_path_namespace_exact_and_validators_classified [FAIL]
+  Failed Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.Validator_matrix_classifies_every_request_exactly_once_and_sums_to_17 [30 ms]
+  Error Message:
+   Assert.Equal() Failure: Sets differ
+Expected: ["AddWorkspaceProductAdditionalCategoryCommand", "ArchiveWorkspaceProductCommand", "AssignWorkspaceProductBrandCommand", "AssignWorkspaceProductCategoryCommand", "CreateWorkspaceProductCommand", ···]
+Actual:   ["AddWorkspaceProductAdditionalCategoryCommand", "ArchiveWorkspaceProductCommand", "AssignWorkspaceProductBrandCommand", "AssignWorkspaceProductCategoryCommand", "CreateWorkspaceProductCommand", ···]
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.Validator_matrix_classifies_every_request_exactly_once_and_sums_to_17() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\ProductWorkspaceModuleAmsc001W3R1CertRepairGuardTests.cs:line 106
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW9GuardTests.Attribute_Schema_path_namespace_exact_and_validators_classified [3 ms]
+  Error Message:
+   Assert.False() Failure
+Expected: False
+Actual:   True
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW9GuardTests.Attribute_Schema_path_namespace_exact_and_validators_classified() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW9GuardTests.cs:line 108
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.26]     Tooba.Host.Tests.Architecture.HostAdminAmcW10GuardTests.Attribute_ProductValues_path_namespace_exact_and_validators_classified [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostAdminAmcW10GuardTests.Attribute_ProductValues_path_namespace_exact_and_validators_classified [18 ms]
+  Error Message:
+   Assert.False() Failure
+Expected: False
+Actual:   True
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostAdminAmcW10GuardTests.Attribute_ProductValues_path_namespace_exact_and_validators_classified() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostAdminAmcW10GuardTests.cs:line 115
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.41]     Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Party_development_seam_exposes_no_party_persistence_or_domain_types [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Party_development_seam_exposes_no_party_persistence_or_domain_types [< 1 ms]
+  Error Message:
+   System.IO.FileNotFoundException : Could not find file 'D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Modules\Party\Tooba.Party.Contracts\IPartyDevelopmentSeedGateway.cs'.
+  Stack Trace:
+     at Microsoft.Win32.SafeHandles.SafeFileHandle.CreateFile(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options)
+   at Microsoft.Win32.SafeHandles.SafeFileHandle.Open(String fullPath, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.OSFileStreamStrategy..ctor(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.Strategies.FileStreamHelpers.ChooseStrategyCore(String path, FileMode mode, FileAccess access, FileShare share, FileOptions options, Int64 preallocationSize, Nullable`1 unixCreateMode)
+   at System.IO.StreamReader.ValidateArgsAndOpenPath(String path, Encoding encoding, Int32 bufferSize)
+   at System.IO.File.ReadAllText(String path, Encoding encoding)
+   at Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Read(String relativePath) in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostSellerAmcR5GuardTests.cs:line 340
+   at Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Party_development_seam_exposes_no_party_persistence_or_domain_types() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostSellerAmcR5GuardTests.cs:line 205
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:01.42]     Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Host_seller_directory_is_absent_and_production_file_count_is_zero [FAIL]
+  Failed Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Host_seller_directory_is_absent_and_production_file_count_is_zero [4 ms]
+  Error Message:
+   Assert.Empty() Failure: Collection was not empty
+Collection: ["D:/Users/User/source/repos/SarvNewVer-opencode-iso"···]
+  Stack Trace:
+     at Tooba.Host.Tests.Architecture.HostSellerAmcR5GuardTests.Host_seller_directory_is_absent_and_production_file_count_is_zero() in D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\backend\Host\Tooba.Host.Tests\Architecture\HostSellerAmcR5GuardTests.cs:line 57
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+Results File: D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\docs\opencode\tasks\TOOBA-S08-B\evidence\runtime\host-architecture-s08b.trx
+
+Failed!  - Failed:    94, Passed:  1371, Skipped:     0, Total:  1465, Duration: 2 s - Tooba.Host.Tests.dll (net8.0)

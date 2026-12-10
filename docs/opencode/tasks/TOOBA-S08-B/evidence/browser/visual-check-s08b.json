@@ -1,0 +1,119 @@
+{
+  "checks": [
+    {
+      "locale": "fa",
+      "width": 1440,
+      "overflow": false,
+      "sw": 1440,
+      "cw": 1440,
+      "bodySw": 1440,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-fa-1440.png"
+    },
+    {
+      "locale": "fa",
+      "width": 768,
+      "overflow": false,
+      "sw": 768,
+      "cw": 768,
+      "bodySw": 768,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-fa-768.png"
+    },
+    {
+      "locale": "fa",
+      "width": 480,
+      "overflow": false,
+      "sw": 480,
+      "cw": 480,
+      "bodySw": 480,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-fa-480.png"
+    },
+    {
+      "locale": "fa",
+      "width": 360,
+      "overflow": false,
+      "sw": 360,
+      "cw": 360,
+      "bodySw": 360,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-fa-360.png"
+    },
+    {
+      "locale": "en",
+      "width": 1440,
+      "overflow": false,
+      "sw": 1440,
+      "cw": 1440,
+      "bodySw": 1440,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-en-1440.png"
+    },
+    {
+      "locale": "en",
+      "width": 768,
+      "overflow": false,
+      "sw": 768,
+      "cw": 768,
+      "bodySw": 768,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-en-768.png"
+    },
+    {
+      "locale": "en",
+      "width": 480,
+      "overflow": false,
+      "sw": 480,
+      "cw": 480,
+      "bodySw": 480,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-en-480.png"
+    },
+    {
+      "locale": "en",
+      "width": 360,
+      "overflow": false,
+      "sw": 360,
+      "cw": 360,
+      "bodySw": 360,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-en-360.png"
+    },
+    {
+      "locale": "ru",
+      "width": 1440,
+      "overflow": false,
+      "sw": 1440,
+      "cw": 1440,
+      "bodySw": 1440,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-ru-1440.png"
+    },
+    {
+      "locale": "ru",
+      "width": 768,
+      "overflow": false,
+      "sw": 768,
+      "cw": 768,
+      "bodySw": 768,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-ru-768.png"
+    },
+    {
+      "locale": "ru",
+      "width": 480,
+      "overflow": false,
+      "sw": 480,
+      "cw": 480,
+      "bodySw": 480,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-ru-480.png"
+    },
+    {
+      "locale": "ru",
+      "width": 360,
+      "overflow": false,
+      "sw": 360,
+      "cw": 360,
+      "bodySw": 360,
+      "file": "D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/docs/opencode/tasks/TOOBA-S08-B/evidence/browser/audience-ru-360.png"
+    },
+    {
+      "locale": "fa",
+      "width": 1440,
+      "deniedErrorVisible": true,
+      "errorText": "مشتریان این مرجع\n\nفهرست اعضای جاری با شمارش دقیق؛ افراد بازنشسته‌شده از مرجع حذف نمی‌شوند.\n\n—\nصفحه قبل\nصفحه بعد\nصفحه 1 / 1\nبازخوانی\n\nدریافت داده‌ها ناموفق بود.\n\nدسترسی لازم برای این عملیات وجود ندارد.\n\nبازخوانی\nانتساب مشتریان\n\nسطح جاری (حداکثر یک) یا گروه همین مرجع را از جمعیت مجاز Order انتخاب کنید"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,15 @@
+ M docs/opencode/tasks/TOOBA-S08-A/evidence/final-closure/host-current/host-5088.log
+ M docs/opencode/tasks/TOOBA-S08-A/evidence/reference-activation/host-5088.log
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-en-1024.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-en-1440.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-en-390-final.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-en-390.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-fa-1440.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-fa-390.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/customer-fa-final.png
+?? docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/visual-check.json
+?? docs/opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/visual-check-2.json
+?? docs/opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/visual-check-latest-2.json
+?? docs/opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/visual-check.json
+?? docs/opencode/tasks/TOOBA-S08-A/evidence/reference-activation/exclude-content-acceptance.json
+?? docs/opencode/tasks/TOOBA-S08-B/evidence/

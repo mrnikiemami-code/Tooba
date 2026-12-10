@@ -1,0 +1,129 @@
+
+> tooba-web@0.0.1 test:customer-targeting
+> node --experimental-strip-types --test app/admin/promotions/design-preview/preview-model-customers.test.ts design-system/app-multi-select/model.test.ts features/admin-promotions/api/campaign-customer-tree-api.test.ts features/admin-promotions/api/commercial-campaign-api.test.ts features/admin-promotions/api/campaign-audience-reference-api.test.ts lib/i18n/promotion-reference-messages.test.ts lib/i18n/registry-locale-model.test.ts features/admin-promotions/components/campaign-customer-tree-model.test.ts && npm run test:condition-builder && tsx --tsconfig tsconfig.mount-tests.json --test app/admin/promotions/design-preview/AppMultiSelect.mount.test.tsx app/admin/promotions/design-preview/preview-target-customers.mount.test.tsx app/admin/promotions/design-preview/CampaignCustomerTree.mount.test.tsx
+
+(node:21540) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-customers.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ selected target with no conditions is not implicitly all customers (0.9852ms)
+✔ membership levels and customer groups combine with AND/OR/NOT and multiple values (0.3825ms)
+✔ direct customer selection accepts stable objects and explicit exclusions win (0.21ms)
+✔ exclusions take precedence even in all-customers mode (0.1299ms)
+✔ selected customer rows derive from direct selection without duplicate tags (1.1385ms)
+✔ not-in never grants an empty selection and clone is independent (0.3369ms)
+✔ customer groups can be selected dynamically and exclusions remain higher priority (0.1345ms)
+✔ server-selection preview metadata never masquerades as customer IDs (0.2416ms)
+✔ an authored incomplete exclusion warns but contributes zero selected customers (0.1746ms)
+✔ third registered locale preserves registry culture direction and calendar while missing messages fall back (12.3346ms)
+(node:29128) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-multi-select/model.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ search matches labels and caller-supplied search text without case sensitivity (1.4738ms)
+✔ selection summary is vertical and bounded to the requested number of labels (0.3094ms)
+✔ unknown selected IDs remain counted instead of being silently discarded (0.1756ms)
+✔ preview limit is clamped to a non-negative integer (0.1336ms)
+✔ a 15,000-value selection stays bounded to four visible labels (10.3282ms)
+✔ local bulk selection affects only enabled visible IDs and preserves hidden and unknown selections (0.4426ms)
+(node:36508) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-promotions/api/campaign-audience-reference-api.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ uses exact owner routes, bounded pages and registry labels (22.9193ms)
+(node:37184) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-promotions/api/campaign-customer-tree-api.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ tree save uses actual owner route, revision and topology only; reopen preserves stable identities (19.1122ms)
+✔ empty persisted tree is distinct from a saved all-customers definition (0.2773ms)
+✔ snapshot returns count and reference per side without reading membership arrays (0.6349ms)
+✔ mixed revisions are a conflict; no implicit save or rebase (0.6308ms)
+✔ invalid topology and non-real campaign identity fail closed (0.214ms)
+✔ server conflict remains typed and save is never silently replayed (0.2989ms)
+(node:5276) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-promotions/api/commercial-campaign-api.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ commercial create sends only opaque creation identity and no owner or fixture identity (23.4361ms)
+✔ seller list binds authenticated owner and page size; no body authority (0.3905ms)
+✔ owner mismatches, oversized rows and fixture identity fail closed (0.7182ms)
+✔ ambiguous create never automatically retries; input must be an offset-bearing instant (0.2331ms)
+✔ explicit creation retry preserves exact identity and accepts current revision; wrong receipt fails closed (0.4062ms)
+(node:30492) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/features/admin-promotions/components/campaign-customer-tree-model.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ builder round trip preserves persisted identities, both sides and order (7.7414ms)
+✔ mode change retains exclusions; exclusion root stays any (0.7573ms)
+✔ cannot orphan populated selections, including removal through a parent group (0.3492ms)
+✔ owner reference nodes can be authored and removed without changing committed direct sets (0.1699ms)
+✔ only exact independent receipt advances shared campaign revision (1.1558ms)
+✔ topology saves must preserve each surviving committed reference and cannot create populated new sets (0.4479ms)
+(node:24980) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-reference-messages.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ promotion picker resources resolve registry cultures with explicit text fallback (2.6266ms)
+✔ resource fallback does not replace configured culture or direction (9.0832ms)
+(node:22360) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/registry-locale-model.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ registry—not two-letter guesses—owns enabled locale, prefix, direction and calendar (0.7746ms)
+✔ malformed active registry rows do not become enabled fake languages (0.1976ms)
+✔ panel language switching preserves offer identity, seller context and tab (0.1897ms)
+✔ active registry exposes owner language identity without inventing one for fallback (0.1012ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 152.4167
+
+> tooba-web@0.0.1 test:condition-builder
+> node --experimental-strip-types --test design-system/app-condition-builder/condition-tree.test.ts
+
+(node:25464) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-condition-builder/condition-tree.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ NOT wraps multiple siblings and removing NOT restores the previous operator (0.8584ms)
+✔ NOT around one condition does not create an unnecessary nested set (0.1031ms)
+✔ changing a NOT set operator unwraps its prior all/any set (0.0935ms)
+✔ nested add and remove preserve the root and count the visible tree (0.1505ms)
+✔ NOT groups cannot receive a second direct child (0.0775ms)
+✔ NOT on an empty set does not create an orphan nested group (0.0662ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 81.8655
+✔ shared AppMultiSelect keeps selection bounded, searchable and vertical (55.1764ms)
+`ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+✔ shared AppMultiSelect closes with Escape and outside pointer interaction (9.4755ms)
+✔ shared AppMultiSelect server mode renders 15,000 selections as a count, not IDs or options (15.8897ms)
+✔ local AppMultiSelect bulk action keeps the popup open and respects search and selected scope (16.9245ms)
+✔ server AppMultiSelect waits for begin, previews before staging, and awaits cancellation (376.3427ms)
+✔ S08 loads real references on mount without opening a session or writing and keeps the excluded count independent (87.7598ms)
+✔ S08 explicit tree save preserves excluded membership and dirty state across equivalent parent scope renders (27.0385ms)
+✔ S08 new criterion requires explicit persistence and exposes owner reference options (20.7919ms)
+✔ S08 typed membership selection uses owner ID, explicit save and independent reopen (30.3949ms)
+✔ S08 stale save is not replayed or silently rebased; readonly is GET-only (23.6687ms)
+✔ S08 new authority cannot display a late snapshot from the old owner (3.7499ms)
+✔ customer targeting is one accessible three-tab row and exclusions do not change inclusion mode (65.606ms)
+✔ dynamic selection exposes only direct customers, membership and customer groups through shared controls (59.1384ms)
+✔ excluded tab warns on incomplete criteria, counts selected values and keeps the exclusion editor separate (21.4272ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4406.3288

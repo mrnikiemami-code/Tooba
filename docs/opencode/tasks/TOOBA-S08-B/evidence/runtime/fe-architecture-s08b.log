@@ -1,0 +1,156 @@
+
+> tooba-web@0.0.1 test:architecture
+> node --experimental-strip-types --test lib/architecture/frontend-source-size.guard.test.ts lib/architecture/frontend-import-boundary.guard.test.ts lib/architecture/frontend-flat-folder.guard.test.ts lib/architecture/frontend-feature-boundary.guard.test.ts lib/architecture/frontend-test-discovery.guard.test.ts lib/architecture/seo-rendering.guard.test.ts
+
+(node:3044) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-feature-boundary.guard.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ FE-BOUNDARY: external code must not deep-import migrated feature internals (106.4875ms)
+(node:36808) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-flat-folder.guard.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ FE-FOLDER-001: no new business-feature files directly under app/admin (5.2557ms)
+✖ FE-FOLDER-002: no new capability exports on admin-api dumping ground (1.1898ms)
+(node:17128) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-import-boundary.guard.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ FE-BOUNDARY-001: no new shared→feature reverse imports beyond baseline (42.3713ms)
+(node:37276) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-source-size.guard.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ FE-SIZE: oversized frontend files are shrink-only against baseline (87.6845ms)
+(node:19596) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-test-discovery.guard.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ architecture guard files exist and package.json wires test:architecture (0.8259ms)
+✔ canonical discovery lists every on-disk frontend test file (86.8219ms)
+✔ package.json test scripts still invoke critical storefront suite (0.2624ms)
+(node:20556) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/seo-rendering.guard.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ FE-SEO-001 characterization: home route remains async server entry with generateMetadata (0.67ms)
+✔ FE-SEO-001 characterization: PDP and listing routes are not client-only entrypoints (0.3934ms)
+✔ FE-SEO-001 characterization: blog article page keeps server metadata capability (0.1863ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 8
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 209.2145
+
+✖ failing tests:
+
+test at lib\architecture\frontend-flat-folder.guard.test.ts:55:1
+✖ FE-FOLDER-001: no new business-feature files directly under app/admin (5.2557ms)
+  AssertionError [ERR_ASSERTION]: New flat admin business files:
+  src/frontend/app/admin/admin-carrier-shipment-panel.tsx
+  src/frontend/app/admin/admin-create-shipment-modal.mount.test.ts
+  src/frontend/app/admin/admin-fulfillment-work-queue-271.mount.test.ts
+  src/frontend/app/admin/admin-fulfillment-work-queue-columns.tsx
+  src/frontend/app/admin/admin-order-accepted-group-shipment-252.test.ts
+  src/frontend/app/admin/admin-order-group-carrier-execution.tsx
+  src/frontend/app/admin/admin-order-operational-delivery-section.tsx
+  src/frontend/app/admin/admin-order-operational-delivery.mount.test.ts
+  src/frontend/app/admin/admin-order-operations-view.mount.test.ts
+  src/frontend/app/admin/admin-return-workspace-276.mount.test.ts
+  src/frontend/app/admin/admin-return-workspace-277.mount.test.ts
+  src/frontend/app/admin/admin-return-workspace-279.mount.test.ts
+  src/frontend/app/admin/admin-return-workspace-280-r1.mount.test.ts
+  src/frontend/app/admin/admin-return-workspace-280.mount.test.ts
+  src/frontend/app/admin/admin-return-workspace.tsx
+  src/frontend/app/admin/admin-shipment-plan-270r2.mount.test.ts
+  src/frontend/app/admin/admin-shipment-plan-attempt.ts
+  src/frontend/app/admin/admin-shipment-plan-modal.tsx
+  src/frontend/app/admin/operational-group-occurrence-store.ts
+  src/frontend/app/admin/product-physical-specification-fields.tsx
+  src/frontend/app/admin/product-physical-specification-roundtrip-fixture.tsx
+  src/frontend/app/admin/product-physical-specification.mount.test.ts
+  src/frontend/app/admin/product-physical-specification.ts
+  
+  23 !== 0
+  
+      at TestContext.<anonymous> (file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-flat-folder.guard.test.ts:66:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.start (node:internal/test_runner/test:1096:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 23,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at lib\architecture\frontend-flat-folder.guard.test.ts:70:1
+✖ FE-FOLDER-002: no new capability exports on admin-api dumping ground (1.1898ms)
+  AssertionError [ERR_ASSERTION]: New admin-api exports:
+  AdminAcceptedShippingGroup
+  AdminCourierReturnCase
+  AdminDamagedResolution
+  AdminOperationalDeliveryGroup
+  AdminOperationalDeliveryLine
+  AdminOperationalDeliveryMember
+  AdminOperationalFeeBreakdown
+  AdminReturnReceiptLine
+  formatAdminShipmentStatus
+  
+  9 !== 0
+  
+      at TestContext.<anonymous> (file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-flat-folder.guard.test.ts:76:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:831:18)
+      at Test.postRun (node:internal/test_runner/test:1330:19)
+      at Test.run (node:internal/test_runner/test:1258:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 9,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at lib\architecture\frontend-source-size.guard.test.ts:39:1
+✖ FE-SIZE: oversized frontend files are shrink-only against baseline (87.6845ms)
+  AssertionError [ERR_ASSERTION]: OVERSIZED_GROWTH src/frontend/app/admin/admin-api.ts: 1399 > baseline 1002
+  OVERSIZED_GROWTH src/frontend/app/admin/admin-order-items-shipping-panel.tsx: 1210 > baseline 884
+  NEW_OVERSIZED_FILE src/frontend/app/admin/admin-order-operational-delivery-section.tsx: 1854 > 800
+  NEW_OVERSIZED_FILE src/frontend/app/admin/admin-order-operational-delivery.mount.test.ts: 4276 > 800
+  NEW_OVERSIZED_FILE src/frontend/app/admin/admin-return-workspace.tsx: 2303 > 800
+  NEW_OVERSIZED_FILE src/frontend/app/admin/admin-shipment-plan-270r2.mount.test.ts: 1010 > 800
+  NEW_OVERSIZED_FILE src/frontend/app/returns/return-request-modal.tsx: 890 > 800
+  OVERSIZED_GROWTH src/frontend/app/storefront/storefront-shipping.tsx: 1427 > baseline 945
+  NEW_OVERSIZED_FILE src/frontend/app/stories/management/StoryManagementScreen.tsx: 3541 > 800
+  NEW_OVERSIZED_FILE src/frontend/design-system/app-grid-selection/AppGridSelectionDialog.tsx: 835 > 800
+  NEW_OVERSIZED_FILE src/frontend/features/admin-shipping-authoring/ui/authoring-screen.tsx: 1211 > 800
+  NEW_OVERSIZED_FILE src/frontend/features/order-carrier-execution/order-group-carrier-execution.mount.test.ts: 961 > 800
+  NEW_OVERSIZED_FILE src/frontend/features/order-carrier-execution/order-group-carrier-execution.tsx: 1024 > 800
+  NEW_OVERSIZED_FILE src/frontend/features/order-operational-groups/ui/post-dispatch-exception-dialog.tsx: 1170 > 800
+  
+  14 !== 0
+  
+      at TestContext.<anonymous> (file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/architecture/frontend-source-size.guard.test.ts:74:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1201:25)
+      at Test.start (node:internal/test_runner/test:1096:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 14,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

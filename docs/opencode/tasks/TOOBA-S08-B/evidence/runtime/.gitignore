@@ -1,0 +1,3 @@
+# The live Host log is appended continuously by the running DEV process (structural JSON, ~56 MB).
+# Preserve the useful tail (the real browser/API acceptance calls) in host-5088-s08b.tail.log.
+host-5088-s08b.log
