@@ -47,3 +47,16 @@ Actual typecheck/test/build and browser results
 Preview URL: http://localhost:3000/fa/admin/promotions/design-preview
 Screenshots / owner decisions required / residual blockers
 Do not start S11-B, S12 or any economic engine implementation.
+
+## Owner-approved amendment — PROMO-LANG-001 (2026-12-10)
+
+Mandatory in S11-A; canonical decision: docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md §13 (commit f77c796ffcd41a859567e2b7887df61d21590437). Supersedes any interpretation that the existing FA/EN preview switch may remain. Refresh from the existing remote branch before finishing; preserve already produced evidence and do not restart unrelated work.
+
+- Remove the standalone Persian/EN buttons in the preview header. Consume the application's current locale/context, actual central Language Registry, shared translations, direction, calendar and formatting. Existing hardcoded PreviewLocale/fixture language switch must not remain the authoritative interface language mechanism.
+- Shared multilingual input is used only for customer-facing content (campaign display name, description and promotional copy in Basic, economic bundle display title in bundle configuration where applicable). No translation fields for internal rule names, coupon codes, eligibility, amounts, funding, limits or engine math. Reference titles come from the owning module. One campaign/bundle identity with translated text, never per-language economic rules.
+- Language, market and currency remain independent; identical economic input yields identical eligibility and allocation under locale changes.
+- Supplemental owner acceptance, in addition to the original unmodified S11A-01..12 matrix:
+  - S11A-L01: header independent switch absent; current locale and registry used, no fixed two-language authority.
+  - S11A-L02: shared multilingual content input and stable language IDs; no economic fields translated.
+  - S11A-L03: actual RTL/LTR and a registered non-fa/en language when available; same sample economic result across languages. Explicit NOT_RUN/BLOCKED for unavailable language or resources; never fabricate acceptance.
+- This is a design-preview amendment, not authorization for new economic runtime, schema changes, local environment changes or additional unrelated rebuilds. Include evidence for the three cases in the final report and stop for owner design approval.
