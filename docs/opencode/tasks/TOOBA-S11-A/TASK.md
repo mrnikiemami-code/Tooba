@@ -1,0 +1,49 @@
+# TOOBA-S11-A — Economic benefits and bundle design preview
+Status: ISSUED — DESIGN ONLY; STOP_FOR_OWNER_DESIGN_APPROVAL
+Parent roadmap: docs/opencode/tasks/TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md
+Baseline: 86254993c173c1f8429b162669cc5c109f3c03b4 (must be ancestor of current branch tip; fast-forward only).
+
+## Mission
+Recover the existing Promotion design and deliver one coherent browser-reviewable design of the Benefits tab and paid economic bundle, using the existing preview and shared components. Do not implement the economic runtime in this task. Do not rebuild already accepted Conditions or Customers/Audience work. This is S11-A, not completion of S11 or S17.
+
+## Fixed environment
+- Existing branch opencode/iso-agents-002 and existing worktree only. No new branch/worktree, no reset, no force push, no rename.
+- Reuse Host :5088 and Next :3000, existing authorized development databases; no new ports, hosts, database, Docker rebuild, migration, or destructive operations.
+- Read repository AGENTS.md and applicable architecture/FE/AQ rules. Use installed ECC if available without installing new tooling or spawning new worktrees. Parallelize independent read-only audits and test design; one integration owner edits the shared preview. No overlapping file writes.
+- Preserve S01–S10 source/evidence and residual status: S10 technical scope complete; canonical receipt, owner visual UAT and Marketplace seller browser pending. No fabricated PASS.
+- Existing approved Conditions design: 19 families, independent rules, no new AND/OR/NOT controls in Conditions. Benefits reference existing stable rule IDs, never create/duplicate rules there. Keep existing customer targeting tree and memberships unchanged. A customer can belong to retail and wholesale groups simultaneously; group membership is not market and not a second membership level.
+
+## Work
+1. Audit the exact existing preview reward/tier/funding screens, owner tab decisions, canonical P01–P35, and source gates. Produce a small reuse/gap table; never invent a second engine or replace the existing screen wholesale.
+2. Deliver a clear Benefits tab design using the existing route /fa/admin/promotions/design-preview. Show existing rule selection, add/remove benefit, concise summary, and combinations of benefits for one rule. Incomplete configurations must show actionable validation; draft save may remain available as designed, but do not fake publication or real persistence.
+3. Preserve the nine approved benefit families: PercentageOff, FixedAmountOff, SetPrice, GiftProduct, GiftBundle, GiftChoice, ShippingDiscount, Cashback, LoyaltyPoints. Quantity/spend tiers and one-time/repeated execution are typed parameters, not additional independent engines. Demonstrate range 30–40 => 20% + one gift and every 30 qualifying purchased units => one gift, explicitly excluding gift quantity from triggers. Distinguish deferred credit/points from current payable. Mark external owner dependencies genuinely gated.
+4. Paid economic bundle: design a multi-Offer set-price configuration distinct from GiftBundle and independent catalog pack SKU. Reuse existing bundle-price preview where appropriate; identify its proposed canonical SetPrice representation separately from GiftBundle, do not silently reclassify approved benefit semantics. Show fixed required components and quantities/UOM, optional choose-N configuration, bundle price/currency, complete/incomplete state, repeated bundles, availability and overlapping component handling. Illustrative case A=100k B=50k C=80k -> normal total 230k, proposed bundle 180k, discount 50k; use proper registered currency and label, never equate IRR and Toman. Show allocation/refund explanation as design, not real financial execution. For unresolved business policies (choose-N quantity semantics, repetition, component reuse, mixed sellers, unavailable gift/stock, stacking, rounding, refund), document choices and recommendation and visibly label unresolved. Do not set economic defaults without approval.
+5. Reuse shared selectors: <=20 bounded options use AppMultiSelect where appropriate, larger sets AppGridSelectionDialog, server-side page <=20, explicit mutations <=200 where applicable; no huge ID arrays or browser expansion, no mock product IDs presented as real. Use existing reference APIs if already supported; any simulation fixture is clearly marked preview. No new production API in this task.
+6. Use central Language Registry and shared resources/direction, not new FA/EN-only language switches or hardcoded Persian/English strings. Preserve RTL/LTR, accessibility, existing layout and currency formatting. No new dependency or architecture exception. Keep source files within repository guard limits; do not change guards or baselines.
+7. Produce proposed owner decision register for economic bundle, tiers, reward target/trigger, stacking, coupon, funding, budget/limits, tax/payment/shipping and refunds. Explicitly separate existing owner decisions, architect proposals, and decisions still required. No actual checkout, publish, stock, funding, wallet/points or financial write.
+
+## Pre-issued acceptance matrix (do not redefine after execution)
+S11A-01 baseline and correct existing branch/worktree; source recovery/reuse table.
+S11A-02 existing Conditions/Customers UI and behavior preserved; no production source/schema changes.
+S11A-03 benefit editor selects stable existing rule and supports multiple benefits with clear incomplete state.
+S11A-04 all nine benefit families accounted for, including correctly distinguished deferred benefits and dependency gates.
+S11A-05 paid economic bundle separate from free gift bundle and catalog SKU; component quantity/UOM and price/currency visible.
+S11A-06 complete/incomplete, fixed/choose-N proposal, repeat and overlapping/availability policy visible; unresolved decisions not silently fixed.
+S11A-07 example 230k -> 180k -> 50k and 30–40 qty => 20% + 1 gift demonstrated as illustrative preview; no false production claim.
+S11A-08 scalable selector reuse and existing page boundaries; fixtures clearly identified.
+S11A-09 RTL fa and LTR en plus existing registered-language resolution; desktop and narrow viewport; no new hardcoded locale mechanism.
+S11A-10 focused typecheck/tests and one frontend build if preview source changed; actual browser screenshot evidence of benefits and bundle on existing Next :3000; record raw results and actual test counts.
+S11A-11 decision register, source/evidence SHA, known baseline violations and actual diff/no new violations, remote verified.
+S11A-12 no production economic activation, no migration, no real checkout or financial writes; stop for owner design review.
+Each case PASS/FAIL/NOT_RUN with evidence. Owner design approval remains PENDING_OWNER; do not claim it. Do not run unrelated huge suites or replay accepted 15K/500K evidence as new tests. Run focused validation and build once; if blocked report exact blocker, no unbounded correction/rebuild loops. Do not alter timeouts or guards.
+
+## Delivery
+Commit and push all task source/design/evidence on the same branch before context exhaustion; verify remote SHA. Use docs/opencode/tasks/TOOBA-S11-A/ for evidence and decision register. Provide final report:
+STATUS: STOP_FOR_OWNER_DESIGN_APPROVAL or BLOCKED
+BASELINE SHA / FINAL COMMIT SHA / REMOTE SHA / PUSH STATUS
+Changed files and production-scope confirmation
+S11A-01..12 matrix with evidence references
+Actual typecheck/test/build and browser results
+Preview URL: http://localhost:3000/fa/admin/promotions/design-preview
+Screenshots / owner decisions required / residual blockers
+Do not start S11-B, S12 or any economic engine implementation.
