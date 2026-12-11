@@ -5,7 +5,7 @@ import type { GridServerQuery } from "../data-grid/types.ts";
 import { AppDataGrid } from "../app-data-grid/AppDataGrid.tsx";
 import { createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../app-data-grid/legacy-grid-adapters.ts";
 import { Button } from "../primitives/core.tsx";
-import { Dialog } from "../primitives/overlays.tsx";
+import { Dialog, MessageBox, ToastRegion } from "../primitives/overlays.tsx";
 import { ServerAllMatchingPanels } from "./ServerAllMatchingPanels.tsx";
 import { legacyResourceLocaleForCulture } from "../../lib/i18n/locale.ts";
 import {
@@ -80,6 +80,12 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const [allMatchingConfirmOpen, setAllMatchingConfirmOpen] = useState(false);
   const [allMatchingLoading, setAllMatchingLoading] = useState(false);
   const [allMatchingError, setAllMatchingError] = useState<string | null>(null);
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || !selectionNotice) return;
+    const timer = window.setTimeout(() => setSelectionNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [open, selectionNotice]);
   const [resultTotal, setResultTotal] = useState(0);
   const [currentQuery, setCurrentQuery] = useState<GridServerQuery>(() => ({
     page: 1,
@@ -135,6 +141,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       setAllMatchingConfirmOpen(false);
       setAllMatchingLoading(false);
       setAllMatchingError(null);
+      setSelectionNotice(null);
       setResultTotal(0);
       setServerSession(null);
       setServerPageSelectedIds([]);
@@ -420,10 +427,18 @@ export function AppGridSelectionDialog<T extends { id: string }>({
 
   const count = serverSelection ? serverSession?.selectedCount ?? 0 : checked.size;
   const matchingLocked = Boolean(serverSelection?.lockMatchingSnapshot && serverAllMatchingCompleted);
+  const feedbackError = serverError ?? allMatchingError ?? confirmationError ?? (invalidInitialSelectionCount > 0 ? invalidInitialSelectionLabel(invalidInitialSelectionCount) : null);
+  const dismissFeedback = () => {
+    if (serverBusyRef.current || allMatchingLoading) return;
+    if (serverError) setServerError(null);
+    else if (allMatchingError) setAllMatchingError(null);
+    else if (confirmationError) setConfirmationError(null);
+    else setInvalidInitialSelectionCount(0);
+  };
 
   const openServerPreview = async () => {
     const session = serverSessionRef.current;
-    if (!serverSelection || !session || retryDelta || serverCommittedRef.current || serverBusyRef.current || serverReadPendingRef.current || resultTotal <= 0) return;
+    if (!serverSelection || !session || serverAllMatchingCompleted || retryDelta || serverCommittedRef.current || serverBusyRef.current || serverReadPendingRef.current || resultTotal <= 0) return;
     const filter = createAppGridSelectionFilterSnapshot(currentQuery);
     const generation = serverReadGeneration.current;
     setBusy(true);
@@ -465,6 +480,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         setServerPreview(null);
         setServerPageSelectedIds([]);
         setServerAllMatchingCompleted(true);
+        setSelectionNotice(serverSelection.labels.completedLabel(next.selectedCount));
         setAllMatchingConfirmOpen(false);
         setPageReady(false);
         serverProbeRevision.current += 1;
@@ -475,7 +491,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       }
       return;
     }
-    if (!allMatchingAction) return;
+    if (!allMatchingAction || allMatching) return;
     setAllMatchingLoading(true);
     setAllMatchingError(null);
     try {
@@ -489,6 +505,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         selectedCount: result.selectedCount,
         filterSnapshot,
       });
+      setSelectionNotice(`${allMatchingAction.completedLabel(result.selectedCount)} — ${allMatchingAction.previewOnlyLabel}`);
       setAllMatchingConfirmOpen(false);
     } catch {
       setAllMatchingError(allMatchingAction.errorLabel);
@@ -522,6 +539,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   };
 
   const clearSelection = async () => {
+    setSelectionNotice(null);
     if (serverSelection) {
       const session = serverSessionRef.current;
       if (!session || retryDelta || serverCommittedRef.current || serverBusyRef.current) return;
@@ -629,7 +647,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           <ServerAllMatchingPanels
             testId={testId} labels={serverSelection.labels} currentQuery={currentQuery} resultTotal={resultTotal}
             session={serverSession} preview={serverPreview} showAction={Boolean(onConfirmServerSelection && tab === "all" && !matchingLocked)}
-            confirmationOpen={allMatchingConfirmOpen} completed={serverAllMatchingCompleted}
+            confirmationOpen={open && allMatchingConfirmOpen && !feedbackError} completed={serverAllMatchingCompleted}
             busy={serverBusy} readPending={serverReadPending} locked={Boolean(retryDelta) || serverCommittedRef.current}
             onPreview={() => void openServerPreview()} onConfirm={() => void selectAllMatching()}
             onCancelPreview={() => { setAllMatchingConfirmOpen(false); setServerPreview(null); }}
@@ -645,68 +663,54 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             {resultTotal > boundedMatching.maximum && <p className="text-xs text-muted">{boundedMatching.limitLabel}</p>}
           </div>
         ) : null}
-        {!serverSelection && allMatchingAction && onConfirmSelection && tab === "all" ? (
-          <section className="rounded-ds border border-primary/30 bg-primary/5 p-3" data-testid={`${testId}-all-matching-action`}>
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{allMatchingAction.resultCountLabel(resultTotal)}</p>
-                <p className="mt-1 text-xs text-muted">{allMatchingAction.description(resultTotal)}</p>
-              </div>
-              <Button
-                type="button"
-                tone="secondary"
-                disabled={resultTotal <= 0 || allMatchingLoading}
-                className="shrink-0 text-sm"
-                onClick={() => { setAllMatchingConfirmOpen(true); setAllMatchingError(null); }}
-                data-testid={`${testId}-select-all-matching`}
-              >
-                {allMatchingAction.label}
-              </Button>
+        {!serverSelection && allMatchingAction && onConfirmSelection && (tab === "all" || allMatching) ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-testid={`${testId}-all-matching-action`}>
+            <div className="min-w-0 text-sm">
+              {allMatching ? (
+                <div data-testid={`${testId}-all-matching-selected`}>
+                  <p className="font-medium">{allMatchingAction.completedLabel(allMatching.selectedCount)}</p>
+                  <p className="text-xs text-muted">{allMatchingAction.previewOnlyLabel}</p>
+                </div>
+              ) : (
+                <><p className="font-medium">{allMatchingAction.resultCountLabel(resultTotal)}</p>
+                <p className="text-xs text-muted">{allMatchingAction.description(resultTotal)}</p></>
+              )}
             </div>
-          </section>
-        ) : null}
-
-        {allMatchingConfirmOpen && allMatchingAction ? (
-          <section className="rounded-ds border border-warning/40 bg-warning/5 p-3" data-testid={`${testId}-all-matching-confirmation`}>
-            <p className="text-sm font-semibold">{allMatchingAction.confirmationTitle}</p>
-            <p className="mt-1 text-xs text-muted">{allMatchingAction.confirmationDescription(resultTotal)}</p>
-            <div className="mt-3 flex flex-wrap justify-end gap-2">
-              <Button type="button" tone="ghost" disabled={allMatchingLoading} onClick={() => setAllMatchingConfirmOpen(false)}>
-                {allMatchingAction.cancelLabel}
-              </Button>
-              <Button type="button" disabled={allMatchingLoading} onClick={() => void selectAllMatching()}>
-                {allMatchingLoading ? allMatchingAction.processingLabel : allMatchingAction.confirmLabel}
-              </Button>
-            </div>
-          </section>
-        ) : null}
-
-        {allMatching && allMatchingAction ? (
-          <section className="rounded-ds border border-success/30 bg-success/5 p-3" role="status" data-testid={`${testId}-all-matching-selected`}>
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{allMatchingAction.completedLabel(allMatching.selectedCount)}</p>
-                <p className="mt-1 text-xs text-muted">{allMatchingAction.previewOnlyLabel}</p>
-              </div>
-              <Button type="button" tone="ghost" className="shrink-0 text-xs" onClick={() => setAllMatching(null)}>
+            {allMatching ? (
+              <Button type="button" tone="danger" disabled={allMatchingLoading} onClick={() => { setAllMatching(null); setSelectionNotice(null); }} data-testid={`${testId}-clear-all-matching`}>
                 {allMatchingAction.clearLabel}
               </Button>
-            </div>
-          </section>
+            ) : (
+              <Button type="button" tone="primary" disabled={resultTotal <= 0 || allMatchingLoading}
+                onClick={() => { setAllMatchingConfirmOpen(true); setAllMatchingError(null); }}
+                data-testid={`${testId}-select-all-matching`}>
+                {allMatchingAction.label}
+              </Button>
+            )}
+          </div>
         ) : null}
 
-        {serverError ? <p role="alert" className="text-sm text-danger">{serverError}</p> : null}
+        {!serverSelection && allMatchingAction ? (
+          <MessageBox open={open && allMatchingConfirmOpen && !feedbackError}
+            title={allMatchingAction.confirmationTitle}
+            text={allMatchingAction.confirmationDescription(resultTotal)}
+            testId={`${testId}-all-matching-confirmation`}
+            onClose={() => { if (!allMatchingLoading) setAllMatchingConfirmOpen(false); }}
+            actions={<>
+              <Button type="button" tone="secondary" disabled={allMatchingLoading} onClick={() => setAllMatchingConfirmOpen(false)}>{allMatchingAction.cancelLabel}</Button>
+              <Button type="button" tone="primary" disabled={allMatchingLoading} onClick={() => void selectAllMatching()}>{allMatchingLoading ? allMatchingAction.processingLabel : allMatchingAction.confirmLabel}</Button>
+            </>}
+          />
+        ) : null}
+
+        <MessageBox open={open && Boolean(feedbackError)} title={title} text={feedbackError ?? ""}
+          closeLabel={cancelLabel} testId={`${testId}-feedback`} onClose={dismissFeedback} />
+        <ToastRegion message={open && !feedbackError ? selectionNotice : null} />
         {serverSelection && retryDelta && serverSelection.labels.retryLabel ? <Button type="button" disabled={serverBusy} onClick={retryDelta}>{serverSelection.labels.retryLabel}</Button> : null}
-        {serverSelection && !serverSession && serverError && serverSelection.labels.retryLabel ? (
-          <Button type="button" disabled={serverBusy} onClick={() => setServerBeginAttempt(attempt => attempt + 1)}>
+        {serverSelection && !serverSession && !serverBusy && serverSelection.labels.retryLabel ? (
+          <Button type="button" onClick={() => setServerBeginAttempt(attempt => attempt + 1)}>
             {serverSelection.labels.retryLabel}
           </Button>
-        ) : null}
-        {allMatchingError ? <p role="alert" className="text-sm text-danger">{allMatchingError}</p> : null}
-        {invalidInitialSelectionCount > 0 ? (
-          <p role="alert" className="text-xs text-danger">
-            {invalidInitialSelectionLabel(invalidInitialSelectionCount)}
-          </p>
         ) : null}
 
         <div
@@ -760,17 +764,16 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           )}
         </div>
 
-        {confirmationError ? <p role="alert" className="text-sm text-danger">{confirmationError}</p> : null}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>
             {selectedLabel}: {count.toLocaleString(culture)}
-            {!serverSelection && allMatching ? ` · ${allMatching.selectedCount.toLocaleString(culture)} ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}
+            {!serverSelection && allMatching ? ` · ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}
           </span>
           <div className="flex gap-2">
-            {(serverSelection ? count > 0 : Boolean(clearLabel && (count > 0 || allMatching))) ? (
+            {(serverSelection ? count > 0 && !serverAllMatchingCompleted : Boolean(clearLabel && count > 0)) ? (
               <Button
                 type="button"
-                tone="ghost"
+                tone="danger"
                 disabled={serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current}
                 onClick={() => void clearSelection()}
               >

@@ -169,8 +169,9 @@ export function Dialog({
         position: "fixed", inset: 0, margin: "auto", height: contained ? "min(48rem, calc(100dvh - 2rem))" : "fit-content", maxHeight: "calc(100dvh - 2rem)",
         ...(contained ? { display: open ? "flex" : "none", flexDirection: "column", overflow: "hidden" } : null),
       }}
-      onClose={() => { if (open) onClose(); }}
+      onClose={(event) => { if (event.target === event.currentTarget && open) onClose(); }}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         // Native Escape closes the dialog before React can update the owning state.
         // Route it through the existing controlled onClose so dirty-form guards still run.
         event.preventDefault();
@@ -374,7 +375,7 @@ const toastId = () => "toast-region";
 export function ToastRegion({ message }: { message: string | null }) {
   const id = useId();
   return (
-    <div id={toastId() + id} aria-live="polite" aria-atomic="true" className="fixed bottom-4 end-4 z-[var(--z-overlay)]">
+    <div id={toastId() + id} aria-live="polite" aria-atomic="true" className="pointer-events-none fixed bottom-4 end-4 z-[var(--z-overlay)]">
       {message ? <div className="rounded-ds bg-foreground px-4 py-2 text-sm text-background">{message}</div> : null}
     </div>
   );

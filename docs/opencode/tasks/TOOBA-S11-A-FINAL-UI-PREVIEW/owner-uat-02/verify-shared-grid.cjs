@@ -282,9 +282,21 @@ async function verifyDialogCore(browser) {
   ok('G05-02', searchRows > 0 && searchTexts.every((text) => text.includes('آزمون')), `rows=${searchRows}`);
   await search2.fill('');
   await page.waitForTimeout(900);
-  await page.click('[data-testid="promotion-customer-picker-select-all-matching"]');
-  await page.waitForTimeout(400);
-  await page.locator('[data-testid="promotion-customer-picker-all-matching-confirmation"]').getByRole('button').last().click();
+  const bulkAction = page.getByTestId('promotion-customer-picker-select-all-matching');
+  const bulkConfirm = page.getByTestId('promotion-customer-picker-all-matching-confirmation');
+  await bulkAction.click();
+  await bulkConfirm.waitFor({ state: 'visible' });
+  const isNativeModal = await bulkConfirm.evaluate(node => node.closest('dialog')?.matches(':modal') && !node.closest('dialog')?.hasAttribute('data-app-grid-contained'));
+  ok('G05-MODAL', Boolean(isNativeModal), 'central native confirmation modal');
+  await page.keyboard.press('Escape');
+  await bulkConfirm.waitFor({ state: 'hidden' });
+  ok('G05-ESCAPE', await pickerDialog(page).evaluate(node => node.open), 'Escape closes confirmation only');
+  await bulkAction.click();
+  await bulkConfirm.getByRole('button').last().click();
+  await page.getByTestId('promotion-customer-picker-clear-all-matching').waitFor({ state: 'visible' });
+  ok('G05-EXCLUSIVE', await bulkAction.count() === 0, 'select and cancel-filtered actions are mutually exclusive');
+  const statusCells = await page.locator('[data-testid="promotion-customer-picker-grid"] .ag-cell[col-id="status"]').allInnerTexts();
+  ok('G05-STATUS-FA', statusCells.length > 0 && statusCells.every(value => value.trim() === 'فعال'), statusCells.join(', '));
   await page.waitForTimeout(600);
   // The all-matching action prepares the server-side preview; the dialog confirm transfers it.
   await page.click('[data-testid="promotion-customer-picker-confirm"]');

@@ -47,7 +47,7 @@ function customerColumns(presentation: ReturnType<typeof useCustomerTargetPresen
     { id: "contact", header: copy.contact, accessor: (row) => row.contact, width: 160, minWidth: 120, maxWidth: 220, filterKind: "text", sortable: true },
     { id: "orders", header: copy.orders, accessor: (row) => row.orderCount, cell: (row) => row.orderCount.toLocaleString(culture), width: 120, minWidth: 95, maxWidth: 150, filterKind: "number", sortable: true },
     { id: "activity", header: copy.lastActivity, accessor: (row) => row.lastActivityAt ?? "", cell: (row) => row.lastActivityAt ? new Intl.DateTimeFormat(culture, { calendar: calendar === "jalali" ? "persian" : "gregory", dateStyle: "medium" }).format(new Date(row.lastActivityAt)) : "—", width: 140, minWidth: 110, filterKind: "date", sortable: true },
-    { id: "status", header: copy.status, accessor: (row) => row.status, width: 110, minWidth: 90, filterKind: "status", enumOptions: [{ value: "Active", label: copy.active }] },
+    { id: "status", header: copy.status, accessor: (row) => row.status, cell: (row) => row.status === "Active" ? copy.active : row.status, width: 110, minWidth: 90, filterKind: "status", enumOptions: [{ value: "Active", label: copy.active }] },
   ];
 }
 
