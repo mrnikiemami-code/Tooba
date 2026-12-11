@@ -175,3 +175,27 @@ test("excluded tab warns on incomplete criteria, counts selected values and keep
     await tree.unmount();
   }
 });
+
+test("matching controls are in shared headers and toggle without a second select", async () => {
+  for (const locale of ["fa", "en"] as const) {
+    const tree = await mount(createElement(TargetFixture, { locale }));
+    try {
+      await click(q(tree.container, '[data-testid="promotion-target-mode-dynamic"]'));
+      await setSelectValue(q(tree.container, '[data-testid="promotion-target-include-builder-add-condition"]') as HTMLSelectElement, "customerPartyId");
+      const header = q(tree.container, '[data-condition-header]');
+      const include = q(header, '[data-condition-operator-value="in"]');
+      const exclude = q(header, '[data-condition-operator-value="notIn"]');
+      assert.equal(include.getAttribute("aria-pressed"), "true");
+      assert.equal(exclude.getAttribute("aria-pressed"), "false");
+      assert.equal(include.textContent, locale === "fa" ? "شامل باشد" : "Include");
+      assert.equal(exclude.textContent, locale === "fa" ? "شامل نباشد" : "Exclude");
+      await click(exclude);
+      assert.equal(q(header, '[data-condition-operator-value="notIn"]').getAttribute("aria-pressed"), "true");
+      assert.equal(q(header, '[data-condition-operator-value="in"]').getAttribute("aria-pressed"), "false");
+      assert.ok(tree.container.querySelector('[data-testid="promotion-customer-open-picker"]'));
+      assert.equal(tree.container.querySelector('select[aria-label="' + (locale === "fa" ? "نحوه تطبیق" : "Matching operator") + '"]'), null);
+      await click(q(header, '[data-condition-operator-value="in"]'));
+      assert.equal(q(header, '[data-condition-operator-value="in"]').getAttribute("aria-pressed"), "true");
+    } finally { await tree.unmount(); }
+  }
+});

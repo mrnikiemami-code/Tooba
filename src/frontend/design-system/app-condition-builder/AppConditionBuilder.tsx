@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Badge, Button, Checkbox } from "../primitives/core";
+import { Badge, Button, Checkbox, Select } from "../primitives/core";
 import { cn } from "../cn";
 import { legacyResourceLocaleForCulture } from "../../lib/i18n/locale.ts";
 import {
@@ -68,6 +68,8 @@ export type AppConditionBuilderProps<TValue> = {
   testId: string;
   labels: AppConditionBuilderLabels;
   renderConditionLabel: (value: TValue, locale: "fa" | "en") => string;
+  /** Leaf-specific operators are placed in the shared compact header. */
+  renderConditionOperator?: (props: AppConditionBuilderEditorProps<TValue>) => ReactNode;
   renderConditionEditor: (props: AppConditionBuilderEditorProps<TValue>) => ReactNode;
   renderAddCondition: (props: AppConditionBuilderAddProps<TValue>) => ReactNode;
   createGroupId: () => string;
@@ -78,6 +80,45 @@ export type AppConditionBuilderProps<TValue> = {
   allowOperatorChange?: boolean;
   disabled?: boolean;
 };
+
+/** Two choices are visible directly; larger domains preserve all operators in a compact select. */
+export function AppConditionOperator<T extends string>({ value, options, label, disabled = false, onChange, testId }: {
+  value: T;
+  options: readonly { value: T; label: string }[];
+  label: string;
+  disabled?: boolean;
+  onChange: (value: T) => void;
+  testId?: string;
+}) {
+  if (options.length === 0) return null;
+  if (options.length === 2 && options.some(option => option.value === value)) {
+    return (
+      <div role="group" aria-label={label} data-testid={testId}
+        className="inline-flex min-w-0 max-w-full flex-wrap gap-1 rounded-lg border border-border bg-surface p-1">
+        {options.map(option => (
+          <Button key={option.value} type="button" tone={value === option.value ? "primary" : "secondary"}
+            className="min-h-9 min-w-0 whitespace-normal px-3 text-xs"
+            aria-pressed={value === option.value} disabled={disabled}
+            data-condition-operator-value={option.value}
+            onClick={() => { if (!disabled && value !== option.value) onChange(option.value); }}>
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <Select aria-label={label} title={label} value={value} disabled={disabled} data-testid={testId}
+      className="min-h-10 w-auto max-w-full min-w-0 text-xs"
+      onChange={event => {
+        const option = options.find(item => item.value === event.target.value);
+        if (!disabled && option) onChange(option.value);
+      }}>
+      {!options.some(option => option.value === value) && <option value={value} disabled>{value}</option>}
+      {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </Select>
+  );
+}
 
 function groupTone(operator: "all" | "any" | "not", depth: number): string {
   if (operator === "not") return "border-danger/40 bg-danger/5";
@@ -110,6 +151,7 @@ export function AppConditionBuilder<TValue>({
   testId,
   labels,
   renderConditionLabel,
+  renderConditionOperator,
   renderConditionEditor,
   renderAddCondition,
   createGroupId,
@@ -133,23 +175,30 @@ export function AppConditionBuilder<TValue>({
     isRoot: boolean,
   ): ReactNode => {
     if (node.kind === "condition") {
+      const editorProps: AppConditionBuilderEditorProps<TValue> = {
+        value: node.value,
+        onChange: next => { if (!disabled) replace(node.id, { ...node, value: next }); },
+        depth, disabled,
+      };
+      const operator = renderConditionOperator?.(editorProps);
       return (
         <article
-          className="min-w-0 rounded-xl border border-border/80 bg-surface p-3 sm:p-4"
+          className="min-w-0 rounded-xl border border-border/80 bg-surface p-3"
           data-testid={testId + "-condition-" + node.id}
           data-condition-depth={depth}
         >
-          <header className="mb-3 flex min-w-0 flex-wrap items-center gap-2 border-b border-border/70 pb-2">
+          <header className="mb-2 flex min-w-0 flex-wrap items-center gap-2 border-b border-border/70 pb-2" data-condition-header="">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Badge tone="neutral">{labels.condition}</Badge>
               <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                 {renderConditionLabel(node.value, locale)}
               </span>
             </div>
+            {operator != null && <div className="order-last flex basis-full min-w-0 max-w-full flex-wrap items-center sm:order-none sm:basis-auto" data-condition-operator="">{operator}</div>}
             <Button
               type="button"
               tone="ghost"
-              className="min-h-8 min-w-8 px-2 text-danger"
+              className="min-h-9 min-w-9 px-2 text-danger"
               aria-label={labels.removeCondition}
               title={labels.removeCondition}
               disabled={disabled}
@@ -159,12 +208,7 @@ export function AppConditionBuilder<TValue>({
             </Button>
           </header>
           <div className="min-w-0">
-            {renderConditionEditor({
-              value: node.value,
-              onChange: (next) => replace(node.id, { ...node, value: next }),
-              depth,
-              disabled,
-            })}
+            {renderConditionEditor(editorProps)}
           </div>
         </article>
       );

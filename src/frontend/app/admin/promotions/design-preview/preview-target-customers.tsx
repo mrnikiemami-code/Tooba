@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactK
 import type { RuleType } from "react-querybuilder";
 import {
   AppConditionBuilder,
+  AppConditionOperator,
   AppGridSelectionDialog,
   AppMultiSelect,
   Button,
@@ -292,16 +293,6 @@ function CustomerRuleEditor({
 
   return (
     <div className="grid min-w-0 gap-3">
-      <label className="grid min-w-0 gap-1 text-sm sm:max-w-xs">
-        <span>{copy.matchingOperator}</span>
-        <Select
-          value={rule.operator === "notIn" ? "notIn" : "in"}
-          onChange={(event) => onChange({ ...rule, operator: event.target.value })}
-        >
-          <option value="in">{copy.includesSelectedValues}</option>
-          <option value="notIn">{copy.excludesSelectedValues}</option>
-        </Select>
-      </label>
       {field.valueEditor === "customer-picker" ? (
         <CustomerPicker
           value={rule.value}
@@ -372,6 +363,7 @@ function CustomerConditionTreeEditor({
           : condition);
       }}
       locale={resourceLocale}
+      culture={culture}
       direction={direction}
       testId={testId}
       createGroupId={() => nextCustomerConditionId(value, "customer-group")}
@@ -382,6 +374,11 @@ function CustomerConditionTreeEditor({
         const field = fields.find((item) => item.name === rule.field);
         return field ? (field.labelEn) : String(rule.field);
       }}
+      renderConditionOperator={({ value: rule, onChange: update, disabled }) => fields.some(field => field.name === rule.field) ? (
+        <AppConditionOperator<"in" | "notIn"> label={copy.matchingOperator} value={rule.operator === "notIn" ? "notIn" : "in"}
+          options={[{ value: "in", label: copy.includesShort }, { value: "notIn", label: copy.excludesShort }]}
+          disabled={disabled} onChange={operator => update({ ...rule, operator })} />
+      ) : null}
       renderConditionEditor={({ value: rule, onChange: update }) => (
         <CustomerRuleEditor rule={rule} fields={fields} locale={locale} onChange={update} />
       )}

@@ -43,7 +43,7 @@ export { DataGrid, createMemorySavedViewStore, enGridMessages, faGridMessages } 
 export type { DataGridProps } from "./data-grid";
 export { AppDataGrid, toHostGridQuery, fromHostGridPage, DEFAULT_GRID_QUERY, formatJalaliDate, formatJalaliDateTime, buildLegacyGridBridge, adminGridQueryAdapter, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "./app-data-grid";
 export type { AppDataGridProps, LegacyGridBridge, LegacyAdminGridDirectProps } from "./app-data-grid";
-export { AppConditionBuilder } from "./app-condition-builder/AppConditionBuilder.tsx";
+export { AppConditionBuilder, AppConditionOperator } from "./app-condition-builder/AppConditionBuilder.tsx";
 export type { AppConditionBuilderProps, AppConditionBuilderLabels, AppConditionBuilderEditorProps, AppConditionBuilderAddProps } from "./app-condition-builder/AppConditionBuilder.tsx";
 export type { AppConditionField, AppConditionGroup, AppConditionOption, AppConditionValueEditorProps, AppConditionTreeOperator, AppConditionTreeCondition, AppConditionTreeGroup, AppConditionTreeNode } from "./app-condition-builder/condition-types.ts";
 export { appConditionIsEmpty, appConditionRuleCount, appEmptyCondition } from "./app-condition-builder/condition-types.ts";

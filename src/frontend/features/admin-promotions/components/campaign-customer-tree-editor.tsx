@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { AppConditionBuilder, Button, Select, type AppConditionBuilderLabels, type AppConditionBuilderAddProps } from "../../../design-system";
+import { AppConditionBuilder, AppConditionOperator, Button, Select, type AppConditionBuilderLabels, type AppConditionBuilderAddProps } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionCustomerMessagesFor } from "../../../lib/i18n/promotion-customer-messages.ts";
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerTreeScope } from "../api/campaign-customer-selection-api.ts";
@@ -127,25 +127,19 @@ function ScopedCustomerTreeEditor({ scope, authorityKey, request, readOnly = fal
             allowGroups={side === "include"} allowNegation={side === "include"} allowOperatorChange={side === "include"}
             maxNodes={256 - draft.nodes.filter(n => n.side !== side).length} createGroupId={() => crypto.randomUUID()}
             renderConditionLabel={criterionLabel}
+            renderConditionOperator={({ value, onChange, disabled: blocked }) => (
+              <AppConditionOperator<"in" | "not_in"> label={copy.matchingOperator} value={value.operator}
+                options={[{ value: "in", label: copy.includesShort }, { value: "not_in", label: copy.excludesShort }]}
+                disabled={blocked} onChange={operator => onChange({ ...value, operator })} />
+            )}
             renderAddCondition={props => <CustomerCriterionAdder {...props} side={side} scope={stableScope}
               request={request} existingIds={new Set(draft.nodes.map(n => n.id))}
               hasDirect={draft.nodes.some(n => n.side === side && n.kind === "direct_customer")} />}
             renderConditionEditor={({ value, onChange, disabled: blocked }) => {
               const committed = snapshot.committed.get(value.id);
-              if (value.kind !== "direct_customer") return <div className="space-y-2">
-                {(!referenceLabels.get(value.id)?.active) && <p role="note" className="text-sm text-warning">{copy.customerTreeReferenceUnavailable}</p>}
-                <Select aria-label={copy.matchingOperator} value={value.operator} disabled={blocked}
-                  onChange={event => onChange({ ...value, operator: event.target.value === "not_in" ? "not_in" : "in" })}>
-                  <option value="in">{copy.includesSelectedValues}</option>
-                  <option value="not_in">{copy.excludesSelectedValues}</option>
-                </Select>
-              </div>;
+              if (value.kind !== "direct_customer") return !referenceLabels.get(value.id)?.active
+                ? <p role="note" className="text-sm text-warning">{copy.customerTreeReferenceUnavailable}</p> : null;
               return <div className="space-y-3">
-                <Select aria-label={copy.matchingOperator} value={value.operator} disabled={blocked}
-                  onChange={event => onChange({ ...value, operator: event.target.value === "not_in" ? "not_in" : "in" })}>
-                  <option value="in">{copy.includesSelectedValues}</option>
-                  <option value="not_in">{copy.excludesSelectedValues}</option>
-                </Select>
                 {committed ? <CampaignCustomerMultiSelect scope={{ ...scope, side, criterionId: value.id }}
                   authorityKey={authorityKey} committed={committed} request={request}
                   disabled={blocked || dirty} onChange={receipt => state.acknowledge(value.id, receipt)}
