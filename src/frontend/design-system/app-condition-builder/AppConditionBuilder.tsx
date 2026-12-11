@@ -45,6 +45,11 @@ export type AppConditionBuilderEditorProps<TValue> = {
   onChange: (value: TValue) => void;
   depth: number;
   disabled: boolean;
+  /**
+   * The condition type is chosen once in the add workflow and is immutable afterwards.
+   * Editors must edit parameters only; changing the type requires deleting and re-adding.
+   */
+  typeLocked: true;
 };
 
 export type AppConditionBuilderAddProps<TValue> = {
@@ -178,7 +183,7 @@ export function AppConditionBuilder<TValue>({
       const editorProps: AppConditionBuilderEditorProps<TValue> = {
         value: node.value,
         onChange: next => { if (!disabled) replace(node.id, { ...node, value: next }); },
-        depth, disabled,
+        depth, disabled, typeLocked: true,
       };
       const operator = renderConditionOperator?.(editorProps);
       return (
@@ -186,6 +191,7 @@ export function AppConditionBuilder<TValue>({
           className="min-w-0 rounded-xl border border-border/80 bg-surface p-3"
           data-testid={testId + "-condition-" + node.id}
           data-condition-depth={depth}
+          data-condition-type-locked=""
         >
           <header className="mb-2 flex min-w-0 flex-wrap items-center gap-2 border-b border-border/70 pb-2" data-condition-header="">
             <div className="flex min-w-0 flex-1 items-center gap-2">

@@ -13,7 +13,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { AppConditionBuilder, AppConditionOperator, Badge, Button, Input, Select, SearchableSelect, MessageBox, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
+import { AppConditionBuilder, AppConditionOperator, Badge, Button, Input, Select, SearchableSelect, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
 import {
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
@@ -38,7 +38,7 @@ import { previewNewConditionInCurrency, previewConditionCurrencyMismatch } from 
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
 import { OwnerOperatorSelect } from "./preview-owner-condition-controls.tsx";
 import { OwnerOfferMatchOperator } from "./preview-owner-offer-selector.tsx";
-import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, ownerSelectorStats, ownerOperators, ownerIsSingle, type OwnerConditionType } from "./preview-owner-conditions.ts";
+import { ownerNewPredicate, ownerConditionLabel, ownerSelectorStats, ownerOperators, ownerIsSingle } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
@@ -289,9 +289,7 @@ function RuleConditionEditor({
   ownerContext: PreviewOwnerContext;
   onChange: (next: PreviewPredicate) => void;
 }) {
-  const [conversion, setConversion] = useState<OwnerConditionType | null>(null);
   const currency=usePreviewCampaignCurrency()??"";
-  const newPredicate=(type:OwnerConditionType)=>({...ownerNewPredicate(type,predicate.id),ownerCondition:previewNewConditionInCurrency(type,currency)});
   const fa = locale === "fa";
   const stats = previewTreeStats(root);
   const issues = previewTreeIssues(root, ownerContext.kind === "single-store")
@@ -301,10 +299,8 @@ function RuleConditionEditor({
     <div className="min-w-0 space-y-3">
       {predicate.ownerCondition ? (
         <div className="min-w-0">
-          <p className="mb-3 text-xs text-muted">{ownerConditionSummary(predicate.ownerCondition, locale)}</p>
           <OwnerConditionEditor
             value={predicate.ownerCondition}
-            operatorInHeader
             locale={locale}
             ownerContext={ownerContext}
             maxDepth={Math.max(0, PREVIEW_TREE_MAX_DEPTH - depth)}
@@ -319,8 +315,8 @@ function RuleConditionEditor({
         <div className="space-y-2">
           <p className="text-xs text-muted">
             {fa
-              ? "این شرط از نسخه قبلی حفظ شده است. برای تبدیل آن، نوع جدید را انتخاب کنید."
-              : "This condition is preserved from an earlier version. Choose a new type to convert it."}
+              ? "این شرط از نسخه قبلی با نوع ثابت حفظ شده است؛ برای تغییر نوع، آن را حذف و شرط جدید اضافه کنید."
+              : "This condition is preserved from an earlier version with a fixed type; delete it and add a new condition to change the type."}
           </p>
           {predicate.field==="currency"?<PreviewInheritedCurrency code={currency} mismatch={previewConditionCurrencyMismatch(predicate,currency)} repair={()=>onChange({...predicate,operator:"eq",value:{kind:"enum",value:currency}})}/>:<PredicateEditor
             predicate={predicate}
@@ -328,29 +324,6 @@ function RuleConditionEditor({
             messages={messages}
             onChange={onChange}
           />}
-          <OwnerConditionSelect value="" locale={locale} onChange={setConversion} />
-          <MessageBox
-            open={conversion !== null}
-            title={fa ? "تبدیل شرط" : "Convert condition"}
-            text={fa ? "شرط قبلی با نوع جدید جایگزین شود؟" : "Replace the existing condition with the new type?"}
-            onClose={() => setConversion(null)}
-            actions={
-              <>
-                <Button type="button" tone="secondary" onClick={() => setConversion(null)}>
-                  {fa ? "انصراف" : "Cancel"}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    if (conversion) onChange(newPredicate(conversion));
-                    setConversion(null);
-                  }}
-                >
-                  {fa ? "تأیید" : "Confirm"}
-                </Button>
-              </>
-            }
-          />
         </div>
       )}
 

@@ -1,0 +1,84 @@
+{
+  "checks": [
+    {
+      "id": "G21-1",
+      "pass": true,
+      "detail": "header=شرط پیشنهاد یکی از هیچ‌یک از; chips=2"
+    },
+    {
+      "id": "G21-2",
+      "pass": true,
+      "detail": "legacy value editable without type conversion"
+    },
+    {
+      "id": "G10-1",
+      "pass": true,
+      "detail": "cardTypeTriggers=0; addTriggers=1"
+    },
+    {
+      "id": "G11-1",
+      "pass": true,
+      "detail": "header=شرط مبلغ سبد خرید برابر با برابر نباشد با بزرگ‌تر از بزرگ‌تر یا مساوی کوچک‌تر از کوچک‌تر یا مساوی بین دو مقدار; locked="
+    },
+    {
+      "id": "G13-1",
+      "pass": true,
+      "detail": "operatorControls=1"
+    },
+    {
+      "id": "G19-1",
+      "pass": true,
+      "detail": "betweenFrom=1000; gtFrom=1000; inputs=1"
+    },
+    {
+      "id": "G15-1",
+      "pass": true,
+      "detail": "header=شرط برند برابر با برابر نباشد با شامل یکی از موارد باشد شامل هیچ‌کدام نباشد"
+    },
+    {
+      "id": "G16-1",
+      "pass": true,
+      "detail": "directSelected=true; leafHeader=فیلتر قیمت فروش برابر با برابر نباشد با بزرگ‌تر از بزرگ‌تر یا مساوی کوچک‌تر از کوچک‌تر یا مساوی بین دو مقدار"
+    },
+    {
+      "id": "G12-1",
+      "pass": true,
+      "detail": "leafSelects=0; headerLabels=1"
+    },
+    {
+      "id": "G22-1",
+      "pass": true,
+      "detail": "currency inheritance visible in dynamic filter"
+    },
+    {
+      "id": "G20-1",
+      "pass": true,
+      "detail": "groups=2; any=true; invert=1"
+    },
+    {
+      "id": "G17-1",
+      "pass": true,
+      "detail": "selected=true; headerOperators=2"
+    },
+    {
+      "id": "G18-1",
+      "pass": true,
+      "detail": "مشتریان مستثنی  هر مشتری که با یکی از موارد زیر تطبیق داشته "
+    },
+    {
+      "id": "G22-en",
+      "pass": true,
+      "detail": "header=Condition Cart amount Equals Not equal Greater than Greater or equal Less than Less or equal Between; typeTriggers=0; dir=ltr"
+    },
+    {
+      "id": "G22-ru",
+      "pass": true,
+      "detail": "header=Condition Cart amount Equals Not equal Greater than Greater or equal Less than Less or equal Between; typeTriggers=0; dir=ltr"
+    },
+    {
+      "id": "G22-mobile",
+      "pass": true,
+      "detail": "header=true; operator=true; hscroll=false"
+    }
+  ]
+}

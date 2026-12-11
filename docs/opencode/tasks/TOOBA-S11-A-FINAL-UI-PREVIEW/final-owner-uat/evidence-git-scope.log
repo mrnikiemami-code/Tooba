@@ -1,0 +1,15 @@
+# FINAL OWNER UAT — git/runtime scope
+branch: opencode/iso-agents-002
+HEAD: ba1bfed631e82f0d32fbd1307599364ec93696bb
+baseline ba1bfed631e82f0d32fbd1307599364ec93696bb ancestor: yes
+ef32ea21facc98e1e60f819242cc5c3ac7243043 ancestor: yes
+d1bdcf5f7025d3e8325a8a0a2455c643e900fc5a ancestor: yes
+6e822fb3a8cfcb422f8e3b2bd24f26a8fdaeae4a ancestor: yes
+
+host health: 200
+fa/admin/promotions/design-preview -> 200
+en/admin/promotions/design-preview -> 200
+ru/admin/promotions/design-preview -> 200
+
+## backend/database changes (expect NONE)
+NONE

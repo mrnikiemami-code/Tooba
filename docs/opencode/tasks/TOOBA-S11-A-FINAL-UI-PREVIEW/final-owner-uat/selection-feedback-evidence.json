@@ -1,0 +1,142 @@
+{
+  "checks": [
+    {
+      "id": "G07-1",
+      "pass": true,
+      "detail": "cell=فعال; panel=وضعیت فعال پاک کردن اعمال"
+    },
+    {
+      "id": "G07-2",
+      "pass": true,
+      "detail": "query=[{\"field\":\"status\",\"operator\":\"equals\",\"value\":\"Active\"}]; chip=وضعیت: فعال ×"
+    },
+    {
+      "id": "G06-1",
+      "pass": true,
+      "detail": "inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-primary text-primary-foreground"
+    },
+    {
+      "id": "G09-1",
+      "pass": true,
+      "detail": "escape closed the confirmation modal only; picker stayed open"
+    },
+    {
+      "id": "G02-1",
+      "pass": true,
+      "detail": "تمام ۸ نتیجه مطابق فیلترهای فعلی انتخاب می‌شوند.  بازگشت بله، همه نتایج انتخاب ش"
+    },
+    {
+      "id": "G02-2",
+      "pass": true,
+      "detail": "cancel closed confirmation without creating a preview"
+    },
+    {
+      "id": "G03-1",
+      "pass": true,
+      "detail": {
+        "pointerEvents": "none",
+        "visible": true,
+        "aboveModal": true
+      }
+    },
+    {
+      "id": "G03-2",
+      "pass": true,
+      "detail": "toast auto-dismissed after its timer"
+    },
+    {
+      "id": "G05-1",
+      "pass": true,
+      "detail": {
+        "coexist": 1,
+        "afterClear": {
+          "selectAll": 1,
+          "clear": 0,
+          "panel": 0
+        }
+      }
+    },
+    {
+      "id": "G06-2",
+      "pass": true,
+      "detail": "inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-danger text-white"
+    },
+    {
+      "id": "G06-3",
+      "pass": true,
+      "detail": "disabled=true"
+    },
+    {
+      "id": "G05-2",
+      "pass": true,
+      "detail": "before=انتخاب‌شده‌های دستی: ۱; after=انتخاب‌شده‌های دستی: ۱"
+    },
+    {
+      "id": "G04-1",
+      "pass": true,
+      "detail": "feedback=حداقل یک پیشنهاد انتخاب کنید.  انصراف; pickerOpen=true"
+    }
+  ],
+  "queries": [
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": []
+    },
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": [
+        {
+          "field": "status",
+          "operator": "equals",
+          "value": "Active"
+        }
+      ]
+    },
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": []
+    },
+    {
+      "page": 1,
+      "pageSize": 20,
+      "search": "zzzz-no-match",
+      "sort": [],
+      "filters": []
+    },
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": []
+    },
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": [
+        {
+          "field": "name",
+          "operator": "contains",
+          "value": "آزمون"
+        }
+      ]
+    },
+    {
+      "page": 1,
+      "pageSize": 20,
+      "sort": [],
+      "filters": []
+    }
+  ],
+  "responses": [
+    "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"displayName\":\"TB266R1 گیرنده\"",
+    "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"displayName\":\"TB266R1 گیرنده\"",
+    "{\"items\":[{\"customerUserId\":\"01a0996c-b8d9-7000-9854-80b3f59e8d7c\",\"displayName\":\"آزمون چندفروشنده\",\"contactMobile\":\"09121234567\",\"orderCount\":4,\"lastOrderAt\":\"2026-11-18T23:05:09.871251+00:00\",\"status\":\"Active\"},{\"customerUserId\":\"01a1e9c4-ca29-7000-b25b-0d870ee2d99a\",\"displayName\":\"TB266R1 گیرنده\""
+  ]
+}

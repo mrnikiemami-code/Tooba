@@ -63,6 +63,7 @@ import { isSelectedViewDirty, resolveViewApplyQuery } from "./saved-view-dirty";
 import type { StatusFilterOption } from "./status-header-filter-panel";
 import { AppColumnHeader } from "./app-column-header";
 import { gridTooltipText } from "./use-overflow-tooltip";
+import { useHeaderRefreshOnFilters } from "./use-header-refresh.ts";
 import { resolveAppGridCapabilities, type AppGridCapabilities } from "./app-grid-capabilities";
 import { assertGridServerPage } from "./grid-page-contract";
 import type { LocaleKey } from "./locale-text";
@@ -353,7 +354,6 @@ export function AppDataGrid<T extends { id: string }>({
     },
     [load],
   );
-
   const gridContext = useMemo(
     () => ({
       locale,
@@ -363,7 +363,7 @@ export function AppDataGrid<T extends { id: string }>({
     }),
     [locale, onExternalFilterApply, query.filters, statusFilterOptions],
   );
-
+  useHeaderRefreshOnFilters(gridApiRef, gridContext);
   useEffect(() => {
     // A native modal is in the browser top layer. Body popups would be behind it and inert.
     setPopupParent(gridShellRef.current?.closest("dialog") ?? document.body);

@@ -1,0 +1,90 @@
+{
+  "checks": [
+    {
+      "id": "U01-01",
+      "pass": true,
+      "detail": "options=10; inputs=1"
+    },
+    {
+      "id": "U01-02",
+      "pass": true,
+      "detail": "deEmpty=; arEmpty=; arDir=rtl; deDir=ltr"
+    },
+    {
+      "id": "U01-03",
+      "pass": true,
+      "detail": "lang fa-IR->fa-IR; title unchanged=true"
+    },
+    {
+      "id": "U01-04",
+      "pass": true,
+      "detail": "marks=2; count=۲ / ۱۰ زبان تکمیل شده"
+    },
+    {
+      "id": "U01-05",
+      "pass": true,
+      "detail": "marks=10/10; count=۱۰ / ۱۰ زبان تکمیل شده"
+    },
+    {
+      "id": "U01-06",
+      "pass": true,
+      "detail": "listed=1; readonly=true"
+    },
+    {
+      "id": "U02-00",
+      "pass": true,
+      "detail": "currency=ریال — IRR"
+    },
+    {
+      "id": "U02-01",
+      "pass": true,
+      "detail": "inherited=ارز کمپین (از اطلاعات پایه) IRR; selects=0"
+    },
+    {
+      "id": "U02-02",
+      "pass": true,
+      "detail": "محدوده شرط کل فروشگاه / پلتفرم یک فروشنده مشخص ارز کمپین (از اطلاعات پایه) IRR مقدار"
+    },
+    {
+      "id": "U02-03",
+      "pass": true,
+      "detail": "محدوده شرط کل فروشگاه / پلتفرم یک فروشنده مشخص بازه سابقه خرید تمام سابقه تعداد روز گذشته از تاریخ ت"
+    },
+    {
+      "id": "U02-04",
+      "pass": true,
+      "detail": "filters=5; همه این فیلترها ۲ مورد همه حداقل یکی نتیجه برعکس شود فیلتر ا || فیلتر ارز ارز کمپین (از اطلاعات پایه) IRR || ارز کمپین (از اطلاعات پایه) IRR || فیلتر قیمت فروش برابر با برابر نباشد با بزرگ‌تر از بزرگ‌تر ی || ارز کمپین (از اطلاعات پایه) IRR مقدار"
+    },
+    {
+      "id": "U02-05",
+      "pass": true,
+      "detail": "disabled=true; note=1"
+    },
+    {
+      "id": "U02-06",
+      "pass": true,
+      "detail": "remaining=0; disabled=false"
+    },
+    {
+      "id": "U03-01",
+      "pass": true,
+      "detail": "owner=1; sellerMode=seller; platformMode=platform"
+    },
+    {
+      "id": "U03-02",
+      "pass": true,
+      "detail": "ownerControl=0; default=seller; fixed=مالک کمپین دیجی‌کالای نمونه"
+    },
+    {
+      "id": "U03-03",
+      "pass": true,
+      "detail": "ownerControl=0; modes=platform,partner,shared"
+    },
+    {
+      "id": "U02-07",
+      "pass": true,
+      "detail": "no mutating /v1 requests"
+    }
+  ],
+  "network": []
+}

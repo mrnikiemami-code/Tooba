@@ -1,0 +1,64 @@
+{
+  "checks": [
+    {
+      "id": "G03-G08-fa-1440",
+      "pass": true,
+      "detail": {
+        "hitTest": true,
+        "apply": true,
+        "clear": true,
+        "escape": true,
+        "close": true,
+        "stableDimensions": true
+      }
+    },
+    {
+      "id": "G03-G08-fa-768",
+      "pass": true,
+      "detail": {
+        "hitTest": true,
+        "apply": true,
+        "clear": true,
+        "escape": true,
+        "close": true,
+        "stableDimensions": true
+      }
+    },
+    {
+      "id": "G03-G08-fa-390",
+      "pass": true,
+      "detail": {
+        "hitTest": true,
+        "apply": true,
+        "clear": true,
+        "escape": true,
+        "close": true,
+        "stableDimensions": true
+      }
+    },
+    {
+      "id": "G03-G08-en-1440",
+      "pass": true,
+      "detail": {
+        "hitTest": true,
+        "apply": true,
+        "clear": true,
+        "escape": true,
+        "close": true,
+        "stableDimensions": true
+      }
+    },
+    {
+      "id": "G03-G08-ru-1440",
+      "pass": true,
+      "detail": {
+        "hitTest": true,
+        "apply": true,
+        "clear": true,
+        "escape": true,
+        "close": true,
+        "stableDimensions": true
+      }
+    }
+  ]
+}

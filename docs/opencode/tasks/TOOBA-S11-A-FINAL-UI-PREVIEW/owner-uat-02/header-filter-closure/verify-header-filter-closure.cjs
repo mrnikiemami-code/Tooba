@@ -46,6 +46,14 @@ async function verify(browser, locale, width) {
     await openPicker(page);
     const picker = page.getByTestId('promotion-customer-picker');
     const dialog = picker.locator('xpath=ancestor::dialog[1]');
+    // AG Grid virtualizes columns: at narrow widths the status column is not rendered until the body scrolls.
+    if (await picker.getByTestId('header-filter-trigger-status').count() === 0) {
+      await picker.evaluate(() => {
+        const viewport = document.querySelector('[data-testid="promotion-customer-picker-grid"] .ag-grid-viewport');
+        if (viewport) viewport.scrollLeft = -5000;
+      });
+      await page.waitForTimeout(500);
+    }
     const trigger = picker.getByTestId('header-filter-trigger-status');
     const popup = dialog.getByTestId('header-filter-popover-status');
     const count = picker.getByTestId('promotion-customer-picker-count');
@@ -65,6 +73,7 @@ async function verify(browser, locale, width) {
     const checkbox = popup.locator('input[type="checkbox"]').first();
     await checkbox.check();
     assert.equal(await checkbox.isChecked(), true);
+    await page.waitForTimeout(200); // let the controlled checkbox state commit before Apply
     await shot(page, 'header-filter-'+locale+'-'+width);
     const apply = popup.getByRole('button', {name: locale === 'fa' ? 'اعمال' : 'Apply', exact: true});
     await apply.click();

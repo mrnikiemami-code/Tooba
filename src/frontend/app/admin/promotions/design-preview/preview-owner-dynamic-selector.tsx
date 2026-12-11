@@ -84,34 +84,21 @@ function appGroupToSelector(root: AppConditionTreeGroup<SelectorLeaf>): Selector
 
 function SelectorLeafEditor({
   node,
-  type,
   locale,
   sampleOnly,
   onChange,
 }: {
   node: SelectorLeaf;
-  type: "offer" | "variant";
   locale: Locale;
   sampleOnly: boolean;
   onChange: (node: SelectorLeaf) => void;
 }) {
   const fa = locale === "fa";
-  const fields = ownerSelectorFields(type);
   const campaignCurrency=usePreviewCampaignCurrency();
-  const changeField = (field: SelectorField) => { const leaf=ownerNewSelectorLeaf(field,node.id); onChange(campaignCurrency===undefined?leaf:previewAlignSelectorCurrency(leaf,campaignCurrency)); };
-
+  // The filter field is fixed by the add-filter workflow and shown in the shared condition header;
+  // this leaf edits operators, references and bounds only.
   return (
     <div className="min-w-0 space-y-3" data-testid={"promotion-offer-filter-" + node.id}>
-      <div className="grid min-w-0 gap-2 sm:max-w-xs">
-        <label className="grid min-w-0 gap-1 text-sm">
-          <span>{fa ? "ویژگی پیشنهاد" : "Offer attribute"}</span>
-          <Select value={node.field} onChange={(event) => changeField(event.target.value as SelectorField)}>
-            {fields.map((field) => <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>)}
-          </Select>
-        </label>
-
-      </div>
-
       {node.field === "salePrice" ? (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           {campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewSelectorCurrencyMismatch(node,campaignCurrency)} repair={()=>onChange(previewAlignSelectorCurrency(node,campaignCurrency))}/>:sampleOnly
@@ -178,7 +165,6 @@ export function OwnerDynamicSelector({
         renderConditionEditor={({ value: node, onChange: update }) => (
           <SelectorLeafEditor
             node={node}
-            type={type}
             locale={locale}
             sampleOnly={sampleOnly}
             onChange={update}
