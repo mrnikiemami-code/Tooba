@@ -49,7 +49,7 @@ test("15,000 selected records are represented by a session reference and count, 
     selectedCount: 15000,
     state: "editing" as const,
   };
-  assert.deepEqual(Object.keys(serverSnapshot).sort(), ["revision", "selectionId", "selectedCount", "state"]);
+  assert.deepEqual(Object.keys(serverSnapshot).sort(), ["revision", "selectedCount", "selectionId", "state"]);
   assert.equal("ids" in serverSnapshot, false);
 
   const additions = Array.from({ length: 15000 }, (_, index) => `customer-${index + 1}`);
