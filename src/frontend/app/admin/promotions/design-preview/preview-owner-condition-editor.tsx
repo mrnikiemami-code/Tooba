@@ -13,8 +13,8 @@ export function OwnerConditionSelect({value,locale,onChange}:{value:OwnerConditi
   const fa=locale==="fa";
   return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={OWNER_CONDITIONS.map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(OWNER_CONDITIONS.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
 }
-type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void};
-export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange}:Props) {
+type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void;operatorInHeader?:boolean};
+export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange,operatorInHeader=false}:Props) {
   const fa=locale==="fa";
   const family=ownerMeta(value.type)[4];
   const campaignCurrency=usePreviewCampaignCurrency();
@@ -24,11 +24,11 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
   const label=ownerConditionLabel(value.type,locale);
   const modeLabel=fa?"نوع انتخاب":"Selection mode";
   return <div className="min-w-0 space-y-3" data-testid={"promotion-owner-condition-"+value.type}>
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+    <div className={operatorInHeader ? "grid min-w-0 gap-2 sm:max-w-xs" : "grid min-w-0 gap-3 sm:grid-cols-2"}>
       <div className="grid min-w-0 gap-1"><span className="text-sm">{fa?"نوع شرط":"Condition type"}</span>
         <OwnerConditionSelect value={value.type} locale={locale} onChange={type=>onChange(campaignCurrency===undefined?ownerNewCondition(type):previewNewConditionInCurrency(type,campaignCurrency))}/>
       </div>
-      {operators.length>0 && value.type!=="offer" && !(value.type==="currency"&&campaignCurrency!==undefined)?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
+      {!operatorInHeader && operators.length>0 && value.type!=="offer" && !(value.type==="currency"&&campaignCurrency!==undefined)?<OwnerOperatorSelect value={value.operator} options={operators} locale={locale} onChange={operator=>patch({operator,refs:ownerIsSingle(operator)&&value.refs.length>1?[]:value.refs})}/>:null}
     </div>
     {ownerHasScope(value.type)?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"محدوده شرط":"Condition scope"}</span>
@@ -40,7 +40,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       {value.scope==="seller"&&ownerContext.kind==="single-store"?<p role="alert" className="text-xs text-danger">{fa?"این محدوده در فروشگاه تک‌فروشنده معتبر نیست؛ کل فروشگاه را انتخاب کنید.":"Seller scope is invalid in SingleStore; select the entire store."}</p>:null}
       {value.scope==="seller"&&ownerContext.kind!=="single-store"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
     </div>:null}
-    {value.type==="offer"?<PreviewOwnerOfferSelector value={value} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={onChange}/>:<>
+    {value.type==="offer"?<PreviewOwnerOfferSelector value={value} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={onChange} operatorInHeader={operatorInHeader}/>:<>
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>
       <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{fa?"مستقیم":"Direct"}</Button>

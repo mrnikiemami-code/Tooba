@@ -1,6 +1,6 @@
 "use client";
 import dayjs from "dayjs";
-import { Field, Input, Select } from "../../../../design-system";
+import { AppConditionOperator, Field, Input } from "../../../../design-system";
 import { fromPersianDigits, toPersianDigits } from "../../../../lib/persian-digits";
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
@@ -14,13 +14,9 @@ const operatorLabels: Record<OwnerOperator, readonly [string, string]> = {
   gte: ["بزرگ‌تر یا مساوی","Greater or equal"], lt: ["کوچک‌تر از","Less than"],
   lte: ["کوچک‌تر یا مساوی","Less or equal"], between: ["بین دو مقدار","Between"],
 };
-export function OwnerOperatorSelect({value, options, locale, onChange}: {value:OwnerOperator;options:readonly OwnerOperator[];locale:Locale;onChange:(value:OwnerOperator)=>void}) {
-  const label = locale === "fa" ? "عملگر" : "Operator";
-  return <label className="grid min-w-0 gap-1 text-sm"><span>{label}</span>
-    <Select aria-label={label} value={value} onChange={event=>onChange(event.target.value as OwnerOperator)}>
-      {options.map(op=><option key={op} value={op}>{operatorLabels[op][locale==="fa"?0:1]}</option>)}
-    </Select>
-  </label>;
+export function OwnerOperatorSelect({value, options, locale, onChange, disabled}: {value:OwnerOperator;options:readonly OwnerOperator[];locale:Locale;onChange:(value:OwnerOperator)=>void;disabled?:boolean}) {
+  return <AppConditionOperator label={locale === "fa" ? "عملگر" : "Operator"} value={value} disabled={disabled}
+    options={options.map(op=>({value:op,label:operatorLabels[op][locale==="fa"?0:1]}))} onChange={onChange}/>;
 }
 export function OwnerDecimalInput({label,value,locale,onChange,whole=false}: {label:string;value:string;locale:Locale;onChange:(value:string)=>void;whole?:boolean}) {
   const fa=locale==="fa";

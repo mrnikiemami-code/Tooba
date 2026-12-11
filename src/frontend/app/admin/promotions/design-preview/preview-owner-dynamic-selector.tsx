@@ -102,23 +102,14 @@ function SelectorLeafEditor({
 
   return (
     <div className="min-w-0 space-y-3" data-testid={"promotion-offer-filter-" + node.id}>
-      <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
+      <div className="grid min-w-0 gap-2 sm:max-w-xs">
         <label className="grid min-w-0 gap-1 text-sm">
           <span>{fa ? "ویژگی پیشنهاد" : "Offer attribute"}</span>
           <Select value={node.field} onChange={(event) => changeField(event.target.value as SelectorField)}>
             {fields.map((field) => <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>)}
           </Select>
         </label>
-        {!(node.field==="currency"&&campaignCurrency!==undefined)?<OwnerOperatorSelect
-          value={node.operator}
-          options={node.field === "salePrice" ? NUMERIC_OPERATORS : SELECTION_OPERATORS}
-          locale={locale}
-          onChange={(operator) => onChange({
-            ...node,
-            operator,
-            refs: ownerIsSingle(operator) ? node.refs.slice(0, 1) : node.refs,
-          })}
-        />:null}
+
       </div>
 
       {node.field === "salePrice" ? (
@@ -180,6 +171,10 @@ export function OwnerDynamicSelector({
         maxNodes={currentCount + remaining}
         createGroupId={() => nextSelectorId(value)}
         renderConditionLabel={(node) => labels[node.field][fa ? 0 : 1]}
+        renderConditionOperator={({ value: node, onChange: update, disabled }) => node.field === "currency" && campaignCurrency !== undefined ? null : (
+          <OwnerOperatorSelect value={node.operator} options={node.field === "salePrice" ? NUMERIC_OPERATORS : SELECTION_OPERATORS}
+            locale={locale} disabled={disabled} onChange={operator => update({ ...node, operator, refs: ownerIsSingle(operator) ? node.refs.slice(0, 1) : node.refs })} />
+        )}
         renderConditionEditor={({ value: node, onChange: update }) => (
           <SelectorLeafEditor
             node={node}

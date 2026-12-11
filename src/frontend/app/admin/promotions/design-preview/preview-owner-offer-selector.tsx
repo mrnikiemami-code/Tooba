@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { AppGridSelectionDialog, Button, Select } from "../../../../design-system";
+import { AppConditionOperator, AppGridSelectionDialog, Button } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { previewOfferRows } from "./preview-owner-offer-fixtures.ts";
@@ -13,6 +13,7 @@ type Props = {
   maxDepth: number;
   remaining: number;
   onChange: (value: OwnerCondition) => void;
+  operatorInHeader?: boolean;
 };
 
 type DirectOperator = Extract<OwnerOperator, "any" | "all" | "none">;
@@ -23,7 +24,13 @@ const DIRECT_OPERATORS: readonly { value: DirectOperator; fa: string; en: string
   { value: "none", fa: "هیچ‌یک در سبد نباشد", en: "None of the selected Offers are in the cart" },
 ];
 
-export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, onChange }: Props) {
+export function OwnerOfferMatchOperator({ value, locale, onChange, disabled }: Pick<Props, "value" | "locale" | "onChange"> & {disabled?: boolean}) {
+  return <AppConditionOperator label={locale === "fa" ? "نحوه تطبیق در سبد خرید" : "How Offers match the cart"}
+    value={value.operator as DirectOperator} options={DIRECT_OPERATORS.map(item => ({value:item.value, label:locale === "fa" ? item.fa : item.en}))}
+    onChange={operator => onChange({...value,operator})} disabled={disabled} testId="promotion-offer-match-mode"/>;
+}
+
+export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, onChange, operatorInHeader = false }: Props) {
   const fa = locale === "fa";
   const culture = fa ? "fa-IR" : "en-US";
   const direction = fa ? "rtl" : "ltr";
@@ -104,19 +111,8 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
 
       {value.mode === "direct" ? (
         <div className="min-w-0 space-y-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-end">
-            <label className="grid min-w-0 gap-1 text-sm">
-              <span>{fa ? "نحوه تطبیق در سبد خرید" : "How Offers match the cart"}</span>
-              <Select
-                value={value.operator}
-                onChange={(event) => onChange({ ...value, operator: event.target.value as DirectOperator })}
-                data-testid="promotion-offer-match-mode"
-              >
-                {DIRECT_OPERATORS.map((item) => (
-                  <option key={item.value} value={item.value}>{fa ? item.fa : item.en}</option>
-                ))}
-              </Select>
-            </label>
+          <div className={operatorInHeader ? "grid min-w-0" : "grid min-w-0 gap-3 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-end"}>
+            {!operatorInHeader && <OwnerOfferMatchOperator value={value} locale={locale} onChange={onChange}/>}
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary/40 p-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="text-2xl font-bold tabular-nums">{value.refs.length.toLocaleString(culture)}</span>

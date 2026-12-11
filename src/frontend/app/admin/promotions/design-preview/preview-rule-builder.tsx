@@ -13,7 +13,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { AppConditionBuilder, Badge, Button, Input, Select, SearchableSelect, MessageBox, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
+import { AppConditionBuilder, AppConditionOperator, Badge, Button, Input, Select, SearchableSelect, MessageBox, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
 import {
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
@@ -36,7 +36,9 @@ import { previewFieldOptions } from "./preview-fixtures.ts";
 import { PreviewCampaignCurrencyContext, PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
 import { previewNewConditionInCurrency, previewConditionCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
-import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, ownerSelectorStats, type OwnerConditionType } from "./preview-owner-conditions.ts";
+import { OwnerOperatorSelect } from "./preview-owner-condition-controls.tsx";
+import { OwnerOfferMatchOperator } from "./preview-owner-offer-selector.tsx";
+import { ownerNewPredicate, ownerConditionLabel, ownerConditionSummary, ownerSelectorStats, ownerOperators, ownerIsSingle, type OwnerConditionType } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
@@ -154,7 +156,6 @@ function PredicateEditor({
   onChange: (predicate: PreviewPredicate) => void;
 }) {
   const meta = previewFieldMeta(predicate.field);
-  const operators = previewOperatorsFor(predicate.field);
   const paymentReference = useContext(PaymentReferenceContext);
   const paymentOptions = paymentReference.rows.map(row => {
     const name = row.translations.find(t => t.languageId === paymentReference.languageId)?.name ?? row.name;
@@ -163,34 +164,6 @@ function PredicateEditor({
   const options = predicate.field === "paymentMethod" ? paymentOptions : previewFieldOptions(predicate.field);
   return (
     <div className="grid gap-2">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="space-y-1 text-xs">
-          <span className="block text-muted">{messages.leafField}</span>
-          <p className="min-h-11 rounded-ds border border-border px-3 py-2 text-sm">{previewFactLabel(predicate.field,locale)}</p>
-        </div>
-        <label className="block text-[11px]">
-          <span className="font-bold text-muted">{messages.leafOperator}</span>
-          <Select
-            className="mt-1 w-full"
-            aria-label={messages.leafOperator}
-            value={predicate.operator}
-            onChange={(event) => {
-              const operator = event.target.value as PreviewPredicate["operator"];
-              const nextValue =
-                meta.valueType === "boolean"
-                  ? ({ kind: "boolean", value: operator !== "isFalse" } as const)
-                  : predicate.value;
-              onChange({ ...predicate, operator, value: nextValue });
-            }}
-          >
-            {operators.map((operator) => (
-              <option key={operator} value={operator}>
-                {previewOperatorLabel(operator, locale)}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
 
       <label className="block text-[11px]">
         <span className="font-bold text-muted">{messages.scopeEvalLabel}</span>
@@ -331,6 +304,7 @@ function RuleConditionEditor({
           <p className="mb-3 text-xs text-muted">{ownerConditionSummary(predicate.ownerCondition, locale)}</p>
           <OwnerConditionEditor
             value={predicate.ownerCondition}
+            operatorInHeader
             locale={locale}
             ownerContext={ownerContext}
             maxDepth={Math.max(0, PREVIEW_TREE_MAX_DEPTH - depth)}
@@ -447,6 +421,8 @@ export function PreviewRuleBuilder({
           value={previewRootToApp(root)}
           onChange={(next) => onChange(appNodeToPreview(next))}
           locale={locale}
+          culture={registry.locale.culture}
+          direction={registry.locale.direction}
           testId="promotion-preview-rule-condition-tree"
           maxDepth={Math.max(1, PREVIEW_TREE_MAX_DEPTH - nestedSelectorMetrics.depth)}
           maxNodes={Math.max(1, PREVIEW_TREE_MAX_NODES - nestedSelectorMetrics.nodeCount)}
@@ -454,6 +430,21 @@ export function PreviewRuleBuilder({
           renderConditionLabel={(predicate) => predicate.ownerCondition
             ? ownerConditionLabel(predicate.ownerCondition.type, locale)
             : previewFactLabel(predicate.field, locale)}
+          renderConditionOperator={({ value: predicate, onChange: update, disabled }) => {
+            const condition = predicate.ownerCondition;
+            if (condition) {
+              if (condition.type === "currency") return null;
+              const change = (next: typeof condition) => update({ ...ownerNewPredicate(next.type, predicate.id), ownerCondition: next });
+              if (condition.type === "offer") return condition.mode === "direct"
+                ? <OwnerOfferMatchOperator value={condition} locale={locale} disabled={disabled} onChange={change}/> : null;
+              return <OwnerOperatorSelect value={condition.operator} options={ownerOperators(condition.type)} locale={locale}
+                disabled={disabled} onChange={operator => change({...condition,operator,refs:ownerIsSingle(operator)&&condition.refs.length>1?[]:condition.refs})}/>;
+            }
+            if (predicate.field === "currency") return null;
+            return <AppConditionOperator label={messages.leafOperator} value={predicate.operator} disabled={disabled}
+              options={previewOperatorsFor(predicate.field).map(operator=>({value:operator,label:previewOperatorLabel(operator,locale)}))}
+              onChange={operator=>update({...predicate,operator,value:previewFieldMeta(predicate.field).valueType==="boolean"?{kind:"boolean",value:operator!=="isFalse"}:predicate.value})}/>;
+          }}
           renderConditionEditor={({ value, onChange: update, depth }) => (
             <RuleConditionEditor
               predicate={value}
