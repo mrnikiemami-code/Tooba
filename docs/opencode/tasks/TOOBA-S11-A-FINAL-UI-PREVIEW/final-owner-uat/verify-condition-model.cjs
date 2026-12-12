@@ -13,7 +13,7 @@ async function openRuleBuilder(page, locale = 'fa') {
   await page.goto(`${base}/${locale}/admin/promotions/design-preview`, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForSelector('[data-testid="promotion-preview-campaigns"]', { timeout: 60000 });
   await page.click('[data-testid="promotion-preview-select-campaign-draft-bundle"]');
-  await page.click('[data-testid="promotion-preview-nav-rule-builder"]');
+  await page.click('[data-testid="promotion-preview-nav-conditions"]');
   await page.waitForTimeout(500);
 }
 
@@ -25,7 +25,7 @@ async function addCondition(page, faLabel, enLabel) {
   await page.waitForTimeout(500);
 }
 
-const cards = (page) => page.locator('[data-testid^="promotion-preview-rule-condition-tree-condition-"]');
+const cards = (page) => page.locator('[data-testid^="promotion-preview-campaign-condition-tree-condition-"]');
 
 async function verifyConditions(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'fa-IR' });
@@ -113,17 +113,16 @@ async function verifyConditions(browser) {
   const headerLabelCount = (leafHeaderText.match(/قیمت فروش/g) ?? []).length;
   ok('G16-1', /۱/.test(offerEditorText) && /قیمت فروش/.test(leafHeaderText), `directSelected=${/۱/.test(offerEditorText)}; leafHeader=${leafHeaderText.replace(/\n/g, ' ')}`);
   ok('G12-1', leafSelects === 0 && headerLabelCount >= 1, `leafSelects=${leafSelects}; headerLabels=${headerLabelCount}`);
-  await offerCard.locator('[data-testid="promotion-offer-add-filter"]').selectOption('currency');
-  await page.waitForTimeout(500);
-  const leafTexts = await offerCard.locator('[data-testid^="promotion-offer-filter-s-"]').allInnerTexts();
-  ok('G22-1', leafTexts.some((text) => /IRR/.test(text) && /ارز کمپین/.test(text)), 'currency inheritance visible in dynamic filter');
+  const salePriceText = await salePriceLeaf.innerText();
+  const filterOptionValues = await offerCard.locator('[data-testid="promotion-offer-add-filter"] option').evaluateAll((nodes) => nodes.map((node) => node.value));
+  ok('G22-1', /IRR|ریال ایران/.test(salePriceText) && /ارز کمپین/.test(salePriceText) && !filterOptionValues.includes('currency'), 'currency inheritance visible; no independent currency filter');
   await shot(page, 'condition-offer-dynamic-nested');
 
   // G20 — nested groups, ALL/ANY/NOT and limits remain functional.
   const addSet = page.getByRole('button', { name: 'افزودن مجموعه' }).last();
   await addSet.click();
   await page.waitForTimeout(500);
-  const groupsAfterAdd = await page.locator('[data-testid^="promotion-preview-rule-condition-tree-group-"]').count();
+  const groupsAfterAdd = await page.locator('[data-testid^="promotion-preview-campaign-condition-tree-group-"]').count();
   const anyButton = page.getByRole('button', { name: 'حداقل یکی' }).first();
   await anyButton.click();
   await page.waitForTimeout(300);

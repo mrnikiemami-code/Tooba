@@ -318,7 +318,7 @@ export function previewTemplateSeed(patternId: string, campaignId: string): Prev
   return previewCampaignFromTemplate(campaignId, pattern.titles, patternId, templateConfig);
 }
 
-/** پیش‌نویس تازه با شرط خالی — شروع Rule Builder برای آفرِ یک پیشنهاد. */
+/** پیش‌نویس تازه با شرط خالی — شروع سازندهٔ شرط برای آفرِ یک پیشنهاد. */
 export function previewEmptyCondition(id: string): PreviewConditionNode {
   return { kind: "group", id, operator: "all", children: [] };
 }

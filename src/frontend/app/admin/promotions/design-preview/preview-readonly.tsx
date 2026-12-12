@@ -11,10 +11,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { Badge, Card, formatJalaliDateTime } from "../../../../design-system";
 import {
   PREVIEW_STORE_CURRENCY,
-  previewCampaignRules,
   previewEmptyCustomerTarget,
-  previewLocaleLanguageId,
-  previewTextFor,
   previewRegistryCampaignName,
   previewTreeStats,
   type PreviewConditionNode,
@@ -62,9 +59,7 @@ function ReadOnlyCondition({node,locale,messages}:{node:PreviewConditionNode;loc
 }
 
 export function PreviewReadOnly({ campaign, locale, messages }: { campaign: PreviewCampaign; locale: PreviewLocale; messages: PreviewMessages }) {
-  const lang = previewLocaleLanguageId(locale);
   const registry = useRegistryLocale();
-  const rules = previewCampaignRules(campaign);
   const scopes = [campaign.qualifyingScope, campaign.benefitScope].filter(Boolean);
   return (
     <section className="space-y-3" data-testid="promotion-preview-readonly">
@@ -82,32 +77,25 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
           <p><span className="text-muted">{messages.endLabel}: </span>{formatJalaliDateTime(campaign.validTo,locale)}</p>
           <p><span className="text-muted">{messages.activationLabel}: </span>{campaign.claimPolicy === "code" ? campaign.couponCode ?? messages.activationCoupon : messages.activationAuto}</p>
           <p><span className="text-muted">{messages.ownerLabel}: </span>{sellerLabels(campaign, locale) || messages.listOwnerAll}</p>
-          <p><span className="text-muted">{messages.rulesTitle}: </span>{rules.length}</p>
+          <p><span className="text-muted">{messages.rewards}: </span>{campaign.rewards.length}</p>
           {campaign.description ? <p className="sm:col-span-3"><span className="text-muted">{messages.descriptionLabel}: </span>{campaign.description}</p> : null}
         </div>
       </Card>
 
       <Card className="!p-3">
-        <h3 className="text-sm font-black text-foreground">{messages.rulesTitle}</h3>
-        <ul className="mt-2 space-y-2">
-          {rules.map((rule, index) => (
-            <li key={rule.id} className="rounded-lg border border-border p-2">
-              <p className="text-xs font-bold text-foreground">{rule.names ? previewTextFor(rule.names, lang) : `${messages.ruleNameLabel} ${index + 1}`}</p>
-              <p className="mt-0.5 text-[11px] text-muted">
-                {previewTreeStats(rule.condition).predicateCount} {messages.condition}
-                {" · "}
-                {rule.rewards.length} {messages.rewards}
-              </p>
-              <div className="mt-2 rounded-ds border border-border p-2"><ReadOnlyCondition node={rule.condition} locale={locale} messages={messages}/></div>
-              <ul className="mt-1 space-y-1">
-                {rule.rewards.map((reward) => (
-                  <li key={reward.id} className="flex flex-wrap items-center gap-1 text-[11px]">
-                    <Badge tone="neutral">{previewRewardKindLabel(reward.kind, locale)}</Badge>
-                    <span className="text-muted">{messages.funding}: {formatPreviewFundingSplit(reward.funding, locale)}</span>
-                    {"target" in reward && selectorLabels(reward.target, locale) ? <span className="text-muted">{messages.rewardTarget}: {selectorLabels(reward.target, locale)}</span> : null}
-                  </li>
-                ))}
-              </ul>
+        <h3 className="text-sm font-black text-foreground">{messages.navConditions}</h3>
+        <p className="mt-0.5 text-[11px] text-muted">{previewTreeStats(campaign.condition).predicateCount} {messages.condition}</p>
+        <div className="mt-2 rounded-ds border border-border p-2"><ReadOnlyCondition node={campaign.condition} locale={locale} messages={messages}/></div>
+      </Card>
+
+      <Card className="!p-3">
+        <h3 className="text-sm font-black text-foreground">{messages.navRewards}</h3>
+        <ul className="mt-2 space-y-1">
+          {campaign.rewards.map((reward) => (
+            <li key={reward.id} className="flex flex-wrap items-center gap-1 text-[11px]">
+              <Badge tone="neutral">{previewRewardKindLabel(reward.kind, locale)}</Badge>
+              <span className="text-muted">{messages.funding}: {formatPreviewFundingSplit(reward.funding, locale)}</span>
+              {"target" in reward && selectorLabels(reward.target, locale) ? <span className="text-muted">{messages.rewardTarget}: {selectorLabels(reward.target, locale)}</span> : null}
             </li>
           ))}
         </ul>

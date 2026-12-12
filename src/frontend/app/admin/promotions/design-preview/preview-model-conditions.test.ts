@@ -270,41 +270,32 @@ test("TREE/FD09: nested All/Any/Not keeps parentheses and NOT is strictly unary"
   assert.equal(notNode.children.length, 1);
 });
 
-test("TREE/FD09: a campaign can hold multiple rules with independent condition and rewards", () => {
+test("TREE/FD09: the campaign is one authoritative unit with one condition tree and one benefits collection", () => {
   const campaign = previewCloneCampaign(campaignById("campaign-offer-20"));
-  campaign.rules = [
-    {
-      id: "rule-offer",
-      condition: previewNewGroup("ga", "all", [setPredicate("a", "offerId", ["offer-1"])]),
-      rewards: [fixedReward("ra", 100_000, { kind: "offer", ids: ["offer-1"] }, PREVIEW_FULL_PLATFORM_FUNDING)],
-    },
-    {
-      id: "rule-brand-miss",
-      condition: previewNewGroup("gb", "all", [setPredicate("b", "brandId", ["brand-z"])]),
-      rewards: [fixedReward("rb", 999_999, { kind: "all" }, PREVIEW_FULL_PLATFORM_FUNDING)],
-    },
-  ];
-  assert.equal(previewCampaignRules(campaign).length, 2);
-  assert.equal(previewCampaignTreeIsValid(campaign), true);
-  // کمپین تک‌قانونی هنوز یک قانون مؤثر دارد.
+  // The authoring model has no independent Rule collection; the compatibility view exposes one unit.
+  assert.equal("rules" in campaign, false);
+  const units = previewCampaignRules(campaign);
+  assert.equal(units.length, 1);
+  assert.equal(units[0]!.condition, campaign.condition);
+  assert.equal(units[0]!.rewards, campaign.rewards);
   assert.equal(previewCampaignRules(campaignById("campaign-offer-20")).length, 1);
 
+  campaign.condition = previewNewGroup("ga", "all", [setPredicate("a", "offerId", ["offer-1"])]);
+  campaign.rewards = [fixedReward("ra", 100_000, { kind: "offer", ids: ["offer-1"] }, PREVIEW_FULL_PLATFORM_FUNDING)];
+  assert.equal(previewCampaignTreeIsValid(campaign), true);
   const first = previewSimulate({ campaigns: [campaign], cart: previewCart("cart-single"), couponCode: null });
   assert.equal(first.fired.length, 1);
   assert.equal(first.fired[0]!.rewardId, "ra");
   assert.equal(first.fired.reduce((sum, row) => sum + row.benefitMinor, 0), 100_000);
 
-  campaign.rules.push({
-    id: "rule-brand-hit",
-    condition: previewNewGroup("gc", "all", [setPredicate("c", "brandId", ["brand-a"])]),
-    rewards: [fixedReward("rc", 50_000, { kind: "all" }, PREVIEW_FULL_SELLER_FUNDING)],
-  });
+  // Multiple benefits remain supported inside the same campaign unit.
+  campaign.rewards.push(fixedReward("rc", 50_000, { kind: "all" }, PREVIEW_FULL_SELLER_FUNDING));
   const both = previewSimulate({ campaigns: [campaign], cart: previewCart("cart-single"), couponCode: null });
   assert.equal(both.fired.length, 2);
   assert.equal(both.fired.reduce((sum, row) => sum + row.benefitMinor, 0), 150_000);
 
-  // یک قانون با درخت نامعتبر، کمپین را غیرقابل‌انتشار می‌کند.
-  campaign.rules.push({ id: "rule-bad", condition: previewNewGroup("empty", "all", []), rewards: [] });
+  // The campaign's single tree gates publishability.
+  campaign.condition = previewNewGroup("empty", "all", []);
   assert.equal(previewCampaignTreeIsValid(campaign), false);
 });
 

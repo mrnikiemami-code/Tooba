@@ -1,0 +1,13 @@
+✔ customer targeting is one accessible three-tab row and exclusions do not change inclusion mode (55.7256ms)
+✔ dynamic selection exposes only direct customers, membership and customer groups through shared controls (56.7818ms)
+✔ excluded tab warns on incomplete criteria, counts selected values and keeps the exclusion editor separate (20.7137ms)
+✔ matching controls are in shared headers and toggle without a second select (50.9388ms)
+✔ existing cards lock their type: fixed header title, one operator, no type selector (33.5346ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3728.0213

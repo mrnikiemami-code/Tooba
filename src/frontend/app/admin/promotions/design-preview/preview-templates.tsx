@@ -4,7 +4,7 @@
  * TOOBA-PROMOTION-P0 — کتابخانهٔ ۳۵ الگو (پیش‌نمایش طراحی).
  *
  * هر الگو یک «پیکربندی شروع» است و به خانوادهٔ محورهایش گروه‌بندی می‌شود. انتخاب الگو فقط یک
- * پیش‌نویس درون‌حافظه می‌سازد که در سازندهٔ قاعده/پاداش‌ها قابل ویرایش است؛ هیچ انتشار/ذخیره‌ای نیست.
+ * پیش‌نویس درون‌حافظه می‌سازد که در زبانه‌های شرایط/مزایای کمپین قابل ویرایش است؛ هیچ انتشار/ذخیره‌ای نیست.
  */
 
 import { useMemo, useState } from "react";
@@ -19,7 +19,7 @@ import {
   type PreviewRewardKind,
 } from "./preview-model.ts";
 import { PREVIEW_TEMPLATE_CONFIGS, previewPatternDependency, previewTemplateSeed } from "./preview-fixtures.ts";
-import { previewConditionLeafCount } from "./preview-rule-builder.tsx";
+import { previewConditionLeafCount } from "./preview-condition-builder.tsx";
 import {
   previewFamilyLabel,
   previewRewardKindLabel,

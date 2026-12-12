@@ -336,7 +336,7 @@ function RuleConditionEditor({
   );
 }
 
-export function PreviewRuleBuilder({
+export function PreviewConditionBuilder({
   campaign,
   locale,
   messages,
@@ -371,14 +371,14 @@ export function PreviewRuleBuilder({
   const fa = locale === "fa";
 
   return (
-    <PreviewCampaignCurrencyContext.Provider value={currency}><section className="min-w-0 space-y-3" data-testid="promotion-preview-rule-builder">
+    <PreviewCampaignCurrencyContext.Provider value={currency}><section className="min-w-0 space-y-3" data-testid="promotion-preview-condition-builder">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">{fa ? "شرایط این قانون" : "Conditions for this Rule"}</h2>
+          <h2 className="text-lg font-semibold text-foreground">{fa ? "شرایط دریافت" : "Receiving conditions"}</h2>
           <p className="mt-1 text-xs text-muted">
             {fa
-              ? "این قانون مستقل ارزیابی می‌شود؛ ارتباط شرط‌ها فقط در همین مجموعه تعریف می‌شود."
-              : "This Rule is evaluated independently; condition logic is defined only inside this set."}
+              ? "این کمپین یک واحد مستقل است؛ شرط‌ها در همین سطح تعریف می‌شوند."
+              : "This campaign is one independent unit; its conditions are defined at campaign level."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -396,7 +396,7 @@ export function PreviewRuleBuilder({
           locale={locale}
           culture={registry.locale.culture}
           direction={registry.locale.direction}
-          testId="promotion-preview-rule-condition-tree"
+          testId="promotion-preview-campaign-condition-tree"
           maxDepth={Math.max(1, PREVIEW_TREE_MAX_DEPTH - nestedSelectorMetrics.depth)}
           maxNodes={Math.max(1, PREVIEW_TREE_MAX_NODES - nestedSelectorMetrics.nodeCount)}
           createGroupId={() => previewNextNodeId(root, "group")}

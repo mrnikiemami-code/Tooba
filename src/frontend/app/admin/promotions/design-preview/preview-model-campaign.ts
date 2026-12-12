@@ -63,10 +63,13 @@ export type PreviewScopeDefinition = {
   dynamic: boolean;
 };
 
-/** یک قانون مستقل درون کمپین: شرط و پاداش‌های خودش. کمپین می‌تواند چند قانون داشته باشد. */
+/**
+ * Compatibility view for internal readers (simulation, revision snapshot). The campaign is the one
+ * authoritative authoring unit: it owns exactly one condition tree and one benefits collection.
+ * This type is never an authoring surface and has no name/lifecycle of its own.
+ */
 export type PreviewRule = {
   id: string;
-  names?: PreviewLocalizedText;
   condition: PreviewConditionNode;
   rewards: PreviewReward[];
 };
@@ -140,8 +143,9 @@ export type PreviewCampaign = {
   status: PreviewCampaignStatus;
   validFrom: string;
   validTo: string;
-  /** شرط/پاداش سطح کمپین؛ وقتی `rules` پر باشد این‌ها fallback تک‌قانونی‌اند. */
+  /** Single authoritative campaign-level condition tree. */
   condition: PreviewConditionNode;
+  /** Single authoritative campaign-level benefits collection. */
   rewards: PreviewReward[];
   stacking: PreviewStackingPolicy;
   priority: number;
@@ -154,8 +158,6 @@ export type PreviewCampaign = {
   finalLimits?: import("./preview-model-final-preview.ts").PreviewFinalLimits;
   claimPolicy: PreviewClaimPolicy;
   couponCode: string | null;
-  /** اختیاری: چند قانون مستقل با شرط و پاداش خودشان. */
-  rules?: PreviewRule[];
   /** اختیاری در پیش‌نمایش؛ نبودش یعنی دامنهٔ پیش‌فرض (همهٔ فروشندگان، بدون استثنا). */
   scope?: PreviewCampaignScope;
   /** دامنهٔ شرط (چه کالاهایی صلاحیت دارند) مستقل از دامنهٔ سود. */
@@ -166,10 +168,13 @@ export type PreviewCampaign = {
   targetCustomers?: PreviewCustomerTarget;
 };
 
-/** قوانین مؤثر کمپین: اگر `rules` داده شده باشد همان، وگرنه یک قانون از شرط/پاداش سطح کمپین. */
+/**
+ * Compatibility adapter for preview consumers that still read a rule-shaped view (simulation,
+ * revision snapshot, read-only summaries). It always returns the campaign's single authoring unit;
+ * there is no independent Rule state in the authoring model.
+ */
 export function previewCampaignRules(campaign: PreviewCampaign): PreviewRule[] {
-  if (campaign.rules && campaign.rules.length > 0) return campaign.rules;
-  return [{ id: `${campaign.id}:rule`, condition: campaign.condition, rewards: campaign.rewards }];
+  return [{ id: campaign.id, condition: campaign.condition, rewards: campaign.rewards }];
 }
 
 /** وضعیت انتشار همهٔ درخت‌های شرط قوانین کمپین. */
@@ -195,7 +200,6 @@ export type PreviewRevisionSnapshot = {
 export function previewRevisionSnapshot(campaign: PreviewCampaign): PreviewRevisionSnapshot {
   const rules: PreviewRule[] = previewCampaignRules(campaign).map((rule) => ({
     id: rule.id,
-    names: rule.names ? { ...rule.names } : undefined,
     condition: previewCloneCondition(rule.condition),
     rewards: rule.rewards.map((reward) => previewCloneReward(reward)),
   }));
@@ -311,12 +315,6 @@ export function previewCloneCampaign(campaign: PreviewCampaign): PreviewCampaign
     condition: previewCloneCondition(campaign.condition),
     rewards: campaign.rewards.map((reward) => previewCloneReward(reward)),
     limits: { ...campaign.limits },
-    rules: campaign.rules?.map((rule) => ({
-      id: rule.id,
-      names: rule.names ? { ...rule.names } : undefined,
-      condition: previewCloneCondition(rule.condition),
-      rewards: rule.rewards.map((reward) => previewCloneReward(reward)),
-    })),
     scope: campaign.scope
       ? {
           ...campaign.scope,

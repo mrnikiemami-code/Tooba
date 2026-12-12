@@ -15,7 +15,7 @@ import {
   previewFundingPlanIssues, previewFundingSplitByPlan, previewFundingExampleCosts, previewResolveFundingPlan,
   type PreviewAgreementStatus, type PreviewEdition, type PreviewFundingAllocation, type PreviewFundingPlan,
 } from "./preview-model-final-preview.ts";
-import { previewCampaignRules, type PreviewCampaign } from "./preview-model.ts";
+import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 
 type Messages = ReturnType<typeof promotionPreviewMessagesFor>;
@@ -64,7 +64,7 @@ export function PreviewFunding({
   const plan = planForCampaign(campaign, edition);
   const overrides = campaign.benefitFunding ?? {};
   const limits = campaign.finalLimits ?? previewDefaultFinalLimits();
-  const rules = previewCampaignRules(campaign);
+  const benefits = campaign.rewards;
   const examples = useMemo(() => previewFundingExampleCosts(), []);
   const shared = previewFundingPlanFor("shared", edition);
   const sharedBefore = previewFundingSplitByPlan(shared, examples.discount);
@@ -99,17 +99,12 @@ export function PreviewFunding({
 
       <div className="space-y-2" data-testid="promotion-preview-funding-benefits">
         <p className="text-sm font-black text-foreground">{m.fundingPerBenefit}</p>
-        {rules.every((rule) => rule.rewards.length === 0) ? <p className="text-[11px] text-muted">{m.issueNoBenefits}</p> : null}
-        {rules.map((rule) => (
-          <div key={rule.id} className="space-y-1.5 rounded-lg border border-border p-2" data-testid={`promotion-preview-funding-rule-${rule.id}`}>
-            <p className="text-[11px] font-bold text-foreground">{rule.id}</p>
-            {rule.rewards.map((reward) => (
-              <BenefitFundingRow key={reward.id} reward={reward} plan={previewResolveFundingPlan(plan, overrides, reward.id)}
-                isOverride={Boolean(overrides[reward.id])} edition={edition} currency={currency} messages={m}
-                onOverride={() => setOverride(reward.id, plan)} onRestore={() => setOverride(reward.id, undefined)}
-                onEdit={(next) => setOverride(reward.id, next)} />
-            ))}
-          </div>
+        {benefits.length === 0 ? <p className="text-[11px] text-muted">{m.issueNoBenefits}</p> : null}
+        {benefits.map((reward) => (
+          <BenefitFundingRow key={reward.id} reward={reward} plan={previewResolveFundingPlan(plan, overrides, reward.id)}
+            isOverride={Boolean(overrides[reward.id])} edition={edition} currency={currency} messages={m}
+            onOverride={() => setOverride(reward.id, plan)} onRestore={() => setOverride(reward.id, undefined)}
+            onEdit={(next) => setOverride(reward.id, next)} />
         ))}
       </div>
 

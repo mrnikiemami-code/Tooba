@@ -159,41 +159,41 @@ async function verifyU02(browser) {
   const initial = await currencyValue(page);
   ok('U02-00', !initial.disabled, `currency=${initial.text}`);
 
-  await nav(page, 'rule-builder');
-  await addOwnerCondition(page, 'ارز');
-  await page.waitForSelector('[data-testid="promotion-owner-condition-currency"]');
-  const currencyCond = page.locator('[data-testid="promotion-owner-condition-currency"]');
-  const currencyText = await currencyCond.innerText();
-  const inheritedCurrency = await currencyCond.locator('[data-testid="promotion-inherited-currency"]').innerText();
-  const operatorSelects = await currencyCond.locator('select').count();
-  ok('U02-01', /IRR/.test(inheritedCurrency) && operatorSelects <= 1 && /ارز کمپین/.test(inheritedCurrency), `inherited=${inheritedCurrency.replace(/\n/g, ' ')}; selects=${operatorSelects}`);
+  await nav(page, 'conditions');
+  // Approved contract: no independent currency condition; currency is chosen only in Basic.
+  await page.getByText('انتخاب نوع شرط', { exact: true }).last().click();
+  await page.waitForTimeout(250);
+  const conditionTypeLabels = await page.locator('[role="listbox"] button, [data-testid*="option"]').allInnerTexts().catch(() => []);
+  const currencyExcluded = !conditionTypeLabels.some((text) => text.trim() === 'ارز');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  ok('U02-01', currencyExcluded, `condition type list excludes currency (types=${conditionTypeLabels.length})`);
 
   await addOwnerCondition(page, 'مبلغ سبد خرید');
   await page.waitForSelector('[data-testid="promotion-owner-condition-cartAmount"]');
   const cartText = await page.locator('[data-testid="promotion-owner-condition-cartAmount"]').innerText();
-  ok('U02-02', /IRR/.test(cartText) && /ارز کمپین/.test(cartText), cartText.replace(/\n/g, ' ').slice(0, 100));
+  ok('U02-02', /IRR|ریال ایران/.test(cartText) && /ارز کمپین/.test(cartText), cartText.replace(/\n/g, ' ').slice(0, 100));
 
   await addOwnerCondition(page, 'مجموع مبلغ خرید گذشته');
   await page.waitForSelector('[data-testid="promotion-owner-condition-historyAmount"]');
   const historyText = await page.locator('[data-testid="promotion-owner-condition-historyAmount"]').innerText();
-  ok('U02-03', /IRR/.test(historyText) && /ارز کمپین/.test(historyText), historyText.replace(/\n/g, ' ').slice(0, 100));
+  ok('U02-03', /IRR|ریال ایران/.test(historyText) && /ارز کمپین/.test(historyText), historyText.replace(/\n/g, ' ').slice(0, 100));
 
   await addOwnerCondition(page, 'پیشنهاد فروش');
   await page.waitForSelector('[data-testid="promotion-owner-condition-offer"]');
   await page.click('[data-testid="promotion-offer-mode-dynamic"]');
   await page.waitForTimeout(400);
   await page.waitForSelector('[data-testid="promotion-offer-add-filter"]', { timeout: 20000 });
-  await page.selectOption('[data-testid="promotion-offer-add-filter"]', 'currency');
-  await page.waitForTimeout(500);
   const addFilter = '[data-testid="promotion-offer-add-filter"]';
+  const filterOptions = await page.locator(addFilter + ' option').evaluateAll((nodes) => nodes.map((node) => node.value));
   await page.selectOption(addFilter, 'salePrice');
   await page.waitForTimeout(500);
   const filters = page.locator('[data-testid^="promotion-offer-filter-"]');
   const filterCount = await filters.count();
   const filterTexts = await filters.allInnerTexts();
-  const currencyFilterOk = filterTexts.some((text) => /IRR/.test(text) && /ارز کمپین/.test(text));
-  const priceFilterOk = filterTexts.some((text) => /IRR/.test(text) && /ارز کمپین/.test(text) && /از|تا|to|from/.test(text));
-  ok('U02-04', filterCount >= 2 && currencyFilterOk && priceFilterOk, `filters=${filterCount}; ${filterTexts.map((t) => t.replace(/\n/g, ' ').slice(0, 60)).join(' || ')}`);
+  const currencyFilterAbsent = !filterOptions.includes('currency');
+  const priceFilterOk = filterTexts.some((text) => /IRR|ریال ایران/.test(text) && /ارز کمپین/.test(text) && /مقدار|Value|از|تا/.test(text));
+  ok('U02-04', priceFilterOk && currencyFilterAbsent, `filters=${filterCount}; currencyOption=${!currencyFilterAbsent}; ${filterTexts.map((t) => t.replace(/\n/g, ' ').slice(0, 60)).join(' || ')}`);
   await shot(page, 'U02-inherited-currency-conditions');
 
   await nav(page, 'basic');
@@ -202,7 +202,7 @@ async function verifyU02(browser) {
   ok('U02-05', locked.disabled && lockedNote === 1, `disabled=${locked.disabled}; note=${lockedNote}`);
   await shot(page, 'U02-currency-locked');
 
-  await nav(page, 'rule-builder');
+  await nav(page, 'conditions');
   for (let index = 0; index < 12; index += 1) {
     const remove = page.getByRole('button', { name: 'حذف شرط' });
     if (await remove.count() === 0) break;

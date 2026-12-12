@@ -33,7 +33,7 @@ function exampleTier(): PreviewTierRow {
   return { ...tier, maxQuantity: 40, benefits: [percentBenefit(2000), giftBenefit(1)] };
 }
 
-export function PreviewBenefitStatus({ ruleId, rewards }: { ruleId: string; rewards: readonly PreviewReward[] }) {
+export function PreviewBenefitStatus({ rewards }: { rewards: readonly PreviewReward[] }) {
   const registry = useRegistryLocale();
   const m = promotionEconomicMessagesFor(registry.locale.culture);
   const number = new Intl.NumberFormat(registry.locale.culture);
@@ -44,9 +44,6 @@ export function PreviewBenefitStatus({ ruleId, rewards }: { ruleId: string; rewa
   return (
     <section dir={registry.locale.direction} lang={registry.locale.culture} className="min-w-0 space-y-2" data-testid="promotion-preview-benefit-status">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-bold text-foreground" data-testid="promotion-preview-benefit-rule">
-          {m.ruleReference}: <span dir="ltr" className="font-mono text-[11px] text-muted">{promotionEconomicText(m.ruleReferenceValue, { rule: ruleId })}</span>
-        </p>
         <span data-testid="promotion-preview-benefit-validation-badge">
           <Badge tone={issues.length === 0 ? "success" : "warning"}>
             {issues.length === 0 ? m.validationComplete : promotionEconomicText(m.validationIssues, { count: number.format(issues.length) })}

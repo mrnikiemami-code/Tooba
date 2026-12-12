@@ -1,0 +1,130 @@
+{
+  "checks": [
+    {
+      "id": "G01-1",
+      "pass": true,
+      "detail": "phrases=; standalone=0; tabs=7"
+    },
+    {
+      "id": "G01-2",
+      "pass": true,
+      "detail": "اطلاعات پایه | شرایط دریافت | مشتریان هدف | مزایای تخفیف | تأمین مالی | محدودیت‌ها | آزمایش تخفیف"
+    },
+    {
+      "id": "G02-1",
+      "pass": true,
+      "detail": "before=2; after=2"
+    },
+    {
+      "id": "G03-1",
+      "pass": true,
+      "detail": "benefits=3"
+    },
+    {
+      "id": "G03-2",
+      "pass": true,
+      "detail": "no rule reference in benefits status"
+    },
+    {
+      "id": "G04-1",
+      "pass": true,
+      "detail": "rows=3; editors=1; ruleHeaders=0"
+    },
+    {
+      "id": "G05-1",
+      "pass": true,
+      "detail": "ruleSelectors=0; budget=1"
+    },
+    {
+      "id": "G06-1",
+      "pass": true,
+      "detail": "simulator badge reflects campaign combination (روشن)"
+    },
+    {
+      "id": "G07-1",
+      "pass": true,
+      "detail": "row=1; notice=کپی مستقل با هویت تازه ساخته شد؛ مصرف صفر شد.; conditions=2; benefits=3"
+    },
+    {
+      "id": "G07-2",
+      "pass": true,
+      "detail": "حالت مشاهده؛ هیچ فیلدی قابل ویرایش نیست.  کمپین یکپارچه آزمون پیش‌نویس فقط مشاهد"
+    },
+    {
+      "id": "G12-single-store",
+      "pass": true,
+      "detail": "tabs=7; modes=platform,partner,shared"
+    },
+    {
+      "id": "G12-marketplace-seller",
+      "pass": true,
+      "detail": "tabs=7; modes=platform,seller,partner,shared"
+    },
+    {
+      "id": "G11-fa-1440",
+      "pass": true,
+      "detail": {
+        "dir": "rtl",
+        "hscroll": false,
+        "tabs": 7,
+        "builder": true,
+        "ruleText": false
+      }
+    },
+    {
+      "id": "G11-fa-768",
+      "pass": true,
+      "detail": {
+        "dir": "rtl",
+        "hscroll": false,
+        "tabs": 7,
+        "builder": true,
+        "ruleText": false
+      }
+    },
+    {
+      "id": "G11-fa-390",
+      "pass": true,
+      "detail": {
+        "dir": "rtl",
+        "hscroll": false,
+        "tabs": 7,
+        "builder": true,
+        "ruleText": false
+      }
+    },
+    {
+      "id": "G11-en-1440",
+      "pass": true,
+      "detail": {
+        "dir": "ltr",
+        "hscroll": false,
+        "tabs": 7,
+        "builder": true,
+        "ruleText": false
+      }
+    },
+    {
+      "id": "G11-en-768",
+      "pass": true,
+      "detail": {
+        "dir": "ltr",
+        "hscroll": false,
+        "tabs": 7,
+        "builder": true,
+        "ruleText": false
+      }
+    },
+    {
+      "id": "G11-en-390",
+      "pass": true,
+      "detail": {
+        "dir": "ltr",
+        "hscroll": false,
+        "tabs": 7,
+        "builder": true,
+        "ruleText": false
+      }
+    }
+  ]
+}

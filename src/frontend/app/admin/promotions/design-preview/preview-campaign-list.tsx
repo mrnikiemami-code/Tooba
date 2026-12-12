@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * TOOBA-PROMOTION-P0 — فهرست فشردهٔ کمپین/قانون (پیش‌نمایش طراحی).
+ * TOOBA-PROMOTION-P0 — فهرست فشردهٔ کمپین‌ها (پیش‌نمایش طراحی).
  *
  * از همان AppDataGrid موجود استفاده می‌کند: جستجو، فیلتر، مرتب‌سازی و صفحه‌بندی با آداپتور
  * fixture محدود. عملیات سطر استاندارد است؛ تغییر وضعیت فقط در حافظهٔ پیش‌نمایش است و
@@ -16,7 +16,6 @@ import { AppGridRowActionsCell } from "../../../../design-system/app-data-grid";
 import type { GridColumnDef } from "../../../../design-system/data-grid/types";
 import {
   PREVIEW_CAMPAIGN_STATUSES,
-  previewCampaignRules,
   previewLocaleLanguageId,
   previewPattern,
   previewScopeModeOf,
@@ -50,7 +49,6 @@ export function PreviewCampaignList({
   onEdit,
   onDuplicate,
   onNew,
-  onStandalone,
   onTemplates,
   onLifecycle,
   onDelete,
@@ -62,7 +60,6 @@ export function PreviewCampaignList({
   onEdit: (id: string) => void;
   onDuplicate: (id: string) => void;
   onNew: () => void;
-  onStandalone: () => void;
   onTemplates: () => void;
   onLifecycle: (id: string, status: PreviewCampaignStatus) => void;
   onDelete: (id: string) => void;
@@ -85,7 +82,6 @@ export function PreviewCampaignList({
       enumOptions: PREVIEW_CAMPAIGN_STATUSES.map((value) => ({ value, label: previewStatusLabel(value, locale) })),
     },
     { id: "validity", header: messages.validity, accessor: (row) => row.validFrom, cell: (row) => (row.validFrom && row.validTo ? formatPreviewDateRange(row.validFrom, row.validTo, locale) : "—"), width: 200, minWidth: 140, filterable: false },
-    { id: "rules", header: messages.listRulesColumn, accessor: (row) => previewCampaignRules(row).length, width: 90, minWidth: 70, filterKind: "number" },
     { id: "scope", header: messages.listScopeColumn, accessor: (row) => scopeLabel(row, messages), cell: (row) => <span className="text-xs">{scopeLabel(row, messages)}</span>, width: 110, minWidth: 90, filterKind: "text" },
     {
       id: "pattern",
@@ -135,7 +131,6 @@ export function PreviewCampaignList({
         <h2 className="text-base font-semibold">{messages.navCampaigns}</h2>
         <div className="flex flex-wrap gap-2">
           <Button type="button" tone="secondary" onClick={onTemplates}>{fa ? "از الگو" : "From template"}</Button>
-          <Button type="button" tone="secondary" onClick={onStandalone} data-testid="promotion-preview-standalone">{messages.newStandalone}</Button>
           <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{fa ? "+ کمپین جدید" : "+ New campaign"}</Button>
         </div>
       </div>
