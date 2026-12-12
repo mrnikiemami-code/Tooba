@@ -6,7 +6,6 @@ import {
   PREVIEW_PATTERNS,
   previewCampaignFromTemplate,
   previewCloneCampaign,
-  previewCloneReward,
   previewDirection,
   previewEmptyLimits,
   previewLocaleLanguageId,
@@ -17,13 +16,12 @@ import {
   previewRegistryNameValue,
   type PreviewCampaign,
   type PreviewCampaignStatus,
-  type PreviewCartFixture,
   type PreviewConditionNode,
   type PreviewFactField,
   type PreviewLocale,
   type PreviewReward,
 } from "./preview-model.ts";
-import { PREVIEW_CAMPAIGNS, previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
+import { PREVIEW_CAMPAIGNS, previewTemplateSeed } from "./preview-fixtures.ts";
 import { previewMessages, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 import { PreviewCampaignList } from "./preview-campaign-list.tsx";
 import { previewCampaignCurrencyLocked, previewCampaignCurrencyMismatch } from "./preview-currency-model.ts";
@@ -32,14 +30,13 @@ import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
 import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
 import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
 import { PreviewConditionBuilder } from "./preview-condition-builder.tsx";
-import { PreviewRewardEditor } from "./preview-reward-editor.tsx";
-import { PreviewTierEditor } from "./preview-tier-editor.tsx";
-import { PreviewBenefitStatus } from "./preview-benefit-status.tsx";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { PreviewSimulator } from "./preview-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewLimits } from "./preview-limits.tsx";
-import { previewEditionOf, previewRuleSelectsItems } from "./preview-model-final-preview.ts";
+import { PreviewBenefitsWorkspace } from "./preview-benefits-workspace.tsx";
+import { previewEditionOf } from "./preview-model-final-preview.ts";
+import { previewCloneBenefitsForCampaign, previewRemapBenefitFunding, previewRemoveBenefit } from "./preview-model-benefits-v2.ts";
 import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
@@ -87,7 +84,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const [mode, setMode] = useState<"edit" | "view">("edit");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
-  const [simCart, setSimCart] = useState<PreviewCartFixture>(() => previewCart("cart-basket"));
   const serial = useRef(1);
   const initial = useRef("");
   const fa = locale === "fa";
@@ -104,7 +100,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     setScreen("basic");
     setDescription(copy.description ?? "");
     setNotice("");
-    setSimCart(previewCart("cart-basket"));
   }, [ownerContext]);
 
   const mutate = (fn: (current: PreviewCampaign) => PreviewCampaign) => {
@@ -133,6 +128,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (!row) return;
     const copy = previewCloneCampaign(row);
     const nextId = `campaign-copy-${serial.current++}`;
+    // Independent benefit identity: new IDs, funding overrides remapped; only usage/reservation resets.
+    const { rewards: clonedRewards, idMap } = previewCloneBenefitsForCampaign(copy.rewards, nextId);
     const next: PreviewCampaign = {
       ...copy,
       id: nextId,
@@ -140,8 +137,10 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       status: "draft",
       names: { ...copy.names, "lang-fa": `${previewTextFor(copy.names, "lang-fa")} (کپی)`, "lang-en": `${previewTextFor(copy.names, "lang-en")} (copy)` },
       condition: copy.condition,
-      rewards: copy.rewards.map((reward, index) => ({ ...previewCloneReward(reward), id: `${nextId}-b${index + 1}` })),
+      rewards: clonedRewards,
+      benefitFunding: previewRemapBenefitFunding(copy.benefitFunding, idMap),
       limits: { ...copy.limits, usedTotal: 0, usedByCustomer: 0, consumedMinor: 0 },
+      finalLimits: copy.finalLimits ? { ...copy.finalLimits, reservedMinor: 0, consumedMinor: 0, releasedMinor: 0 } : undefined,
     };
     open(next, "edit");
     setNotice(fa ? "کپی مستقل با هویت تازه ساخته شد؛ مصرف صفر شد." : "Independent copy with a fresh identity; usage reset.");
@@ -163,7 +162,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
-    const currency = draft.currencyCode ?? "IRR";
+    const currency = draft.currencyCode || "IRR";
     if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(fa?"ارز معتبر انتخاب کنید.":"Select a valid currency.");
     if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
     return errors;
@@ -322,27 +321,33 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               ) : null}
 
               {screen === "rewards" ? (
-                <>
-                  <PreviewBenefitStatus rewards={draft.rewards} />
-                  <PreviewRewardEditor rewards={draft.rewards} locale={locale} messages={m}
-                    currency={draft.currencyCode ?? "IRR"} edition={edition}
-                    matchedAvailable={previewRuleSelectsItems(draft.condition)} onChange={setRewards} />
-                  <PreviewTierEditor campaign={draft} cart={simCart} locale={locale} messages={m} onChange={setRewards} />
-                </>
+                <PreviewBenefitsWorkspace
+                  rewards={draft.rewards}
+                  condition={draft.condition}
+                  currency={draft.currencyCode || "IRR"}
+                  edition={edition}
+                  locale={locale}
+                  messages={m}
+                  onChange={setRewards}
+                  onDelete={(rewardId) => mutate((current) => {
+                    const { rewards, benefitFunding } = previewRemoveBenefit(current.rewards, current.benefitFunding, rewardId);
+                    return { ...current, rewards, benefitFunding };
+                  })}
+                />
               ) : null}
 
               {screen === "funding" ? (
-                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode ?? "IRR"} onPatch={patch} />
+                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} />
               ) : null}
 
               {screen === "limits" ? (
-                <PreviewLimits campaign={draft} currency={draft.currencyCode ?? "IRR"} locale={locale} messages={m}
+                <PreviewLimits campaign={draft} currency={draft.currencyCode || "IRR"} locale={locale} messages={m}
                   onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} />
               ) : null}
 
               {screen === "simulator" ? (
                 <PreviewSimulator
-                  currency={draft.currencyCode ?? "IRR"}
+                  currency={draft.currencyCode || "IRR"}
                   edition={edition}
                   comboEnabled={draft.combinableWithCampaigns === true}
                   onComboChange={(enabled) => patch({ combinableWithCampaigns: enabled })}

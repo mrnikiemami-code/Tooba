@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "id": "B03-3",
+      "pass": true,
+      "detail": "row=مزیت قدیمی  ویرایش حذف; save=0"
+    },
+    {
+      "id": "B13-fa-1440",
+      "pass": true,
+      "detail": "rows=1; hscroll=false; catalog=10; dialogFits=true; title=2"
+    },
+    {
+      "id": "B13-fa-768",
+      "pass": true,
+      "detail": "rows=1; hscroll=false; catalog=10; dialogFits=true; title=2"
+    },
+    {
+      "id": "B13-fa-390",
+      "pass": true,
+      "detail": "rows=1; hscroll=false; catalog=10; dialogFits=true; title=2"
+    },
+    {
+      "id": "B13-en-1440",
+      "pass": true,
+      "detail": "rows=1; hscroll=false; catalog=10; dialogFits=true; title=1"
+    },
+    {
+      "id": "B13-ru-1440",
+      "pass": true,
+      "detail": "rows=1; hscroll=false; catalog=10; dialogFits=true; title=1"
+    },
+    {
+      "id": "B13-owner-single-store",
+      "pass": true,
+      "detail": "rows=1; modes=platform,partner,shared"
+    },
+    {
+      "id": "B13-owner-marketplace-seller",
+      "pass": true,
+      "detail": "rows=1; modes=platform,seller,partner,shared"
+    }
+  ]
+}

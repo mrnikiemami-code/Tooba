@@ -93,14 +93,15 @@ function UnitPriceTable({ reward, currency, onChange }: { reward: Extract<Previe
 }
 
 function BundlePriceEditor({ reward, currency, locale, onChange }: { reward: Extract<PreviewReward, { kind: "bundle-price" }>; currency: string; locale: PreviewLocale; onChange: (reward: PreviewReward) => void }) {
-  const { m } = useTexts();
+  const { registry, m } = useTexts();
+  const bundleLabel = PREVIEW_SHARED_BUNDLE.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"];
   const mode = reward.design?.bundleMode ?? (reward.completeness === "choose-n" ? "choose-n" : "fixed");
   const chosen = reward.design?.bundleMode === "choose-n" ? reward.bundleOfferIds : PREVIEW_SHARED_BUNDLE.components.map((item) => item.offerId);
   const cart = PREVIEW_SHARED_BUNDLE.components.map((item) => ({ offerId: item.offerId, quantity: item.quantity, unitPriceMinor: item.unitPriceMinor }));
   const state = previewBundleState(PREVIEW_SHARED_BUNDLE, mode, chosen, cart, reward.priceMinor);
   return (
     <div className="space-y-2" data-testid="promotion-preview-setprice-bundle">
-      <p className="text-[11px] font-bold text-muted">{m.spBundlePick}: {PREVIEW_SHARED_BUNDLE.labels["lang-fa"]} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</p>
+      <p className="text-[11px] font-bold text-muted">{m.spBundlePick}: {bundleLabel} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <Field id={`${reward.id}-bundle-mode`} label={m.spMode}>
           <Select value={mode} data-testid={`${reward.id}-bundle-mode-select`} onChange={(event) => {
@@ -144,10 +145,10 @@ function offerOptions(locale: PreviewLocale) {
   return previewChoiceOptions(PREVIEW_OFFERS, locale);
 }
 
-export function PreviewGiftFields({ reward, currency, locale, messages, onChange }: { reward: Extract<PreviewReward, { kind: "gift-line" }>; currency: string; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void }) {
+export function PreviewGiftFields({ reward, currency, locale, messages, onChange, lockKind = false, modeOverride }: { reward: Extract<PreviewReward, { kind: "gift-line" }>; currency: string; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void; lockKind?: boolean; modeOverride?: "product" | "bundle" | "choice" }) {
   const { registry, m } = useTexts();
   const legacy = reward.giftMode === "same";
-  const mode = reward.design?.giftBundleId ? "bundle" : (reward.design?.choiceOptions?.length ?? 0) > 0 || reward.giftMode === "choice" ? "choice" : "product";
+  const mode = modeOverride ?? (reward.design?.giftBundleId ? "bundle" : (reward.design?.choiceOptions?.length ?? 0) > 0 || reward.giftMode === "choice" ? "choice" : "product");
   const setMode = (next: "product" | "bundle" | "choice") => {
     if (next === "product") onChange({ ...reward, giftMode: "different", design: { ...reward.design, giftBundleId: undefined, choiceOptions: undefined } });
     else if (next === "bundle") onChange({ ...reward, giftMode: "pack", design: { ...reward.design, giftBundleId: PREVIEW_SHARED_BUNDLE.id, choiceOptions: undefined } });
@@ -158,13 +159,15 @@ export function PreviewGiftFields({ reward, currency, locale, messages, onChange
       {legacy ? <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-2 py-1 text-[11px] text-danger">{m.giftLegacyInvalid}</p> : null}
       <p className="text-[11px] text-muted">{m.giftSameRemoved}</p>
       <div className="grid gap-2 sm:grid-cols-3">
-        <Field id={`${reward.id}-gift-kind`} label={m.familyGiftProduct}>
-          <Select value={mode} data-testid={`${reward.id}-gift-kind-select`} onChange={(event) => setMode(event.target.value as "product" | "bundle" | "choice")}>
-            <option value="product">{m.giftPickProduct}</option>
-            <option value="bundle">{m.giftBundlePick}</option>
-            <option value="choice">{m.giftChoicePick}</option>
-          </Select>
-        </Field>
+        {lockKind ? null : (
+          <Field id={`${reward.id}-gift-kind`} label={m.familyGiftProduct}>
+            <Select value={mode} data-testid={`${reward.id}-gift-kind-select`} onChange={(event) => setMode(event.target.value as "product" | "bundle" | "choice")}>
+              <option value="product">{m.giftPickProduct}</option>
+              <option value="bundle">{m.giftBundlePick}</option>
+              <option value="choice">{m.giftChoicePick}</option>
+            </Select>
+          </Field>
+        )}
         <Field id={`${reward.id}-gift-qty`} label={m.giftQtyFixed}>
           <Input type="number" inputMode="numeric" min={1} step={1} dir="ltr" value={String(reward.giftQty)}
             onChange={(event) => onChange({ ...reward, giftQty: Math.max(1, Math.round(Number(event.target.value) || 1)) })} />
@@ -182,7 +185,7 @@ export function PreviewGiftFields({ reward, currency, locale, messages, onChange
       ) : null}
       {mode === "bundle" ? (
         <div className="space-y-1 rounded-lg border border-border p-2" data-testid="promotion-preview-gift-bundle">
-          <p className="text-[11px] font-bold">{PREVIEW_SHARED_BUNDLE.labels["lang-fa"]} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</p>
+          <p className="text-[11px] font-bold">{PREVIEW_SHARED_BUNDLE.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"]} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</p>
           <p className="text-[11px] text-muted">{m.giftBundleReadOnly}</p>
           {PREVIEW_SHARED_BUNDLE.components.map((item) => <p key={item.offerId} className="text-[11px] text-muted">{item.offerId} · {item.quantity} {item.unit}</p>)}
           <Field id={`${reward.id}-gift-bundle-qty`} label={m.giftBundleQty}>

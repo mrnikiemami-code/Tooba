@@ -1,0 +1,150 @@
+"use client";
+
+/** BENEFITS-V2 — one benefit editor at a time, using the existing economic field components. */
+
+import { Field, Input, Select } from "../../../../design-system";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { PREVIEW_SHARED_BUNDLE, previewRewardRepeatable } from "./preview-model-final-preview.ts";
+import type { PreviewEdition } from "./preview-model-final-preview.ts";
+import type { PreviewReward } from "./preview-model-rewards.ts";
+import type { PreviewLocale } from "./preview-model.ts";
+import type { PreviewMessages } from "./preview-i18n.ts";
+import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
+import { PreviewBenefitTarget, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
+import {
+  PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewSetPriceFields, PreviewShippingFields,
+} from "./preview-benefit-fields.tsx";
+import { PreviewTierBenefitEditor } from "./preview-tier-benefit-editor.tsx";
+
+export function PreviewBenefitTypeEditor({
+  type, reward, currency, edition, matchedAvailable, locale, messages, onChange,
+}: {
+  type: PreviewBenefitUiType;
+  reward: PreviewReward;
+  currency: string;
+  edition: PreviewEdition;
+  matchedAvailable: boolean;
+  locale: PreviewLocale;
+  messages: PreviewMessages;
+  onChange: (reward: PreviewReward) => void;
+}) {
+  const registry = useRegistryLocale();
+  const m = promotionPreviewMessagesFor(registry.locale.culture);
+  const bundleLabel = PREVIEW_SHARED_BUNDLE.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"];
+
+  const admit = (next: PreviewReward): PreviewReward => {
+    if (next.kind === "line-target-price") {
+      const ids = (next.design?.offerPrices ?? []).filter((row) => row.priceMinor !== null && row.priceMinor > 0).map((row) => row.offerId);
+      return { ...next, target: { kind: "offer", ids } };
+    }
+    return next;
+  };
+  const update = (next: PreviewReward) => onChange(admit(next));
+  const targetMode = (reward as { design?: { targetMode?: string } }).design?.targetMode;
+  const matchedWarning = targetMode === "matched" && !matchedAvailable
+    ? <p role="alert" className="text-[11px] text-danger">{m.targetMatchedDisabled}</p>
+    : null;
+  const repeat = previewRewardRepeatable(reward)
+    ? <PreviewRepeatControl reward={reward} onChange={update} />
+    : null;
+
+  if (type === "percentage" && (reward.kind === "line-percentage" || reward.kind === "cart-percentage")) {
+    return (
+      <div className="space-y-3" data-testid="benefit-editor-percentage">
+        <Field id={`${reward.id}-percent`} label={m.percentValue}>
+          <Input type="number" inputMode="decimal" min={0} max={100} step={0.5} dir="ltr" data-testid="benefit-percent-input"
+            value={String(reward.percentageBps / 100)}
+            onChange={(event) => onChange({ ...reward, percentageBps: Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100 } as PreviewReward)} />
+        </Field>
+        <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
+        {matchedWarning}
+      </div>
+    );
+  }
+
+  if (type === "fixed" && (reward.kind === "line-fixed" || reward.kind === "cart-fixed")) {
+    return (
+      <div className="space-y-3" data-testid="benefit-editor-fixed">
+        <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
+        <PreviewFixedValueFields reward={reward} currencyLabel={currency} onChange={update} />
+        {matchedWarning}
+        {repeat}
+      </div>
+    );
+  }
+
+  if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
+    return (
+      <div className="space-y-3" data-testid="benefit-editor-set-price">
+        <PreviewSetPriceFields reward={reward} currency={currency} locale={locale} onChange={update} />
+        {repeat}
+      </div>
+    );
+  }
+
+  if (type === "tiered" && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")) {
+    return (
+      <div data-testid="benefit-editor-tiered">
+        <PreviewTierBenefitEditor reward={reward} currency={currency} onChange={update} />
+      </div>
+    );
+  }
+
+  if (type === "gift-product" && reward.kind === "gift-line") {
+    return (
+      <div data-testid="benefit-editor-gift-product">
+        <PreviewGiftFields reward={reward} currency={currency} locale={locale} messages={messages} lockKind modeOverride="product" onChange={update} />
+        {repeat}
+      </div>
+    );
+  }
+
+  if (type === "gift-bundle" && reward.kind === "gift-line") {
+    return (
+      <div className="space-y-3" data-testid="benefit-editor-gift-bundle">
+        <Field id={`${reward.id}-bundle`} label={m.spBundlePick}>
+          <Select value={reward.design?.giftBundleId ?? ""} data-testid="benefit-gift-bundle-select"
+            onChange={(event) => onChange({ ...reward, giftMode: "pack", design: { ...reward.design, giftBundleId: event.target.value } })}>
+            <option value="">{m.dash}</option>
+            <option value={PREVIEW_SHARED_BUNDLE.id}>{bundleLabel} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</option>
+          </Select>
+        </Field>
+        <PreviewGiftFields reward={reward} currency={currency} locale={locale} messages={messages} lockKind modeOverride="bundle" onChange={update} />
+        {repeat}
+      </div>
+    );
+  }
+
+  if (type === "gift-choice" && reward.kind === "gift-line") {
+    return (
+      <div data-testid="benefit-editor-gift-choice">
+        <PreviewGiftFields reward={reward} currency={currency} locale={locale} messages={messages} lockKind modeOverride="choice" onChange={update} />
+        {repeat}
+      </div>
+    );
+  }
+
+  if (type === "shipping" && reward.kind === "shipping") {
+    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} onChange={update} /></div>;
+  }
+
+  if (type === "cashback" && reward.kind === "deferred-credit") {
+    return (
+      <div className="space-y-3" data-testid="benefit-editor-cashback">
+        <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
+        <PreviewCashbackFields reward={reward} onChange={update} />
+        {matchedWarning}
+        {repeat}
+      </div>
+    );
+  }
+
+  if (type === "loyalty" && reward.kind === "loyalty-points") {
+    return <div data-testid="benefit-editor-loyalty"><PreviewLoyaltyFields reward={reward} onChange={update} /></div>;
+  }
+
+  return <div className="space-y-2" data-testid="benefit-editor-legacy">
+    <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p>
+  </div>;
+}

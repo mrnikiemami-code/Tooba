@@ -1,0 +1,104 @@
+{
+  "checks": [
+    {
+      "id": "B01-1",
+      "pass": true,
+      "detail": "add=1; samples=0"
+    },
+    {
+      "id": "B03-1",
+      "pass": true,
+      "detail": "entries=10"
+    },
+    {
+      "id": "B03-2",
+      "pass": true,
+      "detail": "groupHeadings=3"
+    },
+    {
+      "id": "B12-1",
+      "pass": true,
+      "detail": "scrollers=0; focusInside=true"
+    },
+    {
+      "id": "B04-1",
+      "pass": true,
+      "detail": "blocked=; rows=10"
+    },
+    {
+      "id": "B02-1",
+      "pass": true,
+      "detail": "تخفیف درصدی  ۱۵% · کل سبد خرید  ویرایش حذف تخفیف مبلغی  ۵۰٬۰۰۰ IRR · یک مبلغ ثابت روی مجموع کالاهای هدف · کل سبد خرید  ویرایش حذف قیمت ویژه  قیمت ویژهٔ کالا · قیمت ویژه ۰ IRR · کال"
+    },
+    {
+      "id": "B02-2",
+      "pass": true,
+      "detail": "permanentEditors=0"
+    },
+    {
+      "id": "B05-1",
+      "pass": true,
+      "detail": "targets=3; matchedDisabled=true; bases=2; currency=2"
+    },
+    {
+      "id": "B06-1",
+      "pass": true,
+      "detail": "blocked=true; broadTarget=0"
+    },
+    {
+      "id": "B07-1",
+      "pass": true,
+      "detail": "duplicateBlocked=true; giftRows=3"
+    },
+    {
+      "id": "B08-1",
+      "pass": true,
+      "detail": "overlapBlocked=true; separateSection=0"
+    },
+    {
+      "id": "B09-1",
+      "pass": true,
+      "detail": "تخفیف ارسال\n\nرایگان\n\nویرایش\nحذ | اعتبار خرید بعدی\n\nاعتبار خرید بعدی · ۵%  | امتیاز وفاداری\n\n۱۰۰ امتیاز ثاب"
+    },
+    {
+      "id": "B04-2",
+      "pass": true,
+      "detail": "تخفیف درصدی  ۱۵% · کل سبد خرید  ویرایش حذف"
+    },
+    {
+      "id": "B04-3",
+      "pass": true,
+      "detail": "rows=9; loyaltyGone=true"
+    },
+    {
+      "id": "B10-1",
+      "pass": true,
+      "detail": "fundingRows=9; original=benefit-1; copy=campaign-copy-2-b1"
+    },
+    {
+      "id": "B11-1",
+      "pass": true,
+      "detail": "funding total remains exactly 100%"
+    },
+    {
+      "id": "B10-2",
+      "pass": true,
+      "detail": "overrides=0; rows=8"
+    },
+    {
+      "id": "B11-2",
+      "pass": true,
+      "detail": "limits tab bound to campaign"
+    },
+    {
+      "id": "B11-3",
+      "pass": true,
+      "detail": "حالت مشاهده؛ هیچ فیلدی قابل ویرایش نیست.  کمپین مزایای V2 پیش‌نویس فقط مشاهده v1  ارز: —  آغاز: —  پایان: —  نحوهٔ فعال‌"
+    },
+    {
+      "id": "B12-2",
+      "pass": true,
+      "detail": "central toast visible after benefit save"
+    }
+  ]
+}

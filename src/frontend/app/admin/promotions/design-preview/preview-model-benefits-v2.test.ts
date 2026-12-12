@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  PREVIEW_BENEFIT_CATALOG, previewBenefitBlockingIssues, previewBenefitUiType, previewCloneBenefitsForCampaign,
+  previewNewBenefitDraft, previewNewTierBenefitRow, previewRemapBenefitFunding, previewRemoveBenefit,
+} from "./preview-model-benefits-v2.ts";
+import { previewNewTierRow, previewRepeatMultiplier } from "./preview-model-tiers.ts";
+import type { PreviewReward } from "./preview-model-rewards.ts";
+
+const plan = { mode: "platform" as const, allocations: [{ id: "a1", partyType: "platform" as const, partyId: "platform", shareBps: 10000, agreement: "not-required" as const }] };
+
+test("BENEFITS-V2 mapping: ten catalog choices map to existing kinds; legacy kinds stay explicit", () => {
+  assert.equal(PREVIEW_BENEFIT_CATALOG.length, 10);
+  assert.deepEqual(PREVIEW_BENEFIT_CATALOG.map((entry) => entry.type), [
+    "percentage", "fixed", "set-price", "tiered", "gift-product", "gift-bundle", "gift-choice", "shipping", "cashback", "loyalty",
+  ]);
+  assert.equal(previewBenefitUiType({ kind: "cart-percentage" } as PreviewReward), "percentage");
+  assert.equal(previewBenefitUiType({ kind: "bundle-price" } as PreviewReward), "set-price");
+  assert.equal(previewBenefitUiType({ kind: "gift-line", giftMode: "pack" } as PreviewReward), "gift-bundle");
+  assert.equal(previewBenefitUiType({ kind: "nth-item" } as PreviewReward), "legacy");
+  assert.equal(previewBenefitUiType({ kind: "referral" } as PreviewReward), "legacy");
+});
+
+test("BENEFITS-V2 drafts are neutral: no fabricated offers, rates, choices or methods", () => {
+  const percent = previewNewBenefitDraft("percentage", "b1", true);
+  assert.equal(percent.kind, "line-percentage");
+  assert.equal((percent as Extract<PreviewReward, { kind: "line-percentage" }>).percentageBps, 0);
+  assert.equal((percent as Extract<PreviewReward, { kind: "line-percentage" }>).design?.targetMode, "matched");
+  const cartFallback = previewNewBenefitDraft("fixed", "b2", false);
+  assert.equal((cartFallback as Extract<PreviewReward, { kind: "line-fixed" }>).design?.targetMode, "cart");
+  const price = previewNewBenefitDraft("set-price", "b3", true) as Extract<PreviewReward, { kind: "line-target-price" }>;
+  assert.deepEqual(price.design?.offerPrices, []);
+  assert.deepEqual(price.target, { kind: "offer", ids: [] });
+  const gift = previewNewBenefitDraft("gift-product", "b4", true) as Extract<PreviewReward, { kind: "gift-line" }>;
+  assert.equal(gift.giftVariantId, "");
+  const bundle = previewNewBenefitDraft("gift-bundle", "b5", true) as Extract<PreviewReward, { kind: "gift-line" }>;
+  assert.equal(bundle.design?.giftBundleId, "");
+  const choice = previewNewBenefitDraft("gift-choice", "b6", true) as Extract<PreviewReward, { kind: "gift-line" }>;
+  assert.deepEqual(choice.design?.choiceOptions, []);
+  const tiered = previewNewBenefitDraft("tiered", "b7", true) as Extract<PreviewReward, { kind: "quantity-tier" }>;
+  assert.equal(tiered.tiers.length, 1);
+  assert.equal(tiered.tiers[0]!.benefits?.[0]?.percentageBps, 0);
+  const shipping = previewNewBenefitDraft("shipping", "b8", true) as Extract<PreviewReward, { kind: "shipping" }>;
+  assert.deepEqual(shipping.targetMethods, []);
+});
+
+test("BENEFITS-V2 validation blocks incomplete creations but accepts complete examples", () => {
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("percentage", "p", true)).includes("rate-zero"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("fixed", "f", true)).includes("amount-zero"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("set-price", "s", true)).includes("price-no-offers"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-product", "g", true)).includes("gift-product-missing"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-bundle", "gb", true)).includes("gift-bundle-missing"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-choice", "gc", true)).includes("choice-invalid"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("cashback", "c", true)).includes("cashback-zero"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("loyalty", "l", true)).includes("loyalty-zero"));
+
+  const percentage: PreviewReward = { ...previewNewBenefitDraft("percentage", "ok", true), percentageBps: 2000 } as PreviewReward;
+  assert.deepEqual(previewBenefitBlockingIssues(percentage), []);
+  const productGift = previewNewBenefitDraft("gift-product", "gift-product-ok", true) as Extract<PreviewReward, { kind: "gift-line" }>;
+  assert.deepEqual(previewBenefitBlockingIssues({ ...productGift, giftVariantId: "offer-1" }), []);
+  const choiceGift = previewNewBenefitDraft("gift-choice", "gift-choice-empty", true) as PreviewReward;
+  assert.ok(previewBenefitBlockingIssues(choiceGift).includes("choice-invalid"));
+  const unitPrice: PreviewReward = {
+    kind: "line-target-price", id: "sp", funding: { platformBps: 10000, sellerBps: 0, partnerBps: 0 }, priceMinor: 1000,
+    target: { kind: "offer", ids: ["offer-1"] }, design: { targetMode: "selected", offerPrices: [{ offerId: "offer-1", priceMinor: 1000 }] },
+  };
+  assert.deepEqual(previewBenefitBlockingIssues(unitPrice), []);
+});
+
+test("BENEFITS-V2 tiers: explicit bounds, overlaps and repeat boundaries", () => {
+  const base: PreviewReward = { ...previewNewBenefitDraft("tiered", "t", true) } as PreviewReward;
+  const tiers = base.kind === "quantity-tier" ? base.tiers : [];
+  const valid: PreviewReward = {
+    ...(base as Extract<PreviewReward, { kind: "quantity-tier" }>),
+    tiers: [
+      { ...tiers[0]!, minQuantity: 30, maxQuantity: 40, includeMax: false, benefits: [{ kind: "percentage", percentageBps: 2000, amountMinor: null, giftOfferId: null, giftQty: null }, { kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: "offer-2", giftQty: 1 }] },
+      { ...tiers[0]!, id: "t2", minQuantity: 40, maxQuantity: null, includeMax: false, repeatEvery: 30, repeatCap: null, benefits: [{ kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: "offer-2", giftQty: 1 }] },
+    ],
+  } as PreviewReward;
+  assert.deepEqual(previewBenefitBlockingIssues(valid), []);
+  assert.equal(previewRepeatMultiplier(30, null, 95), 3);
+  const overlap: PreviewReward = { ...(valid as Extract<PreviewReward, { kind: "quantity-tier" }>), tiers: [
+    { ...(valid as Extract<PreviewReward, { kind: "quantity-tier" }>).tiers[0]!, minQuantity: 30, maxQuantity: 41 },
+    { ...(valid as Extract<PreviewReward, { kind: "quantity-tier" }>).tiers[1]!, minQuantity: 40 },
+  ] };
+  assert.ok(previewBenefitBlockingIssues(overlap).includes("tier-overlap"));
+  const badBounds: PreviewReward = { ...(valid as Extract<PreviewReward, { kind: "quantity-tier" }>), tiers: [previewNewTierRow("bad", 40, null)] };
+  assert.ok(previewBenefitBlockingIssues(badBounds).includes("tier-bounds"));
+  const emptyTier: PreviewReward = { ...(valid as Extract<PreviewReward, { kind: "quantity-tier" }>), tiers: [previewNewTierBenefitRow("empty", "quantity")] };
+  assert.ok(previewBenefitBlockingIssues(emptyTier).includes("tier-benefit-empty"));
+});
+
+test("BENEFITS-V2 duplication: independent IDs, funding remap, no shared mutable state", () => {
+  const original: PreviewReward = { ...previewNewBenefitDraft("percentage", "benefit-1", true), percentageBps: 1500 } as PreviewReward;
+  const { rewards, idMap } = previewCloneBenefitsForCampaign([original], "copy-1");
+  assert.equal(rewards[0]!.id, "copy-1-b1");
+  assert.equal(idMap["benefit-1"], "copy-1-b1");
+  assert.notEqual(rewards[0], original);
+  const planA = { ...plan, allocations: [...plan.allocations] };
+  const remapped = previewRemapBenefitFunding({ "benefit-1": planA, orphan: planA }, idMap);
+  assert.deepEqual(Object.keys(remapped ?? {}), ["copy-1-b1"]);
+  const removed = previewRemoveBenefit([original, { ...original, id: "benefit-2" }], { "benefit-1": planA, "benefit-2": planA }, "benefit-1");
+  assert.deepEqual(removed.rewards.map((reward) => reward.id), ["benefit-2"]);
+  assert.deepEqual(Object.keys(removed.benefitFunding ?? {}), ["benefit-2"]);
+});

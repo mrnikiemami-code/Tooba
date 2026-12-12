@@ -307,7 +307,8 @@ export function previewBenefitDesignIssues(reward: PreviewReward, completeForDis
     issues.add("target-incomplete");
   if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) => row.priceMinor > (PREVIEW_OFFERS.find((offer) => offer.id === row.offerId)?.unitPriceMinor ?? 0)))
     issues.add("price-increase");
-  if (reward.kind === "gift-line" && previewGiftChoiceIssues(reward.design?.choiceOptions ?? [], reward.chooseCount ?? 1).length > 0) issues.add("gift-choice");
+  if (reward.kind === "gift-line" && (reward.giftMode === "choice" || (reward.design?.choiceOptions?.length ?? 0) > 0)
+      && previewGiftChoiceIssues(reward.design?.choiceOptions ?? [], reward.chooseCount ?? 1).length > 0) issues.add("gift-choice");
   if (reward.kind === "bundle-price" && !reward.design?.bundleId) issues.add("bundle-incomplete");
   if (reward.kind === "line-target-price") issues.add("abnormal-price-pending");
   if (!completeForDisplay) issues.add("target-incomplete");

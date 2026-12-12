@@ -1,0 +1,14 @@
+# BENEFITS-V2 — git/runtime scope
+branch: opencode/iso-agents-002
+HEAD: 4d0d8aeec7ab188bcac9b607daf0873db3534c28
+baseline 4d0d8ae ancestor: yes
+
+host health: 200
+fa/admin/promotions/design-preview -> 200
+en/admin/promotions/design-preview -> 200
+ru/admin/promotions/design-preview -> 200
+fa/admin/promotions/design-preview?previewOwner=single-store -> 200
+fa/admin/promotions/design-preview?previewOwner=marketplace-seller -> 200
+
+## backend/database changes (expect NONE)
+NONE

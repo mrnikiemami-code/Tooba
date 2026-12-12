@@ -33,12 +33,17 @@ async function addCondition(page, label) {
   await page.waitForTimeout(500);
 }
 
-async function addBenefit(page, family) {
-  const before = await page.locator('[data-testid^="promotion-preview-reward-toggle-"]').count();
-  await page.selectOption('[data-testid="promotion-preview-benefit-family"]', family);
-  await page.click('[data-testid="promotion-preview-benefit-add-button"]');
+async function addBenefit(page, type) {
+  const before = await page.locator('[data-testid^="benefit-row-"]').count();
+  await page.click('[data-testid="benefit-add"]');
+  await page.waitForSelector('[data-testid="benefit-catalog"]');
+  await page.click('[data-testid="benefit-catalog-' + type + '"]');
   await page.waitForTimeout(400);
-  const after = await page.locator('[data-testid^="promotion-preview-reward-toggle-"]').count();
+  if (type === "percentage") await page.fill('[data-testid="benefit-percent-input"]', "10");
+  if (type === "fixed") await page.locator('[data-testid="benefit-editor-fixed"] input[type="number"]').first().fill("10000");
+  await page.click('[data-testid="benefit-editor-save"]');
+  await page.waitForTimeout(500);
+  const after = await page.locator('[data-testid^="benefit-row-"]').count();
   return after > before;
 }
 
@@ -72,8 +77,8 @@ async function verifyCore(browser) {
   // G03 — multiple benefits inside one campaign.
   await nav(page, 'rewards');
   const addedPercent = await addBenefit(page, 'percentage');
-  const addedFixed = await addBenefit(page, 'fixed-amount');
-  const benefitCount = await page.locator('[data-testid^="promotion-preview-reward-toggle-"]').count();
+  const addedFixed = await addBenefit(page, 'fixed');
+  const benefitCount = await page.locator('[data-testid^="benefit-row-"]').count();
   ok('G03-1', addedPercent && addedFixed && benefitCount >= 3, `benefits=${benefitCount}`);
   const ruleBenefitStatus = await page.locator('[data-testid="promotion-preview-benefit-rule"]').count();
   ok('G03-2', ruleBenefitStatus === 0, 'no rule reference in benefits status');
@@ -128,7 +133,7 @@ async function verifyCore(browser) {
   await nav(page, 'conditions');
   const dupConditions = await page.locator('[data-testid^="promotion-preview-campaign-condition-tree-condition-"]').count();
   await nav(page, 'rewards');
-  const dupBenefits = await page.locator('[data-testid^="promotion-preview-reward-toggle-"]').count();
+  const dupBenefits = await page.locator('[data-testid^="benefit-row-"]').count();
   ok('G07-1', rowExists === 1 && /کپی/.test(dupNotice) && dupConditions >= 1 && dupBenefits >= 1, `row=${rowExists}; notice=${dupNotice}; conditions=${dupConditions}; benefits=${dupBenefits}`);
   await page.click('[data-testid="promotion-preview-nav-basic"]');
   await page.getByRole('button', { name: 'بازگشت' }).click();
