@@ -11,7 +11,7 @@ import { OWNER_CONDITIONS, ownerMeta, ownerConditionLabel, ownerHasScope, ownerI
 
 export function OwnerConditionSelect({value,locale,onChange}:{value:OwnerConditionType|"";locale:Locale;onChange:(value:OwnerConditionType)=>void}) {
   const fa=locale==="fa";
-  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={OWNER_CONDITIONS.map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(OWNER_CONDITIONS.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
+  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={OWNER_CONDITIONS.filter(row=>row[0]!=="currency").map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&OWNER_CONDITIONS.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
 }
 type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void};
 export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange}:Props) {
