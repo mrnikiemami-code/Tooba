@@ -178,7 +178,7 @@ export function OwnerDynamicSelector({
               disabled={disabled}
               onChange={(event) => {
                 const field = event.target.value as SelectorField | "";
-                if (!field) return;
+                if (!field || (campaignCurrency !== undefined && field === "currency")) return;
                 const id = nextSelectorId(value);
                 const leaf = ownerNewSelectorLeaf(field, id);
                 const node=campaignCurrency===undefined?leaf:previewAlignSelectorCurrency(leaf,campaignCurrency);
@@ -192,7 +192,7 @@ export function OwnerDynamicSelector({
               data-testid="promotion-offer-add-filter"
             >
               <option value="">{fa ? "ویژگی موردنظر را انتخاب کنید…" : "Choose an attribute…"}</option>
-              {ownerSelectorFields(type).map((field) => (
+              {ownerSelectorFields(type).filter(field => campaignCurrency === undefined || field !== "currency").map((field) => (
                 <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>
               ))}
             </Select>
