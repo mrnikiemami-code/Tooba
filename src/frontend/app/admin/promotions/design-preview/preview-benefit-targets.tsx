@@ -74,7 +74,6 @@ export function PreviewBenefitTarget({
           ))}
         </div>
       </fieldset>
-      {mode === "matched" && !matchedAvailable ? <p className="text-[11px] text-warning">{m.targetMatchedDisabled}</p> : null}
       {mode === "selected" ? (
         <div className="space-y-2 rounded-lg border border-border p-2" data-testid="benefit-target-selected">
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label={m.targetReferenceType} data-testid="benefit-reference-types">

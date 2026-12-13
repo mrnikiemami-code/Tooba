@@ -26,7 +26,6 @@ const parsePercent = (raw: string): number => {
 };
 const percentText = (bps: number): string => bps <= 0 ? "" : String(bps / 100);
 const clampPercentBps = (raw: string): number => Math.round(Math.max(0, Math.min(100, parsePercent(raw))) * 100);
-const onlyDigits = (raw: string): string => raw.replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d))).replace(/[^\d]/g, "");
 
 /** Raw text is kept while typing so decimals such as 12.5 are authorable; value normalizes on blur. */
 function PercentField({ id, label, bps, onChange }: { id: string; label: string; bps: number; onChange: (bps: number) => void }) {
@@ -47,7 +46,7 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange,
+  type, reward, currency, edition, matchedAvailable, locale, messages, onChange,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
@@ -71,10 +70,6 @@ export function PreviewBenefitTypeEditor({
     return next;
   };
   const update = (next: PreviewReward) => onChange(admit(next));
-  const targetMode = (reward as { design?: { targetMode?: string } }).design?.targetMode;
-  const matchedWarning = targetMode === "matched" && !matchedAvailable
-    ? <p role="alert" className="text-[11px] text-danger">{m.targetMatchedDisabled}</p>
-    : null;
   const repeat = previewRewardRepeatable(reward)
     ? <PreviewRepeatControl reward={reward} onChange={update} />
     : null;
@@ -82,23 +77,11 @@ export function PreviewBenefitTypeEditor({
   if (type === "percentage" && (reward.kind === "line-percentage" || reward.kind === "cart-percentage")) {
     return (
       <div className="space-y-3 text-start" data-testid="benefit-editor-percentage">
-        <div className="grid items-end gap-2 sm:grid-cols-2">
+        <div className="max-w-xs">
           <PercentField id={`${reward.id}-percent`} label={m.percentDiscount} bps={reward.percentageBps}
             onChange={(bps) => onChange({ ...reward, percentageBps: bps } as PreviewReward)} />
-          <Field id={`${reward.id}-cap`} label={m.benefitDiscountCap}>
-            <div className="relative min-w-0">
-              <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid="benefit-cap-input"
-                value={reward.capMinor === null ? "" : String(reward.capMinor)} placeholder={m.limitsNone}
-                onChange={(event) => {
-                  const raw = onlyDigits(event.target.value);
-                  onChange({ ...reward, capMinor: raw === "" ? null : Math.max(0, Number(raw)) } as PreviewReward);
-                }} />
-              {currencyLabel ? <span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] text-muted">{currencyLabel}</span> : null}
-            </div>
-          </Field>
         </div>
         <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
-        {matchedWarning}
       </div>
     );
   }
@@ -108,7 +91,6 @@ export function PreviewBenefitTypeEditor({
       <div className="space-y-3" data-testid="benefit-editor-fixed">
         <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
         <PreviewFixedValueFields reward={reward} currencyLabel={currency} onChange={update} />
-        {matchedWarning}
         {repeat}
       </div>
     );
@@ -174,7 +156,6 @@ export function PreviewBenefitTypeEditor({
       <div className="space-y-3" data-testid="benefit-editor-cashback">
         <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
         <PreviewCashbackFields reward={reward} onChange={update} />
-        {matchedWarning}
         {repeat}
       </div>
     );

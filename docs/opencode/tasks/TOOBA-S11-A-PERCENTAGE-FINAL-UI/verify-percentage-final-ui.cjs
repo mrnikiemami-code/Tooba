@@ -114,14 +114,13 @@ const num = (text) => { const match = faDigits(text).match(/[\d,]+/); return mat
     const percentInput = page.locator('[data-testid="benefit-percent-input"]');
     const capInput = page.locator('[data-testid="benefit-cap-input"]');
     const percentBox = await percentInput.boundingBox();
-    const capBox = await capInput.boundingBox();
     const inputType = await percentInput.getAttribute("type");
     const percentDir = await percentInput.getAttribute("dir");
     const suffixVisible = await page.locator('[data-testid="benefit-editor-percentage"]').evaluate((node) => {
       const suffix = [...node.querySelectorAll("span")].find((span) => span.textContent === "%");
       return Boolean(suffix && getComputedStyle(suffix).display !== "none" && suffix.getBoundingClientRect().width > 0);
     });
-    ok("G05-aligned", Math.abs(percentBox.y - capBox.y) <= 1 && Math.abs(percentBox.height - capBox.height) <= 1, `percentY=${Math.round(percentBox.y)}; capY=${Math.round(capBox.y)}; heights=${Math.round(percentBox.height)}/${Math.round(capBox.height)}`);
+    ok("G05-compact-no-cap", Boolean(percentBox) && percentBox.width < inlineBox.width && await capInput.count() === 0, "percentage compact; cap removed from benefit editor");
     ok("G05-no-spinner", inputType === "text", `type=${inputType}`);
     ok("G05-percent-suffix", suffixVisible && percentDir === "rtl", `suffix=${suffixVisible}; dir=${percentDir}`);
     await percentInput.click();
@@ -130,10 +129,8 @@ const num = (text) => { const match = faDigits(text).match(/[\d,]+/); return mat
     await page.waitForTimeout(150);
     const decimalValue = await percentInput.inputValue();
     ok("G05-decimal", decimalValue === "12.5", `value=${decimalValue}`);
-    const capText = await capInput.locator("..").innerText();
     const hasCurrencySelector = await page.locator('[data-testid="benefit-editor-percentage"] select').count();
     const oldCurrencyMessage = /انتخاب ارز|Basic|اطلاعات پایه/.test(await page.locator('[data-testid="benefit-editor-percentage"]').innerText());
-    ok("G06-inherited-currency", currencyName.length > 0 && capText.includes(currencyName), `currency="${currencyName}"; capField="${capText.replace(/\n/g, " ")}"`);
     ok("G06-no-selector-no-message", hasCurrencySelector === 0 && !oldCurrencyMessage, `selects=${hasCurrencySelector}; oldMessage=${oldCurrencyMessage}`);
     await shot(page, "editor-percentage-fa-1440");
 
@@ -159,6 +156,7 @@ const num = (text) => { const match = faDigits(text).match(/[\d,]+/); return mat
     ok("G11-empty-selected-blocked", await blocked.isVisible(), "save blocked for empty explicit target");
     await blocked.getByRole("button").last().click();
     await page.waitForTimeout(250);
+    ok("G11-no-inline-validation", await page.locator('[data-testid="benefit-inline-workspace"]').getByText("نیازمند تکمیل", {exact:true}).count() === 0, "central MessageBox only");
 
     // G12 — inline editor is not a dialog; opening the central grid yields exactly one dialog.
     const inlineInDialog = await page.locator('[data-testid="benefit-inline-workspace"]').evaluate((node) => Boolean(node.closest('[role="dialog"], dialog')));
@@ -222,6 +220,19 @@ const num = (text) => { const match = faDigits(text).match(/[\d,]+/); return mat
     const afterCancel = await page.locator('[data-testid^="benefit-row-"]').first().innerText();
     ok("G13-edit-cancel", reopened === "12.5" && sameId && /۱۲٫۵%/.test(afterCancel), `reopened=${reopened}; rowAfterCancel="${afterCancel.replace(/\n/g, " ")}"`);
     await shot(page, "benefit-saved-fa-1440");
+    await page.click('[data-testid="promotion-preview-nav-limits"]');
+    const movedCap = page.locator(`[data-testid="benefit-limit-cap-${rowId}"]`);
+    await movedCap.waitFor();
+    await movedCap.fill("500000");
+    const capCurrencyText = await movedCap.locator("..").innerText();
+    ok("G06-cap-in-limits", await movedCap.inputValue() === "500000" && currencyName.length > 0 && capCurrencyText.includes(currencyName), "individual cap and inherited currency in Limits");
+    await page.click('[data-testid="promotion-preview-nav-rewards"]');
+    await page.click(`[data-testid="benefit-edit-${rowId}"]`);
+    await page.fill('[data-testid="benefit-percent-input"]', "15");
+    await page.click('[data-testid="benefit-editor-save"]');
+    await page.click('[data-testid="promotion-preview-nav-limits"]');
+    const retainedCap = page.locator(`[data-testid="benefit-limit-cap-${rowId}"]`);
+    ok("G06-cap-preserved", await retainedCap.inputValue() === "500000", "editing benefit preserves existing cap");
 
     await ctx.close();
 

@@ -67,8 +67,7 @@ export function PreviewBenefitsWorkspace({
   const culture = registry.locale.culture;
   const matchedAvailable = previewRuleSelectsItems(condition);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
-  const [editorIssues, setEditorIssues] = useState(false);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -121,30 +120,24 @@ export function PreviewBenefitsWorkspace({
     return "";
   };
 
-  const issuesFor = (reward: PreviewReward): number =>
-    previewBenefitBlockingIssues(reward).length + previewBenefitBlockingDesignIssues(reward).length + (reward.design?.targetMode === "matched" && !matchedAvailable ? 1 : 0);
-
-  const openAdd = () => { setEditorIssues(false); setDialog({ step: "catalog" }); };
+  const openAdd = () => { setDialog({ step: "catalog" }); };
   const openEdit = (reward: PreviewReward) => {
     const type = previewBenefitUiType(reward);
-    setEditorIssues(false);
     setDialog({ step: "edit", type, draft: structuredClone(reward), isNew: false });
   };
   const startEditor = (type: PreviewBenefitUiType) => {
     const id = `benefit-${crypto.randomUUID()}`;
     setDialog({ step: "edit", type, draft: previewNewBenefitDraft(type, id, matchedAvailable), isNew: true });
-    setEditorIssues(false);
   };
-  const cancelDialog = () => { setDialog(null); setEditorIssues(false); setBlocked(false); };
+  const cancelDialog = () => { setDialog(null); setBlocked(null); };
   const patchDraft = (next: PreviewReward) => {
     setDialog((current) => current && current.step === "edit" ? { ...current, draft: next } : current);
-    setEditorIssues(false);
   };
   const saveDraft = () => {
     if (!dialog || dialog.step !== "edit") return;
     const matchedInvalid = (dialog.draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
     const issues = previewBenefitBlockingIssues(dialog.draft).length + previewBenefitBlockingDesignIssues(dialog.draft).length;
-    if (issues > 0 || matchedInvalid) { setEditorIssues(true); setBlocked(true); return; }
+    if (issues > 0 || matchedInvalid) { setBlocked(matchedInvalid ? m.targetMatchedDisabled : m.benefitSaveBlocked); return; }
     const draft = dialog.draft;
     if (dialog.isNew) onChange([...rewards, draft]);
     else onChange(rewards.map((reward) => reward.id === draft.id ? draft : reward));
@@ -157,7 +150,6 @@ export function PreviewBenefitsWorkspace({
     toast(m.benefitDeleted);
   };
 
-  const incomplete = rewards.filter((reward) => issuesFor(reward) > 0).length;
   const empty = rewards.length === 0;
 
   return (
@@ -166,7 +158,6 @@ export function PreviewBenefitsWorkspace({
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-black text-foreground text-start">{m.benefitsTitle}</h2>
           <span data-testid="benefit-count"><Badge tone="neutral">{promotionPreviewText(m.benefitsCount, { count: fmt.format(rewards.length) })}</Badge></span>
-          {incomplete > 0 ? <Badge tone="warning">{m.benefitIncomplete} · {fmt.format(incomplete)}</Badge> : null}
         </div>
         {empty || dialog ? null : <Button type="button" onClick={openAdd} data-testid="benefit-add">{m.benefitAdd}</Button>}
       </div>
@@ -182,14 +173,12 @@ export function PreviewBenefitsWorkspace({
           {rewards.map((reward) => {
             const type = previewBenefitUiType(reward);
             const Icon = type === "legacy" ? ShieldAlert : ICONS[type];
-            const issues = issuesFor(reward);
             return (
               <li key={reward.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2" data-testid={`benefit-row-${reward.id}`}>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground"><Icon size={16} aria-hidden /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span className="text-sm font-bold text-foreground">{type === "legacy" ? m.legacyBenefitType : m[TYPE_KEYS[type]]}</span>
-                    {issues > 0 ? <Badge tone="warning" data-testid={`benefit-status-${reward.id}`}>{m.benefitIncomplete}</Badge> : null}
                   </div>
                   <p className="mt-0.5 min-w-0 break-words text-[11px] text-muted">
                     {summary(reward)}{scope(reward) ? ` · ${scope(reward)}` : ""}
@@ -227,7 +216,6 @@ export function PreviewBenefitsWorkspace({
               </div>
             ) : (
               <>
-                {editorIssues ? <Badge tone="warning">{m.benefitIncomplete}</Badge> : null}
                 <div className="min-w-0 text-start" data-testid="benefit-editor-body">
                   {dialog.type === "legacy" ? (
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
@@ -250,7 +238,7 @@ export function PreviewBenefitsWorkspace({
         </div>
       ) : null}
 
-      <MessageBox open={blocked} title={m.benefitSaveBlockedTitle} text={m.benefitSaveBlocked} testId="benefit-save-blocked" onClose={() => setBlocked(false)} />
+      <MessageBox open={blocked !== null} title={m.benefitSaveBlockedTitle} text={blocked ?? ""} testId="benefit-save-blocked" onClose={() => setBlocked(null)} />
 
       <MessageBox open={pendingDelete !== null} title={m.deleteBenefitTitle} text={m.deleteBenefitHint} testId="benefit-delete-confirmation"
         onClose={() => setPendingDelete(null)}

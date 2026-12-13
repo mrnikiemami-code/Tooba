@@ -346,8 +346,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               ) : null}
 
               {screen === "limits" ? (
-                <PreviewLimits campaign={draft} currency={draft.currencyCode || "IRR"} locale={locale} messages={m}
-                  onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} />
+                <PreviewLimits campaign={draft} currency={draft.currencyCode ?? ""} currencyLabel={currencyLabel} locale={locale} messages={m}
+                  onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} onRewards={setRewards} />
               ) : null}
 
               {screen === "simulator" ? (

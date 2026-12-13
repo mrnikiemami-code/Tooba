@@ -39,13 +39,15 @@ function NullableNumber({ id, label, value, onChange, hint }: {
 }
 
 export function PreviewLimits({
-  campaign, currency, locale, messages, onLimits, onClaim,
+  campaign, currency, currencyLabel, locale, messages, onLimits, onClaim, onRewards,
 }: {
   campaign: PreviewCampaign;
   currency: string;
+  currencyLabel: string;
   locale: PreviewLocale;
   messages: PreviewMessages;
   onLimits: (limits: PreviewFinalLimits) => void;
+  onRewards: (rewards: PreviewCampaign["rewards"]) => void;
   onClaim: (patch: Partial<Pick<PreviewCampaign, "claimPolicy" | "couponCode">>) => void;
 }) {
   const registry = useRegistryLocale();
@@ -140,6 +142,34 @@ export function PreviewLimits({
           </div>
         </div>
       </div>
+
+      {campaign.rewards.some(reward => reward.kind === "line-percentage" || reward.kind === "cart-percentage" || reward.kind === "line-fixed") ? (
+        <div className="rounded-lg border border-border p-3 space-y-2" data-testid="promotion-preview-benefit-limits">
+          <h3 className="text-sm font-bold">{m.limitsIndividualBenefits}</h3>
+          {campaign.rewards.map(reward => {
+            if (reward.kind !== "line-percentage" && reward.kind !== "cart-percentage" && reward.kind !== "line-fixed") return null;
+            const fmt = new Intl.NumberFormat(registry.locale.culture);
+            const title = reward.kind === "line-fixed" ? `${m.familyFixed} — ${fmt.format(reward.amountMinor)} ${currencyLabel}` : `${m.familyPercentage} — ${fmt.format(reward.percentageBps / 100)}%`;
+            return (
+              <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
+                <span className="text-sm font-medium">{title}</span>
+                <Field id={`benefit-limit-${reward.id}`} label={m.limitsIndividualDiscountCap}>
+                  <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid={`benefit-limit-cap-${reward.id}`}
+                    value={reward.capMinor == null ? "" : String(reward.capMinor)} placeholder={m.limitsNone}
+                    onChange={event => {
+                      const raw = event.target.value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+                      if (!/^\d*$/.test(raw)) return;
+                      const value = raw === "" ? null : Number(raw);
+                      if (value !== null && !Number.isSafeInteger(value)) return;
+                      onRewards(campaign.rewards.map(row => row.id === reward.id ? { ...reward, capMinor: value } : row));
+                    }} />
+                  {currencyLabel ? <span className="text-xs text-muted">{currencyLabel}</span> : null}
+                </Field>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div className="rounded-lg border border-border p-2" data-testid="promotion-preview-limits-exceeded">
         <div className="flex flex-wrap items-center justify-between gap-2">
