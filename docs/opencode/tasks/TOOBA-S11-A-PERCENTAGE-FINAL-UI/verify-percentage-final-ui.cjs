@@ -137,11 +137,11 @@ const num = (text) => { const match = faDigits(text).match(/[\d,]+/); return mat
     ok("G06-no-selector-no-message", hasCurrencySelector === 0 && !oldCurrencyMessage, `selects=${hasCurrencySelector}; oldMessage=${oldCurrencyMessage}`);
     await shot(page, "editor-percentage-fa-1440");
 
-    // G07/G08 — three radios, matched gated.
+    // G07/G08 — only applicable radios; unavailable matched target is absent.
     const radios = await page.locator('[data-testid="benefit-target-radios"] input[type="radio"]').count();
-    const matchedDisabled = await page.locator('[data-testid="target-radio-matched"] input').isDisabled();
-    ok("G07-three-radios", radios === 3, `radios=${radios}`);
-    ok("G08-matched-gated", matchedDisabled, `matchedDisabled=${matchedDisabled}`);
+    const matchedAbsent = (await page.locator('[data-testid="target-radio-matched"]').count()) === 0;
+    ok("G07-two-applicable-radios", radios === 2, `radios=${radios}`);
+    ok("G08-matched-hidden", matchedAbsent, `matchedAbsent=${matchedAbsent}`);
 
     await page.locator('[data-testid="target-radio-selected"] input').check();
     await page.waitForSelector('[data-testid="benefit-target-selected"]');

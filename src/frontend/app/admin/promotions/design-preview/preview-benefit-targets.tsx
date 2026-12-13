@@ -54,21 +54,21 @@ export function PreviewBenefitTarget({
     { kind: "brand", label: messages.targetBrand },
     { kind: "seller", label: m.spSeller },
   ];
-  const radios: readonly { value: PreviewRewardTargetMode; label: string; disabled?: boolean }[] = [
+  const radios: readonly { value: PreviewRewardTargetMode; label: string }[] = [
     { value: "cart", label: cartLabel },
-    { value: "matched", label: m.targetMatched, disabled: !matchedAvailable },
+    ...(matchedAvailable ? [{ value: "matched" as const, label: m.targetMatched }] : []),
     { value: "selected", label: m.targetSelected },
   ];
   return (
     <div className="space-y-2" data-testid="promotion-preview-benefit-target">
       <fieldset className="min-w-0" data-testid="benefit-target-radios">
         <legend className="mb-1 text-[11px] font-bold text-muted">{m.targetTitle}</legend>
-        <div className="grid gap-1.5 sm:grid-cols-3">
+        <div className={`grid gap-1.5 ${matchedAvailable ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           {radios.map((option) => (
             <label key={option.value} data-testid={`target-radio-${option.value}`}
-              className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${mode === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"} ${option.disabled ? "cursor-not-allowed opacity-50" : ""}`}>
+              className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${mode === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"}`}>
               <input type="radio" name={`${reward.id}-target`} value={option.value} checked={mode === option.value}
-                disabled={option.disabled} onChange={() => setMode(option.value)} />
+                onChange={() => setMode(option.value)} />
               <span className="min-w-0 break-words">{option.label}</span>
             </label>
           ))}
