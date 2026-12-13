@@ -12,7 +12,7 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
-import { PreviewBenefitTarget, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
+import { PreviewBenefitTarget, PreviewFixedAmountField, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
 import {
   PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewSetPriceFields, PreviewShippingFields,
 } from "./preview-benefit-fields.tsx";
@@ -46,7 +46,7 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, edition, matchedAvailable, locale, messages, onChange,
+  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
@@ -88,10 +88,10 @@ export function PreviewBenefitTypeEditor({
 
   if (type === "fixed" && (reward.kind === "line-fixed" || reward.kind === "cart-fixed")) {
     return (
-      <div className="space-y-3" data-testid="benefit-editor-fixed">
+      <div className="space-y-3 text-start" data-testid="benefit-editor-fixed">
+        <PreviewFixedAmountField reward={reward} currencyLabel={currencyLabel} onChange={update} />
         <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
-        <PreviewFixedValueFields reward={reward} currencyLabel={currency} onChange={update} />
-        {repeat}
+        <PreviewFixedValueFields reward={reward} onChange={update} />
       </div>
     );
   }

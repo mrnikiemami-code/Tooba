@@ -110,7 +110,7 @@ export type PreviewBenefitIssueCode =
   | "target-incomplete" | "rate-zero" | "amount-zero" | "price-increase" | "price-no-offers"
   | "bundle-incomplete" | "gift-product-missing" | "gift-bundle-missing" | "choice-invalid"
   | "shipping-methods" | "shipping-amount" | "cashback-zero" | "loyalty-zero"
-  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty";
+  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "repeat-invalid";
 
 const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
@@ -139,8 +139,12 @@ export function previewBenefitBlockingIssues(reward: PreviewReward): PreviewBene
       break;
     case "line-fixed":
     case "cart-fixed":
-      if (!(reward.amountMinor > 0)) issues.add("amount-zero");
+      if (!Number.isSafeInteger(reward.amountMinor) || reward.amountMinor <= 0) issues.add("amount-zero");
       if (!targetComplete(reward)) issues.add("target-incomplete");
+      if (reward.design?.repeatEnabled === true) {
+        const step = reward.design.repeatStep;
+        if (reward.design.amountBasis === "per-unit" || typeof step !== "number" || !Number.isSafeInteger(step) || step <= 0) issues.add("repeat-invalid");
+      }
       break;
     case "line-target-price": {
       const rows = (reward.design?.offerPrices ?? []).filter((row) => row.priceMinor !== null && row.priceMinor > 0);

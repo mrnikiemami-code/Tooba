@@ -2,7 +2,7 @@
 
 /** TOOBA-S11-A — shared target selection for percentage/fixed benefits and value/basis controls. */
 
-import { Badge, Button, Field, Input, Select } from "../../../../design-system";
+import { Button, Field, Input } from "../../../../design-system";
 import type { AppGridSelectionSnapshot } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -99,25 +99,79 @@ export function PreviewBenefitTarget({
   );
 }
 
-export function PreviewFixedValueFields({ reward, currencyLabel, onChange }: { reward: PreviewReward; currencyLabel: string; onChange: (reward: PreviewReward) => void }) {
+/** Same compact monetary input and logical alignment as the accepted percentage editor. */
+function fixedInteger(raw: string): number | null | undefined {
+  const normalized = raw.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  if (!/^\d*$/.test(normalized)) return undefined;
+  if (!normalized) return null;
+  const parsed = Number(normalized);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
+
+export function PreviewFixedAmountField({ reward, currencyLabel, onChange }: { reward: PreviewReward; currencyLabel: string; onChange: (reward: PreviewReward) => void }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
-  const basis = previewFixedBasis(reward);
-  const amount = reward.kind === "line-fixed" || reward.kind === "cart-fixed" ? reward.amountMinor : 0;
+  if (reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") return null;
   return (
-    <div className="grid gap-2 sm:grid-cols-2" data-testid="promotion-preview-fixed-basis">
-      <Field id={`${reward.id}-basis`} label={m.basisLabel}>
-        <Select value={basis} data-testid={`${reward.id}-basis-select`} onChange={(event) => onChange({ ...reward, design: { ...reward.design, amountBasis: event.target.value as "per-unit" | "total" } } as PreviewReward)}>
-          <option value="per-unit">{m.basisPerUnit}</option>
-          <option value="total">{m.basisTotal}</option>
-        </Select>
+    <div className="max-w-xs">
+      <Field id={`${reward.id}-amount`} label={m.fixedDiscountAmount}>
+        <div className="relative min-w-0">
+          <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start pe-20"
+            data-testid={`${reward.id}-amount-input`} value={reward.amountMinor === 0 ? "" : String(reward.amountMinor)} placeholder="0"
+            onChange={event => { const value = fixedInteger(event.target.value); if (value !== undefined) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
+          {currencyLabel ? <span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted">{currencyLabel}</span> : null}
+        </div>
       </Field>
-      <Field id={`${reward.id}-amount`} label={m.amountValue} hint={currencyLabel}>
-        <Input type="number" inputMode="numeric" min={0} step={1000} dir="ltr" data-testid={`${reward.id}-amount-input`} value={String(amount)}
-          onChange={(event) => onChange({ ...reward, amountMinor: Math.max(0, Number(event.target.value) || 0) } as PreviewReward)} />
-      </Field>
-      <span className="text-[11px] text-muted">{m.basisNoLine}</span>
-      <Badge tone="info">{currencyLabel}</Badge>
+    </div>
+  );
+}
+
+function FixedRadioGroup<T extends string>({ name, label, options, value, onChange, testId }: {
+  name: string; label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; testId: string;
+}) {
+  return (
+    <fieldset className="min-w-0" data-testid={testId}>
+      <legend className="mb-1 text-[11px] font-bold text-muted">{label}</legend>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {options.map(option => (
+          <label key={option.value} className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${value === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"}`}>
+            <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+            <span className="min-w-0 break-words">{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PreviewFixedValueFields({ reward, onChange }: { reward: PreviewReward; onChange: (reward: PreviewReward) => void }) {
+  const registry = useRegistryLocale();
+  const m = promotionPreviewMessagesFor(registry.locale.culture);
+  if (reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") return null;
+  const basis = previewFixedBasis(reward);
+  const repeating = basis === "total" && reward.design?.repeatEnabled === true;
+  return (
+    <div className="space-y-3" data-testid="promotion-preview-fixed-basis">
+      <FixedRadioGroup<"total" | "per-unit"> name={`${reward.id}-basis`} label={m.basisLabel} testId="fixed-basis-radios"
+        options={[{ value: "total", label: m.basisTotal }, { value: "per-unit", label: m.basisPerUnit }]} value={basis}
+        onChange={amountBasis => onChange({ ...reward, design: { ...reward.design, amountBasis, repeatEnabled: amountBasis === "total" && reward.design?.repeatEnabled === true } })} />
+      {basis === "total" ? (
+        <>
+          <FixedRadioGroup<"once" | "repeat"> name={`${reward.id}-repeat`} label={m.repeatLabel} testId="fixed-repeat-radios"
+            options={[{ value: "once", label: m.repeatOnce }, { value: "repeat", label: m.repeatTimes }]} value={repeating ? "repeat" : "once"}
+            onChange={mode => onChange({ ...reward, design: { ...reward.design, repeatEnabled: mode === "repeat" } })} />
+          {repeating ? (
+            <div className="max-w-xs">
+              <Field id={`${reward.id}-repeat-step`} label={m.fixedRepeatQuantity}>
+                <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid="fixed-repeat-step"
+                  value={reward.design?.repeatStep == null ? "" : String(reward.design.repeatStep)}
+                  onChange={event => { const value = fixedInteger(event.target.value); if (value !== undefined) onChange({ ...reward, design: { ...reward.design, repeatStep: value } }); }} />
+              </Field>
+            </div>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

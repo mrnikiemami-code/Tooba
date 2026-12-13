@@ -171,6 +171,32 @@ export function PreviewLimits({
         </div>
       ) : null}
 
+      {campaign.rewards.some(reward => (reward.kind === "line-fixed" || reward.kind === "cart-fixed") && reward.design?.amountBasis !== "per-unit" && reward.design?.repeatEnabled === true) ? (
+        <div className="rounded-lg border border-border p-3 space-y-2" data-testid="promotion-preview-fixed-repeat-limits">
+          <h3 className="text-sm font-bold">{m.fixedRepeatLimitsTitle}</h3>
+          {campaign.rewards.map(reward => {
+            if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") || reward.design?.amountBasis === "per-unit" || reward.design?.repeatEnabled !== true) return null;
+            const fmt = new Intl.NumberFormat(registry.locale.culture);
+            return (
+              <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
+                <span className="text-sm font-medium">{m.familyFixed} — {fmt.format(reward.amountMinor)} {currencyLabel}</span>
+                <Field id={`benefit-repeat-limit-${reward.id}`} label={m.fixedRepeatLimitPerOrder}>
+                  <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start"
+                    data-testid={`benefit-repeat-limit-${reward.id}`} value={reward.design.repeatCap == null ? "" : String(reward.design.repeatCap)} placeholder={m.limitsNone}
+                    onChange={event => {
+                      const raw = event.target.value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+                      if (!/^\d*$/.test(raw)) return;
+                      const value = raw === "" ? null : Number(raw);
+                      if (value !== null && (!Number.isSafeInteger(value) || value <= 0)) return;
+                      onRewards(campaign.rewards.map(row => row.id === reward.id ? { ...reward, design: { ...reward.design, repeatCap: value } } : row));
+                    }} />
+                </Field>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
       <div className="rounded-lg border border-border p-2" data-testid="promotion-preview-limits-exceeded">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-bold text-foreground">{m.limitsExceededTitle}</p>

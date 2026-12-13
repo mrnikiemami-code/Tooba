@@ -117,3 +117,18 @@ test("selected benefit must not silently expand to whole cart; preview bulk reta
   assert.equal(bulk.target.ids.length,0);
   assert.equal(bulk.design.targetSelectionPreview.selectedCount,500000);
 });
+
+
+test("fixed amount authoring requires a positive integer amount and an explicit valid repeat quantity", () => {
+  const draft = previewNewBenefitDraft("fixed", "fixed-uat", false) as Extract<PreviewReward, {kind:"line-fixed"}>;
+  const valid = {...draft, amountMinor: 100000};
+  assert.deepEqual(previewBenefitBlockingIssues(valid), []);
+  assert.ok(previewBenefitBlockingIssues({...valid, amountMinor: Infinity}).includes("amount-zero"));
+  const repeating = {...valid, design:{...valid.design, amountBasis:"total" as const, repeatEnabled:true}};
+  assert.ok(previewBenefitBlockingIssues(repeating).includes("repeat-invalid"));
+  assert.ok(previewBenefitBlockingIssues({...repeating,design:{...repeating.design,repeatStep:0}}).includes("repeat-invalid"));
+  const configured = {...repeating,design:{...repeating.design,repeatStep:30,repeatCap:3}};
+  assert.deepEqual(previewBenefitBlockingIssues(configured),[]);
+  assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,amountBasis:"per-unit"}}).includes("repeat-invalid"));
+  assert.deepEqual(previewBenefitBlockingIssues({...configured,design:{...configured.design,amountBasis:"per-unit",repeatEnabled:false}}),[]);
+});
