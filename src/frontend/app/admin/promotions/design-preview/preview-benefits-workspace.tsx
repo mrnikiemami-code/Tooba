@@ -3,7 +3,7 @@
 /** TOOBA-S11-A BENEFITS-V2 — one unified Benefits workspace (list + catalog + transactional editor). */
 
 import { useMemo, useRef, useState } from "react";
-import { Badge, Button, Dialog, MessageBox, ToastRegion } from "../../../../design-system";
+import { Badge, Button, MessageBox, ToastRegion } from "../../../../design-system";
 import { CircleDollarSign, Gift, Layers, Percent, ShieldAlert, Star, Tag, Truck, Wallet } from "lucide-react";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -65,7 +65,6 @@ export function PreviewBenefitsWorkspace({
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
   const matchedAvailable = previewRuleSelectsItems(condition);
-  const serial = useRef(1);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
   const [editorIssues, setEditorIssues] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -74,7 +73,7 @@ export function PreviewBenefitsWorkspace({
   const noticeTimer = useRef<number | null>(null);
 
   const fmt = useMemo(() => new Intl.NumberFormat(culture), [culture]);
-  const money = (minor: number) => `${fmt.format(Math.round(minor))} ${currency}`;
+  const money = (minor: number) => `${fmt.format(Math.round(minor))} ${currency || m.basicCurrencyMissing}`;
   const percent = (bps: number) => `${fmt.format(bps / 100)}%`;
   const bundleLabel = (label: Record<string, string>) => label[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"];
   const offerLabel = (id: string) => PREVIEW_OFFERS.find((offer) => offer.id === id)?.labels[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? id;
@@ -91,7 +90,7 @@ export function PreviewBenefitsWorkspace({
       case "cart-percentage": return percent(reward.percentageBps);
       case "line-fixed":
       case "cart-fixed": return `${money(reward.amountMinor)} · ${m[reward.design?.amountBasis === "per-unit" ? "basisPerUnit" : "basisTotal"]}`;
-      case "line-target-price": return `${m.spUnit} · ${m.spSpecial} ${money(reward.priceMinor)}`;
+      case "line-target-price": { const prices = (reward.design?.offerPrices ?? []).filter(row => row.priceMinor > 0); return prices.length ? `${m.spUnit} · ${fmt.format(prices.length)} · ${money(Math.min(...prices.map(row => row.priceMinor)))}${prices.length > 1 ? ` – ${money(Math.max(...prices.map(row => row.priceMinor)))}` : ""}` : `${m.spUnit} · ${m.spSpecial} ${money(reward.priceMinor)}`; }
       case "bundle-price": return `${m.spBundle} · ${money(reward.priceMinor)}`;
       case "quantity-tier":
       case "spend-tier": return `${m[reward.kind === "quantity-tier" ? "tierBasisQuantity" : "tierBasisAmount"]} · ${fmt.format(reward.tiers.length)}`;
@@ -113,7 +112,7 @@ export function PreviewBenefitsWorkspace({
     const mode = design?.targetMode;
     if (reward.kind === "line-percentage" || reward.kind === "line-fixed" || reward.kind === "deferred-credit") {
       if (mode === "matched") return m.targetMatched;
-      if (mode === "selected") return m.targetSelected;
+      if (mode === "selected") { const count = reward.design?.targetSelectionPreview?.selectedCount ?? ("target" in reward && "ids" in reward.target ? reward.target.ids.length : 0); return `${m.targetSelected} · ${fmt.format(count)}${reward.design?.targetSelectionPreview ? ` · ${m.targetBulkPreviewOnly}` : ""}`; }
       return m.targetCartPlatform;
     }
     if (reward.kind === "line-target-price") return m.targetSelected;
@@ -122,16 +121,16 @@ export function PreviewBenefitsWorkspace({
   };
 
   const issuesFor = (reward: PreviewReward): number =>
-    previewBenefitBlockingIssues(reward).length + previewBenefitBlockingDesignIssues(reward).length;
+    previewBenefitBlockingIssues(reward).length + previewBenefitBlockingDesignIssues(reward).length + (reward.design?.targetMode === "matched" && !matchedAvailable ? 1 : 0);
 
   const openAdd = () => { setEditorIssues(false); setDialog({ step: "catalog" }); };
   const openEdit = (reward: PreviewReward) => {
     const type = previewBenefitUiType(reward);
     setEditorIssues(false);
-    setDialog({ step: "edit", type, draft: { ...reward }, isNew: false });
+    setDialog({ step: "edit", type, draft: structuredClone(reward), isNew: false });
   };
   const startEditor = (type: PreviewBenefitUiType) => {
-    const id = `benefit-${serial.current++}`;
+    const id = `benefit-${crypto.randomUUID()}`;
     setDialog({ step: "edit", type, draft: previewNewBenefitDraft(type, id, matchedAvailable), isNew: true });
     setEditorIssues(false);
   };
@@ -164,14 +163,14 @@ export function PreviewBenefitsWorkspace({
     <section className="min-w-0 space-y-3" dir={registry.locale.direction} lang={culture} data-testid="promotion-benefits-workspace">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-black text-foreground">{m.benefitsTitle}</h2>
+          <h2 className="text-lg font-black text-foreground text-start">{m.benefitsTitle}</h2>
           <span data-testid="benefit-count"><Badge tone="neutral">{promotionPreviewText(m.benefitsCount, { count: fmt.format(rewards.length) })}</Badge></span>
           {incomplete > 0 ? <Badge tone="warning">{m.benefitIncomplete} · {fmt.format(incomplete)}</Badge> : null}
         </div>
-        {empty ? null : <Button type="button" onClick={openAdd} data-testid="benefit-add">{m.benefitAdd}</Button>}
+        {empty || dialog ? null : <Button type="button" onClick={openAdd} data-testid="benefit-add">{m.benefitAdd}</Button>}
       </div>
 
-      {empty ? (
+      {!dialog && (empty ? (
         <div className="rounded-xl border border-dashed border-border bg-surface p-6 text-center" data-testid="benefit-empty">
           <p className="text-sm font-bold text-foreground">{m.benefitEmptyTitle}</p>
           <p className="mt-1 text-xs text-muted">{m.benefitEmptyHint}</p>
@@ -203,34 +202,27 @@ export function PreviewBenefitsWorkspace({
             );
           })}
         </ul>
-      )}
+      ))}
 
       {dialog ? (
-        <Dialog open onClose={cancelDialog} title={dialog.step === "catalog" ? m.benefitEditorAdd : dialog.type === "legacy" ? m.legacyBenefitType : m.benefitEditorEdit} showCloseButton={false} size="xl" contained>
-          <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="benefit-dialog">
+        <div className="min-w-0 max-w-5xl rounded-lg border border-border bg-surface p-3 sm:p-4 text-start" data-testid="benefit-inline-workspace">
+          <div className="flex min-w-0 flex-col gap-3" data-testid="benefit-dialog">
+            <h3 className="text-base font-bold text-start">{dialog.step === "catalog" ? m.benefitEditorAdd : dialog.type === "legacy" ? m.legacyBenefitType : dialog.isNew ? m[TYPE_KEYS[dialog.type]] : m.benefitEditorEdit}</h3>
             {dialog.step === "catalog" ? (
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pe-1" data-testid="benefit-catalog">
-                <p className="text-xs text-muted">{m.benefitCatalogHint}</p>
-                {(["price", "gifts", "other"] as const).map((group) => (
-                  <div key={group} className="space-y-1.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{m[group === "price" ? "catalogPriceGroup" : group === "gifts" ? "catalogGiftsGroup" : "catalogOtherGroup"]}</p>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {PREVIEW_BENEFIT_CATALOG.filter((entry) => entry.group === group).map((entry) => {
-                        const Icon = ICONS[entry.type];
-                        return (
-                          <button key={entry.type} type="button" className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-surface p-2 text-start hover:border-primary/50"
-                            onClick={() => startEditor(entry.type)} data-testid={`benefit-catalog-${entry.type}`}>
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary"><Icon size={16} aria-hidden /></span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-bold text-foreground">{m[TYPE_KEYS[entry.type]]}</span>
-                              <span className="block text-[11px] text-muted">{m[TYPE_DESC_KEYS[entry.type]]}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="benefit-catalog">
+                {PREVIEW_BENEFIT_CATALOG.map((entry) => {
+                  const Icon = ICONS[entry.type];
+                  return (
+                    <Button key={entry.type} type="button" tone="secondary" className="!h-auto min-h-20 w-full !justify-start gap-2 !whitespace-normal p-2 text-start"
+                      onClick={() => startEditor(entry.type)} data-testid={`benefit-catalog-${entry.type}`}>
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface"><Icon size={16} aria-hidden /></span>
+                      <span className="min-w-0 flex-1 text-start">
+                        <span className="block text-sm font-bold text-foreground">{m[TYPE_KEYS[entry.type]]}</span>
+                        <span className="block text-[11px] font-normal text-muted">{m[TYPE_DESC_KEYS[entry.type]]}</span>
+                      </span>
+                    </Button>
+                  );
+                })}
               </div>
             ) : (
               <>
@@ -238,7 +230,7 @@ export function PreviewBenefitsWorkspace({
                   <Badge tone="neutral">{dialog.type === "legacy" ? m.legacyBenefitType : m[TYPE_KEYS[dialog.type]]}</Badge>
                   {editorIssues ? <Badge tone="warning">{m.benefitIncomplete}</Badge> : null}
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto pe-1" data-testid="benefit-editor-body">
+                <div className="min-w-0 text-start" data-testid="benefit-editor-body">
                   {dialog.type === "legacy" ? (
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
                   ) : (
@@ -262,7 +254,7 @@ export function PreviewBenefitsWorkspace({
               </div>
             </div>
           </div>
-        </Dialog>
+        </div>
       ) : null}
 
       <MessageBox open={blocked} title={m.benefitSaveBlockedTitle} text={m.benefitSaveBlocked} testId="benefit-save-blocked" onClose={() => setBlocked(false)} />

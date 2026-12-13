@@ -60,6 +60,8 @@ export const PREVIEW_REWARD_KINDS: readonly PreviewRewardKind[] = [
  */
 export type PreviewRewardDesign = {
   targetMode?: "matched" | "cart" | "selected";
+  /** Design-only filtered reference intent, never a committed server membership set. */
+  targetSelectionPreview?: import("../../../../design-system/app-grid-selection/dialog-types.ts").AppGridSelectionSnapshot;
   amountBasis?: "per-unit" | "total";
   offerPrices?: Array<{ offerId: string; priceMinor: number }>;
   giftBundleId?: string;

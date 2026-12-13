@@ -116,10 +116,11 @@ const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
   if (design?.targetMode === "matched") return true; // gated by matchedAvailable at the editor
   if (design?.targetMode === "cart") return true;
-  if (!("target" in reward)) return true;
+  if (design?.targetMode === "selected" && reward.design?.targetSelectionPreview) return reward.design.targetSelectionPreview.selectedCount > 0;
+  if (!("target" in reward)) return design?.targetMode !== "selected";
   const selector = reward.target as { kind: string; ids?: string[] };
-  if (selector.kind === "all") return true;
-  if (selector.kind === "condition") return true;
+  if (selector.kind === "all") return design?.targetMode !== "selected";
+  if (selector.kind === "condition") return design?.targetMode !== "selected";
   return Array.isArray(selector.ids) && selector.ids.length > 0;
 };
 
@@ -134,12 +135,12 @@ export function previewBenefitBlockingIssues(reward: PreviewReward): PreviewBene
     case "line-percentage":
     case "cart-percentage":
       if (!(reward.percentageBps > 0)) issues.add("rate-zero");
-      if (!("target" in reward) || !targetComplete(reward)) issues.add("target-incomplete");
+      if (!targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "line-fixed":
     case "cart-fixed":
       if (!(reward.amountMinor > 0)) issues.add("amount-zero");
-      if (!("target" in reward) || !targetComplete(reward)) issues.add("target-incomplete");
+      if (!targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "line-target-price": {
       const rows = (reward.design?.offerPrices ?? []).filter((row) => row.priceMinor !== null && row.priceMinor > 0);
@@ -200,6 +201,7 @@ export function previewBenefitBlockingIssues(reward: PreviewReward): PreviewBene
       break;
     case "deferred-credit":
       if (reward.mode === "percentage" ? !((reward.percentageBps ?? 0) > 0) : !((reward.amountMinor ?? 0) > 0)) issues.add("cashback-zero");
+      if (!targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "loyalty-points":
       if (reward.mode === "fixed" ? reward.fixedPoints <= 0 : !((reward.design?.pointsPerIncrement ?? 0) > 0 && (reward.design?.incrementMinor ?? 0) > 0)) issues.add("loyalty-zero");
@@ -217,7 +219,7 @@ export function previewCloneBenefitsForCampaign(rewards: readonly PreviewReward[
   const cloned = rewards.map((reward, index) => {
     const id = `${campaignId}-b${index + 1}`;
     idMap[reward.id] = id;
-    return { ...previewCloneReward(reward), id };
+    return { ...structuredClone(previewCloneReward(reward)), id };
   });
   return { rewards: cloned, idMap };
 }
@@ -230,7 +232,7 @@ export function previewRemapBenefitFunding(
   const next: Record<string, PreviewFundingPlan> = {};
   for (const [oldId, plan] of Object.entries(overrides)) {
     const newId = idMap[oldId];
-    if (newId) next[newId] = plan;
+    if (newId) next[newId] = structuredClone(plan);
   }
   return Object.keys(next).length ? next : undefined;
 }

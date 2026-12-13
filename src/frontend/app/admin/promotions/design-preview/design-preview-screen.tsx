@@ -324,7 +324,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 <PreviewBenefitsWorkspace
                   rewards={draft.rewards}
                   condition={draft.condition}
-                  currency={draft.currencyCode || "IRR"}
+                  currency={draft.currencyCode ?? "IRR"}
                   edition={edition}
                   locale={locale}
                   messages={m}

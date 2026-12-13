@@ -245,6 +245,7 @@ function previewCloneLineSelector(selector: PreviewLineSelector): PreviewLineSel
 }
 
 export function previewCloneReward(reward: PreviewReward): PreviewReward {
+  reward = structuredClone(reward);
   const funding = previewCloneFunding(reward.funding);
   switch (reward.kind) {
     case "line-percentage":
@@ -309,6 +310,7 @@ export function previewCloneScopeDefinition(definition: PreviewScopeDefinition):
 }
 
 export function previewCloneCampaign(campaign: PreviewCampaign): PreviewCampaign {
+  campaign = structuredClone(campaign);
   return {
     ...campaign,
     names: { ...campaign.names },

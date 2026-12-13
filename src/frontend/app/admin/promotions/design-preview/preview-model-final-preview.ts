@@ -303,7 +303,7 @@ export function previewBenefitDesignIssues(reward: PreviewReward, completeForDis
   const issues = new Set<PreviewBenefitDesignIssue>();
   if (previewLegacySameGift(reward)) issues.add("legacy-same-gift");
   if ((reward.kind === "line-percentage" || reward.kind === "line-fixed" || reward.kind === "deferred-credit") &&
-      previewRewardTargetMode(reward) === "selected" && "target" in reward && reward.target.kind !== "all" && (reward.target as { ids?: string[] }).ids?.length === 0)
+      previewRewardTargetMode(reward) === "selected" && !reward.design?.targetSelectionPreview && "target" in reward && (reward.target.kind === "all" || (reward.target as { ids?: string[] }).ids?.length === 0))
     issues.add("target-incomplete");
   if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) => row.priceMinor > (PREVIEW_OFFERS.find((offer) => offer.id === row.offerId)?.unitPriceMinor ?? 0)))
     issues.add("price-increase");
@@ -320,7 +320,7 @@ export function previewDesignOf(reward: PreviewReward): PreviewRewardDesign {
 }
 
 /** Matched-items target is only meaningful when the same rule has an item-selecting condition. */
-const PREVIEW_ITEM_FACT_FIELDS = new Set(["offerId", "variantId", "categoryId", "brandId", "quantity"]);
+const PREVIEW_ITEM_FACT_FIELDS = new Set(["offerId", "variantId", "categoryId", "brandId"]);
 
 export function previewRuleSelectsItems(node: import("./preview-model-conditions.ts").PreviewConditionNode): boolean {
   if (node.kind === "predicate") return PREVIEW_ITEM_FACT_FIELDS.has(node.field);

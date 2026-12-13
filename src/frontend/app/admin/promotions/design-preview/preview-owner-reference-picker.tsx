@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
-import { AppGridSelectionDialog, Button } from "../../../../design-system";
+import { AppGridSelectionDialog, Button, type AppGridSelectionSnapshot } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
+import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
 import { useLocale, useRegistryLocale } from "../../../../lib/i18n/locale-context";
 import { queryOwnerReferences, resolveOwnerReferencePage, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
@@ -12,12 +13,15 @@ type Props = {
   locale: "fa" | "en"; onChange: (value: OwnerRef[]) => void; sellerId?: string;
   /** For bounded product-local axis values, reuse the same selection grid. */
   options?: readonly OwnerRef[];
+  /** Opt-in design-only bulk filter intent. No membership IDs are materialized. */
+  previewBulk?: { snapshot: AppGridSelectionSnapshot | null; onChange: (rows: OwnerRef[], snapshot: AppGridSelectionSnapshot | null) => void };
 };
-export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options}:Props) {
+export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk}:Props) {
   const registry=useRegistryLocale();
   const resourceLocale=useLocale();
   const {culture,direction}=registry.locale;
   const m=promotionReferenceMessagesFor(culture);
+  const benefitCopy=promotionPreviewMessagesFor(culture);
   const languageId=registry.locale.languageId;
   const [open,setOpen]=useState(false);
   const columns=useMemo<GridColumnDef<OwnerRef>[]>(()=>[{
@@ -47,12 +51,22 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
     const byId=new Map(fresh.map(row=>[row.id,row]));
     return rows.map(row=>byId.get(row.id)??{...row,source:"unavailable" as const,label:(m.refUnavailablePrefix)+row.label});
   },[kind,locale,languageId,options,m]);
-  const count=value.length.toLocaleString(culture);
+  const count=(previewBulk?.snapshot?.selectedCount ?? value.length).toLocaleString(culture);
+  const bulkAction = previewBulk ? {
+    label: benefitCopy.targetSelectAll, resultCountLabel: (n:number) => `${n.toLocaleString(culture)} ${m.refRowNoun}`,
+    description: () => benefitCopy.targetBulkPreviewOnly, confirmationTitle: benefitCopy.targetSelectAll,
+    confirmationDescription: (n:number) => `${n.toLocaleString(culture)} ${m.refRowNoun} · ${benefitCopy.targetBulkPreviewOnly}`,
+    confirmLabel:m.refConfirm, cancelLabel:m.refCancel, processingLabel:benefitCopy.targetSelectAll,
+    completedLabel:(n:number)=>`${n.toLocaleString(culture)}${m.refSelectedSuffix}`,
+    previewOnlyLabel:benefitCopy.targetBulkPreviewOnly, errorLabel:m.refLoadFailed, clearLabel:m.refClear,
+    onSelect:async (_filter:unknown,total:number)=>({selectionId:`preview-benefit-${crypto.randomUUID()}`,selectedCount:total}),
+  } : undefined;
   return <div className="min-w-0 space-y-1" dir={direction} lang={culture}>
     <span className="block text-sm font-medium">{label}</span>
     <Button type="button" tone="secondary" className="min-h-11 w-full justify-between text-start" onClick={()=>setOpen(true)}>
-      <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:value.length?count+(m.refSelectedSuffix):(m.refSelect)}</span><span aria-hidden>⌄</span>
+      <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect)}</span><span aria-hidden>⌄</span>
     </Button>
+    {previewBulk?.snapshot?<p className="text-xs text-muted">{benefitCopy.targetBulkPreviewOnly}</p>:null}
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}
     {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{m.refInvalid}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={()=>setOpen(false)} title={label}
@@ -63,7 +77,9 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
       emptyLabel={m.refEmpty} clearLabel={m.refClear}
       pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
-      validateSelection={rows=>(single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):null}
+      validateSelection={rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):null}
+      allMatchingAction={bulkAction} initialAllMatchingSelection={previewBulk?.snapshot ?? null}
+      onConfirmSelection={previewBulk ? selection=>{previewBulk.onChange(selection.allMatching ? [] : [...selection.rows], selection.allMatching ?? null);setOpen(false);} : undefined}
       onConfirm={rows=>{onChange([...rows]);setOpen(false);}}/>:null}
   </div>;
 }

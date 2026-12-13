@@ -51,12 +51,18 @@ export function PreviewBenefitTypeEditor({
 
   if (type === "percentage" && (reward.kind === "line-percentage" || reward.kind === "cart-percentage")) {
     return (
-      <div className="space-y-3" data-testid="benefit-editor-percentage">
+      <div className="space-y-3 max-w-2xl text-start" data-testid="benefit-editor-percentage">
+        <div className="grid gap-3 sm:grid-cols-2">
         <Field id={`${reward.id}-percent`} label={m.percentValue}>
-          <Input type="number" inputMode="decimal" min={0} max={100} step={0.5} dir="ltr" data-testid="benefit-percent-input"
-            value={String(reward.percentageBps / 100)}
-            onChange={(event) => onChange({ ...reward, percentageBps: Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100 } as PreviewReward)} />
+          <Input type="number" inputMode="decimal" min={0} max={100} step={0.01} dir={registry.locale.direction} className="!text-start max-w-40" data-testid="benefit-percent-input"
+            value={reward.percentageBps === 0 ? "" : String(reward.percentageBps / 100)}
+            onChange={(event) => onChange({ ...reward, percentageBps: Math.round(Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100) } as PreviewReward)} />
         </Field>
+        <Field id={`${reward.id}-cap`} label={m.benefitDiscountCap} hint={currency||m.basicCurrencyMissing}>
+          <Input type="number" inputMode="decimal" min={0} dir={registry.locale.direction} className="!text-start max-w-56" value={reward.capMinor??""} placeholder={m.limitsNone}
+            onChange={event=>onChange({...reward,capMinor:event.target.value===""?null:Math.max(0,Number(event.target.value)||0)})}/>
+        </Field>
+        </div>
         <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
         {matchedWarning}
       </div>

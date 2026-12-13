@@ -6,7 +6,8 @@ import { Badge, Field, Input, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
-import { PreviewMultiChoice, previewChoiceOptions } from "./preview-choice.tsx";
+import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
+import type { OwnerRef } from "./preview-owner-conditions.ts";
 import type { PreviewEdition, PreviewRewardTargetMode } from "./preview-model-final-preview.ts";
 import { previewFixedBasis, previewRewardTargetMode } from "./preview-model-final-preview.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -28,14 +29,18 @@ export function PreviewBenefitTarget({
   const mode = previewRewardTargetMode(reward);
   const cartLabel = edition === "marketplace-seller" ? m.targetCartSeller : edition === "single-store" ? m.targetCartStore : m.targetCartPlatform;
   const setMode = (next: PreviewRewardTargetMode) => {
-    if (next === "cart") onChange({ ...reward, design: { ...reward.design, targetMode: "cart" }, target: { kind: "all" } } as PreviewReward);
-    else if (next === "matched") onChange({ ...reward, design: { ...reward.design, targetMode: "matched" } } as PreviewReward);
-    else onChange({ ...reward, design: { ...reward.design, targetMode: "selected" } } as PreviewReward);
+    if (next === mode) return;
+    const nextReward = reward.kind === "cart-percentage" && next !== "cart" ? { ...reward, kind: "line-percentage" as const } :
+      reward.kind === "cart-fixed" && next !== "cart" ? { ...reward, kind: "line-fixed" as const } : reward;
+    onChange({ ...nextReward, design: { ...reward.design, targetMode: next, targetSelectionPreview: undefined },
+      target: next === "cart" ? { kind: "all" } : { kind: "offer", ids: [] } } as PreviewReward);
   };
   const selector = "target" in reward ? reward.target : { kind: "all" as const };
   const kind = selector.kind === "condition" || selector.kind === "all" ? "offer" : selector.kind;
-  const entries = kind === "offer" ? PREVIEW_OFFERS : kind === "category" ? PREVIEW_CATEGORIES : kind === "brand" ? PREVIEW_BRANDS : PREVIEW_SELLERS;
   const selectedIds = "ids" in selector && Array.isArray(selector.ids) ? selector.ids : [];
+  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,registry.locale.culture),source:"reference"}));
+  const updateSelection = (rows:OwnerRef[], snapshot:import("../../../../design-system").AppGridSelectionSnapshot|null) =>
+    onChange({ ...reward, target:{kind,ids:rows.map(row=>row.id)}, design:{...reward.design,targetSelectionPreview:snapshot??undefined} } as PreviewReward);
   return (
     <div className="space-y-1.5" data-testid="promotion-preview-benefit-target">
       <Field id={`${reward.id}-target`} label={m.targetTitle}>
@@ -48,10 +53,10 @@ export function PreviewBenefitTarget({
       {mode === "matched" && !matchedAvailable ? <p className="text-[11px] text-warning">{m.targetMatchedDisabled}</p> : null}
       {mode === "selected" ? (
         <>
-          <Field id={`${reward.id}-target-kind`} label={m.targetSummary}>
+          <Field id={`${reward.id}-target-kind`} label={m.targetReferenceType}>
             <Select value={kind} onChange={(event) => {
               const next = event.target.value as "offer" | "category" | "brand" | "seller";
-              onChange({ ...reward, target: { kind: next, ids: [] } } as PreviewReward);
+              onChange({ ...reward, target: { kind: next, ids: [] }, design:{...reward.design,targetSelectionPreview:undefined} } as PreviewReward);
             }}>
               <option value="offer">{m.spProduct}</option>
               <option value="category">{messages.targetCategory}</option>
@@ -59,16 +64,8 @@ export function PreviewBenefitTarget({
               <option value="seller">{m.spSeller}</option>
             </Select>
           </Field>
-          <PreviewMultiChoice
-            testId={`promotion-preview-target-${reward.id}`}
-            label={m.targetSummary}
-            values={selectedIds}
-            options={previewChoiceOptions(entries, locale)}
-            locale={locale}
-            messages={messages}
-            onChange={(ids) => onChange({ ...reward, target: { kind, ids } } as PreviewReward)}
-          />
-          {selectedIds.length > 0 ? <p className="text-[11px] text-muted">{m.targetSummary}: {selectedIds.map((id) => offerLabel(id, registry.locale.culture)).join(" · ")}</p> : <p className="text-[11px] text-warning">{m.targetIncomplete}</p>}
+          <OwnerReferencePicker key={kind} kind={kind} label={m.targetManage} value={selected} locale={locale}
+            onChange={rows=>updateSelection(rows,null)} previewBulk={{snapshot:reward.design?.targetSelectionPreview??null,onChange:updateSelection}}/>
         </>
       ) : null}
     </div>

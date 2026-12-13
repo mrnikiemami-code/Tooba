@@ -103,3 +103,17 @@ test("BENEFITS-V2 duplication: independent IDs, funding remap, no shared mutable
   assert.deepEqual(removed.rewards.map((reward) => reward.id), ["benefit-2"]);
   assert.deepEqual(Object.keys(removed.benefitFunding ?? {}), ["benefit-2"]);
 });
+
+
+test("selected benefit must not silently expand to whole cart; preview bulk retains only descriptor", () => {
+  const base = previewNewBenefitDraft("percentage", "selected", false) as Extract<PreviewReward,{kind:"line-percentage"}>;
+  const selected = {...base, percentageBps:1250, design:{targetMode:"selected" as const}};
+  assert.ok(previewBenefitBlockingIssues(selected).includes("target-incomplete"));
+  assert.ok(previewBenefitBlockingIssues({...selected,target:{kind:"offer",ids:[]}}).includes("target-incomplete"));
+  assert.deepEqual(previewBenefitBlockingIssues({...selected,target:{kind:"offer",ids:["offer-1"]}}),[]);
+  const snapshot = {selectionId:"preview-only",selectedCount:500000,filterSnapshot:{filters:{},search:"test"}};
+  const bulk = {...selected,target:{kind:"offer" as const,ids:[]},design:{...selected.design,targetSelectionPreview:snapshot}};
+  assert.deepEqual(previewBenefitBlockingIssues(bulk),[]);
+  assert.equal(bulk.target.ids.length,0);
+  assert.equal(bulk.design.targetSelectionPreview.selectedCount,500000);
+});
