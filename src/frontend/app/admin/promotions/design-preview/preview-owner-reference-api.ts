@@ -24,7 +24,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
   if (kind === "offer") {
     const result = await queryAdminOffersGrid(grid);
     if (result.source !== "host") throw new Error("reference-unavailable");
-    return { rows: result.page.rows.map(row => ref(row.offerId, [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku].filter(Boolean).join(" · "))), total: result.page.total, source: "reference" };
+    return { rows: result.page.rows.map(row => ({ ...ref(row.offerId, [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku].filter(Boolean).join(" · ")), price: { amount: row.amount, currency: row.currency, sellerId: row.sellerPartyId } })), total: result.page.total, source: "reference" };
   }
   if (kind === "seller" || kind === "brand" || kind === "category" || kind === "product" || kind === "variant") {
     return loadPromotionReferencePage(kind, query, page);

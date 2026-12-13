@@ -63,7 +63,7 @@ export type PreviewRewardDesign = {
   /** Design-only filtered reference intent, never a committed server membership set. */
   targetSelectionPreview?: import("../../../../design-system/app-grid-selection/dialog-types.ts").AppGridSelectionSnapshot;
   amountBasis?: "per-unit" | "total";
-  offerPrices?: Array<{ offerId: string; priceMinor: number }>;
+  offerPrices?: Array<{ offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string }>;
   giftBundleId?: string;
   giftSellerId?: string;
   choiceOptions?: Array<{ id: string; offerId: string; variantId: string; bundleId: string | null; quantity: number; available: boolean }>;

@@ -18,8 +18,9 @@ type Props = {
   triggerLabel?: string;
   triggerTone?: "primary" | "secondary";
   triggerTestId?: string;
+  validateExplicitSelection?: (rows: readonly OwnerRef[]) => string | null;
 };
-export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk,triggerLabel,triggerTone="secondary",triggerTestId}:Props) {
+export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk,triggerLabel,triggerTone="secondary",triggerTestId,validateExplicitSelection}:Props) {
   const registry=useRegistryLocale();
   const resourceLocale=useLocale();
   const {culture,direction}=registry.locale;
@@ -67,7 +68,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   const resolveSelected=useCallback(async(rows:readonly OwnerRef[])=>{
     const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),locale,languageId,options);
     const byId=new Map(fresh.map(row=>[row.id,row]));
-    return rows.map(row=>byId.get(row.id)??{...row,source:"unavailable" as const,label:(m.refUnavailablePrefix)+row.label});
+    return rows.map(row=>{const resolved=byId.get(row.id);return resolved?{...row,...resolved,price:resolved.price??row.price}:{...row,source:"unavailable" as const,label:(m.refUnavailablePrefix)+row.label};});
   },[kind,locale,languageId,options,m]);
   const count=(previewBulk?.snapshot?.selectedCount ?? value.length).toLocaleString(culture);
   const bulkAction = previewBulk ? {
@@ -95,7 +96,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
       emptyLabel={m.refEmpty} clearLabel={m.refClear}
       pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
-      validateSelection={rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):null}
+      validateSelection={rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):(validateExplicitSelection?.(rows)??null)}
       allMatchingAction={bulkAction} initialAllMatchingSelection={previewBulk?.snapshot ?? null}
       onConfirmSelection={previewBulk ? selection=>{previewBulk.onChange(selection.allMatching ? [] : [...selection.rows], selection.allMatching ?? null);setOpen(false);} : undefined}
       onConfirm={rows=>{onChange([...rows]);setOpen(false);}}/>:null}

@@ -50,12 +50,13 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, currencyLabel, edition, locale, messages, onChange, onDelete,
+  rewards, condition, currency, currencyLabel, edition, locale, messages, onChange, onDelete, sellerId,
 }: {
   rewards: readonly PreviewReward[];
   condition: PreviewConditionNode;
   currency: string;
   currencyLabel: string;
+  sellerId?: string;
   edition: "single-store" | "marketplace-platform" | "marketplace-seller";
   locale: PreviewLocale;
   messages: PreviewMessages;
@@ -137,7 +138,8 @@ export function PreviewBenefitsWorkspace({
     if (!dialog || dialog.step !== "edit") return;
     const matchedInvalid = (dialog.draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
     const issues = previewBenefitBlockingIssues(dialog.draft).length + previewBenefitBlockingDesignIssues(dialog.draft).length;
-    if (issues > 0 || matchedInvalid) { setBlocked(matchedInvalid ? m.targetMatchedDisabled : m.benefitSaveBlocked); return; }
+    const priceInvalid = dialog.draft.kind === "line-target-price" && (dialog.draft.design?.offerPrices ?? []).some(row => (row.currentMinor !== undefined && row.currency !== currency) || (sellerId && row.sellerId !== sellerId));
+    if (issues > 0 || matchedInvalid || priceInvalid) { setBlocked(matchedInvalid ? m.targetMatchedDisabled : priceInvalid ? m.spInvalidOffer : m.benefitSaveBlocked); return; }
     const draft = dialog.draft;
     if (dialog.isNew) onChange([...rewards, draft]);
     else onChange(rewards.map((reward) => reward.id === draft.id ? draft : reward));
@@ -221,7 +223,7 @@ export function PreviewBenefitsWorkspace({
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
                   ) : (
                     <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
-                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={patchDraft} />
+                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={patchDraft} sellerId={sellerId} />
                   )}
                 </div>
               </>

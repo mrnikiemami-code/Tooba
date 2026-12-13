@@ -14,8 +14,9 @@ import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { PreviewBenefitTarget, PreviewFixedAmountField, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
 import {
-  PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewSetPriceFields, PreviewShippingFields,
+  PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewShippingFields,
 } from "./preview-benefit-fields.tsx";
+import { PreviewSetPriceFields } from "./preview-set-price-fields.tsx";
 import { PreviewTierBenefitEditor } from "./preview-tier-benefit-editor.tsx";
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -46,12 +47,13 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange,
+  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange, sellerId,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
   currency: string;
   currencyLabel: string;
+  sellerId?: string;
   edition: PreviewEdition;
   matchedAvailable: boolean;
   locale: PreviewLocale;
@@ -64,7 +66,7 @@ export function PreviewBenefitTypeEditor({
 
   const admit = (next: PreviewReward): PreviewReward => {
     if (next.kind === "line-target-price") {
-      const ids = (next.design?.offerPrices ?? []).filter((row) => row.priceMinor !== null && row.priceMinor > 0).map((row) => row.offerId);
+      const ids = (next.design?.offerPrices ?? []).map((row) => row.offerId);
       return { ...next, target: { kind: "offer", ids } };
     }
     return next;
@@ -99,8 +101,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
-        <PreviewSetPriceFields reward={reward} currency={currency} locale={locale} onChange={update} />
-        {repeat}
+        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale} onChange={update} />
       </div>
     );
   }

@@ -1,6 +1,6 @@
 /** TOOBA-S11-A BENEFITS-V2 — catalog mapping, neutral drafts, validation and safe cloning. */
 import { previewCloneReward } from "./preview-model-campaign.ts";
-import { previewBenefitDesignIssues } from "./preview-model-final-preview.ts";
+import { PREVIEW_SHARED_BUNDLE, previewBenefitDesignIssues, previewBundleNormalTotal, previewUnitPriceRows } from "./preview-model-final-preview.ts";
 import type { PreviewBenefitDesignIssue } from "./preview-model-final-preview.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewTierRow } from "./preview-model-tiers.ts";
@@ -147,14 +147,24 @@ export function previewBenefitBlockingIssues(reward: PreviewReward): PreviewBene
       }
       break;
     case "line-target-price": {
-      const rows = (reward.design?.offerPrices ?? []).filter((row) => row.priceMinor !== null && row.priceMinor > 0);
-      if (rows.length === 0) issues.add("price-no-offers");
-      if (reward.target.kind !== "offer" || reward.target.ids.length === 0) issues.add("target-incomplete");
+      const rows = previewUnitPriceRows(reward);
+      if (rows.length === 0 || rows.length > 200 || rows.some(row => !Number.isSafeInteger(row.specialMinor) || (row.specialMinor ?? 0) <= 0)) issues.add("price-no-offers");
+      if (reward.target.kind !== "offer" || reward.target.ids.length !== rows.length || new Set(rows.map(row => row.offerId)).size !== rows.length || rows.some(row => reward.target.kind !== "offer" || !reward.target.ids.includes(row.offerId))) issues.add("target-incomplete");
+      if (rows.some(row => row.currentMinor <= 0 || (row.specialMinor ?? 0) > row.currentMinor)) issues.add("price-increase");
       break;
     }
-    case "bundle-price":
-      if (!(reward.priceMinor > 0) || !(reward.bundleOfferIds?.length)) issues.add("bundle-incomplete");
+    case "bundle-price": {
+      const bundle = PREVIEW_SHARED_BUNDLE;
+      const expected = bundle.components.map(item => item.offerId);
+      const ids = reward.bundleOfferIds;
+      const choose = reward.completeness === "choose-n";
+      const count = reward.chooseCount ?? 0;
+      const valid = reward.design?.bundleId === bundle.id && ids.length === expected.length && new Set(ids).size === ids.length && expected.every(id => ids.includes(id)) && (!choose || (Number.isSafeInteger(count) && count >= 1 && count <= expected.length));
+      if (!valid || !Number.isSafeInteger(reward.priceMinor) || reward.priceMinor <= 0) issues.add("bundle-incomplete");
+      const minimum = choose ? bundle.components.map(item => item.quantity * item.unitPriceMinor).sort((a,b)=>a-b).slice(0,count).reduce((a,b)=>a+b,0) : previewBundleNormalTotal(bundle);
+      if (valid && reward.priceMinor > minimum) issues.add("price-increase");
       break;
+    }
     case "quantity-tier":
     case "spend-tier": {
       if (reward.tiers.length === 0) { issues.add("tier-empty"); break; }

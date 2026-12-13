@@ -330,6 +330,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   condition={draft.condition}
                   currency={draft.currencyCode ?? "IRR"}
                   currencyLabel={currencyLabel}
+                  sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
                   edition={edition}
                   locale={locale}
                   messages={m}

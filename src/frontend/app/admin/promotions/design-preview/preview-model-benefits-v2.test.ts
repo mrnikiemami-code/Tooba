@@ -132,3 +132,12 @@ test("fixed amount authoring requires a positive integer amount and an explicit 
   assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,amountBasis:"per-unit"}}).includes("repeat-invalid"));
   assert.deepEqual(previewBenefitBlockingIssues({...configured,design:{...configured.design,amountBasis:"per-unit",repeatEnabled:false}}),[]);
 });
+
+
+test("special price blocks incomplete rows and above-current prices",()=>{
+ const draft=previewNewBenefitDraft("set-price","sp-test",false) as Extract<PreviewReward,{kind:"line-target-price"}>;
+ const configured={...draft,target:{kind:"offer" as const,ids:["live-1"]},design:{...draft.design,offerPrices:[{offerId:"live-1",priceMinor:90,currentMinor:100,currency:"IRR"}]}};
+ assert.deepEqual(previewBenefitBlockingIssues(configured),[]);
+ assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:101}]}}).includes("price-increase"));
+ assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:0}]}}).includes("price-no-offers"));
+});
