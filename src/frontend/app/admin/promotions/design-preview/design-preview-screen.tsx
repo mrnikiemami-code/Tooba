@@ -168,6 +168,10 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     return errors;
   };
   const errors = draft && mode === "edit" ? validation() : [];
+  // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
+  const currencyLabel = draft?.currencyCode
+    ? currencies.find((row) => row.code === draft.currencyCode)?.[registry.locale.culture.toLowerCase().startsWith("fa") ? "nativeName" : "englishName"] ?? draft.currencyCode
+    : "";
   const save = () => {
     if (!draft || mode !== "edit") return;
     setCampaigns((rows) => (rows.some((row) => row.id === draft.id) ? rows.map((row) => (row.id === draft.id ? previewCloneCampaign({ ...draft, description }) : row)) : [...rows, previewCloneCampaign({ ...draft, description })]));
@@ -325,6 +329,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   rewards={draft.rewards}
                   condition={draft.condition}
                   currency={draft.currencyCode ?? "IRR"}
+                  currencyLabel={currencyLabel}
                   edition={edition}
                   locale={locale}
                   messages={m}

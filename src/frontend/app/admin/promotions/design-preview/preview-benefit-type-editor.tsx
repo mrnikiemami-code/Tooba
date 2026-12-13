@@ -2,6 +2,7 @@
 
 /** BENEFITS-V2 — one benefit editor at a time, using the existing economic field components. */
 
+import { useState } from "react";
 import { Field, Input, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -17,12 +18,41 @@ import {
 } from "./preview-benefit-fields.tsx";
 import { PreviewTierBenefitEditor } from "./preview-tier-benefit-editor.tsx";
 
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+const parsePercent = (raw: string): number => {
+  const normalized = raw.replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d))).replace(/[٫,]/g, ".").replace(/[^\d.]/g, "");
+  const oneDot = normalized.split(".").slice(0, 2).join(".");
+  return oneDot === "" || oneDot === "." ? 0 : Number(oneDot);
+};
+const percentText = (bps: number): string => bps <= 0 ? "" : String(bps / 100);
+const clampPercentBps = (raw: string): number => Math.round(Math.max(0, Math.min(100, parsePercent(raw))) * 100);
+const onlyDigits = (raw: string): string => raw.replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d))).replace(/[^\d]/g, "");
+
+/** Raw text is kept while typing so decimals such as 12.5 are authorable; value normalizes on blur. */
+function PercentField({ id, label, bps, onChange }: { id: string; label: string; bps: number; onChange: (bps: number) => void }) {
+  const registry = useRegistryLocale();
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <Field id={id} label={label}>
+      <div className="relative min-w-0">
+        <Input type="text" inputMode="decimal" dir={registry.locale.direction} className="!text-start pe-8" data-testid="benefit-percent-input"
+          value={text ?? percentText(bps)} placeholder="0"
+          onFocus={() => setText(percentText(bps))}
+          onBlur={() => setText(null)}
+          onChange={(event) => { setText(event.target.value); onChange(clampPercentBps(event.target.value)); }} />
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted">%</span>
+      </div>
+    </Field>
+  );
+}
+
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, edition, matchedAvailable, locale, messages, onChange,
+  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
   currency: string;
+  currencyLabel: string;
   edition: PreviewEdition;
   matchedAvailable: boolean;
   locale: PreviewLocale;
@@ -51,17 +81,21 @@ export function PreviewBenefitTypeEditor({
 
   if (type === "percentage" && (reward.kind === "line-percentage" || reward.kind === "cart-percentage")) {
     return (
-      <div className="space-y-3 max-w-2xl text-start" data-testid="benefit-editor-percentage">
-        <div className="grid gap-3 sm:grid-cols-2">
-        <Field id={`${reward.id}-percent`} label={m.percentValue}>
-          <Input type="number" inputMode="decimal" min={0} max={100} step={0.01} dir={registry.locale.direction} className="!text-start max-w-40" data-testid="benefit-percent-input"
-            value={reward.percentageBps === 0 ? "" : String(reward.percentageBps / 100)}
-            onChange={(event) => onChange({ ...reward, percentageBps: Math.round(Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100) } as PreviewReward)} />
-        </Field>
-        <Field id={`${reward.id}-cap`} label={m.benefitDiscountCap} hint={currency||m.basicCurrencyMissing}>
-          <Input type="number" inputMode="decimal" min={0} dir={registry.locale.direction} className="!text-start max-w-56" value={reward.capMinor??""} placeholder={m.limitsNone}
-            onChange={event=>onChange({...reward,capMinor:event.target.value===""?null:Math.max(0,Number(event.target.value)||0)})}/>
-        </Field>
+      <div className="space-y-3 text-start" data-testid="benefit-editor-percentage">
+        <div className="grid items-end gap-2 sm:grid-cols-2">
+          <PercentField id={`${reward.id}-percent`} label={m.percentDiscount} bps={reward.percentageBps}
+            onChange={(bps) => onChange({ ...reward, percentageBps: bps } as PreviewReward)} />
+          <Field id={`${reward.id}-cap`} label={m.benefitDiscountCap}>
+            <div className="relative min-w-0">
+              <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid="benefit-cap-input"
+                value={reward.capMinor === null ? "" : String(reward.capMinor)} placeholder={m.limitsNone}
+                onChange={(event) => {
+                  const raw = onlyDigits(event.target.value);
+                  onChange({ ...reward, capMinor: raw === "" ? null : Math.max(0, Number(raw)) } as PreviewReward);
+                }} />
+              {currencyLabel ? <span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] text-muted">{currencyLabel}</span> : null}
+            </div>
+          </Field>
         </div>
         <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
         {matchedWarning}

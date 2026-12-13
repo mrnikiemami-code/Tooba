@@ -50,11 +50,12 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, edition, locale, messages, onChange, onDelete,
+  rewards, condition, currency, currencyLabel, edition, locale, messages, onChange, onDelete,
 }: {
   rewards: readonly PreviewReward[];
   condition: PreviewConditionNode;
   currency: string;
+  currencyLabel: string;
   edition: "single-store" | "marketplace-platform" | "marketplace-seller";
   locale: PreviewLocale;
   messages: PreviewMessages;
@@ -73,7 +74,7 @@ export function PreviewBenefitsWorkspace({
   const noticeTimer = useRef<number | null>(null);
 
   const fmt = useMemo(() => new Intl.NumberFormat(culture), [culture]);
-  const money = (minor: number) => `${fmt.format(Math.round(minor))} ${currency || m.basicCurrencyMissing}`;
+  const money = (minor: number) => `${fmt.format(Math.round(minor))}${currencyLabel ? " " + currencyLabel : ""}`;
   const percent = (bps: number) => `${fmt.format(bps / 100)}%`;
   const bundleLabel = (label: Record<string, string>) => label[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"];
   const offerLabel = (id: string) => PREVIEW_OFFERS.find((offer) => offer.id === id)?.labels[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? id;
@@ -205,15 +206,15 @@ export function PreviewBenefitsWorkspace({
       ))}
 
       {dialog ? (
-        <div className="min-w-0 max-w-5xl rounded-lg border border-border bg-surface p-3 sm:p-4 text-start" data-testid="benefit-inline-workspace">
+        <div className="min-w-0 rounded-lg border border-border bg-surface p-3 sm:p-4 text-start" data-testid="benefit-inline-workspace">
           <div className="flex min-w-0 flex-col gap-3" data-testid="benefit-dialog">
-            <h3 className="text-base font-bold text-start">{dialog.step === "catalog" ? m.benefitEditorAdd : dialog.type === "legacy" ? m.legacyBenefitType : dialog.isNew ? m[TYPE_KEYS[dialog.type]] : m.benefitEditorEdit}</h3>
+            <h3 className="text-base font-bold text-start">{dialog.step === "catalog" ? m.benefitEditorAdd : dialog.type === "legacy" ? m.legacyBenefitType : m[TYPE_KEYS[dialog.type]]}</h3>
             {dialog.step === "catalog" ? (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="benefit-catalog">
+              <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="benefit-catalog">
                 {PREVIEW_BENEFIT_CATALOG.map((entry) => {
                   const Icon = ICONS[entry.type];
                   return (
-                    <Button key={entry.type} type="button" tone="secondary" className="!h-auto min-h-20 w-full !justify-start gap-2 !whitespace-normal p-2 text-start"
+                    <Button key={entry.type} type="button" tone="secondary" className="!h-full min-h-24 w-full !justify-start gap-2 !whitespace-normal p-2 text-start"
                       onClick={() => startEditor(entry.type)} data-testid={`benefit-catalog-${entry.type}`}>
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface"><Icon size={16} aria-hidden /></span>
                       <span className="min-w-0 flex-1 text-start">
@@ -226,26 +227,18 @@ export function PreviewBenefitsWorkspace({
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone="neutral">{dialog.type === "legacy" ? m.legacyBenefitType : m[TYPE_KEYS[dialog.type]]}</Badge>
-                  {editorIssues ? <Badge tone="warning">{m.benefitIncomplete}</Badge> : null}
-                </div>
+                {editorIssues ? <Badge tone="warning">{m.benefitIncomplete}</Badge> : null}
                 <div className="min-w-0 text-start" data-testid="benefit-editor-body">
                   {dialog.type === "legacy" ? (
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
                   ) : (
-                    <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} edition={edition}
+                    <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
                       matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={patchDraft} />
                   )}
                 </div>
               </>
             )}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-              <div className="flex flex-wrap gap-2">
-                {dialog.step === "edit" && dialog.isNew ? (
-                  <Button type="button" tone="ghost" onClick={() => { setDialog({ step: "catalog" }); setEditorIssues(false); }} data-testid="benefit-editor-back">{m.benefitEditorBack}</Button>
-                ) : null}
-              </div>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border pt-2">
               <div className="flex flex-wrap gap-2">
                 <Button type="button" tone="secondary" onClick={cancelDialog} data-testid="benefit-editor-cancel">{m.cancelBenefit}</Button>
                 {dialog.step === "edit" && dialog.type !== "legacy" ? (

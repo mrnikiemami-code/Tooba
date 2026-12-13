@@ -321,8 +321,12 @@ export function previewDesignOf(reward: PreviewReward): PreviewRewardDesign {
 
 /** Matched-items target is only meaningful when the same rule has an item-selecting condition. */
 const PREVIEW_ITEM_FACT_FIELDS = new Set(["offerId", "variantId", "categoryId", "brandId"]);
+const PREVIEW_ITEM_CONDITION_TYPES = new Set(["offer", "variant", "category", "brand", "qualifyingQuantity"]);
 
 export function previewRuleSelectsItems(node: import("./preview-model-conditions.ts").PreviewConditionNode): boolean {
-  if (node.kind === "predicate") return PREVIEW_ITEM_FACT_FIELDS.has(node.field);
+  if (node.kind === "predicate") {
+    if (node.ownerCondition) return PREVIEW_ITEM_CONDITION_TYPES.has(node.ownerCondition.type);
+    return PREVIEW_ITEM_FACT_FIELDS.has(node.field);
+  }
   return node.children.some(previewRuleSelectsItems);
 }

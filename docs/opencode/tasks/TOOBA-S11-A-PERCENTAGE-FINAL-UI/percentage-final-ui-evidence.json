@@ -1,0 +1,167 @@
+{
+  "checks": [
+    {
+      "id": "G02-10-cards",
+      "pass": true,
+      "detail": "entries=10"
+    },
+    {
+      "id": "G02-5x2",
+      "pass": true,
+      "detail": "cols=5; rows=2; perRow=5,5"
+    },
+    {
+      "id": "G02-equal",
+      "pass": true,
+      "detail": "widthSpread=0,0; heightSpread=0"
+    },
+    {
+      "id": "G03-no-headings",
+      "pass": true,
+      "detail": "headings=false"
+    },
+    {
+      "id": "G03-no-technical",
+      "pass": true,
+      "detail": "technicalTerm=false"
+    },
+    {
+      "id": "G02-no-max-width",
+      "pass": true,
+      "detail": "maxWidth=none"
+    },
+    {
+      "id": "G01-full-width",
+      "pass": true,
+      "detail": "section=1055; workspace=1055; ratio=1.000"
+    },
+    {
+      "id": "G01-editor-width",
+      "pass": true,
+      "detail": "editor=1055; section=1055; maxWidth=none"
+    },
+    {
+      "id": "G04-title-once",
+      "pass": true,
+      "detail": "matches=1; uniqueWithinEditor=1"
+    },
+    {
+      "id": "G05-aligned",
+      "pass": true,
+      "detail": "percentY=445; capY=445; heights=44/44"
+    },
+    {
+      "id": "G05-no-spinner",
+      "pass": true,
+      "detail": "type=text"
+    },
+    {
+      "id": "G05-percent-suffix",
+      "pass": true,
+      "detail": "suffix=true; dir=rtl"
+    },
+    {
+      "id": "G05-decimal",
+      "pass": true,
+      "detail": "value=12.5"
+    },
+    {
+      "id": "G06-inherited-currency",
+      "pass": true,
+      "detail": "currency=\"ریال\"; capField=\"ریال\""
+    },
+    {
+      "id": "G06-no-selector-no-message",
+      "pass": true,
+      "detail": "selects=0; oldMessage=false"
+    },
+    {
+      "id": "G07-three-radios",
+      "pass": true,
+      "detail": "radios=3"
+    },
+    {
+      "id": "G08-matched-gated",
+      "pass": true,
+      "detail": "matchedDisabled=true"
+    },
+    {
+      "id": "G07-reference-selector",
+      "pass": true,
+      "detail": "types=4; count=\"کالاهای انتخابی: ۰\"; clearDisabled=true; manage=true"
+    },
+    {
+      "id": "G11-empty-selected-blocked",
+      "pass": true,
+      "detail": "save blocked for empty explicit target"
+    },
+    {
+      "id": "G12-no-nested",
+      "pass": true,
+      "detail": "inlineInDialog=false; before=0; after=1"
+    },
+    {
+      "id": "G09-grid-reused",
+      "pass": true,
+      "detail": "rows=20 (pageSize=20)"
+    },
+    {
+      "id": "G10-filter-count",
+      "pass": true,
+      "detail": "token=\"TB296-UIDBG-42129123\"; before=3; after=1; rows=1"
+    },
+    {
+      "id": "G10-bulk-count-snapshot",
+      "pass": true,
+      "detail": "gridCount=\"انتخاب‌شده‌ها: ۰ · ۱ انتخاب‌شده\"; filteredTotal=1"
+    },
+    {
+      "id": "G10-count-summary",
+      "pass": true,
+      "detail": "editorCount=\"کالاهای انتخابی: ۱\"; expected=1; previewNote=1"
+    },
+    {
+      "id": "G13-saved",
+      "pass": true,
+      "detail": "rows=1; row=\"تخفیف درصدی  ۱۲٫۵% · کالاهای انتخابی · ۱ · فقط پیش‌نمایش انتخاب انبوه؛ ثبت اعضا در سرور هنوز متصل نیست.  ویرایش حذف\""
+    },
+    {
+      "id": "G13-edit-cancel",
+      "pass": true,
+      "detail": "reopened=12.5; rowAfterCancel=\"تخفیف درصدی  ۱۲٫۵% · کالاهای انتخابی · ۱ · فقط پیش‌نمایش انتخاب انبوه؛ ثبت اعضا در سرور هنوز متصل نیست.  ویرایش حذف\""
+    },
+    {
+      "id": "G08-matched-enabled",
+      "pass": true,
+      "detail": "enabled=true; checked=true"
+    },
+    {
+      "id": "G14-fa-768",
+      "pass": true,
+      "detail": "cols=3; equal=true; hscroll=false; dir=rtl; editorOk=true"
+    },
+    {
+      "id": "G14-fa-390",
+      "pass": true,
+      "detail": "cols=2; equal=true; hscroll=false; dir=rtl; editorOk=true"
+    },
+    {
+      "id": "G14-en-1440",
+      "pass": true,
+      "detail": "cols=5; equal=true; hscroll=false; dir=ltr; editorOk=true"
+    },
+    {
+      "id": "G14-en-390",
+      "pass": true,
+      "detail": "cols=2; equal=true; hscroll=false; dir=ltr; editorOk=true"
+    }
+  ],
+  "metrics": {
+    "currencyName": "ریال",
+    "catalogCols1440": 5,
+    "pageRows": 20,
+    "filterToken": "TB296-UIDBG-42129123",
+    "filterTotal": 1,
+    "snapshotCount": 1
+  }
+}

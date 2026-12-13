@@ -8,9 +8,10 @@ import {
   previewBudgetAvailable, previewBundleNormalTotal, previewBundleState, previewDefaultFinalLimits,
   previewFinalLimitIssues, previewFixedBasis, previewFixedExample, previewFundingPlanFor,
   previewFundingPlanIssues, previewFundingSplitByPlan, previewResolveFundingPlan,
-  previewRewardRepeatable, previewRewardTargetMode, previewUnitPriceRows, previewUnitPriceStatus,
+  previewRewardRepeatable, previewRewardTargetMode, previewRuleSelectsItems, previewUnitPriceRows, previewUnitPriceStatus,
   previewGiftChoiceIssues, previewLegacySameGift, type PreviewFundingPlan,
 } from "./preview-model-final-preview.ts";
+import { ownerNewPredicate, type OwnerConditionType } from "./preview-owner-conditions.ts";
 import { PREVIEW_FULL_PLATFORM_FUNDING, previewNewReward, type PreviewReward } from "./preview-model-rewards.ts";
 import { PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioById, previewScenarioInputs, previewScenarioSignature } from "./preview-model-scenarios.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -153,6 +154,21 @@ test("20 labeled scenarios are unique, internally consistent and stale-detecting
     assert.ok(scenario.result.cashback || scenario.result.points);
     assert.equal(scenario.result.applied.every((row) => row.kind !== "payable" && row.amountMinor >= 0), true);
   }
+});
+
+test("matched target gating follows the owner condition type", () => {
+  const node = (...types: OwnerConditionType[]) => ({
+    kind: "group" as const, id: "g-gate", operator: "all" as const,
+    children: types.map((type, index) => ownerNewPredicate(type, `p-gate-${index}`)),
+  });
+  for (const type of ["offer", "variant", "category", "brand", "qualifyingQuantity"] as const)
+    assert.equal(previewRuleSelectsItems(node(type)), true, type);
+  for (const type of ["cartAmount", "firstPurchase", "seller", "currency"] as const)
+    assert.equal(previewRuleSelectsItems(node(type)), false, type);
+  // Mixed rules still select items; legacy field-only predicates keep working.
+  assert.equal(previewRuleSelectsItems(node("cartAmount", "brand")), true);
+  assert.equal(previewRuleSelectsItems({ kind: "predicate", id: "legacy", field: "offerId", operator: "in", value: { kind: "set", values: [] } }), true);
+  assert.equal(previewRuleSelectsItems({ kind: "predicate", id: "legacy-cart", field: "cartSubtotal", operator: "gte", value: { kind: "number", from: 1, to: null } }), false);
 });
 
 test("central resources expose identical keys across fa/en/ru and fall back to en", () => {

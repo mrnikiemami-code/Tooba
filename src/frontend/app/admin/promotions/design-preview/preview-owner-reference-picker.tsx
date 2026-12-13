@@ -15,8 +15,11 @@ type Props = {
   options?: readonly OwnerRef[];
   /** Opt-in design-only bulk filter intent. No membership IDs are materialized. */
   previewBulk?: { snapshot: AppGridSelectionSnapshot | null; onChange: (rows: OwnerRef[], snapshot: AppGridSelectionSnapshot | null) => void };
+  triggerLabel?: string;
+  triggerTone?: "primary" | "secondary";
+  triggerTestId?: string;
 };
-export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk}:Props) {
+export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk,triggerLabel,triggerTone="secondary",triggerTestId}:Props) {
   const registry=useRegistryLocale();
   const resourceLocale=useLocale();
   const {culture,direction}=registry.locale;
@@ -26,11 +29,26 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   const [open,setOpen]=useState(false);
   const columns=useMemo<GridColumnDef<OwnerRef>[]>(()=>[{
     id:"label",header:m.refColumn,accessor:row=>row.label,width:440,minWidth:160,
-    sortable:false,filterable:false,hideable:false,resizable:false,reorderable:false,
+    sortable:false,filterable:true,filterKind:"text",hideable:false,resizable:false,reorderable:false,
   }],[m]);
   const pickerOptions=useMemo(()=>({pageSize:REFERENCE_PAGE_SIZE,single,searchDebounceMs:300}),[single]);
+  const termOf=useCallback((query:GridServerQuery):string=>{
+    const direct=(query.search??"").trim();
+    if(direct) return direct;
+    const labelFilter=query.filters?.label;
+    if(labelFilter?.kind==="text" && labelFilter.query?.trim()) return labelFilter.query.trim();
+    const conditions=(query.advancedFilter?.conditions??[]).filter(condition=>{
+      const value=condition.value as {kind?:string;query?:string}|undefined;
+      return condition.field==="label" && value?.kind==="text" && Boolean(value.query?.trim());
+    });
+    if(conditions.length===1){
+      const value=conditions[0]!.value as {query?:string};
+      return value.query?.trim()??"";
+    }
+    return "";
+  },[]);
   const queryAdapter=useCallback(async(query:GridServerQuery)=>{
-    const term=(query.search??"").trim();
+    const term=termOf(query);
     if(query.pageSize!==REFERENCE_PAGE_SIZE) throw new Error(m.refInvalidPage);
     if(options){
       const rows=options.filter(row=>row.label.toLocaleLowerCase().includes(term.toLocaleLowerCase()));
@@ -45,7 +63,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       const code=error instanceof Error?error.message:"";
       throw new Error(code==="refine-search"?(m.refRefineSearch):code==="market-reference-unavailable"?(m.refMarketUnavailable):(m.refLoadFailed));
     }
-  },[kind,locale,languageId,sellerId,options,m]);
+  },[kind,locale,languageId,sellerId,options,m,termOf]);
   const resolveSelected=useCallback(async(rows:readonly OwnerRef[])=>{
     const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),locale,languageId,options);
     const byId=new Map(fresh.map(row=>[row.id,row]));
@@ -62,9 +80,9 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
     onSelect:async (_filter:unknown,total:number)=>({selectionId:`preview-benefit-${crypto.randomUUID()}`,selectedCount:total}),
   } : undefined;
   return <div className="min-w-0 space-y-1" dir={direction} lang={culture}>
-    <span className="block text-sm font-medium">{label}</span>
-    <Button type="button" tone="secondary" className="min-h-11 w-full justify-between text-start" onClick={()=>setOpen(true)}>
-      <span className="min-w-0 truncate">{single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect)}</span><span aria-hidden>⌄</span>
+    {triggerLabel ? null : <span className="block text-sm font-medium">{label}</span>}
+    <Button type="button" tone={triggerTone} className="min-h-10 w-full justify-between text-start" onClick={()=>setOpen(true)} data-testid={triggerTestId}>
+      <span className="min-w-0 truncate">{triggerLabel ?? (single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect))}</span><span aria-hidden>⌄</span>
     </Button>
     {previewBulk?.snapshot?<p className="text-xs text-muted">{benefitCopy.targetBulkPreviewOnly}</p>:null}
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}

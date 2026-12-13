@@ -2,7 +2,8 @@
 
 /** TOOBA-S11-A — shared target selection for percentage/fixed benefits and value/basis controls. */
 
-import { Badge, Field, Input, Select } from "../../../../design-system";
+import { Badge, Button, Field, Input, Select } from "../../../../design-system";
+import type { AppGridSelectionSnapshot } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
@@ -13,6 +14,8 @@ import { previewFixedBasis, previewRewardTargetMode } from "./preview-model-fina
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
+
+type RefKind = "offer" | "category" | "brand" | "seller";
 
 export function PreviewBenefitTarget({
   reward, edition, matchedAvailable, locale, messages, onChange,
@@ -26,6 +29,7 @@ export function PreviewBenefitTarget({
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
+  const culture = registry.locale.culture;
   const mode = previewRewardTargetMode(reward);
   const cartLabel = edition === "marketplace-seller" ? m.targetCartSeller : edition === "single-store" ? m.targetCartStore : m.targetCartPlatform;
   const setMode = (next: PreviewRewardTargetMode) => {
@@ -36,37 +40,61 @@ export function PreviewBenefitTarget({
       target: next === "cart" ? { kind: "all" } : { kind: "offer", ids: [] } } as PreviewReward);
   };
   const selector = "target" in reward ? reward.target : { kind: "all" as const };
-  const kind = selector.kind === "condition" || selector.kind === "all" ? "offer" : selector.kind;
+  const kind: RefKind = selector.kind === "condition" || selector.kind === "all" ? "offer" : selector.kind;
   const selectedIds = "ids" in selector && Array.isArray(selector.ids) ? selector.ids : [];
-  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,registry.locale.culture),source:"reference"}));
-  const updateSelection = (rows:OwnerRef[], snapshot:import("../../../../design-system").AppGridSelectionSnapshot|null) =>
-    onChange({ ...reward, target:{kind,ids:rows.map(row=>row.id)}, design:{...reward.design,targetSelectionPreview:snapshot??undefined} } as PreviewReward);
+  const snapshot = reward.design?.targetSelectionPreview ?? null;
+  const selectedCount = snapshot?.selectedCount ?? selectedIds.length;
+  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,culture),source:"reference"}));
+  const updateSelection = (rows:OwnerRef[], nextSnapshot:AppGridSelectionSnapshot|null) =>
+    onChange({ ...reward, target:{kind,ids:rows.map(row=>row.id)}, design:{...reward.design,targetSelectionPreview:nextSnapshot??undefined} } as PreviewReward);
+  const clearSelection = () => onChange({ ...reward, target: { kind, ids: [] }, design: { ...reward.design, targetSelectionPreview: undefined } } as PreviewReward);
+  const refKinds: readonly { kind: RefKind; label: string }[] = [
+    { kind: "offer", label: m.spProduct },
+    { kind: "category", label: messages.targetCategory },
+    { kind: "brand", label: messages.targetBrand },
+    { kind: "seller", label: m.spSeller },
+  ];
+  const radios: readonly { value: PreviewRewardTargetMode; label: string; disabled?: boolean }[] = [
+    { value: "cart", label: cartLabel },
+    { value: "matched", label: m.targetMatched, disabled: !matchedAvailable },
+    { value: "selected", label: m.targetSelected },
+  ];
   return (
-    <div className="space-y-1.5" data-testid="promotion-preview-benefit-target">
-      <Field id={`${reward.id}-target`} label={m.targetTitle}>
-        <Select value={mode} data-testid={`${reward.id}-target-select`} onChange={(event) => setMode(event.target.value as PreviewRewardTargetMode)}>
-          <option value="matched" disabled={!matchedAvailable}>{m.targetMatched}</option>
-          <option value="cart">{cartLabel}</option>
-          <option value="selected">{m.targetSelected}</option>
-        </Select>
-      </Field>
+    <div className="space-y-2" data-testid="promotion-preview-benefit-target">
+      <fieldset className="min-w-0" data-testid="benefit-target-radios">
+        <legend className="mb-1 text-[11px] font-bold text-muted">{m.targetTitle}</legend>
+        <div className="grid gap-1.5 sm:grid-cols-3">
+          {radios.map((option) => (
+            <label key={option.value} data-testid={`target-radio-${option.value}`}
+              className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${mode === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"} ${option.disabled ? "cursor-not-allowed opacity-50" : ""}`}>
+              <input type="radio" name={`${reward.id}-target`} value={option.value} checked={mode === option.value}
+                disabled={option.disabled} onChange={() => setMode(option.value)} />
+              <span className="min-w-0 break-words">{option.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {mode === "matched" && !matchedAvailable ? <p className="text-[11px] text-warning">{m.targetMatchedDisabled}</p> : null}
       {mode === "selected" ? (
-        <>
-          <Field id={`${reward.id}-target-kind`} label={m.targetReferenceType}>
-            <Select value={kind} onChange={(event) => {
-              const next = event.target.value as "offer" | "category" | "brand" | "seller";
-              onChange({ ...reward, target: { kind: next, ids: [] }, design:{...reward.design,targetSelectionPreview:undefined} } as PreviewReward);
-            }}>
-              <option value="offer">{m.spProduct}</option>
-              <option value="category">{messages.targetCategory}</option>
-              <option value="brand">{messages.targetBrand}</option>
-              <option value="seller">{m.spSeller}</option>
-            </Select>
-          </Field>
-          <OwnerReferencePicker key={kind} kind={kind} label={m.targetManage} value={selected} locale={locale}
-            onChange={rows=>updateSelection(rows,null)} previewBulk={{snapshot:reward.design?.targetSelectionPreview??null,onChange:updateSelection}}/>
-        </>
+        <div className="space-y-2 rounded-lg border border-border p-2" data-testid="benefit-target-selected">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={m.targetReferenceType} data-testid="benefit-reference-types">
+            {refKinds.map((option) => (
+              <Button key={option.kind} type="button" tone={kind === option.kind ? "primary" : "secondary"}
+                className="min-h-8 px-2 text-[11px]" aria-pressed={kind === option.kind} data-testid={`reference-type-${option.kind}`}
+                onClick={() => { if (option.kind !== kind) onChange({ ...reward, target: { kind: option.kind, ids: [] }, design: { ...reward.design, targetSelectionPreview: undefined } } as PreviewReward); }}>
+                {option.label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-foreground" data-testid="benefit-target-count">{m.targetSelected}: {new Intl.NumberFormat(culture).format(selectedCount)}</span>
+            <OwnerReferencePicker key={kind} kind={kind} label={m.targetManage} value={selected} locale={locale}
+              triggerLabel={m.targetManage} triggerTone="primary"
+              onChange={rows=>updateSelection(rows,null)} previewBulk={{snapshot,onChange:updateSelection}}/>
+            <Button type="button" tone="ghost" className="px-2 text-xs text-danger" disabled={selectedCount === 0}
+              onClick={clearSelection} data-testid="benefit-target-clear">{m.targetClear}</Button>
+          </div>
+        </div>
       ) : null}
     </div>
   );
