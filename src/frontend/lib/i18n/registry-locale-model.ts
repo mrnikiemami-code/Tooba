@@ -64,3 +64,31 @@ export async function loadActiveRegistryLanguages(): Promise<RegistryLocaleDefin
   if (!response.ok) throw new Error("localization.registry.unavailable");
   return parseRegistryLanguages(await response.json());
 }
+
+
+/**
+ * Display-only labels for the preview's sample catalogs, not a source of language identities.
+ * Real registry IDs always win. The old sample catalogs use lang-<language> keys;
+ * that compatibility mapping belongs here, never in individual editors.
+ * Missing translations fall back to the active default, then the shipped English sample.
+ * This function never changes the selected registry language, culture, direction or calendar.
+ */
+export function resolveRegistryFixtureLabel(
+  labels: Readonly<Record<string, string>> | undefined,
+  registry: Pick<RegistryLocaleState, "locale" | "languages">,
+  fallback: string,
+): string {
+  if (!labels) return fallback;
+  const read = (key: string | undefined) => {
+    if (!key || !Object.prototype.hasOwnProperty.call(labels, key)) return undefined;
+    const value = labels[key];
+    return typeof value === "string" && value.trim() ? value : undefined;
+  };
+  const forLocale = (locale: RegistryLocaleDefinition | undefined) => locale
+    ? read(locale.languageId) ?? read("lang-" + locale.language)
+    : undefined;
+  return forLocale(registry.locale)
+    ?? forLocale(registry.languages.find(row => row.active && row.isDefault))
+    ?? read("lang-en")
+    ?? fallback;
+}

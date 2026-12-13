@@ -9,6 +9,7 @@
  */
 
 import { Button, SearchableSelect, type SearchableSelectOption } from "../../../../design-system";
+import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
 import { previewLocaleLanguageId, type PreviewLocale, type PreviewLocalizedText } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 
@@ -22,6 +23,14 @@ export function previewChoiceOptions(
   return entries.map((entry) => {
     const label = entry.labels[languageId] ?? entry.labels["lang-fa"] ?? entry.id;
     return { value: entry.id, label, searchText: `${label} ${entry.labels["lang-fa"] ?? ""} ${entry.labels["lang-en"] ?? ""} ${entry.id}` };
+  });
+}
+
+/** Registry-aware path for sample choices; legacy callers are preserved until their own migration. */
+export function previewRegistryChoiceOptions(entries: readonly PreviewChoiceEntry[], registry: RegistryLocaleState): SearchableSelectOption[] {
+  return entries.map(entry => {
+    const label = resolveRegistryFixtureLabel(entry.labels, registry, entry.id);
+    return { value: entry.id, label, searchText: [label, ...Object.values(entry.labels), entry.id].join(" ") };
   });
 }
 

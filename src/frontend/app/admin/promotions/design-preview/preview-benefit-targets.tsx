@@ -5,6 +5,7 @@
 import { Button, Field, Input } from "../../../../design-system";
 import type { AppGridSelectionSnapshot } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
@@ -44,7 +45,7 @@ export function PreviewBenefitTarget({
   const selectedIds = "ids" in selector && Array.isArray(selector.ids) ? selector.ids : [];
   const snapshot = reward.design?.targetSelectionPreview ?? null;
   const selectedCount = snapshot?.selectedCount ?? selectedIds.length;
-  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,culture),source:"reference"}));
+  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,registry),source:"reference"}));
   const updateSelection = (rows:OwnerRef[], nextSnapshot:AppGridSelectionSnapshot|null) =>
     onChange({ ...reward, target:{kind,ids:rows.map(row=>row.id)}, design:{...reward.design,targetSelectionPreview:nextSnapshot??undefined} } as PreviewReward);
   const clearSelection = () => onChange({ ...reward, target: { kind, ids: [] }, design: { ...reward.design, targetSelectionPreview: undefined } } as PreviewReward);
@@ -176,8 +177,8 @@ export function PreviewFixedValueFields({ reward, onChange }: { reward: PreviewR
   );
 }
 
-export function offerLabel(offerId: string, culture: string): string {
+function offerLabel(offerId: string, registry: RegistryLocaleState): string {
   const entry = [...PREVIEW_OFFERS, ...PREVIEW_CATEGORIES, ...PREVIEW_BRANDS, ...PREVIEW_SELLERS].find((row) => row.id === offerId);
   if (!entry) return offerId;
-  return entry.labels[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? offerId;
+  return resolveRegistryFixtureLabel(entry.labels,registry,offerId);
 }

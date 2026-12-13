@@ -3,6 +3,7 @@
 /** S11-A: explicit special-price authoring. Live offer read snapshots; bundle catalog remains a preview fixture. */
 import { Button, Field, Input, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
@@ -24,17 +25,16 @@ function integer(raw:string):number|undefined {
   const n=Number(normalized);return Number.isSafeInteger(n)?n:undefined;
 }
 export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void}) {
-  const {locale:active}=useRegistryLocale();
+  const registry=useRegistryLocale();
+  const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
   const fmt=new Intl.NumberFormat(active.culture);
   const money=(n:number)=>`${fmt.format(n)}${currencyLabel?" "+currencyLabel:""}`;
   if(reward.kind!=="line-target-price"&&reward.kind!=="bundle-price")return null;
   const mode=reward.kind==="bundle-price"?"bundle":"unit";
   const bundle=PREVIEW_SHARED_BUNDLE;
-  // Registry languageId is optional; fall back by culture so a missing id cannot index labels.
-  const labelKey=active.languageId??(active.culture.toLowerCase().startsWith("fa")?"lang-fa":"lang-en");
-  const bundleLabel=bundle.labels[labelKey]??bundle.labels["lang-en"]!;
-  const labelOf=(id:string)=>{const offer=PREVIEW_OFFERS.find(o=>o.id===id);return offer?.labels[labelKey]??offer?.labels["lang-en"]??m.spInvalidOffer;};
+  const bundleLabel=resolveRegistryFixtureLabel(bundle.labels,registry,m.spBundle);
+  const labelOf=(id:string)=>resolveRegistryFixtureLabel(PREVIEW_OFFERS.find(o=>o.id===id)?.labels,registry,m.spInvalidOffer);
   const switchMode=(next:"unit"|"bundle")=>{
     if(next===mode)return;
     onChange(next==="unit"?{kind:"line-target-price",id:reward.id,funding:reward.funding,priceMinor:0,target:{kind:"offer",ids:[]},design:{targetMode:"selected",offerPrices:[]}}:

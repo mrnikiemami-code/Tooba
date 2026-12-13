@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { Badge, Button, MessageBox, ToastRegion } from "../../../../design-system";
 import { CircleDollarSign, Gift, Layers, Percent, ShieldAlert, Star, Tag, Truck, Wallet } from "lucide-react";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_SHARED_BUNDLE } from "./preview-model-final-preview.ts";
 import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
@@ -76,8 +77,8 @@ export function PreviewBenefitsWorkspace({
   const fmt = useMemo(() => new Intl.NumberFormat(culture), [culture]);
   const money = (minor: number) => `${fmt.format(Math.round(minor))}${currencyLabel ? " " + currencyLabel : ""}`;
   const percent = (bps: number) => `${fmt.format(bps / 100)}%`;
-  const bundleLabel = (label: Record<string, string>) => label[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"];
-  const offerLabel = (id: string) => PREVIEW_OFFERS.find((offer) => offer.id === id)?.labels[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? id;
+  const bundleLabel = (label: Record<string, string>) => resolveRegistryFixtureLabel(label, registry, m.spBundle);
+  const offerLabel = (id: string) => resolveRegistryFixtureLabel(PREVIEW_OFFERS.find((offer) => offer.id === id)?.labels, registry, m.spInvalidOffer);
 
   const toast = (message: string) => {
     setNotice(message);

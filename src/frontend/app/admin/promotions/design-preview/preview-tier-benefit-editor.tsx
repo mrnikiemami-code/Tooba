@@ -4,6 +4,7 @@
 
 import { Badge, Button, Checkbox, Field, Input, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -21,9 +22,9 @@ const COMPONENT_KEYS: Record<ComponentKind, "tierComponentPercentage" | "tierCom
   "gift-choice": "tierComponentGift",
 };
 
-const offerOptions = (culture: string) => PREVIEW_OFFERS.map((offer) => ({
+const offerOptions = (registry: RegistryLocaleState) => PREVIEW_OFFERS.map((offer) => ({
   id: offer.id,
-  label: offer.labels[culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? offer.id,
+  label: resolveRegistryFixtureLabel(offer.labels, registry, offer.id),
 }));
 
 export function PreviewTierBenefitEditor({ reward, currency, onChange }: {
@@ -33,7 +34,7 @@ export function PreviewTierBenefitEditor({ reward, currency, onChange }: {
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
-  const options = offerOptions(registry.locale.culture);
+  const options = offerOptions(registry);
   const basis: "quantity" | "amount" = reward.kind === "quantity-tier" ? "quantity" : "amount";
   const mode: PreviewTierMode = reward.mode ?? "all-units";
   const tiers = reward.tiers;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseRegistryLanguages, resolveRegistryLanguage, renderingFallback } from "./registry-locale-model.ts";
+import { readFileSync } from "node:fs";
+import { parseRegistryLanguages, resolveRegistryLanguage, renderingFallback, resolveRegistryFixtureLabel } from "./registry-locale-model.ts";
 import { registryPanelSwitchPath } from "./routing.ts";
 
 const rows = [
@@ -36,4 +37,42 @@ test("active registry exposes owner language identity without inventing one for 
   const active = parseRegistryLanguages([{ ...rows[0], languageId: "lang-fa" }, { ...rows[1], languageId: "lang-tr" }]);
   assert.equal(resolveRegistryLanguage(active, "turkish")?.languageId, "lang-tr");
   assert.equal(renderingFallback("fa").languageId, undefined);
+});
+
+
+test("promotion sample labels use arbitrary registry identities for ten languages without a two-language branch", () => {
+  const cultures = ["fa-IR","en-US","ru-RU","tr-TR","de-DE","ar-SA","fr-FR","es-ES","ja-JP","hi-IN"];
+  const languages = parseRegistryLanguages(cultures.map((culture,index)=>({
+    code:culture,culture,urlPrefix:"locale-"+index,languageId:"owner-id-"+index,
+    direction:index===0||index===5?"RTL":"LTR",calendarDisplay:index===0?"Jalali":"Gregorian",
+    isActive:true,isDefault:index===1,
+  })));
+  const labels=Object.fromEntries(languages.map((row,index)=>[row.languageId!, "translated-"+index]));
+  for (let index=0;index<languages.length;index++) {
+    const locale=languages[index]!;
+    assert.equal(resolveRegistryFixtureLabel(labels,{locale,languages},"missing"),"translated-"+index);
+  }
+  // Missing identity is valid during rendering; sample aliases do not create a registry ID.
+  const fallback=renderingFallback("fa");
+  assert.equal(resolveRegistryFixtureLabel({"lang-fa":"sample-fa","lang-en":"sample-en"},{locale:fallback,languages},"missing"),"sample-fa");
+  assert.equal(fallback.languageId,undefined);
+  const nonTranslated=languages[5]!;
+  assert.equal(resolveRegistryFixtureLabel({"owner-id-1":"default"},{locale:nonTranslated,languages},"missing"),"default");
+  assert.equal(resolveRegistryFixtureLabel({"lang-en":"sample-en"},{locale:nonTranslated,languages},"missing"),"sample-en");
+  assert.equal(resolveRegistryFixtureLabel({}, {locale:nonTranslated,languages},"missing"),"missing");
+  assert.equal(nonTranslated.direction,"rtl");
+});
+
+test("promotion benefit source guard: sample label resolution stays in the central registry helper", () => {
+  const files = [
+    "preview-set-price-fields.tsx", "preview-benefit-targets.tsx", "preview-benefit-type-editor.tsx",
+    "preview-benefits-workspace.tsx", "preview-tier-benefit-editor.tsx", "preview-benefit-fields.tsx",
+  ];
+  for (const file of files) {
+    const source=readFileSync(new URL("../../app/admin/promotions/design-preview/"+file,import.meta.url),"utf8");
+    assert.match(source,/resolveRegistryFixtureLabel\(/,file+" must use the shared label resolver");
+    assert.doesNotMatch(source,/\blabels\s*(?:\?\.)?\s*\[/,file+" must not index translated labels directly");
+    assert.doesNotMatch(source,/\.startsWith\(\s*["'](?:fa|en)["']\s*\)|\b(?:locale|culture|language)\s*===?\s*["'](?:fa|en)["']/,file+" must not infer language from a binary branch");
+    assert.doesNotMatch(source,/\blanguageId\s*\?\?\s*\(/,file+" must not invent language identities");
+  }
 });

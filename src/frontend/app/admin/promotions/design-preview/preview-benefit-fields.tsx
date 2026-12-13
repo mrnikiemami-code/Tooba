@@ -4,9 +4,10 @@
 
 import { Badge, Checkbox, Field, Input, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
-import { PreviewMultiChoice, previewChoiceOptions } from "./preview-choice.tsx";
+import { PreviewMultiChoice, previewRegistryChoiceOptions } from "./preview-choice.tsx";
 import {
   PREVIEW_SHARED_BUNDLE, previewGiftChoiceIssues, previewRewardRepeatable,
   type PreviewGiftOption,
@@ -15,8 +16,8 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 
-const money = (minor: number, currency: string, locale: PreviewLocale) =>
-  `${new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US").format(Math.round(minor))} ${currency}`;
+const money = (minor: number, currency: string, culture: string) =>
+  `${new Intl.NumberFormat(culture).format(Math.round(minor))} ${currency}`;
 
 function useTexts() {
   const registry = useRegistryLocale();
@@ -24,10 +25,6 @@ function useTexts() {
 }
 
 /* ————————————————————— gifts ————————————————————— */
-
-function offerOptions(locale: PreviewLocale) {
-  return previewChoiceOptions(PREVIEW_OFFERS, locale);
-}
 
 export function PreviewGiftFields({ reward, currency, locale, messages, onChange, lockKind = false, modeOverride }: { reward: Extract<PreviewReward, { kind: "gift-line" }>; currency: string; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void; lockKind?: boolean; modeOverride?: "product" | "bundle" | "choice" }) {
   const { registry, m } = useTexts();
@@ -61,15 +58,15 @@ export function PreviewGiftFields({ reward, currency, locale, messages, onChange
         <div className="grid gap-2 sm:grid-cols-2">
           <Field id={`${reward.id}-gift-offer`} label={m.giftPickProduct}>
             <Select value={reward.giftVariantId} onChange={(event) => onChange({ ...reward, giftVariantId: event.target.value, design: { ...reward.design, giftSellerId: PREVIEW_OFFERS.find((offer) => offer.id === event.target.value)?.sellerPartyId ?? undefined } })}>
-              {PREVIEW_OFFERS.map((offer) => <option key={offer.id} value={offer.id}>{offer.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? offer.id}</option>)}
+              {PREVIEW_OFFERS.map((offer) => <option key={offer.id} value={offer.id}>{resolveRegistryFixtureLabel(offer.labels, registry, m.spInvalidOffer)}</option>)}
             </Select>
           </Field>
-          <p className="self-end text-[11px] text-muted">{m.spProduct}: {reward.giftVariantId} · {m.spSeller}: {reward.design?.giftSellerId ?? PREVIEW_OFFERS.find((offer) => offer.id === reward.giftVariantId)?.sellerPartyId ?? m.dash} · {money(reward.giftUnitPriceMinor, currency, locale)}</p>
+          <p className="self-end text-[11px] text-muted">{m.spProduct}: {reward.giftVariantId} · {m.spSeller}: {reward.design?.giftSellerId ?? PREVIEW_OFFERS.find((offer) => offer.id === reward.giftVariantId)?.sellerPartyId ?? m.dash} · {money(reward.giftUnitPriceMinor, currency, registry.locale.culture)}</p>
         </div>
       ) : null}
       {mode === "bundle" ? (
         <div className="space-y-1 rounded-lg border border-border p-2" data-testid="promotion-preview-gift-bundle">
-          <p className="text-[11px] font-bold">{PREVIEW_SHARED_BUNDLE.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"]} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</p>
+          <p className="text-[11px] font-bold">{resolveRegistryFixtureLabel(PREVIEW_SHARED_BUNDLE.labels, registry, m.spBundle)} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</p>
           <p className="text-[11px] text-muted">{m.giftBundleReadOnly}</p>
           {PREVIEW_SHARED_BUNDLE.components.map((item) => <p key={item.offerId} className="text-[11px] text-muted">{item.offerId} · {item.quantity} {item.unit}</p>)}
           <Field id={`${reward.id}-gift-bundle-qty`} label={m.giftBundleQty}>
@@ -84,7 +81,7 @@ export function PreviewGiftFields({ reward, currency, locale, messages, onChange
 }
 
 function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract<PreviewReward, { kind: "gift-line" }>; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void }) {
-  const { m } = useTexts();
+  const { registry, m } = useTexts();
   const options = reward.design?.choiceOptions ?? [];
   const issues = previewGiftChoiceIssues(options, reward.chooseCount ?? 1);
   const update = (index: number, patch: Partial<PreviewGiftOption>) =>
@@ -104,7 +101,7 @@ function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract
         <div key={option.id} className="grid gap-1.5 rounded-lg border border-border p-2 sm:grid-cols-5" data-testid={`promotion-preview-gift-option-${index}`}>
           <Field id={`${option.id}-offer`} label={m.giftChoicePick}>
             <Select value={option.offerId} onChange={(event) => update(index, { offerId: event.target.value })}>
-              {PREVIEW_OFFERS.map((offer) => <option key={offer.id} value={offer.id}>{offer.labels[locale === "fa" ? "lang-fa" : "lang-en"] ?? offer.id}</option>)}
+              {PREVIEW_OFFERS.map((offer) => <option key={offer.id} value={offer.id}>{resolveRegistryFixtureLabel(offer.labels, registry, m.spInvalidOffer)}</option>)}
             </Select>
           </Field>
           <Field id={`${option.id}-variant`} label={m.spVariant}>
@@ -139,7 +136,7 @@ function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract
 /* ————————————————————— shipping / cashback / loyalty / repeat ————————————————————— */
 
 export function PreviewShippingFields({ reward, locale, messages, onChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void }) {
-  const { m } = useTexts();
+  const { registry, m } = useTexts();
   const methodMode = reward.design?.methodMode ?? (reward.targetMethods.length ? "selected" : "all");
   return (
     <div className="space-y-2" data-testid="promotion-preview-shipping">
@@ -174,7 +171,7 @@ export function PreviewShippingFields({ reward, locale, messages, onChange }: { 
         ) : null}
       </div>
       {methodMode === "selected" ? (
-        <PreviewMultiChoice label={m.shipSelectedMethods} values={reward.targetMethods} options={previewChoiceOptions([{ id: "express", labels: { "lang-fa": "پست پیشتاز", "lang-en": "Express" } }, { id: "standard", labels: { "lang-fa": "پست عادی", "lang-en": "Standard" } }, { id: "pickup", labels: { "lang-fa": "تحویل حضوری", "lang-en": "Pickup" } }], locale)}
+        <PreviewMultiChoice label={m.shipSelectedMethods} values={reward.targetMethods} options={previewRegistryChoiceOptions([{ id: "express", labels: { "lang-fa": "پست پیشتاز", "lang-en": "Express" } }, { id: "standard", labels: { "lang-fa": "پست عادی", "lang-en": "Standard" } }, { id: "pickup", labels: { "lang-fa": "تحویل حضوری", "lang-en": "Pickup" } }], registry)}
           locale={locale} messages={messages} onChange={(targetMethods) => onChange({ ...reward, targetMethods })} />
       ) : null}
       <p className="text-[11px] text-muted">{m.shipNoProductTarget} · {m.shipQuoteUnknown}</p>
