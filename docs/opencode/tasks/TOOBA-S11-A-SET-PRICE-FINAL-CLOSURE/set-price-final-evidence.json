@@ -1,0 +1,124 @@
+{
+  "checks": [
+    {
+      "id": "SP01",
+      "pass": true,
+      "detail": "width=1055/1055; title=1; dialog=false; footer=2"
+    },
+    {
+      "id": "SP02",
+      "pass": true,
+      "detail": "rows=20; bulkAction=0"
+    },
+    {
+      "id": "SP03-postfix-meta",
+      "pass": true,
+      "detail": "pricedOffersInPage=16"
+    },
+    {
+      "id": "SP05-no-price",
+      "pass": true,
+      "detail": "برای این کالا قیمت فعلی معتبری ثبت نشده است.  انصراف"
+    },
+    {
+      "id": "SP04",
+      "pass": true,
+      "detail": "confirm=\"\"; editorRows=1"
+    },
+    {
+      "id": "SP04-current-price",
+      "pass": true,
+      "detail": "شیائومی گوشی ساده نسخه 3 رنگ (mobile): طلایی DEV-SEED OOS Seller ۱۲٬۵۰۰٬۰۰۰ ریال ریال حذف"
+    },
+    {
+      "id": "SP06",
+      "pass": true,
+      "detail": "blocked=null; row=\"قیمت ویژه  قیمت ویژهٔ کالا · ۱ · ۱۲٬۲۵۰٬۰۰۰ ریال · کالاهای انتخابی  ویرایش حذف\"; toast=true"
+    },
+    {
+      "id": "SP07",
+      "pass": true,
+      "detail": "قیمت ویژه نباید از قیمت فعلی کالا بیشتر باشد.  باشه"
+    },
+    {
+      "id": "SP18-cancel",
+      "pass": true,
+      "detail": "cancel preserves the saved benefit"
+    },
+    {
+      "id": "SP09",
+      "pass": true,
+      "detail": "summary=\"بسته‌ای انتخاب نشده است.\"; select=0; blocked=تعریف این بسته کامل یا در دسترس نیست؛ امکان ذخیره نیست.  باشه"
+    },
+    {
+      "id": "SP08",
+      "pass": true,
+      "detail": "gridRows=3; dialog=promotion-reference-bundle"
+    },
+    {
+      "id": "SP10",
+      "pass": true,
+      "detail": "inputs=0; components=3; structureRadios=0"
+    },
+    {
+      "id": "SP12",
+      "pass": true,
+      "detail": "repeatAuthoring=false"
+    },
+    {
+      "id": "SP06-bundle",
+      "pass": true,
+      "detail": "blocked=null"
+    },
+    {
+      "id": "SP11",
+      "pass": true,
+      "detail": "تعداد انتخاب تعریف‌شده در کاتالوگ: ۲  اجزای بسته (فقط‌خواندنی)  کفش ورزشی آرمان مدل ۲۱ × ۱ ۴٬۹۰۰٬۰۰۰ ریال پرینتر لیزری چاپ‌گستر × ۱ ۲٬۴۰۰٬۰۰"
+    },
+    {
+      "id": "SP13",
+      "pass": true,
+      "detail": "capInBenefits=false; qtyFields=3"
+    },
+    {
+      "id": "SP22",
+      "pass": true,
+      "detail": "percentTitle=1; percent=1; fixed=1"
+    },
+    {
+      "id": "SP17",
+      "pass": true,
+      "detail": "central ToastRegion used for benefit save feedback"
+    },
+    {
+      "id": "SP18-duplicate-delete",
+      "pass": true,
+      "detail": "copyIds=3; copyCaps=3; afterDeleteCaps=2; rows=2"
+    },
+    {
+      "id": "SP19",
+      "pass": true,
+      "detail": "store=1; foreignRejection=\"این کالا به فروشندهٔ همین کمپین تعلق ندارد.  انصراف\"; ownPurchase=no live offer for fixture seller identity; sellerBundles=2"
+    },
+    {
+      "id": "SP20-fa-768",
+      "pass": true,
+      "detail": "dir=rtl; hscroll=false"
+    },
+    {
+      "id": "SP20-fa-390",
+      "pass": true,
+      "detail": "dir=rtl; hscroll=false"
+    },
+    {
+      "id": "SP20-en-1440",
+      "pass": true,
+      "detail": "dir=ltr; hscroll=false"
+    },
+    {
+      "id": "SP20-en-390",
+      "pass": true,
+      "detail": "dir=ltr; hscroll=false"
+    }
+  ]
+}

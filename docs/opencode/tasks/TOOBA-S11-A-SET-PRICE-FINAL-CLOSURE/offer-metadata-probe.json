@@ -1,0 +1,94 @@
+{
+  "rows": [
+    {
+      "offerId": "f109a34a-96f3-af95-cfcd-1e2ed649e7b0",
+      "currency": "IRR",
+      "sellerPartyId": "01a030d1-40db-7000-b90c-a0705133f0eb",
+      "status": "Draft",
+      "sellerDisplayName": "دیجی‌استایل نمونه"
+    },
+    {
+      "offerId": "1061079c-161f-846c-5fcc-57287a7317d6",
+      "amount": 12500000,
+      "currency": "IRR",
+      "sellerPartyId": "01a0ba10-59f0-7000-b2a7-71ce300a8128",
+      "status": "Active",
+      "sellerDisplayName": "DEV-SEED OOS Seller"
+    },
+    {
+      "offerId": "8eac3445-72b1-869c-fed4-638e14d51572",
+      "amount": 1200000,
+      "currency": "IRR",
+      "sellerPartyId": "01a0ba10-59f0-7000-b2a7-71ce300a8128",
+      "status": "Active",
+      "sellerDisplayName": "DEV-SEED OOS Seller"
+    },
+    {
+      "offerId": "9a0c6fe7-a5be-653c-3f8a-27e6f0d64bf8",
+      "amount": 120000000,
+      "currency": "IRR",
+      "sellerPartyId": "01a03826-97c0-7000-887d-ccb50e8caafe",
+      "status": "Draft",
+      "sellerDisplayName": "فروشگاه توبا مارکت"
+    },
+    {
+      "offerId": "2806d20e-d151-e95e-442b-a2acbb681a15",
+      "amount": 125000000,
+      "currency": "IRR",
+      "sellerPartyId": "01a03826-97c0-7000-887d-ccb50e8caafe",
+      "status": "Active",
+      "sellerDisplayName": "فروشگاه توبا مارکت"
+    },
+    {
+      "offerId": "457e375f-ceec-4b66-b81e-3829c4e15893",
+      "amount": 876543,
+      "currency": "IRR",
+      "sellerPartyId": "01a030d1-40cb-7000-8abe-6d31739956c5",
+      "status": "Active",
+      "sellerDisplayName": "فروشگاه آرمان"
+    },
+    {
+      "offerId": "01a0ba10-5a31-7000-b733-4cd74ef3763a",
+      "currency": "IRR",
+      "sellerPartyId": "01a0ba10-59f0-7000-b2a7-71ce300a8128",
+      "status": "Active",
+      "sellerDisplayName": "DEV-SEED OOS Seller"
+    },
+    {
+      "offerId": "1c1f65ca-4c10-4ef3-5835-2b1bfa46bfa9",
+      "currency": "IRR",
+      "sellerPartyId": "01a030d1-40db-7000-b90c-a0705133f0eb",
+      "status": "Draft",
+      "sellerDisplayName": "دیجی‌استایل نمونه"
+    }
+  ],
+  "references": {
+    "status": 200,
+    "keys": [
+      "items",
+      "page",
+      "pageSize",
+      "totalCount"
+    ],
+    "firstItem": {
+      "offerId": "f109a34a-96f3-af95-cfcd-1e2ed649e7b0",
+      "catalogVariantId": "00b77ede-39fc-4e9f-ab76-fbcc4f6c81a5",
+      "productId": "01a0967d-8699-7000-940c-d7f90c6b10e6",
+      "productTitle": "بوش تلویزیون هوشمند سری 6",
+      "sellerSku": "TB296-UIDBG-42129123",
+      "status": "Draft",
+      "channel": "Marketplace",
+      "currency": "IRR",
+      "availableUnits": 0,
+      "lastUpdatedAt": "2026-11-29T03:38:21.454363+00:00",
+      "sellerDisplayName": "دیجی‌استایل نمونه",
+      "variantCode": "ENR-demo-prod-av-tv-smart-tv-6",
+      "primaryMediaAssetId": "01a05388-3e24-7000-ad1f-e79496131000",
+      "brandName": "بوش",
+      "variantLabel": "رنگ: سیاه",
+      "unitQuantityDecimalPlaces": 0,
+      "sellerPartyId": "01a030d1-40db-7000-b90c-a0705133f0eb",
+      "offerRevision": "2026-11-29T03:38:21.4543630+00:00"
+    }
+  }
+}

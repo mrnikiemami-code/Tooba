@@ -82,9 +82,15 @@ export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateCo
   "P02": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-1"]))]), [
     reward({ id: "r-1", kind: "line-fixed", amountMinor: 100_000, capMinor: null, target: atOffer("offer-1"), funding: platform }),
   ]),
-  // P03 قیمت ویژه
+  // P03 قیمت ویژه — explicit per-offer authoring with the offer's own current price snapshot.
   "P03": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-5"]))]), [
-    reward({ id: "r-1", kind: "line-target-price", priceMinor: 250_000, target: atOffer("offer-5"), funding: seller }),
+    reward({
+      id: "r-1", kind: "line-target-price", priceMinor: 250_000, target: atOffer("offer-5"), funding: seller,
+      design: {
+        targetMode: "selected", specialPriceQtyCap: null,
+        offerPrices: [{ offerId: "offer-5", priceMinor: 250_000, currentMinor: 300_000, currency: "IRR", sellerId: "seller-1" }],
+      },
+    }),
   ]),
   // P04 آستانهٔ تعداد → سود
   "P04": config(anyCart(), [
@@ -216,9 +222,13 @@ export const PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateCo
     ]),
     [reward({ id: "r-1", kind: "line-fixed", amountMinor: 200_000, capMinor: null, target: atOffer("offer-4"), funding: seller })],
   ),
-  // P14 قیمت ویژهٔ بسته
+  // P14 قیمت ویژهٔ بسته — one catalog-owned fixed bundle.
   "P14": config(allOf("g-1", [predicate("p-1", "offerId", "in", setValue(["offer-2", "offer-4"]))]), [
-    reward({ id: "r-1", kind: "bundle-price", bundleOfferIds: ["offer-2", "offer-4"], priceMinor: 3_000_000, completeness: "all-of", chooseCount: null, funding: shared }),
+    reward({
+      id: "r-1", kind: "bundle-price", bundleOfferIds: ["offer-2", "offer-4"], priceMinor: 2_600_000,
+      completeness: "all-of", chooseCount: null, funding: shared,
+      design: { bundleId: "bundle-basket-1", specialPriceQtyCap: null },
+    }),
   ]),
   // P15 ارزان‌ترین واحد رایگان
   "P15": config(allOf("g-1", [predicate("p-1", "cartSubtotal", "gte", numberValue(10_000_000))]), [

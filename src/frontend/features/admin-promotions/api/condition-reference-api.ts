@@ -3,8 +3,20 @@ import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } 
 
 export const PROMOTION_REFERENCE_PAGE_SIZE = 20;
 export type PromotionPagedReferenceKind = "seller" | "brand" | "category" | "product" | "variant" | "market" | "offer";
-export type PromotionReferenceRow = { id: string; label: string; source: "reference" | "unavailable" };
+export type PromotionReferencePrice = { amount: number | null; currency: string; sellerId: string };
+export type PromotionReferenceOfferMeta = { productTitle?: string; variantLabel?: string; sellerLabel?: string };
+export type PromotionReferenceRow = {
+  id: string;
+  label: string;
+  source: "reference" | "unavailable";
+  /** Offer-owned price snapshot; never inferred by the promotion preview. */
+  price?: PromotionReferencePrice;
+  offer?: PromotionReferenceOfferMeta;
+};
 export type PromotionReferencePage = { rows: PromotionReferenceRow[]; total: number; source: "reference" };
+
+const optionalText = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() ? value.trim() : undefined;
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("reference-unavailable");
@@ -23,7 +35,19 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
           .filter(x => typeof x === "string" && x.trim()).join(" · ")
       : row.label;
     if (typeof id !== "string" || !id.trim() || typeof label !== "string") throw new Error("reference-unavailable");
-    return { id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const };
+    if (!offer) return { id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const };
+    const amount = typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : null;
+    const currency = typeof row.currency === "string" ? row.currency.trim() : "";
+    const sellerId = typeof row.sellerPartyId === "string" ? row.sellerPartyId.trim() : "";
+    const offerMeta: PromotionReferenceOfferMeta = {};
+    const productTitle = optionalText(row.productTitle), variantLabel = optionalText(row.variantLabel), sellerLabel = optionalText(row.sellerDisplayName);
+    if (productTitle) offerMeta.productTitle = productTitle;
+    if (variantLabel) offerMeta.variantLabel = variantLabel;
+    if (sellerLabel) offerMeta.sellerLabel = sellerLabel;
+    return {
+      id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const,
+      price: { amount, currency, sellerId }, offer: offerMeta,
+    };
   });
   if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error("reference-unavailable");
   return { rows, total: obj.totalCount, source: "reference" };

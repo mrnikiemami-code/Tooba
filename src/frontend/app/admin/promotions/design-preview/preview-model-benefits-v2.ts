@@ -1,7 +1,8 @@
 /** TOOBA-S11-A BENEFITS-V2 — catalog mapping, neutral drafts, validation and safe cloning. */
 import { previewCloneReward } from "./preview-model-campaign.ts";
-import { PREVIEW_SHARED_BUNDLE, previewBenefitDesignIssues, previewBundleNormalTotal, previewUnitPriceRows } from "./preview-model-final-preview.ts";
+import { previewBenefitDesignIssues } from "./preview-model-final-preview.ts";
 import type { PreviewBenefitDesignIssue } from "./preview-model-final-preview.ts";
+import { previewBundleApplicableNormal, previewBundleDefinition, previewBundleSupported } from "./preview-model-set-price.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewTierBenefits, previewTierOverlaps } from "./preview-model-tiers.ts";
@@ -88,7 +89,7 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
     case "fixed":
       return { kind: "line-fixed", id, funding: fundingPlan, amountMinor: 0, capMinor: null, target: { kind: "all" }, design: { targetMode: baseTarget.mode, amountBasis: "total" } };
     case "set-price":
-      return { kind: "line-target-price", id, funding: fundingPlan, priceMinor: 0, target: { kind: "offer", ids: [] }, design: { targetMode: "selected", offerPrices: [] } };
+      return { kind: "line-target-price", id, funding: fundingPlan, priceMinor: 0, target: { kind: "offer", ids: [] }, design: { targetMode: "selected", offerPrices: [], specialPriceQtyCap: null } };
     case "tiered":
       return { kind: "quantity-tier", id, funding: fundingPlan, target: { kind: "all" }, tiers: [previewNewTierBenefitRow(`${id}-t1`, "quantity")], mode: "all-units", repeatEvery: null, repeatCap: null };
     case "gift-product":
@@ -110,7 +111,12 @@ export type PreviewBenefitIssueCode =
   | "target-incomplete" | "rate-zero" | "amount-zero" | "price-increase" | "price-no-offers"
   | "bundle-incomplete" | "gift-product-missing" | "gift-bundle-missing" | "choice-invalid"
   | "shipping-methods" | "shipping-amount" | "cashback-zero" | "loyalty-zero"
-  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "repeat-invalid";
+  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "repeat-invalid"
+  | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
+  | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid"
+  | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal";
+
+export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null };
 
 const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
@@ -129,7 +135,7 @@ export function previewBenefitBlockingDesignIssues(reward: PreviewReward): Previ
   return previewBenefitDesignIssues(reward).filter((issue) => issue !== "abnormal-price-pending");
 }
 
-export function previewBenefitBlockingIssues(reward: PreviewReward): PreviewBenefitIssueCode[] {
+export function previewBenefitBlockingIssues(reward: PreviewReward, context: PreviewBenefitValidationContext = {}): PreviewBenefitIssueCode[] {
   const issues = new Set<PreviewBenefitIssueCode>();
   switch (reward.kind) {
     case "line-percentage":
@@ -147,22 +153,37 @@ export function previewBenefitBlockingIssues(reward: PreviewReward): PreviewBene
       }
       break;
     case "line-target-price": {
-      const rows = previewUnitPriceRows(reward);
-      if (rows.length === 0 || rows.length > 200 || rows.some(row => !Number.isSafeInteger(row.specialMinor) || (row.specialMinor ?? 0) <= 0)) issues.add("price-no-offers");
-      if (reward.target.kind !== "offer" || reward.target.ids.length !== rows.length || new Set(rows.map(row => row.offerId)).size !== rows.length || rows.some(row => reward.target.kind !== "offer" || !reward.target.ids.includes(row.offerId))) issues.add("target-incomplete");
-      if (rows.some(row => row.currentMinor <= 0 || (row.specialMinor ?? 0) > row.currentMinor)) issues.add("price-increase");
+      const rows = reward.design?.offerPrices ?? [];
+      if (rows.length === 0) { issues.add("price-no-offers"); break; }
+      if (rows.length > 200) issues.add("price-row-mismatch");
+      const ids = reward.target.kind === "offer" ? reward.target.ids : [];
+      if (reward.target.kind !== "offer" || ids.length !== rows.length || new Set(ids).size !== ids.length || new Set(rows.map(row => row.offerId)).size !== rows.length || rows.some(row => !ids.includes(row.offerId))) issues.add("price-row-mismatch");
+      if (rows.some(row => !Number.isSafeInteger(row.priceMinor) || row.priceMinor <= 0)) issues.add("price-no-offers");
+      if (rows.some(row => !Number.isSafeInteger(row.currentMinor) || (row.currentMinor ?? 0) <= 0)) issues.add("price-current-missing");
+      if (rows.some(row => (row.currentMinor ?? 0) > 0 && row.priceMinor > (row.currentMinor ?? 0))) issues.add("price-exceeds-current");
+      if (context.currency !== undefined) {
+        if (!context.currency) issues.add("price-campaign-currency");
+        else if (rows.some(row => !row.currency || row.currency !== context.currency)) issues.add("price-currency");
+      }
+      if (context.sellerId && rows.some(row => row.sellerId !== context.sellerId)) issues.add("price-seller-scope");
+      if (reward.design?.specialPriceQtyCap !== undefined && reward.design.specialPriceQtyCap !== null
+          && (!Number.isSafeInteger(reward.design.specialPriceQtyCap) || reward.design.specialPriceQtyCap <= 0)) issues.add("price-cap-invalid");
       break;
     }
     case "bundle-price": {
-      const bundle = PREVIEW_SHARED_BUNDLE;
-      const expected = bundle.components.map(item => item.offerId);
-      const ids = reward.bundleOfferIds;
-      const choose = reward.completeness === "choose-n";
-      const count = reward.chooseCount ?? 0;
-      const valid = reward.design?.bundleId === bundle.id && ids.length === expected.length && new Set(ids).size === ids.length && expected.every(id => ids.includes(id)) && (!choose || (Number.isSafeInteger(count) && count >= 1 && count <= expected.length));
-      if (!valid || !Number.isSafeInteger(reward.priceMinor) || reward.priceMinor <= 0) issues.add("bundle-incomplete");
-      const minimum = choose ? bundle.components.map(item => item.quantity * item.unitPriceMinor).sort((a,b)=>a-b).slice(0,count).reduce((a,b)=>a+b,0) : previewBundleNormalTotal(bundle);
-      if (valid && reward.priceMinor > minimum) issues.add("price-increase");
+      const bundle = previewBundleDefinition(reward.design?.bundleId);
+      if (!bundle || !previewBundleSupported(bundle)) { issues.add("bundle-catalog-invalid"); break; }
+      if (!Number.isSafeInteger(reward.priceMinor) || reward.priceMinor <= 0) issues.add("bundle-incomplete");
+      const applicable = previewBundleApplicableNormal(bundle);
+      if (applicable === null) issues.add("bundle-catalog-invalid");
+      else if (Number.isSafeInteger(reward.priceMinor) && reward.priceMinor > applicable) issues.add("bundle-price-exceeds-normal");
+      if (context.currency !== undefined) {
+        if (!context.currency) issues.add("bundle-campaign-currency");
+        else if (bundle.currency !== context.currency) issues.add("bundle-currency");
+      }
+      if (context.sellerId && bundle.sellerPartyId !== context.sellerId) issues.add("bundle-seller-scope");
+      if (reward.design?.specialPriceQtyCap !== undefined && reward.design.specialPriceQtyCap !== null
+          && (!Number.isSafeInteger(reward.design.specialPriceQtyCap) || reward.design.specialPriceQtyCap <= 0)) issues.add("price-cap-invalid");
       break;
     }
     case "quantity-tier":

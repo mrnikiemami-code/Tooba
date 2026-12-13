@@ -17,6 +17,7 @@ import {
   previewTierBenefits,
   previewTierOverlaps,
 } from "./preview-model-tiers.ts";
+import { previewBundleSpecialPriceOutcome, previewUnitSpecialPriceOutcome } from "./preview-model-set-price.ts";
 
 /* ————————————————————— Reward set ————————————————————— */
 
@@ -63,7 +64,12 @@ export type PreviewRewardDesign = {
   /** Design-only filtered reference intent, never a committed server membership set. */
   targetSelectionPreview?: import("../../../../design-system/app-grid-selection/dialog-types.ts").AppGridSelectionSnapshot;
   amountBasis?: "per-unit" | "total";
-  offerPrices?: Array<{ offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string }>;
+  offerPrices?: Array<{
+    offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string;
+    productTitle?: string; variantLabel?: string; sellerLabel?: string;
+  }>;
+  /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
+  specialPriceQtyCap?: number | null;
   giftBundleId?: string;
   giftSellerId?: string;
   choiceOptions?: Array<{ id: string; offerId: string; variantId: string; bundleId: string | null; quantity: number; available: boolean }>;
@@ -333,13 +339,10 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "line-target-price": {
-      const lines = previewSelectLines(reward.target, context.lines, context.facts);
-      allocations = lines.map((line) => ({
-        lineId: line.id,
-        amountMinor: Math.min(previewLineTotal(line), Math.max(0, line.unitPriceMinor - reward.priceMinor) * line.quantity),
-      }));
-      benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
-      if (benefitMinor === 0) evidence.push("target-price-not-lower");
+      const outcome = previewUnitSpecialPriceOutcome(reward, context.lines);
+      allocations = outcome.allocations;
+      benefitMinor = outcome.amountMinor;
+      evidence.push(...outcome.evidence);
       break;
     }
     case "cart-fixed": {
@@ -461,22 +464,10 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "bundle-price": {
-      const wanted = reward.bundleOfferIds.filter(Boolean);
-      const matched = context.lines.filter((line) => wanted.includes(line.offerId));
-      const distinct = new Set(matched.map((line) => line.offerId));
-      const complete =
-        reward.completeness === "all-of"
-          ? wanted.length > 0 && wanted.every((id) => distinct.has(id))
-          : wanted.length > 0 && (reward.chooseCount ?? 0) > 0 && distinct.size >= (reward.chooseCount ?? 0);
-      if (!complete) {
-        evidence.push("bundle-incomplete");
-        break;
-      }
-      const subtotal = matched.reduce((sum, line) => sum + previewLineTotal(line), 0);
-      benefitMinor = Math.max(0, subtotal - reward.priceMinor);
-      allocations = previewAllocateOverLines(benefitMinor, matched);
-      if (benefitMinor === 0) evidence.push("bundle-not-cheaper");
-      else evidence.push("bundle-complete");
+      const outcome = previewBundleSpecialPriceOutcome(reward, context.lines);
+      allocations = outcome.allocations;
+      benefitMinor = outcome.amountMinor;
+      evidence.push(...outcome.evidence);
       break;
     }
     case "shipping": {

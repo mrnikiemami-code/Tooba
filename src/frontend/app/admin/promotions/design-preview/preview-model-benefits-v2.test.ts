@@ -62,7 +62,7 @@ test("BENEFITS-V2 validation blocks incomplete creations but accepts complete ex
   assert.ok(previewBenefitBlockingIssues(choiceGift).includes("choice-invalid"));
   const unitPrice: PreviewReward = {
     kind: "line-target-price", id: "sp", funding: { platformBps: 10000, sellerBps: 0, partnerBps: 0 }, priceMinor: 1000,
-    target: { kind: "offer", ids: ["offer-1"] }, design: { targetMode: "selected", offerPrices: [{ offerId: "offer-1", priceMinor: 1000 }] },
+    target: { kind: "offer", ids: ["offer-1"] }, design: { targetMode: "selected", offerPrices: [{ offerId: "offer-1", priceMinor: 1000, currentMinor: 5000 }] },
   };
   assert.deepEqual(previewBenefitBlockingIssues(unitPrice), []);
 });
@@ -138,6 +138,6 @@ test("special price blocks incomplete rows and above-current prices",()=>{
  const draft=previewNewBenefitDraft("set-price","sp-test",false) as Extract<PreviewReward,{kind:"line-target-price"}>;
  const configured={...draft,target:{kind:"offer" as const,ids:["live-1"]},design:{...draft.design,offerPrices:[{offerId:"live-1",priceMinor:90,currentMinor:100,currency:"IRR"}]}};
  assert.deepEqual(previewBenefitBlockingIssues(configured),[]);
- assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:101}]}}).includes("price-increase"));
+ assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:101}]}}).includes("price-exceeds-current"));
  assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:0}]}}).includes("price-no-offers"));
 });

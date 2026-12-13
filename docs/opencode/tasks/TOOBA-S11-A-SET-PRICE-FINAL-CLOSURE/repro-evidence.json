@@ -1,0 +1,68 @@
+{
+  "steps": [
+    {
+      "selectCurrency": false,
+      "countBefore": "انتخاب‌شده‌ها: ۱",
+      "feedback": "کالای بدون هویت معتبر یا خارج از دامنه.  انصراف",
+      "dialogStillOpen": 1,
+      "editorError": []
+    },
+    {
+      "selectCurrency": true,
+      "countBefore": "انتخاب‌شده‌ها: ۱",
+      "feedback": "کالای بدون هویت معتبر یا خارج از دامنه.  انصراف",
+      "dialogStillOpen": 1,
+      "editorError": []
+    }
+  ],
+  "network": [
+    {
+      "url": "/v1/admin/offers/query",
+      "status": 200,
+      "itemKeys": [
+        "availableUnits",
+        "brandName",
+        "catalogVariantId",
+        "channel",
+        "currency",
+        "lastUpdatedAt",
+        "offerId",
+        "offerRevision",
+        "primaryMediaAssetId",
+        "productId",
+        "productTitle",
+        "sellerDisplayName",
+        "sellerPartyId",
+        "sellerSku",
+        "status",
+        "unitQuantityDecimalPlaces",
+        "variantCode",
+        "variantLabel"
+      ]
+    },
+    {
+      "url": "/v1/admin/offers/query",
+      "status": 200,
+      "itemKeys": [
+        "availableUnits",
+        "brandName",
+        "catalogVariantId",
+        "channel",
+        "currency",
+        "lastUpdatedAt",
+        "offerId",
+        "offerRevision",
+        "primaryMediaAssetId",
+        "productId",
+        "productTitle",
+        "sellerDisplayName",
+        "sellerPartyId",
+        "sellerSku",
+        "status",
+        "unitQuantityDecimalPlaces",
+        "variantCode",
+        "variantLabel"
+      ]
+    }
+  ]
+}

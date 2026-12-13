@@ -76,3 +76,16 @@ test("promotion benefit source guard: sample label resolution stays in the centr
     assert.doesNotMatch(source,/\blanguageId\s*\?\?\s*\(/,file+" must not invent language identities");
   }
 });
+
+test("SetPrice authoring keeps rejection copy central and language-neutral", () => {
+  const dir = "../../app/admin/promotions/design-preview/";
+  const fields = readFileSync(new URL(dir + "preview-set-price-fields.tsx", import.meta.url), "utf8");
+  const model = readFileSync(new URL(dir + "preview-model-set-price.ts", import.meta.url), "utf8");
+  for (const key of ["spOfferIdentityInvalid", "spOfferPriceUnavailable", "spOfferCurrencyMismatch", "spOfferSellerScope", "spCampaignCurrencyMissing", "spBundleUnsupported", "spBundleSellerScope", "spBundleCurrencyMismatch"]) {
+    assert.match(fields, new RegExp(key), "rejection copy must come from the central dictionary: " + key);
+  }
+  // Persian/Arabic digit literals used for numeric normalization are not copy.
+  assert.doesNotMatch(fields, /["'](?![۰-۹٠-٩])[آ-یءأؤإئ]{4,}/, "no hardcoded Persian copy in SetPrice fields");
+  assert.doesNotMatch(fields, /\b(?:locale|culture)\s*===?\s*["'](?:fa|en|ru)["']/, "no binary language branches in SetPrice fields");
+  assert.doesNotMatch(model, /\blanguageId\b|\.culture\b|\.direction\b/, "SetPrice math stays language-neutral");
+});

@@ -128,11 +128,8 @@ export function previewFixedExample(basis: "per-unit" | "total"): { quantity: nu
 export type PreviewUnitPriceRow = { offerId: string; currentMinor: number; specialMinor: number | null };
 
 export function previewUnitPriceRows(reward: PreviewReward): PreviewUnitPriceRow[] {
-  const rows = reward.design?.offerPrices ?? [];
-  return rows.map((row) => {
-    const currentMinor = row.currentMinor ?? PREVIEW_OFFERS.find((offer) => offer.id === row.offerId)?.unitPriceMinor ?? 0;
-    return { offerId: row.offerId, currentMinor, specialMinor: row.priceMinor };
-  });
+  // Current price must come from the Offer read snapshot; never fabricate it from catalog fixtures.
+  return (reward.design?.offerPrices ?? []).map((row) => ({ offerId: row.offerId, currentMinor: row.currentMinor ?? 0, specialMinor: row.priceMinor }));
 }
 
 export function previewUnitPriceStatus(row: PreviewUnitPriceRow): { reductionBps: number; increase: boolean } {
@@ -305,7 +302,7 @@ export function previewBenefitDesignIssues(reward: PreviewReward, completeForDis
   if ((reward.kind === "line-percentage" || reward.kind === "line-fixed" || reward.kind === "deferred-credit") &&
       previewRewardTargetMode(reward) === "selected" && !reward.design?.targetSelectionPreview && "target" in reward && (reward.target.kind === "all" || (reward.target as { ids?: string[] }).ids?.length === 0))
     issues.add("target-incomplete");
-  if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) => row.priceMinor > (row.currentMinor ?? PREVIEW_OFFERS.find((offer) => offer.id === row.offerId)?.unitPriceMinor ?? 0)))
+  if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) => row.priceMinor > (row.currentMinor ?? 0)))
     issues.add("price-increase");
   if (reward.kind === "gift-line" && (reward.giftMode === "choice" || (reward.design?.choiceOptions?.length ?? 0) > 0)
       && previewGiftChoiceIssues(reward.design?.choiceOptions ?? [], reward.chooseCount ?? 1).length > 0) issues.add("gift-choice");

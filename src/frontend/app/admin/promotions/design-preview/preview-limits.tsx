@@ -143,12 +143,37 @@ export function PreviewLimits({
         </div>
       </div>
 
-      {campaign.rewards.some(reward => reward.kind === "line-percentage" || reward.kind === "cart-percentage" || reward.kind === "line-fixed") ? (
+      {campaign.rewards.some(reward => reward.kind === "line-percentage" || reward.kind === "cart-percentage" || reward.kind === "line-fixed" || reward.kind === "line-target-price" || reward.kind === "bundle-price") ? (
         <div className="rounded-lg border border-border p-3 space-y-2" data-testid="promotion-preview-benefit-limits">
           <h3 className="text-sm font-bold">{m.limitsIndividualBenefits}</h3>
           {campaign.rewards.map(reward => {
-            if (reward.kind !== "line-percentage" && reward.kind !== "cart-percentage" && reward.kind !== "line-fixed") return null;
             const fmt = new Intl.NumberFormat(registry.locale.culture);
+            if (reward.kind === "line-target-price" || reward.kind === "bundle-price") {
+              const authored = reward.design?.specialPriceQtyCap;
+              const legacyOneTime = reward.kind === "bundle-price" && authored === undefined && reward.design?.repeatEnabled !== true;
+              const legacyRepeat = reward.kind === "bundle-price" && authored === undefined && reward.design?.repeatEnabled === true;
+              const cap = authored !== undefined ? authored : legacyRepeat ? (reward.design?.repeatCap ?? null) : legacyOneTime ? 1 : null;
+              const title = reward.kind === "line-target-price"
+                ? `${m.familySetPrice} — ${m.spUnit} · ${fmt.format(reward.design?.offerPrices?.length ?? 0)}`
+                : `${m.familySetPrice} — ${m.spBundle} · ${fmt.format(reward.priceMinor)} ${currencyLabel}`;
+              return (
+                <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
+                  <span className="text-sm font-medium">{title}</span>
+                  <Field id={`benefit-qty-cap-${reward.id}`} label={reward.kind === "line-target-price" ? m.limitsSpecialPriceUnits : m.limitsSpecialPriceBundles}>
+                    <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid={`benefit-qty-cap-${reward.id}`}
+                      value={cap == null ? "" : String(cap)} placeholder={m.limitsNone}
+                      onChange={event => {
+                        const raw = event.target.value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+                        if (!/^\d*$/.test(raw)) return;
+                        const value = raw === "" ? null : Number(raw);
+                        if (value !== null && (!Number.isSafeInteger(value) || value <= 0)) return;
+                        onRewards(campaign.rewards.map(row => row.id === reward.id ? { ...reward, design: { ...reward.design, specialPriceQtyCap: value } } : row));
+                      }} />
+                  </Field>
+                </div>
+              );
+            }
+            if (reward.kind !== "line-percentage" && reward.kind !== "cart-percentage" && reward.kind !== "line-fixed") return null;
             const title = reward.kind === "line-fixed" ? `${m.familyFixed} — ${fmt.format(reward.amountMinor)} ${currencyLabel}` : `${m.familyPercentage} — ${fmt.format(reward.percentageBps / 100)}%`;
             return (
               <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
@@ -171,15 +196,15 @@ export function PreviewLimits({
         </div>
       ) : null}
 
-      {campaign.rewards.some(reward => ((reward.kind === "line-fixed" || reward.kind === "cart-fixed") && reward.design?.amountBasis !== "per-unit" || reward.kind === "bundle-price") && reward.design?.repeatEnabled === true) ? (
+      {campaign.rewards.some(reward => (reward.kind === "line-fixed" || reward.kind === "cart-fixed") && reward.design?.amountBasis !== "per-unit" && reward.design?.repeatEnabled === true) ? (
         <div className="rounded-lg border border-border p-3 space-y-2" data-testid="promotion-preview-fixed-repeat-limits">
           <h3 className="text-sm font-bold">{m.fixedRepeatLimitsTitle}</h3>
           {campaign.rewards.map(reward => {
-            if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed" && reward.kind !== "bundle-price") || (reward.kind !== "bundle-price" && reward.design?.amountBasis === "per-unit") || reward.design?.repeatEnabled !== true) return null;
+            if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") || reward.design?.amountBasis === "per-unit" || reward.design?.repeatEnabled !== true) return null;
             const fmt = new Intl.NumberFormat(registry.locale.culture);
             return (
               <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
-                <span className="text-sm font-medium">{reward.kind === "bundle-price" ? m.spBundle : m.familyFixed} — {fmt.format(reward.kind === "bundle-price" ? reward.priceMinor : reward.amountMinor)} {currencyLabel}</span>
+                <span className="text-sm font-medium">{m.familyFixed} — {fmt.format(reward.amountMinor)} {currencyLabel}</span>
                 <Field id={`benefit-repeat-limit-${reward.id}`} label={m.fixedRepeatLimitPerOrder}>
                   <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start"
                     data-testid={`benefit-repeat-limit-${reward.id}`} value={reward.design.repeatCap == null ? "" : String(reward.design.repeatCap)} placeholder={m.limitsNone}

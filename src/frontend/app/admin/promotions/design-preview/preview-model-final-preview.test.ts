@@ -57,8 +57,11 @@ test("targets, fixed bases, repetition matrix and legacy same gift", () => {
 });
 
 test("unit special price: explicit offers, no increase, reduction computed", () => {
-  // offer-1 current fixture price is 4,900,000; offer-2 is 3,200,000.
-  const rows = previewUnitPriceRows(reward({ kind: "line-target-price", design: { offerPrices: [{ offerId: "offer-1", priceMinor: 3_920_000 }, { offerId: "offer-2", priceMinor: 3_500_000 }] } }));
+  // Current prices come from the offer read snapshot carried on each authoring row.
+  const rows = previewUnitPriceRows(reward({ kind: "line-target-price", design: { offerPrices: [
+    { offerId: "offer-1", priceMinor: 3_920_000, currentMinor: 4_900_000 },
+    { offerId: "offer-2", priceMinor: 3_500_000, currentMinor: 3_200_000 },
+  ] } }));
   assert.equal(rows.length, 2);
   const first = previewUnitPriceStatus(rows[0]!);
   assert.equal(first.increase, false);

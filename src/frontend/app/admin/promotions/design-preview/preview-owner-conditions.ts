@@ -25,8 +25,15 @@ export const OWNER_CONDITIONS = [
 
 export type OwnerConditionType = typeof OWNER_CONDITIONS[number][0];
 export type OwnerOperator = "eq" | "ne" | "any" | "all" | "none" | "gt" | "gte" | "lt" | "lte" | "between";
-export type ReferenceKind = "offer" | "variant" | "product" | "brand" | "category" | "seller" | "market" | "currency" | "shipping" | "payment" | "weekday" | "attribute";
-export type OwnerRef = { id: string; label: string; source: "reference" | "sample" | "unavailable"; price?: { amount: number | null; currency: string; sellerId: string } };
+export type ReferenceKind = "offer" | "variant" | "product" | "brand" | "category" | "seller" | "market" | "currency" | "shipping" | "payment" | "weekday" | "attribute" | "bundle";
+export type OwnerRef = {
+  id: string;
+  label: string;
+  source: "reference" | "sample" | "unavailable";
+  /** Offer-owned price snapshot carried by the reference read; never inferred by preview code. */
+  price?: { amount: number | null; currency: string; sellerId: string };
+  offer?: { productTitle?: string; variantLabel?: string; sellerLabel?: string };
+};
 export type Scope = "store" | "seller";
 export type SelectorField = "product" | "variant" | "brand" | "category" | "seller" | "market" | "currency" | "attribute" | "salePrice";
 export type SelectorLeaf = { id: string; kind: "leaf"; field: SelectorField; operator: OwnerOperator; refs: OwnerRef[]; from: string; to: string; currency: OwnerRef | null; attributeDefinition?: OwnerRef | null; attributeSourceProduct?: OwnerRef | null };

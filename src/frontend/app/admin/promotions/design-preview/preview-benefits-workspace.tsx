@@ -92,8 +92,8 @@ export function PreviewBenefitsWorkspace({
       case "cart-percentage": return percent(reward.percentageBps);
       case "line-fixed":
       case "cart-fixed": return `${money(reward.amountMinor)} · ${m[reward.design?.amountBasis === "per-unit" ? "basisPerUnit" : "basisTotal"]}`;
-      case "line-target-price": { const prices = (reward.design?.offerPrices ?? []).filter(row => row.priceMinor > 0); return prices.length ? `${m.spUnit} · ${fmt.format(prices.length)} · ${money(Math.min(...prices.map(row => row.priceMinor)))}${prices.length > 1 ? ` – ${money(Math.max(...prices.map(row => row.priceMinor)))}` : ""}` : `${m.spUnit} · ${m.spSpecial} ${money(reward.priceMinor)}`; }
-      case "bundle-price": return `${m.spBundle} · ${money(reward.priceMinor)}`;
+      case "line-target-price": { const prices = (reward.design?.offerPrices ?? []).filter(row => row.priceMinor > 0); return prices.length ? `${m.spUnit} · ${fmt.format(prices.length)} · ${money(Math.min(...prices.map(row => row.priceMinor)))}${prices.length > 1 ? ` – ${money(Math.max(...prices.map(row => row.priceMinor)))}` : ""}` : `${m.spUnit} · ${m.dash}`; }
+      case "bundle-price": return reward.priceMinor > 0 ? `${m.spBundle} · ${money(reward.priceMinor)}` : m.spBundle;
       case "quantity-tier":
       case "spend-tier": return `${m[reward.kind === "quantity-tier" ? "tierBasisQuantity" : "tierBasisAmount"]} · ${fmt.format(reward.tiers.length)}`;
       case "gift-line": return reward.giftMode === "pack"
@@ -135,12 +135,38 @@ export function PreviewBenefitsWorkspace({
   const patchDraft = (next: PreviewReward) => {
     setDialog((current) => current && current.step === "edit" ? { ...current, draft: next } : current);
   };
+  /** Precise central-MessageBox copy for SetPrice blocking reasons; other families keep the generic text. */
+  const issueText = (codes: readonly string[]): string => {
+    for (const code of codes) {
+      switch (code) {
+        case "price-row-mismatch": return m.spOfferIdentityInvalid;
+        case "price-no-offers": return m.spSpecialPriceMissing;
+        case "price-current-missing": return m.spOfferPriceUnavailable;
+        case "price-currency": return m.spOfferCurrencyMismatch;
+        case "price-campaign-currency": return m.spCampaignCurrencyMissing;
+        case "price-seller-scope": return m.spOfferSellerScope;
+        case "price-exceeds-current": return m.spPriceExceedsCurrent;
+        case "price-cap-invalid": return m.spQtyCapInvalid;
+        case "bundle-catalog-invalid": return m.spBundleUnsupported;
+        case "bundle-currency": return m.spBundleCurrencyMismatch;
+        case "bundle-campaign-currency": return m.spCampaignCurrencyMissing;
+        case "bundle-seller-scope": return m.spBundleSellerScope;
+        case "bundle-price-exceeds-normal": return m.spPriceAboveNormal;
+        case "bundle-incomplete": return m.spSpecialPriceMissing;
+        default: break;
+      }
+    }
+    return m.benefitSaveBlocked;
+  };
   const saveDraft = () => {
     if (!dialog || dialog.step !== "edit") return;
     const matchedInvalid = (dialog.draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
-    const issues = previewBenefitBlockingIssues(dialog.draft).length + previewBenefitBlockingDesignIssues(dialog.draft).length;
-    const priceInvalid = (dialog.draft.kind === "line-target-price" && (!currency || (dialog.draft.design?.offerPrices ?? []).some(row => (row.currentMinor !== undefined && row.currency !== currency) || (sellerId && row.sellerId !== sellerId)))) || (dialog.draft.kind === "bundle-price" && (!currency || Boolean(sellerId && sellerId !== PREVIEW_SHARED_BUNDLE.sellerPartyId)));
-    if (issues > 0 || matchedInvalid || priceInvalid) { setBlocked(matchedInvalid ? m.targetMatchedDisabled : priceInvalid ? m.spInvalidOffer : m.benefitSaveBlocked); return; }
+    const issues = previewBenefitBlockingIssues(dialog.draft, { currency, sellerId });
+    const designIssues = previewBenefitBlockingDesignIssues(dialog.draft);
+    if (issues.length > 0 || designIssues.length > 0 || matchedInvalid) {
+      setBlocked(matchedInvalid && issues.length === 0 && designIssues.length === 0 ? m.targetMatchedDisabled : issueText(issues));
+      return;
+    }
     const draft = dialog.draft;
     if (dialog.isNew) onChange([...rewards, draft]);
     else onChange(rewards.map((reward) => reward.id === draft.id ? draft : reward));

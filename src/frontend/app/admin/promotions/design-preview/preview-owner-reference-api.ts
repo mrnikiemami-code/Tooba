@@ -10,7 +10,7 @@ import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
 export const REFERENCE_PAGE_SIZE = PROMOTION_REFERENCE_PAGE_SIZE;
 export type ReferencePage = { rows: OwnerRef[]; total: number; source: "reference" | "sample"; refineSearch?: boolean };
-const ref = (id: string, label: string): OwnerRef => ({ id, label, source: "reference" });
+const ref = (id: string, label: string, extra?: Pick<OwnerRef, "price" | "offer">): OwnerRef => ({ id, label, source: "reference", ...extra });
 const localPage = (rows: OwnerRef[], query: string, page: number, source: ReferencePage["source"]): ReferencePage => {
   const matches = rows.filter(row => row.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   return { rows: matches.slice((page - 1) * REFERENCE_PAGE_SIZE, page * REFERENCE_PAGE_SIZE), total: matches.length, source };
@@ -24,7 +24,19 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
   if (kind === "offer") {
     const result = await queryAdminOffersGrid(grid);
     if (result.source !== "host") throw new Error("reference-unavailable");
-    return { rows: result.page.rows.map(row => ({ ...ref(row.offerId, [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku].filter(Boolean).join(" · ")), price: { amount: row.amount, currency: row.currency, sellerId: row.sellerPartyId } })), total: result.page.total, source: "reference" };
+    return {
+      rows: result.page.rows.map(row => ref(row.offerId,
+        [row.productTitle, row.variantLabel, row.sellerDisplayName, row.sellerSku].filter(Boolean).join(" · "),
+        {
+          price: { amount: row.amount, currency: row.currency, sellerId: row.sellerPartyId },
+          offer: {
+            productTitle: row.productTitle || undefined,
+            variantLabel: row.variantLabel ?? undefined,
+            sellerLabel: row.sellerDisplayName ?? undefined,
+          },
+        })),
+      total: result.page.total, source: "reference",
+    };
   }
   if (kind === "seller" || kind === "brand" || kind === "category" || kind === "product" || kind === "variant") {
     return loadPromotionReferencePage(kind, query, page);
@@ -78,7 +90,7 @@ export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly 
   if(ids.length>REFERENCE_PAGE_SIZE||new Set(ids).size!==ids.length)throw new Error("reference-unavailable");
   if(options)return options.filter(row=>ids.includes(row.id));
   if(pagedKinds.has(kind))return (await loadPromotionReferencePage(kind as PagedKind,"",1,ids)).rows;
-  if(kind==="offer")return (await loadPromotionReferencePage("offer","",1,ids)).rows;
+  if(kind==="offer")return (await loadPromotionReferencePage("offer","",1,ids)).rows.map(row=>ref(row.id,row.label,{price:row.price,offer:row.offer}));
   // Small reference catalogs are already read through their owning adapters.
   if(kind==="market")return (await loadPromotionReferencePage("market","",1,ids)).rows;
   if(kind==="weekday")return (await queryOwnerReferences(kind,"",1,locale,languageId)).rows.filter(row=>ids.includes(row.id));
