@@ -82,7 +82,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   return <div className="min-w-0 space-y-1" dir={direction} lang={culture}>
     {triggerLabel ? null : <span className="block text-sm font-medium">{label}</span>}
     <Button type="button" tone={triggerTone} className="min-h-10 w-full justify-between text-start" onClick={()=>setOpen(true)} data-testid={triggerTestId}>
-      <span className="min-w-0 truncate">{triggerLabel ?? (single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect))}</span><span aria-hidden>⌄</span>
+      <span className="min-w-0 truncate">{triggerLabel ?? (single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect))}</span>{triggerLabel ? null : <span aria-hidden>⌄</span>}
     </Button>
     {previewBulk?.snapshot?<p className="text-xs text-muted">{benefitCopy.targetBulkPreviewOnly}</p>:null}
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}
