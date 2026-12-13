@@ -31,8 +31,10 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
   if(reward.kind!=="line-target-price"&&reward.kind!=="bundle-price")return null;
   const mode=reward.kind==="bundle-price"?"bundle":"unit";
   const bundle=PREVIEW_SHARED_BUNDLE;
-  const bundleLabel=bundle.labels[active.languageId]??bundle.labels["lang-en"]!;
-  const labelOf=(id:string)=>{const offer=PREVIEW_OFFERS.find(o=>o.id===id);return offer?.labels[active.languageId]??offer?.labels["lang-en"]??m.spInvalidOffer;};
+  // Registry languageId is optional; fall back by culture so a missing id cannot index labels.
+  const labelKey=active.languageId??(active.culture.toLowerCase().startsWith("fa")?"lang-fa":"lang-en");
+  const bundleLabel=bundle.labels[labelKey]??bundle.labels["lang-en"]!;
+  const labelOf=(id:string)=>{const offer=PREVIEW_OFFERS.find(o=>o.id===id);return offer?.labels[labelKey]??offer?.labels["lang-en"]??m.spInvalidOffer;};
   const switchMode=(next:"unit"|"bundle")=>{
     if(next===mode)return;
     onChange(next==="unit"?{kind:"line-target-price",id:reward.id,funding:reward.funding,priceMinor:0,target:{kind:"offer",ids:[]},design:{targetMode:"selected",offerPrices:[]}}:
