@@ -138,7 +138,7 @@ export function PreviewBenefitsWorkspace({
     if (!dialog || dialog.step !== "edit") return;
     const matchedInvalid = (dialog.draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
     const issues = previewBenefitBlockingIssues(dialog.draft).length + previewBenefitBlockingDesignIssues(dialog.draft).length;
-    const priceInvalid = dialog.draft.kind === "line-target-price" && (dialog.draft.design?.offerPrices ?? []).some(row => (row.currentMinor !== undefined && row.currency !== currency) || (sellerId && row.sellerId !== sellerId));
+    const priceInvalid = (dialog.draft.kind === "line-target-price" && (!currency || (dialog.draft.design?.offerPrices ?? []).some(row => (row.currentMinor !== undefined && row.currency !== currency) || (sellerId && row.sellerId !== sellerId)))) || (dialog.draft.kind === "bundle-price" && (!currency || Boolean(sellerId && sellerId !== PREVIEW_SHARED_BUNDLE.sellerPartyId)));
     if (issues > 0 || matchedInvalid || priceInvalid) { setBlocked(matchedInvalid ? m.targetMatchedDisabled : priceInvalid ? m.spInvalidOffer : m.benefitSaveBlocked); return; }
     const draft = dialog.draft;
     if (dialog.isNew) onChange([...rewards, draft]);

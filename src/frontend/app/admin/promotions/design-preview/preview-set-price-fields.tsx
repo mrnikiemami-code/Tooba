@@ -64,7 +64,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
       </div>;
     })():<div className="space-y-3" data-testid="promotion-preview-setprice-bundle">
       <Field id={reward.id+"-bundle"} label={m.spBundlePick}><Select value={reward.design?.bundleId??""} onChange={event=>{const chosen=event.target.value===bundle.id;onChange({...reward,bundleOfferIds:chosen?bundle.components.map(item=>item.offerId):[],design:{...reward.design,bundleId:chosen?bundle.id:undefined}});}}>
-        <option value="">{m.dash}</option><option value={bundle.id}>{bundleLabel} · {m.sampleNote}</option>
+        <option value="">{m.dash}</option>{!sellerId || sellerId === bundle.sellerPartyId ? <option value={bundle.id}>{bundleLabel} · {m.sampleNote}</option> : null}
       </Select></Field>
       {reward.design?.bundleId===bundle.id?<><PriceRadio<"all-of"|"choose-n"> name={reward.id+"-bundle-mode"} label={m.spMode} value={reward.completeness} options={[{value:"all-of",label:m.spFixedBundle},{value:"choose-n",label:m.spChooseBundle}]} onChange={completeness=>onChange({...reward,completeness,chooseCount:null,design:{...reward.design,bundleMode:completeness==="all-of"?"fixed":"choose-n"}})}/>
         {reward.completeness==="choose-n"?<div className="max-w-xs"><Field id={reward.id+"-choose"} label={m.spChooseCount}><Input type="text" inputMode="numeric" dir={active.direction} className="!text-start" value={reward.chooseCount??""} onChange={event=>{const n=integer(event.target.value);if(n!==undefined)onChange({...reward,chooseCount:n||null});}}/></Field></div>:null}
