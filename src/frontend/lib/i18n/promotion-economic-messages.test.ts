@@ -23,6 +23,6 @@ test("all three resource maps expose exactly the same keys", () => {
 });
 
 test("templates substitute named values without touching other text", () => {
-  assert.equal(promotionEconomicText(promotionEconomicMessagesFor("en-US").ruleReferenceValue, { rule: "rule-7" }), "Rule: rule-7");
+  assert.equal(promotionEconomicText(promotionEconomicMessagesFor("en-US").validationIssues, { count: 3 }), "3 incomplete or undecided item(s)");
   assert.equal(promotionEconomicText(promotionEconomicMessagesFor("en-US").currencyLabel, { currency: "IRR" }), "Registered currency: IRR");
 });
