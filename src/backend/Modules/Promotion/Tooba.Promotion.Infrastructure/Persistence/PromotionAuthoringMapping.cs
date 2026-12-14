@@ -9,6 +9,7 @@ internal static class PromotionAuthoringMapping
     internal static void Map(ModelBuilder modelBuilder)
     {
         CampaignCustomerSelectionMapping.Map(modelBuilder);
+        BenefitOfferSelectionMapping.Map(modelBuilder);
 
         modelBuilder.Entity<CommercialCampaign>(b =>
         {

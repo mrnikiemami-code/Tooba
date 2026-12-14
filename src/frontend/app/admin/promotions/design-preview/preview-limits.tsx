@@ -153,8 +153,9 @@ export function PreviewLimits({
               const legacyOneTime = reward.kind === "bundle-price" && authored === undefined && reward.design?.repeatEnabled !== true;
               const legacyRepeat = reward.kind === "bundle-price" && authored === undefined && reward.design?.repeatEnabled === true;
               const cap = authored !== undefined ? authored : legacyRepeat ? (reward.design?.repeatCap ?? null) : legacyOneTime ? 1 : null;
+              const selectedCount = reward.design?.offerSelection?.memberCount ?? reward.design?.offerPrices?.length ?? 0;
               const title = reward.kind === "line-target-price"
-                ? `${m.familySetPrice} — ${m.spUnit} · ${fmt.format(reward.design?.offerPrices?.length ?? 0)}`
+                ? `${m.familySetPrice} — ${m.spUnit} · ${fmt.format(selectedCount)}`
                 : `${m.familySetPrice} — ${m.spBundle} · ${fmt.format(reward.priceMinor)} ${currencyLabel}`;
               return (
                 <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">

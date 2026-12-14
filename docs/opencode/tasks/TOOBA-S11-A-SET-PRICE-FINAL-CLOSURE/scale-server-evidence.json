@@ -1,0 +1,152 @@
+{
+  "checks": [
+    {
+      "id": "G04-eligibility-before-pagination",
+      "pass": true,
+      "detail": "total=2; ids=05b12f18-6269-6d55-e3c0-11a6d3b3eb72,1f1669fa-2ed7-f3ec-6834-2b958d1368fc"
+    },
+    {
+      "id": "G05-count-pagination",
+      "pass": true,
+      "detail": "total=1000; p1=20; p50=20; p51=0; exact=1"
+    },
+    {
+      "id": "G06-filtering-total-eligible",
+      "pass": true,
+      "detail": "inel=2 of 12 fixtures; K=1000"
+    },
+    {
+      "id": "G13-cancel-new-session",
+      "pass": true,
+      "detail": "status=204"
+    },
+    {
+      "id": "G07-1000",
+      "pass": true,
+      "detail": "preview=1000; selected=1000; committed=1000; db=1000; dbOther=0; wrong=409; staleFp=409"
+    },
+    {
+      "id": "G11-delta-limit",
+      "pass": true,
+      "detail": "201 ids -> 400 promotion.benefit_selection.invalid"
+    },
+    {
+      "id": "G13-idempotent-retry",
+      "pass": true,
+      "detail": "first=995@3; retry=995@3"
+    },
+    {
+      "id": "G13-revision-and-op-conflicts",
+      "pass": true,
+      "detail": "wrongRevision=409; opReuse=400; emptyDelta=400"
+    },
+    {
+      "id": "G13-cancel-preserves-set",
+      "pass": true,
+      "detail": "cancel=204; set=1000@1"
+    },
+    {
+      "id": "G13-confirm-idempotent",
+      "pass": true,
+      "detail": "confirm=200; retry=200/confirmed"
+    },
+    {
+      "id": "G08-15000",
+      "pass": true,
+      "detail": "total=15000; preview=15000; committed=15000; db=15000"
+    },
+    {
+      "id": "G09-500000",
+      "pass": true,
+      "detail": "total=500000; preview=500000; committed=500000; db=500000; dbPrefix=500000; totalMs=12282"
+    },
+    {
+      "id": "G14-revalidate-blocks",
+      "pass": true,
+      "detail": "valid=false; invalid=1000; set=1000@2"
+    },
+    {
+      "id": "G14-explicit-resolution",
+      "pass": true,
+      "detail": "lowered=true@3; partialInvalid=25; removedTo=975@4"
+    },
+    {
+      "id": "G14-set-revision-conflict",
+      "pass": true,
+      "detail": "staleRevision=409"
+    },
+    {
+      "id": "G15-concurrent-invalidation",
+      "pass": true,
+      "detail": "staleConfirm=409/promotion.benefit_selection.selection_stale; setBefore=15000@1; final=14997@2"
+    },
+    {
+      "id": "G21-scope-owner",
+      "pass": true,
+      "detail": "owner=834a2d0c-eaba-280d-5b98-14a264340879"
+    },
+    {
+      "id": "G21-scope-isolation",
+      "pass": true,
+      "detail": "own=1000; foreign=0; deny=400/promotion.benefit_selection.offer_ineligible; crossGet=404; crossSession=404; otherSeller=404"
+    }
+  ],
+  "metrics": {
+    "scale": {
+      "k1": {
+        "previewMs": 48,
+        "selectAllMs": 660,
+        "confirmMs": 45,
+        "getSetMs": 3
+      },
+      "k1Edit": {
+        "deltaMs": 56
+      },
+      "k15": {
+        "candidatesMs": 68,
+        "previewMs": 72,
+        "selectAllMs": 522,
+        "confirmMs": 161,
+        "getSetMs": 2
+      },
+      "k500": {
+        "candidatesMs": 368,
+        "previewMs": 357,
+        "selectAllMs": 4819,
+        "selectedPageMs": 42,
+        "confirmMs": 5275,
+        "getSetMs": 3,
+        "totalMs": 12282
+      }
+    },
+    "payloads": {
+      "k15": {
+        "candidatesBytes": 826,
+        "previewBytes": 104,
+        "selectAllBytes": 249,
+        "confirmBytes": 378
+      },
+      "k500": {
+        "candidatesBytes": 827,
+        "candidatesIds": 20,
+        "previewBytes": 105,
+        "selectedPageBytes": 827,
+        "selectedIds": 20,
+        "selectAllBytes": 250,
+        "confirmBytes": 379,
+        "getSetBytes": 197
+      }
+    },
+    "db": {
+      "k1Set": {
+        "dbCount": 1000,
+        "dbOther": 0
+      },
+      "k500Set": {
+        "dbCount": 500000,
+        "dbRead": 500000
+      }
+    },
+    "setsCreatedBeforeCleanup": 4
+  }
+}

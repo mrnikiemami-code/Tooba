@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
-import { AppGridSelectionDialog, Button, type AppGridSelectionSnapshot } from "../../../../design-system";
+import { AppGridSelectionDialog, Button, type AppGridSelectionSnapshot, type AppGridServerSelectionAdapter, type AppGridServerSelectionCommit, type AppGridServerSelectionLabels } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
@@ -19,8 +19,18 @@ type Props = {
   triggerTone?: "primary" | "secondary";
   triggerTestId?: string;
   validateExplicitSelection?: (rows: readonly OwnerRef[]) => string | null;
+  /** Server-owned selection mode (bounded ID pages + server counts; never local membership arrays). */
+  createServer?: () => {
+    columns: GridColumnDef<OwnerRef>[];
+    queryAdapter: (query: GridServerQuery) => Promise<{ rows: OwnerRef[]; total: number }>;
+    adapter: AppGridServerSelectionAdapter<OwnerRef>;
+    labels: AppGridServerSelectionLabels;
+    onCommitted: (commit: AppGridServerSelectionCommit) => void | Promise<void>;
+  };
 };
-export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk,triggerLabel,triggerTone="secondary",triggerTestId,validateExplicitSelection}:Props) {
+export function OwnerReferencePicker({kind,label,value,single=false,locale,onChange,sellerId,options,previewBulk,triggerLabel,triggerTone="secondary",triggerTestId,validateExplicitSelection,createServer}:Props) {
+  const [server,setServer]=useState<ReturnType<NonNullable<Props["createServer"]>>|null>(null);
+  const closeDialog=()=>{setOpen(false);setServer(null);};
   const registry=useRegistryLocale();
   const resourceLocale=useLocale();
   const {culture,direction}=registry.locale;
@@ -82,23 +92,27 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   } : undefined;
   return <div className="min-w-0 space-y-1" dir={direction} lang={culture}>
     {triggerLabel ? null : <span className="block text-sm font-medium">{label}</span>}
-    <Button type="button" tone={triggerTone} className="min-h-10 w-full justify-between text-start" onClick={()=>setOpen(true)} data-testid={triggerTestId}>
+    <Button type="button" tone={triggerTone} className="min-h-10 w-full justify-between text-start" onClick={()=>{setServer(createServer?createServer():null);setOpen(true);}} data-testid={triggerTestId}>
       <span className="min-w-0 truncate">{triggerLabel ?? (single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect))}</span>{triggerLabel ? null : <span aria-hidden>⌄</span>}
     </Button>
     {previewBulk?.snapshot?<p className="text-xs text-muted">{benefitCopy.targetBulkPreviewOnly}</p>:null}
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}
     {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{m.refInvalid}</p>:null}
-    {open?<AppGridSelectionDialog open={open} onClose={()=>setOpen(false)} title={label}
-      description={m.refDescription}
-      columns={columns} queryAdapter={queryAdapter} initialSelected={value} locale={resourceLocale} direction={direction} culture={culture}
+    {open?<AppGridSelectionDialog open={open} onClose={closeDialog} title={label}
+      description={server ? undefined : m.refDescription}
+      columns={server ? server.columns : columns} queryAdapter={server ? server.queryAdapter : queryAdapter}
+      initialSelected={server ? [] : value} locale={resourceLocale} direction={direction} culture={culture}
       gridId={"promotion-condition-reference."+kind} testId={"promotion-reference-"+kind}
-      allLabel={m.refAll} selectedLabel={m.refSelected}
+      allLabel={server ? benefitCopy.spEligibleTab : m.refAll} selectedLabel={m.refSelected}
       confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
-      emptyLabel={m.refEmpty} clearLabel={m.refClear}
-      pickerOptions={pickerOptions} selectedPageResolver={resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
-      validateSelection={rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):(validateExplicitSelection?.(rows)??null)}
-      allMatchingAction={bulkAction} initialAllMatchingSelection={previewBulk?.snapshot ?? null}
-      onConfirmSelection={previewBulk ? selection=>{previewBulk.onChange(selection.allMatching ? [] : [...selection.rows], selection.allMatching ?? null);setOpen(false);} : undefined}
-      onConfirm={rows=>{onChange([...rows]);setOpen(false);}}/>:null}
+      emptyLabel={server ? benefitCopy.spNoEligibleOffers : m.refEmpty} clearLabel={m.refClear}
+      pickerOptions={pickerOptions} selectedPageResolver={server ? undefined : resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
+      validateSelection={server ? undefined : rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):(validateExplicitSelection?.(rows)??null)}
+      allMatchingAction={server ? undefined : bulkAction} initialAllMatchingSelection={server ? null : (previewBulk?.snapshot ?? null)}
+      serverSelection={server ? { adapter: server.adapter, labels: server.labels } : undefined}
+      onConfirmServerSelection={server ? server.onCommitted : undefined}
+      onConfirmSelection={!server && previewBulk ? selection=>{previewBulk.onChange(selection.allMatching ? [] : [...selection.rows], selection.allMatching ?? null);setOpen(false);} : undefined}
+      onConfirm={server ? ()=>{} : rows=>{onChange([...rows]);setOpen(false);}}/>:null}
+    {null}
   </div>;
 }

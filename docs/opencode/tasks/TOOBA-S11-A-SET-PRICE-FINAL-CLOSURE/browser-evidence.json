@@ -1,0 +1,591 @@
+{
+  "checks": [
+    {
+      "id": "G01-common-price-input",
+      "pass": true,
+      "detail": "inputs=1; manageBeforePrice=0; manageAfterPrice=1"
+    },
+    {
+      "id": "G02-no-individual-price-table",
+      "pass": true,
+      "detail": "legacyTables=0"
+    },
+    {
+      "id": "G03-central-grid-reused",
+      "pass": true,
+      "detail": "rows=20"
+    },
+    {
+      "id": "G07-1000-browser",
+      "pass": true,
+      "detail": "count=\"کالاهای انتخاب‌شده: ۱٬۰۰۰\"; reopened=\"کالاهای انتخاب‌شده: ۱٬۰۰۰\"; saved=true; toast=true; timings={\"previewMs\":434,\"selectMs\":873,\"commitMs\":121}"
+    },
+    {
+      "id": "G08-15000-browser",
+      "pass": true,
+      "detail": "count=\"کالاهای انتخاب‌شده: ۱۵٬۰۰۰\"; reopened=\"کالاهای انتخاب‌شده: ۱۵٬۰۰۰\"; timings={\"previewMs\":606,\"selectMs\":856,\"commitMs\":851}"
+    },
+    {
+      "id": "G14-browser-stale-resolution",
+      "pass": true,
+      "detail": "stale=\"25 کالای انتخاب‌شده دیگر با قیمت ویژهٔ فعلی واجد شرایط نیست. · قیمت فعلی برابر یا کمتر از \"; row=\"975?\"; price=\"1400000\"; count=\"کالاهای انتخاب‌شده: ۹۷۵\"; cancelPreserved=true"
+    },
+    {
+      "id": "G22-messagebox-toast",
+      "pass": true,
+      "detail": "toast=true; staleModal=true"
+    },
+    {
+      "id": "G16-bundle-editor",
+      "pass": true,
+      "detail": "selects=0; readonlyInputs=0"
+    },
+    {
+      "id": "G17-limits-exclusive",
+      "pass": true,
+      "detail": "capsInEditor=0; limitsFields=2"
+    },
+    {
+      "id": "G24-percentage-fixed-unchanged",
+      "pass": true,
+      "detail": "percent=1; fixed=1"
+    },
+    {
+      "id": "G20-duplicate-identity",
+      "pass": true,
+      "detail": "rows=2; has975=true; has15000=true; capFields=2; ids=2"
+    },
+    {
+      "id": "G19-historical-preserved",
+      "pass": true,
+      "detail": "note=1; priceInput=0; table=0; row=\"قیمت ویژه  قیمت ویژهٔ کالا · ۱ · ۲۵۰٬۰۰۰ · کالاهای انتخابی  ویرایش حذف\""
+    },
+    {
+      "id": "G21-context-single-store",
+      "pass": true,
+      "detail": "manage=1"
+    },
+    {
+      "id": "G21-context-marketplace-seller",
+      "pass": true,
+      "detail": "manage=1"
+    },
+    {
+      "id": "G10-bounded-browser-payloads",
+      "pass": true,
+      "detail": "selectionCalls=58; maxRequestBody=810B; maxIdArray=20; maxResponseBytes=827B; pageResponses=12"
+    },
+    {
+      "id": "G23-fa-768",
+      "pass": true,
+      "detail": "dir=rtl; hscroll=false"
+    },
+    {
+      "id": "G23-fa-390",
+      "pass": true,
+      "detail": "dir=rtl; hscroll=false"
+    },
+    {
+      "id": "G23-en-1440",
+      "pass": true,
+      "detail": "dir=ltr; hscroll=false"
+    },
+    {
+      "id": "G23-en-390",
+      "pass": true,
+      "detail": "dir=ltr; hscroll=false"
+    }
+  ],
+  "payloads": {
+    "selectionRequests": [
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+        "bodyBytes": 146,
+        "body": "{\"requestId\":\"48e1b7d4-c1f1-4380-8fe9-77a09d210735\",\"selectionSetId\":null,\"expectedSetRevision\":null,\"currency\":\"IRR\",\"specialPriceMinor\":1000000}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+        "bodyBytes": 104,
+        "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+        "responseStatus": 200,
+        "responseBytes": 245
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+        "responseStatus": 200,
+        "responseBytes": 827
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+        "bodyBytes": 810,
+        "body": "{\"expectedRevision\":1,\"ids\":[\"00001d15-9238-ea74-5990-7073d4f80757\",\"00003fb3-3f0b-1b7c-964f-a0c0ba795a50\",\"00004c51-4085-3e63-7ce2-f7b4d36f7a7c\",\"00005fd9-307d-ca6c-20e0-3fbcded9020d\",\"000082a1-856c-3485-f2ff-9c383c25f3e8\",\"0000aaf7-ed67-c49d-2ec8-124c6dbc26f3\",\"0000b782-1da8-f2aa-e439-7443d75da416\",\"0000d238-6c78-4e9b-6a11-b02857148752\",\"00011bcd-768d-52c3-fdcf-f6ffeab0fb8d\",\"00012600-e23d-5856-639b-0ef24e2c142f\",\"00012cc2-36e5-c1ae-4221-bd70cee42bb6\",\"000137b3-9336-9537-5253-0a590c8bcbcc\",\"00015ecd-f519-87ff-16cb-61a8f0a0bfad\",\"00017db9-9a88-88ad-ec01-5b6550b36c9b\",\"0001959c-1874-1948-fe62-c6a52c06362f\",\"0001a572-c2fc-9b74-77b2-328e23185c01\",\"0001c1c9-2532-227f-ce3a-c9a2d468fd70\",\"0001cfd8-b2c6-7eea-12d9-91df20e6f5f9\",\"00020c01-803d-fba0-8bec-50dddbbb98f6\",\"0002156e-4d5d-25eb-da5e-6aa41164a0ae\"]}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+        "responseStatus": 200,
+        "responseBytes": 2
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+        "bodyBytes": 111,
+        "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[\"S11K-\"],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+        "responseStatus": 200,
+        "responseBytes": 825
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+        "bodyBytes": 810,
+        "body": "{\"expectedRevision\":1,\"ids\":[\"003ab824-3ca3-3289-63b0-8dc062ce7e98\",\"00584297-a41b-3c28-d1a4-885f75614bea\",\"00c26870-df63-dd8c-9530-03380a4e5680\",\"00e4221f-ad20-4e3c-4739-46e8e4315b42\",\"018b0afd-4a8b-80b2-9199-73155324dc23\",\"01bad046-e471-a2af-2407-cecccbf25af5\",\"01bd7b4b-a636-5863-db7c-f64c1c8b954e\",\"01c83830-863f-c29d-3544-23f2a85a01bb\",\"01e891ae-323b-a609-a5e0-b23e8f41fe3b\",\"02654b84-8726-7d48-3304-95b8145f157c\",\"026862c7-2857-f44b-00e0-487c7b19b067\",\"02aec0ad-bb49-3feb-05b7-d5ee23403959\",\"02b9fb52-f8e6-49f6-335a-1da72ecd19de\",\"02d5fae0-ba38-b8a1-3e91-8ab4f87ec66a\",\"02e199bf-f546-af59-c227-5742eb1c6620\",\"02ec1484-5444-4386-ae03-a7132490966f\",\"0312e8a2-d92c-88d1-c652-3e8200ae9df3\",\"03562efd-bdc5-2a02-95ea-92634843a6e9\",\"046f4cf5-5198-42de-e288-382a99c94a4e\",\"047ba8da-c9c9-4bc1-996f-f1d003f7dd53\"]}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+        "responseStatus": 200,
+        "responseBytes": 2
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/matching/preview",
+        "bodyBytes": 111,
+        "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[\"S11K-\"],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/matching/preview",
+        "responseStatus": 200,
+        "responseBytes": 103
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/select-all",
+        "bodyBytes": 283,
+        "body": "{\"expectedRevision\":1,\"operationId\":\"f39aae28-cef5-4bcd-a647-b5b524ffac46\",\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[\"S11K-\"],\"priceMin\":null,\"priceMax\":null},\"expectedMatchingCount\":1000,\"confirmedFingerprint\":\"09f07661daaa216eb1a04bbba4e290018952cc9c1ffbf02cfda7fc6139837d66\"}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/select-all",
+        "responseStatus": 200,
+        "responseBytes": 248
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+        "bodyBytes": 111,
+        "body": "{\"expectedRevision\":2,\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[\"S11K-\"],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+        "responseStatus": 200,
+        "responseBytes": 825
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+        "bodyBytes": 810,
+        "body": "{\"expectedRevision\":2,\"ids\":[\"003ab824-3ca3-3289-63b0-8dc062ce7e98\",\"00584297-a41b-3c28-d1a4-885f75614bea\",\"00c26870-df63-dd8c-9530-03380a4e5680\",\"00e4221f-ad20-4e3c-4739-46e8e4315b42\",\"018b0afd-4a8b-80b2-9199-73155324dc23\",\"01bad046-e471-a2af-2407-cecccbf25af5\",\"01bd7b4b-a636-5863-db7c-f64c1c8b954e\",\"01c83830-863f-c29d-3544-23f2a85a01bb\",\"01e891ae-323b-a609-a5e0-b23e8f41fe3b\",\"02654b84-8726-7d48-3304-95b8145f157c\",\"026862c7-2857-f44b-00e0-487c7b19b067\",\"02aec0ad-bb49-3feb-05b7-d5ee23403959\",\"02b9fb52-f8e6-49f6-335a-1da72ecd19de\",\"02d5fae0-ba38-b8a1-3e91-8ab4f87ec66a\",\"02e199bf-f546-af59-c227-5742eb1c6620\",\"02ec1484-5444-4386-ae03-a7132490966f\",\"0312e8a2-d92c-88d1-c652-3e8200ae9df3\",\"03562efd-bdc5-2a02-95ea-92634843a6e9\",\"046f4cf5-5198-42de-e288-382a99c94a4e\",\"047ba8da-c9c9-4bc1-996f-f1d003f7dd53\"]}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+        "responseStatus": 200,
+        "responseBytes": 781
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/confirm",
+        "bodyBytes": 22,
+        "body": "{\"expectedRevision\":2}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "bodyBytes": 0,
+        "body": null,
+        "method": "GET"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/confirm",
+        "responseStatus": 200,
+        "responseBytes": 377
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "responseStatus": 200,
+        "responseBytes": 195
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/revalidate",
+        "bodyBytes": 53,
+        "body": "{\"expectedSetRevision\":1,\"specialPriceMinor\":1000000}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/revalidate",
+        "responseStatus": 200,
+        "responseBytes": 362
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "bodyBytes": 0,
+        "body": null,
+        "method": "GET"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "responseStatus": 200,
+        "responseBytes": 195
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+        "bodyBytes": 146,
+        "body": "{\"requestId\":\"724faf23-1d43-4ef6-a807-9062782e9a26\",\"selectionSetId\":null,\"expectedSetRevision\":null,\"currency\":\"IRR\",\"specialPriceMinor\":1000000}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+        "bodyBytes": 104,
+        "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+        "responseStatus": 200,
+        "responseBytes": 245
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+        "bodyBytes": 113,
+        "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":10,\"searchTerms\":[\"S11M15-\"],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+        "responseStatus": 200,
+        "responseBytes": 827
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+        "responseStatus": 200,
+        "responseBytes": 436
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/probe",
+        "bodyBytes": 420,
+        "body": "{\"expectedRevision\":1,\"ids\":[\"00001d15-9238-ea74-5990-7073d4f80757\",\"000a83c2-3c5d-4653-26de-803db3ff85e9\",\"000b162e-8574-fc33-ebc3-8c35c1ba8cdc\",\"000ce5d2-8702-1eb2-10f5-68ebf6de3da7\",\"000d40f9-d2d0-7d30-6830-8c3ce56e8f0d\",\"000feb5a-b32f-1280-94f3-330530b325b6\",\"001a36f9-0e5a-b84a-caf7-53579a17c99e\",\"001c95b7-f0ec-d540-25eb-0141e2848ff7\",\"001de541-818e-7c72-5f04-f469c179e2ee\",\"002420de-6f45-67a5-7807-5e190a5cefdc\"]}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/probe",
+        "responseStatus": 200,
+        "responseBytes": 2
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/matching/preview",
+        "bodyBytes": 113,
+        "body": "{\"expectedRevision\":1,\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[\"S11M15-\"],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/matching/preview",
+        "responseStatus": 200,
+        "responseBytes": 104
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/select-all",
+        "bodyBytes": 286,
+        "body": "{\"expectedRevision\":1,\"operationId\":\"247bbcb0-ccaa-4a91-b274-d8106157b7cd\",\"query\":{\"page\":1,\"pageSize\":20,\"searchTerms\":[\"S11M15-\"],\"priceMin\":null,\"priceMax\":null},\"expectedMatchingCount\":15000,\"confirmedFingerprint\":\"bc5789f17f37ee40ba152456e2c1b96f3bd8a664125c67c0d347d00c88b234ba\"}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/select-all",
+        "responseStatus": 200,
+        "responseBytes": 249
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+        "bodyBytes": 113,
+        "body": "{\"expectedRevision\":2,\"query\":{\"page\":1,\"pageSize\":10,\"searchTerms\":[\"S11M15-\"],\"priceMin\":null,\"priceMax\":null}}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+        "responseStatus": 200,
+        "responseBytes": 436
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/probe",
+        "bodyBytes": 420,
+        "body": "{\"expectedRevision\":2,\"ids\":[\"00001d15-9238-ea74-5990-7073d4f80757\",\"000a83c2-3c5d-4653-26de-803db3ff85e9\",\"000b162e-8574-fc33-ebc3-8c35c1ba8cdc\",\"000ce5d2-8702-1eb2-10f5-68ebf6de3da7\",\"000d40f9-d2d0-7d30-6830-8c3ce56e8f0d\",\"000feb5a-b32f-1280-94f3-330530b325b6\",\"001a36f9-0e5a-b84a-caf7-53579a17c99e\",\"001c95b7-f0ec-d540-25eb-0141e2848ff7\",\"001de541-818e-7c72-5f04-f469c179e2ee\",\"002420de-6f45-67a5-7807-5e190a5cefdc\"]}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/probe",
+        "responseStatus": 200,
+        "responseBytes": 391
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/confirm",
+        "bodyBytes": 22,
+        "body": "{\"expectedRevision\":2}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a",
+        "bodyBytes": 0,
+        "body": null,
+        "method": "GET"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/confirm",
+        "responseStatus": 200,
+        "responseBytes": 378
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a",
+        "responseStatus": 200,
+        "responseBytes": 196
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a/revalidate",
+        "bodyBytes": 53,
+        "body": "{\"expectedSetRevision\":1,\"specialPriceMinor\":1000000}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a/revalidate",
+        "responseStatus": 200,
+        "responseBytes": 363
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a",
+        "bodyBytes": 0,
+        "body": null,
+        "method": "GET"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a",
+        "responseStatus": 200,
+        "responseBytes": 196
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "bodyBytes": 0,
+        "body": null,
+        "method": "GET"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "responseStatus": 200,
+        "responseBytes": 195
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/revalidate",
+        "bodyBytes": 53,
+        "body": "{\"expectedSetRevision\":1,\"specialPriceMinor\":1400000}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/revalidate",
+        "responseStatus": 200,
+        "responseBytes": 366
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/remove-invalid",
+        "bodyBytes": 106,
+        "body": "{\"expectedSetRevision\":1,\"specialPriceMinor\":1400000,\"operationId\":\"a9f89044-68ac-4440-85f7-ec11574cd7dc\"}",
+        "method": "POST"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/remove-invalid",
+        "responseStatus": 200,
+        "responseBytes": 194
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "bodyBytes": 0,
+        "body": null,
+        "method": "GET"
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+        "responseStatus": 200,
+        "responseBytes": 194
+      }
+    ],
+    "referencesRequests": [
+      {
+        "url": "/v1/admin/offers/references?includeId=00001d15-9238-ea74-5990-7073d4f80757&includeId=00003fb3-3f0b-1b7c-964f-a0c0ba795a50&includeId=00004c51-4085-3e63-7ce2-f7b4d36f7a7c&includeId=00005fd9-307d-ca6c-20e0-3fbcded9020d&includeId=000082a1-856c-3485-f2ff-9c383c25f3e8&includeId=0000aaf7-ed67-c49d-2ec8-124c6dbc26f3&includeId=0000b782-1da8-f2aa-e439-7443d75da416&includeId=0000d238-6c78-4e9b-6a11-b02857148752&includeId=00011bcd-768d-52c3-fdcf-f6ffeab0fb8d&includeId=00012600-e23d-5856-639b-0ef24e2c142f&includeId=00012cc2-36e5-c1ae-4221-bd70cee42bb6&includeId=000137b3-9336-9537-5253-0a590c8bcbcc&includeId=00015ecd-f519-87ff-16cb-61a8f0a0bfad&includeId=00017db9-9a88-88ad-ec01-5b6550b36c9b&includeId=0001959c-1874-1948-fe62-c6a52c06362f&includeId=0001a572-c2fc-9b74-77b2-328e23185c01&includeId=0001c1c9-2532-227f-ce3a-c9a2d468fd70&includeId=0001cfd8-b2c6-7eea-12d9-91df20e6f5f9&includeId=00020c01-803d-fba0-8bec-50dddbbb98f6&includeId=0002156e-4d5d-25eb-da5e-6aa41164a0ae",
+        "bodyBytes": 0,
+        "body": null
+      },
+      {
+        "url": "/v1/admin/offers/references?includeId=003ab824-3ca3-3289-63b0-8dc062ce7e98&includeId=00584297-a41b-3c28-d1a4-885f75614bea&includeId=00c26870-df63-dd8c-9530-03380a4e5680&includeId=00e4221f-ad20-4e3c-4739-46e8e4315b42&includeId=018b0afd-4a8b-80b2-9199-73155324dc23&includeId=01bad046-e471-a2af-2407-cecccbf25af5&includeId=01bd7b4b-a636-5863-db7c-f64c1c8b954e&includeId=01c83830-863f-c29d-3544-23f2a85a01bb&includeId=01e891ae-323b-a609-a5e0-b23e8f41fe3b&includeId=02654b84-8726-7d48-3304-95b8145f157c&includeId=026862c7-2857-f44b-00e0-487c7b19b067&includeId=02aec0ad-bb49-3feb-05b7-d5ee23403959&includeId=02b9fb52-f8e6-49f6-335a-1da72ecd19de&includeId=02d5fae0-ba38-b8a1-3e91-8ab4f87ec66a&includeId=02e199bf-f546-af59-c227-5742eb1c6620&includeId=02ec1484-5444-4386-ae03-a7132490966f&includeId=0312e8a2-d92c-88d1-c652-3e8200ae9df3&includeId=03562efd-bdc5-2a02-95ea-92634843a6e9&includeId=046f4cf5-5198-42de-e288-382a99c94a4e&includeId=047ba8da-c9c9-4bc1-996f-f1d003f7dd53",
+        "bodyBytes": 0,
+        "body": null
+      },
+      {
+        "url": "/v1/admin/offers/references?includeId=003ab824-3ca3-3289-63b0-8dc062ce7e98&includeId=00584297-a41b-3c28-d1a4-885f75614bea&includeId=00c26870-df63-dd8c-9530-03380a4e5680&includeId=00e4221f-ad20-4e3c-4739-46e8e4315b42&includeId=018b0afd-4a8b-80b2-9199-73155324dc23&includeId=01bad046-e471-a2af-2407-cecccbf25af5&includeId=01bd7b4b-a636-5863-db7c-f64c1c8b954e&includeId=01c83830-863f-c29d-3544-23f2a85a01bb&includeId=01e891ae-323b-a609-a5e0-b23e8f41fe3b&includeId=02654b84-8726-7d48-3304-95b8145f157c&includeId=026862c7-2857-f44b-00e0-487c7b19b067&includeId=02aec0ad-bb49-3feb-05b7-d5ee23403959&includeId=02b9fb52-f8e6-49f6-335a-1da72ecd19de&includeId=02d5fae0-ba38-b8a1-3e91-8ab4f87ec66a&includeId=02e199bf-f546-af59-c227-5742eb1c6620&includeId=02ec1484-5444-4386-ae03-a7132490966f&includeId=0312e8a2-d92c-88d1-c652-3e8200ae9df3&includeId=03562efd-bdc5-2a02-95ea-92634843a6e9&includeId=046f4cf5-5198-42de-e288-382a99c94a4e&includeId=047ba8da-c9c9-4bc1-996f-f1d003f7dd53",
+        "bodyBytes": 0,
+        "body": null
+      },
+      {
+        "url": "/v1/admin/offers/references?includeId=00001d15-9238-ea74-5990-7073d4f80757&includeId=00003fb3-3f0b-1b7c-964f-a0c0ba795a50&includeId=00004c51-4085-3e63-7ce2-f7b4d36f7a7c&includeId=00005fd9-307d-ca6c-20e0-3fbcded9020d&includeId=000082a1-856c-3485-f2ff-9c383c25f3e8&includeId=0000aaf7-ed67-c49d-2ec8-124c6dbc26f3&includeId=0000b782-1da8-f2aa-e439-7443d75da416&includeId=0000d238-6c78-4e9b-6a11-b02857148752&includeId=00011bcd-768d-52c3-fdcf-f6ffeab0fb8d&includeId=00012600-e23d-5856-639b-0ef24e2c142f&includeId=00012cc2-36e5-c1ae-4221-bd70cee42bb6&includeId=000137b3-9336-9537-5253-0a590c8bcbcc&includeId=00015ecd-f519-87ff-16cb-61a8f0a0bfad&includeId=00017db9-9a88-88ad-ec01-5b6550b36c9b&includeId=0001959c-1874-1948-fe62-c6a52c06362f&includeId=0001a572-c2fc-9b74-77b2-328e23185c01&includeId=0001c1c9-2532-227f-ce3a-c9a2d468fd70&includeId=0001cfd8-b2c6-7eea-12d9-91df20e6f5f9&includeId=00020c01-803d-fba0-8bec-50dddbbb98f6&includeId=0002156e-4d5d-25eb-da5e-6aa41164a0ae",
+        "bodyBytes": 0,
+        "body": null
+      },
+      {
+        "url": "/v1/admin/offers/references?includeId=00001d15-9238-ea74-5990-7073d4f80757&includeId=000a83c2-3c5d-4653-26de-803db3ff85e9&includeId=000b162e-8574-fc33-ebc3-8c35c1ba8cdc&includeId=000ce5d2-8702-1eb2-10f5-68ebf6de3da7&includeId=000d40f9-d2d0-7d30-6830-8c3ce56e8f0d&includeId=000feb5a-b32f-1280-94f3-330530b325b6&includeId=001a36f9-0e5a-b84a-caf7-53579a17c99e&includeId=001c95b7-f0ec-d540-25eb-0141e2848ff7&includeId=001de541-818e-7c72-5f04-f469c179e2ee&includeId=002420de-6f45-67a5-7807-5e190a5cefdc",
+        "bodyBytes": 0,
+        "body": null
+      },
+      {
+        "url": "/v1/admin/offers/references?includeId=00001d15-9238-ea74-5990-7073d4f80757&includeId=000a83c2-3c5d-4653-26de-803db3ff85e9&includeId=000b162e-8574-fc33-ebc3-8c35c1ba8cdc&includeId=000ce5d2-8702-1eb2-10f5-68ebf6de3da7&includeId=000d40f9-d2d0-7d30-6830-8c3ce56e8f0d&includeId=000feb5a-b32f-1280-94f3-330530b325b6&includeId=001a36f9-0e5a-b84a-caf7-53579a17c99e&includeId=001c95b7-f0ec-d540-25eb-0141e2848ff7&includeId=001de541-818e-7c72-5f04-f469c179e2ee&includeId=002420de-6f45-67a5-7807-5e190a5cefdc",
+        "bodyBytes": 0,
+        "body": null
+      }
+    ],
+    "scale": {
+      "k1": {
+        "previewMs": 434,
+        "selectMs": 873,
+        "commitMs": 121
+      },
+      "k15": {
+        "previewMs": 606,
+        "selectMs": 856,
+        "commitMs": 851
+      }
+    },
+    "summary": {
+      "selectionCalls": 58,
+      "maxRequestBodyBytes": 810,
+      "maxIdArrayInRequests": 20,
+      "maxResponseBytes": 827,
+      "selectionRequestBodies": [
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+          "bytes": 146
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+          "bytes": 104
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+          "bytes": 810
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+          "bytes": 111
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+          "bytes": 810
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/matching/preview",
+          "bytes": 111
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/select-all",
+          "bytes": 283
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/candidates/query",
+          "bytes": 111
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/probe",
+          "bytes": 810
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-bd75-7000-9cf9-c014453b30cf/confirm",
+          "bytes": 22
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+          "bytes": 0
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/revalidate",
+          "bytes": 53
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+          "bytes": 0
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+          "bytes": 146
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+          "bytes": 104
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+          "bytes": 113
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/probe",
+          "bytes": 420
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/matching/preview",
+          "bytes": 113
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/select-all",
+          "bytes": 286
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/candidates/query",
+          "bytes": 113
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/probe",
+          "bytes": 420
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a274fb-cfa2-7000-9e84-bcc6d30f5927/confirm",
+          "bytes": 22
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a",
+          "bytes": 0
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a/revalidate",
+          "bytes": 53
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-d72c-7000-9642-c049cd55ea6a",
+          "bytes": 0
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+          "bytes": 0
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/revalidate",
+          "bytes": 53
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956/remove-invalid",
+          "bytes": 106
+        },
+        {
+          "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a274fb-c593-7000-878d-aa9738305956",
+          "bytes": 0
+        }
+      ],
+      "referencesRequests": 6
+    }
+  }
+}

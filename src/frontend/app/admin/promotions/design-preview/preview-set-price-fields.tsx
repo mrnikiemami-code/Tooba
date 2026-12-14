@@ -1,19 +1,30 @@
 "use client";
 
 /**
- * S11-A: explicit special-price authoring.
- * Unit mode selects real offers through the central grid; bundle mode selects one catalog-owned
- * bundle through the same grid with the local-options adapter (preview-only sample catalog).
+ * S11-A: SetPrice authoring on the canonical common-price model.
+ * Unit mode: one special price + server-owned eligible-offer selection set (never embedded IDs).
+ * Bundle mode: one catalog-owned bundle via the central grid with read-only structure.
  */
-import { Button, Field, Input } from "../../../../design-system";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Button, Field, Input, type AppGridServerSelectionCommit, type AppGridServerSelectionLabels,
+} from "../../../../design-system";
+import type { GridColumnDef } from "../../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
-import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
 import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
+import { loadPromotionReferencePage } from "../../../../features/admin-promotions/index.ts";
+import {
+  BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionScope,
+} from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
+import { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "../../../../features/admin-promotions/api/benefit-offer-selection-adapter.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
 import {
   PREVIEW_SET_PRICE_BUNDLES, previewBundleApplicableNormal, previewBundleChoiceRange, previewBundleDefinition,
   previewBundleFixedTotal, previewBundleSupported, type PreviewBundleDefinition,
@@ -33,10 +44,157 @@ function integer(raw:string):number|undefined {
   const n=Number(normalized);return Number.isSafeInteger(n)?n:undefined;
 }
 
+type ScopeState = { status: "ready"; scope: BenefitOfferSelectionScope } | { status: "loading" } | { status: "unavailable" };
+
+function useSelectionScope(sellerId?: string): ScopeState {
+  const [state, setState] = useState<ScopeState>(() => !sellerId
+    ? { status: "ready", scope: { kind: "platform" } }
+    : { status: "loading" });
+  useEffect(() => {
+    let alive = true;
+    if (!sellerId) { setState({ status: "ready", scope: { kind: "platform" } }); return () => { alive = false; }; }
+    setState({ status: "loading" });
+    void resolvePreviewSelectionScope(sellerId).then((scope) => {
+      if (alive) setState(scope ? { status: "ready", scope } : { status: "unavailable" });
+    });
+    return () => { alive = false; };
+  }, [sellerId]);
+  return state;
+}
+
+function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, onChange, m, refM, fmt, money, registry }:
+  { reward: PreviewReward; currency: string; currencyLabel: string; sellerId?: string; locale: PreviewLocale;
+    onChange: (reward: PreviewReward) => void; m: ReturnType<typeof promotionPreviewMessagesFor>;
+    refM: ReturnType<typeof promotionReferenceMessagesFor>;
+    fmt: Intl.NumberFormat; money: (n: number) => string; registry: ReturnType<typeof useRegistryLocale> }) {
+  const price = reward.kind === "line-target-price" ? reward.priceMinor : 0;
+  const selection = reward.kind === "line-target-price" ? reward.design?.offerSelection ?? null : null;
+  const legacy = reward.kind === "line-target-price" && !selection && (reward.design?.offerPrices?.length ?? 0) > 0;
+  const scopeState = useSelectionScope(sellerId);
+  const scopeKey = scopeState.status === "ready" ? (scopeState.scope.kind === "platform" ? "platform" : scopeState.scope.sellerPartyId) : "";
+
+  useEffect(() => {
+    if (legacy || !selection || scopeState.status !== "ready") return;
+    let alive = true;
+    const api = createBenefitOfferSelectionApi(scopeState.scope);
+    void api.getSet(selection.selectionSetId).then((set) => {
+      if (!alive) return;
+      if (set.revision !== selection.setRevision || set.memberCount !== selection.memberCount || set.currency !== selection.currency) {
+        onChange({ ...reward, design: { ...reward.design, offerSelection: {
+          ...selection, setRevision: set.revision, memberCount: set.memberCount, currency: set.currency,
+        } } } as PreviewReward);
+      }
+    }).catch(() => undefined);
+    return () => { alive = false; };
+    // Only the server identity drives the metadata refresh; the reward object is read at effect time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacy, selection?.selectionSetId, scopeKey]);
+
+  const canSelect = !legacy && price > 0 && currency.length === 3 && scopeState.status === "ready";
+
+  const buildBinding = () => {
+    if (!canSelect || scopeState.status !== "ready" || legacy || reward.kind !== "line-target-price") return null;
+    const api = createBenefitOfferSelectionApi(scopeState.scope);
+    const resolveRows = async (ids: readonly string[]): Promise<OwnerRef[]> => {
+      if (ids.length === 0) return [];
+      try {
+        const page = await loadPromotionReferencePage("offer", "", 1, [...ids]);
+        const byId = new Map(page.rows.map((row) => [row.id, row]));
+        return ids.map((id): OwnerRef => {
+          const row = byId.get(id);
+          if (!row) return { id, label: refM.refUnavailablePrefix + id, source: "unavailable" };
+          return { id, label: row.label || refM.refUnavailablePrefix + id, source: row.source, price: row.price, offer: row.offer };
+        });
+      } catch {
+        return ids.map((id): OwnerRef => ({ id, label: refM.refUnavailablePrefix + id, source: "unavailable" }));
+      }
+    };
+    const created = createBenefitOfferSelectionAdapter(api, {
+      selectionSetId: selection?.selectionSetId ?? null,
+      expectedSetRevision: selection?.setRevision ?? null,
+      currency, specialPriceMinor: price,
+    }, resolveRows);
+    const columns: GridColumnDef<OwnerRef>[] = [
+      { id: "label", header: refM.refColumn, accessor: (row) => row.label, width: 420, minWidth: 160,
+        sortable: false, filterable: true, filterKind: "text", hideable: false, resizable: false, reorderable: false },
+      { id: "price", header: m.spCurrent, width: 160, minWidth: 120, sortable: false, filterable: false, hideable: false,
+        resizable: false, reorderable: false,
+        accessor: (row) => row.price && row.price.amount !== null ? `${fmt.format(row.price.amount)}${currencyLabel ? " " + currencyLabel : ""}` : m.dash },
+    ];
+    const resolveError = (error: unknown): string => {
+      const code = error instanceof BenefitOfferSelectionApiError ? error.code : "";
+      switch (code) {
+        case "promotion.benefit_selection.offer_ineligible": return m.spOfferIneligible;
+        case "promotion.benefit_selection.matching_changed": return m.spMatchingChanged;
+        case "promotion.benefit_selection.selection_stale": return m.spSelectionStale;
+        case "promotion.benefit_selection.empty": return m.spSelectionRequired;
+        case "promotion.benefit_selection.session_missing":
+        case "promotion.benefit_selection.set_missing": return m.spSelectionSessionLost;
+        case "promotion.authoring.revision_conflict": return m.spRevisionConflict;
+        default: return m.spSelectionError;
+      }
+    };
+    const labels: AppGridServerSelectionLabels = {
+      selectAllMatchingLabel: m.targetSelectAll,
+      resultCountLabel: (n) => `${fmt.format(n)} ${m.spRowNoun}`,
+      description: () => m.spSelectAllDescription,
+      confirmationTitle: m.spSelectAllConfirmTitle,
+      confirmationDescription: (n) => promotionPreviewText(m.spSelectAllConfirmDesc, { count: fmt.format(n) }),
+      confirmLabel: refM.refConfirm, cancelLabel: refM.refCancel, processingLabel: m.targetSelectAll,
+      completedLabel: (n) => promotionPreviewText(m.spSelectAllCompleted, { count: fmt.format(n) }),
+      clearLabel: refM.refClear, errorLabel: m.spSelectionError, sessionErrorLabel: m.spSessionError,
+      resolveError, retryLabel: m.spRetry,
+    };
+    const onCommitted = (commit: AppGridServerSelectionCommit) => {
+      const setRevision = (commit as BenefitOfferSelectionCommit).setRevision;
+      onChange({ ...reward, design: { ...reward.design, offerSelection: {
+        selectionSetId: commit.selectionId, setRevision, memberCount: commit.selectedCount, currency, specialPriceMinor: price,
+      } } } as PreviewReward);
+    };
+    return { adapter: created.adapter, queryAdapter: created.queryAdapter, columns, labels, onCommitted };
+  };
+
+  if (legacy) {
+    return <div className="min-w-0 text-start" data-testid="benefit-editor-setprice-legacy">
+      <p role="note" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs text-muted">{m.spLegacyUnitNote}</p>
+    </div>;
+  }
+
+  return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice-unit">
+    <div className="max-w-xs">
+      <Field id={`${reward.id}-common-price`} label={m.spCommonPrice}>
+        <div className="relative min-w-0">
+          <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start pe-20"
+            data-testid="sp-common-price-input" value={price === 0 ? "" : String(price)} placeholder="0"
+            onChange={(event) => {
+              const parsed = integer(event.target.value);
+              if (parsed !== undefined) onChange({ ...reward, priceMinor: parsed } as PreviewReward);
+            }} />
+          {currencyLabel ? <span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] text-muted">{currencyLabel}</span> : null}
+        </div>
+      </Field>
+    </div>
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
+      <span className="text-xs font-bold" data-testid="sp-selected-count">{m.spSelectedOffers}: {fmt.format(selection?.memberCount ?? 0)}</span>
+      {canSelect && scopeState.status === "ready" ? (
+        <OwnerReferencePicker kind="offer" label={m.spEligibleTab} value={[]} locale={locale}
+          triggerLabel={m.targetManage} triggerTone="primary" triggerTestId="sp-manage-offers"
+          onChange={() => undefined}
+          createServer={() => buildBinding()!} />
+      ) : null}
+      {selection && selection.memberCount > 0 ? (
+        <Button type="button" tone="ghost" className="px-2 text-xs text-danger" data-testid="sp-clear-offers"
+          onClick={() => onChange({ ...reward, design: { ...reward.design, offerSelection: null } } as PreviewReward)}>{m.targetClear}</Button>
+      ) : null}
+    </div>
+  </div>;
+}
+
 export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
+  const refM=promotionReferenceMessagesFor(active.culture);
   const fmt=new Intl.NumberFormat(active.culture);
   const money=(n:number)=>`${fmt.format(n)}${currencyLabel?" "+currencyLabel:""}`;
   if(reward.kind!=="line-target-price"&&reward.kind!=="bundle-price")return null;
@@ -44,102 +202,27 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
   const labelOf=(id:string)=>resolveRegistryFixtureLabel(PREVIEW_OFFERS.find(o=>o.id===id)?.labels,registry,m.dash);
   const bundleLabel=(bundle:PreviewBundleDefinition)=>resolveRegistryFixtureLabel(bundle.labels,registry,m.spBundle);
 
-  /** Precise rejection reasons for the central MessageBox; never a generic offer error. */
-  const offerRejection=(items:readonly OwnerRef[]):string|null=>{
-    if(items.length>200)return m.targetExplicitLimit;
-    if(!currency)return m.spCampaignCurrencyMissing;
-    if(new Set(items.map(item=>item.id)).size!==items.length)return m.spOfferIdentityInvalid;
-    for(const item of items){
-      if(item.source!=="reference"||!item.id.trim()||!item.label.trim())return m.spOfferIdentityInvalid;
-      if(!item.price||item.price.amount===null||!Number.isSafeInteger(item.price.amount)||item.price.amount<=0)return m.spOfferPriceUnavailable;
-      if(!item.price.currency||item.price.currency!==currency)return m.spOfferCurrencyMismatch;
-      if(sellerId&&item.price.sellerId!==sellerId)return m.spOfferSellerScope;
-    }
-    return null;
-  };
-  const bundleRejection=(items:readonly OwnerRef[]):string|null=>{
-    if(items.length>1)return m.spOfferIdentityInvalid;
-    const bundle=items[0]?previewBundleDefinition(items[0].id):null;
-    if(items[0]&&(!bundle||!previewBundleSupported(bundle)))return m.spBundleUnsupported;
-    if(bundle&&sellerId&&bundle.sellerPartyId!==sellerId)return m.spBundleSellerScope;
-    if(bundle&&!currency)return m.spCampaignCurrencyMissing;
-    if(bundle&&bundle.currency!==currency)return m.spBundleCurrencyMismatch;
-    return null;
-  };
-
   const switchMode=(next:"unit"|"bundle")=>{
     if(next===mode)return;
-    onChange((next==="unit"?{kind:"line-target-price",id:reward.id,funding:reward.funding,priceMinor:0,target:{kind:"offer",ids:[]},design:{targetMode:"selected",offerPrices:[],specialPriceQtyCap:null}}:
+    onChange((next==="unit"?{kind:"line-target-price",id:reward.id,funding:reward.funding,priceMinor:0,target:{kind:"offer",ids:[]},design:{targetMode:"selected",offerSelection:null,specialPriceQtyCap:null}}:
       {kind:"bundle-price",id:reward.id,funding:reward.funding,priceMinor:0,bundleOfferIds:[],completeness:"all-of",chooseCount:null,design:{specialPriceQtyCap:null}}) as PreviewReward);
   };
+
+  const header=<PriceRadio<"unit"|"bundle"> name={reward.id+"-price-mode"} label={m.spMode} value={mode} options={[{value:"unit",label:m.spUnit},{value:"bundle",label:m.spBundle}]} onChange={switchMode}/>;
+
+  if(reward.kind==="line-target-price"){
+    return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
+      {header}
+      <UnitCommonPrice reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale}
+        onChange={onChange} m={m} refM={refM} fmt={fmt} money={money} registry={registry}/>
+    </div>;
+  }
 
   const priceInput=(id:string,value:number,change:(n:number)=>void)=><div className="relative min-w-0">
     <Input type="text" inputMode="numeric" dir={active.direction} className="!text-start pe-20" data-testid={id} value={value===0?"":String(value)} placeholder="0"
       onChange={event=>{const n=integer(event.target.value);if(n!==undefined)change(n);}}/>
     {currencyLabel?<span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] text-muted">{currencyLabel}</span>:null}
   </div>;
-
-  const clearUnit=()=>onChange({...reward,target:{kind:"offer",ids:[]},design:{...reward.design,offerPrices:[]}} as PreviewReward);
-
-  if(reward.kind==="line-target-price"){
-    const rows=reward.design?.offerPrices??[];
-    const selected:OwnerRef[]=rows.map(row=>({
-      id:row.offerId,label:row.label??labelOf(row.offerId),source:"reference",
-      price:{amount:row.currentMinor??null,currency:row.currency??"",sellerId:row.sellerId??""},
-      offer:{productTitle:row.productTitle,variantLabel:row.variantLabel,sellerLabel:row.sellerLabel},
-    }));
-    const mergeSelection=(items:OwnerRef[])=>{
-      const existing=new Map(rows.map(row=>[row.offerId,row]));
-      const nextRows=items.map(item=>{
-        const prior=existing.get(item.id);
-        return {
-          offerId:item.id,
-          priceMinor:prior?.priceMinor??0,
-          currentMinor:item.price?.amount??undefined,
-          currency:item.price?.currency||undefined,
-          sellerId:item.price?.sellerId||undefined,
-          label:item.label,
-          productTitle:item.offer?.productTitle??prior?.productTitle,
-          variantLabel:item.offer?.variantLabel??prior?.variantLabel,
-          sellerLabel:item.offer?.sellerLabel??prior?.sellerLabel,
-        };
-      });
-      onChange({...reward,target:{kind:"offer",ids:nextRows.map(row=>row.offerId)},design:{...reward.design,offerPrices:nextRows}} as PreviewReward);
-    };
-    const patchRow=(offerId:string,patch:{priceMinor:number})=>{
-      onChange({...reward,design:{...reward.design,offerPrices:rows.map(row=>row.offerId===offerId?{...row,...patch}:row)}});
-    };
-    return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
-      <PriceRadio<"unit"|"bundle"> name={reward.id+"-price-mode"} label={m.spMode} value={mode} options={[{value:"unit",label:m.spUnit},{value:"bundle",label:m.spBundle}]} onChange={switchMode}/>
-      <div className="space-y-2" data-testid="promotion-preview-setprice-unit">
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
-          <span className="text-xs font-bold" data-testid="sp-offer-count">{m.spOfferTable}: {fmt.format(rows.length)}</span>
-          <OwnerReferencePicker kind="offer" label={m.spOfferTable} value={selected} locale={locale} sellerId={sellerId}
-            triggerLabel={m.targetManage} triggerTone="primary" triggerTestId="sp-manage-offers"
-            validateExplicitSelection={offerRejection} onChange={mergeSelection}/>
-          {rows.length>0?<Button type="button" tone="ghost" className="px-2 text-xs text-danger" onClick={clearUnit} data-testid="sp-clear-offers">{m.targetClear}</Button>:null}
-        </div>
-        {rows.length===0?null:<div className="space-y-1.5" data-testid="sp-offer-table">
-          <div className="hidden gap-2 px-2 text-[10px] font-bold text-muted sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <span>{m.spTableProduct}</span><span>{m.spTableVariant}</span><span>{m.spTableSeller}</span><span>{m.spCurrent}</span><span>{m.spSpecial}</span><span aria-hidden/>
-          </div>
-          {rows.map(row=><div key={row.offerId} className="grid min-w-0 items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" data-testid={`sp-offer-row-${row.offerId}`}>
-            <div className="min-w-0"><span className="block text-[10px] text-muted sm:hidden">{m.spTableProduct}</span><span className="min-w-0 break-words text-sm font-medium">{row.productTitle||m.dash}</span></div>
-            <div className="min-w-0"><span className="block text-[10px] text-muted sm:hidden">{m.spTableVariant}</span><span className="min-w-0 break-words text-xs text-muted">{row.variantLabel||m.dash}</span></div>
-            <div className="min-w-0"><span className="block text-[10px] text-muted sm:hidden">{m.spTableSeller}</span><span className="min-w-0 break-words text-xs text-muted">{row.sellerLabel||m.dash}</span></div>
-            <div className="min-w-0"><span className="block text-[10px] text-muted sm:hidden">{m.spCurrent}</span><span className="text-xs font-medium" dir="ltr">{row.currentMinor!==undefined&&row.currentMinor>0?money(row.currentMinor):m.dash}</span></div>
-            <div className="min-w-0"><span className="block text-[10px] text-muted sm:hidden">{m.spSpecial}</span>
-              {priceInput(`sp-price-${row.offerId}-input`,row.priceMinor,n=>patchRow(row.offerId,{priceMinor:n}))}
-            </div>
-            <Button type="button" tone="ghost" className="justify-self-start px-2 text-xs text-danger sm:justify-self-end" data-testid={`sp-remove-${row.offerId}`}
-              onClick={()=>onChange({...reward,target:{kind:"offer",ids:rows.filter(item=>item.offerId!==row.offerId).map(item=>item.offerId)},design:{...reward.design,offerPrices:rows.filter(item=>item.offerId!==row.offerId)}})}>
-              {m.remove}
-            </Button>
-          </div>)}
-        </div>}
-      </div>
-    </div>;
-  }
 
   const bundle=previewBundleDefinition(reward.design?.bundleId);
   const supported=bundle!==null&&previewBundleSupported(bundle);
@@ -149,8 +232,17 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
   const options=PREVIEW_SET_PRICE_BUNDLES.filter(item=>item.available&&(!sellerId||item.sellerPartyId===sellerId))
     .map(item=>({id:item.id,label:bundleLabel(item),source:"reference" as const}));
   const pickerValue:OwnerRef[]=bundle?[{id:bundle.id,label:bundleLabel(bundle),source:"reference"}]:[];
+  const bundleRejection=(items:readonly OwnerRef[]):string|null=>{
+    if(items.length>1)return m.spOfferIdentityInvalid;
+    const picked=items[0]?previewBundleDefinition(items[0].id):null;
+    if(items[0]&&(!picked||!previewBundleSupported(picked)))return m.spBundleUnsupported;
+    if(picked&&sellerId&&picked.sellerPartyId!==sellerId)return m.spBundleSellerScope;
+    if(picked&&!currency)return m.spCampaignCurrencyMissing;
+    if(picked&&picked.currency!==currency)return m.spBundleCurrencyMismatch;
+    return null;
+  };
   return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
-    <PriceRadio<"unit"|"bundle"> name={reward.id+"-price-mode"} label={m.spMode} value={mode} options={[{value:"unit",label:m.spUnit},{value:"bundle",label:m.spBundle}]} onChange={switchMode}/>
+    {header}
     <div className="space-y-2" data-testid="promotion-preview-setprice-bundle">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2">
         <span className="min-w-0 break-words text-sm font-medium" data-testid="sp-bundle-name">{bundle?bundleLabel(bundle):m.spBundleNone}</span>
@@ -191,3 +283,6 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
 function bundleStructureLabel(structure: "fixed" | "choice", m: ReturnType<typeof promotionPreviewMessagesFor>): string {
   return structure === "fixed" ? m.spBundleFixedStructure : m.spBundleChoiceStructure;
 }
+
+// Keep the shared scope resolver referenced for callers constructing save-time revalidation.
+export { resolvePreviewSelectionScope };

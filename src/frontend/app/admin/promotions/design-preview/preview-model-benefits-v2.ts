@@ -89,7 +89,7 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
     case "fixed":
       return { kind: "line-fixed", id, funding: fundingPlan, amountMinor: 0, capMinor: null, target: { kind: "all" }, design: { targetMode: baseTarget.mode, amountBasis: "total" } };
     case "set-price":
-      return { kind: "line-target-price", id, funding: fundingPlan, priceMinor: 0, target: { kind: "offer", ids: [] }, design: { targetMode: "selected", offerPrices: [], specialPriceQtyCap: null } };
+      return { kind: "line-target-price", id, funding: fundingPlan, priceMinor: 0, target: { kind: "offer", ids: [] }, design: { targetMode: "selected", offerSelection: null, specialPriceQtyCap: null } };
     case "tiered":
       return { kind: "quantity-tier", id, funding: fundingPlan, target: { kind: "all" }, tiers: [previewNewTierBenefitRow(`${id}-t1`, "quantity")], mode: "all-units", repeatEvery: null, repeatCap: null };
     case "gift-product":
@@ -114,7 +114,7 @@ export type PreviewBenefitIssueCode =
   | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "repeat-invalid"
   | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
   | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid"
-  | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal";
+  | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
 export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null };
 
@@ -154,7 +154,20 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       break;
     case "line-target-price": {
       const rows = reward.design?.offerPrices ?? [];
-      if (rows.length === 0) { issues.add("price-no-offers"); break; }
+      if (rows.length === 0) {
+        // Canonical common-price authoring: one special price + server-owned selection set reference.
+        if (!Number.isSafeInteger(reward.priceMinor) || reward.priceMinor <= 0) issues.add("price-no-offers");
+        const selection = reward.design?.offerSelection;
+        if (!selection || !selection.selectionSetId || !Number.isSafeInteger(selection.memberCount) || selection.memberCount <= 0) issues.add("selection-missing");
+        else if (context.currency !== undefined) {
+          if (!context.currency) issues.add("price-campaign-currency");
+          else if (selection.currency !== context.currency) issues.add("price-currency");
+        }
+        if (reward.design?.specialPriceQtyCap !== undefined && reward.design.specialPriceQtyCap !== null
+            && (!Number.isSafeInteger(reward.design.specialPriceQtyCap) || reward.design.specialPriceQtyCap <= 0)) issues.add("price-cap-invalid");
+        break;
+      }
+      // Historical per-offer configuration: preserved and validated unchanged (never silently migrated).
       if (rows.length > 200) issues.add("price-row-mismatch");
       const ids = reward.target.kind === "offer" ? reward.target.ids : [];
       if (reward.target.kind !== "offer" || ids.length !== rows.length || new Set(ids).size !== ids.length || new Set(rows.map(row => row.offerId)).size !== rows.length || rows.some(row => !ids.includes(row.offerId))) issues.add("price-row-mismatch");

@@ -1,0 +1,6 @@
+TRUNCATE TABLE
+ offers_total | s11_offers | prices_total | selection_sets | selection_members | selection_sessions | selection_operations 
+--------------+------------+--------------+----------------+-------------------+--------------------+----------------------
+         3328 |          0 |         6148 |              0 |                 0 |                  0 |                    0
+(1 row)
+

@@ -81,11 +81,18 @@ test("SetPrice authoring keeps rejection copy central and language-neutral", () 
   const dir = "../../app/admin/promotions/design-preview/";
   const fields = readFileSync(new URL(dir + "preview-set-price-fields.tsx", import.meta.url), "utf8");
   const model = readFileSync(new URL(dir + "preview-model-set-price.ts", import.meta.url), "utf8");
-  for (const key of ["spOfferIdentityInvalid", "spOfferPriceUnavailable", "spOfferCurrencyMismatch", "spOfferSellerScope", "spCampaignCurrencyMissing", "spBundleUnsupported", "spBundleSellerScope", "spBundleCurrencyMismatch"]) {
+  for (const key of ["spOfferIdentityInvalid", "spCampaignCurrencyMissing", "spBundleUnsupported", "spBundleSellerScope", "spBundleCurrencyMismatch", "spOfferIneligible", "spMatchingChanged", "spSelectionStale", "spSelectionRequired", "spSelectionSessionLost", "spRevisionConflict", "spSelectionError"]) {
     assert.match(fields, new RegExp(key), "rejection copy must come from the central dictionary: " + key);
   }
   // Persian/Arabic digit literals used for numeric normalization are not copy.
   assert.doesNotMatch(fields, /["'](?![۰-۹٠-٩])[آ-یءأؤإئ]{4,}/, "no hardcoded Persian copy in SetPrice fields");
   assert.doesNotMatch(fields, /\b(?:locale|culture)\s*===?\s*["'](?:fa|en|ru)["']/, "no binary language branches in SetPrice fields");
   assert.doesNotMatch(model, /\blanguageId\b|\.culture\b|\.direction\b/, "SetPrice math stays language-neutral");
+  const featureFiles = ["benefit-offer-selection-api.ts", "benefit-offer-selection-adapter.ts", "benefit-offer-selection-scope.ts"];
+  for (const name of featureFiles) {
+    const source = readFileSync(new URL("../../features/admin-promotions/api/" + name, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /\b(?:locale|culture|language)\s*===?\s*["'](?:fa|en|ru)["']/, name + " must not infer language from a binary branch");
+    assert.doesNotMatch(source, /\blanguageId\s*(?:\]|\?\?)/, name + " must not index or invent language identities");
+    assert.doesNotMatch(source, /["'](?![۰-۹٠-٩])[آ-یءأؤإئ]{4,}/, name + " must not hardcode Persian copy");
+  }
 });

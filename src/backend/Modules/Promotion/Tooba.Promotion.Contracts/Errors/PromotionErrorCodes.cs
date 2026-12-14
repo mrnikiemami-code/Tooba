@@ -53,6 +53,16 @@ public static class PromotionErrorCodes
 
         // Platform-side outbox translation fault.
         OutboxUnmappedEventType,
+
+        // Benefit-target offer selection (SetPrice authoring).
+        BenefitSelectionInvalid,
+        BenefitSelectionOfferIneligible,
+        BenefitSelectionMatchingChanged,
+        BenefitSelectionSelectionStale,
+        BenefitSelectionSetMissing,
+        BenefitSelectionSessionMissing,
+        BenefitSelectionEmpty,
+        BenefitSelectionMarketUnavailable,
     };
 
     private static readonly HashSet<string> DomainInvariantCodes = new(StringComparer.Ordinal)
@@ -239,4 +249,28 @@ public static class PromotionErrorCodes
 
     /// <summary>The promotion type translation display name is required.</summary>
     public const string TranslationNameRequired = "promotion.translation.name_required";
+
+    /// <summary>The benefit offer selection request is invalid.</summary>
+    public const string BenefitSelectionInvalid = "promotion.benefit_selection.invalid";
+
+    /// <summary>One or more explicitly added offers are not eligible for the configured special price.</summary>
+    public const string BenefitSelectionOfferIneligible = "promotion.benefit_selection.offer_ineligible";
+
+    /// <summary>The eligible matching population changed between preview and select-all.</summary>
+    public const string BenefitSelectionMatchingChanged = "promotion.benefit_selection.matching_changed";
+
+    /// <summary>Selected offers no longer qualify after a price, status, currency or ownership change.</summary>
+    public const string BenefitSelectionSelectionStale = "promotion.benefit_selection.selection_stale";
+
+    /// <summary>The benefit offer selection set was not found in this scope.</summary>
+    public const string BenefitSelectionSetMissing = "promotion.benefit_selection.set_missing";
+
+    /// <summary>The benefit offer selection edit session was not found in this scope.</summary>
+    public const string BenefitSelectionSessionMissing = "promotion.benefit_selection.session_missing";
+
+    /// <summary>A new benefit selection cannot be confirmed with no selected offers.</summary>
+    public const string BenefitSelectionEmpty = "promotion.benefit_selection.empty";
+
+    /// <summary>The trusted store market context is unavailable for offer eligibility.</summary>
+    public const string BenefitSelectionMarketUnavailable = "promotion.benefit_selection.market_unavailable";
 }

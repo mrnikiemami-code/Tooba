@@ -32,6 +32,14 @@ public sealed class PromotionErrorCatalogContributor : IErrorCatalogContributor
         D(PromotionErrorCodes.CampaignReorder, ErrorClassification.Validation, 400, "Bad Request"),
         D(PromotionErrorCodes.CampaignPrice, ErrorClassification.Validation, 400, "Bad Request"),
         D(PromotionErrorCodes.OutboxUnmappedEventType, ErrorClassification.Platform, 500, "Internal Server Error"),
+        D(PromotionErrorCodes.BenefitSelectionInvalid, ErrorClassification.Validation, 400, "Bad Request"),
+        D(PromotionErrorCodes.BenefitSelectionOfferIneligible, ErrorClassification.Business, 400, "Bad Request"),
+        D(PromotionErrorCodes.BenefitSelectionMatchingChanged, ErrorClassification.Conflict, 409, "Conflict"),
+        D(PromotionErrorCodes.BenefitSelectionSelectionStale, ErrorClassification.Conflict, 409, "Conflict"),
+        D(PromotionErrorCodes.BenefitSelectionSetMissing, ErrorClassification.NotFound, 404, "Not Found"),
+        D(PromotionErrorCodes.BenefitSelectionSessionMissing, ErrorClassification.NotFound, 404, "Not Found"),
+        D(PromotionErrorCodes.BenefitSelectionEmpty, ErrorClassification.Validation, 400, "Bad Request"),
+        D(PromotionErrorCodes.BenefitSelectionMarketUnavailable, ErrorClassification.Business, 400, "Bad Request"),
     ];
 
     private static ErrorDescriptor D(string c, ErrorClassification k, int s, string f) =>

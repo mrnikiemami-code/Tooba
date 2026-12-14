@@ -46,4 +46,12 @@
   <data name="promotion.translation.name_required" xml:space="preserve"><value>نام نمایشی ترجمه الزامی است.</value></data>
   <data name="promotion.authoring.revision_conflict" xml:space="preserve"><value>نسخه پیش‌نویس تغییر کرده یا دیگر قابل ویرایش نیست. پیش از ادامه آن را دوباره بارگذاری کنید.</value></data>
   <data name="promotion.validation.customer_input_invalid" xml:space="preserve"><value>درخواست انتخاب مشتریان نامعتبر است.</value></data>
+  <data name="promotion.benefit_selection.invalid" xml:space="preserve"><value>درخواست انتخاب کالا برای قیمت ویژه نامعتبر است.</value></data>
+  <data name="promotion.benefit_selection.offer_ineligible" xml:space="preserve"><value>یک یا چند کالای انتخاب‌شده برای این قیمت ویژه واجد شرایط نیستند.</value></data>
+  <data name="promotion.benefit_selection.matching_changed" xml:space="preserve"><value>فهرست کالاهای واجد شرایط تغییر کرده است. فهرست را تازه‌سازی کنید و دوباره تلاش کنید.</value></data>
+  <data name="promotion.benefit_selection.selection_stale" xml:space="preserve"><value>برخی از کالاهای انتخاب‌شده دیگر برای این قیمت ویژه واجد شرایط نیستند.</value></data>
+  <data name="promotion.benefit_selection.set_missing" xml:space="preserve"><value>مجموعهٔ انتخاب پیدا نشد.</value></data>
+  <data name="promotion.benefit_selection.session_missing" xml:space="preserve"><value>نشست انتخاب پیدا نشد.</value></data>
+  <data name="promotion.benefit_selection.empty" xml:space="preserve"><value>حداقل یک کالای واجد شرایط انتخاب کنید.</value></data>
+  <data name="promotion.benefit_selection.market_unavailable" xml:space="preserve"><value>بازار فروشگاه در دسترس نیست.</value></data>
 </root>

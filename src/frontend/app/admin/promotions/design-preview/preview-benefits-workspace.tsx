@@ -19,6 +19,16 @@ import {
 } from "./preview-model-benefits-v2.ts";
 import { PreviewBenefitTypeEditor } from "./preview-benefit-type-editor.tsx";
 import { previewRuleSelectsItems } from "./preview-model-final-preview.ts";
+import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+
+type PreviewSelectionStale = {
+  draft: PreviewReward;
+  selection: { selectionSetId: string; setRevision: number; memberCount: number; currency: string; specialPriceMinor: number };
+  result: BenefitOfferSelectionRevalidation;
+  scope: BenefitOfferSelectionScope;
+  price: number;
+};
 
 type Messages = ReturnType<typeof promotionPreviewMessagesFor>;
 
@@ -71,6 +81,8 @@ export function PreviewBenefitsWorkspace({
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [stale, setStale] = useState<PreviewSelectionStale | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
 
@@ -92,7 +104,12 @@ export function PreviewBenefitsWorkspace({
       case "cart-percentage": return percent(reward.percentageBps);
       case "line-fixed":
       case "cart-fixed": return `${money(reward.amountMinor)} · ${m[reward.design?.amountBasis === "per-unit" ? "basisPerUnit" : "basisTotal"]}`;
-      case "line-target-price": { const prices = (reward.design?.offerPrices ?? []).filter(row => row.priceMinor > 0); return prices.length ? `${m.spUnit} · ${fmt.format(prices.length)} · ${money(Math.min(...prices.map(row => row.priceMinor)))}${prices.length > 1 ? ` – ${money(Math.max(...prices.map(row => row.priceMinor)))}` : ""}` : `${m.spUnit} · ${m.dash}`; }
+      case "line-target-price": {
+        const selected = reward.design?.offerSelection;
+        if (selected) return `${m.spUnit} · ${money(reward.priceMinor)} · ${m.spSelectedOffers}: ${fmt.format(selected.memberCount)}`;
+        const prices = (reward.design?.offerPrices ?? []).filter(row => row.priceMinor > 0);
+        return prices.length ? `${m.spUnit} · ${fmt.format(prices.length)} · ${money(Math.min(...prices.map(row => row.priceMinor)))}${prices.length > 1 ? ` – ${money(Math.max(...prices.map(row => row.priceMinor)))}` : ""}` : `${m.spUnit} · ${m.dash}`;
+      }
       case "bundle-price": return reward.priceMinor > 0 ? `${m.spBundle} · ${money(reward.priceMinor)}` : m.spBundle;
       case "quantity-tier":
       case "spend-tier": return `${m[reward.kind === "quantity-tier" ? "tierBasisQuantity" : "tierBasisAmount"]} · ${fmt.format(reward.tiers.length)}`;
@@ -117,7 +134,10 @@ export function PreviewBenefitsWorkspace({
       if (mode === "selected") { const count = reward.design?.targetSelectionPreview?.selectedCount ?? ("target" in reward && "ids" in reward.target ? reward.target.ids.length : 0); return `${m.targetSelected} · ${fmt.format(count)}${reward.design?.targetSelectionPreview ? ` · ${m.targetBulkPreviewOnly}` : ""}`; }
       return m.targetCartPlatform;
     }
-    if (reward.kind === "line-target-price") return m.targetSelected;
+    if (reward.kind === "line-target-price") {
+      const selected = reward.design?.offerSelection;
+      return selected ? `${m.spSelectedOffers}: ${fmt.format(selected.memberCount)}` : m.targetSelected;
+    }
     if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") return m.tierBasis;
     return "";
   };
@@ -140,6 +160,7 @@ export function PreviewBenefitsWorkspace({
     for (const code of codes) {
       switch (code) {
         case "price-row-mismatch": return m.spOfferIdentityInvalid;
+        case "selection-missing": return m.spSelectionRequired;
         case "price-no-offers": return m.spSpecialPriceMissing;
         case "price-current-missing": return m.spOfferPriceUnavailable;
         case "price-currency": return m.spOfferCurrencyMismatch;
@@ -158,20 +179,93 @@ export function PreviewBenefitsWorkspace({
     }
     return m.benefitSaveBlocked;
   };
-  const saveDraft = () => {
-    if (!dialog || dialog.step !== "edit") return;
-    const matchedInvalid = (dialog.draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
-    const issues = previewBenefitBlockingIssues(dialog.draft, { currency, sellerId });
-    const designIssues = previewBenefitBlockingDesignIssues(dialog.draft);
+  const validateDraft = (draft: PreviewReward): boolean => {
+    const matchedInvalid = (draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
+    const issues = previewBenefitBlockingIssues(draft, { currency, sellerId });
+    const designIssues = previewBenefitBlockingDesignIssues(draft);
     if (issues.length > 0 || designIssues.length > 0 || matchedInvalid) {
       setBlocked(matchedInvalid && issues.length === 0 && designIssues.length === 0 ? m.targetMatchedDisabled : issueText(issues));
-      return;
+      return false;
     }
-    const draft = dialog.draft;
+    return true;
+  };
+  const persistDraft = (draft: PreviewReward) => {
+    if (!dialog || dialog.step !== "edit") return;
     if (dialog.isNew) onChange([...rewards, draft]);
     else onChange(rewards.map((reward) => reward.id === draft.id ? draft : reward));
     setDialog(null);
+    setStale(null);
     toast(m.benefitSaved);
+  };
+  const staleText = (result: BenefitOfferSelectionRevalidation): string => {
+    const parts = [promotionPreviewText(m.spStaleCount, { count: fmt.format(result.invalidCount) })];
+    const reasons = result.reasons;
+    const rows: Array<[string, number]> = [
+      [m.spReasonPrice, reasons.priceAboveOrEqual ?? 0], [m.spReasonPriceMissing, reasons.priceMissing ?? 0],
+      [m.spReasonStatus, reasons.statusInactive ?? 0], [m.spReasonCurrency, reasons.currencyMismatch ?? 0],
+      [m.spReasonSeller, reasons.sellerScope ?? 0], [m.spReasonMissing, reasons.missing ?? 0],
+    ];
+    for (const [label, count] of rows) if (count > 0) parts.push(`${label}: ${fmt.format(count)}`);
+    return parts.join(" · ");
+  };
+  const selectionErrorText = (error: unknown): string => {
+    const code = error instanceof BenefitOfferSelectionApiError ? error.code : "";
+    if (code === "promotion.authoring.revision_conflict") return m.spRevisionConflict;
+    if (code === "promotion.benefit_selection.session_missing" || code === "promotion.benefit_selection.set_missing") return m.spSelectionSessionLost;
+    if (code === "promotion.benefit_selection.offer_ineligible") return m.spOfferIneligible;
+    if (code === "promotion.benefit_selection.matching_changed") return m.spMatchingChanged;
+    if (code === "promotion.benefit_selection.market_unavailable") return m.benefitSaveBlocked;
+    return m.spSelectionError;
+  };
+  const saveDraft = async () => {
+    if (!dialog || dialog.step !== "edit" || saving) return;
+    const draft = dialog.draft;
+    const price = draft.kind === "line-target-price" ? draft.priceMinor : 0;
+    const legacyRows = draft.kind === "line-target-price" && (draft.design?.offerPrices?.length ?? 0) > 0;
+    const selection = draft.kind === "line-target-price" && !legacyRows ? draft.design?.offerSelection ?? null : null;
+    if (selection && price > 0 && currency.length === 3) {
+      if (!validateDraft(draft)) return;
+      setSaving(true);
+      try {
+        const scope = await resolvePreviewSelectionScope(sellerId);
+        if (!scope) { setBlocked(m.spSelectionSessionLost); return; }
+        const api = createBenefitOfferSelectionApi(scope);
+        const result = await api.revalidate(selection.selectionSetId, selection.setRevision, price);
+        if (!result.valid) { setStale({ draft, selection, result, scope, price }); return; }
+        const updated = { ...draft, design: { ...draft.design, offerSelection: {
+          ...selection, setRevision: result.set.revision, memberCount: result.set.memberCount,
+          currency: result.set.currency, specialPriceMinor: price,
+        } } } as PreviewReward;
+        if (!validateDraft(updated)) return;
+        persistDraft(updated);
+      } catch (error) {
+        setBlocked(selectionErrorText(error));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+    if (!validateDraft(draft)) return;
+    persistDraft(draft);
+  };
+  const resolveStale = async () => {
+    if (!stale || saving) return;
+    setSaving(true);
+    try {
+      const api = createBenefitOfferSelectionApi(stale.scope);
+      const updatedSet = await api.removeInvalid(stale.selection.selectionSetId, stale.selection.setRevision, stale.price, crypto.randomUUID());
+      const updated = { ...stale.draft, design: { ...stale.draft.design, offerSelection: {
+        ...stale.selection, setRevision: updatedSet.revision, memberCount: updatedSet.memberCount,
+        currency: updatedSet.currency, specialPriceMinor: stale.price,
+      } } } as PreviewReward;
+      setStale(null);
+      if (validateDraft(updated)) persistDraft(updated);
+    } catch (error) {
+      setStale(null);
+      setBlocked(selectionErrorText(error));
+    } finally {
+      setSaving(false);
+    }
   };
   const removeReward = (rewardId: string) => {
     onDelete(rewardId);
@@ -259,7 +353,7 @@ export function PreviewBenefitsWorkspace({
               <div className="flex flex-wrap gap-2">
                 <Button type="button" tone="secondary" onClick={cancelDialog} data-testid="benefit-editor-cancel">{m.cancelBenefit}</Button>
                 {dialog.step === "edit" && dialog.type !== "legacy" ? (
-                  <Button type="button" onClick={saveDraft} data-testid="benefit-editor-save">{m.saveBenefit}</Button>
+                  <Button type="button" disabled={saving} onClick={() => void saveDraft()} data-testid="benefit-editor-save">{m.saveBenefit}</Button>
                 ) : null}
               </div>
             </div>
@@ -268,6 +362,13 @@ export function PreviewBenefitsWorkspace({
       ) : null}
 
       <MessageBox open={blocked !== null} title={m.benefitSaveBlockedTitle} text={blocked ?? ""} testId="benefit-save-blocked" onClose={() => setBlocked(null)} />
+
+      <MessageBox open={stale !== null} title={m.spStaleTitle} text={stale ? staleText(stale.result) : ""} testId="benefit-selection-stale"
+        onClose={() => setStale(null)}
+        actions={<>
+          <Button type="button" tone="secondary" onClick={() => setStale(null)}>{m.cancelBenefit}</Button>
+          <Button type="button" disabled={saving} onClick={() => void resolveStale()} data-testid="benefit-selection-remove-invalid">{m.spRemoveInvalid}</Button>
+        </>} />
 
       <MessageBox open={pendingDelete !== null} title={m.deleteBenefitTitle} text={m.deleteBenefitHint} testId="benefit-delete-confirmation"
         onClose={() => setPendingDelete(null)}

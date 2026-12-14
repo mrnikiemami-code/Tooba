@@ -187,8 +187,36 @@ export type PreviewSetPriceOutcome = { amountMinor: number; allocations: Preview
 const emptyOutcome = (evidence: string[]): PreviewSetPriceOutcome => ({ amountMinor: 0, allocations: [], evidence });
 
 /** Unit special price: each selected offer uses its own configured price and any authored unit cap. */
-export function previewUnitSpecialPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLine[]): PreviewSetPriceOutcome {
+
+/** Canonical common-price model: every eligible purchased unit of a member offer receives one price. */
+function commonPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLine[], memberOfferIds: ReadonlySet<string> | null): PreviewSetPriceOutcome {
+  if (memberOfferIds === null) return emptyOutcome(["selection-membership-unresolved"]);
+  const special = reward.kind === "line-target-price" ? reward.priceMinor : 0;
+  if (!Number.isSafeInteger(special) || special <= 0) return emptyOutcome(["setprice-price-invalid"]);
+  const explicit = reward.design?.specialPriceQtyCap;
+  const cap = explicit === undefined || explicit === null ? null : Number.isSafeInteger(explicit) && explicit > 0 ? explicit : 0;
+  if (cap === 0) return emptyOutcome(["setprice-cap-invalid"]);
+  let remaining = cap;
+  let amountMinor = 0;
+  const allocations: PreviewLineAllocation[] = [];
+  const evidence: string[] = [];
+  for (const line of lines) {
+    if (!memberOfferIds.has(line.offerId)) continue;
+    let units = line.quantity;
+    if (remaining !== null) { units = Math.min(units, remaining); remaining -= units; }
+    if (units <= 0) continue;
+    const discount = Math.min(previewLineTotal(line), Math.max(0, line.unitPriceMinor - special) * units);
+    if (discount <= 0) continue;
+    allocations.push({ lineId: line.id, amountMinor: discount });
+    amountMinor += discount;
+  }
+  if (allocations.length === 0) evidence.push("setprice-no-eligible-units");
+  return { amountMinor, allocations, evidence };
+}
+
+export function previewUnitSpecialPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLine[], memberOfferIds?: ReadonlySet<string> | null): PreviewSetPriceOutcome {
   if (reward.kind !== "line-target-price") return emptyOutcome(["setprice-kind-mismatch"]);
+  if (reward.design?.offerSelection) return commonPriceOutcome(reward, lines, memberOfferIds ?? null);
   const rows = new Map((reward.design?.offerPrices ?? []).map((row) => [row.offerId, row]));
   const selected = new Set(reward.target.kind === "offer" ? reward.target.ids : []);
   const { cap } = previewSpecialPriceCap(reward);

@@ -29,7 +29,7 @@ test("BENEFITS-V2 drafts are neutral: no fabricated offers, rates, choices or me
   const cartFallback = previewNewBenefitDraft("fixed", "b2", false);
   assert.equal((cartFallback as Extract<PreviewReward, { kind: "line-fixed" }>).design?.targetMode, "cart");
   const price = previewNewBenefitDraft("set-price", "b3", true) as Extract<PreviewReward, { kind: "line-target-price" }>;
-  assert.deepEqual(price.design?.offerPrices, []);
+  assert.equal(price.design?.offerSelection, null);
   assert.deepEqual(price.target, { kind: "offer", ids: [] });
   const gift = previewNewBenefitDraft("gift-product", "b4", true) as Extract<PreviewReward, { kind: "gift-line" }>;
   assert.equal(gift.giftVariantId, "");
@@ -140,4 +140,24 @@ test("special price blocks incomplete rows and above-current prices",()=>{
  assert.deepEqual(previewBenefitBlockingIssues(configured),[]);
  assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:101}]}}).includes("price-exceeds-current"));
  assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,offerPrices:[{...configured.design.offerPrices[0]!,priceMinor:0}]}}).includes("price-no-offers"));
+});
+
+test("canonical SetPrice validation: common price + server selection reference; legacy rows stay supported", () => {
+  const draft = previewNewBenefitDraft("set-price", "sp-canonical", false) as Extract<PreviewReward, { kind: "line-target-price" }>;
+  assert.ok(previewBenefitBlockingIssues(draft, { currency: "IRR" }).includes("selection-missing"));
+  assert.ok(previewBenefitBlockingIssues(draft, { currency: "IRR" }).includes("price-no-offers"));
+  const selection = { selectionSetId: "01a274d3-5fd2-7000-85a9-c23b11f3638d", setRevision: 1, memberCount: 1000, currency: "IRR", specialPriceMinor: 999_000 };
+  const ready = { ...draft, priceMinor: 999_000, design: { ...draft.design, offerSelection: selection } } as PreviewReward;
+  assert.deepEqual(previewBenefitBlockingIssues(ready, { currency: "IRR" }), []);
+  assert.ok(previewBenefitBlockingIssues(ready, { currency: "USD" }).includes("price-currency"));
+  assert.ok(previewBenefitBlockingIssues(ready, { currency: "" }).includes("price-campaign-currency"));
+  assert.ok(previewBenefitBlockingIssues({ ...ready, priceMinor: 0 } as PreviewReward, { currency: "IRR" }).includes("price-no-offers"));
+  const zeroMembers = { ...ready, design: { ...ready.design, offerSelection: { ...selection, memberCount: 0 } } } as PreviewReward;
+  assert.ok(previewBenefitBlockingIssues(zeroMembers, { currency: "IRR" }).includes("selection-missing"));
+  // Mixed legacy rows remain validated by the historical path without migration.
+  const legacy: PreviewReward = {
+    kind: "line-target-price", id: "sp-legacy", funding: { platformBps: 10000, sellerBps: 0, partnerBps: 0 }, priceMinor: 0,
+    target: { kind: "offer", ids: ["offer-1"] }, design: { targetMode: "selected", offerPrices: [{ offerId: "offer-1", priceMinor: 1000, currentMinor: 5000 }] },
+  };
+  assert.deepEqual(previewBenefitBlockingIssues(legacy), []);
 });

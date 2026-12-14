@@ -64,6 +64,8 @@ export type PreviewRewardDesign = {
   /** Design-only filtered reference intent, never a committed server membership set. */
   targetSelectionPreview?: import("../../../../design-system/app-grid-selection/dialog-types.ts").AppGridSelectionSnapshot;
   amountBasis?: "per-unit" | "total";
+  /** Canonical common-price selection: server-owned set reference (never embedded IDs). */
+  offerSelection?: { selectionSetId: string; setRevision: number; memberCount: number; currency: string; specialPriceMinor: number } | null;
   offerPrices?: Array<{
     offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string;
     productTitle?: string; variantLabel?: string; sellerLabel?: string;
@@ -267,6 +269,8 @@ export type PreviewRewardContext = {
   cartSubtotalMinor: number;
   shippingCostMinor: number;
   facts: PreviewFacts;
+  /** Explicit membership for a canonical common-price reward; absent means unresolved (fail closed). */
+  memberOfferIds?: ReadonlySet<string> | null;
 };
 
 export function previewScaleAllocations(allocations: PreviewLineAllocation[], targetMinor: number): PreviewLineAllocation[] {
@@ -339,7 +343,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "line-target-price": {
-      const outcome = previewUnitSpecialPriceOutcome(reward, context.lines);
+      const outcome = previewUnitSpecialPriceOutcome(reward, context.lines, context.memberOfferIds);
       allocations = outcome.allocations;
       benefitMinor = outcome.amountMinor;
       evidence.push(...outcome.evidence);

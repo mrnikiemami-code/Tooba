@@ -134,3 +134,37 @@ test("the preview catalog exposes fixed and customer-choice sample bundles", () 
   assert.equal(choice.choiceCount, 2);
   assert.ok(PREVIEW_SET_PRICE_BUNDLES.every((bundle) => bundle.available));
 });
+
+test("canonical common price: one price for every eligible purchased unit, cap respected, fail closed", () => {
+  const selection = { selectionSetId: "01a274d3-5fd2-7000-85a9-c23b11f3638d", setRevision: 1, memberCount: 2, currency: "IRR", specialPriceMinor: 999_000 };
+  const reward = {
+    kind: "line-target-price", id: "sp-common", funding, priceMinor: 999_000, target: { kind: "offer", ids: [] },
+    design: { targetMode: "selected", offerSelection: selection, specialPriceQtyCap: null },
+  } as unknown as PreviewReward;
+  const lines = [line("A", 3, 1_200_000), line("B", 1, 2_000_000), line("C", 5, 500_000)];
+  const members = new Set(["A", "B"]);
+  const outcome = previewUnitSpecialPriceOutcome(reward, lines, members);
+  assert.equal(outcome.amountMinor, 3 * 201_000 + 1 * 1_001_000);
+  assert.equal(outcome.allocations.some((row) => row.lineId.includes("-C-")), false);
+  assert.ok(outcome.amountMinor <= lines.reduce((sum, item) => sum + item.unitPriceMinor * item.quantity, 0));
+  const capped = { ...reward, design: { ...reward.design, specialPriceQtyCap: 2 } } as PreviewReward;
+  assert.equal(previewUnitSpecialPriceOutcome(capped, lines, members).amountMinor, 2 * 201_000);
+  const unresolved = previewUnitSpecialPriceOutcome(reward, lines, null);
+  assert.equal(unresolved.amountMinor, 0);
+  assert.ok(unresolved.evidence.includes("selection-membership-unresolved"));
+  // A special price equal to or above a line's current price never increases the payable or discounts below zero.
+  const high = { ...reward, priceMinor: 2_500_000 } as PreviewReward;
+  assert.equal(previewUnitSpecialPriceOutcome(high, lines, members).amountMinor, 0);
+});
+
+test("canonical common price ignores legacy per-offer rows when a selection reference is present", () => {
+  const reward = {
+    kind: "line-target-price", id: "sp-common-legacy", funding, priceMinor: 999_000, target: { kind: "offer", ids: ["A"] },
+    design: {
+      targetMode: "selected", offerSelection: { selectionSetId: "01a274d3-5fd2-7000-85a9-c23b11f3638d", setRevision: 2, memberCount: 1, currency: "IRR", specialPriceMinor: 999_000 },
+      offerPrices: [{ offerId: "A", priceMinor: 100, currentMinor: 1_200_000, currency: "IRR", sellerId: "seller-1" }],
+    },
+  } as unknown as PreviewReward;
+  const outcome = previewUnitSpecialPriceOutcome(reward, [line("A", 2, 1_200_000)], new Set(["A"]));
+  assert.equal(outcome.amountMinor, 2 * 201_000);
+});
