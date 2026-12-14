@@ -67,3 +67,7 @@ B15 focused tests, typecheck, production build PASS; preserve evidence from earl
 B16 deploy existing preview once, capture screenshots empty/list/catalog/all ten forms/tier/invalid/cancel; report runtime acceptance honestly.
 
 No implementation or runtime test performed in this planning commit. Owner reviews the design first.
+
+## Owner amendment 2026-12-14 — mandatory for remaining benefit designs
+
+Read [PROMO-GIFT-OFFER-VALUATION-001](../../../architecture/ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md) before tiered or gift design. Gift targets are explicit authorized gift-capable Offer/Bundle, including gift-only without Base price. Benefits defines identity and quantity, Funding defines participants and resolves gift valuation authority: Marketplace only when funding that particular gift, otherwise authorized supplier. Do not add gift price input to Benefits or force a sale price. Keep missing production capabilities clearly gated/preview-only. No changes to prior accepted SetPrice or percentage/fixed design, no production implementation authorized by this documentation amendment alone.

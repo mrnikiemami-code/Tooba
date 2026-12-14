@@ -271,3 +271,7 @@ Do not implement invariants as code yet.
 ### DEFERRED
 
 - Entities, schemas, APIs, UI, import, Buy Box, search indexes, Shopeiva, final ADR
+
+## AG. Owner-approved Offer usage capability (2026-12-14)
+
+See [PROMO-GIFT-OFFER-VALUATION-001](ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md). Offer is a seller-owned commercial supply identity, not necessarily a directly sellable listing: independent sale/gift capabilities, gift-only without mandatory Base sale price, no public direct purchase for gift-only, same Catalog/Inventory/Fulfillment boundaries. This later owner decision supersedes earlier sellable-only wording; implementation pending.

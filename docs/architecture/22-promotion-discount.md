@@ -788,3 +788,7 @@ Architect-review input only. This subsection does **not** design these capabilit
 
 ## Owner-requested composable target — 2026-11-30
 The target extension is [COMPOSABLE-PROMOTION-ENGINE.md](COMPOSABLE-PROMOTION-ENGINE.md), with 35 templates mapped to typed conditions, benefits, limits, funding and stacking, not parallel engines. Source audit and bounded plan are under docs/opencode/DISCOUNT-ENGINE-SOURCE-AUDIT.md and DISCOUNT-ENGINE-PLAN.md. This extends the architecture goal, not the historical foundation acceptance or authority to change product. Pending design and policy approval.
+
+## Owner amendment — gift Offer capability and conditional valuation authority (2026-12-14)
+
+[PROMO-GIFT-OFFER-VALUATION-001](ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md) is the owner-approved decision for physical/product and bundle gifts: use explicit gift-capable Offers, seller-scoped selection, no mandatory Base sale price for gift-only. Funding selects participants; Marketplace determines the gift valuation only if it is a funding participant in that gift, otherwise the authorized supplier determines it. Administration/ownership alone is not valuation authority. This promotes the design decision beyond the earlier gift-item deferral without asserting production enablement. Read the ADR for authority, immutable evidence and implementation gates.
