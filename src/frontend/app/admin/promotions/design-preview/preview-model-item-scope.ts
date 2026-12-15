@@ -36,6 +36,8 @@ export type PreviewItemScope = {
   direct: PreviewItemScopeDirect;
   /** Reuses the existing owner dynamic selector builder (product/variant/brand/category/seller/salePrice/market/currency). */
   dynamic: SelectorGroup;
+  /** Preview-only catalog bundle identities, explicitly selected in Items; never mixed into live Offer counts. */
+  bundleIds?: string[];
 };
 
 export type PreviewItemOfferFacts = {
