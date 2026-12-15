@@ -72,6 +72,8 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
     labels: AppGridServerSelectionLabels;
     explicitLimit?: { maximum: number; label: string };
     lockMatchingSnapshot?: boolean;
+    /** Candidate rows are independent of staged membership. Keep the current page on ordinary checkbox deltas. */
+    stableCandidatePage?: boolean;
   };
   /** Receives only the committed server selection reference and count, never all selected rows. */
   onConfirmServerSelection?: (selection: AppGridServerSelectionCommit) => void | Promise<void>;
