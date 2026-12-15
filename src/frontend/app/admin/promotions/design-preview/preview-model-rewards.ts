@@ -70,6 +70,9 @@ export type PreviewRewardDesign = {
     offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string;
     productTitle?: string; variantLabel?: string; sellerLabel?: string;
   }>;
+  /** Bounded owner-authored special-price table; bundle rows are design-only until the catalog contract is connected. */
+  scopedPriceScopeKey?: string;
+  bundlePrices?: import("./preview-scoped-price-model.ts").ScopedBundlePrice[];
   /** Approved gift economic valuation (Funding tab authority only; preview). */
   giftValuationMinor?: number | null;
   /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
