@@ -170,7 +170,7 @@ function DirectSelectionDialog({
       clearLabel={refM.refClear}
       rowNoun={{ fa: refM.refRowNoun, en: refM.refRowNoun }}
       pickerOptions={{ pageSize: 20, searchDebounceMs: 300 }}
-      serverSelection={{ adapter: binding.adapter, labels: binding.labels }}
+      serverSelection={{ adapter: binding.adapter, labels: binding.labels, stableCandidatePage: true }}
       onConfirmServerSelection={(commit: AppGridServerSelectionCommit) => {
         const typed = commit as ItemScopeSelectionCommit;
         const memberCount = typed.selectedCount;
@@ -311,12 +311,12 @@ export function PreviewItemsTab({
   };
   const modeButton = (mode: "all" | "direct" | "dynamic", label: string) => (
     <Button type="button" tone={scope.mode === mode ? "primary" : "secondary"} aria-pressed={scope.mode === mode}
-      className="min-h-9 px-3 text-xs" data-testid={`items-mode-${mode}`} onClick={() => setMode(mode)}>{label}</Button>
+      className={`min-h-10 border px-4 text-sm font-semibold ${scope.mode === mode ? "border-primary" : "border-border bg-surface text-foreground hover:border-primary"}`} data-testid={`items-mode-${mode}`} onClick={() => setMode(mode)}>{label}</Button>
   );
   const readyValid = scopeState?.status === "ready" && scopeState.result.status === "valid";
   const unavailable = scopeState?.status === "unavailable" || (scopeState?.status === "ready" && scopeState.result.status !== "valid");
   const selectButton = (kind: SelectionKind, label: string) => (
-    <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid={`items-select-${kind}`}
+    <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid={`items-select-${kind}`}
       onClick={() => setPicker(kind)}>
       {label} ({formatCount(directCount(kind), registry.locale.culture)})
     </Button>
@@ -370,7 +370,7 @@ export function PreviewItemsTab({
             <span className="text-[11px] text-muted" data-testid="items-state">
               {scopeState?.status === "loading" || !scopeState ? pm.itemsLoading : unavailable ? pm.scopeUnavailable : ""}
             </span>
-            <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" data-testid="items-view"
+            <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-3 text-sm font-semibold text-foreground" data-testid="items-view"
               disabled={!readyValid} onClick={() => setViewOpen(true)}>{pm.itemsViewAction}</Button>
           </div>
         </div>
