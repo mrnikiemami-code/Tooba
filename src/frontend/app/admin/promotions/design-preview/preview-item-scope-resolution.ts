@@ -75,55 +75,66 @@ export function useCampaignItemScopeResolutions(
   sellerPreviewId?: string | null,
 ): { legacy: boolean; byRuleId: ScopeResolutionMap } {
   const rules = Array.isArray(campaign.rules) ? campaign.rules : null;
-  const specsKey = JSON.stringify({
-    currency, locale, seller: sellerPreviewId ?? null,
-    rules: (rules ?? []).map(rule => ({ id: rule.id, scope: itemScopeSpecForRule(rule) })),
+  type Entry = { key: string; state: ItemScopeResolutionState };
+  const requests = (rules ?? []).map(rule => {
+    const spec = itemScopeSpecForRule(rule);
+    const direct = spec.direct;
+    const emptyDirect = spec.mode === "direct" && !((direct?.offerIds?.length ?? 0) + (direct?.productIds?.length ?? 0) + (direct?.variantIds?.length ?? 0)
+      + (direct?.offerSet?.memberCount ?? 0) + (direct?.productSet?.memberCount ?? 0) + (direct?.variantSet?.memberCount ?? 0));
+    return { id: rule.id, spec, configured: spec.mode !== "none" && !emptyDirect,
+      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null }) };
   });
-  const [byRuleId, setByRuleId] = useState<ScopeResolutionMap>({});
+  const specsKey = JSON.stringify(requests.map(row => [row.id, row.key]));
+  const cache = useRef<Record<string, Entry>>({});
+  const [entries, setEntries] = useState<Record<string, Entry>>({});
   useEffect(() => {
-    if (!rules) { setByRuleId({}); return; }
     const controller = new AbortController();
     let alive = true;
-    setByRuleId(() => {
-      const next: ScopeResolutionMap = {};
-      for (const rule of rules) {
-        const spec = itemScopeSpecForRule(rule);
-        next[rule.id] = spec.mode === "none" ? { status: "unconfigured" } : { status: "loading" };
-      }
-      return next;
-    });
-    void (async () => {
-      const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
-      if (!alive) return;
-      if (!scope) {
-        setByRuleId(previous => {
-          const next = { ...previous };
-          for (const rule of rules) if (next[rule.id]?.status !== "unconfigured") next[rule.id] = { status: "unavailable" };
-          return next;
-        });
-        return;
-      }
-      await Promise.all(rules.map(async rule => {
-        const spec = itemScopeSpecForRule(rule);
-        if (spec.mode === "none") return;
+    const next: Record<string, Entry> = {};
+    for (const row of requests) {
+      const old = cache.current[row.id];
+      next[row.id] = !row.configured ? { key: row.key, state: { status: "unconfigured" } }
+        : old?.key === row.key && old.state.status === "ready" ? old
+        : { key: row.key, state: { status: "loading" } };
+    }
+    cache.current = next;
+    setEntries(next);
+    const pending = requests.filter(row => next[row.id]?.state.status === "loading");
+    if (!pending.length) return () => { alive = false; controller.abort(); };
+    const publish = (id: string, key: string, state: ItemScopeResolutionState) => {
+      if (!alive || cache.current[id]?.key !== key) return;
+      cache.current = { ...cache.current, [id]: { key, state } };
+      setEntries(cache.current);
+    };
+    const timer = window.setTimeout(() => {
+      void (async () => {
         try {
-          const result = await resolveItemScope(scope, { currency, locale, scope: spec }, { signal: controller.signal });
-          if (alive) setByRuleId(previous => ({ ...previous, [rule.id]: { status: "ready", result } }));
-        } catch (error) {
+          const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
           if (!alive) return;
-          if (error instanceof DOMException && error.name === "AbortError") return;
-          if (error && typeof error === "object" && "name" in error && (error as { name?: string }).name === "AbortError") return;
-          setByRuleId(previous => ({
-            ...previous,
-            [rule.id]: { status: "unavailable", code: error instanceof ItemScopeRequestError ? error.code : undefined },
+          if (!scope) { for (const row of pending) publish(row.id, row.key, { status: "unavailable" }); return; }
+          await Promise.all(pending.map(async row => {
+            try {
+              const result = await resolveItemScope(scope, { currency, locale, scope: row.spec }, { signal: controller.signal });
+              publish(row.id, row.key, { status: "ready", result });
+            } catch (error) {
+              if (controller.signal.aborted) return;
+              publish(row.id, row.key, { status: "unavailable", code: error instanceof ItemScopeRequestError ? error.code : undefined });
+            }
           }));
+        } catch {
+          for (const row of pending) publish(row.id, row.key, { status: "unavailable" });
         }
-      }));
-    })();
-    return () => { alive = false; controller.abort(); };
-    // rules are captured from the serialized key; re-run only when the scope payload changes.
+      })();
+    }, 150);
+    return () => { alive = false; controller.abort(); window.clearTimeout(timer); };
+    // The serialized commercial key, not reward values or render identities, owns the read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specsKey]);
+  const byRuleId: ScopeResolutionMap = {};
+  for (const row of requests) {
+    const entry = entries[row.id];
+    byRuleId[row.id] = entry?.key === row.key ? entry.state : { status: row.configured ? "loading" : "unconfigured" };
+  }
   return { legacy: rules === null, byRuleId };
 }
 
