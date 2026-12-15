@@ -7,15 +7,21 @@ import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBounds, type Locale } from "./preview-owner-condition-controls.tsx";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { PreviewOwnerOfferSelector } from "./preview-owner-offer-selector.tsx";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { OWNER_CONDITIONS, ownerMeta, ownerConditionLabel, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
+
+const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller"]);
 
 export function OwnerConditionSelect({value,locale,onChange}:{value:OwnerConditionType|"";locale:Locale;onChange:(value:OwnerConditionType)=>void}) {
   const fa=locale==="fa";
-  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={OWNER_CONDITIONS.filter(row=>row[0]!=="currency").map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&OWNER_CONDITIONS.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
+  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={OWNER_CONDITIONS.filter(row=>row[0]!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(row[0])).map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(next)&&OWNER_CONDITIONS.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
 }
 type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void};
 export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange}:Props) {
   const fa=locale==="fa";
+  const registry=useRegistryLocale();
+  const pm=promotionPreviewMessagesFor(registry.locale.culture);
   const family=ownerMeta(value.type)[4];
   const campaignCurrency=usePreviewCampaignCurrency();
   const patch=(next:Partial<OwnerCondition>)=>onChange({...value,...next});
@@ -63,12 +69,11 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     {value.type==="cartWeight"?<label className="grid gap-1 text-sm"><span>{fa?"واحد وزن":"Weight unit"}</span>
       <Select value={value.weightUnit} onChange={event=>patch({weightUnit:event.target.value==="g"?"g":"kg"})}><option value="kg">{fa?"کیلوگرم":"Kilogram"}</option><option value="g">{fa?"گرم":"Gram"}</option></Select>
     </label>:null}
-    {family==="quantity"?<div className="space-y-3">
-      <label className="grid gap-1 text-sm"><span>{fa?"نوع مرجع":"Reference type"}</span>
-        <Select value={value.itemKind} onChange={event=>patch({itemKind:event.target.value==="variant"?"variant":"product",refs:[]})}><option value="product">{fa?"کالا":"Product"}</option><option value="variant">{fa?"وارینت":"Variant"}</option></Select>
-      </label>
-      <OwnerReferencePicker kind={value.itemKind} label={fa?"اقلام مشمول قانون":"Qualifying items"} value={value.refs} locale={locale} onChange={refs=>patch({refs})}/>
-      <p className="text-xs text-muted">{fa?"مجموع تعداد خرید اقلام انتخاب‌شده؛ کالاهای هدیه محاسبه نمی‌شوند.":"Sum purchased quantity of selected items; gifts are excluded."}</p>
+    {family==="quantity"?<div className="space-y-2" data-testid="owner-quantity-scope">
+      {value.usesItemScope ? <p className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-from-items">{pm.conditionsQualifiesFromItems}</p> : value.refs.length>0 ? <div className="space-y-1" data-testid="owner-quantity-legacy-refs">
+        <p className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-xs text-warning">{pm.conditionsLegacyQualifyingRefs}</p>
+        <p className="break-words text-xs text-muted">{value.refs.map(ref=>ref.label).join(" · ")}</p>
+      </div> : <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="owner-quantity-use-items" onClick={()=>patch({usesItemScope:true,refs:[]})}>{pm.conditionsUseItemsScope}</Button>}
     </div>:null}
     {family==="history"||family==="cart"||family==="quantity"?<OwnerNumericBounds operator={value.operator} from={value.from} to={value.to} locale={locale} whole={value.type==="historyCount"||value.type==="cartLines"} onChange={(from,to)=>patch({from,to})}/>:null}
     {family==="clock"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">

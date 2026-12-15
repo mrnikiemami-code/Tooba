@@ -12,6 +12,12 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionSimulatorMessagesFor, type PromotionSimulatorMessages } from "../../../../lib/i18n/promotion-simulator-messages.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
+import type { PreviewCampaign } from "./preview-model.ts";
+import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
+import { previewParticipationConsequence, type PreviewParticipationIssueCode } from "./preview-model-participation.ts";
+import { previewActiveRule, previewIsLegacyRuleModel } from "./preview-model-rules.ts";
+import { previewItemScopeIssues, previewResolveItemScope } from "./preview-model-item-scope.ts";
 import {
   PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioById, previewScenarioInputs,
   previewScenarioSignature, type PreviewScenario, type ScenarioBasketLine, type ScenarioKey, type ScenarioTruth,
@@ -29,13 +35,103 @@ const freshInputs = (scenario: PreviewScenario): Inputs => ({
   unknownFacts: [...scenario.unknownFacts],
 });
 
+const SIM_PARTICIPATION_ISSUES = {
+  "participation-deadline-missing": "participationDeadlineMissing",
+  "participation-deadline-invalid": "participationDeadlineInvalid",
+  "participation-deadline-after-start": "participationDeadlineAfterStart",
+  "participation-candidates-pending": "participationIssueCandidatesPending",
+  "participation-no-accepted-sellers": "participationIssueNoAccepted",
+} as const satisfies Record<PreviewParticipationIssueCode, keyof ReturnType<typeof promotionPreviewMessagesFor>>;
+
+function PreviewSimParticipationCard({ campaign, edition }: { campaign: PreviewCampaign; edition: PreviewEdition }) {
+  const registry = useRegistryLocale();
+  const pm = promotionPreviewMessagesFor(registry.locale.culture);
+  const fmt = new Intl.NumberFormat(registry.locale.culture);
+  const consequence = previewParticipationConsequence(campaign, edition);
+  const legacy = previewIsLegacyRuleModel(campaign);
+  const rule = previewActiveRule(campaign);
+  const scope = rule?.itemScope;
+  const currency = campaign.currencyCode || "IRR";
+  const ctx = { market: "IR", currency, authorizedSellerId: campaign.ownerSellerId ?? null };
+  const scopeIssues = rule && scope ? previewItemScopeIssues(scope, { rewards: rule.rewards }, { currency, ownerSellerId: campaign.ownerSellerId ?? null }) : [];
+  const resolution = rule && scope ? previewResolveItemScope(scope, { ctx, rule: { rewards: rule.rewards }, ownerSellerId: campaign.ownerSellerId ?? null }) : null;
+  const labelOf = (candidate: { sellerId: string; labels?: Record<string, string> }) => resolveRegistryFixtureLabel(candidate.labels, registry, candidate.sellerId);
+  const nameOf = (sellerId: string) => {
+    const candidate = consequence.candidates.find((row) => row.sellerId === sellerId);
+    return candidate ? labelOf(candidate) : sellerId;
+  };
+  const included = consequence.accepted;
+  const excluded = consequence.excluded;
+  const countText = (value: number | null) => value === null ? pm.dash : fmt.format(value);
+  return (
+    <Card className="!p-3">
+      <div data-testid="promotion-preview-sim-participation">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-bold text-foreground">{pm.simParticipationTitle}</p>
+        <Badge tone={consequence.mode === "platform" ? "info" : "neutral"}>
+          {consequence.mode === "implicit-store" ? pm.participationModeImplicit : consequence.mode === "seller-owned" ? pm.participationModeSellerOwned : pm.participationModePlatform}
+        </Badge>
+      </div>
+      {consequence.mode === "platform" ? (
+        <div className="mt-1 space-y-1 text-[11px]">
+          <p data-testid="sim-participation-included"><span className="font-bold text-foreground">{pm.simParticipationIncluded}:</span> <span className="text-muted">{included.map(nameOf).join(" · ") || pm.dash}</span></p>
+          <p data-testid="sim-participation-pending"><span className="font-bold text-foreground">{pm.simParticipationPending}:</span> <span className="text-muted">{consequence.pending.map(nameOf).join(" · ") || pm.dash}</span></p>
+          <p data-testid="sim-participation-excluded"><span className="font-bold text-foreground">{pm.simParticipationExcluded}:</span> <span className="text-muted">{excluded.map(nameOf).join(" · ") || pm.dash}</span></p>
+          {consequence.candidatesPending ? <p className="text-warning">{pm.participationPending}</p> : null}
+          {consequence.issues.length > 0 ? (
+            <ul data-testid="sim-participation-issues">
+              {consequence.issues.map((code) => <li key={code} className="text-danger">{pm[SIM_PARTICIPATION_ISSUES[code]]}</li>)}
+            </ul>
+          ) : null}
+        </div>
+      ) : (
+        <p className="mt-1 text-[11px] text-muted">{consequence.mode === "seller-owned" ? pm.participationSellerOwnedStatus : pm.participationStoreStatus}</p>
+      )}
+      <div className="mt-2 border-t border-border pt-2">
+        <p className="text-[11px] font-bold text-foreground">{pm.simScopeTitle}</p>
+        {legacy || !scope || !resolution ? (
+          <p className="mt-1 text-[11px] text-warning">{pm.simScopeLegacyNote}</p>
+        ) : (
+          <div className="mt-1 space-y-0.5 text-[11px]" data-testid="sim-scope-status">
+            <p className="text-muted">
+              {pm.simScopeItemsTitle}: <span className="font-bold text-foreground">
+                {resolution.serverOwned ? pm.itemsStatusServerOwned : resolution.status === "valid" ? pm.itemsStatusValid : pm.itemsStatusInvalid}
+              </span>
+              {" · "}{promotionPreviewText(pm.simScopeCounts, {
+                products: countText(resolution.distinct.products), offers: countText(resolution.distinct.offers), sellers: countText(resolution.distinct.sellers),
+              })}
+            </p>
+            {scopeIssues.length > 0 ? (
+              <ul data-testid="sim-scope-issues">
+                {scopeIssues.map((code) => (
+                  <li key={code} className="text-danger">
+                    {pm[({
+                      "scope-missing": "scopeMissing", "scope-empty": "scopeEmpty", "scope-invalid-reference": "scopeInvalidReference",
+                      "scope-explicit-limit": "scopeExplicitLimit", "scope-dynamic-invalid": "scopeDynamicInvalid",
+                      "scope-setprice-requires-offers": "scopeSetPriceRequiresOffers", "scope-setprice-price-mismatch": "scopeSetPricePriceMismatch",
+                      "scope-setprice-currency-mismatch": "scopeSetPriceCurrencyMismatch", "scope-setprice-ineligible-offer": "scopeSetPriceIneligibleOffer",
+                      "scope-setprice-selection-missing": "scopeSetPriceSelectionMissing",
+                    } as const)[code] as keyof ReturnType<typeof promotionPreviewMessagesFor>]}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        )}
+      </div>
+      </div>
+    </Card>
+  );
+}
+
 export function PreviewSimulator({
-  currency, edition, comboEnabled, onComboChange,
+  currency, edition, comboEnabled, onComboChange, campaign,
 }: {
   currency: string;
   edition: PreviewEdition;
   comboEnabled: boolean;
   onComboChange: (enabled: boolean) => void;
+  campaign?: PreviewCampaign;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -75,6 +171,8 @@ export function PreviewSimulator({
           <Badge tone="warning">{s.fixtureNote}</Badge>
         </div>
       </div>
+
+      {campaign ? <PreviewSimParticipationCard campaign={campaign} edition={edition} /> : null}
 
       <Card className="!p-3" data-testid="promotion-preview-sim-scenario">
         <div className="flex flex-wrap items-end gap-2">

@@ -13,7 +13,7 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
-import { PreviewBenefitTarget, PreviewFixedAmountField, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
+import { PreviewFixedAmountField, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
 import {
   PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewShippingFields,
 } from "./preview-benefit-fields.tsx";
@@ -48,7 +48,7 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange, sellerId,
+  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
@@ -60,6 +60,9 @@ export function PreviewBenefitTypeEditor({
   locale: PreviewLocale;
   messages: PreviewMessages;
   onChange: (reward: PreviewReward) => void;
+  scopeManaged?: boolean;
+  scopeStatusText?: string;
+  legacyReadonly?: boolean;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -76,6 +79,11 @@ export function PreviewBenefitTypeEditor({
   const repeat = previewRewardRepeatable(reward)
     ? <PreviewRepeatControl reward={reward} onChange={update} />
     : null;
+  const scopeNote = scopeManaged
+    ? <p role="note" className="text-[11px] text-muted" data-testid="benefit-scope-managed">{m.benefitsScopeManagedHint}</p>
+    : legacyReadonly
+      ? <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-[11px] text-warning" data-testid="benefit-legacy-target">{m.benefitsLegacyTargetNote}</p>
+      : null;
 
   if (type === "percentage" && (reward.kind === "line-percentage" || reward.kind === "cart-percentage")) {
     return (
@@ -84,7 +92,7 @@ export function PreviewBenefitTypeEditor({
           <PercentField id={`${reward.id}-percent`} label={m.percentDiscount} bps={reward.percentageBps}
             onChange={(bps) => onChange({ ...reward, percentageBps: bps } as PreviewReward)} />
         </div>
-        <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
+        {scopeNote}
       </div>
     );
   }
@@ -93,8 +101,8 @@ export function PreviewBenefitTypeEditor({
     return (
       <div className="space-y-3 text-start" data-testid="benefit-editor-fixed">
         <PreviewFixedAmountField reward={reward} currencyLabel={currencyLabel} onChange={update} />
-        <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
         <PreviewFixedValueFields reward={reward} onChange={update} />
+        {scopeNote}
       </div>
     );
   }
@@ -102,7 +110,8 @@ export function PreviewBenefitTypeEditor({
   if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
-        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale} onChange={update} />
+        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale} onChange={update}
+          scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} />
       </div>
     );
   }
@@ -156,8 +165,8 @@ export function PreviewBenefitTypeEditor({
   if (type === "cashback" && reward.kind === "deferred-credit") {
     return (
       <div className="space-y-3" data-testid="benefit-editor-cashback">
-        <PreviewBenefitTarget reward={reward} edition={edition} matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={update} />
         <PreviewCashbackFields reward={reward} onChange={update} />
+        {scopeNote}
         {repeat}
       </div>
     );

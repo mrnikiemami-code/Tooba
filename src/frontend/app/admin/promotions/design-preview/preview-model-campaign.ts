@@ -10,6 +10,8 @@ import { ownerConditionClone } from "./preview-owner-conditions.ts";
 import type { PreviewFacts } from "./preview-model-eval.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import type { PreviewItemScope } from "./preview-model-item-scope.ts";
+import type { PreviewParticipationState } from "./preview-model-participation.ts";
 import type { PreviewTierRow } from "./preview-model-tiers.ts";
 import type { PreviewCustomerTarget } from "./preview-model-customers.ts";
 import { previewCloneCustomerTarget, previewEmptyCustomerTarget } from "./preview-model-customers.ts";
@@ -70,8 +72,11 @@ export type PreviewScopeDefinition = {
  */
 export type PreviewRule = {
   id: string;
+  name?: string;
   condition: PreviewConditionNode;
   rewards: PreviewReward[];
+  /** Centralized rule item scope (Items tab); absent only for legacy campaign-level fixtures. */
+  itemScope?: PreviewItemScope;
 };
 
 /** دامنهٔ کمپین: مالک فروشنده، محافظت و استثناهای سبد. */
@@ -143,8 +148,14 @@ export type PreviewCampaign = {
   status: PreviewCampaignStatus;
   validFrom: string;
   validTo: string;
-  /** Single authoritative campaign-level condition tree. */
+  /** Mirror of the active rule condition (legacy consumers/read-only compatibility). */
   condition: PreviewConditionNode;
+  /** Independent rules with stable RuleId; absent on legacy single-rule fixtures. */
+  rules?: PreviewRule[];
+  /** Active rule shown in Items/Conditions/Benefits; keyed by stable RuleId. */
+  activeRuleId?: string;
+  /** Fixture-simulated campaign participation responses (preview only). */
+  participation?: PreviewParticipationState;
   /** Single authoritative campaign-level benefits collection. */
   rewards: PreviewReward[];
   stacking: PreviewStackingPolicy;
@@ -174,6 +185,9 @@ export type PreviewCampaign = {
  * there is no independent Rule state in the authoring model.
  */
 export function previewCampaignRules(campaign: PreviewCampaign): PreviewRule[] {
+  if (Array.isArray(campaign.rules)) {
+    return campaign.rules.map((rule) => ({ id: rule.id, name: rule.name, condition: rule.condition, rewards: rule.rewards, itemScope: rule.itemScope }));
+  }
   return [{ id: campaign.id, condition: campaign.condition, rewards: campaign.rewards }];
 }
 
@@ -202,6 +216,7 @@ export function previewRevisionSnapshot(campaign: PreviewCampaign): PreviewRevis
     id: rule.id,
     condition: previewCloneCondition(rule.condition),
     rewards: rule.rewards.map((reward) => previewCloneReward(reward)),
+    ...(rule.itemScope ? { itemScope: structuredClone(rule.itemScope) } : {}),
   }));
   return {
     campaignId: campaign.id,

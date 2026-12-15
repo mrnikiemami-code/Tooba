@@ -1,0 +1,310 @@
+{
+  "checks": [
+    {
+      "id": "G01-tabs-order-fa",
+      "pass": true,
+      "detail": "اطلاعات پایه | کالاها | شرایط | مشتریان | مزایا | مشارکت و تأمین مالی | محدودیت‌ها | شبیه‌ساز"
+    },
+    {
+      "id": "G01-rules-isolated",
+      "pass": true,
+      "detail": "alpha=campaign-new-1-r1; beta=campaign-new-1-r2; counts=4/10/3; betaCounts=0/0/0; dup=3; afterDelete=2; restored=campaign-new-1-r1/4/10/3; statusAll=\"معتبر\"; statusBeta=\"نامعتبر\""
+    },
+    {
+      "id": "G03-all-explicit-counts",
+      "pass": true,
+      "detail": "counts=4/10/3; status=معتبر; source=دادهٔ نمونه — پیش‌نمایش"
+    },
+    {
+      "id": "G02-conditions-non-item",
+      "pass": true,
+      "detail": "note=\"کالاها فقط در زبانهٔ کالاها انتخاب می‌شوند؛ شرایط فقط واجد ش\"; options=13; itemOffered=[]; qual=\"مجموع تعداد خرید از کالاهای همین قانون در زبانهٔ کالاها محاس\"; qualButtons=0"
+    },
+    {
+      "id": "G02-no-targets-in-benefits",
+      "pass": true,
+      "detail": "targetsBefore=0; targets%=0; targetsSP=0; benefitsManage=0; saved%={\"blocked\":false}; savedSP={\"blocked\":false}; rows=2"
+    },
+    {
+      "id": "G07-setprice-selection-in-items",
+      "pass": true,
+      "detail": "issueBefore=\"انتخاب سرورمحور پیشنهادهای واجد شرایط برای قیمت ویژه الزامی \"; manage=1; gridRows=13; selected=\"کالاهای انتخاب‌شده: 2\"; source=\"سرورمحور\"; status=\"سرورمحور\"; counts=—/2/—; issuesAfter=0; sample=\"فیلتر پیشرفته نام / کد قیمت فعلی نوشابه و آبمیوه‌ مدل 2 · رنگ: سیاه · کالاگستر پارس · ENR-KG-024ed01b2d734d55963c96c9addba00d 5991493 ریال دل اولترابوک مجموعه 4\""
+    },
+    {
+      "id": "G07-price-revalidate-through-scope",
+      "pass": true,
+      "detail": "blocked=0; stale=0; row=\"قیمت ویژه قیمت ویژهٔ کالا · 900000 ریال · انتخاب واجد شرایط (سرورمحور): 2 · از دامنهٔ کالاهای قانون · انتخاب واجد شرایط \"; serverCalls=2"
+    },
+    {
+      "id": "G10-save-duplicate-reopen",
+      "pass": true,
+      "detail": "copyRules=[\"campaign-copy-2-r1\",\"campaign-copy-2-r2\"]; copySelected=\"کالاهای انتخاب‌شده: 2\"; reopenedRows=2; reopenedActive=\"campaign-new-1-r1\"; reopenedSelected=\"کالاهای انتخاب‌شده: 2\"; source=\"سرورمحور\"; copyActive=\"campaign-copy-2-r1\""
+    },
+    {
+      "id": "G10-cancel-preserves",
+      "pass": true,
+      "detail": "same=true"
+    },
+    {
+      "id": "G09-derived-participation",
+      "pass": true,
+      "detail": "mode=\"فروشندگان متأثر مشتق‌شده پاسخ فروشندگان فقط شبیه‌سازی با داد\"; candidates=[\"sample-seller-green\",\"sample-seller-health\",\"sample-seller-sport\"]; accepted=\"پذیرفته‌شده: 1 sample-seller-health\"; excluded=\"کنارگذاشته‌شده در فعال‌سازی: 2 sample-seller-green · sample-seller-spo\"; fingerprint=\"دی: 7a6968b5f7601a79\"; fixtureBadge=2"
+    },
+    {
+      "id": "G09-material-change-invalidates",
+      "pass": true,
+      "detail": "saved={\"blocked\":false}; changedMarker=1; acceptedAfterChange=\"پذیرفته‌شده: 0 —\"; acceptedRestored=\"پذیرفته‌شده: 1 sample-seller-health\"; markerAfter=0"
+    },
+    {
+      "id": "G08-gift-valuation-authority",
+      "pass": true,
+      "detail": "savedGift={\"blocked\":false}; giftRows=[\"gift-valuation-benefit-183e573c-dd68-461c-a87b-420187336e80\"]; platform=\"benefit-183e573c-dd68-461c-a87b-420187336e80 مرجع ارزش‌گذاری: بازار (پلتفرم) 100% ارزش هدی\"; seller=\"benefit-183e573c-dd68-461c-a87b-420187336e80 مرجع ارزش‌گذاری: تأمین‌کنندهٔ مجاز ارزش‌گذاری\"; supplierNote=true"
+    },
+    {
+      "id": "G09-simulator-consequence",
+      "pass": true,
+      "detail": "included=\"شامل‌شده: سلامت‌کالا\"; excluded=\"خارج‌شده: دیجی‌کالای نمونه · بازار سبز · اسپرت‌لند\"; scope=\"دامنهٔ کالا: معتبر · 4 کالا · 10 پیشنهاد · 3 فروشنده\"; scenarios=20"
+    },
+    {
+      "id": "G02-legacy-readonly-pending",
+      "pass": true,
+      "detail": "legacyFlag=true; predicates=1; modeButtons=0; ruleNote=1; itemPredicateNotes=1; rows=1; noTargetRadios=1"
+    },
+    {
+      "id": "G11-en-1440",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Basic | Items | Conditions | Customers | Benefits | Participation & Funding | Limits | Simulator; title=\"Rule item scope\"; counts=4/10/3; overflowItems=1423/1440; overflowFunding=1423/1440"
+    },
+    {
+      "id": "G11-en-390",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Basic | Items | Conditions | Customers | Benefits | Participation & Funding | Limits | Simulator; title=\"Rule item scope\"; counts=4/10/3; overflowItems=373/390; overflowFunding=373/390"
+    },
+    {
+      "id": "G11-ru-1440",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Основные сведения | Товары | Условия | Клиенты | Выгоды | Участие и финансирование | Лимиты | Симулятор; title=\"Область товаров правила\"; counts=4/10/3; overflowItems=1423/1440; overflowFunding=1423/1440"
+    },
+    {
+      "id": "G11-ru-390",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Основные сведения | Товары | Условия | Клиенты | Выгоды | Участие и финансирование | Лимиты | Симулятор; title=\"Область товаров правила\"; counts=4/10/3; overflowItems=373/390; overflowFunding=373/390"
+    },
+    {
+      "id": "G11-fa-1440",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه | کالاها | شرایط | مشتریان | مزایا | مشارکت و تأمین مالی | محدودیت‌ها | شبیه‌ساز; title=\"دامنهٔ کالاهای قانون\"; counts=4/10/3; overflowItems=1423/1440; overflowFunding=1423/1440"
+    },
+    {
+      "id": "G11-fa-768",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه | کالاها | شرایط | مشتریان | مزایا | مشارکت و تأمین مالی | محدودیت‌ها | شبیه‌ساز; title=\"دامنهٔ کالاهای قانون\"; counts=4/10/3; overflowItems=751/768; overflowFunding=0/1"
+    },
+    {
+      "id": "G11-fa-390",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه | کالاها | شرایط | مشتریان | مزایا | مشارکت و تأمین مالی | محدودیت‌ها | شبیه‌ساز; title=\"دامنهٔ کالاهای قانون\"; counts=4/10/3; overflowItems=373/390; overflowFunding=373/390"
+    },
+    {
+      "id": "G09-single-store-implicit",
+      "pass": true,
+      "detail": "text=\"The single store runs without external consent.\""
+    }
+  ],
+  "consoleErrors": [],
+  "payloads": {
+    "selectionRequests": [
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+        "method": "POST",
+        "bytes": 146,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/candidates/query",
+        "method": "POST",
+        "bytes": 104,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions",
+        "status": 200,
+        "responseBytes": 245
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/candidates/query",
+        "status": 200,
+        "responseBytes": 825
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/probe",
+        "status": 200,
+        "responseBytes": 2
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/delta",
+        "method": "POST",
+        "bytes": 134,
+        "maxArray": 1
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/delta",
+        "status": 200,
+        "responseBytes": 245
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/candidates/query",
+        "method": "POST",
+        "bytes": 104,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/candidates/query",
+        "status": 200,
+        "responseBytes": 825
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/probe",
+        "status": 200,
+        "responseBytes": 40
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/delta",
+        "method": "POST",
+        "bytes": 134,
+        "maxArray": 1
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/delta",
+        "status": 200,
+        "responseBytes": 245
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/candidates/query",
+        "method": "POST",
+        "bytes": 104,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/candidates/query",
+        "status": 200,
+        "responseBytes": 825
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/probe",
+        "status": 200,
+        "responseBytes": 79
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/confirm",
+        "method": "POST",
+        "bytes": 22,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/edit-sessions/01a27803-b03a-7000-8ed1-1b03e50e098a/confirm",
+        "status": 200,
+        "responseBytes": 373
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1",
+        "method": "GET",
+        "bytes": 0,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1",
+        "status": 200,
+        "responseBytes": 192
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1/revalidate",
+        "method": "POST",
+        "bytes": 52,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1/revalidate",
+        "status": 200,
+        "responseBytes": 358
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1",
+        "method": "GET",
+        "bytes": 0,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1",
+        "status": 200,
+        "responseBytes": 191
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1",
+        "method": "GET",
+        "bytes": 0,
+        "maxArray": 0
+      },
+      {
+        "url": "/v1/admin/promotion-benefit-offer-selections/sets/01a27803-b335-7000-a2f8-8c78b07dbba1",
+        "status": 200,
+        "responseBytes": 191
+      }
+    ],
+    "confirmBodies": []
+  },
+  "buildId": "TtTWJG321jqkL81mhHN3p",
+  "faTabs": [
+    {
+      "id": "promotion-preview-nav-basic",
+      "text": "اطلاعات پایه"
+    },
+    {
+      "id": "promotion-preview-nav-items",
+      "text": "کالاها"
+    },
+    {
+      "id": "promotion-preview-nav-conditions",
+      "text": "شرایط"
+    },
+    {
+      "id": "promotion-preview-nav-customers",
+      "text": "مشتریان"
+    },
+    {
+      "id": "promotion-preview-nav-rewards",
+      "text": "مزایا"
+    },
+    {
+      "id": "promotion-preview-nav-funding",
+      "text": "مشارکت و تأمین مالی"
+    },
+    {
+      "id": "promotion-preview-nav-limits",
+      "text": "محدودیت‌ها"
+    },
+    {
+      "id": "promotion-preview-nav-simulator",
+      "text": "شبیه‌ساز"
+    }
+  ],
+  "failed": []
+}

@@ -216,7 +216,7 @@ function commonPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLi
 
 export function previewUnitSpecialPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLine[], memberOfferIds?: ReadonlySet<string> | null): PreviewSetPriceOutcome {
   if (reward.kind !== "line-target-price") return emptyOutcome(["setprice-kind-mismatch"]);
-  if (reward.design?.offerSelection) return commonPriceOutcome(reward, lines, memberOfferIds ?? null);
+  if (reward.design?.offerSelection || !(reward.design?.offerPrices?.length)) return commonPriceOutcome(reward, lines, memberOfferIds ?? null);
   const rows = new Map((reward.design?.offerPrices ?? []).map((row) => [row.offerId, row]));
   const selected = new Set(reward.target.kind === "offer" ? reward.target.ids : []);
   const { cap } = previewSpecialPriceCap(reward);

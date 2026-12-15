@@ -70,6 +70,8 @@ export type PreviewRewardDesign = {
     offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string;
     productTitle?: string; variantLabel?: string; sellerLabel?: string;
   }>;
+  /** Approved gift economic valuation (Funding tab authority only; preview). */
+  giftValuationMinor?: number | null;
   /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
   specialPriceQtyCap?: number | null;
   giftBundleId?: string;
@@ -271,6 +273,8 @@ export type PreviewRewardContext = {
   facts: PreviewFacts;
   /** Explicit membership for a canonical common-price reward; absent means unresolved (fail closed). */
   memberOfferIds?: ReadonlySet<string> | null;
+  /** Resolved Items-scope offer IDs for scoped rules; absent on legacy authoring. */
+  scopeOfferIds?: ReadonlySet<string>;
 };
 
 export function previewScaleAllocations(allocations: PreviewLineAllocation[], targetMinor: number): PreviewLineAllocation[] {
@@ -319,7 +323,9 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
 
   switch (reward.kind) {
     case "line-percentage": {
-      const lines = previewSelectLines(reward.target, context.lines, context.facts);
+      const lines = context.scopeOfferIds
+        ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
+        : previewSelectLines(reward.target, context.lines, context.facts);
       allocations = lines.map((line) => ({ lineId: line.id, amountMinor: previewApplyRate(previewLineTotal(line), reward.percentageBps) }));
       benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
       if (reward.capMinor !== null && benefitMinor > reward.capMinor) {
@@ -331,6 +337,25 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "line-fixed": {
+      if (context.scopeOfferIds) {
+        const lines = context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId));
+        if (lines.length === 0) { evidence.push("no-target-lines"); break; }
+        if (reward.design?.amountBasis === "per-unit") {
+          allocations = lines.map((line) => ({ lineId: line.id, amountMinor: Math.min(previewLineTotal(line), reward.amountMinor * line.quantity) }));
+          benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
+        } else {
+          const eligibleMinor = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
+          benefitMinor = Math.min(reward.amountMinor, eligibleMinor);
+          allocations = previewAllocateOverLines(benefitMinor, lines);
+        }
+        if (reward.capMinor !== null && reward.capMinor !== undefined && benefitMinor > reward.capMinor) {
+          benefitMinor = reward.capMinor;
+          allocations = previewScaleAllocations(allocations, benefitMinor);
+          evidence.push("cap-applied");
+        }
+        evidence.push("scope-targets");
+        break;
+      }
       const lines = previewSelectLines(reward.target, context.lines, context.facts);
       allocations = lines.map((line) => ({ lineId: line.id, amountMinor: Math.min(reward.amountMinor, previewLineTotal(line)) }));
       benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
@@ -374,7 +399,9 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     }
     case "quantity-tier": {
       if (reward.tiers.some((tier,index) => reward.tiers.slice(index+1).some(other => previewTierOverlaps(tier, other, "quantity")))) { evidence.push("tier-overlap"); break; }
-      const lines = previewSelectLines(reward.target, context.lines, context.facts);
+      const lines = context.scopeOfferIds
+        ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
+        : previewSelectLines(reward.target, context.lines, context.facts);
       const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
       const tier = previewTierForQuantity(reward.tiers, quantity);
       if (!tier) {
@@ -487,10 +514,21 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "deferred-credit": {
-      benefitMinor =
-        reward.mode === "amount"
-          ? Math.max(0, reward.amountMinor ?? 0)
-          : previewApplyRate(context.cartSubtotalMinor, reward.percentageBps ?? 0);
+      if (context.scopeOfferIds) {
+        const lines = context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId));
+        const base = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
+        if (base <= 0) { evidence.push("no-target-lines"); break; }
+        benefitMinor = reward.mode === "amount"
+          ? Math.min(Math.max(0, reward.amountMinor ?? 0), base)
+          : previewApplyRate(base, reward.percentageBps ?? 0);
+        allocations = previewAllocateOverLines(benefitMinor, lines);
+        evidence.push("scope-targets");
+      } else {
+        benefitMinor =
+          reward.mode === "amount"
+            ? Math.max(0, reward.amountMinor ?? 0)
+            : previewApplyRate(context.cartSubtotalMinor, reward.percentageBps ?? 0);
+      }
       evidence.push(`deferred:${reward.destination}`, "post-order");
       break;
     }

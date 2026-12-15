@@ -7,11 +7,14 @@ import { previewCampaignRules, previewLimitState, previewScopeLines } from "./pr
 import type { PreviewCartFixture } from "./preview-model-cart.ts";
 import { previewCartFacts, previewLineTotal } from "./preview-model-cart.ts";
 import type { PreviewFactField } from "./preview-model-conditions.ts";
-import { previewEvaluateTree } from "./preview-model-eval.ts";
+import { previewEvaluateRuleTree, previewEvaluateTree } from "./preview-model-eval.ts";
 import type { PreviewFundedAmounts } from "./preview-model-money.ts";
 import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate } from "./preview-model-money.ts";
 import type { PreviewLineAllocation, PreviewRewardContext, PreviewRewardKind, PreviewRewardOutcome } from "./preview-model-rewards.ts";
 import { previewComputeReward, previewScaleAllocations } from "./preview-model-rewards.ts";
+import type { PreviewEdition } from "./preview-model-final-preview.ts";
+import { previewItemScopeIssues, previewItemScopeMatchesLine, previewRewardUsesItemScope, previewRuleItemBearing } from "./preview-model-item-scope.ts";
+import { previewParticipationConsequence } from "./preview-model-participation.ts";
 
 export type PreviewRejectionReason =
   | "not-active"
@@ -62,6 +65,8 @@ export type PreviewSimulationInput = {
   couponCode: string | null;
   nowIso?: string;
   unknownFields?: readonly PreviewFactField[];
+  /** Preview context for participation admission; defaults to marketplace (platform) semantics. */
+  edition?: PreviewEdition;
 };
 
 export type PreviewSimulationResult = {
@@ -87,6 +92,7 @@ type PreviewCandidate = {
   outcome: PreviewRewardOutcome;
   /** قوانینی که شرطشان درست شد؛ پاداش فقط از همین‌ها اعمال می‌شود. */
   matchedRules: PreviewRule[];
+  entries: Array<{ rule: PreviewRule; context: PreviewRewardContext }>;
   context: PreviewRewardContext;
 };
 
@@ -110,7 +116,7 @@ function previewRulesBenefit(rules: readonly PreviewRule[], context: PreviewRewa
  * (۳) BestOf داخل گروه؛ (۴) ترتیب priority desc و سپس id asc؛ (۵) اعمال با سقف/budget/floor.
  * هر تساوی حل‌نشده «fail closed» و بدون تخفیف ثبت می‌شود.
  */
-export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO, unknownFields = [] }: PreviewSimulationInput): PreviewSimulationResult {
+export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO, unknownFields = [], edition = "marketplace-platform" }: PreviewSimulationInput): PreviewSimulationResult {
   const facts = { ...previewCartFacts(cart, couponCode), unknownFields };
   const contextFor = (lines: PreviewCartFixture['lines']): PreviewRewardContext => {
     const scopedFacts = { ...previewCartFacts({ ...cart, lines }, couponCode), unknownFields };
@@ -151,7 +157,23 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     }
     const scope = campaign.scope;
     const excluded = new Set(scope?.excludedOfferIds ?? []);
-    const ownedLines = cart.lines.filter(line => !excluded.has(line.offerId) && (!campaign.ownerSellerId || campaign.ownerSellerId === line.sellerPartyId) && (!scope?.sellerScoped || scope.sellerIds.includes(line.sellerPartyId)));
+    const rules = previewCampaignRules(campaign);
+    const scopedModel = Array.isArray(campaign.rules);
+    if (scopedModel && rules.length === 0) {
+      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "no-rules" });
+      continue;
+    }
+    const participation = scopedModel && edition !== "single-store" ? previewParticipationConsequence(campaign, edition) : null;
+    let ownedLines = cart.lines.filter(line => !excluded.has(line.offerId) && (!campaign.ownerSellerId || campaign.ownerSellerId === line.sellerPartyId) && (!scope?.sellerScoped || scope.sellerIds.includes(line.sellerPartyId)));
+    if (participation && participation.mode === "platform") {
+      // Pending, no-response, declined and terms-changed sellers are excluded at activation.
+      const admitted = new Set(participation.accepted);
+      ownedLines = ownedLines.filter(line => admitted.has(line.sellerPartyId));
+    }
+    if (ownedLines.length === 0) {
+      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: participation && participation.mode === "platform" ? "seller-not-admitted" : "empty-scope" });
+      continue;
+    }
     const qualifying = campaign.qualifyingScope ? previewScopeLines(campaign.qualifyingScope, ownedLines, facts) : ownedLines;
     const benefitLines = campaign.benefitScope ? previewScopeLines(campaign.benefitScope, ownedLines, facts) : ownedLines;
     if (qualifying.length === 0 || benefitLines.length === 0) {
@@ -159,31 +181,68 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       continue;
     }
     const qualifyingFacts = contextFor(qualifying).facts;
-    const context = contextFor(benefitLines);
-    const rules = previewCampaignRules(campaign);
-    const matchedRules: PreviewRule[] = [];
+    const legacyContext = contextFor(benefitLines);
+    const entries: Array<{ rule: PreviewRule; context: PreviewRewardContext }> = [];
+    const scopeCtx = { market: "IR", currency: PREVIEW_STORE_CURRENCY, authorizedSellerId: campaign.ownerSellerId ?? null };
     for (const rule of rules) {
-      const evaluation = previewEvaluateTree(rule.condition, qualifyingFacts);
+      const ruleScope = rule.itemScope;
+      if (scopedModel && ruleScope && previewRuleItemBearing(rule.rewards)) {
+        const issues = previewItemScopeIssues(ruleScope, { rewards: rule.rewards }, { currency: PREVIEW_STORE_CURRENCY, ownerSellerId: campaign.ownerSellerId ?? null });
+        if (issues.length > 0) {
+          for (const code of issues) evidence.push({ campaignId: campaign.id, nodeId: `${rule.id}:scope:${code}`, field: "offerId", matched: false });
+          continue;
+        }
+        if (ruleScope.mode === "direct" && (ruleScope.direct.serverSelection?.memberCount ?? 0) > 0) {
+          // Server-owned membership is never fabricated in the sample cart.
+          evidence.push({ campaignId: campaign.id, nodeId: `${rule.id}:scope:server-owned`, field: "offerId", matched: false });
+          continue;
+        }
+        const scopeLines = benefitLines.filter((line) => previewItemScopeMatchesLine(ruleScope, line, scopeCtx));
+        if (scopeLines.length === 0) {
+          evidence.push({ campaignId: campaign.id, nodeId: `${rule.id}:scope:no-lines`, field: "offerId", matched: false });
+          continue;
+        }
+        const ruleFacts = { ...contextFor(benefitLines).facts, scopeQuantity: scopeLines.reduce((sum, line) => sum + line.quantity, 0) };
+        const evaluation = previewEvaluateRuleTree(rule.condition, ruleFacts);
+        for (const item of evaluation.evidence) {
+          evidence.push({ campaignId: campaign.id, nodeId: item.nodeId, field: item.field, matched: item.matched });
+        }
+        if (!evaluation.matched) continue;
+        const scopedOfferIds = new Set(scopeLines.map((line) => line.offerId));
+        const ruleContext: PreviewRewardContext = {
+          ...contextFor(scopeLines),
+          scopeOfferIds: scopedOfferIds,
+          memberOfferIds: rule.rewards.some((reward) => reward.kind === "line-target-price") ? scopedOfferIds : undefined,
+        };
+        entries.push({ rule, context: ruleContext });
+        continue;
+      }
+      const evaluation = scopedModel ? previewEvaluateRuleTree(rule.condition, qualifyingFacts) : previewEvaluateTree(rule.condition, qualifyingFacts);
       for (const item of evaluation.evidence) {
         evidence.push({ campaignId: campaign.id, nodeId: item.nodeId, field: item.field, matched: item.matched });
       }
-      if (evaluation.matched) matchedRules.push(rule);
+      if (!evaluation.matched) continue;
+      // Legacy rule without an explicit Items scope: keep the accepted campaign-level behavior unchanged.
+      entries.push({ rule, context: legacyContext });
     }
-    if (matchedRules.length === 0) {
-      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: null });
+    if (entries.length === 0) {
+      rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: scopedModel ? "scope-not-satisfied" : null });
       continue;
     }
-    const { outcomes, benefitMinor } = previewRulesBenefit(matchedRules, context);
+    const matchedRules = entries.map((entry) => entry.rule);
+    const outcomes = entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)));
+    const benefitMinor = outcomes.reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
     if (benefitMinor <= 0) {
       rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: null });
       continue;
     }
     const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0).sort((a, b) => b.benefitMinor - a.benefitMinor)[0]!;
-    candidates.push({ campaign: campaign, outcome: primary, matchedRules, context });
+    candidates.push({ campaign: campaign, outcome: primary, matchedRules, entries, context: entries[0]!.context });
   }
 
   const benefitOf = (candidate: PreviewCandidate): number =>
-    previewRulesBenefit(candidate.matchedRules, candidate.context).benefitMinor;
+    candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)))
+      .reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
 
   const winners: PreviewCandidate[] = [];
   const exclusive = candidates.filter((candidate) => candidate.campaign.stacking === "exclusive");
@@ -266,9 +325,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   for (const candidate of ordered) {
     const campaign = candidate.campaign;
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
-    const matchedRewards = candidate.matchedRules.flatMap((rule) => rule.rewards);
-    for (const reward of matchedRewards) {
-      const outcome = previewComputeReward(reward, candidate.context);
+    const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => ({ reward, context: entry.context })));
+    for (const { reward, context: rewardContext } of matchedRewards) {
+      const outcome = previewComputeReward(reward, rewardContext);
       if (outcome.benefitMinor <= 0) continue;
       let benefit = outcome.benefitMinor;
       const notes = [...outcome.evidence];

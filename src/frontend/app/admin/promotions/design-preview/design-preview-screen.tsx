@@ -40,24 +40,36 @@ import { previewCloneBenefitsForCampaign, previewRemapBenefitFunding, previewRem
 import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
+import { PreviewItemsTab } from "./preview-items-tab.tsx";
+import { PreviewRuleBar } from "./preview-rule-bar.tsx";
+import {
+  previewActiveRule, previewActiveRuleId, previewAddRule, previewDeleteRule, previewDuplicateRule,
+  previewNextRuleId, previewRenameRule, previewRuleDisplayName, previewSetActiveRule, previewUpdateActiveRule,
+} from "./preview-model-rules.ts";
+import { previewEmptyItemScope, previewItemScopeIssues } from "./preview-model-item-scope.ts";
+import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
 
-type Tab = "basic" | "conditions" | "customers" | "rewards" | "funding" | "limits" | "simulator";
+type Tab = "basic" | "items" | "conditions" | "customers" | "rewards" | "funding" | "limits" | "simulator";
 type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
 
-const TABS: readonly Tab[] = ["basic", "conditions", "customers", "rewards", "funding", "limits", "simulator"];
+const TABS: readonly Tab[] = ["basic", "items", "conditions", "customers", "rewards", "funding", "limits", "simulator"];
+type CentralMessages = ReturnType<typeof promotionPreviewMessagesFor>;
 const TAB_KEYS = {
   basic: "navBasic",
+  items: "navItems",
   conditions: "navConditions",
   customers: "navCustomers",
-  rewards: "navRewards",
-  funding: "navFunding",
+  rewards: "navBenefits",
+  funding: "navParticipationFunding",
   limits: "navLimits",
   simulator: "navSimulator",
-} as const satisfies Record<Tab, keyof PreviewMessages>;
+} as const satisfies Record<Tab, keyof CentralMessages>;
 
 function blankCampaign(id: string, nameFa: string, nameEn: string, patternId: string): PreviewCampaign {
+  const ruleId = `${id}-r1`;
+  const condition = previewNewGroup(`g-${id}`);
   const row = previewCampaignFromTemplate(id, { "lang-fa": nameFa, "lang-en": nameEn }, patternId, {
-    condition: previewNewGroup(`g-${id}`),
+    condition,
     rewards: [],
     stacking: "stackable",
     priority: 100,
@@ -66,7 +78,11 @@ function blankCampaign(id: string, nameFa: string, nameEn: string, patternId: st
     claimPolicy: "auto",
     couponCode: null,
   });
-  return { ...row, currencyCode: "", validFrom: "", validTo: "" };
+  return {
+    ...row, currencyCode: "", validFrom: "", validTo: "",
+    rules: [{ id: ruleId, name: "", condition, rewards: [], itemScope: previewEmptyItemScope() }],
+    activeRuleId: ruleId,
+  };
 }
 
 export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-admin"}}: {ownerContext?:PreviewOwnerContext} = {}) {
@@ -88,6 +104,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const initial = useRef("");
   const fa = locale === "fa";
   const m = previewMessages(locale);
+  const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const lang = previewLocaleLanguageId(locale);
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
 
@@ -108,12 +125,23 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   };
   const patch = (next: Partial<PreviewCampaign>) => mutate((current) => next.currencyCode !== undefined && next.currencyCode !== current.currencyCode && previewCampaignCurrencyLocked(current) ? current : ({ ...current, ...next }));
 
-  // The campaign is the single authoring unit: conditions and benefits bind directly to it.
+  // New rules model: active rule is mirrored into campaign.condition/rewards for existing consumers; legacy campaigns stay legacy.
   const setCondition = (condition: PreviewConditionNode) => {
     if (mode !== "edit" || screen !== "conditions") return;
-    patch({ condition });
+    mutate((current) => Array.isArray(current.rules) ? previewUpdateActiveRule(current, { condition }) : ({ ...current, condition }));
   };
-  const setRewards = (rewards: PreviewReward[]) => patch({ rewards });
+  const setRewards = (rewards: PreviewReward[]) => mutate((current) => previewUpdateActiveRule(current, { rewards }));
+  const setItemScope = (itemScope: import("./preview-model-item-scope.ts").PreviewItemScope) => mutate((current) => Array.isArray(current.rules) ? previewUpdateActiveRule(current, { itemScope }) : current);
+  const patchReward = (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => mutate((current) => {
+    if (Array.isArray(current.rules)) {
+      const rules = (current.rules ?? []).map((rule) => rule.rewards.some((reward) => reward.id === rewardId)
+        ? { ...rule, rewards: rule.rewards.map((reward) => reward.id === rewardId ? updater(reward) : reward) }
+        : rule);
+      const activeId = previewActiveRuleId(current);
+      return previewSetActiveRule({ ...current, rules }, activeId);
+    }
+    return { ...current, rewards: current.rewards.map((reward) => reward.id === rewardId ? updater(reward) : reward) };
+  });
 
   const edit = (id: string) => {
     const row = campaigns.find((item) => item.id === id);
@@ -128,17 +156,26 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (!row) return;
     const copy = previewCloneCampaign(row);
     const nextId = `campaign-copy-${serial.current++}`;
-    // Independent benefit identity: new IDs, funding overrides remapped; only usage/reservation resets.
-    const { rewards: clonedRewards, idMap } = previewCloneBenefitsForCampaign(copy.rewards, nextId);
+    let base: PreviewCampaign;
+    let nextFunding: PreviewCampaign["benefitFunding"];
+    if (Array.isArray(copy.rules)) {
+      const cloned = previewCampaignWithClonedRules(copy, nextId);
+      base = cloned;
+      nextFunding = cloned.benefitFunding;
+    } else {
+      // Independent benefit identity: new IDs, funding overrides remapped; only usage/reservation resets.
+      const { rewards: clonedRewards, idMap } = previewCloneBenefitsForCampaign(copy.rewards, nextId);
+      base = { ...copy, condition: copy.condition, rewards: clonedRewards };
+      nextFunding = previewRemapBenefitFunding(copy.benefitFunding, idMap);
+    }
     const next: PreviewCampaign = {
-      ...copy,
+      ...base,
       id: nextId,
       version: 1,
       status: "draft",
       names: { ...copy.names, "lang-fa": `${previewTextFor(copy.names, "lang-fa")} (کپی)`, "lang-en": `${previewTextFor(copy.names, "lang-en")} (copy)` },
-      condition: copy.condition,
-      rewards: clonedRewards,
-      benefitFunding: previewRemapBenefitFunding(copy.benefitFunding, idMap),
+      benefitFunding: nextFunding,
+      participation: undefined,
       limits: { ...copy.limits, usedTotal: 0, usedByCustomer: 0, consumedMinor: 0 },
       finalLimits: copy.finalLimits ? { ...copy.finalLimits, reservedMinor: 0, consumedMinor: 0, releasedMinor: 0 } : undefined,
     };
@@ -165,6 +202,19 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const currency = draft.currencyCode || "IRR";
     if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(fa?"ارز معتبر انتخاب کنید.":"Select a valid currency.");
     if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
+    if (Array.isArray(draft.rules)) {
+      const scopeKeys = {
+        "scope-missing": "scopeMissing", "scope-empty": "scopeEmpty", "scope-invalid-reference": "scopeInvalidReference",
+        "scope-explicit-limit": "scopeExplicitLimit", "scope-dynamic-invalid": "scopeDynamicInvalid",
+        "scope-setprice-requires-offers": "scopeSetPriceRequiresOffers", "scope-setprice-price-mismatch": "scopeSetPricePriceMismatch",
+        "scope-setprice-currency-mismatch": "scopeSetPriceCurrencyMismatch", "scope-setprice-ineligible-offer": "scopeSetPriceIneligibleOffer",
+        "scope-setprice-selection-missing": "scopeSetPriceSelectionMissing",
+      } as const;
+      for (const rule of draft.rules) {
+        const issues = previewItemScopeIssues(rule.itemScope ?? previewEmptyItemScope(), { rewards: rule.rewards }, { currency, ownerSellerId: draft.ownerSellerId ?? null });
+        for (const code of issues) errors.push(`${previewRuleDisplayName(rule)}: ${pm[scopeKeys[code]]}`);
+      }
+    }
     return errors;
   };
   const errors = draft && mode === "edit" ? validation() : [];
@@ -287,7 +337,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               <div role="tablist" className="flex max-w-full flex-wrap gap-1" aria-label={m.screenNavLabel}>
                 {TABS.map((id) => (
                   <Button key={id} type="button" role="tab" aria-selected={screen === id} tone={screen === id ? "primary" : "ghost"} className="px-2 text-xs" onClick={() => setScreen(id)} data-testid={"promotion-preview-nav-" + id}>
-                    {m[TAB_KEYS[id]]}
+                    {pm[TAB_KEYS[id]]}
                   </Button>
                 ))}
               </div>
@@ -308,8 +358,28 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 />
               ) : null}
 
+              {screen === "items" ? (
+                <PreviewItemsTab
+                  campaign={draft}
+                  currency={draft.currencyCode || "IRR"}
+                  currencyLabel={currencyLabel}
+                  sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
+                  locale={locale}
+                  messages={m}
+                  onChangeScope={setItemScope}
+                />
+              ) : null}
+
               {screen === "conditions" ? (
                 <>
+                  <PreviewRuleBar
+                    campaign={draft}
+                    onSetActive={(ruleId) => mutate((current) => previewSetActiveRule(current, ruleId))}
+                    onAdd={(ruleId, name) => mutate((current) => previewAddRule(current, ruleId, name))}
+                    onRename={(ruleId, name) => mutate((current) => previewRenameRule(current, ruleId, name))}
+                    onDuplicate={(ruleId, name) => mutate((current) => previewDuplicateRule(current, ruleId, previewNextRuleId(current), name))}
+                    onDelete={(ruleId) => mutate((current) => previewDeleteRule(current, ruleId))}
+                  />
                   {draft.claimPolicy==="code"?<Card className="!p-3"><Field id="preview-coupon" label={m.couponBinding} hint={m.couponNormalized}><Input value={draft.couponCode??""} dir="ltr" placeholder={m.couponBindingPlaceholder} onChange={event=>patch({couponCode:event.target.value.trim().toUpperCase()||null})}/></Field></Card>:null}
                   <PreviewConditionBuilder campaign={draft} locale={locale} messages={m} ownerContext={ownerContext} onChange={setCondition} />
                 </>
@@ -336,14 +406,22 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   messages={m}
                   onChange={setRewards}
                   onDelete={(rewardId) => mutate((current) => {
+                    if (Array.isArray(current.rules)) {
+                      const rule = previewActiveRule(current);
+                      if (!rule) return current;
+                      const { rewards, benefitFunding } = previewRemoveBenefit(rule.rewards, current.benefitFunding, rewardId);
+                      return previewUpdateActiveRule({ ...current, benefitFunding }, { rewards });
+                    }
                     const { rewards, benefitFunding } = previewRemoveBenefit(current.rewards, current.benefitFunding, rewardId);
                     return { ...current, rewards, benefitFunding };
                   })}
+                  itemScope={Array.isArray(draft.rules) ? previewActiveRule(draft)?.itemScope ?? previewEmptyItemScope() : undefined}
+                  onItemScopeChange={Array.isArray(draft.rules) ? setItemScope : undefined}
                 />
               ) : null}
 
               {screen === "funding" ? (
-                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} />
+                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward} />
               ) : null}
 
               {screen === "limits" ? (
@@ -357,6 +435,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   edition={edition}
                   comboEnabled={draft.combinableWithCampaigns === true}
                   onComboChange={(enabled) => patch({ combinableWithCampaigns: enabled })}
+                  campaign={draft}
                 />
               ) : null}
             </>

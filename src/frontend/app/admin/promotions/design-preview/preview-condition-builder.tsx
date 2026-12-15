@@ -41,6 +41,8 @@ import { OwnerOfferMatchOperator } from "./preview-owner-offer-selector.tsx";
 import { ownerNewPredicate, ownerConditionLabel, ownerSelectorStats, ownerOperators, ownerIsSingle } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
+import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { previewConditionIsItemPredicate } from "./preview-model-rules.ts";
 
 const PaymentReferenceContext = createContext<{ rows: PaymentMethodRow[]; ready: boolean; languageId?: string }>({ rows: [], ready: false });
 
@@ -290,6 +292,8 @@ function RuleConditionEditor({
   onChange: (next: PreviewPredicate) => void;
 }) {
   const currency=usePreviewCampaignCurrency()??"";
+  const registry = useRegistryLocale();
+  const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const fa = locale === "fa";
   const stats = previewTreeStats(root);
   const issues = previewTreeIssues(root, ownerContext.kind === "single-store")
@@ -297,7 +301,14 @@ function RuleConditionEditor({
 
   return (
     <div className="min-w-0 space-y-3">
-      {predicate.ownerCondition ? (
+      {previewConditionIsItemPredicate(predicate) ? (
+        <div className="min-w-0 space-y-1 rounded-lg border border-warning/40 bg-warning/5 p-2" data-testid={"legacy-item-predicate-" + predicate.id}>
+          <p className="text-xs font-bold text-foreground">
+            {predicate.ownerCondition ? ownerConditionLabel(predicate.ownerCondition.type, locale) : previewFactLabel(predicate.field, locale)}
+          </p>
+          <p className="text-[11px] text-warning">{pm.conditionsLegacyItemNote}</p>
+        </div>
+      ) : predicate.ownerCondition ? (
         <div className="min-w-0">
           <OwnerConditionEditor
             value={predicate.ownerCondition}
@@ -369,6 +380,7 @@ export function PreviewConditionBuilder({
   const nestedSelectorMetrics = previewNestedSelectorMetrics(root);
   const issues = previewTreeIssues(root, ownerContext.kind === "single-store");
   const fa = locale === "fa";
+  const pm = promotionPreviewMessagesFor(registry.locale.culture);
 
   return (
     <PreviewCampaignCurrencyContext.Provider value={currency}><section className="min-w-0 space-y-3" data-testid="promotion-preview-condition-builder">
@@ -377,9 +389,10 @@ export function PreviewConditionBuilder({
           <h2 className="text-lg font-semibold text-foreground">{fa ? "شرایط دریافت" : "Receiving conditions"}</h2>
           <p className="mt-1 text-xs text-muted">
             {fa
-              ? "این کمپین یک واحد مستقل است؛ شرط‌ها در همین سطح تعریف می‌شوند."
-              : "This campaign is one independent unit; its conditions are defined at campaign level."}
+              ? "شرط‌ها برای قانون فعال تعریف می‌شوند؛ کالاها در زبانهٔ کالاها انتخاب می‌شوند."
+              : "Conditions belong to the active rule; items are selected in the Items tab."}
           </p>
+          <p className="mt-1 text-xs text-muted" data-testid="conditions-item-scope-note">{pm.conditionsItemScopeNote}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">{stats.predicateCount.toLocaleString(fa ? "fa-IR" : "en-US")} {fa ? "شرط" : "conditions"}</Badge>
@@ -404,6 +417,7 @@ export function PreviewConditionBuilder({
             ? ownerConditionLabel(predicate.ownerCondition.type, locale)
             : previewFactLabel(predicate.field, locale)}
           renderConditionOperator={({ value: predicate, onChange: update, disabled }) => {
+            if (previewConditionIsItemPredicate(predicate)) return null;
             const condition = predicate.ownerCondition;
             if (condition) {
               if (condition.type === "currency") return null;
@@ -436,7 +450,9 @@ export function PreviewConditionBuilder({
                 locale={locale}
                 onChange={(type) => {
                   const id = previewNextNodeId(root, "condition");
-                  onAdd({ kind: "condition", id, value: {...ownerNewPredicate(type, id),ownerCondition:previewNewConditionInCurrency(type,currency)} });
+                  const baseCondition = previewNewConditionInCurrency(type, currency);
+                  const nextCondition = type === "qualifyingQuantity" ? {...baseCondition, usesItemScope: true, refs: []} : baseCondition;
+                  onAdd({ kind: "condition", id, value: {...ownerNewPredicate(type, id), ownerCondition: nextCondition} });
                 }}
               />
             </div>

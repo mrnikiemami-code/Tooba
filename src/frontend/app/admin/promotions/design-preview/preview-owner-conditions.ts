@@ -59,6 +59,8 @@ export type OwnerCondition = {
   itemKind: "product" | "variant";
   startTime: string;
   endTime: string;
+  /** Qualifying quantity references the rule Items scope instead of its own item picker. */
+  usesItemScope?: boolean;
 };
 
 export const SELECTION_OPERATORS = ["eq", "ne", "any", "none"] as const;
@@ -143,6 +145,10 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant", allowSampl
     ? validRef(node.currency, allowSample) && ownerNumericValid(node.operator, node.from, node.to)
     : (SELECTION_OPERATORS as readonly OwnerOperator[]).includes(node.operator) && validRefs(node.refs, ownerIsSingle(node.operator), allowSample);
 }
+export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant" = "offer", allowSample = false): boolean {
+  const stats = ownerSelectorStats(node);
+  return stats.depth <= 8 && stats.count <= 256 && selectorValid(node, type, allowSample);
+}
 export function ownerConditionValid(value: OwnerCondition): boolean {
   const family = ownerMeta(value.type)[4];
   if (ownerHasScope(value.type) && value.scope === "seller" && !validRef(value.seller)) return false;
@@ -151,8 +157,7 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
   if (!ownerOperators(value.type).includes(value.operator)) return false;
   if (family === "reference") {
     if ((value.type === "offer" || value.type === "variant") && value.mode === "dynamic") {
-      const stats=ownerSelectorStats(value.selector);
-      return stats.depth<=8 && stats.count<=256 && selectorValid(value.selector, value.type, false);
+      return ownerSelectorValid(value.selector, value.type, false);
     }
     return validRefs(value.refs, ownerIsSingle(value.operator), value.type==="offer");
   }
@@ -161,7 +166,7 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
     if (value.history === "dates" && (!dateValid(value.dateFrom) || !dateValid(value.dateTo) || value.dateFrom > value.dateTo)) return false;
   }
   if ((value.type === "historyAmount" || value.type === "cartAmount") && !validRef(value.currency)) return false;
-  if (family === "quantity" && !validRefs(value.refs, false)) return false;
+  if (family === "quantity" && !value.usesItemScope && !validRefs(value.refs, false)) return false;
   return ownerNumericValid(value.operator, value.from, value.to, value.type === "historyCount" || value.type === "cartLines");
 }
 export function ownerConditionClone(value: OwnerCondition): OwnerCondition {
@@ -191,7 +196,7 @@ export function ownerConditionSummary(value: OwnerCondition, locale: "fa" | "en"
   const scope=ownerHasScope(value.type)?value.scope==="seller"?(value.seller?.label??(fa?"فروشنده نامشخص":"Seller unspecified")):(fa?"کل فروشگاه / پلتفرم":"Entire store / platform"):"";
   const operator=ownerOperators(value.type).length?opSummary[value.operator][fa?0:1]:"";
   const history=family==="history"?value.history==="all"?(fa?"تمام سابقه":"All history"):value.history==="days"?value.days+(fa?" روز گذشته":" past days"):[value.dateFrom,value.dateTo].join(" – "):"";
-  const quantityKind=family==="quantity"?(value.itemKind==="product"?(fa?"کالا":"Product"):(fa?"وارینت":"Variant")):"";
+  const quantityKind=family==="quantity"?(value.usesItemScope?(fa?"بر اساس دامنهٔ کالاهای همین قانون":"Uses this rule Items scope"):(value.itemKind==="product"?(fa?"کالا":"Product"):(fa?"وارینت":"Variant"))):"";
   const references=referenceSummary(value.refs,locale);
   let detail="";
   if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);
@@ -199,5 +204,5 @@ export function ownerConditionSummary(value: OwnerCondition, locale: "fa" | "en"
   else if(family==="reference") detail=references;
   else if(value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
   const descendants=value.type==="category"&&value.includeDescendants?(fa?"با زیردسته‌ها":"Including descendants"):"";
-  return [label,scope,history,quantityKind,family==="quantity"?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
+  return [label,scope,history,quantityKind,family==="quantity"&&!value.usesItemScope?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
 }

@@ -34,6 +34,8 @@ export type PreviewFacts = {
   unknownFields?: readonly PreviewFactField[];
   /** نمای سطری برای دامنه‌های line/lineAny/lineAll. */
   lines?: readonly PreviewLineFacts[];
+  /** Scoped purchased quantity from the rule Items scope (qualifyingQuantity condition only). */
+  scopeQuantity?: number;
 };
 
 export type PreviewLineFacts = {
@@ -232,4 +234,123 @@ function evaluateValidTree(node: PreviewConditionNode, facts: PreviewFacts): Pre
     ? previewAll(parts.map((part) => part.truth))
     : previewAny(parts.map((part) => part.truth));
   return { matched: truth === "true", truth, evidence };
+}
+
+/* ————————————————————— rule-scoped owner-condition evaluation (new rules model only) ————————————————————— */
+
+import type { OwnerCondition } from "./preview-owner-conditions.ts";
+
+function ownerSelectionTruth(owner: OwnerCondition, value: string): PreviewTruth {
+  const ids = owner.refs.filter((ref) => (ref.source === "reference" || ref.source === "sample") && ref.id.trim() !== "").map((ref) => ref.id);
+  if (ids.length === 0) return "unknown";
+  switch (owner.operator) {
+    case "eq": return ids[0] === value ? "true" : "false";
+    case "ne": return ids[0] !== value ? "true" : "false";
+    case "any": return ids.includes(value) ? "true" : "false";
+    case "all": return ids.every((id) => id === value) ? "true" : "false";
+    case "none": return ids.includes(value) ? "false" : "true";
+    default: return "false";
+  }
+}
+
+function ownerBoundsTruth(owner: OwnerCondition, value: number): PreviewTruth {
+  const parse = (raw: string) => { const trimmed = raw.trim(); if (trimmed === "") return null; const n = Number(trimmed); return Number.isFinite(n) ? n : NaN; };
+  const from = parse(owner.from);
+  const to = parse(owner.to);
+  if (Number.isNaN(from) || Number.isNaN(to)) return "false";
+  switch (owner.operator) {
+    case "gte": return from !== null && value >= from ? "true" : "false";
+    case "lte": return to !== null && value <= to ? "true" : "false";
+    case "gt": return from !== null && value > from ? "true" : "false";
+    case "lt": return to !== null && value < to ? "true" : "false";
+    case "eq": return from !== null && value === from ? "true" : "false";
+    case "ne": return from !== null && value !== from ? "true" : "false";
+    case "between": return (from !== null || to !== null) && (from === null || value >= from) && (to === null || value <= to) ? "true" : "false";
+    default: return "false";
+  }
+}
+
+/** Eligibility-only owner conditions in the new rules model; unsupported/time facts stay unknown (fail closed). */
+export function previewEvaluateOwnerCondition(owner: OwnerCondition, facts: PreviewFacts): PreviewTruth {
+  const unknown = facts.unknownFields ?? [];
+  switch (owner.type) {
+    case "weekday":
+      if (unknown.includes("dayOfWeek")) return "unknown";
+      return ownerSelectionTruth(owner, facts.dayOfWeek);
+    case "clock":
+      return "unknown";
+    case "firstPurchase":
+      if (unknown.includes("firstPurchase")) return "unknown";
+      return facts.firstPurchase ? "true" : "false";
+    case "historyCount":
+      if (unknown.includes("lifetimeOrderCount")) return "unknown";
+      return ownerBoundsTruth(owner, facts.lifetimeOrderCount);
+    case "historyAmount":
+      if (unknown.includes("lifetimeSpend")) return "unknown";
+      if (owner.currency?.id && owner.currency.id !== facts.currency) return "false";
+      return ownerBoundsTruth(owner, facts.lifetimeSpendMinor);
+    case "cartAmount":
+      if (unknown.includes("cartSubtotal")) return "unknown";
+      if (owner.currency?.id && owner.currency.id !== facts.currency) return "false";
+      return ownerBoundsTruth(owner, facts.cartSubtotalMinor);
+    case "cartLines":
+      if (unknown.includes("itemCount")) return "unknown";
+      return ownerBoundsTruth(owner, facts.itemCount);
+    case "cartQuantity":
+      if (unknown.includes("quantity")) return "unknown";
+      return ownerBoundsTruth(owner, facts.quantity);
+    case "cartWeight":
+      return "unknown";
+    case "shipping":
+      if (unknown.includes("shippingMethod")) return "unknown";
+      return ownerSelectionTruth(owner, facts.shippingMethod);
+    case "payment":
+      if (unknown.includes("paymentMethod")) return "unknown";
+      return ownerSelectionTruth(owner, facts.paymentMethod);
+    case "market":
+      if (unknown.includes("market")) return "unknown";
+      return ownerSelectionTruth(owner, facts.market);
+    case "currency":
+      if (unknown.includes("currency")) return "unknown";
+      return ownerSelectionTruth(owner, facts.currency);
+    case "qualifyingQuantity":
+      if (unknown.includes("quantity")) return "unknown";
+      return ownerBoundsTruth(owner, facts.scopeQuantity ?? facts.quantity);
+    default:
+      return "unknown"; // item-identifying predicates belong to the Items scope, never to eligibility conditions
+  }
+}
+
+function evaluateRulesTree(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
+  if (previewTreeIssues(node).length > 0) return { matched: false, truth: "false", evidence: [] };
+  return evaluateRulesNode(node, facts);
+}
+
+function evaluateRulesNode(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
+  if (node.kind === "predicate") {
+    if (node.ownerCondition) {
+      const truth = previewEvaluateOwnerCondition(node.ownerCondition, facts);
+      return { matched: truth === "true", truth, evidence: [{ nodeId: node.id, field: node.field, matched: truth === "true", truth }] };
+    }
+    const truth = previewEvaluateScopedPredicate(node, facts);
+    return { matched: truth === "true", truth, evidence: [{ nodeId: node.id, field: node.field, matched: truth === "true", truth }] };
+  }
+  if (node.children.length === 0) return { matched: false, truth: "false", evidence: [] };
+  if (node.operator === "not") {
+    if (node.children.length !== 1) return { matched: false, truth: "false", evidence: [] };
+    const inner = evaluateRulesNode(node.children[0]!, facts);
+    const truth = previewNegate(inner.truth);
+    return { matched: truth === "true", truth, evidence: inner.evidence };
+  }
+  const parts = node.children.map((child) => evaluateRulesNode(child, facts));
+  const evidence = parts.flatMap((part) => part.evidence);
+  const truth = node.operator === "all"
+    ? previewAll(parts.map((part) => part.truth))
+    : previewAny(parts.map((part) => part.truth));
+  return { matched: truth === "true", truth, evidence };
+}
+
+/** New rules model: eligibility-only owner conditions and legacy predicate shapes evaluate over scoped facts. */
+export function previewEvaluateRuleTree(node: PreviewConditionNode, facts: PreviewFacts): PreviewTreeEvaluation {
+  return evaluateRulesTree(node, facts);
 }

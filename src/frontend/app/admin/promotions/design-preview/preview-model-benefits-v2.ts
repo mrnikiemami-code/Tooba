@@ -116,7 +116,7 @@ export type PreviewBenefitIssueCode =
   | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
-export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null };
+export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean };
 
 const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
@@ -141,12 +141,12 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
     case "line-percentage":
     case "cart-percentage":
       if (!(reward.percentageBps > 0)) issues.add("rate-zero");
-      if (!targetComplete(reward)) issues.add("target-incomplete");
+      if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "line-fixed":
     case "cart-fixed":
       if (!Number.isSafeInteger(reward.amountMinor) || reward.amountMinor <= 0) issues.add("amount-zero");
-      if (!targetComplete(reward)) issues.add("target-incomplete");
+      if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
       if (reward.design?.repeatEnabled === true) {
         const step = reward.design.repeatStep;
         if (reward.design.amountBasis === "per-unit" || typeof step !== "number" || !Number.isSafeInteger(step) || step <= 0) issues.add("repeat-invalid");
@@ -157,6 +157,12 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       if (rows.length === 0) {
         // Canonical common-price authoring: one special price + server-owned selection set reference.
         if (!Number.isSafeInteger(reward.priceMinor) || reward.priceMinor <= 0) issues.add("price-no-offers");
+        if (context.scopeManaged) {
+          // In the rule Items scope model the server-owned selection reference lives on the rule scope.
+          if (reward.design?.specialPriceQtyCap !== undefined && reward.design.specialPriceQtyCap !== null
+              && (!Number.isSafeInteger(reward.design.specialPriceQtyCap) || reward.design.specialPriceQtyCap <= 0)) issues.add("price-cap-invalid");
+          break;
+        }
         const selection = reward.design?.offerSelection;
         if (!selection || !selection.selectionSetId || !Number.isSafeInteger(selection.memberCount) || selection.memberCount <= 0) issues.add("selection-missing");
         else if (context.currency !== undefined) {
@@ -249,7 +255,7 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       break;
     case "deferred-credit":
       if (reward.mode === "percentage" ? !((reward.percentageBps ?? 0) > 0) : !((reward.amountMinor ?? 0) > 0)) issues.add("cashback-zero");
-      if (!targetComplete(reward)) issues.add("target-incomplete");
+      if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "loyalty-points":
       if (reward.mode === "fixed" ? reward.fixedPoints <= 0 : !((reward.design?.pointsPerIncrement ?? 0) > 0 && (reward.design?.incrementMinor ?? 0) > 0)) issues.add("loyalty-zero");

@@ -190,7 +190,28 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
   </div>;
 }
 
-export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void}) {
+function UnitCommonPriceScoped({reward,currencyLabel,locale,onChange,scopeStatusText}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currencyLabel:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeStatusText:string}) {
+  const registry=useRegistryLocale();
+  const active=registry.locale;
+  const m=promotionPreviewMessagesFor(active.culture);
+  const price=reward.priceMinor;
+  return <div className="space-y-2 text-start" data-testid="promotion-preview-setprice-scoped">
+    <div className="max-w-xs">
+      <Field id={reward.id+"-common-price"} label={m.spCommonPrice}>
+        <div className="relative min-w-0">
+          <Input type="text" inputMode="numeric" dir={active.direction} className="!text-start pe-20"
+            data-testid="sp-common-price-input" value={price===0?"":String(price)} placeholder="0"
+            onChange={(event)=>{const parsed=integer(event.target.value);if(parsed!==undefined)onChange({...reward,priceMinor:parsed} as PreviewReward);}} />
+          {currencyLabel?<span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] text-muted">{currencyLabel}</span>:null}
+        </div>
+      </Field>
+    </div>
+    <p className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="sp-scope-managed">{scopeStatusText}</p>
+    <p className="text-[11px] text-muted">{m.benefitsSetPriceScopeHint}</p>
+  </div>;
+}
+
+export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
@@ -211,6 +232,20 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
   const header=<PriceRadio<"unit"|"bundle"> name={reward.id+"-price-mode"} label={m.spMode} value={mode} options={[{value:"unit",label:m.spUnit},{value:"bundle",label:m.spBundle}]} onChange={switchMode}/>;
 
   if(reward.kind==="line-target-price"){
+    const legacyRows=(reward.design?.offerPrices?.length??0)>0;
+    if(scopeManaged){
+      return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
+        {header}
+        <UnitCommonPriceScoped reward={reward} currencyLabel={currencyLabel} locale={locale} onChange={onChange} scopeStatusText={scopeStatusText}/>
+        {legacyRows?<p className="text-[11px] text-muted">{m.spLegacyUnitNote}</p>:null}
+      </div>;
+    }
+    if(legacyReadonly){
+      return <div className="space-y-2 text-start" data-testid="promotion-preview-setprice">
+        {header}
+        <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{legacyRows?m.spLegacyUnitNote:m.benefitsLegacyTargetNote}</p>
+      </div>;
+    }
     return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
       {header}
       <UnitCommonPrice reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale}
