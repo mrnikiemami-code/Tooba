@@ -345,7 +345,14 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
           benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
         } else {
           const eligibleMinor = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
-          benefitMinor = Math.min(reward.amountMinor, eligibleMinor);
+          const step = reward.design?.repeatStep;
+          const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+          const repeated = reward.design?.repeatEnabled === true;
+          const cap = reward.design?.repeatCap;
+          const repetitions = !repeated ? 1 : typeof step === "number" && Number.isSafeInteger(step) && step > 0 && Number.isSafeInteger(quantity) && quantity >= 0 ? Math.floor(quantity / step) : 0;
+          const times = repeated && cap != null ? (Number.isSafeInteger(cap) && cap > 0 ? Math.min(repetitions, cap) : 0) : repetitions;
+          benefitMinor = Math.min(eligibleMinor, reward.amountMinor * times);
+          if (repeated) evidence.push(`fixed-repeat:${times}`);
           allocations = previewAllocateOverLines(benefitMinor, lines);
         }
         if (reward.capMinor !== null && reward.capMinor !== undefined && benefitMinor > reward.capMinor) {
