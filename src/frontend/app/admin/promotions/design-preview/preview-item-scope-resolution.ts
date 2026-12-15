@@ -1,7 +1,7 @@
 "use client";
 
 /** Client hook and payload mapping for the single server-side item-scope resolver (latest request wins). */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PreviewCampaign, PreviewRule } from "./preview-model.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { SelectorGroup, SelectorNode } from "./preview-owner-conditions.ts";
@@ -130,11 +130,15 @@ export function useCampaignItemScopeResolutions(
     // The serialized commercial key, not reward values or render identities, owns the read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specsKey]);
-  const byRuleId: ScopeResolutionMap = {};
-  for (const row of requests) {
-    const entry = entries[row.id];
-    byRuleId[row.id] = entry?.key === row.key ? entry.state : { status: row.configured ? "loading" : "unconfigured" };
-  }
+  const byRuleId = useMemo<ScopeResolutionMap>(() => {
+    const result: ScopeResolutionMap = {};
+    for (const row of requests) {
+      const entry = entries[row.id];
+      result[row.id] = entry?.key === row.key ? entry.state : { status: row.configured ? "loading" : "unconfigured" };
+    }
+    return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, specsKey]);
   return { legacy: rules === null, byRuleId };
 }
 
