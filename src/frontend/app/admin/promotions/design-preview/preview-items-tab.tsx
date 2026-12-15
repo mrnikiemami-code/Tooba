@@ -11,6 +11,9 @@ import { Button, MessageBox, type AppGridServerSelectionCommit, type AppGridServ
 import { AppGridSelectionDialog } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
+import { PREVIEW_SET_PRICE_BUNDLES, previewBundleSupported, previewBundleApplicableNormal } from "./preview-model-set-price.ts";
+import { scopedHasOrdinarySelection } from "./preview-scoped-price-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
 import type { PreviewCampaign, PreviewLocale } from "./preview-model.ts";
@@ -28,6 +31,7 @@ import type { OwnerRef } from "./preview-owner-conditions.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 
 type SelectionKind = "offer" | "product" | "variant";
+type BundlePickerRow = { id: string; label: string; currentMinor: number };
 type Central = ReturnType<typeof promotionPreviewMessagesFor>;
 type RefMessages = ReturnType<typeof promotionReferenceMessagesFor>;
 
@@ -181,6 +185,37 @@ function DirectSelectionDialog({
   );
 }
 
+/** Existing design catalog only: never passed off as a live reference/Offer membership set. */
+function BundleSelectionDialog({ selected, currency, sellerId, locale, onClose, onConfirm }: {
+  selected: readonly string[]; currency: string; sellerId?: string | null; locale: PreviewLocale;
+  onClose: () => void; onConfirm: (ids: string[]) => void;
+}) {
+  const registry = useRegistryLocale();
+  const pm = promotionPreviewMessagesFor(registry.locale.culture);
+  const refM = promotionReferenceMessagesFor(registry.locale.culture);
+  const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
+  const rows = useMemo<BundlePickerRow[]>(() => PREVIEW_SET_PRICE_BUNDLES.filter(bundle => previewBundleSupported(bundle) && bundle.currency === currency && (!sellerId || bundle.sellerPartyId === sellerId)).map(bundle => ({
+    id: bundle.id, label: resolveRegistryFixtureLabel(bundle.labels, registry, pm.spBundle), currentMinor: previewBundleApplicableNormal(bundle) ?? 0,
+  })), [currency, sellerId, registry, pm]);
+  const columns = useMemo<GridColumnDef<BundlePickerRow>[]>(() => [
+    { id: "label", header: pm.spBundle, accessor: row => row.label, width: 360, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "price", header: pm.spCurrent, accessor: row => fmt.format(row.currentMinor) + " " + currency, width: 170, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+  ], [pm, fmt, currency]);
+  const queryAdapter = useMemo(() => async (query: GridServerQuery) => {
+    const term = (query.search ?? "").trim().toLocaleLowerCase();
+    const filtered = rows.filter(row => row.label.toLocaleLowerCase().includes(term));
+    return { rows: filtered.slice((query.page - 1) * 20, query.page * 20), total: filtered.length };
+  }, [rows]);
+  return <AppGridSelectionDialog<BundlePickerRow> open onClose={onClose} title={pm.itemsSelectBundles} description={pm.spBundlePreviewOnly}
+    columns={columns} queryAdapter={queryAdapter} initialSelected={rows.filter(row => selected.includes(row.id))}
+    onConfirm={chosen => { onConfirm(chosen.map(row => row.id)); onClose(); }}
+    locale={locale} culture={registry.locale.culture} direction={registry.locale.direction}
+    gridId="promotion-item-scope-bundles-preview" testId="item-scope-picker-bundle"
+    allLabel={refM.refAll} selectedLabel={refM.refSelected} confirmLabel={refM.refConfirm} cancelLabel={refM.refCancel}
+    emptyLabel={pm.itemsEmpty} clearLabel={refM.refClear} pickerOptions={{ pageSize: 20, searchDebounceMs: 300 }}
+    validateSelection={chosen => chosen.some(row => !rows.some(option => option.id === row.id)) ? pm.spBundleUnsupported : null} />;
+}
+
 type MatchedGridRow = ItemScopeMatchedResult["rows"][number] & { id: string };
 
 function MatchedItemsDialog({
@@ -273,6 +308,7 @@ export function PreviewItemsTab({
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const [picker, setPicker] = useState<SelectionKind | null>(null);
+  const [bundlePicker, setBundlePicker] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
   if (previewIsLegacyRuleModel(campaign)) {
     return (
@@ -313,6 +349,7 @@ export function PreviewItemsTab({
     <Button type="button" tone={scope.mode === mode ? "primary" : "secondary"} aria-pressed={scope.mode === mode}
       className={`min-h-10 border px-4 text-sm font-semibold ${scope.mode === mode ? "border-primary" : "border-border bg-surface text-foreground hover:border-primary"}`} data-testid={`items-mode-${mode}`} onClick={() => setMode(mode)}>{label}</Button>
   );
+  const ordinaryEmpty = scope.mode === "direct" && !scopedHasOrdinarySelection(scope);
   const readyValid = scopeState?.status === "ready" && scopeState.result.status === "valid";
   const unavailable = scopeState?.status === "unavailable" || (scopeState?.status === "ready" && scopeState.result.status !== "valid");
   const selectButton = (kind: SelectionKind, label: string) => (
@@ -339,6 +376,7 @@ export function PreviewItemsTab({
             {selectButton("offer", pm.itemsSelectOffers)}
             {selectButton("product", pm.itemsSelectProducts)}
             {selectButton("variant", pm.itemsSelectVariants)}
+            <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" onClick={() => setBundlePicker(true)}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>
           </div>
         ) : null}
         {scope.mode === "dynamic" ? (
@@ -355,20 +393,20 @@ export function PreviewItemsTab({
           <div className="grid grid-cols-3 gap-2 text-center" data-testid="items-distinct">
             <div className="rounded-lg bg-secondary/30 p-2">
               <div className="text-[11px] text-muted">{pm.itemsDistinctProducts}</div>
-              <div className="text-sm font-bold tabular-nums"><CountValue state={scopeState} value={s => s.result.productCount} testId="items-count-products" culture={registry.locale.culture} /></div>
+              <div className="text-sm font-bold tabular-nums">{ordinaryEmpty ? <span data-testid="items-count-products">{formatCount(0, registry.locale.culture)}</span> : <CountValue state={scopeState} value={s => s.result.productCount} testId="items-count-products" culture={registry.locale.culture} />}</div>
             </div>
             <div className="rounded-lg bg-secondary/30 p-2">
               <div className="text-[11px] text-muted">{pm.itemsDistinctOffers}</div>
-              <div className="text-sm font-bold tabular-nums"><CountValue state={scopeState} value={s => s.result.offerCount} testId="items-count-offers" culture={registry.locale.culture} /></div>
+              <div className="text-sm font-bold tabular-nums">{ordinaryEmpty ? <span data-testid="items-count-offers">{formatCount(0, registry.locale.culture)}</span> : <CountValue state={scopeState} value={s => s.result.offerCount} testId="items-count-offers" culture={registry.locale.culture} />}</div>
             </div>
             <div className="rounded-lg bg-secondary/30 p-2">
               <div className="text-[11px] text-muted">{pm.itemsDistinctSellers}</div>
-              <div className="text-sm font-bold tabular-nums"><CountValue state={scopeState} value={s => s.result.sellerCount} testId="items-count-sellers" culture={registry.locale.culture} /></div>
+              <div className="text-sm font-bold tabular-nums">{ordinaryEmpty ? <span data-testid="items-count-sellers">{formatCount(0, registry.locale.culture)}</span> : <CountValue state={scopeState} value={s => s.result.sellerCount} testId="items-count-sellers" culture={registry.locale.culture} />}</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-muted" data-testid="items-state">
-              {scopeState?.status === "loading" || !scopeState ? pm.itemsLoading : unavailable ? pm.scopeUnavailable : ""}
+              {ordinaryEmpty ? "" : scopeState?.status === "loading" || !scopeState ? pm.itemsLoading : unavailable ? pm.scopeUnavailable : ""}
             </span>
             <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-3 text-sm font-semibold text-foreground" data-testid="items-view"
               disabled={!readyValid} onClick={() => setViewOpen(true)}>{pm.itemsViewAction}</Button>
@@ -387,6 +425,7 @@ export function PreviewItemsTab({
           onCommitted={ref => onCommitted(picker, ref)}
         />
       ) : null}
+      {bundlePicker && scope.mode === "direct" ? <BundleSelectionDialog selected={scope.bundleIds ?? []} currency={currency} sellerId={sellerPreviewId} locale={locale} onClose={() => setBundlePicker(false)} onConfirm={bundleIds => onChangeScope({ ...scope, bundleIds })} /> : null}
       {viewOpen ? (
         <MatchedItemsDialog
           open={viewOpen}
