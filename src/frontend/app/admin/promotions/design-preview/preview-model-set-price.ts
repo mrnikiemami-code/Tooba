@@ -216,6 +216,7 @@ function commonPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLi
 
 export function previewUnitSpecialPriceOutcome(reward: PreviewReward, lines: readonly PreviewCartLine[], memberOfferIds?: ReadonlySet<string> | null): PreviewSetPriceOutcome {
   if (reward.kind !== "line-target-price") return emptyOutcome(["setprice-kind-mismatch"]);
+  if (reward.design?.scopedPriceScopeKey && reward.design.bundlePrices?.length) return emptyOutcome(["bundle-catalog-integration-pending"]);
   if (reward.design?.offerSelection || !(reward.design?.offerPrices?.length)) return commonPriceOutcome(reward, lines, memberOfferIds ?? null);
   const rows = new Map((reward.design?.offerPrices ?? []).map((row) => [row.offerId, row]));
   const selected = new Set(reward.target.kind === "offer" ? reward.target.ids : []);
@@ -229,9 +230,9 @@ export function previewUnitSpecialPriceOutcome(reward: PreviewReward, lines: rea
     if (!selected.has(line.offerId)) continue;
     const row = rows.get(line.offerId);
     if (!row) { evidence.push("setprice-row-missing"); continue; }
-    const current = row.currentMinor, special = row.priceMinor;
+    const current = reward.design?.scopedPriceScopeKey ? line.unitPriceMinor : row.currentMinor, special = row.priceMinor;
     if (!Number.isSafeInteger(current) || (current ?? 0) <= 0 || !Number.isSafeInteger(special) || special <= 0) { evidence.push("setprice-price-invalid"); continue; }
-    if (special > (current ?? 0)) { evidence.push("setprice-price-above-current"); continue; }
+    if (special > (current ?? 0) || (reward.design?.scopedPriceScopeKey && special === current)) { evidence.push("setprice-price-above-current"); continue; }
     let units = line.quantity;
     if (remaining !== null) { units = Math.min(units, remaining); remaining -= units; }
     if (units <= 0) continue;
