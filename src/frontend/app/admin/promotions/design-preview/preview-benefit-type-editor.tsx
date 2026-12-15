@@ -48,7 +48,7 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId,
+  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
@@ -65,6 +65,7 @@ export function PreviewBenefitTypeEditor({
   legacyReadonly?: boolean;
   itemScope?: import("./preview-model-item-scope.ts").PreviewItemScope;
   sellerPreviewId?: string | null;
+  scopeState?: import("./preview-item-scope-resolution.ts").ItemScopeResolutionState;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -113,7 +114,7 @@ export function PreviewBenefitTypeEditor({
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
         <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale} onChange={update}
-          scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} itemScope={itemScope} sellerPreviewId={sellerPreviewId} />
+          scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} itemScope={itemScope} sellerPreviewId={sellerPreviewId} scopeState={scopeState} />
       </div>
     );
   }
