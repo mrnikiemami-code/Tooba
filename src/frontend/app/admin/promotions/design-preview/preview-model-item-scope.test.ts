@@ -25,6 +25,8 @@ import { previewFundingPlanFor, previewFundingPlanIssues, previewRewardTargetMod
 import { previewBenefitBlockingIssues, previewNewBenefitDraft } from "./preview-model-benefits-v2.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { readFileSync } from "node:fs";
+import { scopedPriceAvailable, scopedPriceDraft, scopedPriceDraftMatches, scopedPriceValid, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 
 const ref = (id: string, label = id) => ({ id, label, source: "reference" as const });
 const sampleRef = (id: string, label = id) => ({ id, label, source: "sample" as const });
@@ -638,4 +640,53 @@ test("G11: new Items/Rules/Participation/Funding sources stay language-neutral a
   const funding = readFileSync(new URL("./preview-funding.tsx", import.meta.url), "utf8");
   assert.match(funding, /resolveRegistryFixtureLabel\(/, "Participation & Funding must use the shared label resolver");
   assert.doesNotMatch(funding, /\blabels\s*(?:\?\.)?\s*\[/, "Participation & Funding must not index translated labels directly");
+});
+
+
+test("OWNER UAT-02: scoped price visibility counts priceable Offer identities, including bundles, at 1..60", () => {
+  const state = (count: number): ItemScopeResolutionState => ({ status: "ready", result: {
+    status: "valid", issueCodes: [], fingerprint: "fp", productCount: count, offerCount: count, sellerCount: 1, products: [], sellerIds: [], eligibleOfferCount: null, ineligibleOfferCount: null,
+  } });
+  assert.equal(scopedPriceAvailable(allScope(), state(0)), false);
+  assert.equal(scopedPriceAvailable(allScope(), state(1)), true);
+  assert.equal(scopedPriceAvailable(allScope(), state(60)), true);
+  assert.equal(scopedPriceAvailable(allScope(), state(61)), false);
+  assert.equal(scopedPriceAvailable(allScope(), { status: "loading" }), false);
+  assert.equal(scopedPriceAvailable(previewEmptyItemScope(), state(1)), false);
+  const mixed = { ...directScope(["a"]), bundleIds: ["bundle-combo-shared-1"] };
+  assert.equal(scopedPriceAvailable(mixed, state(59)), true);
+  assert.equal(scopedPriceAvailable(mixed, state(60)), false);
+  const bundleOnly = { ...directScope([]), bundleIds: ["bundle-combo-shared-1"] };
+  assert.equal(scopedPriceAvailable(bundleOnly, { status: "unconfigured" }), true);
+});
+
+test("OWNER UAT-02: price rows must match current scope, strict reduction, identity, currency and seller", () => {
+  const draft = previewNewBenefitDraft("set-price", "price", false);
+  const rows: ScopedPriceRow[] = [
+    { kind: "offer", id: "a", label: "A", detail: "", currentMinor: 1_000_000, currency: "IRR", sellerId: "s1" },
+    { kind: "offer", id: "b", label: "B", detail: "", currentMinor: 2_000_000, currency: "IRR", sellerId: "s2" },
+  ];
+  assert.equal(scopedPriceValid(1_000_000, rows[0]!.currentMinor), false);
+  assert.equal(scopedPriceValid(1_000_000, rows[1]!.currentMinor), true);
+  const good = scopedPriceDraft(draft, rows, { "offer:a": 900_000, "offer:b": 1_000_000 }, "scope-1");
+  assert.deepEqual(previewBenefitBlockingIssues(good, { currency: "IRR", scopeManaged: true }), []);
+  assert.equal(scopedPriceDraftMatches(good, rows, "scope-1"), true);
+  assert.equal(scopedPriceDraftMatches(good, rows, "scope-2"), false);
+  assert.equal(scopedPriceDraftMatches(good, [{ ...rows[0]!, currentMinor: 850_000 }, rows[1]!], "scope-1"), false);
+  assert.equal(scopedPriceDraftMatches(good, [{ ...rows[0]!, id: "c" }, rows[1]!], "scope-1"), false);
+  const bad = scopedPriceDraft(draft, rows, { "offer:a": 1_000_000, "offer:b": 1_000_000 }, "scope-1");
+  assert.ok(previewBenefitBlockingIssues(bad, { currency: "IRR", scopeManaged: true }).includes("price-exceeds-current"));
+  assert.equal(scopedPriceDraftMatches(bad, rows, "scope-1"), false);
+});
+
+test("OWNER UAT-02: repeat total fixed amount by purchased eligible units, not product types or rows", () => {
+  const scope = directScope(["a", "b", "c"]);
+  const cart = cartOf([line({ offerId: "a", price: 1_000_000, quantity: 2 }), line({ offerId: "b", price: 1_000_000, quantity: 3 }), line({ offerId: "c", price: 1_000_000, quantity: 4 }), line({ offerId: "other", price: 1_000_000, quantity: 10 })]);
+  const base: Extract<PreviewReward, { kind: "line-fixed" }> = { id: "f", kind: "line-fixed", funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, amountMinor: 50_000, target: { kind: "all" }, design: { amountBasis: "total", repeatEnabled: true, repeatStep: 3 } };
+  const discount = (reward: PreviewReward) => previewSimulate({ campaigns: [scopedCampaign([{ id: "r", rewards: [reward], itemScope: scope }])], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor;
+  assert.equal(discount(base), 150_000);
+  assert.equal(discount({ ...base, design: { ...base.design, repeatCap: 2 } }), 100_000);
+  assert.equal(discount({ ...base, design: { ...base.design, repeatStep: 10 } }), 0);
+  assert.equal(discount({ ...base, design: { amountBasis: "total", repeatEnabled: false } }), 50_000);
+  assert.equal(discount({ ...base, design: { amountBasis: "per-unit" } }), 450_000);
 });
