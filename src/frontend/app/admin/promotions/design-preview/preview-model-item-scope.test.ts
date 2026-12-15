@@ -649,6 +649,7 @@ test("OWNER UAT-02: scoped price visibility counts priceable Offer identities, i
   } });
   assert.equal(scopedPriceAvailable(allScope(), state(0)), false);
   assert.equal(scopedPriceAvailable(allScope(), state(1)), true);
+  assert.equal(scopedPriceAvailable(allScope(), state(20)), true);
   assert.equal(scopedPriceAvailable(allScope(), state(60)), true);
   assert.equal(scopedPriceAvailable(allScope(), state(61)), false);
   assert.equal(scopedPriceAvailable(allScope(), { status: "loading" }), false);

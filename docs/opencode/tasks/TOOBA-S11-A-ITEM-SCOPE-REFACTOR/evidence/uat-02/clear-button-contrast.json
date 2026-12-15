@@ -1,0 +1,9 @@
+{
+  "text": "rgb(255, 255, 255)",
+  "bg": "rgb(185, 28, 28)",
+  "border": "rgb(229, 231, 235)",
+  "fontWeight": "500",
+  "disabled": false,
+  "contrast": 6.47,
+  "passesAA": true
+}

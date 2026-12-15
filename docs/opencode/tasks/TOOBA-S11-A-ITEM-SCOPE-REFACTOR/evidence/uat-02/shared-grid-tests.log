@@ -1,0 +1,218 @@
+(node:9404) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-condition-builder/condition-tree.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ NOT wraps multiple siblings and removing NOT restores the previous operator (1.4036ms)
+✔ NOT around one condition does not create an unnecessary nested set (0.1789ms)
+✔ changing a NOT set operator unwraps its prior all/any set (0.1485ms)
+✔ nested add and remove preserve the root and count the visible tree (0.2221ms)
+✔ NOT groups cannot receive a second direct child (0.1177ms)
+✔ NOT on an empty set does not create an orphan nested group (0.1142ms)
+(node:26716) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/advanced-filter-expression.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ A AND B left-to-right (0.8781ms)
+✔ A OR B left-to-right (0.1022ms)
+✔ A AND B OR C left-to-right (0.714ms)
+✔ A OR B AND C left-to-right (0.091ms)
+✔ normalizeAdvancedFilterExpression pads connectors with AND (0.5095ms)
+✔ validateAdvancedFilterExpression rejects invalid connector (0.0918ms)
+✔ validateAdvancedFilterExpression rejects connector count mismatch (0.0643ms)
+✔ advanced filter serialization round-trip preserves connectors (0.1191ms)
+✔ migrateAdvancedFiltersRecord defaults legacy views to AND connectors (2.4503ms)
+(node:38136) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/ag-filter-mapper.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ fromAgFilterModel maps text/number/date/set filters without AG leakage to host (2.7038ms)
+✔ fromAgFilterModel ignores empty filters (0.2143ms)
+(node:34012) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/app-grid-canonical.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ resolveAppGridCapabilities merges overrides with defaults (0.8442ms)
+✔ default capabilities match professional grid baseline (0.6404ms)
+✔ canonical exports include row actions and filter header helpers (1.1244ms)
+✔ AppDataGrid exposes gridId and capabilities props (1.3843ms)
+✔ product list uses canonical row actions instead of inline action markup (1.5059ms)
+✔ pagination presentation keeps the existing five-page window and row ranges (0.3995ms)
+(node:18472) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/clear-all-filters.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ clearAllFilters resets every filter partition in one load call (1.3155ms)
+✔ toolbar clear-all is visible when filtering is active (0.5093ms)
+(node:30424) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/column-manager.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ selection column label only in column manager not grid header (2.8393ms)
+✔ column manager uses drag handle and no arrow reorder controls (1.551ms)
+✔ standard pagination preserves all page sizes including 20 and 1000; fixed picker size is not editable (2.0029ms)
+(node:32116) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/community-filter-audit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ Community AG filters whitelist excludes Enterprise set/multi filters (1.0168ms)
+(node:17868) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/filter-commit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ COLUMN_FILTER_APPLY_PARAMS requires explicit apply (1.5297ms)
+✔ filtersEqual suppresses duplicate commits for same filter (0.2245ms)
+✔ shouldCommitGridQuery returns false when only draft would match applied (0.148ms)
+✔ shouldCommitGridQuery returns true when filter value changes (0.1252ms)
+✔ gridQueryCommitKey includes page for pagination dedup (0.9394ms)
+✔ theme uses opaque header tokens without structural AG overrides (0.4998ms)
+✔ AppDataGrid registers app column header and apply-only filter params (0.4404ms)
+✔ product list externalizes updatedAt via filter matrix (1.1368ms)
+(node:28764) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/filter-icon-system.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ app column header uses shared lucide filter icon (2.6605ms)
+✔ toolbar advanced filter has no detached magnifier glyph (0.6784ms)
+✔ toolbar has no detached search icon button (1.1671ms)
+✔ active filter trigger exposes data-filter-active state (0.9708ms)
+✔ number header filter panel supports Enter commit without live typing requests (1.685ms)
+✔ text header filter panel supports full text operator set (4.0698ms)
+(node:31856) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/grid-overlay.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ theme uses official AG Grid legacy variables for header and borders (1.5447ms)
+✔ AppDataGrid uses app-owned header filters and external filter fields (0.6196ms)
+✔ product list externalizes all matrix filter fields (1.1464ms)
+✔ Jalali header filter uses portal popover outside AG root (2.0223ms)
+✔ text header filter preserves Enter-to-apply draft semantics (0.9675ms)
+✔ Advanced filter drawer rebuilt at 520px with portal (1.9286ms)
+✔ globals define explicit overlay layering tokens (1.0789ms)
+✔ deletion opt-in retains stable row model and reconciles selected rows across refresh (0.4163ms)
+(node:31548) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/grid-page-contract.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ accepts an empty server page and a page with stable customer IDs (1.4183ms)
+✔ rejects an undefined row before it can reach AG Grid (0.4294ms)
+✔ rejects null, missing, non-string and blank row identities (0.1859ms)
+✔ rejects invalid page and total contracts (0.1404ms)
+(node:18588) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/grid-query-mapper.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ toHostGridQuery maps UI contract without AG Grid leakage (1.5981ms)
+(node:31572) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/jalali-date-ui.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ jalaliInputToIso converts Persian date input to ISO (3.3577ms)
+✔ filterChipLabel renders Jalali date without raw ISO tokens (0.6977ms)
+✔ filterChipLabel maps enum values to human labels (0.1686ms)
+(node:28536) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/legacy-grid-bridge.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ buildLegacyGridBridge maps legacy columns to ColDef with external filters (2.1558ms)
+✔ buildLegacyGridBridge export row uses accessors (0.2271ms)
+✔ buildLegacyGridBridge pins actions column at rtl grid end (0.1885ms)
+✔ buildLegacyGridBridge leaves actions maxWidth open when not provided (0.1443ms)
+✔ buildLegacyGridBridge passes through defined caps only (0.1618ms)
+✔ buildLegacyGridBridge imposes no maximum for uncapped data columns (0.138ms)
+(node:38076) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/locale-text.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ fa AG Grid locale maps number operators to Persian without English leftovers (0.7977ms)
+✔ fa locale exposes no raw English operator labels (1.4124ms)
+✔ grid text resources resolve regional cultures and preserve English fallback for unshipped languages (1.4733ms)
+(node:3288) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/pinned-column.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ theme sets explicit chrome background for header and pinned body cells (1.2073ms)
+✔ theme reinforces AG v36 pinned cell containers with opaque surfaces (0.4913ms)
+✔ pinnedGridEdge maps rtl end to left pin (0.1589ms)
+✔ theme applies visible row separators (1.0358ms)
+✔ product list keeps actions column pinned to rtl grid end (1.8699ms)
+✔ legacy bridge pins actions like product list (rtl end = left pin) (1.5294ms)
+(node:37652) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/product-grid-filter-matrix.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ filter matrix marks business columns filterable (0.7338ms)
+✔ filter matrix marks non-filterable columns (0.115ms)
+✔ offerAmountRange uses number filter kind (0.8069ms)
+✔ applyProductGridFilterHeader wires app column header for filterable fields (0.1781ms)
+✔ product list uses unified external filter fields (1.2695ms)
+✔ external filter field list includes price column (0.1744ms)
+(node:35356) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/saved-view-dirty.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ hasActiveTransientFilters detects search and column filters (0.7471ms)
+✔ isSelectedViewDirty when filters diverge from saved view (0.2698ms)
+✔ resolveViewApplyQuery preserves active filters when switching views (0.2134ms)
+✔ resolveViewApplyQuery restores saved filters when none active (0.1401ms)
+✔ AppDataGrid does not deselect saved view on filter/search commit (0.5829ms)
+(node:31352) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/saved-view-multiplicity.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ AppDataGrid registers legacy theme to avoid AG error #239 (1.8272ms)
+✔ saved view collection keeps multiple distinct views on create (0.5297ms)
+✔ saved view update changes only targeted view (0.1739ms)
+✔ delete view removes only targeted view and clears default when needed (0.137ms)
+✔ set default view id persists separately from views array (0.1404ms)
+(node:18192) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/saved-view-state.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ prepareSavedViewForPersistence stores advancedFilterExpression with connectors (1.8114ms)
+✔ migrateSavedView upgrades legacy advancedFilters to AND expression (2.4345ms)
+✔ toHostGridQuery maps advancedFilter without AG leakage (0.3158ms)
+✔ sanitizeSavedView drops unknown fields from advanced expression (0.3936ms)
+✔ toAgFilterModel round-trips text filters (0.3641ms)
+(node:35148) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/search-commit.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ commitSearchQuery returns null when search unchanged (0.721ms)
+✔ commitSearchQuery returns next query when search changes (0.2031ms)
+✔ commitSearchQuery clears search on empty draft (0.1118ms)
+✔ normal AppDataGrid search commits on Enter; picker debounce is opt-in (0.7331ms)
+(node:35376) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/text-filter-operators.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TEXT_OPERATORS includes all backend-supported text operators (0.7605ms)
+✔ textFilterNeedsValue excludes blank operators (0.0948ms)
+✔ isFilterActive treats text blank/notBlank as active (0.084ms)
+✔ toHostGridQuery maps text blank/notBlank without value (0.2055ms)
+✔ ag text filter round-trips all standard operators (0.2026ms)
+✔ fromAgFilterModel maps text blank filters (0.0875ms)
+(node:22072) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-data-grid/use-overflow-tooltip.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ gridTooltipText returns undefined for empty values (0.6459ms)
+✔ gridTooltipText prefers formatted value (0.1697ms)
+✔ product list uses shared overflow tooltip cells (2.5434ms)
+(node:28796) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/design-system/app-grid-selection/server-selection.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ bulk selection snapshot contains only predicates, never page or sort state (1.2758ms)
+✔ page selection delta never touches IDs outside the visible page (0.512ms)
+✔ 15,000 selected records are represented by a session reference and count, not browser IDs (5.8255ms)
+✔ delta batching deduplicates IDs and removes conflicting add/remove intent (0.3221ms)
+✔ delta batch size cannot exceed the shared 200-ID API limit (0.4544ms)
+✔ all-matching operation key is stable for retries of the same predicate and revision (0.2337ms)
+ℹ tests 114
+ℹ suites 0
+ℹ pass 114
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 322.412
