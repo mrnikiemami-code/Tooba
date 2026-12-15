@@ -22,6 +22,7 @@ public static class PromotionEndpointModule
         PromotionAuthoringEndpoints.Map(app);
         CampaignCustomerEndpoints.Map(app);
         BenefitOfferSelectionEndpoints.Map(app);
+        ItemScopeEndpoints.Map(app);
         CommercialCampaignEndpoints.Map(app);
         return app;
     }

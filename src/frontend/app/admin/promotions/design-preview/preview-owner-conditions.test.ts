@@ -59,6 +59,7 @@ test("all owner condition types enforce their required authoring fields",()=>{
     const v=ownerNewCondition(type);
     assert.equal(ownerConditionValid(v),type==="firstPurchase",type);
     if(type==="clock"){v.startTime="08:00";v.endTime="12:00";}
+    else if(type==="qualifyingQuantity"){v.productQuantities=[{productId:"product-1",productName:"Product 1",quantity:1}];}
     else if(type!=="firstPurchase"){v.refs=[ref];v.from="30";v.currency=ref;}
     assert.equal(ownerConditionValid(v),true,type);
   }

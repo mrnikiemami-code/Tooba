@@ -155,7 +155,7 @@ public sealed class PromotionModuleAmsc001W3R3CertGuardTests
              "20261206045000_CampaignCustomerDeltaReceipts.cs",
              "20261206050000_CampaignCustomerTargetTree.cs",
              "20261208155037_CampaignMarketScope.cs",
-             "20261214132557_PromotionBenefitOfferSelections.cs"],
+             "20261214132557_PromotionBenefitOfferSelections.cs", "20261215120000_PromotionItemScopeSelections.cs"],
             migrations);
 
         // Preserved global Host checkpoint and Host route-authority ZERO.

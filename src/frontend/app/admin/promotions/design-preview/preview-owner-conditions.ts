@@ -20,7 +20,7 @@ export const OWNER_CONDITIONS = [
   ["payment", "paymentMethod", "روش پرداخت", "Payment method", "reference"],
   ["weekday", "dayOfWeek", "روز هفته", "Weekday", "reference"],
   ["clock", "dayOfWeek", "بازه ساعت", "Time range", "clock"],
-  ["qualifyingQuantity", "quantity", "تعداد خرید از کالاهای مشمول قانون", "Qualifying purchase quantity", "quantity"],
+  ["qualifyingQuantity", "quantity", "تعداد خرید از کالاهای مشمول", "Purchase quantity of eligible items", "quantity"],
 ] as const satisfies readonly (readonly [string, PreviewFactField, string, string, string])[];
 
 export type OwnerConditionType = typeof OWNER_CONDITIONS[number][0];
@@ -59,9 +59,13 @@ export type OwnerCondition = {
   itemKind: "product" | "variant";
   startTime: string;
   endTime: string;
-  /** Qualifying quantity references the rule Items scope instead of its own item picker. */
+  /** Legacy aggregate qualifying-quantity marker; preserved for explicit repair, never silently converted. */
   usesItemScope?: boolean;
+  /** U09 per-product required quantities keyed by stable product identity for this rule. */
+  productQuantities?: OwnerProductQuantity[] | null;
 };
+
+export type OwnerProductQuantity = { productId: string; productName: string; quantity: number | null };
 
 export const SELECTION_OPERATORS = ["eq", "ne", "any", "none"] as const;
 export const NUMERIC_OPERATORS = ["eq", "ne", "gt", "gte", "lt", "lte", "between"] as const;
@@ -149,6 +153,23 @@ export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant"
   const stats = ownerSelectorStats(node);
   return stats.depth <= 8 && stats.count <= 256 && selectorValid(node, type, allowSample);
 }
+export const OWNER_PRODUCT_QUANTITY_LIMIT = 20;
+
+export function ownerProductQuantitiesValid(rows: readonly OwnerProductQuantity[] | null | undefined): boolean {
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > OWNER_PRODUCT_QUANTITY_LIMIT) return false;
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row.productId !== "string" || !row.productId.trim() || seen.has(row.productId)) return false;
+    seen.add(row.productId);
+    if (typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1) return false;
+  }
+  return true;
+}
+
+export function ownerQuantityConditionNeedsRepair(value: OwnerCondition): boolean {
+  return value.type === "qualifyingQuantity" && !Array.isArray(value.productQuantities);
+}
+
 export function ownerConditionValid(value: OwnerCondition): boolean {
   const family = ownerMeta(value.type)[4];
   if (ownerHasScope(value.type) && value.scope === "seller" && !validRef(value.seller)) return false;
@@ -166,7 +187,8 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
     if (value.history === "dates" && (!dateValid(value.dateFrom) || !dateValid(value.dateTo) || value.dateFrom > value.dateTo)) return false;
   }
   if ((value.type === "historyAmount" || value.type === "cartAmount") && !validRef(value.currency)) return false;
-  if (family === "quantity" && !value.usesItemScope && !validRefs(value.refs, false)) return false;
+  if (value.type === "qualifyingQuantity") return ownerProductQuantitiesValid(value.productQuantities);
+  if (family === "quantity" && !validRefs(value.refs, false)) return false;
   return ownerNumericValid(value.operator, value.from, value.to, value.type === "historyCount" || value.type === "cartLines");
 }
 export function ownerConditionClone(value: OwnerCondition): OwnerCondition {
@@ -196,7 +218,11 @@ export function ownerConditionSummary(value: OwnerCondition, locale: "fa" | "en"
   const scope=ownerHasScope(value.type)?value.scope==="seller"?(value.seller?.label??(fa?"فروشنده نامشخص":"Seller unspecified")):(fa?"کل فروشگاه / پلتفرم":"Entire store / platform"):"";
   const operator=ownerOperators(value.type).length?opSummary[value.operator][fa?0:1]:"";
   const history=family==="history"?value.history==="all"?(fa?"تمام سابقه":"All history"):value.history==="days"?value.days+(fa?" روز گذشته":" past days"):[value.dateFrom,value.dateTo].join(" – "):"";
-  const quantityKind=family==="quantity"?(value.usesItemScope?(fa?"بر اساس دامنهٔ کالاهای همین قانون":"Uses this rule Items scope"):(value.itemKind==="product"?(fa?"کالا":"Product"):(fa?"وارینت":"Variant"))):"";
+  const quantityKind=family==="quantity"?(value.type==="qualifyingQuantity"
+    ? (Array.isArray(value.productQuantities)
+      ? value.productQuantities.map(row => `${row.productName || row.productId}: ${row.quantity ?? (fa?"؟":"?")}`).join(" · ")
+      : (fa?"نیازمند اصلاح — شرط قدیمی":"Needs repair — legacy condition"))
+    : (value.itemKind==="product"?(fa?"کالا":"Product"):(fa?"وارینت":"Variant"))):"";
   const references=referenceSummary(value.refs,locale);
   let detail="";
   if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);

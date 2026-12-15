@@ -117,9 +117,19 @@ export function previewSelectLines(
 }
 
 /** نمای سطری یک خط سبد. */
+const CART_PRODUCT_BY_OFFER: Readonly<Record<string, string>> = {
+  "offer-1": "sample-product-shoe", "offer-2": "sample-product-conditioner", "offer-3": "sample-product-shampoo",
+  "offer-4": "sample-product-soap", "offer-5": "sample-product-soap",
+};
+
+export function previewCartLineProductId(offerId: string): string {
+  return CART_PRODUCT_BY_OFFER[offerId] ?? "product-" + offerId;
+}
+
 export function previewLineFactsOf(line: PreviewCartLine): PreviewLineFacts {
   return {
     offerId: line.offerId,
+    productId: previewCartLineProductId(line.offerId),
     variantId: line.variantId,
     categoryId: line.categoryId,
     brandId: line.brandId,

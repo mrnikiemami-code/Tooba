@@ -202,7 +202,11 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
           evidence.push({ campaignId: campaign.id, nodeId: `${rule.id}:scope:no-lines`, field: "offerId", matched: false });
           continue;
         }
-        const ruleFacts = { ...contextFor(benefitLines).facts, scopeQuantity: scopeLines.reduce((sum, line) => sum + line.quantity, 0) };
+        const ruleFacts = {
+          ...contextFor(benefitLines).facts,
+          scopeQuantity: scopeLines.reduce((sum, line) => sum + line.quantity, 0),
+          scopeOfferIds: [...new Set(scopeLines.map(line => line.offerId))],
+        };
         const evaluation = previewEvaluateRuleTree(rule.condition, ruleFacts);
         for (const item of evaluation.evidence) {
           evidence.push({ campaignId: campaign.id, nodeId: item.nodeId, field: item.field, matched: item.matched });

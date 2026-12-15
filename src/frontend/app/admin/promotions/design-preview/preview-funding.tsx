@@ -19,8 +19,9 @@ import {
 import {
   previewGiftValuationAuthority, previewGiftValuationIssues,
   previewMaterialTermsFingerprint, previewParticipationConsequence, previewParticipationDeadlineIssues,
-  type PreviewParticipationIssueCode, type PreviewParticipationRole, type PreviewSellerResponse,
+  type PreviewParticipationConsequence, type PreviewParticipationIssueCode, type PreviewParticipationRole, type PreviewSellerResponse,
 } from "./preview-model-participation.ts";
+import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 
@@ -82,6 +83,10 @@ function toLocalInput(iso?: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function fmtCount(value: number): string {
+  return new Intl.NumberFormat().format(value);
+}
+
 function parseInteger(raw: string): number | null {
   const normalized = raw.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
   if (!/^\d*$/.test(normalized)) return null;
@@ -90,13 +95,15 @@ function parseInteger(raw: string): number | null {
 }
 
 export function PreviewFunding({
-  campaign, edition, currency, onPatch, onRewardChange,
+  campaign, edition, currency, onPatch, onRewardChange, participation, materialFingerprint,
 }: {
   campaign: PreviewCampaign;
   edition: PreviewEdition;
   currency: string;
   onPatch: (patch: Partial<PreviewCampaign>) => void;
   onRewardChange?: (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => void;
+  participation?: PreviewParticipationConsequence;
+  materialFingerprint?: string;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -111,9 +118,12 @@ export function PreviewFunding({
   const shared = previewFundingPlanFor("shared", edition);
   const sharedBefore = previewFundingSplitByPlan(shared, examples.discount);
   const sharedAfter = previewFundingSplitByPlan(shared, examples.cappedDiscount);
-  const consequence = previewParticipationConsequence(campaign, edition);
+  const consequence = participation ?? (Array.isArray(campaign.rules)
+    ? previewParticipationConsequence(campaign, edition)
+    : previewParticipationConsequence(campaign, edition, { sellerIds: [], pending: true }));
+  const sellerNames = useSellerDisplayNames(consequence.candidates.map(candidate => candidate.sellerId));
   const deadlineIssues = previewParticipationDeadlineIssues(campaign, edition);
-  const fingerprint = previewMaterialTermsFingerprint(campaign);
+  const fingerprint = materialFingerprint ?? previewMaterialTermsFingerprint(campaign);
   const gifts = benefits.filter((reward) => reward.kind === "gift-line");
 
   const setPlan = (next: PreviewFundingPlan) => onPatch({ fundingPlan: next });
@@ -134,7 +144,7 @@ export function PreviewFunding({
     onPatch({ participation: { ...previous, responses } });
   };
   const sellerLabel = (sellerId: string, labels?: Record<string, string>) =>
-    resolveRegistryFixtureLabel(labels, registry, sellerId);
+    sellerNames[sellerId] ?? resolveRegistryFixtureLabel(labels, registry, m.participationSellerFallback);
 
   return (
     <section className="space-y-3" data-testid="promotion-preview-funding">
@@ -167,8 +177,11 @@ export function PreviewFunding({
                 <p className="text-xs font-bold text-foreground">{m.participationCandidates}</p>
                 <Badge tone="warning">{m.participationFixtureNote}</Badge>
               </div>
-              {consequence.candidates.length === 0 ? <p className="text-[11px] text-muted">{m.participationNoCandidates}</p> : null}
+              {consequence.candidates.length === 0 ? <p className="text-[11px] text-muted">{consequence.candidatesPending ? m.participationCandidatesUnavailable : m.participationNoCandidates}</p> : null}
               {consequence.candidatesPending ? <p className="text-[11px] text-warning" data-testid="participation-pending">{m.participationPending}</p> : null}
+              {consequence.candidateTotal !== undefined && consequence.candidateTotal > consequence.candidates.length
+                ? <p className="text-[11px] text-warning" data-testid="participation-truncated">{promotionPreviewText(m.participationCandidatesTruncated, { shown: fmtCount(consequence.candidates.length), total: fmtCount(consequence.candidateTotal) })}</p>
+                : null}
               {consequence.candidates.map((candidate) => {
                 const record = campaign.participation?.responses?.[candidate.sellerId];
                 const response = record?.response ?? "pending";
@@ -176,7 +189,7 @@ export function PreviewFunding({
                 return (
                   <div key={candidate.sellerId} className="grid min-w-0 gap-1 rounded-lg border border-border p-1.5 sm:grid-cols-[1fr_12rem] sm:items-center" data-testid={`participation-candidate-${candidate.sellerId}`}>
                     <div className="min-w-0">
-                      <p className="break-words text-xs font-bold text-foreground">{sellerLabel(candidate.sellerId, candidate.labels)} <span className="font-normal text-muted">· {candidate.sellerId}</span></p>
+                      <p className="break-words text-xs font-bold text-foreground">{sellerLabel(candidate.sellerId, candidate.labels)}</p>
                       <p className="text-[11px] text-muted">{candidate.roles.map((role) => m[ROLE_KEYS[role]]).join(" · ")}</p>
                       {changed ? <p className="text-[11px] text-danger" data-testid={`participation-changed-${candidate.sellerId}`}>{m.participationTermsChanged}</p> : null}
                     </div>

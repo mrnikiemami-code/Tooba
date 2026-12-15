@@ -92,12 +92,11 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   } : undefined;
   return <div className="min-w-0 space-y-1" dir={direction} lang={culture}>
     {triggerLabel ? null : <span className="block text-sm font-medium">{label}</span>}
-    <Button type="button" tone={triggerTone} className="min-h-10 w-full justify-between text-start" onClick={()=>{setServer(createServer?createServer():null);setOpen(true);}} data-testid={triggerTestId}>
-      <span className="min-w-0 truncate">{triggerLabel ?? (single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect))}</span>{triggerLabel ? null : <span aria-hidden>⌄</span>}
+    <Button type="button" tone={triggerTone} className="min-h-10 px-3 text-start" onClick={()=>{setServer(createServer?createServer():null);setOpen(true);}} data-testid={triggerTestId}>
+      <span className="min-w-0 break-words">{triggerLabel ?? (single&&value.length===1?value[0]!.label:(value.length||previewBulk?.snapshot)?count+(m.refSelectedSuffix):(m.refSelect))}</span>
     </Button>
     {previewBulk?.snapshot?<p className="text-xs text-muted">{benefitCopy.targetBulkPreviewOnly}</p>:null}
     {kind==="market"?<p className="text-xs text-muted">{m.refMarketScope}</p>:null}
-    {value.some(row=>row.source!=="reference")?<p role="status" className="text-xs text-danger">{m.refInvalid}</p>:null}
     {open?<AppGridSelectionDialog open={open} onClose={closeDialog} title={label}
       description={server ? undefined : m.refDescription}
       columns={server ? server.columns : columns} queryAdapter={server ? server.queryAdapter : queryAdapter}
@@ -107,7 +106,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       confirmLabel={m.refConfirm} cancelLabel={m.refCancel}
       emptyLabel={server ? benefitCopy.spNoEligibleOffers : m.refEmpty} clearLabel={m.refClear}
       pickerOptions={pickerOptions} selectedPageResolver={server ? undefined : resolveSelected} rowNoun={{fa:m.refRowNoun,en:m.refRowNoun}}
-      validateSelection={server ? undefined : rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>(options?row.source==="unavailable":row.source!=="reference")||!row.label.trim())?(m.refFix):(validateExplicitSelection?.(rows)??null)}
+      validateSelection={server ? undefined : rows=>previewBulk && rows.length>200 ? benefitCopy.targetExplicitLimit : (single&&rows.length>1)||rows.some(row=>row.source!=="reference"||!row.label.trim())?(m.refFix):(validateExplicitSelection?.(rows)??null)}
       allMatchingAction={server ? undefined : bulkAction} initialAllMatchingSelection={server ? null : (previewBulk?.snapshot ?? null)}
       serverSelection={server ? { adapter: server.adapter, labels: server.labels } : undefined}
       onConfirmServerSelection={server ? server.onCommitted : undefined}

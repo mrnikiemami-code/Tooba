@@ -55,6 +55,8 @@ export type AppGridSelectionDialogProps<T extends { id: string }> = {
   /** Opt-in bounded reference picker. Other existing dialogs keep their original defaults. */
   pickerOptions?: { pageSize: number; single?: boolean; searchDebounceMs: number };
   clearLabel?: string;
+  /** Read-only matched viewer: no tabs, checkboxes, select-all, clear or confirm; close only. */
+  readOnly?: { closeLabel?: string; countLabel?: (total: number) => string };
   selectedPageResolver?: (rows: readonly T[]) => Promise<readonly T[]>;
   validateSelection?: (rows: readonly T[]) => string | null;
   /** Explicit bounded reference rows only (never customer populations). Selection is local until confirm. */

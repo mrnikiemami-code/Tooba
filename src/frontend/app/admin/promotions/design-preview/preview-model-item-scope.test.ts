@@ -173,8 +173,9 @@ test("G03: explicit scope is mandatory and incomplete/empty/unavailable never me
   const unavailable = { ...directScope([]), direct: { offers: [{ id: "x", label: "X", source: "unavailable" as const }], products: [], variants: [], serverSelection: null } };
   assert.ok(issues(unavailable).includes("scope-invalid-reference"));
   assert.ok(issues(unavailable).includes("scope-empty"));
-  const overloaded = { ...directScope([]), direct: { offers: Array.from({ length: 201 }, (_, i) => ref(`o-${i}`)), products: [], variants: [], serverSelection: null } };
-  assert.ok(issues(overloaded).includes("scope-explicit-limit"));
+  // UAT-01: no total membership cap; 200 IDs is a per-request delta bound enforced by the selection API.
+  const largeScope = { ...directScope([]), direct: { offers: Array.from({ length: 201 }, (_, i) => ref(`o-${i}`)), products: [], variants: [], serverSelection: null } };
+  assert.deepEqual(issues(largeScope), []);
   const dynamicInvalid = { ...dynamicScope(selectorLeaf("brand", [])), dynamic: previewEmptySelectorGroup() };
   assert.equal(previewItemScopeDynamicValid(dynamicInvalid), false);
   assert.ok(issues(dynamicInvalid).includes("scope-dynamic-invalid"));
@@ -221,7 +222,7 @@ test("G03: server-owned selection reports bounded membership counts without brow
   const reward: PreviewReward = { id: "sp", kind: "line-target-price", funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, priceMinor: 500_000, target: { kind: "offer", ids: [] }, design: { specialPriceQtyCap: null } };
   const scope: PreviewItemScope = {
     mode: "direct",
-    direct: { offers: [], products: [], variants: [], serverSelection: { selectionSetId: "set-1", setRevision: 2, memberCount: 250_000, currency: "IRR", specialPriceMinor: 500_000 } },
+    direct: { offers: [], products: [], variants: [], offerSet: { selectionSetId: "set-1", setRevision: 2, memberCount: 250_000 }, serverSelection: null },
     dynamic: previewEmptySelectorGroup(),
   };
   assert.deepEqual(previewItemScopeIssues(scope, { rewards: [reward] }, { currency: "IRR" }), []);
@@ -261,12 +262,13 @@ test("G04: seller scope isolation, inactive/sale-capable filtering and SetPrice 
   assert.equal(previewSetPriceOfferEligible(priceRef("B", 2_000_000, "USD"), 1_000_000, { currency: "IRR" }), false);
   assert.equal(previewSetPriceOfferEligible(priceRef("B", 2_000_000, "IRR", "seller-b"), 1_000_000, { currency: "IRR", ownerSellerId: "seller-a" }), false);
   const spReward: PreviewReward = { id: "sp", kind: "line-target-price", funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, priceMinor: 1_000_000, target: { kind: "offer", ids: [] }, design: { specialPriceQtyCap: null } };
+  // UAT-01: SetPrice value eligibility is separate from the common Items scope (no forced narrowing).
   const badScope = { mode: "direct" as const, direct: { offers: [priceRef("A", 1_000_000), priceRef("C", 800_000)], products: [], variants: [], serverSelection: null }, dynamic: previewEmptySelectorGroup() };
-  assert.ok(previewItemScopeIssues(badScope, { rewards: [spReward] }, { currency: "IRR" }).includes("scope-setprice-ineligible-offer"));
-  const noPrice = { mode: "direct" as const, direct: { offers: [ref("A")], products: [], variants: [], serverSelection: null }, dynamic: previewEmptySelectorGroup() };
-  assert.ok(previewItemScopeIssues(noPrice, { rewards: [spReward] }, { currency: "IRR" }).includes("scope-setprice-ineligible-offer"));
+  assert.deepEqual(previewItemScopeIssues(badScope, { rewards: [spReward] }, { currency: "IRR" }), []);
+  assert.equal(previewSetPriceOfferEligible(priceRef("A", 1_000_000), spReward.priceMinor, { currency: "IRR" }), false);
+  assert.equal(previewSetPriceOfferEligible(priceRef("C", 800_000), spReward.priceMinor, { currency: "IRR" }), false);
   const productOnly = { mode: "direct" as const, direct: { offers: [], products: [ref("sample-product-shampoo")], variants: [], serverSelection: null }, dynamic: previewEmptySelectorGroup() };
-  assert.ok(previewItemScopeIssues(productOnly, { rewards: [spReward] }, { currency: "IRR" }).includes("scope-setprice-requires-offers"));
+  assert.deepEqual(previewItemScopeIssues(productOnly, { rewards: [spReward] }, { currency: "IRR" }), []);
 });
 
 /* ————————————————————— G05 ————————————————————— */
@@ -376,11 +378,14 @@ test("G06: conditions only gate eligibility; qualifying quantity is distinct fro
   assert.equal(previewSimulate({ campaigns: [cartAmount], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 60_000);
   // qualifying quantity references the Items scope (1), not total cart quantity (5)
   const qualifying = base();
-  qualifying.rules = [{ ...qualifying.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { operator: "gte", from: "2", usesItemScope: true }), "quantity") }];
+  qualifying.rules = [{ ...qualifying.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { productQuantities: [{ productId: "product-scoped-a", productName: "Scoped A", quantity: 2 }] }), "quantity") }];
   assert.equal(previewSimulate({ campaigns: [qualifying], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 0);
   const qualifyingOk = base();
-  qualifyingOk.rules = [{ ...qualifyingOk.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { operator: "gte", from: "1", usesItemScope: true }), "quantity") }];
+  qualifyingOk.rules = [{ ...qualifyingOk.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { productQuantities: [{ productId: "product-scoped-a", productName: "Scoped A", quantity: 1 }] }), "quantity") }];
   assert.equal(previewSimulate({ campaigns: [qualifyingOk], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 60_000);
+  const legacyAggregate = base();
+  legacyAggregate.rules = [{ ...legacyAggregate.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { operator: "gte", from: "1", usesItemScope: true }), "quantity") }];
+  assert.equal(previewSimulate({ campaigns: [legacyAggregate], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 0);
   // cart quantity condition sees total (5)
   const cartQty = base();
   cartQty.rules = [{ ...cartQty.rules![0]!, condition: condTree("c", ownerCond("cartQuantity", { operator: "gte", from: "5" }), "quantity") }];
@@ -421,13 +426,13 @@ test("G07: SetPrice 1M only discounts eligible scoped Offer B; others unchanged,
   };
   const blocked = scopedCampaign([{ id: "r1", rewards: [reward], itemScope: ineligibleScope }]);
   assert.equal(previewSimulate({ campaigns: [blocked], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 0);
-  // server-owned selection must stay coherent with the special price and currency
-  const mismatch: PreviewItemScope = {
+  // UAT-01: common selection is not mutated or narrowed by SetPrice price changes.
+  const scopeWithSelection: PreviewItemScope = {
     mode: "direct",
-    direct: { offers: [], products: [], variants: [], serverSelection: { selectionSetId: "s1", setRevision: 1, memberCount: 3, currency: "IRR", specialPriceMinor: 900_000 } },
+    direct: { offers: [], products: [], variants: [], offerSet: { selectionSetId: "s1", setRevision: 1, memberCount: 3 } },
     dynamic: previewEmptySelectorGroup(),
   };
-  assert.ok(previewItemScopeIssues(mismatch, { rewards: [reward] }, { currency: "IRR" }).includes("scope-setprice-price-mismatch"));
+  assert.deepEqual(previewItemScopeIssues(scopeWithSelection, { rewards: [reward] }, { currency: "IRR" }), []);
   // legacy bundle guard remains independent and supported without an item scope
   const bundle: PreviewReward = { id: "b1", kind: "bundle-price", funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, bundleOfferIds: ["offer-1", "offer-3", "offer-5"], priceMinor: 100_000, completeness: "all-of", chooseCount: null, design: { bundleId: "bundle-combo-shared-1", specialPriceQtyCap: 1 } };
   const bundleCampaign = scopedCampaign([{ id: "r1", rewards: [bundle], itemScope: previewEmptyItemScope() }]);

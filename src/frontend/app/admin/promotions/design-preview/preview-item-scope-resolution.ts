@@ -1,0 +1,231 @@
+"use client";
+
+/** Client hook and payload mapping for the single server-side item-scope resolver (latest request wins). */
+import { useEffect, useRef, useState } from "react";
+import type { PreviewCampaign, PreviewRule } from "./preview-model.ts";
+import type { PreviewItemScope } from "./preview-model-item-scope.ts";
+import type { SelectorGroup, SelectorNode } from "./preview-owner-conditions.ts";
+import {
+  ItemScopeRequestError, isItemScopeGuid, resolveItemScope,
+  type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload,
+} from "../../../../features/admin-promotions/api/item-scope-api.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+import { loadPromotionReferencePage } from "../../../../features/admin-promotions/index.ts";
+
+export type ItemScopeResolutionState =
+  | { status: "unconfigured" }
+  | { status: "loading" }
+  | { status: "unavailable"; code?: string }
+  | { status: "ready"; result: ItemScopeResolveResult };
+export type ScopeResolutionMap = Record<string, ItemScopeResolutionState>;
+
+function selectorNodePayload(node: SelectorNode): ItemScopeSelectorPayload {
+  if (node.kind === "group") {
+    return { kind: "group", operator: node.operator, children: node.children.map(selectorNodePayload) };
+  }
+  return {
+    kind: "leaf",
+    field: node.field,
+    leafOperator: node.operator,
+    refIds: node.refs.map(ref => ref.id).filter(Boolean),
+    from: node.from || null,
+    to: node.to || null,
+    currency: node.currency?.id ?? null,
+  };
+}
+
+export function selectorGroupPayload(group: SelectorGroup): ItemScopeSelectorPayload {
+  return selectorNodePayload(group);
+}
+
+export function itemScopeSpecFor(scope: PreviewItemScope | undefined | null): ItemScopeSpecPayload {
+  if (!scope) return { mode: "none" };
+  const mode = scope.mode === "all" || scope.mode === "direct" || scope.mode === "dynamic" ? scope.mode : "none";
+  if (mode === "direct") {
+    const direct = scope.direct;
+    const ref = (value: { selectionSetId: string; setRevision: number; memberCount: number } | null | undefined) =>
+      value && isItemScopeGuid(value.selectionSetId) ? value : null;
+    return {
+      mode: "direct",
+      direct: {
+        offerIds: direct.offers.map(row => row.id).filter(isItemScopeGuid),
+        productIds: direct.products.map(row => row.id).filter(isItemScopeGuid),
+        variantIds: direct.variants.map(row => row.id).filter(isItemScopeGuid),
+        offerSet: ref(direct.offerSet),
+        productSet: ref(direct.productSet),
+        variantSet: ref(direct.variantSet),
+      },
+    };
+  }
+  if (mode === "dynamic") {
+    const empty = scope.dynamic.kind === "group" && scope.dynamic.children.length === 0;
+    return { mode: "dynamic", dynamic: empty ? null : selectorGroupPayload(scope.dynamic) };
+  }
+  return { mode };
+}
+
+export function itemScopeSpecForRule(rule: Pick<PreviewRule, "itemScope">): ItemScopeSpecPayload {
+  return itemScopeSpecFor(rule.itemScope);
+}
+
+export function useCampaignItemScopeResolutions(
+  campaign: PreviewCampaign,
+  currency: string,
+  locale: string,
+  sellerPreviewId?: string | null,
+): { legacy: boolean; byRuleId: ScopeResolutionMap } {
+  const rules = Array.isArray(campaign.rules) ? campaign.rules : null;
+  const specsKey = JSON.stringify({
+    currency, locale, seller: sellerPreviewId ?? null,
+    rules: (rules ?? []).map(rule => ({ id: rule.id, scope: itemScopeSpecForRule(rule) })),
+  });
+  const [byRuleId, setByRuleId] = useState<ScopeResolutionMap>({});
+  useEffect(() => {
+    if (!rules) { setByRuleId({}); return; }
+    const controller = new AbortController();
+    let alive = true;
+    setByRuleId(() => {
+      const next: ScopeResolutionMap = {};
+      for (const rule of rules) {
+        const spec = itemScopeSpecForRule(rule);
+        next[rule.id] = spec.mode === "none" ? { status: "unconfigured" } : { status: "loading" };
+      }
+      return next;
+    });
+    void (async () => {
+      const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+      if (!alive) return;
+      if (!scope) {
+        setByRuleId(previous => {
+          const next = { ...previous };
+          for (const rule of rules) if (next[rule.id]?.status !== "unconfigured") next[rule.id] = { status: "unavailable" };
+          return next;
+        });
+        return;
+      }
+      await Promise.all(rules.map(async rule => {
+        const spec = itemScopeSpecForRule(rule);
+        if (spec.mode === "none") return;
+        try {
+          const result = await resolveItemScope(scope, { currency, locale, scope: spec }, { signal: controller.signal });
+          if (alive) setByRuleId(previous => ({ ...previous, [rule.id]: { status: "ready", result } }));
+        } catch (error) {
+          if (!alive) return;
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          if (error && typeof error === "object" && "name" in error && (error as { name?: string }).name === "AbortError") return;
+          setByRuleId(previous => ({
+            ...previous,
+            [rule.id]: { status: "unavailable", code: error instanceof ItemScopeRequestError ? error.code : undefined },
+          }));
+        }
+      }));
+    })();
+    return () => { alive = false; controller.abort(); };
+    // rules are captured from the serialized key; re-run only when the scope payload changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specsKey]);
+  return { legacy: rules === null, byRuleId };
+}
+
+export type PriceEligibilityState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "ready"; eligible: number; ineligible: number; resolution: ItemScopeResolveResult };
+
+/** Separate value-based price eligibility; never mutates the common Items scope. */
+export function useSetPriceEligibility(
+  scope: PreviewItemScope | undefined | null,
+  currency: string,
+  locale: string,
+  sellerPreviewId: string | null | undefined,
+  price: number,
+  enabled: boolean,
+): PriceEligibilityState {
+  const spec = itemScopeSpecFor(scope);
+  const key = JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, price });
+  const [state, setState] = useState<PriceEligibilityState>({ status: "idle" });
+  const sequence = useRef(0);
+  useEffect(() => {
+    const id = ++sequence.current;
+    if (!enabled || spec.mode === "none" || !Number.isSafeInteger(price) || price <= 0) {
+      setState({ status: "idle" });
+      return;
+    }
+    const controller = new AbortController();
+    setState({ status: "loading" });
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+        if (id !== sequence.current) return;
+        if (!scopeRef) { setState({ status: "unavailable" }); return; }
+        try {
+          const result = await resolveItemScope(scopeRef, {
+            currency, locale, scope: spec, strictlyAbovePrice: price,
+          }, { signal: controller.signal });
+          if (id !== sequence.current) return;
+          setState({
+            status: "ready",
+            resolution: result,
+            eligible: result.eligibleOfferCount ?? 0,
+            ineligible: result.ineligibleOfferCount ?? 0,
+          });
+        } catch {
+          if (id !== sequence.current) return;
+          setState({ status: "unavailable" });
+        }
+      })();
+    }, 250);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+    // Serialized key owns the request identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enabled]);
+  return state;
+}
+
+/** Client validation of SetPrice value eligibility; returns a central issue code or null. */
+export async function checkSetPriceEligibility(
+  scope: PreviewItemScope | undefined | null,
+  currency: string,
+  locale: string,
+  sellerPreviewId: string | null | undefined,
+  price: number,
+): Promise<{ ok: boolean; code: string }> {
+  if (specModeNone(scope)) return { ok: false, code: "scope-missing" };
+  if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, code: "setprice-price-invalid" };
+  const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+  if (!scopeRef) return { ok: false, code: "scope-unavailable" };
+  try {
+    const result = await resolveItemScope(scopeRef, {
+      currency, locale, scope: itemScopeSpecFor(scope), strictlyAbovePrice: price,
+    });
+    if (result.status !== "valid") return { ok: false, code: "scope-invalid-reference" };
+    if ((result.eligibleOfferCount ?? 0) <= 0) return { ok: false, code: "setprice-no-eligible-offers" };
+    return { ok: true, code: "" };
+  } catch {
+    return { ok: false, code: "scope-unavailable" };
+  }
+}
+
+function specModeNone(scope: PreviewItemScope | undefined | null): boolean {
+  return !scope || scope.mode === "none";
+}
+
+/** Resolves real display names for bounded seller candidate ids; never invents a fake name. */
+export function useSellerDisplayNames(sellerIds: readonly string[]): Record<string, string> {
+  const key = [...new Set(sellerIds)].filter(Boolean).slice(0, 20).join(",");
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const ids = key ? key.split(",") : [];
+    if (ids.length === 0) { setNames({}); return; }
+    let alive = true;
+    void loadPromotionReferencePage("seller", "", 1, ids).then(page => {
+      if (!alive) return;
+      const next: Record<string, string> = {};
+      for (const row of page.rows) next[row.id] = row.label;
+      setNames(next);
+    }).catch(() => { if (alive) setNames({}); });
+    return () => { alive = false; };
+  }, [key]);
+  return names;
+}

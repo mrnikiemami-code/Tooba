@@ -15,6 +15,7 @@ import type { PreviewConditionNode, PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { previewItemScopeIssues, type PreviewItemScope, type PreviewItemScopeIssueCode } from "./preview-model-item-scope.ts";
+import { checkSetPriceEligibility } from "./preview-item-scope-resolution.ts";
 import {
   PREVIEW_BENEFIT_CATALOG, previewBenefitBlockingDesignIssues, previewBenefitBlockingIssues, previewBenefitUiType, previewNewBenefitDraft,
 } from "./preview-model-benefits-v2.ts";
@@ -273,35 +274,22 @@ export function PreviewBenefitsWorkspace({
       persistDraft(draft);
       return;
     }
-    const draftList = draftRewardsWith(draft, dialog.isNew);
-    const legacyRows = draft.kind === "line-target-price" && (draft.design?.offerPrices?.length ?? 0) > 0;
-    const canonicalUnit = draft.kind === "line-target-price" && !legacyRows;
-    const price = draft.kind === "line-target-price" ? draft.priceMinor : 0;
-    const selection = canonicalUnit ? itemScope.direct.serverSelection ?? null : null;
-    // Items scope is authored in the Items tab; campaign/Items validation reports missing scope without blocking benefit value entry.
     if (!validateDraft(draft)) return;
-    if (canonicalUnit && selection && price > 0 && currency.length === 3) {
+    const legacyRows = draft.kind === "line-target-price" && (draft.design?.offerPrices?.length ?? 0) > 0;
+    if (draft.kind === "line-target-price" && !legacyRows) {
       setSaving(true);
       try {
-        const scope = await resolvePreviewSelectionScope(sellerId);
-        if (!scope) { setBlocked(m.spSelectionSessionLost); return; }
-        const api = createBenefitOfferSelectionApi(scope);
-        const result = await api.revalidate(selection.selectionSetId, selection.setRevision, price);
-        if (!result.valid) { setStale({ draft, selection, result, scope, price, itemScope }); return; }
-        const nextSelection = {
-          ...selection, setRevision: result.set.revision, memberCount: result.set.memberCount,
-          currency: result.set.currency, specialPriceMinor: price,
-        };
-        const nextScope: PreviewItemScope = { ...itemScope, direct: { ...itemScope.direct, serverSelection: nextSelection } };
-        void draftList;
-        onItemScopeChange(nextScope);
-        persistDraft(draft);
-      } catch (error) {
-        setBlocked(selectionErrorText(error));
+        const eligibility = await checkSetPriceEligibility(itemScope, currency, culture, sellerId ?? null, draft.priceMinor);
+        if (!eligibility.ok) {
+          const message = eligibility.code === "setprice-no-eligible-offers"
+            ? m.spNoEligibleOffers
+            : eligibility.code.startsWith("scope") ? m.spScopeUnavailable : m.spSpecialPriceMissing;
+          setBlocked(message);
+          return;
+        }
       } finally {
         setSaving(false);
       }
-      return;
     }
     persistDraft(draft);
   };
@@ -410,7 +398,8 @@ export function PreviewBenefitsWorkspace({
                     <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
                       matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={patchDraft} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
-                      scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""} />
+                      scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
+                      itemScope={itemScope} sellerPreviewId={sellerId ?? null} />
                   )}
                 </div>
               </>

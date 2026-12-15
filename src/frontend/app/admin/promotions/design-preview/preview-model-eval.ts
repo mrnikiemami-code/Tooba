@@ -34,12 +34,15 @@ export type PreviewFacts = {
   unknownFields?: readonly PreviewFactField[];
   /** نمای سطری برای دامنه‌های line/lineAny/lineAll. */
   lines?: readonly PreviewLineFacts[];
-  /** Scoped purchased quantity from the rule Items scope (qualifyingQuantity condition only). */
+  /** Scoped purchased quantity from the rule Items scope (legacy aggregate use only). */
   scopeQuantity?: number;
+  /** Offer identities in the rule Items scope for U09 per-product quantity evaluation. */
+  scopeOfferIds?: readonly string[];
 };
 
 export type PreviewLineFacts = {
   offerId: string;
+  productId?: string;
   variantId: string;
   categoryId: string;
   brandId: string;
@@ -313,9 +316,20 @@ export function previewEvaluateOwnerCondition(owner: OwnerCondition, facts: Prev
     case "currency":
       if (unknown.includes("currency")) return "unknown";
       return ownerSelectionTruth(owner, facts.currency);
-    case "qualifyingQuantity":
+    case "qualifyingQuantity": {
       if (unknown.includes("quantity")) return "unknown";
-      return ownerBoundsTruth(owner, facts.scopeQuantity ?? facts.quantity);
+      if (!Array.isArray(owner.productQuantities) || !facts.scopeOfferIds) return "unknown";
+      const rows = owner.productQuantities;
+      const scopedLines = (facts.lines ?? []).filter(line => facts.scopeOfferIds!.includes(line.offerId));
+      let allMet = true;
+      for (const row of rows) {
+        if (!row || !row.productId || typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1) return "unknown";
+        const purchased = scopedLines.filter(line => (line.productId ?? "product-" + line.offerId) === row.productId)
+          .reduce((sum, line) => sum + line.quantity, 0);
+        if (purchased < row.quantity) { allMet = false; }
+      }
+      return allMet ? "true" : "false";
+    }
     default:
       return "unknown"; // item-identifying predicates belong to the Items scope, never to eligibility conditions
   }

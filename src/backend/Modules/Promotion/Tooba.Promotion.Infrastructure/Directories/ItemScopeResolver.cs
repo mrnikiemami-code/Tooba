@@ -1,0 +1,837 @@
+using System.Security.Cryptography;
+using System.Text;
+using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts;
+using Tooba.Catalog.Contracts.Ports;
+using Tooba.Offer.Contracts.Ports;
+using Tooba.Party.Contracts.Ports;
+using Tooba.Pricing.Contracts.Ports;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.StoreContext.Contracts.Current;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+/// <summary>Single server-side item-scope resolver: counts, matched rows, candidates and seller derivation.</summary>
+internal sealed class ItemScopeResolver(
+    ICurrentStoreCommerceContext storeContext,
+    IClock clock,
+    ICatalogItemScopeQuery catalog,
+    IOfferItemScopeQueryGateway offers,
+    IPriceItemScopeQueryGateway prices,
+    IPartyLookup parties,
+    ICatalogOfferReadGateway offerRead,
+    IPromotionItemScopeSelectionStore selections) : IPromotionItemScopeResolver
+{
+    private const int MatchedPageSize = 20;
+    private const int SellerListTake = 20;
+
+    private sealed record ScopeContext(string Market, string Channel, string Currency, DateTimeOffset Now);
+
+    private ScopeContext Context(string currency)
+    {
+        var market = storeContext.Current?.Market?.Trim();
+        if (string.IsNullOrEmpty(market) || market.Length > 16)
+            throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionMarketUnavailable);
+        var code = currency?.Trim().ToUpperInvariant() ?? "";
+        if (code.Length != 3 || !code.All(c => c is >= 'A' and <= 'Z')) Invalid();
+        var channel = storeContext.Current?.SalesChannel?.Trim();
+        if (string.IsNullOrWhiteSpace(channel)) channel = "Marketplace";
+        return new ScopeContext(market, channel, code, clock.UtcNow);
+    }
+
+    private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+
+    private static string NormTerms(IEnumerable<string>? terms) =>
+        string.Join('|', (terms ?? []).Select(t => t.Trim().ToLowerInvariant()).Where(t => t.Length > 0).Take(5));
+
+    private static PriceItemScopeFilter BasePriceFilter(ScopeContext ctx) => new(ctx.Market, ctx.Channel, ctx.Currency, ctx.Now);
+
+    private static OfferItemScopeFilter SeedOfferFilter(Guid? ownerSellerId, ScopeContext ctx, IReadOnlyCollection<Guid> priceEligibleOfferIds) =>
+        new(SellerIds: ownerSellerId is { } seller ? [seller] : null,
+            OfferIds: priceEligibleOfferIds,
+            Channel: ctx.Channel);
+
+    private async Task<OfferItemScopeFilter> RestrictToCatalogVariantsAsync(OfferItemScopeFilter filter, CancellationToken token)
+    {
+        if (filter.VariantIds is not null) return filter;
+        var variants = await offers.ListDistinctVariantIdsAsync(filter, token);
+        if (variants.Count == 0) return filter with { VariantIds = Array.Empty<Guid>() };
+        var existing = await catalog.ResolveExistingVariantIdsAsync(variants, token);
+        return filter with { VariantIds = existing };
+    }
+
+    private async Task<(Guid[] Variants, Guid[] Sellers)> SearchIdsAsync(IReadOnlyList<string> terms, CancellationToken token)
+    {
+        var clean = terms.Select(t => t.Trim()).Where(t => t.Length > 0).Take(5).ToArray();
+        if (clean.Length == 0) return ([], []);
+        var variantIds = new HashSet<Guid>();
+        var sellerIds = new HashSet<Guid>();
+        foreach (var term in clean)
+        {
+            foreach (var id in await catalog.SearchVariantIdsAsync(term, 2000, token)) variantIds.Add(id);
+            foreach (var id in await parties.SearchIdsByDisplayNameAsync(term, 500, token)) sellerIds.Add(id);
+        }
+        return (variantIds.ToArray(), sellerIds.ToArray());
+    }
+
+    private async Task<OfferItemScopeFilter> WithSearchAsync(OfferItemScopeFilter filter, IReadOnlyList<string>? terms, CancellationToken token)
+    {
+        if (terms is not { Count: > 0 }) return filter;
+        var (variantIds, sellerIds) = await SearchIdsAsync(terms, token);
+        return filter with
+        {
+            SearchTerms = terms.Take(5).ToArray(),
+            SearchVariantIds = variantIds,
+            SearchSellerIds = sellerIds,
+        };
+    }
+
+    private sealed class DynamicAccumulator
+    {
+        public bool Impossible;
+        public bool CatalogueUsed;
+        public bool SellerUsed;
+        public bool PriceUsed;
+        public HashSet<Guid> IncludeProducts = [];
+        public HashSet<Guid> ExcludeProducts = [];
+        public bool IncludeProductsSet;
+        public HashSet<Guid> IncludeVariants = [];
+        public HashSet<Guid> ExcludeVariants = [];
+        public bool IncludeVariantsSet;
+        public HashSet<Guid> IncludeBrands = [];
+        public HashSet<Guid> ExcludeBrands = [];
+        public bool IncludeBrandsSet;
+        public HashSet<Guid> IncludeCategories = [];
+        public HashSet<Guid> ExcludeCategories = [];
+        public bool IncludeCategoriesSet;
+        public HashSet<Guid> IncludeSellers = [];
+        public HashSet<Guid> ExcludeSellers = [];
+        public bool IncludeSellersSet;
+        public decimal? Min;
+        public decimal? Max;
+        public decimal? StrictlyAbove;
+        public decimal? StrictlyBelow;
+        public decimal? ExcludeExact;
+        public int ExcludeExactCount;
+        public List<string> Issues = [];
+
+        public CatalogItemScopeVariantFilter ToCatalogFilter() => new(
+            IncludeProductsSet ? IncludeProducts : null, ExcludeProducts.Count > 0 ? ExcludeProducts : null,
+            IncludeVariantsSet ? IncludeVariants : null, ExcludeVariants.Count > 0 ? ExcludeVariants : null,
+            IncludeBrandsSet ? IncludeBrands : null, ExcludeBrands.Count > 0 ? ExcludeBrands : null,
+            IncludeCategoriesSet ? IncludeCategories : null, ExcludeCategories.Count > 0 ? ExcludeCategories : null);
+    }
+
+    private static bool ConstantSelectionMatches(string? op, IReadOnlyList<string>? refs, string value)
+    {
+        if (refs is not { Count: > 0 }) return false;
+        var list = refs.Select(r => r.Trim().ToLowerInvariant()).Where(r => r.Length > 0).ToArray();
+        if (list.Length == 0) return false;
+        var v = value.Trim().ToLowerInvariant();
+        return op switch
+        {
+            "any" => list.Contains(v),
+            "all" => list.All(x => x == v),
+            "none" => !list.Contains(v),
+            "eq" => list[0] == v,
+            "ne" => list[0] != v,
+            _ => false,
+        };
+    }
+
+    private static bool ApplySelection(HashSet<Guid> include, ref bool includeSet, HashSet<Guid> exclude, bool combine, string? op, IReadOnlyList<string>? refs, bool intersectInclude)
+    {
+        var parsed = new List<Guid>();
+        foreach (var raw in refs ?? [])
+        {
+            if (!Guid.TryParse(raw, out var id) || id == Guid.Empty) return false;
+            parsed.Add(id);
+        }
+        if (parsed.Count == 0) return false;
+        switch (op)
+        {
+            case "any":
+                if (intersectInclude && combine && includeSet) include.IntersectWith(parsed);
+                else { include.UnionWith(parsed); includeSet = true; }
+                return include.Count > 0;
+            case "all":
+                if (parsed.Distinct().Count() > 1) return false;
+                if (intersectInclude && combine && includeSet) include.IntersectWith(parsed);
+                else { include.UnionWith(parsed); includeSet = true; }
+                return include.Count > 0;
+            case "none":
+                exclude.UnionWith(parsed);
+                return true;
+            case "eq":
+                if (intersectInclude && combine && includeSet) include.IntersectWith([parsed[0]]);
+                else { include.UnionWith([parsed[0]]); includeSet = true; }
+                return include.Count > 0;
+            case "ne":
+                exclude.UnionWith([parsed[0]]);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool TryParseDecimal(string? raw, out decimal value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        return decimal.TryParse(raw.Trim(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out value);
+    }
+
+    private bool TryExtractConjunction(PromotionItemScopeSelector node, ScopeContext ctx, DynamicAccumulator acc)
+    {
+        if (node.Kind == "group")
+        {
+            if (node.Operator != "all" || node.Children is not { Count: > 0 }) return false;
+            foreach (var child in node.Children)
+                if (!TryExtractConjunction(child, ctx, acc)) return false;
+            return true;
+        }
+        if (node.Kind != "leaf" || node.Field is null) return false;
+        var op = node.LeafOperator;
+        switch (node.Field)
+        {
+            case "product":
+                acc.CatalogueUsed = true;
+                if (!ApplySelection(acc.IncludeProducts, ref acc.IncludeProductsSet, acc.ExcludeProducts, true, op, node.RefIds, true)) return false;
+                return true;
+            case "variant":
+                acc.CatalogueUsed = true;
+                if (!ApplySelection(acc.IncludeVariants, ref acc.IncludeVariantsSet, acc.ExcludeVariants, true, op, node.RefIds, true)) return false;
+                return true;
+            case "brand":
+                acc.CatalogueUsed = true;
+                if (!ApplySelection(acc.IncludeBrands, ref acc.IncludeBrandsSet, acc.ExcludeBrands, true, op, node.RefIds, true)) return false;
+                return true;
+            case "category":
+                acc.CatalogueUsed = true;
+                if (!ApplySelection(acc.IncludeCategories, ref acc.IncludeCategoriesSet, acc.ExcludeCategories, true, op, node.RefIds, true)) return false;
+                return true;
+            case "seller":
+                acc.SellerUsed = true;
+                if (!ApplySelection(acc.IncludeSellers, ref acc.IncludeSellersSet, acc.ExcludeSellers, true, op, node.RefIds, true)) return false;
+                return true;
+            case "market":
+                if (!ConstantSelectionMatches(op, node.RefIds, ctx.Market)) acc.Impossible = true;
+                return true;
+            case "currency":
+                if (!ConstantSelectionMatches(op, node.RefIds, ctx.Currency)) acc.Impossible = true;
+                return true;
+            case "salePrice":
+            {
+                acc.PriceUsed = true;
+                if (!string.IsNullOrWhiteSpace(node.Currency) && !string.Equals(node.Currency.Trim(), ctx.Currency, StringComparison.OrdinalIgnoreCase))
+                {
+                    acc.Impossible = true;
+                    return true;
+                }
+                decimal? from = null, to = null;
+                if (!string.IsNullOrWhiteSpace(node.From) && !TryParseDecimal(node.From, out var parsedFrom)) return false;
+                if (!string.IsNullOrWhiteSpace(node.From)) from = decimal.Parse(node.From.Trim(), System.Globalization.CultureInfo.InvariantCulture);
+                if (!string.IsNullOrWhiteSpace(node.To) && !TryParseDecimal(node.To, out var parsedTo)) return false;
+                if (!string.IsNullOrWhiteSpace(node.To)) to = decimal.Parse(node.To.Trim(), System.Globalization.CultureInfo.InvariantCulture);
+                switch (op)
+                {
+                    case "gte": acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from ?? acc.Min.Value); return from is not null;
+                    case "gt": acc.StrictlyAbove = acc.StrictlyAbove is null ? from : Math.Max(acc.StrictlyAbove.Value, from ?? acc.StrictlyAbove.Value); return from is not null;
+                    case "lte": acc.Max = acc.Max is null ? to : Math.Min(acc.Max.Value, to ?? acc.Max.Value); return to is not null;
+                    case "lt": acc.StrictlyBelow = acc.StrictlyBelow is null ? to : Math.Min(acc.StrictlyBelow.Value, to ?? acc.StrictlyBelow.Value); return to is not null;
+                    case "between":
+                        if (from is null || to is null) return false;
+                        acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from.Value);
+                        acc.Max = acc.Max is null ? to : Math.Min(acc.Max.Value, to.Value);
+                        return true;
+                    case "eq":
+                        if (from is null) return false;
+                        acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from.Value);
+                        acc.Max = acc.Max is null ? from : Math.Min(acc.Max.Value, from.Value);
+                        return acc.Min <= acc.Max;
+                    case "ne":
+                        if (from is null) return false;
+                        acc.ExcludeExactCount += 1;
+                        if (acc.ExcludeExactCount > 1) return false;
+                        acc.ExcludeExact = from;
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+            default:
+                return false;
+        }
+    }
+
+    private static bool SelectionLeafMatches(string? op, IReadOnlyList<string>? refs, string? value)
+    {
+        if (value is null) return false;
+        return ConstantSelectionMatches(op, refs, value);
+    }
+
+    private static bool SelectionListMatches(string? op, IReadOnlyList<string>? refs, IReadOnlyCollection<Guid> values)
+    {
+        if (refs is not { Count: > 0 }) return false;
+        var parsed = new List<Guid>();
+        foreach (var raw in refs)
+        {
+            if (!Guid.TryParse(raw, out var id) || id == Guid.Empty) return false;
+            parsed.Add(id);
+        }
+        if (parsed.Count == 0) return false;
+        var set = values.ToHashSet();
+        return op switch
+        {
+            "any" => parsed.Any(set.Contains),
+            "all" => parsed.All(set.Contains),
+            "none" => !parsed.Any(set.Contains),
+            "eq" => set.Contains(parsed[0]),
+            "ne" => !set.Contains(parsed[0]),
+            _ => false,
+        };
+    }
+
+    private bool EvaluateSelector(PromotionItemScopeSelector node, OfferItemScopeRow row, CatalogItemScopeVariantFact? fact,
+        decimal? price, ScopeContext ctx, List<string> issues)
+    {
+        if (node.Kind == "group")
+        {
+            if (node.Children is not { Count: > 0 }) return false;
+            if (node.Operator == "all") return node.Children.All(child => EvaluateSelector(child, row, fact, price, ctx, issues));
+            if (node.Operator == "any") return node.Children.Any(child => EvaluateSelector(child, row, fact, price, ctx, issues));
+            if (node.Operator == "not" && node.Children.Count == 1) return !EvaluateSelector(node.Children[0], row, fact, price, ctx, issues);
+            return false;
+        }
+        if (node.Kind != "leaf" || node.Field is null) return false;
+        var op = node.LeafOperator;
+        switch (node.Field)
+        {
+            case "product": return SelectionLeafMatches(op, node.RefIds, fact?.ProductId.ToString());
+            case "variant": return SelectionLeafMatches(op, node.RefIds, row.CatalogVariantId.ToString());
+            case "brand": return SelectionLeafMatches(op, node.RefIds, fact?.BrandId?.ToString());
+            case "category": return fact is not null && SelectionListMatches(op, node.RefIds, fact.CategoryIds);
+            case "seller": return SelectionLeafMatches(op, node.RefIds, row.SellerPartyId.ToString());
+            case "market": return ConstantSelectionMatches(op, node.RefIds, ctx.Market);
+            case "currency": return ConstantSelectionMatches(op, node.RefIds, ctx.Currency);
+            case "salePrice":
+            {
+                if (price is null) return false;
+                if (!string.IsNullOrWhiteSpace(node.Currency) && !string.Equals(node.Currency.Trim(), ctx.Currency, StringComparison.OrdinalIgnoreCase)) return false;
+                decimal? from = null, to = null;
+                if (!string.IsNullOrWhiteSpace(node.From)) { if (!TryParseDecimal(node.From, out var f)) return false; from = f; }
+                if (!string.IsNullOrWhiteSpace(node.To)) { if (!TryParseDecimal(node.To, out var t)) return false; to = t; }
+                var amount = price.Value;
+                return op switch
+                {
+                    "gte" => from is not null && amount >= from.Value,
+                    "gt" => from is not null && amount > from.Value,
+                    "lte" => to is not null && amount <= to.Value,
+                    "lt" => to is not null && amount < to.Value,
+                    "between" => from is not null && to is not null && amount >= from.Value && amount <= to.Value,
+                    "eq" => from is not null && amount == from.Value,
+                    "ne" => from is not null && amount != from.Value,
+                    _ => false,
+                };
+            }
+            case "attribute":
+                if (!issues.Contains("scope-dynamic-invalid")) issues.Add("scope-dynamic-invalid");
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private enum ScopeOutcomeKind { Filter, Memory }
+    private sealed record MatchedOutcome(
+        string Status,
+        IReadOnlyList<string> Issues,
+        string Fingerprint,
+        int ProductCount,
+        int OfferCount,
+        int SellerCount,
+        IReadOnlyList<PromotionItemScopeProduct> Products,
+        IReadOnlyList<Guid> SellerIds,
+        ScopeOutcomeKind Kind,
+        OfferItemScopeFilter? Filter,
+        IReadOnlyList<OfferItemScopeRow>? Rows,
+        IReadOnlyDictionary<Guid, CatalogItemScopeVariantFact>? Facts);
+
+    private async Task<MatchedOutcome> EmptyValidAsync(string mode, string reason, ScopeContext ctx, string? extra = null) =>
+        new("valid", [], Hash(mode + "|empty|" + reason + "|" + (extra ?? "")), 0, 0, 0, [], [], ScopeOutcomeKind.Filter,
+            new OfferItemScopeFilter(SellerIds: [Guid.Empty], OfferIds: [], Channel: ctx.Channel), null, null);
+
+    private async Task<MatchedOutcome> BuildOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSpec scope, string locale, CancellationToken token)
+    {
+        var mode = (scope.Mode ?? "").Trim().ToLowerInvariant();
+        if (mode == "none") return new MatchedOutcome("invalid", ["scope-missing"], Hash("none"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+        if (mode == "all")
+        {
+            var eligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx), token);
+            var filter = await RestrictToCatalogVariantsAsync(SeedOfferFilter(ownerSellerId, ctx, eligible), token);
+            return await FromFilterAsync(filter, "all|" + (ownerSellerId?.ToString() ?? "-") + "|" + eligible.Count, locale, ctx, token);
+        }
+        if (mode == "direct") return await BuildDirectOutcomeAsync(ownerSellerId, ctx, scope.Direct, locale, token);
+        if (mode == "dynamic") return await BuildDynamicOutcomeAsync(ownerSellerId, ctx, scope.Dynamic, locale, token);
+        return new MatchedOutcome("invalid", ["scope-dynamic-invalid"], Hash("invalid-mode"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+    }
+
+    private async Task<MatchedOutcome> FromFilterAsync(OfferItemScopeFilter filter, string fingerprintSeed, string locale, ScopeContext ctx, CancellationToken token)
+    {
+        var counts = await offers.CountActiveAsync(filter, token);
+        if (counts.OfferCount == 0)
+            return new MatchedOutcome("valid", [], Hash(fingerprintSeed + "|0"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, filter, null, null);
+        var variants = await offers.ListDistinctVariantIdsAsync(filter, token);
+        var productSummary = await catalog.SummarizeProductsAsync(variants, locale, token);
+        var sellerIds = await offers.ListDistinctSellerIdsAsync(filter, SellerListTake, token);
+        var products = productSummary.Products.Select(x => new PromotionItemScopeProduct(x.ProductId, x.Name)).ToArray();
+        var fingerprint = Hash(fingerprintSeed + "|" + counts.OfferCount + "|" + productSummary.Count + "|" + counts.SellerCount);
+        return new MatchedOutcome("valid", [], fingerprint, productSummary.Count, counts.OfferCount, counts.SellerCount,
+            products, sellerIds, ScopeOutcomeKind.Filter, filter, null, null);
+    }
+
+    private async Task<MatchedOutcome> BuildDirectOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeDirect? direct, string locale, CancellationToken token)
+    {
+        if (direct is null) return new MatchedOutcome("invalid", ["scope-empty"], Hash("direct-empty"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+        var issues = new List<string>();
+        var offerIds = new HashSet<Guid>(direct.OfferIds ?? []);
+        var productIds = new HashSet<Guid>(direct.ProductIds ?? []);
+        var variantIds = new HashSet<Guid>(direct.VariantIds ?? []);
+        async Task AddSetAsync(PromotionItemScopeSelectionRef? setRef, string kind, HashSet<Guid> target)
+        {
+            if (setRef is null) return;
+            try
+            {
+                var set = await selections.GetSetAsync(new PromotionItemScopeSelectionOwner(ownerSellerId), setRef.SelectionSetId, token);
+                if (set.Kind != kind || set.Revision != setRef.SetRevision) { if (!issues.Contains("scope-invalid-reference")) issues.Add("scope-invalid-reference"); return; }
+                foreach (var id in await selections.GetSetMemberIdsAsync(ownerSellerId, setRef.SelectionSetId, kind, token)) target.Add(id);
+            }
+            catch (ContractOperationException)
+            {
+                if (!issues.Contains("scope-invalid-reference")) issues.Add("scope-invalid-reference");
+            }
+        }
+        await AddSetAsync(direct.OfferSet, "offer", offerIds);
+        await AddSetAsync(direct.ProductSet, "product", productIds);
+        await AddSetAsync(direct.VariantSet, "variant", variantIds);
+        if (offerIds.Count + productIds.Count + variantIds.Count == 0 && direct.OfferSet is null && direct.ProductSet is null && direct.VariantSet is null)
+            return new MatchedOutcome("invalid", ["scope-empty"], Hash("direct-empty"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+
+        var eligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx), token);
+        var eligibleSet = eligible.ToHashSet();
+        var explicitValidOfferIds = new HashSet<Guid>();
+        if (offerIds.Count > 0)
+        {
+            var candidate = offerIds.Where(eligibleSet.Contains).ToArray();
+            var active = await offers.ListActiveAsync(new OfferItemScopeFilter(
+                SellerIds: ownerSellerId is { } s ? [s] : null, OfferIds: candidate, Channel: ctx.Channel), token);
+            var existingActiveVariants = (await catalog.ResolveExistingVariantIdsAsync(active.Select(row => row.CatalogVariantId).Distinct().ToArray(), token)).ToHashSet();
+            foreach (var row in active.Where(row => existingActiveVariants.Contains(row.CatalogVariantId))) explicitValidOfferIds.Add(row.OfferId);
+            if (explicitValidOfferIds.Count != offerIds.Count && !issues.Contains("scope-invalid-reference")) issues.Add("scope-invalid-reference");
+        }
+        var variantTargets = new HashSet<Guid>();
+        if (productIds.Count > 0)
+        {
+            var existingProducts = (await catalog.ResolveExistingProductIdsAsync(productIds, token)).ToHashSet();
+            if (existingProducts.Count != productIds.Count && !issues.Contains("scope-invalid-reference")) issues.Add("scope-invalid-reference");
+            foreach (var variantId in await catalog.ResolveProductVariantIdsAsync(existingProducts, token)) variantTargets.Add(variantId);
+        }
+        if (variantIds.Count > 0)
+        {
+            var existingVariants = (await catalog.ResolveExistingVariantIdsAsync(variantIds, token)).ToHashSet();
+            if (existingVariants.Count != variantIds.Count && !issues.Contains("scope-invalid-reference")) issues.Add("scope-invalid-reference");
+            variantTargets.UnionWith(existingVariants);
+        }
+        var finalOfferIds = new HashSet<Guid>(explicitValidOfferIds);
+        if (variantTargets.Count > 0)
+        {
+            var variantFilter = new OfferItemScopeFilter(
+                SellerIds: ownerSellerId is { } s2 ? [s2] : null,
+                VariantIds: variantTargets,
+                OfferIds: eligible,
+                Channel: ctx.Channel);
+            foreach (var id in await offers.ListOfferIdsAsync(variantFilter, null, token)) finalOfferIds.Add(id);
+        }
+        var status = issues.Count > 0 ? "invalid" : "valid";
+        if (status == "valid" && finalOfferIds.Count == 0)
+            return new MatchedOutcome("valid", [], Hash("direct|zero|" + offerIds.Count + "|" + productIds.Count + "|" + variantIds.Count), 0, 0, 0, [], [],
+                ScopeOutcomeKind.Filter, new OfferItemScopeFilter(SellerIds: [Guid.Empty], OfferIds: [], Channel: ctx.Channel), null, null);
+        var finalFilter = new OfferItemScopeFilter(
+            SellerIds: ownerSellerId is { } s3 ? [s3] : null,
+            OfferIds: finalOfferIds,
+            Channel: ctx.Channel);
+        var seed = "direct|" + (ownerSellerId?.ToString() ?? "-") + "|" + offerIds.Count + "|" + productIds.Count + "|" + variantIds.Count + "|" + finalOfferIds.Count;
+        if (status == "invalid")
+        {
+            var outcome = await FromFilterAsync(finalFilter, seed, locale, ctx, token);
+            return outcome with { Status = "invalid", Issues = issues };
+        }
+        return await FromFilterAsync(finalFilter, seed, locale, ctx, token);
+    }
+
+    private async Task<MatchedOutcome> BuildDynamicOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSelector? selector, string locale, CancellationToken token)
+    {
+        if (selector is null) return new MatchedOutcome("invalid", ["scope-dynamic-invalid"], Hash("dynamic-empty"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+        var acc = new DynamicAccumulator();
+        bool pushdown;
+        try { pushdown = TryExtractConjunction(selector, ctx, acc); }
+        catch { pushdown = false; }
+        if (pushdown)
+        {
+            if (acc.Impossible) return await EmptyValidAsync("dynamic", "impossible", ctx);
+            var priceFilter = BasePriceFilter(ctx) with
+            {
+                MinInclusive = acc.Min, MaxInclusive = acc.Max, StrictlyAbove = acc.StrictlyAbove,
+                StrictlyBelow = acc.StrictlyBelow, ExcludeExact = acc.ExcludeExact,
+            };
+            var eligible = await prices.ListEligibleOfferIdsAsync(priceFilter, token);
+            IReadOnlyList<Guid>? catalogVariants = null;
+            if (acc.CatalogueUsed)
+            {
+                catalogVariants = await catalog.QueryVariantIdsAsync(acc.ToCatalogFilter(), token);
+                if (catalogVariants.Count == 0) return await EmptyValidAsync("dynamic", "no-catalog-variants", ctx);
+            }
+            IReadOnlyCollection<Guid>? sellerInclude = null;
+            if (ownerSellerId is { } owner)
+            {
+                if (acc.IncludeSellersSet) acc.IncludeSellers.IntersectWith([owner]);
+                else { acc.IncludeSellers.Add(owner); acc.IncludeSellersSet = true; }
+                if (acc.IncludeSellers.Count == 0) return await EmptyValidAsync("dynamic", "seller-none", ctx);
+            }
+            if (acc.IncludeSellersSet) sellerInclude = acc.IncludeSellers;
+            var filter = new OfferItemScopeFilter(
+                SellerIds: sellerInclude,
+                ExcludeSellerIds: acc.ExcludeSellers.Count > 0 ? acc.ExcludeSellers : null,
+                VariantIds: catalogVariants,
+                OfferIds: eligible,
+                Channel: ctx.Channel);
+            filter = await RestrictToCatalogVariantsAsync(filter, token);
+            var seed = "dynamic|" + (ownerSellerId?.ToString() ?? "-") + "|" + Hash(SelectorCanonical(selector) + "|" + string.Join(',', eligible.Take(5)) + "|" + eligible.Count);
+            return await FromFilterAsync(filter, seed, locale, ctx, token);
+        }
+
+        // General boolean fallback (OR/NOT/mixed or attribute) over eligible active offers.
+        var baseEligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx), token);
+        var baseFilter = await RestrictToCatalogVariantsAsync(SeedOfferFilter(ownerSellerId, ctx, baseEligible), token);
+        var candidateRows = await offers.ListActiveAsync(baseFilter, token);
+        var variantIdsAll = candidateRows.Select(x => x.CatalogVariantId).Distinct().ToArray();
+        var factsList = await catalog.GetVariantFactsAsync(variantIdsAll, locale, token);
+        var facts = factsList.ToDictionary(x => x.VariantId);
+        var priceMap = await prices.GetEligiblePricesAsync(candidateRows.Select(x => x.OfferId).ToArray(), BasePriceFilter(ctx), token);
+        var issues = new List<string>();
+        var matched = candidateRows.Where(row =>
+        {
+            facts.TryGetValue(row.CatalogVariantId, out var fact);
+            priceMap.TryGetValue(row.OfferId, out var price);
+            return EvaluateSelector(selector, row, fact, price?.Amount, ctx, issues);
+        }).ToArray();
+        if (issues.Count > 0)
+            return new MatchedOutcome("invalid", issues, Hash("dynamic|invalid"), 0, 0, 0, [], [], ScopeOutcomeKind.Memory, null, matched, facts);
+        var matchedVariants = matched.Select(x => x.CatalogVariantId).Distinct().ToArray();
+        var summary = await catalog.SummarizeProductsAsync(matchedVariants, locale, token);
+        var distinctSellers = matched.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).ToArray();
+        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Length + "|" + summary.Count + "|" + distinctSellers.Length);
+        return new MatchedOutcome("valid", [], fingerprint, summary.Count, matched.Length, distinctSellers.Length,
+            summary.Products.Select(x => new PromotionItemScopeProduct(x.ProductId, x.Name)).ToArray(),
+            distinctSellers.Take(SellerListTake).ToArray(), ScopeOutcomeKind.Memory, null, matched, facts);
+    }
+
+    private static string SelectorCanonical(PromotionItemScopeSelector node)
+    {
+        var builder = new StringBuilder();
+        void Walk(PromotionItemScopeSelector n)
+        {
+            builder.Append('(').Append(n.Kind).Append(':').Append(n.Operator ?? "").Append(':').Append(n.Field ?? "").Append(':').Append(n.LeafOperator ?? "").Append(':');
+            builder.Append(string.Join(',', (n.RefIds ?? []).Select(r => r.Trim().ToLowerInvariant()).OrderBy(r => r, StringComparer.Ordinal)));
+            builder.Append(':').Append(n.From ?? "").Append(':').Append(n.To ?? "").Append(':').Append(n.Currency ?? "");
+            foreach (var child in n.Children ?? []) Walk(child);
+            builder.Append(')');
+        }
+        Walk(node);
+        return builder.ToString();
+    }
+
+    public async Task<PromotionItemScopeResult> ResolveAsync(PromotionItemScopeResolveRequest request, CancellationToken token)
+    {
+        var ctx = Context(request.Currency);
+        var locale = string.IsNullOrWhiteSpace(request.Locale) ? "fa-IR" : request.Locale.Trim();
+        var outcome = await BuildOutcomeAsync(request.OwnerSellerId, ctx, request.Scope, locale, token);
+        int? eligibleCount = null; int? ineligibleCount = null;
+        if (outcome.Status == "valid" && request.StrictlyAbovePrice is { } target)
+        {
+            var strictOutcome = await ResolveStrictAsync(request, target, ctx, locale, outcome, token);
+            eligibleCount = strictOutcome;
+            ineligibleCount = Math.Max(0, outcome.OfferCount - strictOutcome);
+        }
+        return new PromotionItemScopeResult(outcome.Status, outcome.Issues, outcome.Fingerprint,
+            outcome.ProductCount, outcome.OfferCount, outcome.SellerCount, outcome.Products, outcome.SellerIds,
+            eligibleCount, ineligibleCount);
+    }
+
+    private async Task<int> ResolveStrictAsync(PromotionItemScopeResolveRequest request, decimal target, ScopeContext ctx, string locale, MatchedOutcome baseOutcome, CancellationToken token)
+    {
+        if (request.Scope.Mode == "direct")
+        {
+            // Direct membership is unchanged by the price policy; count eligible offers among matched ones.
+            var eligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx) with { StrictlyAbove = target }, token);
+            var eligibleSet = eligible.ToHashSet();
+            if (baseOutcome.Kind == ScopeOutcomeKind.Filter && baseOutcome.Filter is { } filter)
+            {
+                var ids = filter.OfferIds is { } current ? current.Where(eligibleSet.Contains).ToArray() : eligible;
+                var count = await offers.CountActiveAsync(filter with { OfferIds = ids }, token);
+                return count.OfferCount;
+            }
+            if (baseOutcome.Rows is { } rows) return rows.Count(row => eligibleSet.Contains(row.OfferId));
+            return 0;
+        }
+        if (request.Scope.Mode == "all" || request.Scope.Mode == "dynamic")
+        {
+            // Re-run dynamic/all resolution with the strict price filter.
+            if (request.Scope.Mode == "all")
+            {
+                var eligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx) with { StrictlyAbove = target }, token);
+                var strictFilter = await RestrictToCatalogVariantsAsync(SeedOfferFilter(request.OwnerSellerId, ctx, eligible), token);
+                var count = await offers.CountActiveAsync(strictFilter, token);
+                return count.OfferCount;
+            }
+            var acc = new DynamicAccumulator();
+            if (TryExtractConjunction(request.Scope.Dynamic!, ctx, acc))
+            {
+                if (acc.Impossible) return 0;
+                var priceFilter = BasePriceFilter(ctx) with
+                {
+                    MinInclusive = acc.Min, MaxInclusive = acc.Max,
+                    StrictlyAbove = Math.Max(acc.StrictlyAbove ?? decimal.MinValue, target) is var v && acc.StrictlyAbove is not null ? Math.Max(acc.StrictlyAbove.Value, target) : target,
+                    StrictlyBelow = acc.StrictlyBelow, ExcludeExact = acc.ExcludeExact,
+                };
+                var eligible = await prices.ListEligibleOfferIdsAsync(priceFilter, token);
+                IReadOnlyList<Guid>? catalogVariants = acc.CatalogueUsed ? await catalog.QueryVariantIdsAsync(acc.ToCatalogFilter(), token) : null;
+                if (catalogVariants is { Count: 0 }) return 0;
+                IReadOnlyCollection<Guid>? sellerInclude = null;
+                if (request.OwnerSellerId is { } owner)
+                {
+                    if (acc.IncludeSellersSet) acc.IncludeSellers.IntersectWith([owner]);
+                    else acc.IncludeSellers.Add(owner);
+                    if (acc.IncludeSellers.Count == 0) return 0;
+                }
+                if (acc.IncludeSellersSet) sellerInclude = acc.IncludeSellers;
+                var filter = new OfferItemScopeFilter(SellerIds: sellerInclude, ExcludeSellerIds: acc.ExcludeSellers.Count > 0 ? acc.ExcludeSellers : null, VariantIds: catalogVariants, OfferIds: eligible, Channel: ctx.Channel);
+                filter = await RestrictToCatalogVariantsAsync(filter, token);
+                return (await offers.CountActiveAsync(filter, token)).OfferCount;
+            }
+            // Memory fallback: count matched offers that also satisfy the strict price.
+            if (baseOutcome.Rows is { } memoryRows)
+            {
+                var strictIds = (await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx) with { StrictlyAbove = target }, token)).ToHashSet();
+                return memoryRows.Count(row => strictIds.Contains(row.OfferId));
+            }
+        }
+        return 0;
+    }
+
+    public Task<PromotionItemScopeResult> ResolvePriceEligibilityAsync(PromotionItemScopeEligibilityRequest request, CancellationToken token) =>
+        ResolveAsync(new PromotionItemScopeResolveRequest(request.OwnerSellerId, request.Currency, request.Locale, request.Scope, request.StrictlyAbovePrice), token);
+
+    private async Task<IReadOnlyList<PromotionItemScopeMatchedRow>> EnrichRowsAsync(IReadOnlyList<OfferItemScopeRow> rows, ScopeContext ctx, string locale, CancellationToken token)
+    {
+        if (rows.Count == 0) return [];
+        var variantIds = rows.Select(x => x.CatalogVariantId).Distinct().ToArray();
+        var presentations = await offerRead.GetOfferPresentationsAsync(variantIds, token, locale);
+        var sellerIds = rows.Select(x => x.SellerPartyId).Distinct().ToArray();
+        var sellerNames = await parties.GetDisplayNamesAsync(sellerIds, token);
+        var offerIds = rows.Select(x => x.OfferId).ToArray();
+        var pricesMap = await prices.GetEligiblePricesAsync(offerIds, BasePriceFilter(ctx), token);
+        return rows.Select(row =>
+        {
+            presentations.TryGetValue(row.CatalogVariantId, out var presentation);
+            pricesMap.TryGetValue(row.OfferId, out var price);
+            return new PromotionItemScopeMatchedRow(
+                row.OfferId,
+                presentation?.ProductId ?? Guid.Empty,
+                presentation?.ProductTitle ?? "",
+                presentation?.VariantLabel,
+                row.SellerPartyId,
+                sellerNames.GetValueOrDefault(row.SellerPartyId) ?? row.SellerPartyId.ToString(),
+                row.SellerSku,
+                price?.Amount ?? 0,
+                price?.Currency ?? ctx.Currency);
+        }).ToArray();
+    }
+
+    public async Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token)
+    {
+        var ctx = Context(request.Currency);
+        var locale = string.IsNullOrWhiteSpace(request.Locale) ? "fa-IR" : request.Locale.Trim();
+        var page = Math.Clamp(request.Page, 1, 100000);
+        var outcome = await BuildOutcomeAsync(request.OwnerSellerId, ctx, request.Scope, locale, token);
+        if (outcome.Status != "valid")
+            return new PromotionItemScopeMatchedResult(outcome.Status, outcome.Issues, outcome.Fingerprint, 0, page, MatchedPageSize, []);
+        var terms = string.IsNullOrWhiteSpace(request.Search) ? [] : new[] { request.Search.Trim() };
+        if (outcome.Kind == ScopeOutcomeKind.Filter)
+        {
+            if (outcome.Filter is null || (outcome.Filter.OfferIds is { Count: 0 }))
+                return new PromotionItemScopeMatchedResult("valid", [], outcome.Fingerprint, 0, page, MatchedPageSize, []);
+            var filter = await WithSearchAsync(outcome.Filter, terms, token);
+            var pageResult = await offers.QueryActiveAsync(filter, page, MatchedPageSize, token);
+            var rows = await EnrichRowsAsync(pageResult.Rows, ctx, locale, token);
+            return new PromotionItemScopeMatchedResult("valid", [], outcome.Fingerprint, pageResult.Counts.OfferCount, page, MatchedPageSize, rows);
+        }
+        var memoryRows = outcome.Rows ?? [];
+        if (terms.Length > 0)
+        {
+            var (searchVariants, searchSellers) = await SearchIdsAsync(terms, token);
+            var variantSet = searchVariants.ToHashSet();
+            var sellerSet = searchSellers.ToHashSet();
+            var term = terms[0].ToLowerInvariant();
+            memoryRows = memoryRows.Where(row =>
+                (row.SellerSku != null && row.SellerSku.ToLowerInvariant().Contains(term))
+                || variantSet.Contains(row.CatalogVariantId)
+                || sellerSet.Contains(row.SellerPartyId)).ToArray();
+        }
+        var total = memoryRows.Count;
+        var pageRows = memoryRows.Skip((page - 1) * MatchedPageSize).Take(MatchedPageSize).ToArray();
+        var enriched = await EnrichRowsAsync(pageRows, ctx, locale, token);
+        return new PromotionItemScopeMatchedResult("valid", [], outcome.Fingerprint, total, page, MatchedPageSize, enriched);
+    }
+
+    private sealed record CandidateScope(
+        ScopeContext Ctx, Guid? OwnerSellerId, IReadOnlyList<Guid> PriceEligibleOfferIds,
+        OfferItemScopeFilter OfferBaseFilter, IReadOnlyCollection<Guid> AllowedVariantIds, IReadOnlyCollection<Guid> AllowedProductIds);
+
+    private async Task<CandidateScope> CandidateScopeAsync(Guid? ownerSellerId, string currency, CancellationToken token)
+    {
+        var ctx = Context(currency);
+        var priceEligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx), token);
+        var rawBase = SeedOfferFilter(ownerSellerId, ctx, priceEligible);
+        var rawVariants = await offers.ListDistinctVariantIdsAsync(rawBase, token);
+        var variantIds = await catalog.ResolveExistingVariantIdsAsync(rawVariants, token);
+        var offerBase = rawBase with { VariantIds = variantIds };
+        var facts = await catalog.GetVariantFactsAsync(variantIds, "fa-IR", token);
+        var productIds = facts.Select(x => x.ProductId).Distinct().Where(id => id != Guid.Empty).ToArray();
+        return new CandidateScope(ctx, ownerSellerId, priceEligible, offerBase, variantIds, productIds);
+    }
+
+    private static void ValidateSelectionQuery(IReadOnlyList<string> searchTerms, int page, int pageSize)
+    {
+        if (page < 1 || page > 100000 || pageSize < 1 || pageSize > 20 || searchTerms.Count > 5
+            || searchTerms.Any(t => t.Length > 64)) Invalid();
+    }
+
+    private async Task<OfferItemScopeFilter> OfferCandidateFilterAsync(CandidateScope scope, IReadOnlyList<string> searchTerms, CancellationToken token)
+    {
+        var clean = searchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
+        if (clean.Length == 0) return scope.OfferBaseFilter;
+        var (variantIds, sellerIds) = await SearchIdsAsync(clean, token);
+        return scope.OfferBaseFilter with { SearchTerms = clean, SearchVariantIds = variantIds, SearchSellerIds = sellerIds };
+    }
+
+    public async Task<PromotionItemScopeSelectionCandidatePage> QuerySelectionCandidatesAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, int page, int pageSize, string locale, CancellationToken token)
+    {
+        ValidateSelectionQuery(searchTerms, page, pageSize);
+        var clean = searchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
+        var scope = await CandidateScopeAsync(ownerSellerId, currency, token);
+        var language = string.IsNullOrWhiteSpace(locale) ? "fa-IR" : locale.Trim();
+        if (kind == "offer")
+        {
+            var filter = await OfferCandidateFilterAsync(scope, clean, token);
+            var result = await offers.QueryActiveAsync(filter, page, pageSize, token);
+            var fingerprint = Hash("offer|" + NormTerms(clean) + "|" + result.Counts.OfferCount + "|" + scope.Ctx.Currency + "|" + (ownerSellerId?.ToString() ?? "-"));
+            return new PromotionItemScopeSelectionCandidatePage(result.Rows.Select(x => x.OfferId).ToArray(), result.Counts.OfferCount, fingerprint);
+        }
+        if (kind == "product")
+        {
+            var pageResult = await catalog.QueryProductCandidatesAsync(clean, scope.AllowedProductIds, page, pageSize, language, token);
+            return new PromotionItemScopeSelectionCandidatePage(pageResult.Ids, pageResult.TotalCount, pageResult.Fingerprint);
+        }
+        if (kind == "variant")
+        {
+            var pageResult = await catalog.QueryVariantCandidatesAsync(clean, scope.AllowedVariantIds, page, pageSize, language, token);
+            return new PromotionItemScopeSelectionCandidatePage(pageResult.Ids, pageResult.TotalCount, pageResult.Fingerprint);
+        }
+        Invalid();
+        return null!;
+    }
+
+    public async Task<PromotionItemScopeSelectionMatching> PreviewSelectionMatchingAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token)
+    {
+        ValidateSelectionQuery(searchTerms, 1, 20);
+        var clean = searchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
+        var scope = await CandidateScopeAsync(ownerSellerId, currency, token);
+        if (kind == "offer")
+        {
+            var filter = await OfferCandidateFilterAsync(scope, clean, token);
+            var counts = await offers.CountActiveAsync(filter, token);
+            var fingerprint = Hash("offer|" + NormTerms(clean) + "|" + counts.OfferCount + "|" + scope.Ctx.Currency + "|" + (ownerSellerId?.ToString() ?? "-"));
+            return new PromotionItemScopeSelectionMatching(counts.OfferCount, fingerprint);
+        }
+        if (kind == "product")
+        {
+            var pageResult = await catalog.QueryProductCandidatesAsync(clean, scope.AllowedProductIds, 1, 20, "fa-IR", token);
+            return new PromotionItemScopeSelectionMatching(pageResult.TotalCount, pageResult.Fingerprint);
+        }
+        if (kind == "variant")
+        {
+            var pageResult = await catalog.QueryVariantCandidatesAsync(clean, scope.AllowedVariantIds, 1, 20, "fa-IR", token);
+            return new PromotionItemScopeSelectionMatching(pageResult.TotalCount, pageResult.Fingerprint);
+        }
+        Invalid();
+        return null!;
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListAllSelectionCandidateIdsAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token)
+    {
+        ValidateSelectionQuery(searchTerms, 1, 20);
+        var clean = searchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
+        var scope = await CandidateScopeAsync(ownerSellerId, currency, token);
+        if (kind == "offer")
+        {
+            var filter = await OfferCandidateFilterAsync(scope, clean, token);
+            return await offers.ListOfferIdsAsync(filter, null, token);
+        }
+        if (kind == "product") return await catalog.ListProductCandidateIdsAsync(clean, scope.AllowedProductIds, token);
+        if (kind == "variant") return await catalog.ListVariantCandidateIdsAsync(clean, scope.AllowedVariantIds, token);
+        Invalid();
+        return [];
+    }
+
+    public async Task<IReadOnlyList<Guid>> FilterExistingCandidateIdsAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyCollection<Guid> ids, CancellationToken token)
+    {
+        var distinct = ids.Distinct().ToArray();
+        if (distinct.Length == 0) return [];
+        if (kind == "product") return await catalog.ResolveExistingProductIdsAsync(distinct, token);
+        if (kind == "variant") return await catalog.ResolveExistingVariantIdsAsync(distinct, token);
+        if (kind != "offer") { Invalid(); return []; }
+        var scope = await CandidateScopeAsync(ownerSellerId, currency, token);
+        var eligibleSet = scope.PriceEligibleOfferIds.ToHashSet();
+        var candidate = distinct.Where(eligibleSet.Contains).ToArray();
+        if (candidate.Length == 0) return [];
+        var active = await offers.ListOfferIdsAsync(scope.OfferBaseFilter with { OfferIds = candidate }, null, token);
+        return active;
+    }
+
+    public async Task<IReadOnlyList<Guid>> SearchSelectedIdsAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token)
+    {
+        ValidateSelectionQuery(searchTerms, 1, 20);
+        var clean = searchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).ToArray();
+        if (clean.Length == 0) return [];
+        var scope = await CandidateScopeAsync(ownerSellerId, currency, token);
+        if (kind == "offer")
+        {
+            var filter = await OfferCandidateFilterAsync(scope, clean, token);
+            return await offers.ListOfferIdsAsync(filter, null, token);
+        }
+        if (kind == "product") return await catalog.ListProductCandidateIdsAsync(clean, scope.AllowedProductIds, token);
+        if (kind == "variant") return await catalog.ListVariantCandidateIdsAsync(clean, scope.AllowedVariantIds, token);
+        Invalid();
+        return [];
+    }
+}

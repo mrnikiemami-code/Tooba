@@ -1,0 +1,1177 @@
+{
+  "buildId": "36BfxyRZpUr0pGPsQayW2",
+  "checks": [
+    {
+      "id": "U01-three-modes-only",
+      "pass": true,
+      "detail": "modes=همهٔ کالاهای مجاز | انتخاب مستقیم | انتخابگر پویا; summaryBefore=0"
+    },
+    {
+      "id": "U01-all-real-counts",
+      "pass": true,
+      "detail": "browser=567/3123/6 sql=567/3123/6 state=\"\""
+    },
+    {
+      "id": "U04-readonly-viewer-all",
+      "pass": true,
+      "detail": "total=3123/3123; rows=20; checkboxes=0; search=851/851; mutations=0; p1!=p2=true"
+    },
+    {
+      "id": "U02-two-real-brands",
+      "pass": true,
+      "detail": "browser=65/409/5 sql=65/409/5; invalidWord=false; chevron=false; alerts=[]; text=دامنهٔ کالاهای قانون قانون بدون نام نوع دامنه همهٔ کالاهای مجاز انتخاب مستقیم انتخابگر پویا همه این فیلترها 1 مورد همه حداقل یکی نتیجه برعکس شود فیلتر برند براب"
+    },
+    {
+      "id": "U03-U02-replace-add-remove-and-cancel",
+      "pass": true,
+      "detail": "adidas+apple=65/409/5 -> apple+bosch=61/361/5 sql=61/361/5 afterCancel=61/361/5"
+    },
+    {
+      "id": "U04-readonly-viewer-dynamic",
+      "pass": true,
+      "detail": "total=361/361 rows=20"
+    },
+    {
+      "id": "U01-new-rule-unconfigured-not-all",
+      "pass": true,
+      "detail": "text=\"دامنهٔ کالاهای قانون RULE-B نوع دامنه همهٔ کالاهای مجاز انتخاب مستقیم انتخابگر پ\""
+    },
+    {
+      "id": "U03-zero-vs-unavailable",
+      "pass": true,
+      "detail": "browser=0/0/0 sql=0/0/0 state=\"\""
+    },
+    {
+      "id": "U03-rule-switch-isolation",
+      "pass": true,
+      "detail": "restored=61/361/5"
+    },
+    {
+      "id": "U09-quantity-available-9-products",
+      "pass": true,
+      "detail": "options include quantity=true; counts=9/144/4 rows=9 text=\"ایسوس آل این وان سری 1 ایسوس اولترابوک سری 1 ایسوس اولترابوک سری 6 ایسوس لپ تاپ دانشجویی س\""
+    },
+    {
+      "id": "U09-22-products-hides-and-blocks",
+      "pass": true,
+      "detail": "counts=22/112/4; blocked=1; rowsHidden=0; optionHidden=true; review=\"نام کمپین الزامی است. • بازهٔ اعتبار معتبر نیست. • RULE-B: این شرط برای دامنهٔ فعلی کالاها قابل استفاده نیست.\""
+    },
+    {
+      "id": "U09-sync-preserves-values-after-return",
+      "pass": true,
+      "detail": "rows=9; value=\"2\""
+    },
+    {
+      "id": "U06-setprice-value-only-and-eligible",
+      "pass": true,
+      "detail": "manageOffers=0; eligibility=\"342 پیشنهاد واجد شرایط بالاتر از قیمت هدف\"; blocked=0"
+    },
+    {
+      "id": "U06-percentage-fixed-regression",
+      "pass": true,
+      "detail": "rows=3; eligibilityZero=\"کالای واجد شرایطی برای این قیمت ویژه یافت نشد.\"; blockedText=\"کالای واجد شرایطی برای این قیمت ویژه یافت نشد. باشه\""
+    },
+    {
+      "id": "U06-price-edit-does-not-mutate-common-scope",
+      "pass": true,
+      "detail": "counts=61/361/5"
+    },
+    {
+      "id": "U06-participation-real-sellers",
+      "pass": true,
+      "detail": "candidates=5; accepted=\"پذیرفته شده: 1 فروشنده\"; resolverSellers=5 (api adidas=4); text=\"مشارکت فروشندگان فروشندگان متأثر از دامنهٔ کالاها و هدایا مشتق می شوند، نه از دعوت دستی. ک\""
+    },
+    {
+      "id": "U06-customer-targeting-invalidates",
+      "pass": true,
+      "detail": "targetAdd=1; changed=1; accepted=\"پذیرفته شده: 0 —\""
+    },
+    {
+      "id": "U04-viewer-dynamic-after-participation",
+      "pass": true,
+      "detail": "total=361/361"
+    },
+    {
+      "id": "U05-direct-product-real-counts",
+      "pass": true,
+      "detail": "setMembers=1; browser=1/12/4 sql=1/12/4"
+    },
+    {
+      "id": "U03-direct-cancel-preserves-count",
+      "pass": true,
+      "detail": "before=1/12/4 after=1/12/4"
+    },
+    {
+      "id": "U05-offer-picker-total-matches-all",
+      "pass": true,
+      "detail": "pickerHasTotal=true total=3123"
+    },
+    {
+      "id": "U05-large-direct-server-owned",
+      "pass": true,
+      "detail": "selected=3123; browser=567/3123/6 sql=567/3123/6 allSql=567/3123/6 maxArray=20 maxReqBytes=810"
+    },
+    {
+      "id": "U04-viewer-direct-readonly",
+      "pass": true,
+      "detail": "total=3123/3123"
+    },
+    {
+      "id": "U05-seller-isolation-real",
+      "pass": true,
+      "detail": "seller=01a030d1-40cb-7000-8abe-6d31739956c5; api=567/780/1; sql=567/780/1"
+    },
+    {
+      "id": "U02-invalid-selection-rejected-and-delta-bound",
+      "pass": true,
+      "detail": "invalidStatus=400 code=promotion.benefit_selection.offer_ineligible; over200=400"
+    },
+    {
+      "id": "U07-en-1440",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Basic|Items|Conditions|Customers|Benefits|Participation & Funding|Limits|Simulator; counts=567/3123/6; mode=\"All authorized goods\"; view=\"View eligible items\"; overflow=1423/1440"
+    },
+    {
+      "id": "U07-en-390",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Basic|Items|Conditions|Customers|Benefits|Participation & Funding|Limits|Simulator; counts=567/3123/6; mode=\"All authorized goods\"; view=\"View eligible items\"; overflow=373/390"
+    },
+    {
+      "id": "U07-ru-1440",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Основные сведения|Товары|Условия|Клиенты|Выгоды|Участие и финансирование|Лимиты|Симулятор; counts=567/3123/6; mode=\"Все разрешённые товары\"; view=\"Просмотр подходящих товаров\"; overflow=1423/1440"
+    },
+    {
+      "id": "U07-ru-390",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Основные сведения|Товары|Условия|Клиенты|Выгоды|Участие и финансирование|Лимиты|Симулятор; counts=567/3123/6; mode=\"Все разрешённые товары\"; view=\"Просмотр подходящих товаров\"; overflow=373/390"
+    },
+    {
+      "id": "U07-fa-1440",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه|کالاها|شرایط|مشتریان|مزایا|مشارکت و تأمین مالی|محدودیت‌ها|شبیه‌ساز; counts=567/3123/6; mode=\"همهٔ کالاهای مجاز\"; view=\"مشاهده کالاهای مشمول\"; overflow=1423/1440"
+    },
+    {
+      "id": "U07-fa-768",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه|کالاها|شرایط|مشتریان|مزایا|مشارکت و تأمین مالی|محدودیت‌ها|شبیه‌ساز; counts=567/3123/6; mode=\"همهٔ کالاهای مجاز\"; view=\"مشاهده کالاهای مشمول\"; overflow=751/768"
+    },
+    {
+      "id": "U07-fa-390",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه|کالاها|شرایط|مشتریان|مزایا|مشارکت و تأمین مالی|محدودیت‌ها|شبیه‌ساز; counts=567/3123/6; mode=\"همهٔ کالاهای مجاز\"; view=\"مشاهده کالاهای مشمول\"; overflow=373/390"
+    },
+    {
+      "id": "U07-legacy-readonly-compact",
+      "pass": true,
+      "detail": "legacy=true; note=1; modes=0"
+    }
+  ],
+  "consoleErrors": [],
+  "network": {
+    "selectionRequests": [
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 64,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8075,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 64,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8253,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 80,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8534,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 77,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 217,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 221,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 192,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 222,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 192,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 305,
+        "maxArray": 2,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8178,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 77,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 217,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 221,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 192,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 192,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 1299,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 350,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 1299,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 328,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 440,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 328,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 440,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 330,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 439,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 330,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 439,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 305,
+        "maxArray": 2,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8178,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 1299,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 170,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 207,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 1299,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "method": "POST",
+        "bytes": 135,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/candidates/query",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "status": 200,
+        "bytes": 234,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/candidates/query",
+        "status": 200,
+        "bytes": 818,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/probe",
+        "status": 200,
+        "bytes": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/delta",
+        "method": "POST",
+        "bytes": 134,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/delta",
+        "status": 200,
+        "bytes": 234,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/candidates/query",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/candidates/query",
+        "status": 200,
+        "bytes": 818,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/probe",
+        "status": 200,
+        "bytes": 40,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/confirm",
+        "method": "POST",
+        "bytes": 22,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 255,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-8bb4-7000-b2d4-6f0197c33355/confirm",
+        "status": 200,
+        "bytes": 363,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 1299,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 444,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "method": "POST",
+        "bytes": 135,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/candidates/query",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "status": 200,
+        "bytes": 234,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/candidates/query",
+        "status": 200,
+        "bytes": 819,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/probe",
+        "status": 200,
+        "bytes": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/delta",
+        "method": "POST",
+        "bytes": 134,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/delta",
+        "status": 200,
+        "bytes": 234,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/candidates/query",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/candidates/query",
+        "status": 200,
+        "bytes": 819,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/probe",
+        "status": 200,
+        "bytes": 40,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612",
+        "method": "GET",
+        "bytes": 0,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/cancel",
+        "method": "POST",
+        "bytes": 22,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612",
+        "status": 200,
+        "bytes": 234,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-96e5-7000-b582-2d6a80247612/cancel",
+        "status": 200,
+        "bytes": 4,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "method": "POST",
+        "bytes": 133,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/candidates/query",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "status": 200,
+        "bytes": 232,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/candidates/query",
+        "status": 200,
+        "bytes": 820,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/probe",
+        "method": "POST",
+        "bytes": 810,
+        "maxArray": 20,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/probe",
+        "status": 200,
+        "bytes": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/matching/preview",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/matching/preview",
+        "status": 200,
+        "bytes": 103,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/select-all",
+        "method": "POST",
+        "bytes": 244,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/select-all",
+        "status": 200,
+        "bytes": 235,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/candidates/query",
+        "method": "POST",
+        "bytes": 72,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/candidates/query",
+        "status": 200,
+        "bytes": 820,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/confirm",
+        "method": "POST",
+        "bytes": 22,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 299,
+        "maxArray": 2,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 259,
+        "maxArray": 1,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 343,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27968-9bb6-7000-afcc-836d040868df/confirm",
+        "status": 200,
+        "bytes": 364,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 389,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 1299,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 349,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8075,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "method": "POST",
+        "bytes": 58,
+        "maxArray": 0,
+        "viewerActive": false
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "status": 200,
+        "bytes": 430,
+        "viewerActive": false
+      }
+    ],
+    "viewerRequests": [
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 64,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8075,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 64,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8253,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 80,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8534,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 305,
+        "maxArray": 2,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8178,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 305,
+        "maxArray": 2,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8178,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "method": "POST",
+        "bytes": 349,
+        "maxArray": 0,
+        "viewerActive": true
+      },
+      {
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "status": 200,
+        "bytes": 8075,
+        "viewerActive": true
+      }
+    ],
+    "maxArray": 20,
+    "maxRequestBytes": 810,
+    "maxResponseBytes": 8534
+  },
+  "independentReadback": {
+    "allSql": [
+      567,
+      3123,
+      6
+    ],
+    "asusSql": [
+      9,
+      144,
+      4
+    ],
+    "canonSql": [
+      0,
+      0,
+      0
+    ],
+    "appleBoschSql": [
+      61,
+      361,
+      5
+    ],
+    "adidasAppleSql": [
+      65,
+      409,
+      5
+    ]
+  },
+  "failed": []
+}

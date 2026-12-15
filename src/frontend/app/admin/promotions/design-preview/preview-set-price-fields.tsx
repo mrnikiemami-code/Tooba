@@ -25,6 +25,8 @@ import {
 } from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
 import { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "../../../../features/admin-promotions/api/benefit-offer-selection-adapter.ts";
 import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+import { useSetPriceEligibility } from "./preview-item-scope-resolution.ts";
+import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import {
   PREVIEW_SET_PRICE_BUNDLES, previewBundleApplicableNormal, previewBundleChoiceRange, previewBundleDefinition,
   previewBundleFixedTotal, previewBundleSupported, type PreviewBundleDefinition,
@@ -190,11 +192,18 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
   </div>;
 }
 
-function UnitCommonPriceScoped({reward,currencyLabel,locale,onChange,scopeStatusText}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currencyLabel:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeStatusText:string}) {
+function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,itemScope,sellerPreviewId}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currency:string;currencyLabel:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;itemScope?:PreviewItemScope;sellerPreviewId?:string|null}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
+  const fmt=new Intl.NumberFormat(active.culture);
   const price=reward.priceMinor;
+  const eligibility=useSetPriceEligibility(itemScope, currency, active.culture, sellerPreviewId ?? null, price, true);
+  const statusText = eligibility.status==="loading" ? m.spCheckingEligibility
+    : eligibility.status==="unavailable" ? m.spScopeUnavailable
+    : eligibility.status==="ready" ? (eligibility.eligible>0 ? promotionPreviewText(m.spEligibleOffers,{count:fmt.format(eligibility.eligible)}) : m.spNoEligibleOffers)
+    : "";
+  const statusClass = eligibility.status==="ready" && eligibility.eligible>0 ? "text-muted" : "text-warning";
   return <div className="space-y-2 text-start" data-testid="promotion-preview-setprice-scoped">
     <div className="max-w-xs">
       <Field id={reward.id+"-common-price"} label={m.spCommonPrice}>
@@ -206,12 +215,11 @@ function UnitCommonPriceScoped({reward,currencyLabel,locale,onChange,scopeStatus
         </div>
       </Field>
     </div>
-    <p className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="sp-scope-managed">{scopeStatusText}</p>
-    <p className="text-[11px] text-muted">{m.benefitsSetPriceScopeHint}</p>
+    {statusText ? <p role="status" className={"text-xs " + statusClass} data-testid="sp-price-eligibility">{statusText}</p> : null}
   </div>;
 }
 
-export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean}) {
+export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
@@ -236,7 +244,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
     if(scopeManaged){
       return <div className="space-y-3 text-start" data-testid="promotion-preview-setprice">
         {header}
-        <UnitCommonPriceScoped reward={reward} currencyLabel={currencyLabel} locale={locale} onChange={onChange} scopeStatusText={scopeStatusText}/>
+        <UnitCommonPriceScoped reward={reward} currency={currency} currencyLabel={currencyLabel} locale={locale} onChange={onChange} itemScope={itemScope} sellerPreviewId={sellerPreviewId ?? sellerId ?? null}/>
         {legacyRows?<p className="text-[11px] text-muted">{m.spLegacyUnitNote}</p>:null}
       </div>;
     }

@@ -33,6 +33,7 @@ export type PreviewParticipationConsequence = {
   excluded: string[];
   issues: PreviewParticipationIssueCode[];
   candidatesPending: boolean;
+  candidateTotal?: number;
 };
 export type PreviewParticipationIssueCode =
   | "participation-deadline-missing" | "participation-deadline-invalid" | "participation-deadline-after-start"
@@ -202,7 +203,7 @@ export function previewParticipationDeadlineIssues(campaign: PreviewCampaign, ed
 }
 
 /** Deterministic material-terms fingerprint: any material change invalidates previous acceptance. */
-export function previewMaterialTermsFingerprint(campaign: PreviewCampaign): string {
+export function previewMaterialTermsFingerprint(campaign: PreviewCampaign, scopeFingerprints?: Record<string, string | null | undefined>): string {
   const material = {
     currencyCode: campaign.currencyCode ?? "",
     ownerSellerId: campaign.ownerSellerId ?? null,
@@ -213,6 +214,8 @@ export function previewMaterialTermsFingerprint(campaign: PreviewCampaign): stri
     fundingPlan: campaign.fundingPlan ?? null,
     benefitFunding: campaign.benefitFunding ?? null,
     finalLimits: campaign.finalLimits ?? null,
+    targetCustomers: campaign.targetCustomers ?? null,
+    scopeFingerprints: scopeFingerprints ?? null,
   };
   const text = JSON.stringify(material);
   let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
@@ -224,15 +227,28 @@ export function previewMaterialTermsFingerprint(campaign: PreviewCampaign): stri
   return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
 }
 
-export function previewParticipationConsequence(campaign: PreviewCampaign, edition: PreviewEdition): PreviewParticipationConsequence {
+export type PreviewResolvedParticipationInput = {
+  sellerIds: string[];
+  pending?: boolean;
+  truncated?: boolean;
+  candidateTotal?: number;
+  scopeFingerprints?: Record<string, string | null | undefined>;
+};
+
+export function previewParticipationConsequence(campaign: PreviewCampaign, edition: PreviewEdition, resolved?: PreviewResolvedParticipationInput): PreviewParticipationConsequence {
   const scope = previewParticipationScope(campaign, edition);
-  const candidates: PreviewParticipationCandidate[] = scope.candidates.map((sellerId) => ({ sellerId, labels: previewSellerLabels(sellerId), roles: scope.candidateRoles[sellerId] ?? [] }));
+  const useResolved = scope.mode === "platform" && resolved !== undefined;
+  const resolvedIds = useResolved ? [...new Set(resolved!.sellerIds)].sort() : [];
+  const candidates: PreviewParticipationCandidate[] = useResolved
+    ? resolvedIds.map((sellerId) => ({ sellerId, labels: previewSellerLabels(sellerId), roles: ["selling" as const] }))
+    : scope.candidates.map((sellerId) => ({ sellerId, labels: previewSellerLabels(sellerId), roles: scope.candidateRoles[sellerId] ?? [] }));
+  const candidatesPending = useResolved ? Boolean(resolved!.pending || resolved!.truncated) : scope.candidatesPending;
   const issues: PreviewParticipationIssueCode[] = [];
   if (scope.mode === "platform") {
     issues.push(...previewParticipationDeadlineIssues(campaign, edition));
-    if (scope.candidatesPending) issues.push("participation-candidates-pending");
+    if (candidatesPending) issues.push("participation-candidates-pending");
   }
-  const fingerprint = previewMaterialTermsFingerprint(campaign);
+  const fingerprint = previewMaterialTermsFingerprint(campaign, useResolved ? resolved!.scopeFingerprints : undefined);
   const accepted: string[] = [];
   const pending: string[] = [];
   const declined: string[] = [];
@@ -241,7 +257,7 @@ export function previewParticipationConsequence(campaign: PreviewCampaign, editi
   if (scope.mode === "seller-owned" && scope.sellerId) {
     accepted.push(scope.sellerId);
   } else if (scope.mode === "platform") {
-    for (const sellerId of scope.candidates) {
+    for (const sellerId of candidates.map(row => row.sellerId)) {
       const record = campaign.participation?.responses?.[sellerId];
       if (!record) { pending.push(sellerId); continue; }
       if (record.response === "accepted") {
@@ -252,10 +268,10 @@ export function previewParticipationConsequence(campaign: PreviewCampaign, editi
       else if (record.response === "no-response") noResponse.push(sellerId);
       else pending.push(sellerId);
     }
-    if (scope.candidates.length > 0 && accepted.length === 0) issues.push("participation-no-accepted-sellers");
+    if (candidates.length > 0 && accepted.length === 0) issues.push("participation-no-accepted-sellers");
   }
   const excluded = [...pending, ...declined, ...noResponse, ...termsChanged];
-  return { mode: scope.mode, candidates, accepted, pending, declined, noResponse, termsChanged, excluded, issues, candidatesPending: scope.candidatesPending };
+  return { mode: scope.mode, candidates, accepted, pending, declined, noResponse, termsChanged, excluded, issues, candidatesPending, candidateTotal: useResolved ? resolved!.candidateTotal : scope.candidates.length };
 }
 
 /** Seller is admitted for execution only when accepted (implicit store always admitted). */

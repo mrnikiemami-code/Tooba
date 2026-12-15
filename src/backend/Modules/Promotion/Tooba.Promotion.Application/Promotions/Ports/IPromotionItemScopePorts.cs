@@ -1,0 +1,116 @@
+#pragma warning disable CS1591
+namespace Tooba.Promotion.Application.Promotions.Ports;
+
+/// <summary>Committed server-owned selection reference for one direct item-scope kind.</summary>
+public sealed record PromotionItemScopeSelectionRef(Guid SelectionSetId, long SetRevision, int MemberCount);
+
+public sealed record PromotionItemScopeDirect(
+    IReadOnlyList<Guid>? OfferIds,
+    IReadOnlyList<Guid>? ProductIds,
+    IReadOnlyList<Guid>? VariantIds,
+    PromotionItemScopeSelectionRef? OfferSet,
+    PromotionItemScopeSelectionRef? ProductSet,
+    PromotionItemScopeSelectionRef? VariantSet);
+
+public sealed record PromotionItemScopeSelector(
+    string Kind,
+    string? Operator,
+    string? Field,
+    string? LeafOperator,
+    IReadOnlyList<string>? RefIds,
+    string? From,
+    string? To,
+    string? Currency,
+    IReadOnlyList<PromotionItemScopeSelector>? Children);
+
+public sealed record PromotionItemScopeSpec(string Mode, PromotionItemScopeDirect? Direct, PromotionItemScopeSelector? Dynamic);
+
+public sealed record PromotionItemScopeResolveRequest(
+    Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope, decimal? StrictlyAbovePrice = null);
+
+public sealed record PromotionItemScopeProduct(Guid ProductId, string Name);
+
+public sealed record PromotionItemScopeResult(
+    string Status,
+    IReadOnlyList<string> IssueCodes,
+    string Fingerprint,
+    int ProductCount,
+    int OfferCount,
+    int SellerCount,
+    IReadOnlyList<PromotionItemScopeProduct> Products,
+    IReadOnlyList<Guid> SellerIds,
+    int? EligibleOfferCount,
+    int? IneligibleOfferCount);
+
+public sealed record PromotionItemScopeMatchedRequest(
+    Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope, string? Search, int Page);
+
+public sealed record PromotionItemScopeMatchedRow(
+    Guid OfferId, Guid ProductId, string ProductTitle, string? VariantLabel,
+    Guid SellerId, string SellerName, string? SellerSku, decimal Amount, string Currency);
+
+public sealed record PromotionItemScopeMatchedResult(
+    string Status, IReadOnlyList<string> IssueCodes, string Fingerprint,
+    int TotalCount, int Page, int PageSize, IReadOnlyList<PromotionItemScopeMatchedRow> Rows);
+
+public sealed record PromotionItemScopeEligibilityRequest(
+    Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope, decimal StrictlyAbovePrice);
+
+public sealed record PromotionItemScopeSelectionCandidatePage(IReadOnlyList<Guid> Ids, int TotalCount, string Fingerprint);
+public sealed record PromotionItemScopeSelectionMatching(int MatchingCount, string Fingerprint);
+
+/// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
+public interface IPromotionItemScopeResolver
+{
+    Task<PromotionItemScopeResult> ResolveAsync(PromotionItemScopeResolveRequest request, CancellationToken token);
+    Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token);
+    Task<PromotionItemScopeResult> ResolvePriceEligibilityAsync(PromotionItemScopeEligibilityRequest request, CancellationToken token);
+    Task<PromotionItemScopeSelectionCandidatePage> QuerySelectionCandidatesAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, int page, int pageSize, string locale, CancellationToken token);
+    Task<PromotionItemScopeSelectionMatching> PreviewSelectionMatchingAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token);
+    Task<IReadOnlyList<Guid>> ListAllSelectionCandidateIdsAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token);
+    Task<IReadOnlyList<Guid>> FilterExistingCandidateIdsAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyCollection<Guid> ids, CancellationToken token);
+    Task<IReadOnlyList<Guid>> SearchSelectedIdsAsync(
+        Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token);
+}
+
+/// <summary>Authenticated item-scope selection owner; null seller is the platform admin scope.</summary>
+public sealed record PromotionItemScopeSelectionOwner(Guid? SellerPartyId);
+
+public sealed record PromotionItemScopeSessionSnapshot(
+    Guid SessionId, Guid? SelectionSetId, Guid? OwnerSellerId, string Kind, string Currency, string Market,
+    long BaseSetRevision, long Revision, int MemberCount, string State, DateTimeOffset ExpiresAt,
+    DateTimeOffset? ClosedAt, long? CommittedSetRevision, bool ClearedBase = false);
+
+public sealed record PromotionItemScopeSelectionSetSnapshot(
+    Guid SelectionSetId, Guid? OwnerSellerId, string Kind, string Currency, string Market,
+    int MemberCount, long Revision, DateTimeOffset UpdatedAt);
+
+public sealed record PromotionItemScopeSelectionQuery(int Page, int PageSize, IReadOnlyList<string> SearchTerms);
+public sealed record PromotionItemScopeSelectionPage(IReadOnlyList<Guid> Ids, int TotalCount, long Revision);
+
+/// <summary>Durable server-owned direct item scope membership; the browser never receives full ID arrays.</summary>
+public interface IPromotionItemScopeSelectionStore
+{
+    Task<PromotionItemScopeSessionSnapshot> BeginSessionAsync(PromotionItemScopeSelectionOwner owner, Guid requestId,
+        Guid? selectionSetId, long? expectedSetRevision, string kind, string currency, CancellationToken token);
+    Task<PromotionItemScopeSessionSnapshot> GetSessionAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId, CancellationToken token);
+    Task<PromotionItemScopeSelectionSetSnapshot> GetSetAsync(PromotionItemScopeSelectionOwner owner, Guid selectionSetId, CancellationToken token);
+    Task<PromotionItemScopeSelectionPage> QuerySelectedAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId,
+        long expectedRevision, IReadOnlyCollection<Guid>? filterIds, int page, int pageSize, CancellationToken token);
+    Task<IReadOnlyList<Guid>> ProbeAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId, long expectedRevision,
+        IReadOnlyCollection<Guid> ids, CancellationToken token);
+    Task<PromotionItemScopeSessionSnapshot> ApplyDeltaAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId,
+        long expectedRevision, Guid operationId, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken token);
+    Task<PromotionItemScopeSessionSnapshot> SelectAllMatchingAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId,
+        long expectedRevision, Guid operationId, IReadOnlyCollection<Guid> matchingIds, CancellationToken token);
+    Task<PromotionItemScopeSessionSnapshot> ClearAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId,
+        long expectedRevision, Guid operationId, CancellationToken token);
+    Task<PromotionItemScopeSessionSnapshot> ConfirmSessionAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId,
+        long expectedRevision, CancellationToken token);
+    Task CancelSessionAsync(PromotionItemScopeSelectionOwner owner, Guid sessionId, long expectedRevision, CancellationToken token);
+    Task<IReadOnlyList<Guid>> GetSetMemberIdsAsync(Guid? ownerSellerId, Guid selectionSetId, string kind, CancellationToken token);
+}

@@ -7,7 +7,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import {
-  previewActiveRule, previewActiveRuleId, previewIsLegacyRuleModel, previewNextRuleId, previewRuleDisplayName, previewRuleList,
+  previewActiveRule, previewActiveRuleId, previewIsLegacyRuleModel, previewNextRuleId, previewRuleList,
 } from "./preview-model-rules.ts";
 
 export function PreviewRuleBar({
@@ -46,7 +46,7 @@ export function PreviewRuleBar({
   const duplicateRule = () => {
     if (!active) return;
     const id = previewNextRuleId(campaign);
-    onDuplicate(active.id, `${previewRuleDisplayName(active)} (${m.rulesCopySuffix})`);
+    onDuplicate(active.id, `${active.name?.trim() || m.itemsRuleFallbackName} (${m.rulesCopySuffix})`);
   };
   const deleting = pendingDelete ? rules.find((rule) => rule.id === pendingDelete) : null;
 
@@ -74,12 +74,12 @@ export function PreviewRuleBar({
           <Field id="rule-active-select" label={m.rulesActive}>
             <Select value={activeId} data-testid="rule-active-select" onChange={(event) => onSetActive(event.target.value)}>
               {rules.map((rule) => (
-                <option key={rule.id} value={rule.id}>{previewRuleDisplayName(rule)} · {rule.id}</option>
+                <option key={rule.id} value={rule.id}>{rule.name?.trim() || m.itemsRuleFallbackName}</option>
               ))}
             </Select>
           </Field>
           {active ? (
-            <Field id="rule-name-input" label={m.rulesNameLabel} hint={active.id}>
+            <Field id="rule-name-input" label={m.rulesNameLabel}>
               <Input value={active.name ?? ""} data-testid="rule-name-input"
                 onChange={(event) => onRename(active.id, event.target.value)} />
             </Field>

@@ -66,6 +66,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   pickerOptions,
   clearLabel,
   selectedPageResolver,
+  readOnly,
   validateSelection,
   allMatchingAction,
   boundedMatching,
@@ -343,14 +344,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const pickerCapabilities = useMemo(
     () => ({
       search: true,
-      rowSelection: true,
-      advancedFilter: true,
+      rowSelection: !readOnly,
+      advancedFilter: !readOnly,
       savedViews: false,
       columnManager: false,
       csvExport: false,
       excelExport: false,
     }),
-    [],
+    [readOnly],
   );
   const selectedIds = useMemo(
     () => serverSelection ? serverPageSelectedIds : [...checked.keys()],
@@ -634,16 +635,16 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid={testId} data-app-grid-contained="" dir={direction} lang={culture}>
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2" role="tablist" aria-label={title}>
+        {!readOnly ? <div className="flex shrink-0 flex-wrap items-center gap-2" role="tablist" aria-label={title}>
           <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
           <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
             {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
-        </div>
+        </div> : null}
 
-        {serverSelection ? (
+        {serverSelection && !readOnly ? (
           <ServerAllMatchingPanels
             testId={testId} labels={serverSelection.labels} currentQuery={currentQuery} resultTotal={resultTotal}
             session={serverSession} preview={serverPreview} showAction={Boolean(onConfirmServerSelection && tab === "all" && !matchingLocked)}
@@ -655,7 +656,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           />
         ) : null}
 
-        {!serverSelection && boundedMatching && tab === "all" ? (
+        {!readOnly && !serverSelection && boundedMatching && tab === "all" ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" tone="secondary" data-testid={testId + "-bounded-all"}
               disabled={allMatchingLoading || resultTotal <= 0 || resultTotal > boundedMatching.maximum}
@@ -663,7 +664,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             {resultTotal > boundedMatching.maximum && <p className="text-xs text-muted">{boundedMatching.limitLabel}</p>}
           </div>
         ) : null}
-        {!serverSelection && allMatchingAction && onConfirmSelection && (tab === "all" || allMatching) ? (
+        {!readOnly && !serverSelection && allMatchingAction && onConfirmSelection && (tab === "all" || allMatching) ? (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2" data-testid={`${testId}-all-matching-action`}>
             <div className="min-w-0 text-sm">
               {allMatching ? (
@@ -690,7 +691,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           </div>
         ) : null}
 
-        {!serverSelection && allMatchingAction ? (
+        {!readOnly && !serverSelection && allMatchingAction ? (
           <MessageBox open={open && allMatchingConfirmOpen && !feedbackError}
             title={allMatchingAction.confirmationTitle}
             text={allMatchingAction.confirmationDescription(resultTotal)}
@@ -721,20 +722,20 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             if ((event.target as Element).closest(".ag-selection-checkbox")) userSelection.current = true;
           }}
         >
-          {!open || matchingLocked || (serverSelection && !serverSession) ? null : tab === "all" ? (
+          {!open || matchingLocked || (serverSelection && !serverSession) ? null : (readOnly || tab === "all") ? (
             <AppDataGrid
               {...allGrid}
               autoHeight
               culture={culture}
               key={pickerOptions ? "picker-all" : undefined}
               rowCountNoun={rowNoun}
-              selectedRowIds={selectedIds}
+              selectedRowIds={readOnly ? [] : selectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
               refreshToken={serverSelection ? serverSession?.revision : undefined}
               pickerOptions={effectivePickerOptions}
-              onUserSelectionChanged={pickerOptions ? onQueryPageSelection : undefined}
-              onSelectionChanged={pickerOptions ? undefined : onSelectionChanged}
+              onUserSelectionChanged={!readOnly && pickerOptions ? onQueryPageSelection : undefined}
+              onSelectionChanged={!readOnly && !pickerOptions ? onSelectionChanged : undefined}
               onRowsChanged={onRowsChanged}
             />
           ) : (serverSelection ? count === 0 : selectedRows.length === 0) ? (
@@ -765,12 +766,19 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          {readOnly ? (
+            <span className="text-xs text-muted" data-testid={`${testId}-total-count`}>{readOnly.countLabel ? readOnly.countLabel(resultTotal) : String(resultTotal)}</span>
+          ) : (
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>
             {selectedLabel}: {count.toLocaleString(culture)}
             {!serverSelection && allMatching ? ` · ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}
           </span>
+          )}
           <div className="flex gap-2">
-            {(serverSelection ? count > 0 && !serverAllMatchingCompleted : Boolean(clearLabel && count > 0)) ? (
+            {readOnly ? (
+              <Button type="button" tone="secondary" onClick={() => void closeDialog()} data-testid={`${testId}-close`}>{readOnly.closeLabel ?? cancelLabel}</Button>
+            ) : null}
+            {!readOnly && (serverSelection ? count > 0 && !serverAllMatchingCompleted : Boolean(clearLabel && count > 0)) ? (
               <Button
                 type="button"
                 tone="danger"
@@ -780,17 +788,17 @@ export function AppGridSelectionDialog<T extends { id: string }>({
                 {serverSelection ? serverSelection.labels.clearLabel : clearLabel}
               </Button>
             ) : null}
-            <Button type="button" tone="secondary" disabled={serverBusy} onClick={() => void closeDialog()} data-testid={`${testId}-cancel`}>
+            {!readOnly ? <Button type="button" tone="secondary" disabled={serverBusy} onClick={() => void closeDialog()} data-testid={`${testId}-cancel`}>
               {cancelLabel}
-            </Button>
-            <Button
+            </Button> : null}
+            {!readOnly ? <Button
               type="button"
               disabled={Boolean(boundedMatching && allMatchingLoading) || Boolean(pickerOptions?.single && count > 1) || serverBusy || Boolean(serverSelection && (!serverSession || !onConfirmServerSelection || serverPreview || retryDelta))}
               onClick={() => void confirm()}
               data-testid={`${testId}-confirm`}
             >
               {serverBusy && serverSelection ? serverSelection.labels.processingLabel : confirmLabel}
-            </Button>
+            </Button> : null}
           </div>
         </div>
       </div>

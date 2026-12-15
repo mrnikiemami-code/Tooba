@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, Field, Input } from "../../../../design-system";
 import {
   PREVIEW_PATTERNS,
@@ -46,8 +46,13 @@ import {
   previewActiveRule, previewActiveRuleId, previewAddRule, previewDeleteRule, previewDuplicateRule,
   previewNextRuleId, previewRenameRule, previewRuleDisplayName, previewSetActiveRule, previewUpdateActiveRule,
 } from "./preview-model-rules.ts";
-import { previewEmptyItemScope, previewItemScopeIssues } from "./preview-model-item-scope.ts";
+import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
+import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
+import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
+import {
+  previewQuantityConditionIssues, previewRepairQuantityCondition, previewSyncConditionQuantities,
+} from "./preview-quantity-condition.ts";
 
 type Tab = "basic" | "items" | "conditions" | "customers" | "rewards" | "funding" | "limits" | "simulator";
 type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
@@ -107,6 +112,43 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const lang = previewLocaleLanguageId(locale);
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
+  const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
+  const scopeCurrency = draft?.currencyCode || "IRR";
+  const resolutionCampaign = draft ?? campaigns[0] ?? PREVIEW_CAMPAIGNS[0]!;
+  const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId);
+  const activeRuleForResolution = draft && Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
+  const activeRuleScopeState = activeRuleForResolution ? scopeResolutions.byRuleId[activeRuleForResolution.id] : undefined;
+  const resolvedParticipation = useMemo(() => {
+    if (!draft || !Array.isArray(draft.rules)) return undefined;
+    const sellerIds: string[] = [];
+    const scopeFingerprints: Record<string, string | null> = {};
+    let pending = false;
+    let truncated = false;
+    let candidateTotal = 0;
+    for (const rule of draft.rules) {
+      const state = scopeResolutions.byRuleId[rule.id];
+      if (state?.status === "ready" && state.result.status === "valid") {
+        sellerIds.push(...state.result.sellerIds);
+        scopeFingerprints[rule.id] = state.result.fingerprint;
+        if (state.result.sellerCount > state.result.sellerIds.length) {
+          truncated = true;
+          candidateTotal += state.result.sellerCount;
+        } else {
+          candidateTotal += state.result.sellerIds.length;
+        }
+      } else {
+        pending = true;
+      }
+    }
+    const uniqueCount = new Set(sellerIds).size;
+    const consequence = previewParticipationConsequence(draft, edition, {
+      sellerIds, pending, truncated,
+      candidateTotal: truncated ? Math.max(candidateTotal, uniqueCount) : uniqueCount,
+      scopeFingerprints,
+    });
+    const fingerprint = previewMaterialTermsFingerprint(draft, scopeFingerprints);
+    return { consequence, fingerprint };
+  }, [draft, edition, scopeResolutions.byRuleId]);
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     const copy = previewCloneCampaign(row);
@@ -132,6 +174,39 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   };
   const setRewards = (rewards: PreviewReward[]) => mutate((current) => previewUpdateActiveRule(current, { rewards }));
   const setItemScope = (itemScope: import("./preview-model-item-scope.ts").PreviewItemScope) => mutate((current) => Array.isArray(current.rules) ? previewUpdateActiveRule(current, { itemScope }) : current);
+  const repairQuantityCondition = (predicateId: string) => mutate((current) => {
+    if (!Array.isArray(current.rules)) return current;
+    const active = previewActiveRule(current);
+    if (!active) return current;
+    const state = scopeResolutions.byRuleId[active.id];
+    const repaired = previewRepairQuantityCondition(active.condition, predicateId, state);
+    return repaired.changed ? previewUpdateActiveRule(current, { condition: repaired.condition }) : current;
+  });
+  const scopeSyncKey = JSON.stringify((draft?.rules ?? []).map((rule) => {
+    const state = scopeResolutions.byRuleId[rule.id];
+    return [rule.id, state?.status === "ready" ? state.result.fingerprint : state?.status ?? "missing"];
+  }));
+  useEffect(() => {
+    if (!draft || !Array.isArray(draft.rules)) return;
+    const stateMap = scopeResolutions.byRuleId;
+    const hasSync = draft.rules.some((rule) => {
+      const state = stateMap[rule.id];
+      return state?.status === "ready" && previewSyncConditionQuantities(rule.condition, state).changed;
+    });
+    if (!hasSync) return;
+    mutate((current) => {
+      if (!Array.isArray(current.rules)) return current;
+      const rules = current.rules.map((rule) => {
+        const state = stateMap[rule.id];
+        if (!state || state.status !== "ready") return rule;
+        const sync = previewSyncConditionQuantities(rule.condition, state);
+        return sync.changed ? { ...rule, condition: sync.condition } : rule;
+      });
+      return previewSetActiveRule({ ...current, rules }, previewActiveRuleId(current));
+    });
+    // Scope fingerprint changes own synchronization; condition edits without scope changes are untouched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeSyncKey]);
   const patchReward = (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => mutate((current) => {
     if (Array.isArray(current.rules)) {
       const rules = (current.rules ?? []).map((rule) => rule.rewards.some((reward) => reward.id === rewardId)
@@ -203,16 +278,30 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(fa?"ارز معتبر انتخاب کنید.":"Select a valid currency.");
     if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
     if (Array.isArray(draft.rules)) {
-      const scopeKeys = {
-        "scope-missing": "scopeMissing", "scope-empty": "scopeEmpty", "scope-invalid-reference": "scopeInvalidReference",
-        "scope-explicit-limit": "scopeExplicitLimit", "scope-dynamic-invalid": "scopeDynamicInvalid",
-        "scope-setprice-requires-offers": "scopeSetPriceRequiresOffers", "scope-setprice-price-mismatch": "scopeSetPricePriceMismatch",
-        "scope-setprice-currency-mismatch": "scopeSetPriceCurrencyMismatch", "scope-setprice-ineligible-offer": "scopeSetPriceIneligibleOffer",
-        "scope-setprice-selection-missing": "scopeSetPriceSelectionMissing",
-      } as const;
       for (const rule of draft.rules) {
-        const issues = previewItemScopeIssues(rule.itemScope ?? previewEmptyItemScope(), { rewards: rule.rewards }, { currency, ownerSellerId: draft.ownerSellerId ?? null });
-        for (const code of issues) errors.push(`${previewRuleDisplayName(rule)}: ${pm[scopeKeys[code]]}`);
+        const name = previewRuleDisplayName(rule) || pm.itemsRuleFallbackName;
+        const state = scopeResolutions.byRuleId[rule.id];
+        if (!state || state.status === "loading") continue;
+        if (state.status === "unconfigured") {
+          errors.push(`${name}: ${pm.scopeMissing}`);
+        } else if (state.status === "unavailable") {
+          errors.push(`${name}: ${pm.scopeUnavailable}`);
+        } else if (state.result.status !== "valid") {
+          const codes = state.result.issueCodes;
+          const key = codes.includes("scope-empty") ? "scopeEmpty"
+            : codes.includes("scope-invalid-reference") ? "scopeInvalidReference"
+            : codes.includes("scope-dynamic-invalid") ? "scopeDynamicInvalid"
+            : codes.includes("scope-missing") ? "scopeMissing" : "scopeUnavailable";
+          errors.push(`${name}: ${pm[key]}`);
+        }
+        for (const code of previewQuantityConditionIssues(rule.condition, state)) {
+          const key = code === "quantity-scope-blocked" ? "quantityScopeBlocked"
+            : code === "quantity-scope-pending" ? "quantityScopePending"
+            : code === "quantity-legacy-repair" ? "quantityLegacyRepair"
+            : code === "quantity-rows-invalid" ? "quantityRowsInvalid"
+            : code === "quantity-rows-out-of-sync" ? "quantityRowsOutOfSync" : "quantityValuesMissing";
+          errors.push(`${name}: ${pm[key]}`);
+        }
       }
     }
     return errors;
@@ -362,10 +451,9 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 <PreviewItemsTab
                   campaign={draft}
                   currency={draft.currencyCode || "IRR"}
-                  currencyLabel={currencyLabel}
-                  sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
+                  sellerPreviewId={sellerPreviewId}
                   locale={locale}
-                  messages={m}
+                  scopeState={activeRuleScopeState}
                   onChangeScope={setItemScope}
                 />
               ) : null}
@@ -381,7 +469,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                     onDelete={(ruleId) => mutate((current) => previewDeleteRule(current, ruleId))}
                   />
                   {draft.claimPolicy==="code"?<Card className="!p-3"><Field id="preview-coupon" label={m.couponBinding} hint={m.couponNormalized}><Input value={draft.couponCode??""} dir="ltr" placeholder={m.couponBindingPlaceholder} onChange={event=>patch({couponCode:event.target.value.trim().toUpperCase()||null})}/></Field></Card>:null}
-                  <PreviewConditionBuilder campaign={draft} locale={locale} messages={m} ownerContext={ownerContext} onChange={setCondition} />
+                  <PreviewConditionBuilder campaign={draft} locale={locale} messages={m} ownerContext={ownerContext} onChange={setCondition}
+                    quantityState={activeRuleScopeState} onRepairQuantity={repairQuantityCondition} />
                 </>
               ) : null}
 
@@ -421,7 +510,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               ) : null}
 
               {screen === "funding" ? (
-                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward} />
+                <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward}
+                  participation={resolvedParticipation?.consequence} materialFingerprint={resolvedParticipation?.fingerprint} />
               ) : null}
 
               {screen === "limits" ? (
@@ -436,6 +526,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   comboEnabled={draft.combinableWithCampaigns === true}
                   onComboChange={(enabled) => patch({ combinableWithCampaigns: enabled })}
                   campaign={draft}
+                  participation={resolvedParticipation?.consequence}
+                  activeScopeState={activeRuleScopeState}
                 />
               ) : null}
             </>

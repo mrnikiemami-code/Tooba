@@ -15,10 +15,17 @@ export type PreviewServerSelectionRef = {
   specialPriceMinor: number;
 };
 
+export type PreviewItemScopeSelectionRef = { selectionSetId: string; setRevision: number; memberCount: number };
+
 export type PreviewItemScopeDirect = {
   offers: OwnerRef[];
   products: OwnerRef[];
   variants: OwnerRef[];
+  /** Server-owned committed selection sets per direct kind (never browser ID arrays). */
+  offerSet?: PreviewItemScopeSelectionRef | null;
+  productSet?: PreviewItemScopeSelectionRef | null;
+  variantSet?: PreviewItemScopeSelectionRef | null;
+  /** Historical SetPrice-only selection reference; preserved read-only, never authored by the new Items UI. */
   serverSelection?: PreviewServerSelectionRef | null;
 };
 
@@ -78,7 +85,11 @@ export function previewEmptySelectorGroup(id = "item-scope-root"): SelectorGroup
 }
 
 export function previewEmptyItemScope(): PreviewItemScope {
-  return { mode: "none", direct: { offers: [], products: [], variants: [], serverSelection: null }, dynamic: previewEmptySelectorGroup() };
+  return {
+    mode: "none",
+    direct: { offers: [], products: [], variants: [], offerSet: null, productSet: null, variantSet: null, serverSelection: null },
+    dynamic: previewEmptySelectorGroup(),
+  };
 }
 
 export function previewCloneItemScope(scope: PreviewItemScope): PreviewItemScope {
@@ -205,42 +216,18 @@ export function previewItemScopeIssues(
   const issues = new Set<PreviewItemScopeIssueCode>();
   const requires = previewRuleItemBearing(rule.rewards);
   const direct = scope.direct;
-  const explicitCount = direct.offers.length + direct.products.length + direct.variants.length;
   const explicitValidCount = idsOf(direct.offers).length + idsOf(direct.products).length + idsOf(direct.variants).length;
   const invalidRef = [...direct.offers, ...direct.products, ...direct.variants].some((ref) => !validRef(ref));
+  const hasCommittedSet = [direct.offerSet, direct.productSet, direct.variantSet].some((set) => set && set.memberCount > 0) || (direct.serverSelection?.memberCount ?? 0) > 0;
   if (scope.mode === "none") {
     if (requires) issues.add("scope-missing");
   } else if (scope.mode === "direct") {
     if (invalidRef) issues.add("scope-invalid-reference");
-    if (explicitCount > 200) issues.add("scope-explicit-limit");
-    const serverCount = direct.serverSelection?.memberCount ?? 0;
-    if (explicitValidCount === 0 && serverCount <= 0) issues.add("scope-empty");
+    if (explicitValidCount === 0 && !hasCommittedSet) issues.add("scope-empty");
   } else if (scope.mode === "dynamic") {
     if (!previewItemScopeDynamicValid(scope)) issues.add("scope-dynamic-invalid");
   }
 
-  // SetPrice unit guard: explicit eligible Offers only, valid currency, target strictly below current price.
-  const unit = rule.rewards.find((reward): reward is Extract<PreviewReward, { kind: "line-target-price" }> => reward.kind === "line-target-price");
-  if (unit && !(unit.design?.offerPrices?.length ?? 0)) {
-    const selection = direct.serverSelection;
-    if (scope.mode !== "direct" || (!selection && direct.offers.length === 0 && direct.products.length === 0 && direct.variants.length === 0)) {
-      issues.add("scope-setprice-selection-missing");
-    } else if (!selection && (direct.products.length > 0 || direct.variants.length > 0)) {
-      issues.add("scope-setprice-requires-offers");
-    }
-    if (selection) {
-      if (selection.memberCount <= 0) issues.add("scope-setprice-selection-missing");
-      if (selection.specialPriceMinor !== unit.priceMinor) issues.add("scope-setprice-price-mismatch");
-      if (selection.currency !== ctx.currency) issues.add("scope-setprice-currency-mismatch");
-    } else if (direct.offers.length > 0) {
-      for (const ref of direct.offers) {
-        const amount = ref.price?.amount ?? null;
-        if (amount === null || !Number.isSafeInteger(amount) || amount <= 0 || amount <= unit.priceMinor
-            || ref.price?.currency !== ctx.currency || (ctx.ownerSellerId && ref.price?.sellerId !== ctx.ownerSellerId))
-          issues.add("scope-setprice-ineligible-offer");
-      }
-    }
-  }
   return [...issues];
 }
 
@@ -271,13 +258,16 @@ export function previewResolveItemScope(
     distinct: { products: 0, variants: 0, offers: 0, sellers: 0 }, serverOwned: false,
   };
   if (scope.mode === "none") return { ...empty, status: "invalid", issues: issues.length ? issues : ["scope-missing"] };
-  if (scope.mode === "direct" && (scope.direct.serverSelection?.memberCount ?? 0) > 0) {
-    const count = scope.direct.serverSelection!.memberCount;
-    const distinctOffers = scope.direct.offers.length;
+  if (scope.mode === "direct" && ((scope.direct.offerSet?.memberCount ?? 0) > 0 || (scope.direct.serverSelection?.memberCount ?? 0) > 0)) {
+    const count = scope.direct.offerSet?.memberCount ?? scope.direct.serverSelection!.memberCount;
     return {
       status: issues.length > 0 ? "invalid" : "server-owned", issues, matchedOffers: [], scopedOfferIds: [],
-      distinct: { products: null, variants: null, offers: count, sellers: null }, serverOwned: true,
-      ...(distinctOffers > 0 ? {} : {}),
+      distinct: {
+        products: scope.direct.productSet ? scope.direct.productSet.memberCount : null,
+        variants: scope.direct.variantSet ? scope.direct.variantSet.memberCount : null,
+        offers: count, sellers: null,
+      },
+      serverOwned: true,
     };
   }
   if (scope.mode === "dynamic") {

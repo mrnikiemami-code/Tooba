@@ -43,6 +43,8 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { previewConditionIsItemPredicate } from "./preview-model-rules.ts";
+import { previewQuantityConditionAvailable } from "./preview-quantity-condition.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 
 const PaymentReferenceContext = createContext<{ rows: PaymentMethodRow[]; ready: boolean; languageId?: string }>({ rows: [], ready: false });
 
@@ -282,6 +284,8 @@ function RuleConditionEditor({
   messages,
   ownerContext,
   onChange,
+  quantityState,
+  onRepairQuantity,
 }: {
   predicate: PreviewPredicate;
   root: PreviewConditionNode;
@@ -290,6 +294,8 @@ function RuleConditionEditor({
   messages: PreviewMessages;
   ownerContext: PreviewOwnerContext;
   onChange: (next: PreviewPredicate) => void;
+  quantityState?: ItemScopeResolutionState;
+  onRepairQuantity?: () => void;
 }) {
   const currency=usePreviewCampaignCurrency()??"";
   const registry = useRegistryLocale();
@@ -316,6 +322,8 @@ function RuleConditionEditor({
             ownerContext={ownerContext}
             maxDepth={Math.max(0, PREVIEW_TREE_MAX_DEPTH - depth)}
             remaining={Math.max(0, PREVIEW_TREE_MAX_NODES - stats.nodeCount)}
+            quantityState={quantityState}
+            onRepairQuantity={onRepairQuantity}
             onChange={(value) => onChange({
               ...ownerNewPredicate(value.type, predicate.id),
               ownerCondition: value,
@@ -353,12 +361,16 @@ export function PreviewConditionBuilder({
   messages,
   ownerContext = { kind: "marketplace-admin" },
   onChange,
+  quantityState,
+  onRepairQuantity,
 }: {
   campaign: PreviewCampaign;
   locale: PreviewLocale;
   messages: PreviewMessages;
   ownerContext?: PreviewOwnerContext;
   onChange: (condition: PreviewConditionNode) => void;
+  quantityState?: ItemScopeResolutionState;
+  onRepairQuantity?: (predicateId: string) => void;
 }) {
   const registry = useRegistryLocale();
   const [paymentRows, setPaymentRows] = useState<PaymentMethodRow[]>([]);
@@ -441,6 +453,8 @@ export function PreviewConditionBuilder({
               messages={messages}
               ownerContext={ownerContext}
               onChange={update}
+              quantityState={quantityState}
+              onRepairQuantity={() => onRepairQuantity?.(value.id)}
             />
           )}
           renderAddCondition={({ onAdd, disabled }) => (
@@ -448,10 +462,14 @@ export function PreviewConditionBuilder({
               <OwnerConditionSelect
                 value=""
                 locale={locale}
+                allowQuantityCondition={previewQuantityConditionAvailable(quantityState ?? null)}
                 onChange={(type) => {
                   const id = previewNextNodeId(root, "condition");
                   const baseCondition = previewNewConditionInCurrency(type, currency);
-                  const nextCondition = type === "qualifyingQuantity" ? {...baseCondition, usesItemScope: true, refs: []} : baseCondition;
+                  const products = quantityState?.status === "ready" && quantityState.result.status === "valid" ? quantityState.result.products : [];
+                  const nextCondition = type === "qualifyingQuantity"
+                    ? {...baseCondition, operator: "gte" as const, from: "1", usesItemScope: false, refs: [], productQuantities: products.slice(0,20).map(row => ({ productId: row.productId, productName: row.name, quantity: null }))}
+                    : baseCondition;
                   onAdd({ kind: "condition", id, value: {...ownerNewPredicate(type, id), ownerCondition: nextCondition} });
                 }}
               />

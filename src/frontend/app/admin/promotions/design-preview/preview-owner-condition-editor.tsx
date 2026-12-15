@@ -4,6 +4,8 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
 import { previewAlignConditionCurrency, previewOwnerCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
+import { previewQuantityConditionAvailable } from "./preview-quantity-condition.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBounds, type Locale } from "./preview-owner-condition-controls.tsx";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { PreviewOwnerOfferSelector } from "./preview-owner-offer-selector.tsx";
@@ -13,12 +15,13 @@ import { OWNER_CONDITIONS, ownerMeta, ownerConditionLabel, ownerHasScope, ownerI
 
 const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller"]);
 
-export function OwnerConditionSelect({value,locale,onChange}:{value:OwnerConditionType|"";locale:Locale;onChange:(value:OwnerConditionType)=>void}) {
+export function OwnerConditionSelect({value,locale,allowQuantityCondition=false,onChange}:{value:OwnerConditionType|"";locale:Locale;allowQuantityCondition?:boolean;onChange:(value:OwnerConditionType)=>void}) {
   const fa=locale==="fa";
-  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={OWNER_CONDITIONS.filter(row=>row[0]!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(row[0])).map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(next)&&OWNER_CONDITIONS.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
+  const visible = OWNER_CONDITIONS.filter(row=>row[0]!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(row[0])&&(row[0]!=="qualifyingQuantity"||allowQuantityCondition));
+  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={visible.map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(next)&&visible.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
 }
-type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void};
-export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange}:Props) {
+type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void;quantityState?:ItemScopeResolutionState;onRepairQuantity?:()=>void};
+export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange,quantityState,onRepairQuantity}:Props) {
   const fa=locale==="fa";
   const registry=useRegistryLocale();
   const pm=promotionPreviewMessagesFor(registry.locale.culture);
@@ -70,10 +73,23 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       <Select value={value.weightUnit} onChange={event=>patch({weightUnit:event.target.value==="g"?"g":"kg"})}><option value="kg">{fa?"کیلوگرم":"Kilogram"}</option><option value="g">{fa?"گرم":"Gram"}</option></Select>
     </label>:null}
     {family==="quantity"?<div className="space-y-2" data-testid="owner-quantity-scope">
-      {value.usesItemScope ? <p className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-from-items">{pm.conditionsQualifiesFromItems}</p> : value.refs.length>0 ? <div className="space-y-1" data-testid="owner-quantity-legacy-refs">
-        <p className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-xs text-warning">{pm.conditionsLegacyQualifyingRefs}</p>
-        <p className="break-words text-xs text-muted">{value.refs.map(ref=>ref.label).join(" · ")}</p>
-      </div> : <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="owner-quantity-use-items" onClick={()=>patch({usesItemScope:true,refs:[]})}>{pm.conditionsUseItemsScope}</Button>}
+      {value.type==="qualifyingQuantity"?<>
+        {Array.isArray(value.productQuantities)?<>
+          {!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined
+            ? <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-blocked">{pm.quantityScopeBlocked}</p>
+            : <div className="space-y-1.5" data-testid="owner-quantity-products">
+                {value.productQuantities.slice(0,20).map(row=><div key={row.productId} className="flex min-w-0 items-center justify-between gap-2" data-testid={"owner-quantity-row-"+row.productId}>
+                  <span className="min-w-0 break-words text-sm">{row.productName || pm.quantityUnknownProduct}</span>
+                  <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 text-center" aria-label={row.productName || pm.quantityUnknownProduct} data-testid={"owner-quantity-input-"+row.productId}
+                    value={row.quantity===null||row.quantity===undefined?"":String(row.quantity)} placeholder="0"
+                    onChange={event=>{const digits=event.target.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));if(!/^\d*$/.test(digits))return;const n=digits===""?null:Number(digits);if(n!==null&&!Number.isSafeInteger(n))return;patch({productQuantities:value.productQuantities!.map(item=>item.productId===row.productId?{...item,quantity:n}:item)});}}/>
+                </div>)}
+              </div>}
+        </>:<div className="space-y-2" data-testid="owner-quantity-legacy">
+          <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted">{pm.quantityLegacyRepair}</p>
+          {onRepairQuantity?<Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="owner-quantity-repair" disabled={!previewQuantityConditionAvailable(quantityState ?? null)} onClick={onRepairQuantity}>{pm.quantityRepairAction}</Button>:null}
+        </div>}
+      </>:<p className="text-xs text-muted">{pm.quantityScopeBlocked}</p>}
     </div>:null}
     {family==="history"||family==="cart"||family==="quantity"?<OwnerNumericBounds operator={value.operator} from={value.from} to={value.to} locale={locale} whole={value.type==="historyCount"||value.type==="cartLines"} onChange={(from,to)=>patch({from,to})}/>:null}
     {family==="clock"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
