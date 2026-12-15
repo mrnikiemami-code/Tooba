@@ -25,7 +25,8 @@ import {
 } from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
 import { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "../../../../features/admin-promotions/api/benefit-offer-selection-adapter.ts";
 import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
-import { useSetPriceEligibility } from "./preview-item-scope-resolution.ts";
+import { useSetPriceEligibility, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import { PreviewScopedPriceEditor } from "./preview-scoped-price-editor.tsx";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import {
   PREVIEW_SET_PRICE_BUNDLES, previewBundleApplicableNormal, previewBundleChoiceRange, previewBundleDefinition,
@@ -192,7 +193,7 @@ function UnitCommonPrice({ reward, currency, currencyLabel, sellerId, locale, on
   </div>;
 }
 
-function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,itemScope,sellerPreviewId}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currency:string;currencyLabel:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;itemScope?:PreviewItemScope;sellerPreviewId?:string|null}) {
+function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,itemScope,sellerPreviewId}:{reward:Extract<PreviewReward,{kind:"line-target-price"}>;currency:string;currencyLabel:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
@@ -219,7 +220,7 @@ function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,it
   </div>;
 }
 
-export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null}) {
+export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,locale,onChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId,scopeState}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null}) {
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
@@ -227,6 +228,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,sellerId,lo
   const fmt=new Intl.NumberFormat(active.culture);
   const money=(n:number)=>`${fmt.format(n)}${currencyLabel?" "+currencyLabel:""}`;
   if(reward.kind!=="line-target-price"&&reward.kind!=="bundle-price")return null;
+  if(scopeManaged)return <PreviewScopedPriceEditor reward={reward} scope={itemScope} scopeState={scopeState} currency={currency} currencyLabel={currencyLabel} sellerId={sellerPreviewId ?? sellerId ?? null} onChange={onChange}/>;
   const mode=reward.kind==="bundle-price"?"bundle":"unit";
   const labelOf=(id:string)=>resolveRegistryFixtureLabel(PREVIEW_OFFERS.find(o=>o.id===id)?.labels,registry,m.dash);
   const bundleLabel=(bundle:PreviewBundleDefinition)=>resolveRegistryFixtureLabel(bundle.labels,registry,m.spBundle);
