@@ -283,6 +283,12 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       for (const rule of draft.rules) {
         const name = previewRuleDisplayName(rule) || pm.itemsRuleFallbackName;
         const state = scopeResolutions.byRuleId[rule.id];
+        if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
+        for (const reward of rule.rewards) {
+          if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") continue;
+          if (!scopedPriceAvailable(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeLimit60}`);
+          else if (reward.kind !== "line-target-price" || reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
+        }
         if (!state || state.status === "loading") continue;
         if (state.status === "unconfigured") {
           errors.push(`${name}: ${pm.scopeMissing}`);
@@ -508,6 +514,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   })}
                   itemScope={Array.isArray(draft.rules) ? previewActiveRule(draft)?.itemScope ?? previewEmptyItemScope() : undefined}
                   onItemScopeChange={Array.isArray(draft.rules) ? setItemScope : undefined}
+                  scopeState={activeRuleScopeState}
                 />
               ) : null}
 
