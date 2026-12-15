@@ -75,3 +75,7 @@ Read [PROMO-GIFT-OFFER-VALUATION-001](../../../architecture/ADR-PROMOTION-GIFT-O
 ## Owner amendment — campaign participation prerequisite (2026-12-14)
 
 Read [PROMO-CAMPAIGN-PARTICIPATION-001](../../../architecture/ADR-PROMOTION-CAMPAIGN-PARTICIPATION.md). Before finalizing subsequent benefit authoring (including SetPrice redesign or tiers), prepare the common participation/Funding design and review it with the owner. Campaign-first, automatic affected-seller discovery, uniform versioned terms, accept-all or decline, deadline and exclusion of declined/nonresponding sellers, independent external financial commitments. No new tab, contract-bank workflow or seller-specific negotiation. Preserve existing accepted benefit designs and test evidence; resolve mixed-seller qualification and scope in the next design. This documentation amendment alone authorizes no production implementation or relaxation of SetPrice guards.
+
+## Owner amendment — mandatory centralized Items scope (2026-12-15)
+
+The next executable task is [TOOBA-S11-A-ITEM-SCOPE-REFACTOR / GOAL](../TOOBA-S11-A-ITEM-SCOPE-REFACTOR/GOAL.md). The owner supersedes seven-tab/no-items and duplicate benefit target selection decisions: eight tabs, dedicated rule-scoped Items tab as sole purchase/discount goods selector, non-item eligibility remains in Conditions, Benefits only type/value and reward outputs. Preserve gift/participation ADR semantics and existing SetPrice safety; no production runtime or unapproved pricing policy. Run one integrated authoring-preview closure before subsequent tier work.
