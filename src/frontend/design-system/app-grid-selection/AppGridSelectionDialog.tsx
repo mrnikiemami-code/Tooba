@@ -99,6 +99,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const userSelection = useRef(false);
   const reread = useRef(new Map<string, T>());
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
+  const [candidateRefresh, setCandidateRefresh] = useState(0);
   const [serverSession, setServerSession] = useState<AppGridServerSelectionSnapshot | null>(null);
   const [serverPageSelectedIds, setServerPageSelectedIds] = useState<string[]>([]);
   const [serverBusy, setServerBusy] = useState(false);
@@ -144,6 +145,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       setAllMatchingError(null);
       setSelectionNotice(null);
       setResultTotal(0);
+      setCandidateRefresh(0);
       setServerSession(null);
       setServerPageSelectedIds([]);
       setServerError(null);
@@ -375,6 +377,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         if (serverBusyRef.current) return;
         setBusy(true); setServerPreview(null); setAllMatchingConfirmOpen(false);
         serverProbeRevision.current += 1; setServerError(null);
+        const pageGeneration = serverReadGeneration.current;
         try {
           let next = session;
           for (const batch of batches) {
@@ -389,13 +392,18 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           serverSessionRef.current = next;
           setServerSession(next);
           const visiblePageIds = new Set(pageRows.map((row) => row.id));
-          if ([...pageIds.current].every((id) => visiblePageIds.has(id))) {
+          const samePage = pageGeneration === serverReadGeneration.current && pageIds.current.size === visiblePageIds.size && [...pageIds.current].every((id) => visiblePageIds.has(id));
+          if (samePage) {
             setServerPageSelectedIds(rows.map((row) => row.id).filter((id) => visiblePageIds.has(id)));
+            if (serverSelection.stableCandidatePage && tab === "all") setPageReady(true);
+          } else if (serverSelection.stableCandidatePage && tab === "all") {
+            setCandidateRefresh(value => value + 1);
           }
         } catch (error) {
           setServerError(errorText(error, serverSelection.labels.errorLabel));
           setRetryDelta(() => () => void run()); setServerPageSelectedIds(ids => [...ids]);
           serverProbeRevision.current += 1;
+          if (serverSelection.stableCandidatePage && tab === "all") setCandidateRefresh(value => value + 1);
         } finally {
           setBusy(false);
         }
@@ -481,6 +489,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         setServerPreview(null);
         setServerPageSelectedIds([]);
         setServerAllMatchingCompleted(true);
+        setCandidateRefresh(value => value + 1);
         setSelectionNotice(serverSelection.labels.completedLabel(next.selectedCount));
         setAllMatchingConfirmOpen(false);
         setPageReady(false);
@@ -555,6 +564,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         setPageReady(false);
         setServerPageSelectedIds([]);
         setServerAllMatchingCompleted(false);
+        setCandidateRefresh(value => value + 1);
         serverProbeRevision.current += 1;
       } catch (error) {
         setServerError(errorText(error, serverSelection.labels.errorLabel));
@@ -732,7 +742,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               selectedRowIds={readOnly ? [] : selectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
-              refreshToken={serverSelection ? serverSession?.revision : undefined}
+              refreshToken={serverSelection ? (serverSelection.stableCandidatePage ? candidateRefresh : serverSession?.revision) : undefined}
               pickerOptions={effectivePickerOptions}
               onUserSelectionChanged={!readOnly && pickerOptions ? onQueryPageSelection : undefined}
               onSelectionChanged={!readOnly && !pickerOptions ? onSelectionChanged : undefined}
