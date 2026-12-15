@@ -230,6 +230,7 @@ export function previewUnitSpecialPriceOutcome(reward: PreviewReward, lines: rea
     if (!selected.has(line.offerId)) continue;
     const row = rows.get(line.offerId);
     if (!row) { evidence.push("setprice-row-missing"); continue; }
+    if (reward.design?.scopedPriceScopeKey && (!memberOfferIds?.has(line.offerId) || row.sellerId !== line.sellerPartyId)) continue;
     const current = reward.design?.scopedPriceScopeKey ? line.unitPriceMinor : row.currentMinor, special = row.priceMinor;
     if (!Number.isSafeInteger(current) || (current ?? 0) <= 0 || !Number.isSafeInteger(special) || special <= 0) { evidence.push("setprice-price-invalid"); continue; }
     if (special > (current ?? 0) || (reward.design?.scopedPriceScopeKey && special === current)) { evidence.push("setprice-price-above-current"); continue; }
