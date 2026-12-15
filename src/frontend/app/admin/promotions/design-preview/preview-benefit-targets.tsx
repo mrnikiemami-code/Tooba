@@ -156,12 +156,12 @@ export function PreviewFixedValueFields({ reward, onChange }: { reward: PreviewR
     <div className="space-y-3" data-testid="promotion-preview-fixed-basis">
       <FixedRadioGroup<"total" | "per-unit"> name={`${reward.id}-basis`} label={m.basisLabel} testId="fixed-basis-radios"
         options={[{ value: "total", label: m.basisTotal }, { value: "per-unit", label: m.basisPerUnit }]} value={basis}
-        onChange={amountBasis => onChange({ ...reward, design: { ...reward.design, amountBasis, repeatEnabled: amountBasis === "total" && reward.design?.repeatEnabled === true } })} />
+        onChange={amountBasis => onChange({ ...reward, design: { ...reward.design, amountBasis, repeatEnabled: amountBasis === "total" && reward.design?.repeatEnabled === true, repeatStep: amountBasis === "total" ? reward.design?.repeatStep : null, repeatCap: amountBasis === "total" ? reward.design?.repeatCap : null } })} />
       {basis === "total" ? (
         <>
           <FixedRadioGroup<"once" | "repeat"> name={`${reward.id}-repeat`} label={m.repeatLabel} testId="fixed-repeat-radios"
             options={[{ value: "once", label: m.repeatOnce }, { value: "repeat", label: m.repeatTimes }]} value={repeating ? "repeat" : "once"}
-            onChange={mode => onChange({ ...reward, design: { ...reward.design, repeatEnabled: mode === "repeat" } })} />
+            onChange={mode => onChange({ ...reward, design: { ...reward.design, repeatEnabled: mode === "repeat", repeatStep: mode === "repeat" ? reward.design?.repeatStep : null, repeatCap: mode === "repeat" ? reward.design?.repeatCap : null } })} />
           {repeating ? (
             <div className="max-w-xs">
               <Field id={`${reward.id}-repeat-step`} label={m.fixedRepeatQuantity}>
