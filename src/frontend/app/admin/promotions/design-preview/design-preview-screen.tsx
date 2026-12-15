@@ -49,6 +49,8 @@ import {
 import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
 import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
+import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
+import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
 import {
   previewQuantityConditionIssues, previewRepairQuantityCondition, previewSyncConditionQuantities,
