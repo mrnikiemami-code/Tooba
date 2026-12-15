@@ -15,7 +15,9 @@ import type { PreviewConditionNode, PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { previewItemScopeIssues, type PreviewItemScope, type PreviewItemScopeIssueCode } from "./preview-model-item-scope.ts";
-import { checkSetPriceEligibility } from "./preview-item-scope-resolution.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import { scopedPriceAvailable, scopedPriceDraftMatches } from "./preview-scoped-price-model.ts";
+import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   PREVIEW_BENEFIT_CATALOG, previewBenefitBlockingDesignIssues, previewBenefitBlockingIssues, previewBenefitUiType, previewNewBenefitDraft,
 } from "./preview-model-benefits-v2.ts";
@@ -77,7 +79,7 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, currencyLabel, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange,
+  rewards, condition, currency, currencyLabel, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState,
 }: {
   rewards: readonly PreviewReward[];
   condition: PreviewConditionNode;
@@ -90,6 +92,7 @@ export function PreviewBenefitsWorkspace({
   onChange: (rewards: PreviewReward[]) => void;
   onDelete: (rewardId: string) => void;
   itemScope?: PreviewItemScope;
+  scopeState?: ItemScopeResolutionState;
   onItemScopeChange?: (scope: PreviewItemScope) => void;
 }) {
   const registry = useRegistryLocale();
@@ -97,6 +100,7 @@ export function PreviewBenefitsWorkspace({
   const culture = registry.locale.culture;
   const scopeManaged = itemScope !== undefined && onItemScopeChange !== undefined;
   const legacyReadonly = !scopeManaged;
+  const priceAvailable = scopeManaged && scopedPriceAvailable(itemScope, scopeState);
   const matchedAvailable = previewRuleSelectsItems(condition);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -126,6 +130,10 @@ export function PreviewBenefitsWorkspace({
       case "cart-fixed": return `${money(reward.amountMinor)} · ${m[reward.design?.amountBasis === "per-unit" ? "basisPerUnit" : "basisTotal"]}`;
       case "line-target-price": {
         if (scopeManaged) {
+          if (reward.design?.scopedPriceScopeKey) {
+            const prices = [...(reward.design.offerPrices ?? []), ...(reward.design.bundlePrices ?? [])].map(row => row.priceMinor);
+            return prices.length ? `${fmt.format(prices.length)} · ${money(Math.min(...prices))}${prices.length > 1 ? " – " + money(Math.max(...prices)) : ""}` : m.dash;
+          }
           const selection = itemScope?.direct.serverSelection;
           const priceText = reward.priceMinor > 0 ? money(reward.priceMinor) : m.dash;
           const countText = selection && selection.memberCount > 0
@@ -185,9 +193,11 @@ export function PreviewBenefitsWorkspace({
   const openAdd = () => { setDialog({ step: "catalog" }); };
   const openEdit = (reward: PreviewReward) => {
     const type = previewBenefitUiType(reward);
+    if (type === "set-price" && !priceAvailable) { setBlocked(m.spScopeLimit60); return; }
     setDialog({ step: "edit", type, draft: structuredClone(reward), isNew: false });
   };
   const startEditor = (type: PreviewBenefitUiType) => {
+    if (type === "set-price" && !priceAvailable) { setBlocked(m.spScopeLimit60); return; }
     const id = `benefit-${crypto.randomUUID()}`;
     setDialog({ step: "edit", type, draft: previewNewBenefitDraft(type, id, matchedAvailable), isNew: true });
   };
@@ -274,23 +284,19 @@ export function PreviewBenefitsWorkspace({
       persistDraft(draft);
       return;
     }
-    if (!validateDraft(draft)) return;
-    const legacyRows = draft.kind === "line-target-price" && (draft.design?.offerPrices?.length ?? 0) > 0;
-    if (draft.kind === "line-target-price" && !legacyRows) {
+    if (dialog.type === "set-price") {
+      if (!priceAvailable || !draft.design?.scopedPriceScopeKey) { setBlocked(priceAvailable ? m.spSpecialPriceMissing : m.spScopeLimit60); return; }
+      if (!validateDraft(draft)) return;
       setSaving(true);
       try {
-        const eligibility = await checkSetPriceEligibility(itemScope, currency, culture, sellerId ?? null, draft.priceMinor);
-        if (!eligibility.ok) {
-          const message = eligibility.code === "setprice-no-eligible-offers"
-            ? m.spNoEligibleOffers
-            : eligibility.code.startsWith("scope") ? m.spScopeUnavailable : m.spSpecialPriceMissing;
-          setBlocked(message);
+        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null);
+        if (!scopedPriceDraftMatches(draft, rows, scopedPriceScopeKey(itemScope, currency, sellerId))) {
+          setBlocked(m.spScopeChanged);
           return;
         }
-      } finally {
-        setSaving(false);
-      }
-    }
+      } catch { setBlocked(m.spScopeChanged); return; }
+      finally { setSaving(false); }
+    } else if (!validateDraft(draft)) return;
     persistDraft(draft);
   };
   const resolveStale = async () => {
@@ -375,7 +381,7 @@ export function PreviewBenefitsWorkspace({
             <h3 className="text-base font-bold text-start">{dialog.step === "catalog" ? m.benefitEditorAdd : dialog.type === "legacy" ? m.legacyBenefitType : m[TYPE_KEYS[dialog.type]]}</h3>
             {dialog.step === "catalog" ? (
               <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="benefit-catalog">
-                {PREVIEW_BENEFIT_CATALOG.map((entry) => {
+                {PREVIEW_BENEFIT_CATALOG.filter(entry => entry.type !== "set-price" || priceAvailable).map((entry) => {
                   const Icon = ICONS[entry.type];
                   return (
                     <Button key={entry.type} type="button" tone="secondary" className="!h-full min-h-24 w-full !justify-start gap-2 !whitespace-normal p-2 text-start"
@@ -399,7 +405,7 @@ export function PreviewBenefitsWorkspace({
                       matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={patchDraft} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
                       scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
-                      itemScope={itemScope} sellerPreviewId={sellerId ?? null} />
+                      itemScope={itemScope} sellerPreviewId={sellerId ?? null} scopeState={scopeState} />
                   )}
                 </div>
               </>
