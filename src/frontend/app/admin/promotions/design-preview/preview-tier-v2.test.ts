@@ -4,9 +4,12 @@ import {
   PREVIEW_TIER_V2_VERSION,
   previewEvaluateTierV2,
   previewNewTierV2,
+  previewParseTierQuantityInput,
   previewRepairTierToV2,
   previewTierIsV2,
   previewTierLegacyUnsupported,
+  previewTierQuantitySupport,
+  previewTierQuantityToScaled,
   previewTierV2Issues,
   previewTierV2Overlaps,
 } from "./preview-tier-v2.ts";
@@ -207,4 +210,99 @@ test("TIER-V2 tier gifts/quantities and mode participate in the material partici
   assert.notEqual(previewMaterialTermsFingerprint(changedQty, { r1: "scope-fp" }), baseFingerprint, "gift quantity change invalidates consent");
   assert.notEqual(previewMaterialTermsFingerprint(changedMode, { r1: "scope-fp" }), baseFingerprint, "mode change invalidates consent");
   assert.notEqual(changedScope, baseFingerprint, "scope fingerprint change invalidates consent");
+});
+
+const support = (precision: number) => ({ status: "authoritative" as const, precision });
+const fractionalReward = (tiers: PreviewTierRow[], precision: number | undefined, mode: "all-units" | "marginal" = "all-units"): PreviewReward => ({
+  ...tierReward(tiers, mode),
+  design: { tierVersion: PREVIEW_TIER_V2_VERSION, ...(precision === undefined ? {} : { quantityPrecision: precision }) },
+} as PreviewReward);
+
+test("TIER-V2 quantity precision: whole-only rejects decimals, authoritative fractional scope enables them", () => {
+  // Backward compatibility: existing v2 data without quantityPrecision behaves as whole units.
+  const legacyShape = fractionalReward([tier("t1", 1, 5, 1000, null)], undefined);
+  assert.deepEqual(previewTierV2Issues(legacyShape), []);
+  const fractionalNoPrecision = fractionalReward([tier("t1", 1, 2.5, 1000, null)], undefined);
+  assert.ok(previewTierV2Issues(fractionalNoPrecision).includes("tier-v2-bounds"), "2.5 rejected when precision is absent/whole");
+  // All-whole authoritative scope rejects 2.5 even if the stored design claims precision.
+  const fractional = fractionalReward([tier("t1", 1, 2.5, 1000, null)], 1);
+  assert.ok(previewTierV2Issues(fractional, false, support(0)).includes("tier-v2-bounds"));
+  // One fractional product in scope resolves precision 1/2/3 from server (authoritative max over full scope).
+  assert.deepEqual(previewTierV2Issues(fractional, false, support(1)), []);
+  assert.deepEqual(previewTierV2Issues(fractional, false, support(3)), []);
+  // Scope change to whole-only blocks the prior decimal tier without rounding/dropping stored values.
+  const blocked = previewTierV2Issues(fractional, false, support(0));
+  assert.ok(blocked.includes("tier-v2-bounds"));
+  assert.equal(fractional.kind === "quantity-tier" ? fractional.tiers[0]!.maxQuantity : null, 2.5);
+  // Unknown/unavailable precision never degrades to confirmed whole-unit.
+  assert.ok(previewTierV2Issues(fractional, false, { status: "pending" }).includes("tier-v2-quantity-pending"));
+  assert.ok(previewTierV2Issues(fractional, false, { status: "unavailable" }).includes("tier-v2-quantity-unavailable"));
+  // Excess precision rejected.
+  const excess = fractionalReward([tier("t1", 1, 2.555, 1000, null)], 3);
+  assert.ok(previewTierV2Issues(excess, false, support(2)).includes("tier-v2-bounds"));
+  assert.deepEqual(previewTierV2Issues(excess, false, support(3)), []);
+  // Support helper mapping.
+  assert.deepEqual(previewTierQuantitySupport(undefined, { status: "loading" }), { status: "pending" });
+  assert.deepEqual(previewTierQuantitySupport(undefined, { status: "unconfigured" }), { status: "pending" });
+  assert.deepEqual(previewTierQuantitySupport(undefined, { status: "unavailable" }), { status: "unavailable" });
+  const ready = (quantityDecimalPlaces: number | null) => ({ status: "ready" as const, result: {
+    status: "valid", issueCodes: [], fingerprint: "fp", productCount: 2, offerCount: 2, sellerCount: 1, products: [], sellerIds: [],
+    eligibleOfferCount: null, ineligibleOfferCount: null, quantityDecimalPlaces,
+  } });
+  assert.deepEqual(previewTierQuantitySupport(undefined, ready(2)), { status: "authoritative", precision: 2 });
+  assert.deepEqual(previewTierQuantitySupport(undefined, ready(0)), { status: "authoritative", precision: 0 });
+  assert.deepEqual(previewTierQuantitySupport(undefined, ready(null)), { status: "unavailable" });
+});
+
+test("TIER-V2 fractional overlap and inclusive decimal bounds at precision 3", () => {
+  const tiers = [tier("a", 1, 2.5, 1000, null), tier("b", 2.501, 5, 1000, null)];
+  const reward = fractionalReward(tiers, 3);
+  assert.deepEqual(previewTierV2Issues(reward, false, support(3)), []);
+  assert.equal(previewTierV2Overlaps(tiers[0]!, tiers[1]!, "quantity", 3), false, "1..2.500 and 2.501..5 do not overlap");
+  const touching = [tier("a", 1, 2.5, 1000, null), tier("b", 2.5, 5, 1000, null)];
+  assert.equal(previewTierV2Overlaps(touching[0]!, touching[1]!, "quantity", 3), true, "inclusive shared boundary overlaps");
+  assert.ok(previewTierV2Issues(fractionalReward(touching, 3), false, support(3)).includes("tier-v2-overlap"));
+});
+
+test("TIER-V2 exact fractional boundary and cumulative covered quanta", () => {
+  // Precision 3: 1..2.500 covers 1501 quanta (0.001 units each), not 2.5 whole units.
+  const exact = fractionalReward([tier("a", 1, 2.5, 1000, null)], 3, "marginal");
+  const evalA = previewEvaluateTierV2(exact as Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>, 2.5, 2_500_000, 2.5);
+  assert.equal(evalA.benefitMinor, 150_100, "10% of 2,500,000 allocated over 1501/2500 quanta");
+  // Precision 2 cumulative: t1 1..2.50 at 10%, t2 2.51..5 at 20% + 5000 fixed.
+  const tiers = [tier("t1", 1, 2.5, 1000, null), tier("t2", 2.51, 5, 2000, 5000)];
+  const cum = fractionalReward(tiers, 2, "marginal");
+  const evalCum = previewEvaluateTierV2(cum as Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>, 3.25, 3_250_000, 3.25);
+  assert.equal(evalCum.benefitMinor, 151_000 + 150_000 + 5_000);
+  assert.deepEqual(evalCum.matchedTierIds, ["t1", "t2"]);
+  // Final boundaries: 2.50 lands in t1, 2.51 lands in t2, 5.01 matches nothing.
+  const final = fractionalReward(tiers, 2, "all-units") as Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
+  assert.deepEqual(previewEvaluateTierV2(final, 2.5, 1_000_000, 2.5).matchedTierIds, ["t1"]);
+  assert.deepEqual(previewEvaluateTierV2(final, 2.51, 1_000_000, 2.51).matchedTierIds, ["t2"]);
+  assert.deepEqual(previewEvaluateTierV2(final, 5.01, 1_000_000, 5.01).matchedTierIds, []);
+  // Singleton decimal [2.5, 2.5].
+  const singleton = fractionalReward([tier("s", 2.5, 2.5, 500, null)], 2, "all-units") as Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
+  assert.equal(previewEvaluateTierV2(singleton, 2.5, 100_000, 2.5).benefitMinor, 5_000);
+  assert.equal(previewEvaluateTierV2(singleton, 2.49, 100_000, 2.49).benefitMinor, 0);
+  assert.equal(previewEvaluateTierV2(singleton, 2.51, 100_000, 2.51).benefitMinor, 0);
+  // Amount basis remains unchanged.
+  const amount = { ...tierReward([{ ...tier("a1", null, null, 500, 10_000), minSubtotalMinor: 100_000, maxSubtotalMinor: 1_000_000 }], "all-units", "spend-tier") } as Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
+  assert.equal(previewEvaluateTierV2(amount, 1_000_000, 1_000_000, 1).benefitMinor, 60_000);
+  assert.deepEqual(previewTierV2Issues(amount, true), []);
+});
+
+test("TIER-V2 quantity input parsing preserves localized raw editing and rejects excess precision", () => {
+  assert.deepEqual(previewParseTierQuantityInput("", 2), { kind: "empty" });
+  assert.deepEqual(previewParseTierQuantityInput("۲٫۵", 1), { kind: "valid", value: 2.5, scaled: 25 });
+  assert.deepEqual(previewParseTierQuantityInput("2.5", 1), { kind: "valid", value: 2.5, scaled: 25 });
+  assert.deepEqual(previewParseTierQuantityInput("2,5", 1), { kind: "valid", value: 2.5, scaled: 25 });
+  assert.deepEqual(previewParseTierQuantityInput("۲٫", 1), { kind: "incomplete" });
+  assert.deepEqual(previewParseTierQuantityInput("2.50", 2), { kind: "valid", value: 2.5, scaled: 250 });
+  assert.deepEqual(previewParseTierQuantityInput("2.5001", 3), { kind: "invalid" });
+  assert.deepEqual(previewParseTierQuantityInput("0", 2), { kind: "invalid" });
+  assert.deepEqual(previewParseTierQuantityInput("-1", 2), { kind: "invalid" });
+  assert.deepEqual(previewParseTierQuantityInput("abc", 2), { kind: "invalid" });
+  assert.equal(previewTierQuantityToScaled(2.5, 0), null);
+  assert.equal(previewTierQuantityToScaled(2.5, 1), 25);
+  assert.equal(previewTierQuantityToScaled(2.5, 3), 2500);
 });

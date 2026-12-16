@@ -18,18 +18,24 @@ import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.t
 import {
   PREVIEW_TIER_V2_VERSION,
   previewNewTierV2,
+  previewParseTierQuantityInput,
   previewRepairTierToV2,
   previewTierIsV2,
   previewTierLegacyUnsupported,
+  previewTierQuantitySupport,
   previewTierV2Basis,
   previewTierV2Bounds,
   previewTierV2Components,
   previewTierV2Issues,
   previewTierV2Mode,
   previewTierV2Overlaps,
+  previewTierV2QuantityPrecision,
+  previewTierQuantityToScaled,
   type PreviewTierV2Basis,
   type PreviewTierV2Issue,
 } from "./preview-tier-v2.ts";
+import type { PreviewItemScope } from "./preview-model-item-scope.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { createGiftOfferSelectionAdapter, type PreviewGiftOfferCandidate } from "./preview-gift-offer-adapter.ts";
 
 type TierReward = Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
@@ -64,10 +70,55 @@ function newTierId(rewardId: string): string {
   return `${rewardId}-tier-${unique}`;
 }
 
-export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyDecimals = 0, onChange, onInvalidChange }: {
+function QuantityBoundInput({
+  id, label, value, culture, precision, decimalAllowed, invalidText, testId, onInvalidTextChange, onChange, messages,
+}: {
+  id: string;
+  label: string;
+  value: number | null;
+  culture: string;
+  precision: number;
+  decimalAllowed: boolean;
+  invalidText: string | null;
+  testId: string;
+  onInvalidTextChange: (text: string | null) => void;
+  onChange: (value: number | null) => void;
+  messages: ReturnType<typeof promotionPreviewMessagesFor>;
+}) {
+  const [raw, setRaw] = useState<string | null>(null);
+  const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 6 }), [culture]);
+  const display = value === null ? "" : fmtQty.format(value);
+  const unsupportedValue = value !== null && previewTierQuantityToScaled(value, precision) === null;
+  const effectiveInvalid = invalidText ?? (unsupportedValue ? messages.tierV2QuantityBoundsError : null);
+  return (
+    <Field id={id} label={label}>
+      <Input type="text" inputMode={decimalAllowed ? "decimal" : "numeric"} dir="ltr" className="!text-center tabular-nums" data-testid={testId}
+        aria-invalid={effectiveInvalid ? true : undefined}
+        value={raw ?? display} placeholder={messages.dash}
+        onChange={(event) => {
+          const text = event.target.value;
+          setRaw(text);
+          const parsed = previewParseTierQuantityInput(text, precision);
+          if (parsed.kind === "empty") { onInvalidTextChange(null); onChange(null); return; }
+          if (parsed.kind === "valid") { onInvalidTextChange(null); onChange(parsed.value); return; }
+          onInvalidTextChange(messages.tierV2QuantityBoundsError);
+        }}
+        onBlur={() => {
+          if (raw === null) return;
+          const parsed = previewParseTierQuantityInput(raw, precision);
+          if (parsed.kind === "valid" || parsed.kind === "empty") setRaw(null);
+        }} />
+      {effectiveInvalid ? <p role="alert" className="mt-1 text-[11px] text-danger" data-testid={`${testId}-invalid`}>{effectiveInvalid}</p> : null}
+    </Field>
+  );
+}
+
+export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyDecimals = 0, itemScope, scopeState, onChange, onInvalidChange }: {
   reward: TierReward;
   currencyLabel?: string;
   currencyDecimals?: number;
+  itemScope?: PreviewItemScope;
+  scopeState?: ItemScopeResolutionState;
   onChange: (reward: PreviewReward) => void;
   onInvalidChange?: (invalid: boolean) => void;
 }) {
@@ -75,6 +126,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
+  const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 6 }), [culture]);
   const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
   const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(), []);
   const v2 = previewTierIsV2(reward);
@@ -147,9 +199,18 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   }
 
   // ————————————————————— New v2 compact editor —————————————————————
+  const quantitySupport = previewTierQuantitySupport(itemScope, scopeState);
+  const authoritativePrecision = quantitySupport.status === "authoritative" ? quantitySupport.precision : null;
+  const editPrecision = authoritativePrecision ?? 0;
+  const decimalAllowed = authoritativePrecision !== null && authoritativePrecision > 0;
+  const validationPrecision = authoritativePrecision !== null
+    ? Math.min(previewTierV2QuantityPrecision(reward), authoritativePrecision)
+    : previewTierV2QuantityPrecision(reward);
   const patchTier = (tierId: string, updater: (tier: PreviewTierRow) => PreviewTierRow) => {
     const nextTiers = tiers.map((tier) => tier.id === tierId ? updater(tier) : tier);
-    onChange({ ...reward, tiers: nextTiers, design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION } } as PreviewReward);
+    const design = { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION };
+    if (basis === "quantity" && authoritativePrecision !== null) design.quantityPrecision = authoritativePrecision;
+    onChange({ ...reward, tiers: nextTiers, design } as PreviewReward);
   };
   const writeBounds = (tierId: string, side: "from" | "to", value: number | null) => patchTier(tierId, (tier) => basis === "quantity"
     ? { ...tier, [side === "from" ? "minQuantity" : "maxQuantity"]: value }
@@ -188,7 +249,9 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const addTier = () => {
     const id = newTierId(reward.id);
     const tier = previewNewTierV2(id);
-    onChange({ ...reward, tiers: [...tiers, tier], design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION } } as PreviewReward);
+    const design = { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION };
+    if (basis === "quantity" && authoritativePrecision !== null) design.quantityPrecision = authoritativePrecision;
+    onChange({ ...reward, tiers: [...tiers, tier], design } as PreviewReward);
     startEdit(tier, null);
   };
   const cancelEdit = () => {
@@ -205,6 +268,9 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   };
   const tierIssueMessage = (issues: PreviewTierV2Issue[]): string | null => {
     if (issues.length === 0) return null;
+    if (issues.includes("tier-v2-quantity-pending")) return m.tierV2QuantityPendingError;
+    if (issues.includes("tier-v2-quantity-unavailable")) return m.tierV2QuantityUnavailableError;
+    if (issues.includes("tier-v2-quantity-precision")) return m.tierV2QuantityBoundsError;
     if (issues.some((issue) => issue === "tier-v2-bounds" || issue === "tier-v2-overlap" || issue === "tier-v2-empty")) return m.tierV2BoundsError;
     if (issues.some((issue) => issue === "tier-v2-gift-pending" || issue === "tier-v2-gift-invalid")) return m.tierV2GiftPendingError;
     if (issues.includes("tier-v2-repeat-unsupported")) return m.tierV2RepeatError;
@@ -214,14 +280,20 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
     if (!expandedId) return;
     const current = tiers.find((tier) => tier.id === expandedId);
     if (!current) { setExpandedId(null); setEditOriginal(null); return; }
-    const issues = previewTierV2Issues({ ...reward, tiers: [current] } as TierReward, false);
+    const issues = previewTierV2Issues({ ...reward, tiers: [current] } as TierReward, false, quantitySupport);
     // Overlaps are checked against all tiers explicitly.
-    const overlaps = tiers.some((other) => other.id !== current.id && previewTierV2Overlaps(current, other, basis));
-    const moneyInvalid = Object.keys(invalidFields).some((key) => key.includes(current.id));
-    if (issues.length > 0 || overlaps || moneyInvalid) {
-      const message = moneyInvalid ? m.moneyInvalidInput : overlaps && !issues.includes("tier-v2-overlap") ? m.tierV2BoundsError : tierIssueMessage(issues);
+    const overlaps = tiers.some((other) => other.id !== current.id && previewTierV2Overlaps(current, other, basis, validationPrecision));
+    const invalidKey = Object.keys(invalidFields).find((key) => key.includes(current.id));
+    if (issues.length > 0 || overlaps || invalidKey) {
+      const message = invalidKey ? (invalidFields[invalidKey] ?? m.moneyInvalidInput) : overlaps && !issues.includes("tier-v2-overlap") ? m.tierV2BoundsError : tierIssueMessage(issues);
       setLocalError(message);
       return;
+    }
+    if (basis === "quantity" && authoritativePrecision !== null) {
+      onChange({
+        ...reward,
+        design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION, quantityPrecision: authoritativePrecision },
+      } as PreviewReward);
     }
     setLocalError(null);
     setExpandedId(null);
@@ -230,6 +302,8 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const confirmBasisSwitch = (next: PreviewTierV2Basis) => {
     const id = newTierId(reward.id);
     const tier = previewNewTierV2(id);
+    const design = { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION };
+    if (next === "quantity" && authoritativePrecision !== null) design.quantityPrecision = authoritativePrecision;
     onChange({
       ...reward,
       kind: next === "quantity" ? "quantity-tier" : "spend-tier",
@@ -237,7 +311,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
       target: { kind: "all" },
       repeatEvery: null,
       repeatCap: null,
-      design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION },
+      design,
     } as PreviewReward);
     startEdit(tier, null);
     setBasisConfirm(null);
@@ -260,7 +334,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const rangeText = (tier: PreviewTierRow): string => {
     const { from, to } = previewTierV2Bounds(tier, basis);
     if (from === null && to === null) return m.dash;
-    const text = (value: number) => basis === "quantity" ? fmtInt.format(value) : formatMoneyInput(String(value), culture);
+    const text = (value: number) => basis === "quantity" ? fmtQty.format(value) : formatMoneyInput(String(value), culture);
     if (from !== null && to !== null) return promotionPreviewText(m.tierRangeSummary, { from: text(from), to: text(to) });
     if (from !== null) return promotionPreviewText(m.tierRangeFromSummary, { from: text(from) });
     return promotionPreviewText(m.tierRangeToSummary, { to: text(to!) });
@@ -329,6 +403,12 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
         </fieldset>
       </div>
 
+      {basis === "quantity" && quantitySupport.status !== "authoritative" ? (
+        <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-[11px] text-warning" data-testid="tier-quantity-pending">
+          {quantitySupport.status === "pending" ? m.tierV2QuantityPendingError : m.tierV2QuantityUnavailableError}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-foreground">{m.tierComponents}</h4>
         <Button type="button" tone="secondary" className="min-h-9 px-4 text-sm font-semibold" data-testid="tier-add" onClick={addTier}>{m.tierAdd}</Button>
@@ -377,30 +457,34 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                         {overlapWithOther ? <Badge tone="danger">{m.tierIssues}</Badge> : null}
                       </div>
                       <div className="grid min-w-0 grid-cols-2 gap-2">
-                        <Field id={`tier-from-${tier.id}`} label={m.tierFrom}>
-                          {basis === "quantity" ? (
-                            <Input type="text" inputMode="numeric" dir="ltr" className="!text-center tabular-nums" data-testid="tier-from-input"
-                              value={bounds.from === null ? "" : fmtInt.format(bounds.from)} placeholder={m.dash}
-                              onChange={(event) => { const parsed = parseInteger(event.target.value); if (parsed !== undefined) writeBounds(tier.id, "from", parsed); }} />
-                          ) : (
+                        {basis === "quantity" ? (
+                          <QuantityBoundInput id={`tier-from-${tier.id}`} label={m.tierFrom} value={bounds.from} culture={culture}
+                            precision={editPrecision} decimalAllowed={decimalAllowed} messages={m} testId="tier-from-input"
+                            invalidText={invalidFields[`tier-from-${tier.id}`] ?? null}
+                            onInvalidTextChange={(text) => setFieldInvalid(`tier-from-${tier.id}`, text)}
+                            onChange={(value) => writeBounds(tier.id, "from", value)} />
+                        ) : (
+                          <Field id={`tier-from-${tier.id}`} label={m.tierFrom}>
                             <MoneyInput value={bounds.from} culture={culture} decimalPlaces={currencyDecimals} testId="tier-from-input"
                               invalidText={invalidFields[`tier-from-${tier.id}`] ?? null}
                               onInvalidTextChange={(text) => setFieldInvalid(`tier-from-${tier.id}`, text)}
                               onChange={(value, valid) => { if (valid) writeBounds(tier.id, "from", value); }} />
-                          )}
-                        </Field>
-                        <Field id={`tier-to-${tier.id}`} label={m.tierTo}>
-                          {basis === "quantity" ? (
-                            <Input type="text" inputMode="numeric" dir="ltr" className="!text-center tabular-nums" data-testid="tier-to-input"
-                              value={bounds.to === null ? "" : fmtInt.format(bounds.to)} placeholder={m.dash}
-                              onChange={(event) => { const parsed = parseInteger(event.target.value); if (parsed !== undefined) writeBounds(tier.id, "to", parsed); }} />
-                          ) : (
+                          </Field>
+                        )}
+                        {basis === "quantity" ? (
+                          <QuantityBoundInput id={`tier-to-${tier.id}`} label={m.tierTo} value={bounds.to} culture={culture}
+                            precision={editPrecision} decimalAllowed={decimalAllowed} messages={m} testId="tier-to-input"
+                            invalidText={invalidFields[`tier-to-${tier.id}`] ?? null}
+                            onInvalidTextChange={(text) => setFieldInvalid(`tier-to-${tier.id}`, text)}
+                            onChange={(value) => writeBounds(tier.id, "to", value)} />
+                        ) : (
+                          <Field id={`tier-to-${tier.id}`} label={m.tierTo}>
                             <MoneyInput value={bounds.to} culture={culture} decimalPlaces={currencyDecimals} testId="tier-to-input"
                               invalidText={invalidFields[`tier-to-${tier.id}`] ?? null}
                               onInvalidTextChange={(text) => setFieldInvalid(`tier-to-${tier.id}`, text)}
                               onChange={(value, valid) => { if (valid) writeBounds(tier.id, "to", value); }} />
-                          )}
-                        </Field>
+                          </Field>
+                        )}
                       </div>
                       <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                         <Field id={`tier-pct-${tier.id}`} label={m.tierPercentageLabel}>

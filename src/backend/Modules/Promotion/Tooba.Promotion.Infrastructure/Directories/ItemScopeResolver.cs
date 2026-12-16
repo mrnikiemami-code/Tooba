@@ -359,11 +359,14 @@ internal sealed class ItemScopeResolver(
         ScopeOutcomeKind Kind,
         OfferItemScopeFilter? Filter,
         IReadOnlyList<OfferItemScopeRow>? Rows,
-        IReadOnlyDictionary<Guid, CatalogItemScopeVariantFact>? Facts);
+        IReadOnlyDictionary<Guid, CatalogItemScopeVariantFact>? Facts,
+        int? QuantityDecimalPlaces = null);
+
+    private static string PrecisionFingerprint(int? precision) => "q" + (precision?.ToString() ?? "unknown");
 
     private async Task<MatchedOutcome> EmptyValidAsync(string mode, string reason, ScopeContext ctx, string? extra = null) =>
         new("valid", [], Hash(mode + "|empty|" + reason + "|" + (extra ?? "")), 0, 0, 0, [], [], ScopeOutcomeKind.Filter,
-            new OfferItemScopeFilter(SellerIds: [Guid.Empty], OfferIds: [], Channel: ctx.Channel), null, null);
+            new OfferItemScopeFilter(SellerIds: [Guid.Empty], OfferIds: [], Channel: ctx.Channel), null, null, QuantityDecimalPlaces: 0);
 
     private async Task<MatchedOutcome> BuildOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSpec scope, string locale, CancellationToken token)
     {
@@ -384,14 +387,16 @@ internal sealed class ItemScopeResolver(
     {
         var counts = await offers.CountActiveAsync(filter, token);
         if (counts.OfferCount == 0)
-            return new MatchedOutcome("valid", [], Hash(fingerprintSeed + "|0"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, filter, null, null);
+            return new MatchedOutcome("valid", [], Hash(fingerprintSeed + "|0|" + PrecisionFingerprint(0)), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, filter, null, null, QuantityDecimalPlaces: 0);
         var variants = await offers.ListDistinctVariantIdsAsync(filter, token);
         var productSummary = await catalog.SummarizeProductsAsync(variants, locale, token);
+        var precision = await catalog.GetQuantityPrecisionAsync(variants, token);
+        var quantityDecimalPlaces = precision.Authoritative ? precision.MaxDecimalPlaces : null;
         var sellerIds = await offers.ListDistinctSellerIdsAsync(filter, SellerListTake, token);
         var products = productSummary.Products.Select(x => new PromotionItemScopeProduct(x.ProductId, x.Name)).ToArray();
-        var fingerprint = Hash(fingerprintSeed + "|" + counts.OfferCount + "|" + productSummary.Count + "|" + counts.SellerCount);
+        var fingerprint = Hash(fingerprintSeed + "|" + counts.OfferCount + "|" + productSummary.Count + "|" + counts.SellerCount + "|" + PrecisionFingerprint(quantityDecimalPlaces));
         return new MatchedOutcome("valid", [], fingerprint, productSummary.Count, counts.OfferCount, counts.SellerCount,
-            products, sellerIds, ScopeOutcomeKind.Filter, filter, null, null);
+            products, sellerIds, ScopeOutcomeKind.Filter, filter, null, null, QuantityDecimalPlaces: quantityDecimalPlaces);
     }
 
     private async Task<MatchedOutcome> BuildDirectOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeDirect? direct, string locale, CancellationToken token)
@@ -458,8 +463,8 @@ internal sealed class ItemScopeResolver(
         }
         var status = issues.Count > 0 ? "invalid" : "valid";
         if (status == "valid" && finalOfferIds.Count == 0)
-            return new MatchedOutcome("valid", [], Hash("direct|zero|" + offerIds.Count + "|" + productIds.Count + "|" + variantIds.Count), 0, 0, 0, [], [],
-                ScopeOutcomeKind.Filter, new OfferItemScopeFilter(SellerIds: [Guid.Empty], OfferIds: [], Channel: ctx.Channel), null, null);
+            return new MatchedOutcome("valid", [], Hash("direct|zero|" + offerIds.Count + "|" + productIds.Count + "|" + variantIds.Count + "|" + PrecisionFingerprint(0)), 0, 0, 0, [], [],
+                ScopeOutcomeKind.Filter, new OfferItemScopeFilter(SellerIds: [Guid.Empty], OfferIds: [], Channel: ctx.Channel), null, null, QuantityDecimalPlaces: 0);
         var finalFilter = new OfferItemScopeFilter(
             SellerIds: ownerSellerId is { } s3 ? [s3] : null,
             OfferIds: finalOfferIds,
@@ -533,11 +538,13 @@ internal sealed class ItemScopeResolver(
             return new MatchedOutcome("invalid", issues, Hash("dynamic|invalid"), 0, 0, 0, [], [], ScopeOutcomeKind.Memory, null, matched, facts);
         var matchedVariants = matched.Select(x => x.CatalogVariantId).Distinct().ToArray();
         var summary = await catalog.SummarizeProductsAsync(matchedVariants, locale, token);
+        var precision = await catalog.GetQuantityPrecisionAsync(matchedVariants, token);
+        var quantityDecimalPlaces = precision.Authoritative ? precision.MaxDecimalPlaces : null;
         var distinctSellers = matched.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).ToArray();
-        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Length + "|" + summary.Count + "|" + distinctSellers.Length);
+        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Length + "|" + summary.Count + "|" + distinctSellers.Length + "|" + PrecisionFingerprint(quantityDecimalPlaces));
         return new MatchedOutcome("valid", [], fingerprint, summary.Count, matched.Length, distinctSellers.Length,
             summary.Products.Select(x => new PromotionItemScopeProduct(x.ProductId, x.Name)).ToArray(),
-            distinctSellers.Take(SellerListTake).ToArray(), ScopeOutcomeKind.Memory, null, matched, facts);
+            distinctSellers.Take(SellerListTake).ToArray(), ScopeOutcomeKind.Memory, null, matched, facts, QuantityDecimalPlaces: quantityDecimalPlaces);
     }
 
     private static string SelectorCanonical(PromotionItemScopeSelector node)
@@ -569,7 +576,7 @@ internal sealed class ItemScopeResolver(
         }
         return new PromotionItemScopeResult(outcome.Status, outcome.Issues, outcome.Fingerprint,
             outcome.ProductCount, outcome.OfferCount, outcome.SellerCount, outcome.Products, outcome.SellerIds,
-            eligibleCount, ineligibleCount);
+            eligibleCount, ineligibleCount, outcome.Status == "valid" ? outcome.QuantityDecimalPlaces : null);
     }
 
     private async Task<int> ResolveStrictAsync(PromotionItemScopeResolveRequest request, decimal target, ScopeContext ctx, string locale, MatchedOutcome baseOutcome, CancellationToken token)

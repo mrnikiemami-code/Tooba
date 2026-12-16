@@ -9,6 +9,7 @@ import { previewTierBenefits, previewTierOverlaps } from "./preview-model-tiers.
 import type { PreviewFundingPlan } from "./preview-model-final-preview.ts";
 import { PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS, previewCombinationQuantityValid, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
 import { PREVIEW_TIER_V2_VERSION, previewNewTierV2, previewTierIsV2, previewTierLegacyUnsupported, previewTierV2Issues } from "./preview-tier-v2.ts";
+import type { PreviewTierV2QuantitySupport } from "./preview-tier-v2.ts";
 
 export type PreviewBenefitUiType =
   | "percentage" | "fixed" | "set-price" | "tiered"
@@ -113,12 +114,12 @@ export type PreviewBenefitIssueCode =
   | "target-incomplete" | "rate-zero" | "amount-zero" | "price-increase" | "price-no-offers"
   | "bundle-incomplete" | "gift-product-missing" | "gift-bundle-missing" | "choice-invalid"
   | "shipping-methods" | "shipping-amount" | "cashback-zero" | "loyalty-zero"
-  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "tier-benefit-invalid" | "repeat-invalid"
+  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "tier-benefit-invalid" | "repeat-invalid" | "tier-quantity-pending"
   | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
   | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid" | "repeat-legacy-repair"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
-export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean };
+export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean; quantitySupport?: PreviewTierV2QuantitySupport };
 
 const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
@@ -238,8 +239,10 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
     case "quantity-tier":
     case "spend-tier": {
       if (previewTierIsV2(reward)) {
-        for (const issue of previewTierV2Issues(reward)) {
+        for (const issue of previewTierV2Issues(reward, false, context.quantitySupport)) {
           if (issue === "tier-v2-empty") issues.add("tier-empty");
+          else if (issue === "tier-v2-quantity-pending" || issue === "tier-v2-quantity-unavailable") issues.add("tier-quantity-pending");
+          else if (issue === "tier-v2-quantity-precision") issues.add("tier-bounds");
           else if (issue === "tier-v2-bounds") issues.add("tier-bounds");
           else if (issue === "tier-v2-overlap") issues.add("tier-overlap");
           else if (issue === "tier-v2-benefit-empty") issues.add("tier-benefit-empty");

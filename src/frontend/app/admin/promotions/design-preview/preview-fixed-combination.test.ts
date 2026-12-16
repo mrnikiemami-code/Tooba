@@ -28,7 +28,7 @@ function stateWith(products: number): ItemScopeResolutionState {
     result: {
       status: "valid", issueCodes: [], fingerprint: "fp-" + products, productCount: products, offerCount: products * 2, sellerCount: 2,
       products: Array.from({ length: Math.min(products, 50) }, (_, i) => ({ productId: "p-" + i, name: "Product " + i })),
-      sellerIds: ["s1", "s2"], eligibleOfferCount: null, ineligibleOfferCount: null,
+      sellerIds: ["s1", "s2"], eligibleOfferCount: null, ineligibleOfferCount: null, quantityDecimalPlaces: 0,
     },
   };
 }

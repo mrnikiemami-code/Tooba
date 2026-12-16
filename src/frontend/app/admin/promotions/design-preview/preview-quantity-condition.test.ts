@@ -20,7 +20,7 @@ function state(count: number, list?: ItemScopeProduct[]): ItemScopeResolutionSta
   const items = list ?? (count <= 50 ? products(count) : []);
   const result: ItemScopeResolveResult = {
     status: "valid", issueCodes: [], fingerprint: `fp-${count}`, productCount: count, offerCount: count * 2, sellerCount: 1,
-    products: items, sellerIds: ["seller-1"], eligibleOfferCount: null, ineligibleOfferCount: null,
+    products: items, sellerIds: ["seller-1"], eligibleOfferCount: null, ineligibleOfferCount: null, quantityDecimalPlaces: 0,
   };
   return { status: "ready", result };
 }

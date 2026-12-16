@@ -163,6 +163,64 @@ public sealed class CatalogItemScopeQuery(CatalogDbContext db) : ICatalogItemSco
         return new CatalogItemScopeProductSummary(productIds.Count, rows);
     }
 
+    public async Task<CatalogItemScopeQuantityPrecision> GetQuantityPrecisionAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken token)
+    {
+        static CatalogItemScopeQuantityPrecision Unknown() => new(null, false);
+        var ids = variantIds.Distinct().ToArray();
+        if (ids.Length == 0) return new CatalogItemScopeQuantityPrecision(0, true);
+
+        var productIds = new HashSet<Guid>();
+        var matchedVariants = 0;
+        foreach (var chunk in ids.Chunk(ChunkSize))
+        {
+            var part = await db.Variants.AsNoTracking()
+                .Where(x => chunk.Contains(x.VariantId))
+                .Select(x => new { x.VariantId, x.ProductId }).ToListAsync(token);
+            matchedVariants += part.Count;
+            foreach (var row in part) productIds.Add(row.ProductId);
+        }
+        if (matchedVariants != ids.Length) return Unknown();
+        if (productIds.Count == 0) return new CatalogItemScopeQuantityPrecision(0, true);
+
+        var products = new List<(Guid ProductId, Guid UnitOfMeasureId, int DecimalPlaces, decimal? Step)>();
+        foreach (var chunk in productIds.Chunk(ChunkSize))
+        {
+            var part = await db.Products.AsNoTracking()
+                .Where(x => chunk.Contains(x.ProductId))
+                .Select(x => new { x.ProductId, x.UnitOfMeasureId, x.QuantityDecimalPlaces, x.QuantityStep })
+                .ToListAsync(token);
+            products.AddRange(part.Select(x => (x.ProductId, x.UnitOfMeasureId, x.QuantityDecimalPlaces, x.QuantityStep)));
+        }
+        if (products.Count != productIds.Count) return Unknown();
+
+        var unitIds = products.Select(x => x.UnitOfMeasureId).Distinct().ToArray();
+        if (unitIds.Length == 0 || unitIds.Contains(Guid.Empty)) return Unknown();
+        var foundUnits = 0;
+        foreach (var chunk in unitIds.Chunk(ChunkSize))
+        {
+            foundUnits += await db.UnitsOfMeasure.AsNoTracking()
+                .Where(x => chunk.Contains(x.UnitOfMeasureId))
+                .Select(x => x.UnitOfMeasureId).CountAsync(token);
+        }
+        if (foundUnits != unitIds.Length) return Unknown();
+
+        var maxPlaces = 0;
+        foreach (var product in products)
+        {
+            if (product.DecimalPlaces is < 0 or > 6) return Unknown();
+            var effective = product.DecimalPlaces;
+            if (product.Step is { } step)
+            {
+                if (step <= 0) return Unknown();
+                var scale = BitConverter.GetBytes(decimal.GetBits(step)[3])[2];
+                if (scale > product.DecimalPlaces) return Unknown();
+                effective = Math.Min(effective, scale);
+            }
+            if (effective > maxPlaces) maxPlaces = effective;
+        }
+        return new CatalogItemScopeQuantityPrecision(maxPlaces, true);
+    }
+
     public async Task<IReadOnlyList<Guid>> SearchVariantIdsAsync(string term, int take, CancellationToken token)
     {
         var needle = term.Trim().ToLowerInvariant();

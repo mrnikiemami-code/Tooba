@@ -24,6 +24,7 @@ import {
 import { PreviewBenefitTypeEditor } from "./preview-benefit-type-editor.tsx";
 import { previewRuleSelectsItems } from "./preview-model-final-preview.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
+import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
 import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
 import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
 
@@ -237,6 +238,7 @@ export function PreviewBenefitsWorkspace({
         case "tier-overlap": return m.tierV2BoundsError;
         case "tier-benefit-empty": return m.tierV2BenefitError;
         case "tier-benefit-invalid": return m.tierV2BenefitError;
+        case "tier-quantity-pending": return m.tierV2QuantityPendingError;
         case "bundle-catalog-invalid": return m.spBundleUnsupported;
         case "bundle-currency": return m.spBundleCurrencyMismatch;
         case "bundle-campaign-currency": return m.spCampaignCurrencyMissing;
@@ -251,7 +253,7 @@ export function PreviewBenefitsWorkspace({
   const validateDraft = (draft: PreviewReward): boolean => {
     if (moneyInvalid) { setBlocked(m.moneyInvalidInput); return false; }
     const matchedInvalid = !scopeManaged && (draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
-    const issues = previewBenefitBlockingIssues(draft, { currency, sellerId, scopeManaged });
+    const issues = previewBenefitBlockingIssues(draft, { currency, sellerId, scopeManaged, quantitySupport: previewTierQuantitySupport(itemScope, scopeState) });
     if ((draft.kind === "line-fixed" || draft.kind === "cart-fixed") && draft.design?.fixedMode === "combination") {
       const availability = previewFixedCombinationAvailability(itemScope, scopeState);
       if (availability.status !== "available") {

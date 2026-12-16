@@ -48,7 +48,7 @@ import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
 import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
-import { previewTierIsV2, previewTierV2Issues } from "./preview-tier-v2.ts";
+import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from "./preview-tier-v2.ts";
 import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
@@ -331,7 +331,11 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         for (const reward of rule.rewards) {
           if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") {
             if (previewTierIsV2(reward)) {
-              const tierIssues = previewTierV2Issues(reward, false);
+              const quantitySupport = previewTierQuantitySupport(rule.itemScope, state);
+              const tierIssues = previewTierV2Issues(reward, false, quantitySupport);
+              if (tierIssues.includes("tier-v2-quantity-pending")) errors.push(`${name}: ${pm.tierV2QuantityPendingError}`);
+              if (tierIssues.includes("tier-v2-quantity-unavailable")) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
+              if (tierIssues.includes("tier-v2-quantity-precision")) errors.push(`${name}: ${pm.tierV2QuantityBoundsError}`);
               if (tierIssues.some((issue) => issue === "tier-v2-bounds" || issue === "tier-v2-overlap" || issue === "tier-v2-empty")) errors.push(`${name}: ${pm.tierV2BoundsError}`);
               if (tierIssues.some((issue) => issue === "tier-v2-gift-pending" || issue === "tier-v2-gift-invalid")) errors.push(`${name}: ${pm.tierV2GiftPendingError}`);
               if (tierIssues.some((issue) => issue === "tier-v2-benefit-empty" || issue === "tier-v2-benefit-invalid" || issue === "tier-v2-legacy-component")) errors.push(`${name}: ${pm.tierV2BenefitError}`);

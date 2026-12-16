@@ -125,7 +125,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "tiered" && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")) {
     return (
       <div data-testid="benefit-editor-tiered">
-        <PreviewTierBenefitEditor reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} />
+        <PreviewTierBenefitEditor reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} itemScope={itemScope} scopeState={scopeState} onInvalidChange={onMoneyInvalidChange} onChange={update} />
       </div>
     );
   }

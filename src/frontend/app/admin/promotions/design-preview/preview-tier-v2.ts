@@ -8,15 +8,116 @@
 import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewApplyRate } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import type { PreviewItemScope } from "./preview-model-item-scope.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 
 export const PREVIEW_TIER_V2_VERSION = 2;
+export const PREVIEW_TIER_QUANTITY_MAX_DECIMALS = 6;
 export type PreviewTierV2Mode = "final" | "cumulative";
 export type PreviewTierV2Basis = "quantity" | "amount";
 
 export type PreviewTierV2Issue =
   | "tier-v2-empty" | "tier-v2-bounds" | "tier-v2-overlap" | "tier-v2-benefit-empty"
   | "tier-v2-benefit-invalid" | "tier-v2-gift-pending" | "tier-v2-gift-invalid"
-  | "tier-v2-repeat-unsupported" | "tier-v2-legacy-component";
+  | "tier-v2-repeat-unsupported" | "tier-v2-legacy-component"
+  | "tier-v2-quantity-pending" | "tier-v2-quantity-unavailable" | "tier-v2-quantity-precision";
+
+/** Authoritative quantity support derived from the server-owned item-scope resolution. */
+export type PreviewTierV2QuantitySupport =
+  | { status: "authoritative"; precision: number }
+  | { status: "pending" }
+  | { status: "unavailable" };
+
+/** Unknown/unavailable scope precision never silently degrades to confirmed whole units. */
+export function previewTierQuantitySupport(
+  _scope?: PreviewItemScope | null,
+  state?: ItemScopeResolutionState,
+): PreviewTierV2QuantitySupport {
+  if (!state || state.status === "loading" || state.status === "unconfigured") return { status: "pending" };
+  if (state.status !== "ready" || state.result.status !== "valid") return { status: "unavailable" };
+  const precision = state.result.quantityDecimalPlaces;
+  if (typeof precision !== "number" || !Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) {
+    return { status: "unavailable" };
+  }
+  return { status: "authoritative", precision };
+}
+
+/** Explicit stored tier design precision; absent/invalid legacy v2 data defaults to whole units. */
+export function previewTierV2QuantityPrecision(reward: Pick<PreviewReward, "design">): number {
+  const raw = reward.design?.quantityPrecision;
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 && raw <= PREVIEW_TIER_QUANTITY_MAX_DECIMALS ? raw : 0;
+}
+
+function previewTierV2StoredPrecisionValid(reward: Pick<PreviewReward, "design">): boolean {
+  const raw = reward.design?.quantityPrecision;
+  if (raw === undefined || raw === null) return true;
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 && raw <= PREVIEW_TIER_QUANTITY_MAX_DECIMALS;
+}
+
+const quantityDigitMap: Record<string, string> = {
+  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+};
+
+export function previewNormalizeQuantityDigits(text: string): string {
+  return text.replace(/[۰-۹٠-٩]/g, (digit) => quantityDigitMap[digit] ?? digit);
+}
+
+/** Exact decimal-string → scaled integer at the given precision; positive values only. */
+export function previewTierQuantityToScaled(value: unknown, precision: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  if (!Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) return null;
+  const text = String(value);
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!match) return null;
+  const fraction = match[2] ?? "";
+  if (fraction.length > precision) return null;
+  const scaled = Number(match[1] + fraction.padEnd(precision, "0"));
+  return Number.isSafeInteger(scaled) && scaled >= 1 ? scaled : null;
+}
+
+/** Any finite non-negative quantity converted to quantum units (rounds values finer than the quantum). */
+function quantityValueToScaled(value: number, precision: number): number | null {
+  if (!Number.isFinite(value) || value < 0) return null;
+  if (value === 0) return 0;
+  const exact = previewTierQuantityToScaled(value, precision);
+  if (exact !== null) return exact;
+  const factor = 10 ** precision;
+  const scaled = Math.round(value * factor);
+  return Number.isSafeInteger(scaled) ? scaled : null;
+}
+
+export type PreviewTierQuantityInput =
+  | { kind: "empty" }
+  | { kind: "incomplete" }
+  | { kind: "valid"; value: number; scaled: number }
+  | { kind: "invalid" };
+
+/** Locale-tolerant raw decimal parser: localized digits and decimal separators are preserved while typing. */
+export function previewParseTierQuantityInput(raw: string, precision: number): PreviewTierQuantityInput {
+  const normalized = previewNormalizeQuantityDigits(raw).trim();
+  if (normalized === "") return { kind: "empty" };
+  if (!Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) return { kind: "invalid" };
+  if (/^-/.test(normalized)) return { kind: "invalid" };
+  const unified = normalized.replace(/[٫،,]/g, ".");
+  if (!/^\d*(?:\.\d*)?$/.test(unified)) return { kind: "invalid" };
+  const parts = unified.split(".");
+  if (parts.length > 2) return { kind: "invalid" };
+  const integerPart = parts[0] ?? "";
+  const fractionPart = parts[1] ?? "";
+  const hasSeparator = parts.length === 2;
+  if (integerPart === "" && fractionPart === "") return { kind: "invalid" };
+  if (hasSeparator && fractionPart === "") {
+    if (integerPart === "") return { kind: "invalid" };
+    if (precision === 0) return { kind: "invalid" };
+    return { kind: "incomplete" };
+  }
+  if (fractionPart.length > precision) return { kind: "invalid" };
+  const digits = (integerPart === "" ? "0" : integerPart) + fractionPart.padEnd(precision, "0");
+  const scaled = Number(digits);
+  if (!Number.isSafeInteger(scaled) || scaled < 1) return { kind: "invalid" };
+  return { kind: "valid", value: scaled / 10 ** precision, scaled };
+}
 
 export type PreviewTierV2GiftAward = {
   offerId: string;
@@ -75,16 +176,31 @@ export function previewTierV2Components(tier: PreviewTierRow): { percentage: Pre
   };
 }
 
-export function previewTierV2RangeContains(tier: PreviewTierRow, basis: PreviewTierV2Basis, value: number): boolean {
+export function previewTierV2RangeContains(tier: PreviewTierRow, basis: PreviewTierV2Basis, value: number, quantityPrecision = 0): boolean {
   const { from, to } = previewTierV2Bounds(tier, basis);
   if (from === null || to === null) return false;
+  if (basis === "quantity") {
+    const fromScaled = previewTierQuantityToScaled(from, quantityPrecision);
+    const toScaled = previewTierQuantityToScaled(to, quantityPrecision);
+    const valueScaled = quantityValueToScaled(value, quantityPrecision);
+    return fromScaled !== null && toScaled !== null && valueScaled !== null && fromScaled <= toScaled && valueScaled >= fromScaled && valueScaled <= toScaled;
+  }
   return Number.isSafeInteger(from) && Number.isSafeInteger(to) && from <= to && value >= from && value <= to;
 }
 
-export function previewTierV2Overlaps(a: PreviewTierRow, b: PreviewTierRow, basis: PreviewTierV2Basis): boolean {
+export function previewTierV2Overlaps(a: PreviewTierRow, b: PreviewTierRow, basis: PreviewTierV2Basis, quantityPrecision = 0): boolean {
   const ra = previewTierV2Bounds(a, basis);
   const rb = previewTierV2Bounds(b, basis);
   if (ra.from === null || ra.to === null || rb.from === null || rb.to === null) return false;
+  if (basis === "quantity") {
+    const aFrom = previewTierQuantityToScaled(ra.from, quantityPrecision);
+    const aTo = previewTierQuantityToScaled(ra.to, quantityPrecision);
+    const bFrom = previewTierQuantityToScaled(rb.from, quantityPrecision);
+    const bTo = previewTierQuantityToScaled(rb.to, quantityPrecision);
+    if (aFrom !== null && aTo !== null && bFrom !== null && bTo !== null) {
+      return aFrom <= bTo && bFrom <= aTo;
+    }
+  }
   return ra.from <= rb.to && rb.from <= ra.to;
 }
 
@@ -162,11 +278,29 @@ export function previewRepairTierToV2(reward: Extract<PreviewReward, { kind: "qu
 }
 
 /** Central validation shared by authoring, workspace save, review and evaluator fail-closed checks. */
-export function previewTierV2Issues(reward: Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>, giftContractAvailable = false): PreviewTierV2Issue[] {
+export function previewTierV2Issues(
+  reward: Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>,
+  giftContractAvailable = false,
+  quantitySupport?: PreviewTierV2QuantitySupport,
+): PreviewTierV2Issue[] {
   const issues = new Set<PreviewTierV2Issue>();
   if (reward.tiers.length === 0) { issues.add("tier-v2-empty"); return [...issues]; }
   if ((reward.repeatEvery ?? null) !== null || (reward.repeatCap ?? null) !== null) issues.add("tier-v2-repeat-unsupported");
   const basis = previewTierV2Basis(reward);
+  const quantityBasis = basis === "quantity";
+  const storedPrecisionValid = previewTierV2StoredPrecisionValid(reward);
+  const storedPrecision = previewTierV2QuantityPrecision(reward);
+  if (quantityBasis) {
+    if (!storedPrecisionValid) issues.add("tier-v2-quantity-precision");
+    if (quantitySupport?.status === "pending") issues.add("tier-v2-quantity-pending");
+    else if (quantitySupport?.status === "unavailable") issues.add("tier-v2-quantity-unavailable");
+  }
+  const allowedQuantityPrecision: number | null = !quantityBasis
+    ? null
+    : quantitySupport
+      ? quantitySupport.status === "authoritative" ? Math.min(storedPrecisionValid ? storedPrecision : 0, quantitySupport.precision) : null
+      : storedPrecisionValid ? storedPrecision : null;
+  const overlapPrecision = allowedQuantityPrecision ?? storedPrecision;
   const ids = new Set<string>();
   for (const tier of reward.tiers) {
     if (!tier.id || ids.has(tier.id)) issues.add("tier-v2-bounds");
@@ -174,7 +308,12 @@ export function previewTierV2Issues(reward: Extract<PreviewReward, { kind: "quan
     if ((tier.repeatEvery ?? null) !== null || (tier.repeatCap ?? null) !== null) issues.add("tier-v2-repeat-unsupported");
     if ((tier.repeatEvery ?? null) !== null || (tier.repeatCap ?? null) !== null) issues.add("tier-v2-repeat-unsupported");
     const { from, to } = previewTierV2Bounds(tier, basis);
-    if (!positiveSafeInt(from) || !positiveSafeInt(to) || to < from || tier.includeMax !== true || tier.includeMin === false) issues.add("tier-v2-bounds");
+    const boundsFlag = tier.includeMax !== true || tier.includeMin === false;
+    if (quantityBasis && allowedQuantityPrecision !== null) {
+      const fromScaled = previewTierQuantityToScaled(from, allowedQuantityPrecision);
+      const toScaled = previewTierQuantityToScaled(to, allowedQuantityPrecision);
+      if (boundsFlag || fromScaled === null || toScaled === null || toScaled < fromScaled) issues.add("tier-v2-bounds");
+    } else if (!positiveSafeInt(from) || !positiveSafeInt(to) || to < from || boundsFlag) issues.add("tier-v2-bounds");
     const benefits = tier.benefits ?? [];
     let percentageCount = 0;
     let fixedCount = 0;
@@ -211,17 +350,52 @@ export function previewTierV2Issues(reward: Extract<PreviewReward, { kind: "quan
   }
   for (let i = 0; i < reward.tiers.length; i += 1) {
     for (let j = i + 1; j < reward.tiers.length; j += 1) {
-      if (previewTierV2Overlaps(reward.tiers[i]!, reward.tiers[j]!, basis)) issues.add("tier-v2-overlap");
+      if (previewTierV2Overlaps(reward.tiers[i]!, reward.tiers[j]!, basis, overlapPrecision)) issues.add("tier-v2-overlap");
     }
   }
   return [...issues];
 }
 
-function safeRatioRate(baseMinor: number, numerator: number, denominator: number, bps: number): number {
-  if (denominator <= 0 || !Number.isFinite(baseMinor) || numerator <= 0 || bps <= 0) return 0;
-  const product = baseMinor * numerator * bps;
-  if (Number.isSafeInteger(product) && Number.isSafeInteger(denominator * 10000)) return Math.round(product / (denominator * 10000));
-  return Math.round((baseMinor * (numerator / denominator) * bps) / 10000);
+function greatestCommonDivisor(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y > 0) {
+    const next = x % y;
+    x = y;
+    y = next;
+  }
+  return x || 1;
+}
+
+/** Exact scaled-integer allocation: baseMinor * coveredQuantum / totalQuantum * bps / 10000, rounded half-up. */
+function coveredRateMinor(baseMinor: number, coveredScaled: number, totalScaled: number, bps: number): number {
+  if (totalScaled <= 0 || !Number.isFinite(baseMinor) || coveredScaled <= 0 || bps <= 0) return 0;
+  if (!Number.isSafeInteger(baseMinor) || !Number.isSafeInteger(coveredScaled) || !Number.isSafeInteger(totalScaled) || !Number.isSafeInteger(bps)) {
+    return Math.round((baseMinor * (coveredScaled / totalScaled) * bps) / 10000);
+  }
+  // Cross-reduce before multiplying so the exact rational stays within safe integers.
+  const numerators = [baseMinor, coveredScaled, bps];
+  const denominators = [totalScaled, 10000];
+  for (let i = 0; i < numerators.length; i += 1) {
+    for (let j = 0; j < denominators.length; j += 1) {
+      const divisor = greatestCommonDivisor(numerators[i]!, denominators[j]!);
+      if (divisor > 1) {
+        numerators[i] = numerators[i]! / divisor;
+        denominators[j] = denominators[j]! / divisor;
+      }
+    }
+  }
+  let numerator = 1;
+  for (const factor of numerators) {
+    numerator *= factor;
+    if (!Number.isSafeInteger(numerator)) return Math.round((baseMinor * (coveredScaled / totalScaled) * bps) / 10000);
+  }
+  let denominator = 1;
+  for (const factor of denominators) {
+    denominator *= factor;
+    if (!Number.isSafeInteger(denominator)) return Math.round((baseMinor * (coveredScaled / totalScaled) * bps) / 10000);
+  }
+  return Math.round(numerator / denominator);
 }
 
 export type PreviewTierV2Evaluation = {
@@ -252,6 +426,7 @@ export function previewEvaluateTierV2(
     .filter((issue) => !issue.startsWith("tier-v2-gift-"));
   if (issues.length > 0) return { benefitMinor: 0, gifts: [], matchedTierIds: [], evidence: ["tier-v2-invalid"] };
   const basis = previewTierV2Basis(reward);
+  const quantityPrecision = previewTierV2QuantityPrecision(reward);
   const mode = previewTierV2Mode(reward);
   const indexed = reward.tiers.map((tier, tierIndex) => ({ tier, tierIndex })).sort((a, b) => {
     const fa = previewTierV2Bounds(a.tier, basis).from ?? 0;
@@ -281,7 +456,7 @@ export function previewEvaluateTierV2(
   };
   if (mode === "final") {
     for (const { tier, tierIndex } of indexed) {
-      if (!previewTierV2RangeContains(tier, basis, eligibleValue)) continue;
+      if (!previewTierV2RangeContains(tier, basis, eligibleValue, quantityPrecision)) continue;
       const components = previewTierV2Components(tier);
       if (components.percentage?.percentageBps != null) percentageTotal = previewApplyRate(eligibleSubtotalMinor, components.percentage.percentageBps);
       fixedTotal = components.fixed?.amountMinor ?? 0;
@@ -295,17 +470,31 @@ export function previewEvaluateTierV2(
   } else {
     for (const { tier, tierIndex } of indexed) {
       const { from, to } = previewTierV2Bounds(tier, basis);
-      if (from === null || to === null || eligibleValue < from) continue;
+      if (from === null || to === null) continue;
+      if (basis === "quantity") {
+        const fromScaled = previewTierQuantityToScaled(from, quantityPrecision);
+        const toScaled = previewTierQuantityToScaled(to, quantityPrecision);
+        const valueScaled = quantityValueToScaled(eligibleValue, quantityPrecision);
+        const totalScaled = quantityValueToScaled(eligibleQuantity, quantityPrecision);
+        if (fromScaled === null || toScaled === null || valueScaled === null || totalScaled === null) continue;
+        if (valueScaled < fromScaled) continue;
+        matchedTierIds.push(tier.id);
+        const components = previewTierV2Components(tier);
+        if (components.percentage?.percentageBps != null) {
+          // Covered quantity in actual quantum (10^-precision) units; +1 quantum keeps inclusive bounds.
+          const coveredScaled = Math.max(0, Math.min(valueScaled, toScaled) - fromScaled + 1);
+          percentageTotal += coveredRateMinor(eligibleSubtotalMinor, coveredScaled, totalScaled, components.percentage.percentageBps);
+        }
+        fixedTotal += components.fixed?.amountMinor ?? 0;
+        collect(tier, tierIndex);
+        continue;
+      }
+      if (eligibleValue < from) continue;
       matchedTierIds.push(tier.id);
       const components = previewTierV2Components(tier);
       if (components.percentage?.percentageBps != null) {
-        if (basis === "quantity") {
-          const coveredUnits = Math.max(0, Math.min(eligibleValue, to) - from + 1);
-          percentageTotal += safeRatioRate(eligibleSubtotalMinor, coveredUnits, eligibleQuantity, components.percentage.percentageBps);
-        } else {
-          const coveredSpend = Math.max(0, Math.min(eligibleValue, to) - from + 1);
-          percentageTotal += previewApplyRate(coveredSpend, components.percentage.percentageBps);
-        }
+        const coveredSpend = Math.max(0, Math.min(eligibleValue, to) - from + 1);
+        percentageTotal += previewApplyRate(coveredSpend, components.percentage.percentageBps);
       }
       fixedTotal += components.fixed?.amountMinor ?? 0;
       collect(tier, tierIndex);

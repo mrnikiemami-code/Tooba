@@ -40,7 +40,8 @@ public sealed record PromotionItemScopeResult(
     IReadOnlyList<PromotionItemScopeProduct> Products,
     IReadOnlyList<Guid> SellerIds,
     int? EligibleOfferCount,
-    int? IneligibleOfferCount);
+    int? IneligibleOfferCount,
+    int? QuantityDecimalPlaces = null);
 
 public sealed record PromotionItemScopeMatchedRequest(
     Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope, string? Search, int Page);

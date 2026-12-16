@@ -24,6 +24,9 @@ public sealed record CatalogItemScopeVariantFact(
 public sealed record CatalogItemScopeProductRow(Guid ProductId, string Name);
 public sealed record CatalogItemScopeProductSummary(int Count, IReadOnlyList<CatalogItemScopeProductRow> Products);
 
+/// <summary>Authoritative aggregate quantity precision over the full eligible variant/product set; null when unknown.</summary>
+public sealed record CatalogItemScopeQuantityPrecision(int? MaxDecimalPlaces, bool Authoritative);
+
 /// <summary>Bounded catalog reference candidate page (IDs only, never full lists).</summary>
 public sealed record CatalogItemScopeCandidatePage(IReadOnlyList<Guid> Ids, int TotalCount, string Fingerprint);
 
@@ -33,6 +36,7 @@ public interface ICatalogItemScopeQuery
     Task<IReadOnlyList<Guid>> QueryVariantIdsAsync(CatalogItemScopeVariantFilter filter, CancellationToken token);
     Task<IReadOnlyList<CatalogItemScopeVariantFact>> GetVariantFactsAsync(IReadOnlyCollection<Guid> variantIds, string locale, CancellationToken token);
     Task<CatalogItemScopeProductSummary> SummarizeProductsAsync(IReadOnlyCollection<Guid> variantIds, string locale, CancellationToken token);
+    Task<CatalogItemScopeQuantityPrecision> GetQuantityPrecisionAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken token);
     Task<IReadOnlyList<Guid>> SearchVariantIdsAsync(string term, int take, CancellationToken token);
     Task<CatalogItemScopeCandidatePage> QueryProductCandidatesAsync(IReadOnlyList<string> searchTerms, IReadOnlyCollection<Guid>? allowedProductIds, int page, int pageSize, string locale, CancellationToken token);
     Task<IReadOnlyList<Guid>> ListProductCandidateIdsAsync(IReadOnlyList<string> searchTerms, IReadOnlyCollection<Guid>? allowedProductIds, CancellationToken token);

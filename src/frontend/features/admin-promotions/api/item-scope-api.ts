@@ -50,6 +50,8 @@ export type ItemScopeResolveResult = {
   sellerIds: string[];
   eligibleOfferCount: number | null;
   ineligibleOfferCount: number | null;
+  /** Authoritative max quantity decimal places over the full eligible paid scope; null when unknown/unavailable. */
+  quantityDecimalPlaces: number | null;
 };
 export type ItemScopeMatchedRow = {
   offerId: string;
@@ -140,6 +142,10 @@ function readResolve(value: unknown): ItemScopeResolveResult {
   const data = record(value);
   if (typeof data.status !== "string" || typeof data.fingerprint !== "string") throw new ItemScopeRequestError(0, "admin.invalid-response");
   const products = Array.isArray(data.products) ? data.products : [];
+  const rawPrecision = data.quantityDecimalPlaces;
+  const quantityDecimalPlaces = typeof rawPrecision === "number" && Number.isSafeInteger(rawPrecision) && rawPrecision >= 0 && rawPrecision <= 6
+    ? rawPrecision
+    : null;
   return {
     status: data.status,
     issueCodes: Array.isArray(data.issueCodes) ? data.issueCodes.map(String) : [],
@@ -154,6 +160,7 @@ function readResolve(value: unknown): ItemScopeResolveResult {
     sellerIds: Array.isArray(data.sellerIds) ? data.sellerIds.slice(0, 20).map(String) : [],
     eligibleOfferCount: data.eligibleOfferCount === null || data.eligibleOfferCount === undefined ? null : int(data.eligibleOfferCount),
     ineligibleOfferCount: data.ineligibleOfferCount === null || data.ineligibleOfferCount === undefined ? null : int(data.ineligibleOfferCount),
+    quantityDecimalPlaces,
   };
 }
 

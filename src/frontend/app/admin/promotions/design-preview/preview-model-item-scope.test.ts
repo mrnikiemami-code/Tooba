@@ -645,7 +645,7 @@ test("G11: new Items/Rules/Participation/Funding sources stay language-neutral a
 
 test("OWNER UAT-02: scoped price visibility counts priceable Offer identities, including bundles, at 1..60", () => {
   const state = (count: number): ItemScopeResolutionState => ({ status: "ready", result: {
-    status: "valid", issueCodes: [], fingerprint: "fp", productCount: count, offerCount: count, sellerCount: 1, products: [], sellerIds: [], eligibleOfferCount: null, ineligibleOfferCount: null,
+    status: "valid", issueCodes: [], fingerprint: "fp", productCount: count, offerCount: count, sellerCount: 1, products: [], sellerIds: [], eligibleOfferCount: null, ineligibleOfferCount: null, quantityDecimalPlaces: 0,
   } });
   assert.equal(scopedPriceAvailable(allScope(), state(0)), false);
   assert.equal(scopedPriceAvailable(allScope(), state(1)), true);

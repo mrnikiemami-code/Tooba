@@ -102,6 +102,8 @@ export type PreviewRewardDesign = {
   combinationScopeFingerprint?: string;
   /** Explicit version marker for the new inclusive/cumulative tier semantics; absent = legacy tier evaluator. */
   tierVersion?: number;
+  /** Validated authoritative max decimal places for tier quantity bounds; absence on tierVersion 2 means whole units. */
+  quantityPrecision?: number;
 };
 
 type PreviewRewardBase = { id: string; funding: PreviewFundingSplit; design?: PreviewRewardDesign };
