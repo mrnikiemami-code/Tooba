@@ -17,7 +17,7 @@ export type PreviewCombinationProduct = { productId: string; productName: string
 
 export type PreviewFixedCombinationAvailability =
   | { status: "available"; products: PreviewCombinationProduct[]; fingerprint: string }
-  | { status: "hidden"; reason: "scope" | "ambiguous" | "unknown" | "zero" | "too-many" | "products-mismatch" };
+  | { status: "hidden"; reason: "scope" | "ambiguous" | "unknown" | "zero" | "too-many" | "products-mismatch"; productCount?: number; pending?: boolean };
 
 function selectorUsesVariant(node: SelectorNode): boolean {
   if (node.kind === "leaf") return node.field === "variant";
@@ -39,10 +39,10 @@ export function previewFixedCombinationAvailability(
 ): PreviewFixedCombinationAvailability {
   if (!scope || scope.mode === "none") return { status: "hidden", reason: "scope" };
   if (previewCombinationScopeAmbiguous(scope)) return { status: "hidden", reason: "ambiguous" };
-  if (!state || state.status !== "ready" || state.result.status !== "valid") return { status: "hidden", reason: "unknown" };
+  if (!state || state.status !== "ready" || state.result.status !== "valid") return { status: "hidden", reason: "unknown", pending: state?.status === "loading" };
   const count = state.result.productCount;
   if (count === 0) return { status: "hidden", reason: "zero" };
-  if (count > PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS) return { status: "hidden", reason: "too-many" };
+  if (count > PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS) return { status: "hidden", reason: "too-many", productCount: count };
   const products = state.result.products;
   if (products.length !== count) return { status: "hidden", reason: "products-mismatch" };
   const ids = new Set(products.map((row) => row.productId));
