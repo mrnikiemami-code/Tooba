@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS,
+  PREVIEW_FIXED_COMBINATION_PAGE_SIZE,
   previewCombinationRowsValid,
   previewCombinationScopeAmbiguous,
   previewFixedCombinationAvailability,
@@ -196,4 +197,19 @@ test("OWNER-CORRECTION: mixed seller and non-integer unit contexts fail closed f
   assert.equal(discountOf(fixedCombination(rows, { amountMinor: 500_000 }), mixedSeller), 0);
   const fractional = cartOf([line({ offerId: "offer-4", price: 1_000, quantity: 1.5 })]);
   assert.equal(discountOf(fixedCombination([{ productId: "sample-product-soap", productName: "Soap", quantity: 1 }], { amountMinor: 500 }), fractional), 0);
+});
+
+
+test("Owner amendment: repeating fixed discount has eight-row pages without changing its 50-product cap", () => {
+  assert.equal(PREVIEW_FIXED_COMBINATION_PAGE_SIZE, 8);
+  assert.equal(PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS, 50);
+  for (const [count, expected] of [[24, [8, 8, 8]], [50, [8, 8, 8, 8, 8, 8, 2]]] as const) {
+    const available = previewFixedCombinationAvailability(allScope(), stateWith(count));
+    assert.equal(available.status, "available");
+    if (available.status !== "available") throw new Error("expected available products");
+    const rows = previewSyncCombinationRows(undefined, available.products);
+    const pages = Array.from({length: Math.ceil(rows.length / PREVIEW_FIXED_COMBINATION_PAGE_SIZE)}, (_, i) => rows.slice(i * PREVIEW_FIXED_COMBINATION_PAGE_SIZE, (i + 1) * PREVIEW_FIXED_COMBINATION_PAGE_SIZE));
+    assert.deepEqual(pages.map(page => page.length), expected);
+    assert.deepEqual(pages.flat(), rows);
+  }
 });
