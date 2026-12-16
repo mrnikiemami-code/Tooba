@@ -154,7 +154,8 @@ export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant"
   const stats = ownerSelectorStats(node);
   return stats.depth <= 8 && stats.count <= 256 && selectorValid(node, type, allowSample);
 }
-export const OWNER_PRODUCT_QUANTITY_LIMIT = 20;
+export const OWNER_PRODUCT_QUANTITY_LIMIT = 40;
+export const OWNER_PRODUCT_QUANTITY_PAGE_SIZE = 10;
 
 export function ownerProductQuantitiesValid(rows: readonly OwnerProductQuantity[] | null | undefined): boolean {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > OWNER_PRODUCT_QUANTITY_LIMIT) return false;
