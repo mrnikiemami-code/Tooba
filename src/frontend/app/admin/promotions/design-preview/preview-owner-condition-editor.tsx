@@ -75,10 +75,10 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     </label>:null}
     {family==="quantity"?<div className="space-y-2" data-testid="owner-quantity-scope">
       {value.type==="qualifyingQuantity"?<>
-        {Array.isArray(value.productQuantities)?<>
+        {Array.isArray(value.productQuantities)&&value.operator==="gte"?<>
           {!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined
             ? <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-blocked">{pm.quantityScopeBlocked}</p>
-            : <div className="w-full max-w-2xl overflow-hidden rounded-lg border border-border bg-surface" data-testid="owner-quantity-products">
+            : <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-surface" data-testid="owner-quantity-products">
                 <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border bg-secondary/30 px-3 py-2 text-xs font-semibold text-muted">
                   <span>{pm.itemsColProduct}</span><span className="text-center">{pm.fixedCombinationQuantityLabel}</span>
                 </div>
