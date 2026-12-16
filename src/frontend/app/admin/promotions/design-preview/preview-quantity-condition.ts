@@ -92,6 +92,9 @@ export function previewRepairQuantityCondition(
       ...predicate,
       ownerCondition: {
         ...owner,
+        operator: "gte",
+        from: "",
+        to: "",
         usesItemScope: false,
         refs: [],
         productQuantities: previewQuantityRowsForProducts(products, owner.productQuantities),
@@ -135,6 +138,7 @@ export function previewQuantityConditionIssues(
       issues.push(state?.status === "loading" ? "quantity-scope-pending" : "quantity-scope-blocked");
       return;
     }
+    if (owner.operator !== "gte") { issues.push("quantity-legacy-repair"); return; }
     if (!Array.isArray(owner.productQuantities)) {
       issues.push(owner.usesItemScope || owner.refs.length > 0 ? "quantity-legacy-repair" : "quantity-values-missing");
       return;
