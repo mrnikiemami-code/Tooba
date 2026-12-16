@@ -13,7 +13,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
-import { AppConditionBuilder, AppConditionOperator, Badge, Button, Input, Select, SearchableSelect, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
+import { AppConditionBuilder, AppConditionOperator, Button, Input, Select, SearchableSelect, type AppConditionTreeGroup, type AppConditionTreeNode } from "../../../../design-system";
 import {
   PREVIEW_TREE_MAX_DEPTH,
   PREVIEW_TREE_MAX_NODES,
@@ -56,6 +56,10 @@ const ISSUE_LABEL_KEYS = {
   "missing-value": "issueMissingValue",
   "invalid-range": "issueInvalidRange",
 } as const satisfies Record<PreviewTreeIssueCode, keyof PreviewMessages>;
+
+export function previewConditionValidationMessages(condition: PreviewConditionNode, singleStore: boolean, messages: PreviewMessages): string[] {
+  return [...new Set(previewTreeIssues(condition, singleStore).map(issue => messages[ISSUE_LABEL_KEYS[issue.code]]))];
+}
 
 const EVAL_SCOPE_KEYS = {
   cart: "scopeCart",
@@ -302,8 +306,6 @@ function RuleConditionEditor({
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const fa = locale === "fa";
   const stats = previewTreeStats(root);
-  const issues = previewTreeIssues(root, ownerContext.kind === "single-store")
-    .filter((issue) => issue.nodeId === predicate.id);
 
   return (
     <div className="min-w-0 space-y-3">
@@ -346,11 +348,6 @@ function RuleConditionEditor({
         </div>
       )}
 
-      {issues.length > 0 ? (
-        <p role="alert" className="text-xs font-semibold text-danger">
-          {messages[ISSUE_LABEL_KEYS[issues[0]!.code]]}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -388,30 +385,14 @@ export function PreviewConditionBuilder({
 
   const root = campaign.condition;
   const currency=campaign.currencyCode??"IRR";
-  const stats = previewTreeStats(root);
   const nestedSelectorMetrics = previewNestedSelectorMetrics(root);
-  const issues = previewTreeIssues(root, ownerContext.kind === "single-store");
   const fa = locale === "fa";
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
 
   return (
     <PreviewCampaignCurrencyContext.Provider value={currency}><section className="min-w-0 space-y-3" data-testid="promotion-preview-condition-builder">
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">{fa ? "شرایط دریافت" : "Receiving conditions"}</h2>
-          <p className="mt-1 text-xs text-muted">
-            {fa
-              ? "شرط‌ها برای قانون فعال تعریف می‌شوند؛ کالاها در زبانهٔ کالاها انتخاب می‌شوند."
-              : "Conditions belong to the active rule; items are selected in the Items tab."}
-          </p>
-          <p className="mt-1 text-xs text-muted" data-testid="conditions-item-scope-note">{pm.conditionsItemScopeNote}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="neutral">{stats.predicateCount.toLocaleString(fa ? "fa-IR" : "en-US")} {fa ? "شرط" : "conditions"}</Badge>
-          <Badge tone={issues.length === 0 ? "success" : "warning"}>
-            {issues.length === 0 ? (fa ? "ساختار کامل" : "Structure complete") : (fa ? "نیازمند تکمیل" : "Needs completion")}
-          </Badge>
-        </div>
+      <header className="flex min-w-0 items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-foreground">{pm.conditionsTitle}</h2>
       </header>
 
       <PaymentReferenceContext.Provider value={{ rows: paymentRows, ready: paymentReady, languageId: registry.locale.languageId }}>
@@ -432,7 +413,7 @@ export function PreviewConditionBuilder({
             if (previewConditionIsItemPredicate(predicate)) return null;
             const condition = predicate.ownerCondition;
             if (condition) {
-              if (condition.type === "currency") return null;
+              if (condition.type === "currency" || condition.type === "qualifyingQuantity") return null;
               const change = (next: typeof condition) => update({ ...ownerNewPredicate(next.type, predicate.id), ownerCondition: next });
               if (condition.type === "offer") return condition.mode === "direct"
                 ? <OwnerOfferMatchOperator value={condition} locale={locale} disabled={disabled} onChange={change}/> : null;
@@ -468,7 +449,7 @@ export function PreviewConditionBuilder({
                   const baseCondition = previewNewConditionInCurrency(type, currency);
                   const products = quantityState?.status === "ready" && quantityState.result.status === "valid" ? quantityState.result.products : [];
                   const nextCondition = type === "qualifyingQuantity"
-                    ? {...baseCondition, operator: "gte" as const, from: "1", usesItemScope: false, refs: [], productQuantities: products.slice(0,20).map(row => ({ productId: row.productId, productName: row.name, quantity: null }))}
+                    ? {...baseCondition, operator: "gte" as const, from: "", to: "", usesItemScope: false, refs: [], productQuantities: products.slice(0,20).map(row => ({ productId: row.productId, productName: row.name, quantity: null }))}
                     : baseCondition;
                   onAdd({ kind: "condition", id, value: {...ownerNewPredicate(type, id), ownerCondition: nextCondition} });
                 }}
@@ -496,15 +477,7 @@ export function PreviewConditionBuilder({
         />
       </PaymentReferenceContext.Provider>
 
-      {issues.length > 0 ? (
-        <ul className="space-y-1 rounded-lg border border-danger/40 bg-danger/5 p-3">
-          {issues.map((issue, index) => (
-            <li key={issue.nodeId + "-" + issue.code} className="text-xs text-danger">
-              <span className="font-semibold">#{index + 1}</span> — {messages[ISSUE_LABEL_KEYS[issue.code]]}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+
     </section></PreviewCampaignCurrencyContext.Provider>
   );
 }
