@@ -1,0 +1,27 @@
+{
+  "buildId": "pm-LW49olu-panGiGVGxf",
+  "checks": [
+    {
+      "id": "Q40-21-products-10-row-pagination-fullwidth",
+      "pass": true,
+      "detail": "products=21; rows=10/10/1; pages=\"صفحهٔ 1 از 3\"|\"صفحهٔ 2 از 3\"|\"صفحهٔ 3 از 3\"; values p1=۲/۲ p2=۳; width=992/992 ratio=1 fullClass=true"
+    },
+    {
+      "id": "Q40-40-products-4-pages-preserved",
+      "pass": true,
+      "detail": "products=40; rows page1=10 page4=10; pages=\"صفحهٔ 1 از 4\"|\"صفحهٔ 4 از 4\"; preservedBefore=۲ after=۲; width=992/992 ratio=1"
+    },
+    {
+      "id": "Q40-pagination-visible-4-pages",
+      "pass": true,
+      "detail": "pagination=1"
+    },
+    {
+      "id": "Q40-41-products-unavailable-blocked",
+      "pass": true,
+      "detail": "products=41; blocked=1; rowsHidden=0; optionHidden=true; review=\"نام کمپین الزامی است. • بازهٔ اعتبار معتبر نیست. • مقدار این شرط کامل نیست. • کالاهای مشمو\"; restoredRows=10; restoredValue=۲"
+    }
+  ],
+  "consoleErrors": [],
+  "failed": []
+}

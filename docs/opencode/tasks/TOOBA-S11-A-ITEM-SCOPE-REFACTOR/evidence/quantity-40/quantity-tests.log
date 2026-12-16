@@ -1,0 +1,19 @@
+(node:24060) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-quantity-condition.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ U09: quantity condition availability is exactly known 1..40 distinct products (0.5572ms)
+✔ U09: 2 products with several Offers produce exactly 2 rows and sync preserves unchanged values (0.7925ms)
+✔ U09: 40 products supported; 41/unknown/zero blocks existing condition without removing rows (0.1835ms)
+✔ U09: legacy aggregate condition is flagged for explicit repair and never silently converted (0.1591ms)
+✔ U09: per-product quantities execute independently and do not relax into aggregate quantity (2.2908ms)
+✔ U06: customer targeting participates in material-terms invalidation (0.7575ms)
+✔ Owner quantity amendment: 40 rows, 10 per page, all rows validated and preserved (0.2558ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 148.4472
