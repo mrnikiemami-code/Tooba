@@ -78,10 +78,13 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
         {Array.isArray(value.productQuantities)?<>
           {!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined
             ? <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-blocked">{pm.quantityScopeBlocked}</p>
-            : <div className="w-full max-w-xl space-y-1.5" data-testid="owner-quantity-products">
-                {value.productQuantities.slice(0,20).map(row=><div key={row.productId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 rounded-md border border-border px-3 py-1.5" data-testid={"owner-quantity-row-"+row.productId}>
+            : <div className="w-full max-w-2xl overflow-hidden rounded-lg border border-border bg-surface" data-testid="owner-quantity-products">
+                <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border bg-secondary/30 px-3 py-2 text-xs font-semibold text-muted">
+                  <span>{pm.itemsColProduct}</span><span className="text-center">{pm.fixedCombinationQuantityLabel}</span>
+                </div>
+                {value.productQuantities.slice(0,20).map(row=><div key={row.productId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border px-3 py-2 last:border-b-0" data-testid={"owner-quantity-row-"+row.productId}>
                   <span className="min-w-0 break-words text-sm">{row.productName || pm.quantityUnknownProduct}</span>
-                  <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 text-center" aria-label={row.productName || pm.quantityUnknownProduct} data-testid={"owner-quantity-input-"+row.productId}
+                  <Input type="text" inputMode="numeric" dir="ltr" className="!w-full !min-h-9 text-center tabular-nums" aria-label={row.productName || pm.quantityUnknownProduct} data-testid={"owner-quantity-input-"+row.productId}
                     value={row.quantity===null||row.quantity===undefined?"":quantityFormat.format(row.quantity)} placeholder="—"
                     onChange={event=>{const digits=event.target.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));if(!/^\d*$/.test(digits))return;const n=digits===""?null:Number(digits);if(n!==null&&!Number.isSafeInteger(n))return;patch({productQuantities:value.productQuantities!.map(item=>item.productId===row.productId?{...item,quantity:n}:item)});}}/>
                 </div>)}
