@@ -10,7 +10,7 @@ import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.t
 import type { SelectorNode } from "./preview-owner-conditions.ts";
 
 export const PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS = 50;
-export const PREVIEW_FIXED_COMBINATION_PAGE_SIZE = 20;
+export const PREVIEW_FIXED_COMBINATION_PAGE_SIZE = 8;
 export type PreviewFixedMode = "once" | "per-unit" | "combination";
 export type PreviewCombinationRow = { productId: string; productName: string; quantity: number | null };
 export type PreviewCombinationProduct = { productId: string; productName: string };
