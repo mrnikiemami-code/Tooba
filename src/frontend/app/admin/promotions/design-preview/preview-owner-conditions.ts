@@ -74,6 +74,7 @@ export const ownerMeta = (type: OwnerConditionType) => OWNER_CONDITIONS.find(row
 export const ownerConditionLabel = (type: OwnerConditionType, locale: "fa" | "en") => ownerMeta(type)[locale === "fa" ? 2 : 3];
 export function ownerOperators(type: OwnerConditionType): readonly OwnerOperator[] {
   const family = ownerMeta(type)[4];
+  if (type === "qualifyingQuantity") return ["gte"];
   if (type === "offer") return OFFER_OPERATORS;
   if (family === "reference") return SELECTION_OPERATORS;
   if (family === "history" || family === "cart" || family === "quantity") return NUMERIC_OPERATORS;
@@ -228,7 +229,7 @@ export function ownerConditionSummary(value: OwnerCondition, locale: "fa" | "en"
   if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);
   else if(value.type==="clock") detail=[value.startTime,value.endTime].filter(Boolean).join(" – ");
   else if(family==="reference") detail=references;
-  else if(value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
+  else if(value.type!=="qualifyingQuantity"&&value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
   const descendants=value.type==="category"&&value.includeDescendants?(fa?"با زیردسته‌ها":"Including descendants"):"";
   return [label,scope,history,quantityKind,family==="quantity"&&!value.usesItemScope?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
 }
