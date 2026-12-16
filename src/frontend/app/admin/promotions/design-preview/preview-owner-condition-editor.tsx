@@ -30,6 +30,13 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
   const quantityFormat = new Intl.NumberFormat(registry.locale.culture, { useGrouping: false });
   const [quantityPage, setQuantityPage] = useState(0);
   const quantityRows = value.type === "qualifyingQuantity" ? (value.productQuantities ?? []) : [];
+  const quantityScopeCount = quantityState?.status === "ready" && quantityState.result.status === "valid"
+    ? quantityState.result.productCount : null;
+  const quantityScopePending = quantityState?.status === "loading";
+  const quantityScopeMessage = quantityScopePending ? pm.quantityScopePending
+    : quantityScopeCount !== null && quantityScopeCount > OWNER_PRODUCT_QUANTITY_LIMIT
+      ? promotionPreviewText(pm.quantityScopeTooMany, { limit: quantityFormat.format(OWNER_PRODUCT_QUANTITY_LIMIT), count: quantityFormat.format(quantityScopeCount) })
+      : pm.quantityScopeBlocked;
   const quantityPages = Math.max(1, Math.ceil(quantityRows.length / OWNER_PRODUCT_QUANTITY_PAGE_SIZE));
   const currentQuantityPage = Math.min(quantityPage, quantityPages - 1);
   const visibleQuantityRows = quantityRows.slice(currentQuantityPage * OWNER_PRODUCT_QUANTITY_PAGE_SIZE, (currentQuantityPage + 1) * OWNER_PRODUCT_QUANTITY_PAGE_SIZE);
@@ -83,7 +90,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
       {value.type==="qualifyingQuantity"?<>
         {Array.isArray(value.productQuantities)&&value.operator==="gte"?<>
           {quantityRows.length > OWNER_PRODUCT_QUANTITY_LIMIT || (!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined)
-            ? <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-blocked">{pm.quantityScopeBlocked}</p>
+            ? <p role={quantityScopePending ? "status" : "alert"} className={`rounded-lg border px-3 py-2 text-sm ${quantityScopePending ? "border-border bg-secondary/30 text-muted" : "border-danger/40 bg-danger/5 text-danger font-medium"}`} data-testid="owner-quantity-blocked">{quantityScopeMessage}</p>
             : <div className="w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface" data-testid="owner-quantity-products" data-page={currentQuantityPage + 1} data-pages={quantityPages}>
                 <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border bg-secondary/30 px-3 py-2 text-xs font-semibold text-muted">
                   <span>{pm.itemsColProduct}</span><span className="text-center">{pm.fixedCombinationQuantityLabel}</span>
