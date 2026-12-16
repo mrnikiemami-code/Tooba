@@ -6,6 +6,7 @@
 import type { OwnerRef, SelectorGroup, SelectorLeaf, SelectorNode } from "./preview-owner-conditions.ts";
 import { ownerSelectorValid } from "./preview-owner-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import { previewTierIsV2 } from "./preview-tier-v2.ts";
 
 export type PreviewServerSelectionRef = {
   selectionSetId: string;
@@ -236,6 +237,7 @@ export function previewItemScopeIssues(
 /** Reward kinds whose purchased goods are determined by the rule Items scope. */
 export function previewRewardUsesItemScope(reward: PreviewReward): boolean {
   switch (reward.kind) {
+    case "spend-tier": return previewTierIsV2(reward);
     case "line-percentage": case "cart-percentage": case "line-fixed": case "cart-fixed":
     case "line-target-price": case "quantity-tier": case "gift-line": case "deferred-credit":
       return true;

@@ -14,6 +14,8 @@ export type PreviewTierBenefit = {
   choices?: string[];
   /** تأمین مستقل هر سود درون پله؛ نبودش یعنی تأمین خود reward. */
   funding?: PreviewFundingSplit;
+  /** Tier v2 explicit gift metadata (contract-pending unless authoritative authorization exists). */
+  giftMeta?: { productTitle: string; variantLabel: string; sellerName: string; capability: string; authorization: "authorized" | "pending" };
 };
 
 export type PreviewTierMode = "all-units" | "marginal";

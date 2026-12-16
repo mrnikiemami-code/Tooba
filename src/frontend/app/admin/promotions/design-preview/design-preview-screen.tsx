@@ -48,6 +48,7 @@ import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
 import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
+import { previewTierIsV2, previewTierV2Issues } from "./preview-tier-v2.ts";
 import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
@@ -328,6 +329,17 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
         for (const reward of rule.rewards) {
+          if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") {
+            if (previewTierIsV2(reward)) {
+              const tierIssues = previewTierV2Issues(reward, false);
+              if (tierIssues.some((issue) => issue === "tier-v2-bounds" || issue === "tier-v2-overlap" || issue === "tier-v2-empty")) errors.push(`${name}: ${pm.tierV2BoundsError}`);
+              if (tierIssues.some((issue) => issue === "tier-v2-gift-pending" || issue === "tier-v2-gift-invalid")) errors.push(`${name}: ${pm.tierV2GiftPendingError}`);
+              if (tierIssues.some((issue) => issue === "tier-v2-benefit-empty" || issue === "tier-v2-benefit-invalid" || issue === "tier-v2-legacy-component")) errors.push(`${name}: ${pm.tierV2BenefitError}`);
+              if (tierIssues.includes("tier-v2-repeat-unsupported")) errors.push(`${name}: ${pm.tierV2RepeatError}`);
+            } else {
+              errors.push(`${name}: ${pm.tierLegacyNotice}`);
+            }
+          }
           if (reward.kind === "line-fixed" || reward.kind === "cart-fixed") {
             if (previewFixedLegacyAggregate(reward.design)) errors.push(`${name}: ${pm.fixedLegacyRepair}`);
             else if (reward.design?.fixedMode === "combination") {

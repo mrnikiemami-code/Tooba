@@ -24,6 +24,7 @@ import {
   previewTierOverlaps,
 } from "./preview-model-tiers.ts";
 import { previewBundleSpecialPriceOutcome, previewUnitSpecialPriceOutcome } from "./preview-model-set-price.ts";
+import { previewEvaluateTierV2, previewTierIsV2 } from "./preview-tier-v2.ts";
 
 /* ————————————————————— Reward set ————————————————————— */
 
@@ -99,6 +100,8 @@ export type PreviewRewardDesign = {
   /** Complete-combination required quantities, one row per distinct eligible product (stable product id). */
   combinationQuantities?: import("./preview-fixed-combination.ts").PreviewCombinationRow[];
   combinationScopeFingerprint?: string;
+  /** Explicit version marker for the new inclusive/cumulative tier semantics; absent = legacy tier evaluator. */
+  tierVersion?: number;
 };
 
 type PreviewRewardBase = { id: string; funding: PreviewFundingSplit; design?: PreviewRewardDesign };
@@ -275,6 +278,8 @@ export type PreviewRewardOutcome = {
   /** فقط benefitهایی که به مبلغ قابل‌پرداخت اثر می‌گذارند در سبد اعمال می‌شوند. */
   affectsPayable: boolean;
   lineAllocations: PreviewLineAllocation[];
+  /** Versioned tier-v2 gift awards with provenance; pending until an authoritative gift contract exists. */
+  gifts?: import("./preview-tier-v2.ts").PreviewTierV2GiftAward[];
   funding: PreviewFundedAmounts;
   points: number | null;
   evidence: string[];
@@ -317,6 +322,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
   };
   let benefitMinor = 0;
   let allocations: PreviewLineAllocation[] = [];
+  let gifts: import("./preview-tier-v2.ts").PreviewTierV2GiftAward[] = [];
   let tierFunding: PreviewFundedAmounts | undefined;
   if (!previewFundingIsValid(reward.funding)) return { ...base, benefitMinor: 0, lineAllocations: [], funding: { ...PREVIEW_ZERO_FUNDING }, evidence: ["invalid-funding"] };
   const fundTiers = (tiers: readonly PreviewTierRow[], basis: "quantity" | "subtotal", value: number, unit: number, selected: PreviewTierRow, subtotal: number, repeats: number) => {
@@ -465,6 +471,17 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "quantity-tier": {
+      if (previewTierIsV2(reward)) {
+        const scoped = context.scopeOfferIds ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId)) : context.lines;
+        const eligibleSubtotal = scoped.reduce((sum, line) => sum + previewLineTotal(line), 0);
+        const eligibleQuantity = scoped.reduce((sum, line) => sum + line.quantity, 0);
+        const outcome = previewEvaluateTierV2(reward, eligibleQuantity, eligibleSubtotal, eligibleQuantity);
+        benefitMinor = outcome.benefitMinor;
+        gifts = outcome.gifts;
+        allocations = previewAllocateOverLines(benefitMinor, scoped);
+        evidence.push(...outcome.evidence, "scope-targets");
+        break;
+      }
       if (reward.tiers.some((tier,index) => reward.tiers.slice(index+1).some(other => previewTierOverlaps(tier, other, "quantity")))) { evidence.push("tier-overlap"); break; }
       const lines = context.scopeOfferIds
         ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
@@ -492,6 +509,17 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "spend-tier": {
+      if (previewTierIsV2(reward)) {
+        const scoped = context.scopeOfferIds ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId)) : context.lines;
+        const eligibleSubtotal = scoped.reduce((sum, line) => sum + previewLineTotal(line), 0);
+        const eligibleQuantity = scoped.reduce((sum, line) => sum + line.quantity, 0);
+        const outcome = previewEvaluateTierV2(reward, eligibleSubtotal, eligibleSubtotal, eligibleQuantity);
+        benefitMinor = outcome.benefitMinor;
+        gifts = outcome.gifts;
+        allocations = previewAllocateOverLines(benefitMinor, scoped);
+        evidence.push(...outcome.evidence, "scope-targets");
+        break;
+      }
       if (reward.tiers.some((tier,index) => reward.tiers.slice(index+1).some(other => previewTierOverlaps(tier, other, "subtotal")))) { evidence.push("tier-overlap"); break; }
       const tier = previewTierForSpend(reward.tiers, context.cartSubtotalMinor);
       if (!tier) {
@@ -622,6 +650,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     ...base,
     benefitMinor,
     lineAllocations: allocations.filter((item) => item.amountMinor > 0),
+    ...(gifts.length > 0 ? { gifts } : {}),
     funding: tierFunding ?? previewSplitFunding(benefitMinor, reward.funding),
     evidence,
   };

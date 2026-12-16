@@ -8,6 +8,7 @@ import type { PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewTierBenefits, previewTierOverlaps } from "./preview-model-tiers.ts";
 import type { PreviewFundingPlan } from "./preview-model-final-preview.ts";
 import { PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS, previewCombinationQuantityValid, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
+import { PREVIEW_TIER_V2_VERSION, previewNewTierV2, previewTierIsV2, previewTierLegacyUnsupported, previewTierV2Issues } from "./preview-tier-v2.ts";
 
 export type PreviewBenefitUiType =
   | "percentage" | "fixed" | "set-price" | "tiered"
@@ -92,7 +93,7 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
     case "set-price":
       return { kind: "line-target-price", id, funding: fundingPlan, priceMinor: 0, target: { kind: "offer", ids: [] }, design: { targetMode: "selected", offerSelection: null, specialPriceQtyCap: null } };
     case "tiered":
-      return { kind: "quantity-tier", id, funding: fundingPlan, target: { kind: "all" }, tiers: [previewNewTierBenefitRow(`${id}-t1`, "quantity")], mode: "all-units", repeatEvery: null, repeatCap: null };
+      return { kind: "quantity-tier", id, funding: fundingPlan, target: { kind: "all" }, tiers: [previewNewTierV2(`${id}-t1`)], mode: "all-units", repeatEvery: null, repeatCap: null, design: { tierVersion: PREVIEW_TIER_V2_VERSION } };
     case "gift-product":
       return { kind: "gift-line", id, funding: fundingPlan, giftMode: "different", triggerQty: 1, giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0, inventoryPolicy: "reserve", target: { kind: "all" } };
     case "gift-bundle":
@@ -112,7 +113,7 @@ export type PreviewBenefitIssueCode =
   | "target-incomplete" | "rate-zero" | "amount-zero" | "price-increase" | "price-no-offers"
   | "bundle-incomplete" | "gift-product-missing" | "gift-bundle-missing" | "choice-invalid"
   | "shipping-methods" | "shipping-amount" | "cashback-zero" | "loyalty-zero"
-  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "repeat-invalid"
+  | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "tier-benefit-invalid" | "repeat-invalid"
   | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
   | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid" | "repeat-legacy-repair"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
@@ -236,6 +237,17 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
     }
     case "quantity-tier":
     case "spend-tier": {
+      if (previewTierIsV2(reward)) {
+        for (const issue of previewTierV2Issues(reward)) {
+          if (issue === "tier-v2-empty") issues.add("tier-empty");
+          else if (issue === "tier-v2-bounds") issues.add("tier-bounds");
+          else if (issue === "tier-v2-overlap") issues.add("tier-overlap");
+          else if (issue === "tier-v2-benefit-empty") issues.add("tier-benefit-empty");
+          else if (issue === "tier-v2-repeat-unsupported") issues.add("repeat-invalid");
+          else issues.add("tier-benefit-invalid");
+        }
+        break;
+      }
       if (reward.tiers.length === 0) { issues.add("tier-empty"); break; }
       const basis = reward.kind === "quantity-tier" ? "quantity" : "subtotal";
       let invalid = false;

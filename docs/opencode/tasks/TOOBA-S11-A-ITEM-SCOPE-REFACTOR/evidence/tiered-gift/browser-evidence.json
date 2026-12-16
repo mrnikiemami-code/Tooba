@@ -1,0 +1,97 @@
+{
+  "buildId": "hzGKBc0lHZDYt8ZOEVgGs",
+  "checks": [
+    {
+      "id": "T01-top-controls-summary-table-clean",
+      "pass": true,
+      "detail": "basis=2; mode=2; selects=0; includeUpper=0; repeat=0; addComponent=0; default=true/true; columns=پله|بازه خرید|مزایا|عملیات; rows=1; editors=1"
+    },
+    {
+      "id": "T01-configure-three-tiers-summary",
+      "pass": true,
+      "detail": "rows=3; text=\"پله بازه خرید مزایا عملیات 1 1 تا 10 5٪ تخفیف · 100000 ویرایش پله 2 11 تا 20 10٪ تخفیف · 200000 ویرایش پله 3 21 تا 30 20٪ تخفیف · 300000 ویرایش پله\""
+    },
+    {
+      "id": "T01-ten-tiers-one-expanded-editor",
+      "pass": true,
+      "detail": "rows=10; expanded=1"
+    },
+    {
+      "id": "T01-cancel-restores-tier",
+      "pass": true,
+      "detail": "before=۳۱; after=۳۱"
+    },
+    {
+      "id": "T01-edit-commits-summary",
+      "pass": true,
+      "detail": "summary=\"پله بازه خرید مزایا عملیات 1 1 تا 10 5٪ تخفیف · 100000 ویرایش پله 2 11 تا 20 10٪ تخفیف · 200000 ویرایش پله 3 21 تا 30 20٪ تخفیف · 300000 ویر\""
+    },
+    {
+      "id": "T01-delete-and-add-stable-id",
+      "pass": true,
+      "detail": "afterDelete=9; afterAdd=10; oldId=benefit-b80f38ea-f765-4577-9f1a-5e80e061856a-tier-89481fba; newId=benefit-b80f38ea-f765-4577-9f1a-5e80e061856a-tier-3371d8f6"
+    },
+    {
+      "id": "T04-overlap-blocks-finish",
+      "pass": true,
+      "detail": "error=1; stillOpen=1"
+    },
+    {
+      "id": "T04-invalid-money-blocks-and-repair",
+      "pass": true,
+      "detail": "valid=\"۳۰۰٬۰۰۰\"; invalid=\"12,34\"; blocked=1; collapsed=0"
+    },
+    {
+      "id": "T03-gift-picker-central-pending-no-fabrication",
+      "pass": true,
+      "detail": "rows=0; search=1; text=\"BLOCKED_GIFT_OFFER_CONTRACT: قابلیت مستقل «هدیه» روی Offer، تأمین کنندهٔ مجاز و تأیید ارزش هدیه در قرارداد کاتالوگ/فروش وجود ندارد. هیچ Offer عادی به عنوان هدیه\"; headers=\"کالا واریانت فروشنده قابلیت هدیه ردیفی برای نمایش نیست نمایش 0 تا 0 از 0 کالا قبلی 1 بعدی اندازه صفح\""
+    },
+    {
+      "id": "T01-save-tier-benefit",
+      "pass": true,
+      "detail": "blocked=0; rows=1; text=\"مزایای تخفیف 1 مزیت افزودن مزیت تخفیف پله ای تعداد خرید · 10 · از کالاهای مشمول ویرایش حذف مزیت ذخیره شد.\""
+    },
+    {
+      "id": "T04-basis-switch-confirm-cancel-and-reset",
+      "pass": true,
+      "detail": "modeRadios=2; cancelPreserved=true/10; confirmResetRows=1; editorOpen=1; amountChecked=true; from=\"\""
+    },
+    {
+      "id": "T04-collapsed-invalid-tier-blocks-save",
+      "pass": true,
+      "detail": "blocked=1 \"بازه های پله باید عدد صحیح مثبت، کامل و بدون هم پوشانی باشند. باشه\"; rows=0->1"
+    },
+    {
+      "id": "T01-locale-en-1440",
+      "pass": true,
+      "detail": "dir=ltr; overflow=1423/1440; rows=2"
+    },
+    {
+      "id": "T01-locale-en-390",
+      "pass": true,
+      "detail": "dir=ltr; overflow=373/390; rows=2"
+    },
+    {
+      "id": "T01-locale-ru-1440",
+      "pass": true,
+      "detail": "dir=ltr; overflow=1423/1440; rows=2"
+    },
+    {
+      "id": "T01-locale-ru-390",
+      "pass": true,
+      "detail": "dir=ltr; overflow=373/390; rows=2"
+    },
+    {
+      "id": "T01-locale-fa-1440",
+      "pass": true,
+      "detail": "dir=rtl; overflow=1423/1440; rows=2"
+    },
+    {
+      "id": "T01-locale-fa-390",
+      "pass": true,
+      "detail": "dir=rtl; overflow=373/390; rows=2"
+    }
+  ],
+  "consoleErrors": [],
+  "failed": []
+}

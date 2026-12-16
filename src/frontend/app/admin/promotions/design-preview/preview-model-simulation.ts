@@ -54,6 +54,7 @@ export type PreviewFiredReward = {
   benefitMinor: number;
   payableBenefitMinor: number;
   allocations: PreviewLineAllocation[];
+  gifts?: import("./preview-tier-v2.ts").PreviewTierV2GiftAward[];
   funding: PreviewFundedAmounts;
   points: number | null;
   evidence: string[];
@@ -332,7 +333,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => ({ reward, context: entry.context })));
     for (const { reward, context: rewardContext } of matchedRewards) {
       const outcome = previewComputeReward(reward, rewardContext);
-      if (outcome.benefitMinor <= 0) continue;
+      if (outcome.benefitMinor <= 0 && !(outcome.gifts && outcome.gifts.length > 0)) continue;
       let benefit = outcome.benefitMinor;
       const notes = [...outcome.evidence];
       if (remainingBudget !== null && remainingBudget <= 0) {
@@ -360,7 +361,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       }
 
       if (reward.kind === "shipping") benefit = Math.min(benefit, Math.max(0, cart.shippingCostMinor - shippingDiscount));
-      if (benefit <= 0) {
+      if (benefit <= 0 && !(outcome.gifts && outcome.gifts.length > 0)) {
         rejected.push({ campaignId: campaign.id, reason: benefit === 0 ? "min-price-floor" : "no-benefit", detail: reward.id });
         continue;
       }
@@ -384,6 +385,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         allocations,
         funding,
         points: outcome.points,
+        ...(outcome.gifts ? { gifts: outcome.gifts } : {}),
         evidence: notes,
       });
     }

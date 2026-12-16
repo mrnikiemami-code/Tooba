@@ -39,7 +39,8 @@ test("BENEFITS-V2 drafts are neutral: no fabricated offers, rates, choices or me
   assert.deepEqual(choice.design?.choiceOptions, []);
   const tiered = previewNewBenefitDraft("tiered", "b7", true) as Extract<PreviewReward, { kind: "quantity-tier" }>;
   assert.equal(tiered.tiers.length, 1);
-  assert.equal(tiered.tiers[0]!.benefits?.[0]?.percentageBps, 0);
+  assert.deepEqual(tiered.tiers[0]!.benefits, []);
+  assert.equal(tiered.design?.tierVersion, 2);
   const shipping = previewNewBenefitDraft("shipping", "b8", true) as Extract<PreviewReward, { kind: "shipping" }>;
   assert.deepEqual(shipping.targetMethods, []);
 });
@@ -68,7 +69,7 @@ test("BENEFITS-V2 validation blocks incomplete creations but accepts complete ex
 });
 
 test("BENEFITS-V2 tiers: explicit bounds, overlaps and repeat boundaries", () => {
-  const base: PreviewReward = { ...previewNewBenefitDraft("tiered", "t", true) } as PreviewReward;
+  const base: PreviewReward = { ...previewNewBenefitDraft("tiered", "t", true), design: undefined } as PreviewReward;
   const tiers = base.kind === "quantity-tier" ? base.tiers : [];
   const valid: PreviewReward = {
     ...(base as Extract<PreviewReward, { kind: "quantity-tier" }>),

@@ -1,190 +1,538 @@
 "use client";
-import { useEffect, useState } from "react";
 
-/** BENEFITS-V2 — compact tier subeditor inside the shared benefit dialog (no separate main-screen tier section). */
-
-import { Badge, Button, Checkbox, Field, Input, MoneyInput, Select } from "../../../../design-system";
+/**
+ * OWNER-TIERED-AND-GIFT-DESIGN — compact tier editor inside the existing benefit dialog.
+ * New authoring uses tierVersion 2 (inclusive ranges, final/cumulative, one summary table, one expanded
+ * editor). Legacy tier shapes stay read-only with an explicit repair path.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { AppGridSelectionDialog, Badge, Button, Field, Input, MessageBox, MoneyInput } from "../../../../design-system";
+import type { GridColumnDef } from "../../../../design-system/data-grid/types";
+import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
+import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
-import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
-import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
+import { formatMoneyInput } from "../../../../lib/i18n/money-input.ts";
+import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
-import type { PreviewTierBenefit, PreviewTierMode, PreviewTierRow } from "./preview-model-tiers.ts";
-import { previewTierBenefits, previewTierOverlaps } from "./preview-model-tiers.ts";
-import { previewNewTierBenefitRow } from "./preview-model-benefits-v2.ts";
+import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.ts";
+import {
+  PREVIEW_TIER_V2_VERSION,
+  previewNewTierV2,
+  previewRepairTierToV2,
+  previewTierIsV2,
+  previewTierLegacyUnsupported,
+  previewTierV2Basis,
+  previewTierV2Bounds,
+  previewTierV2Components,
+  previewTierV2Issues,
+  previewTierV2Mode,
+  previewTierV2Overlaps,
+  type PreviewTierV2Basis,
+  type PreviewTierV2Issue,
+} from "./preview-tier-v2.ts";
+import { createGiftOfferSelectionAdapter, type PreviewGiftOfferCandidate } from "./preview-gift-offer-adapter.ts";
 
 type TierReward = Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
-type ComponentKind = PreviewTierBenefit["kind"];
+type GiftPickerRow = PreviewGiftOfferCandidate & { id: string };
 
-const COMPONENT_KEYS: Record<ComponentKind, "tierComponentPercentage" | "tierComponentFixed" | "tierComponentGift"> = {
-  percentage: "tierComponentPercentage",
-  fixed: "tierComponentFixed",
-  "gift-pack": "tierComponentGift",
-  "gift-choice": "tierComponentGift",
-};
+const digitsToAscii = (text: string) => text
+  .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+  .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
-const offerOptions = (registry: RegistryLocaleState) => PREVIEW_OFFERS.map((offer) => ({
-  id: offer.id,
-  label: resolveRegistryFixtureLabel(offer.labels, registry, offer.id),
-}));
+function parseInteger(raw: string): number | null | undefined {
+  const normalized = digitsToAscii(raw).trim();
+  if (normalized === "") return null;
+  if (!/^\d+$/.test(normalized)) return undefined;
+  const parsed = Number(normalized);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
 
-export function PreviewTierBenefitEditor({ reward, currency, currencyDecimals = 0, onChange, onInvalidChange }: {
+function parsePercent(raw: string): number | null | undefined {
+  const normalized = digitsToAscii(raw).trim().replace(/[٫,]/g, ".");
+  if (normalized === "") return null;
+  if (!/^\d+(?:\.\d{0,2})?$/.test(normalized)) return undefined;
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) return undefined;
+  const bps = Math.round(parsed * 100);
+  return Number.isSafeInteger(bps) ? bps : undefined;
+}
+
+function newTierId(rewardId: string): string {
+  const unique = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID().slice(0, 8)
+    : `${Math.floor(Math.random() * 1e9)}`;
+  return `${rewardId}-tier-${unique}`;
+}
+
+export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyDecimals = 0, onChange, onInvalidChange }: {
   reward: TierReward;
-  currency: string;
+  currencyLabel?: string;
   currencyDecimals?: number;
   onChange: (reward: PreviewReward) => void;
   onInvalidChange?: (invalid: boolean) => void;
 }) {
   const registry = useRegistryLocale();
-  const [invalidComponents, setInvalidComponents] = useState<Record<string, string>>({});
-  useEffect(() => { onInvalidChange?.(Object.keys(invalidComponents).length > 0); }, [invalidComponents, onInvalidChange]);
-  const m = promotionPreviewMessagesFor(registry.locale.culture);
-  const options = offerOptions(registry);
-  const basis: "quantity" | "amount" = reward.kind === "quantity-tier" ? "quantity" : "amount";
-  const mode: PreviewTierMode = reward.mode ?? "all-units";
+  const culture = registry.locale.culture;
+  const m = promotionPreviewMessagesFor(culture);
+  const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
+  const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
+  const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(), []);
+  const v2 = previewTierIsV2(reward);
+  const basis: PreviewTierV2Basis = previewTierV2Basis(reward);
   const tiers = reward.tiers;
 
-  const patchTier = (index: number, patch: Partial<PreviewTierRow>) =>
-    onChange({ ...reward, tiers: tiers.map((tier, i) => i === index ? { ...tier, ...patch } : tier) });
-  const patchComponents = (index: number, components: PreviewTierBenefit[]) =>
-    patchTier(index, { benefits: components, percentageBps: null, fixedAmountMinor: null });
-  const switchBasis = (next: "quantity" | "amount") => {
-    if (next === basis) return;
-    const empty = [previewNewTierBenefitRow(`${reward.id}-t1`, next)];
-    onChange({ ...reward, kind: next === "quantity" ? "quantity-tier" : "spend-tier", tiers: empty, target: { kind: "all" } } as PreviewReward);
-  };
-  const overlapIndexes = new Set<number>();
-  for (let i = 0; i < tiers.length; i += 1) {
-    for (let j = i + 1; j < tiers.length; j += 1) {
-      if (previewTierOverlaps(tiers[i]!, tiers[j]!, basis === "quantity" ? "quantity" : "subtotal")) { overlapIndexes.add(i); overlapIndexes.add(j); }
-    }
+  const [expandedId, setExpandedId] = useState<string | null>(() => (previewTierIsV2(reward) ? reward.tiers[0]?.id ?? null : null));
+  const [editOriginal, setEditOriginal] = useState<{ tierId: string; original: PreviewTierRow | null } | null>(() => {
+    if (!previewTierIsV2(reward) || !reward.tiers[0]) return null;
+    return { tierId: reward.tiers[0].id, original: structuredClone(reward.tiers[0]) };
+  });
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [basisConfirm, setBasisConfirm] = useState<PreviewTierV2Basis | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [legacyRepairConfirm, setLegacyRepairConfirm] = useState(false);
+  const [giftModalOpen, setGiftModalOpen] = useState(false);
+  const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
+  const [legacyInfo, setLegacyInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    onInvalidChange?.(Object.keys(invalidFields).length > 0);
+  }, [invalidFields, onInvalidChange]);
+
+  const moneyText = (amountMinor: number | null | undefined) =>
+    amountMinor === null || amountMinor === undefined ? m.dash : `${formatMoneyInput(String(amountMinor), culture)}${currencyLabel ? " " + currencyLabel : ""}`;
+  const setFieldInvalid = (key: string, text: string | null) => setInvalidFields((previous) => {
+    const next = { ...previous };
+    if (text === null) delete next[key]; else next[key] = text;
+    return next;
+  });
+
+  // ————————————————————— Legacy (non-v2) read-only + explicit repair —————————————————————
+  if (!v2) {
+    const unsupported = previewTierLegacyUnsupported(reward);
+    const legacyBasisLabel = reward.kind === "quantity-tier" ? m.tierBasisQuantity : m.tierBasisAmount;
+    return (
+      <div className="space-y-3" data-testid="benefit-tier-editor">
+        <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/5 p-2 text-start" data-testid="tier-legacy-panel">
+          <p role="note" className="text-xs text-warning">{m.tierLegacyNotice}</p>
+          {unsupported ? <p className="text-xs text-warning" data-testid="tier-legacy-blocked">{m.tierLegacyBlocked}</p> : null}
+          {!unsupported ? (
+            <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="tier-legacy-repair" onClick={() => setLegacyRepairConfirm(true)}>
+              {m.tierLegacyRepair}
+            </Button>
+          ) : null}
+          <div className="space-y-1 text-[11px] text-muted" data-testid="tier-legacy-summary">
+            <p className="font-bold text-foreground">{legacyBasisLabel} · {reward.mode === "marginal" ? m.tierModeMarginal : m.tierModeAll}</p>
+            {reward.tiers.map((tier) => {
+              const bounds = previewTierV2Bounds(tier, basis);
+              return <p key={tier.id}>{(bounds.from ?? m.dash) + " – " + (bounds.to ?? m.dash)}</p>;
+            })}
+          </div>
+        </div>
+        <MessageBox open={legacyRepairConfirm} title={m.tierLegacyRepair} text={m.tierLegacyNotice} testId="tier-legacy-repair-confirmation"
+          onClose={() => setLegacyRepairConfirm(false)}
+          actions={<>
+            <Button type="button" tone="secondary" onClick={() => setLegacyRepairConfirm(false)}>{m.tierBasisSwitchCancel}</Button>
+            <Button type="button" tone="primary" data-testid="tier-legacy-repair-confirm" onClick={() => {
+              const repaired = previewRepairTierToV2(reward);
+              setLegacyRepairConfirm(false);
+              if (!repaired.ok) { setLegacyInfo(m.tierLegacyBlocked); return; }
+              onChange(repaired.reward);
+              setExpandedId(repaired.reward.tiers[0]?.id ?? null);
+              setEditOriginal(repaired.reward.tiers[0] ? { tierId: repaired.reward.tiers[0].id, original: structuredClone(repaired.reward.tiers[0]) } : null);
+            }}>{m.tierLegacyRepair}</Button>
+          </>} />
+        {legacyInfo ? <p role="status" className="text-xs text-warning">{legacyInfo}</p> : null}
+      </div>
+    );
   }
+
+  // ————————————————————— New v2 compact editor —————————————————————
+  const patchTier = (tierId: string, updater: (tier: PreviewTierRow) => PreviewTierRow) => {
+    const nextTiers = tiers.map((tier) => tier.id === tierId ? updater(tier) : tier);
+    onChange({ ...reward, tiers: nextTiers, design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION } } as PreviewReward);
+  };
+  const writeBounds = (tierId: string, side: "from" | "to", value: number | null) => patchTier(tierId, (tier) => basis === "quantity"
+    ? { ...tier, [side === "from" ? "minQuantity" : "maxQuantity"]: value }
+    : { ...tier, [side === "from" ? "minSubtotalMinor" : "maxSubtotalMinor"]: value });
+  const writePercentage = (tierId: string, bps: number | null) => patchTier(tierId, (tier) => {
+    const gifts = (tier.benefits ?? []).filter((benefit) => benefit.kind === "gift-pack");
+    const fixed = (tier.benefits ?? []).find((benefit) => benefit.kind === "fixed") ?? null;
+    const percentage = bps === null ? null : { kind: "percentage" as const, percentageBps: bps, amountMinor: null, giftOfferId: null, giftQty: null };
+    return { ...tier, benefits: [percentage, fixed, ...gifts].filter(Boolean) as PreviewTierBenefit[] };
+  });
+  const writeFixed = (tierId: string, amountMinor: number | null) => patchTier(tierId, (tier) => {
+    const gifts = (tier.benefits ?? []).filter((benefit) => benefit.kind === "gift-pack");
+    const percentage = (tier.benefits ?? []).find((benefit) => benefit.kind === "percentage") ?? null;
+    const fixed = amountMinor === null ? null : { kind: "fixed" as const, percentageBps: null, amountMinor, giftOfferId: null, giftQty: null };
+    return { ...tier, benefits: [percentage, fixed, ...gifts].filter(Boolean) as PreviewTierBenefit[] };
+  });
+  const writeGiftQty = (tierId: string, offerId: string, qty: number | null) => patchTier(tierId, (tier) => ({
+    ...tier,
+    benefits: (tier.benefits ?? []).map((benefit) => benefit.kind === "gift-pack" && benefit.giftOfferId === offerId ? { ...benefit, giftQty: qty } : benefit),
+  }));
+  const removeGift = (tierId: string, offerId: string) => patchTier(tierId, (tier) => ({
+    ...tier,
+    benefits: (tier.benefits ?? []).filter((benefit) => !(benefit.kind === "gift-pack" && benefit.giftOfferId === offerId)),
+  }));
+
+  const startEdit = (tier: PreviewTierRow, original: PreviewTierRow | null) => {
+    setLocalError(null);
+    setExpandedId(tier.id);
+    setEditOriginal({ tierId: tier.id, original: original ? structuredClone(original) : null });
+  };
+  const openTier = (tier: PreviewTierRow) => {
+    if (expandedId === tier.id) return;
+    // Switching keeps edits already applied to the reward draft; no incomplete edit is discarded.
+    startEdit(tier, tier);
+  };
+  const addTier = () => {
+    const id = newTierId(reward.id);
+    const tier = previewNewTierV2(id);
+    onChange({ ...reward, tiers: [...tiers, tier], design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION } } as PreviewReward);
+    startEdit(tier, null);
+  };
+  const cancelEdit = () => {
+    if (!editOriginal) { setExpandedId(null); setLocalError(null); return; }
+    const { tierId, original } = editOriginal;
+    if (original === null) {
+      onChange({ ...reward, tiers: tiers.filter((tier) => tier.id !== tierId) } as PreviewReward);
+    } else {
+      onChange({ ...reward, tiers: tiers.map((tier) => tier.id === tierId ? structuredClone(original) : tier) } as PreviewReward);
+    }
+    setExpandedId(null);
+    setEditOriginal(null);
+    setLocalError(null);
+  };
+  const tierIssueMessage = (issues: PreviewTierV2Issue[]): string | null => {
+    if (issues.length === 0) return null;
+    if (issues.some((issue) => issue === "tier-v2-bounds" || issue === "tier-v2-overlap" || issue === "tier-v2-empty")) return m.tierV2BoundsError;
+    if (issues.some((issue) => issue === "tier-v2-gift-pending" || issue === "tier-v2-gift-invalid")) return m.tierV2GiftPendingError;
+    if (issues.includes("tier-v2-repeat-unsupported")) return m.tierV2RepeatError;
+    return m.tierV2BenefitError;
+  };
+  const finishEdit = () => {
+    if (!expandedId) return;
+    const current = tiers.find((tier) => tier.id === expandedId);
+    if (!current) { setExpandedId(null); setEditOriginal(null); return; }
+    const issues = previewTierV2Issues({ ...reward, tiers: [current] } as TierReward, false);
+    // Overlaps are checked against all tiers explicitly.
+    const overlaps = tiers.some((other) => other.id !== current.id && previewTierV2Overlaps(current, other, basis));
+    const moneyInvalid = Object.keys(invalidFields).some((key) => key.includes(current.id));
+    if (issues.length > 0 || overlaps || moneyInvalid) {
+      const message = moneyInvalid ? m.moneyInvalidInput : overlaps && !issues.includes("tier-v2-overlap") ? m.tierV2BoundsError : tierIssueMessage(issues);
+      setLocalError(message);
+      return;
+    }
+    setLocalError(null);
+    setExpandedId(null);
+    setEditOriginal(null);
+  };
+  const confirmBasisSwitch = (next: PreviewTierV2Basis) => {
+    const id = newTierId(reward.id);
+    const tier = previewNewTierV2(id);
+    onChange({
+      ...reward,
+      kind: next === "quantity" ? "quantity-tier" : "spend-tier",
+      tiers: [tier],
+      target: { kind: "all" },
+      repeatEvery: null,
+      repeatCap: null,
+      design: { ...reward.design, tierVersion: PREVIEW_TIER_V2_VERSION },
+    } as PreviewReward);
+    startEdit(tier, null);
+    setBasisConfirm(null);
+  };
+  const requestBasis = (next: PreviewTierV2Basis) => {
+    if (next === basis) return;
+    if (tiers.length === 0) { confirmBasisSwitch(next); return; }
+    setBasisConfirm(next);
+  };
+  const requestDelete = (tierId: string) => setDeleteConfirm(tierId);
+  const confirmDelete = () => {
+    if (!deleteConfirm) return;
+    onChange({ ...reward, tiers: tiers.filter((tier) => tier.id !== deleteConfirm) } as PreviewReward);
+    if (expandedId === deleteConfirm) { setExpandedId(null); setEditOriginal(null); }
+    setDeleteConfirm(null);
+    setLocalError(null);
+  };
+
+  const tierNumber = (index: number) => fmtInt.format(index + 1);
+  const rangeText = (tier: PreviewTierRow): string => {
+    const { from, to } = previewTierV2Bounds(tier, basis);
+    if (from === null && to === null) return m.dash;
+    const text = (value: number) => basis === "quantity" ? fmtInt.format(value) : formatMoneyInput(String(value), culture);
+    if (from !== null && to !== null) return promotionPreviewText(m.tierRangeSummary, { from: text(from), to: text(to) });
+    if (from !== null) return promotionPreviewText(m.tierRangeFromSummary, { from: text(from) });
+    return promotionPreviewText(m.tierRangeToSummary, { to: text(to!) });
+  };
+  const benefitsSummary = (tier: PreviewTierRow): string => {
+    const parts: string[] = [];
+    const components = previewTierV2Components(tier);
+    if (components.percentage?.percentageBps != null) {
+      parts.push(promotionPreviewText(m.tierSummaryPercent, { percent: fmtPercent.format(components.percentage.percentageBps / 100) }));
+    }
+    if (components.fixed?.amountMinor != null) parts.push(moneyText(components.fixed.amountMinor));
+    for (const gift of components.gifts) {
+      const name = resolveRegistryFixtureLabel(undefined, registry, gift.giftMeta?.productTitle || m.tierGiftPendingBadge);
+      if (gift.giftMeta?.authorization === "authorized" && name) {
+        parts.push(promotionPreviewText(m.tierSummaryGift, { qty: fmtInt.format(gift.giftQty ?? 0), name }));
+      } else {
+        parts.push(promotionPreviewText(m.tierSummaryGiftPending, { qty: fmtInt.format(gift.giftQty ?? 0) }));
+      }
+    }
+    return parts.length ? parts.join(" · ") : m.dash;
+  };
+
+  const giftColumns: GridColumnDef<GiftPickerRow>[] = [
+    { id: "product", header: m.tierGiftProductColumn, accessor: (row) => row.productTitle, width: 280, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "variant", header: m.tierGiftVariantColumn, accessor: (row) => row.variantLabel, width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "seller", header: m.tierGiftSellerColumn, accessor: (row) => row.sellerName, width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "capability", header: m.tierGiftCapabilityColumn, accessor: (row) => row.capability === "gift-only" ? m.tierGiftCapabilityGiftOnly : m.tierGiftCapabilityBoth, width: 150, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+  ];
+  const giftQueryAdapter = async (query: { search?: string; page: number; pageSize: number }) => {
+    const page = await giftAdapter.readPage({ search: query.search ?? "", page: query.page, pageSize: query.pageSize });
+    const rows: GiftPickerRow[] = page.rows.map((row) => ({ ...row, id: row.offerId }));
+    return { rows, total: page.total };
+  };
 
   return (
     <div className="space-y-3" data-testid="benefit-tier-editor">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Field id="tier-basis" label={m.tierBasis}>
-          <Select value={basis} data-testid="tier-basis" onChange={(event) => switchBasis(event.target.value as "quantity" | "amount")}>
-            <option value="quantity">{m.tierBasisQuantity}</option>
-            <option value="amount">{m.tierBasisAmount}</option>
-          </Select>
-        </Field>
-        <Field id="tier-mode" label={m.tierMode}>
-          <Select value={mode} data-testid="tier-mode" onChange={(event) => onChange({ ...reward, mode: event.target.value as PreviewTierMode })}>
-            <option value="all-units">{m.tierModeAll}</option>
-            <option value="marginal">{m.tierModeMarginal}</option>
-          </Select>
-        </Field>
+      {/* Top compact row: basis and calculation mode — two direct choices each, no dropdown. */}
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        <fieldset className="min-w-0" data-testid="tier-basis-radios">
+          <legend className="mb-1 text-[11px] font-bold text-muted">{m.tierBasis}</legend>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={m.tierBasis}>
+            {([
+              { value: "quantity" as const, key: "quantity", label: m.tierBasisQuantity },
+              { value: "amount" as const, key: "amount", label: m.tierBasisAmount },
+            ]).map((option) => (
+              <label key={option.value} className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${basis === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"}`}>
+                <input type="radio" name={`${reward.id}-tier-basis`} value={option.value} data-testid={`tier-basis-${option.key}`} checked={basis === option.value} onChange={() => requestBasis(option.value)} />
+                <span className="min-w-0 break-words">{option.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="min-w-0" data-testid="tier-mode-radios">
+          <legend className="mb-1 text-[11px] font-bold text-muted">{m.tierMode}</legend>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={m.tierMode}>
+            {([
+              { value: "all-units" as const, key: "final", label: m.tierModeFinal },
+              { value: "marginal" as const, key: "cumulative", label: m.tierModeCumulative },
+            ]).map((option) => (
+              <label key={option.value} className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${reward.mode === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"}`}>
+                <input type="radio" name={`${reward.id}-tier-mode`} value={option.value} data-testid={`tier-mode-${option.key}`} checked={reward.mode === option.value} onChange={() => onChange({ ...reward, mode: option.value } as PreviewReward)} />
+                <span className="min-w-0 break-words">{option.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </div>
 
-      <div className="space-y-2">
-        {tiers.map((tier, index) => {
-          const components = tier.benefits ?? previewTierBenefits(tier);
-          const from = basis === "quantity" ? tier.minQuantity : tier.minSubtotalMinor;
-          const to = basis === "quantity" ? tier.maxQuantity : tier.maxSubtotalMinor;
-          return (
-            <div key={tier.id} className="rounded-lg border border-border p-2" data-testid={`tier-row-${index}`}>
-              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <Field id={`tier-from-${index}`} label={m.tierFrom}>
-                  <Input type="number" inputMode="numeric" min={0} dir="ltr" data-testid={`tier-from-${index}`} value={from === null ? "" : String(from)}
-                    placeholder={m.dash}
-                    onChange={(event) => patchTier(index, basis === "quantity"
-                      ? { minQuantity: event.target.value.trim() === "" ? null : Math.max(0, Number(event.target.value) || 0) }
-                      : { minSubtotalMinor: event.target.value.trim() === "" ? null : Math.max(0, Number(event.target.value) || 0) })} />
-                </Field>
-                <Field id={`tier-to-${index}`} label={m.tierTo}>
-                  <Input type="number" inputMode="numeric" min={0} dir="ltr" data-testid={`tier-to-${index}`} value={to === null ? "" : String(to)}
-                    placeholder={m.dash}
-                    onChange={(event) => patchTier(index, basis === "quantity"
-                      ? { maxQuantity: event.target.value.trim() === "" ? null : Math.max(0, Number(event.target.value) || 0) }
-                      : { maxSubtotalMinor: event.target.value.trim() === "" ? null : Math.max(0, Number(event.target.value) || 0) })} />
-                </Field>
-                <div className="flex items-end gap-2 pb-1">
-                  <Checkbox label={m.tierIncludeUpper} checked={tier.includeMax} onChange={(event) => patchTier(index, { includeMax: event.target.checked })} />
-                  <Button type="button" tone="ghost" className="px-2 text-[11px] text-danger" data-testid={`tier-remove-${index}`}
-                    onClick={() => onChange({ ...reward, tiers: tiers.filter((_, i) => i !== index) })}>{m.tierRemove}</Button>
-                </div>
-              </div>
-              {overlapIndexes.has(index) ? <p role="alert" className="mt-1 text-[11px] text-danger">{m.tierIssues}</p> : null}
-              <p className="mt-2 text-[11px] font-bold text-muted">{m.tierComponents}</p>
-              <div className="mt-1 space-y-1">
-                {components.map((component, componentIndex) => (
-                  <div key={`${tier.id}-c${componentIndex}`} className="grid gap-1 sm:grid-cols-[9rem_1fr_auto]">
-                    <Select value={component.kind} data-testid={`tier-component-kind-${index}-${componentIndex}`}
-                      onChange={(event) => {
-                        const kind = event.target.value as ComponentKind;
-                        const next: PreviewTierBenefit = kind === "percentage"
-                          ? { kind, percentageBps: 0, amountMinor: null, giftOfferId: null, giftQty: null }
-                          : kind === "fixed"
-                            ? { kind, percentageBps: null, amountMinor: 0, giftOfferId: null, giftQty: null }
-                            : { kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: "", giftQty: 1 };
-                        patchComponents(index, components.map((item, i) => i === componentIndex ? next : item));
-                      }}>
-                      <option value="percentage">{m.tierComponentPercentage}</option>
-                      <option value="fixed">{m.tierComponentFixed}</option>
-                      <option value="gift-pack">{m.tierComponentGift}</option>
-                    </Select>
-                    {component.kind === "percentage" ? (
-                      <Input type="number" inputMode="decimal" min={0} max={100} step={0.5} dir="ltr" data-testid={`tier-component-value-${index}-${componentIndex}`}
-                        value={String((component.percentageBps ?? 0) / 100)}
-                        onChange={(event) => patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, percentageBps: Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100 } : item))} />
-                    ) : component.kind === "fixed" ? (
-                      <div className="flex items-center gap-1">
-                        <MoneyInput value={component.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`tier-component-value-${index}-${componentIndex}`}
-                          invalidText={invalidComponents[`${index}-${componentIndex}`] ?? null}
-                          onInvalidTextChange={(text) => setInvalidComponents((previous) => { const next = { ...previous }; const key = `${index}-${componentIndex}`; if (text === null) delete next[key]; else next[key] = text; return next; })}
-                          onChange={(value, valid) => { if (valid) patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, amountMinor: value ?? 0 } : item)); }} />
-                        <Badge tone="info">{currency}</Badge>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-foreground">{m.tierComponents}</h4>
+        <Button type="button" tone="secondary" className="min-h-9 px-4 text-sm font-semibold" data-testid="tier-add" onClick={addTier}>{m.tierAdd}</Button>
+      </div>
+
+      {/* One full-width compact summary table; the single active editor expands directly below its row. */}
+      <div className="w-full min-w-0 overflow-x-auto rounded-lg border border-border">
+        <table className="w-full table-fixed border-collapse text-start text-xs" data-testid="tier-summary-table">
+          <colgroup>
+            <col className="w-[12%]" />
+            <col className="w-[22%]" />
+            <col className="w-[46%]" />
+            <col className="w-[20%]" />
+          </colgroup>
+          <thead className="bg-secondary/30">
+            <tr>
+              <th className="px-2 py-2 text-start">{m.tierNumberCol}</th>
+              <th className="px-2 py-2 text-start">{m.tierRangeCol}</th>
+              <th className="px-2 py-2 text-start">{m.tierBenefitsCol}</th>
+              <th className="px-2 py-2 text-start">{m.tierOperationsCol}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tiers.length === 0 ? (
+              <tr><td className="px-2 py-3 text-muted" colSpan={4}>{m.dash}</td></tr>
+            ) : tiers.map((tier, index) => {
+              const isOpen = expandedId === tier.id;
+              const components = previewTierV2Components(tier);
+              const bounds = previewTierV2Bounds(tier, basis);
+              const overlapWithOther = tiers.some((other) => other.id !== tier.id && previewTierV2Overlaps(tier, other, basis));
+              return (
+                <TierRows key={tier.id}
+                  index={index}
+                  tier={tier}
+                  isOpen={isOpen}
+                  range={rangeText(tier)}
+                  benefits={benefitsSummary(tier)}
+                  overlap={overlapWithOther}
+                  tierNumber={tierNumber(index)}
+                  messages={m}
+                  onEdit={() => openTier(tier)}
+                  editor={isOpen ? (
+                    <div className="space-y-3 rounded-lg border border-border bg-surface p-2 text-start" data-testid={`tier-editor-${tier.id}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h5 className="text-xs font-bold text-foreground">{promotionPreviewText(m.tierEditHeading, { n: tierNumber(index) })}</h5>
+                        {overlapWithOther ? <Badge tone="danger">{m.tierIssues}</Badge> : null}
                       </div>
-                    ) : (
-                      <div className="flex min-w-0 flex-wrap items-center gap-1">
-                        <Select value={component.giftOfferId ?? ""} data-testid={`tier-gift-offer-${index}-${componentIndex}`}
-                          onChange={(event) => patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, giftOfferId: event.target.value } : item))}>
-                          <option value="">{m.tierGiftOffer}</option>
-                          {options.map((offer) => <option key={offer.id} value={offer.id}>{offer.label}</option>)}
-                        </Select>
-                        <Input type="number" inputMode="numeric" min={1} step={1} dir="ltr" className="w-20" data-testid={`tier-gift-qty-${index}-${componentIndex}`}
-                          value={String(component.giftQty ?? 1)}
-                          onChange={(event) => patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, giftQty: Math.max(1, Math.round(Number(event.target.value) || 1)) } : item))} />
+                      <div className="grid min-w-0 grid-cols-2 gap-2">
+                        <Field id={`tier-from-${tier.id}`} label={m.tierFrom}>
+                          {basis === "quantity" ? (
+                            <Input type="text" inputMode="numeric" dir="ltr" className="!text-center tabular-nums" data-testid="tier-from-input"
+                              value={bounds.from === null ? "" : fmtInt.format(bounds.from)} placeholder={m.dash}
+                              onChange={(event) => { const parsed = parseInteger(event.target.value); if (parsed !== undefined) writeBounds(tier.id, "from", parsed); }} />
+                          ) : (
+                            <MoneyInput value={bounds.from} culture={culture} decimalPlaces={currencyDecimals} testId="tier-from-input"
+                              invalidText={invalidFields[`tier-from-${tier.id}`] ?? null}
+                              onInvalidTextChange={(text) => setFieldInvalid(`tier-from-${tier.id}`, text)}
+                              onChange={(value, valid) => { if (valid) writeBounds(tier.id, "from", value); }} />
+                          )}
+                        </Field>
+                        <Field id={`tier-to-${tier.id}`} label={m.tierTo}>
+                          {basis === "quantity" ? (
+                            <Input type="text" inputMode="numeric" dir="ltr" className="!text-center tabular-nums" data-testid="tier-to-input"
+                              value={bounds.to === null ? "" : fmtInt.format(bounds.to)} placeholder={m.dash}
+                              onChange={(event) => { const parsed = parseInteger(event.target.value); if (parsed !== undefined) writeBounds(tier.id, "to", parsed); }} />
+                          ) : (
+                            <MoneyInput value={bounds.to} culture={culture} decimalPlaces={currencyDecimals} testId="tier-to-input"
+                              invalidText={invalidFields[`tier-to-${tier.id}`] ?? null}
+                              onInvalidTextChange={(text) => setFieldInvalid(`tier-to-${tier.id}`, text)}
+                              onChange={(value, valid) => { if (valid) writeBounds(tier.id, "to", value); }} />
+                          )}
+                        </Field>
                       </div>
-                    )}
-                    <Button type="button" tone="ghost" className="px-2 text-[11px] text-danger" data-testid={`tier-component-remove-${index}-${componentIndex}`}
-                      onClick={() => patchComponents(index, components.filter((_, i) => i !== componentIndex))}>{m.remove}</Button>
-                  </div>
-                ))}
-                <Button type="button" tone="secondary" className="min-h-8 px-2 text-[11px]" data-testid={`tier-add-component-${index}`}
-                  onClick={() => patchComponents(index, [...components, { kind: "percentage", percentageBps: 0, amountMinor: null, giftOfferId: null, giftQty: null }])}>
-                  {m.tierAddComponent}
-                </Button>
-              </div>
-            </div>
-          );
-        })}
-        <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="tier-add"
-          onClick={() => onChange({ ...reward, tiers: [...tiers, previewNewTierBenefitRow(`${reward.id}-t${tiers.length + 1}`, basis)] })}>
-          {m.tierAdd}
-        </Button>
+                      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                        <Field id={`tier-pct-${tier.id}`} label={m.tierPercentageLabel}>
+                          <Input type="text" inputMode="decimal" dir="ltr" className="!text-center tabular-nums" data-testid="tier-percent-input"
+                            value={components.percentage?.percentageBps == null ? "" : fmtPercent.format(components.percentage.percentageBps / 100)} placeholder={m.dash}
+                            onChange={(event) => { const bps = parsePercent(event.target.value); if (bps !== undefined) writePercentage(tier.id, bps); }} />
+                        </Field>
+                        <Field id={`tier-fixed-${tier.id}`} label={m.tierFixedLabel}>
+                          <MoneyInput value={components.fixed?.amountMinor ?? null} culture={culture} decimalPlaces={currencyDecimals}
+                            testId="tier-fixed-input" suffix={currencyLabel || undefined}
+                            invalidText={invalidFields[`tier-fixed-${tier.id}`] ?? null}
+                            onInvalidTextChange={(text) => setFieldInvalid(`tier-fixed-${tier.id}`, text)}
+                            onChange={(value, valid) => { if (valid) writeFixed(tier.id, value); }} />
+                        </Field>
+                      </div>
+                      <div className="space-y-1.5" data-testid="tier-gifts-section">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-foreground">{m.tierGiftSection}</span>
+                          <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid="tier-add-gift" onClick={() => setGiftModalOpen(true)}>{m.tierAddGift}</Button>
+                        </div>
+                        <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-[11px] text-warning" data-testid="tier-gift-pending-note">
+                          {m.tierGiftPendingShort}
+                        </p>
+                        {components.gifts.length > 0 ? (
+                          <div className="space-y-1" data-testid="tier-selected-gifts">
+                            {components.gifts.map((gift) => {
+                              const offerId = gift.giftOfferId ?? "";
+                              return (
+                                <div key={offerId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-1.5" data-testid={`tier-gift-row-${offerId}`}>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="break-words text-xs font-bold">{resolveRegistryFixtureLabel(undefined, registry, gift.giftMeta?.productTitle || m.tierGiftPendingBadge)}</p>
+                                    <p className="text-[11px] text-muted">{[gift.giftMeta?.variantLabel, gift.giftMeta?.sellerName].filter(Boolean).join(" · ") || m.tierGiftPendingShort}</p>
+                                  </div>
+                                  <label className="flex items-center gap-1">
+                                    <span className="sr-only">{m.tierGiftQuantityLabel}</span>
+                                    <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 !text-center tabular-nums" aria-label={m.tierGiftQuantityLabel} data-testid="tier-gift-qty"
+                                      value={gift.giftQty == null ? "" : fmtInt.format(gift.giftQty)} placeholder={m.dash}
+                                      onChange={(event) => { const parsed = parseInteger(event.target.value); if (parsed !== undefined) writeGiftQty(tier.id, offerId, parsed); }} />
+                                  </label>
+                                  <Button type="button" tone="ghost" className="min-h-9 px-2 text-xs text-danger" data-testid="tier-gift-remove" onClick={() => removeGift(tier.id, offerId)}>{m.tierGiftRemove}</Button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                      {localError ? <p role="alert" className="text-xs font-semibold text-danger" data-testid="tier-local-error">{localError}</p> : null}
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-2">
+                        <Button type="button" tone="ghost" className="min-h-9 px-2 text-xs text-danger" data-testid="tier-delete" onClick={() => requestDelete(tier.id)}>{m.tierRemove}</Button>
+                        <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid="tier-cancel-edit" onClick={cancelEdit}>{m.tierCancelEdit}</Button>
+                        <Button type="button" tone="primary" className="min-h-9 px-3 text-xs" data-testid="tier-finish-edit" onClick={finishEdit}>{m.tierFinishEdit}</Button>
+                      </div>
+                    </div>
+                  ) : null}
+                />
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Field id="tier-repeat-every" label={m.tierRepeatEvery}>
-          <Input type="number" inputMode="numeric" min={1} step={1} dir="ltr" placeholder={m.limitsNone}
-            value={reward.repeatEvery === null || reward.repeatEvery === undefined ? "" : String(reward.repeatEvery)}
-            data-testid="tier-repeat-every"
-            onChange={(event) => onChange({ ...reward, repeatEvery: event.target.value.trim() === "" ? null : Math.max(1, Math.round(Number(event.target.value) || 1)) })} />
-        </Field>
-        <Field id="tier-repeat-cap" label={m.tierRepeatCap}>
-          <Input type="number" inputMode="numeric" min={1} step={1} dir="ltr" placeholder={m.limitsNone}
-            value={reward.repeatCap === null || reward.repeatCap === undefined ? "" : String(reward.repeatCap)}
-            data-testid="tier-repeat-cap"
-            onChange={(event) => onChange({ ...reward, repeatCap: event.target.value.trim() === "" ? null : Math.max(1, Math.round(Number(event.target.value) || 1)) })} />
-        </Field>
-      </div>
-
-      <details className="rounded-lg border border-dashed border-border p-2 text-[11px] text-muted" data-testid="tier-help">
-        <summary className="cursor-pointer font-bold text-foreground">{m.tierHelpTitle}</summary>
-        <p className="mt-1 leading-5">{m.tierHelpText}</p>
-      </details>
+      <MessageBox open={basisConfirm !== null} title={m.tierBasisSwitchTitle} text={m.tierBasisSwitchText} testId="tier-basis-confirmation"
+        onClose={() => setBasisConfirm(null)}
+        actions={<>
+          <Button type="button" tone="secondary" data-testid="tier-basis-cancel" onClick={() => setBasisConfirm(null)}>{m.tierBasisSwitchCancel}</Button>
+          <Button type="button" tone="primary" data-testid="tier-basis-confirm" onClick={() => { if (basisConfirm) confirmBasisSwitch(basisConfirm); }}>{m.tierBasisSwitchConfirm}</Button>
+        </>} />
+      <MessageBox open={deleteConfirm !== null} title={m.tierRemove} text={m.tierIssues} testId="tier-delete-confirmation"
+        onClose={() => setDeleteConfirm(null)}
+        actions={<>
+          <Button type="button" tone="secondary" data-testid="tier-delete-cancel" onClick={() => setDeleteConfirm(null)}>{m.tierBasisSwitchCancel}</Button>
+          <Button type="button" tone="danger" data-testid="tier-delete-confirm" onClick={confirmDelete}>{m.tierRemove}</Button>
+        </>} />
+      {giftModalOpen ? (
+        <AppGridSelectionDialog<GiftPickerRow>
+          open
+          onClose={() => setGiftModalOpen(false)}
+          onConfirm={() => setGiftModalOpen(false)}
+          title={m.tierAddGift}
+          description={m.tierGiftPendingLong}
+          columns={giftColumns}
+          queryAdapter={giftQueryAdapter}
+          locale={legacyResourceLocaleForCulture(culture)}
+          culture={culture}
+          direction={registry.locale.direction}
+          gridId="promotion-tier-gift-offer-selector"
+          testId="tier-gift-picker"
+          allLabel={m.tierGiftProductColumn}
+          selectedLabel={m.tierAddGift}
+          confirmLabel={m.tierBasisSwitchConfirm}
+          cancelLabel={m.tierBasisSwitchCancel}
+          emptyLabel={m.tierGiftPendingLong}
+          clearLabel={m.tierBasisSwitchCancel}
+          rowNoun={{ fa: m.tierGiftProductColumn, en: m.tierGiftProductColumn }}
+          pickerOptions={{ pageSize: 20, searchDebounceMs: 300 }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function TierRows({ index, tier, isOpen, range, benefits, overlap, tierNumber, messages, onEdit, editor }: {
+  index: number;
+  tier: PreviewTierRow;
+  isOpen: boolean;
+  range: string;
+  benefits: string;
+  overlap: boolean;
+  tierNumber: string;
+  messages: ReturnType<typeof promotionPreviewMessagesFor>;
+  onEdit: () => void;
+  editor: React.ReactNode;
+}) {
+  void overlap;
+  return (
+    <>
+      <tr className={`border-t border-border align-top ${isOpen ? "bg-primary/5" : ""}`} data-testid={`tier-summary-row-${index}`} data-tier-id={tier.id}>
+        <td className="px-2 py-2 font-bold tabular-nums">{tierNumber}</td>
+        <td className="break-words px-2 py-2 tabular-nums">{range}</td>
+        <td className="break-words px-2 py-2">{benefits}</td>
+        <td className="px-2 py-2">
+          <Button type="button" tone="secondary" className="min-h-8 px-2 text-[11px]" data-testid={`tier-edit-${index}`}
+            aria-label={`${messages.tierEditAction} ${tierNumber}`} aria-expanded={isOpen} onClick={onEdit}>
+            {messages.tierEditAction}
+          </Button>
+        </td>
+      </tr>
+      {isOpen ? (
+        <tr data-testid="tier-editor-row" className="border-t border-border bg-secondary/10">
+          <td colSpan={4} className="p-2">{editor}</td>
+        </tr>
+      ) : null}
+    </>
   );
 }

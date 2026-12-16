@@ -232,6 +232,11 @@ export function PreviewBenefitsWorkspace({
         case "price-cap-invalid": return m.spQtyCapInvalid;
         case "repeat-legacy-repair": return m.fixedLegacyRepair;
         case "repeat-invalid": return m.fixedCombinationQuantityRequired;
+        case "tier-empty": return m.tierEmpty;
+        case "tier-bounds": return m.tierV2BoundsError;
+        case "tier-overlap": return m.tierV2BoundsError;
+        case "tier-benefit-empty": return m.tierV2BenefitError;
+        case "tier-benefit-invalid": return m.tierV2BenefitError;
         case "bundle-catalog-invalid": return m.spBundleUnsupported;
         case "bundle-currency": return m.spBundleCurrencyMismatch;
         case "bundle-campaign-currency": return m.spCampaignCurrencyMissing;
