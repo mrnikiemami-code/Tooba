@@ -38,7 +38,7 @@ import { previewNewConditionInCurrency, previewConditionCurrencyMismatch } from 
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
 import { OwnerOperatorSelect } from "./preview-owner-condition-controls.tsx";
 import { OwnerOfferMatchOperator } from "./preview-owner-offer-selector.tsx";
-import { ownerNewPredicate, ownerConditionLabel, ownerSelectorStats, ownerOperators, ownerIsSingle } from "./preview-owner-conditions.ts";
+import { OWNER_PRODUCT_QUANTITY_LIMIT, ownerNewPredicate, ownerConditionLabel, ownerSelectorStats, ownerOperators, ownerIsSingle } from "./preview-owner-conditions.ts";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -449,7 +449,7 @@ export function PreviewConditionBuilder({
                   const baseCondition = previewNewConditionInCurrency(type, currency);
                   const products = quantityState?.status === "ready" && quantityState.result.status === "valid" ? quantityState.result.products : [];
                   const nextCondition = type === "qualifyingQuantity"
-                    ? {...baseCondition, operator: "gte" as const, from: "", to: "", usesItemScope: false, refs: [], productQuantities: products.slice(0,20).map(row => ({ productId: row.productId, productName: row.name, quantity: null }))}
+                    ? {...baseCondition, operator: "gte" as const, from: "", to: "", usesItemScope: false, refs: [], productQuantities: products.slice(0,OWNER_PRODUCT_QUANTITY_LIMIT).map(row => ({ productId: row.productId, productName: row.name, quantity: null }))}
                     : baseCondition;
                   onAdd({ kind: "condition", id, value: {...ownerNewPredicate(type, id), ownerCondition: nextCondition} });
                 }}
