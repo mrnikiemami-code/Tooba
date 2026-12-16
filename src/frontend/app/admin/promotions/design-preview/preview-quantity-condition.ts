@@ -1,6 +1,6 @@
 /**
  * S11-A ITEM-SCOPE-UAT-01 / U09 — per-product qualifying purchase quantity condition synchronization.
- * Rows are keyed by stable product identity from the committed server item-scope resolution (1..20).
+ * Rows are keyed by stable product identity from the committed server item-scope resolution (1..40).
  */
 import type { PreviewConditionNode, PreviewPredicate } from "./preview-model-conditions.ts";
 import type { OwnerCondition, OwnerProductQuantity } from "./preview-owner-conditions.ts";
@@ -30,7 +30,7 @@ function resolvedProducts(state: ItemScopeResolutionState | null | undefined): Q
   return result.products.map(row => ({ productId: row.productId, name: row.name }));
 }
 
-/** U09 gate: show/add the quantity condition only for a known committed 1..20 distinct product scope. */
+/** U09 gate: show/add the quantity condition only for a known committed 1..40 distinct product scope. */
 export function previewQuantityConditionAvailable(state: ItemScopeResolutionState | null | undefined): boolean {
   return resolvedProducts(state) !== null;
 }
