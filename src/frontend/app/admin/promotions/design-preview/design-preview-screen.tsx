@@ -29,7 +29,7 @@ import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-prev
 import { PreviewBasic, type PreviewOwnerContext } from "./preview-basic.tsx";
 import { loadAdminOfferCurrencies, type AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
 import { PreviewTargetCustomers } from "./preview-target-customers.tsx";
-import { PreviewConditionBuilder } from "./preview-condition-builder.tsx";
+import { PreviewConditionBuilder, previewConditionValidationMessages } from "./preview-condition-builder.tsx";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { PreviewSimulator } from "./preview-simulator.tsx";
 import { PreviewFunding } from "./preview-funding.tsx";
@@ -41,10 +41,8 @@ import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
 import { PreviewItemsTab } from "./preview-items-tab.tsx";
-import { PreviewRuleBar } from "./preview-rule-bar.tsx";
 import {
-  previewActiveRule, previewActiveRuleId, previewAddRule, previewDeleteRule, previewDuplicateRule,
-  previewNextRuleId, previewRenameRule, previewRuleDisplayName, previewSetActiveRule, previewUpdateActiveRule,
+  previewActiveRule, previewActiveRuleId, previewSetActiveRule, previewUpdateActiveRule,
 } from "./preview-model-rules.ts";
 import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
@@ -159,11 +157,12 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
     initial.current = JSON.stringify(copy);
     setDraft(copy);
-    setMode(nextMode);
+    const historicalMultiple = Array.isArray(copy.rules) && copy.rules.length !== 1;
+    setMode(historicalMultiple ? "view" : nextMode);
     setScreen("basic");
     setDescription(copy.description ?? "");
-    setNotice("");
-  }, [ownerContext]);
+    setNotice(historicalMultiple ? pm.legacyMultiRuleReadOnly : "");
+  }, [ownerContext, pm.legacyMultiRuleReadOnly]);
 
   const mutate = (fn: (current: PreviewCampaign) => PreviewCampaign) => {
     if (mode !== "edit") return;
@@ -322,7 +321,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
     if (Array.isArray(draft.rules)) {
       for (const rule of draft.rules) {
-        const name = previewRuleDisplayName(rule) || pm.itemsRuleFallbackName;
+        const name = pm.itemsTitle;
+        errors.push(...previewConditionValidationMessages(rule.condition, edition === "single-store", m));
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
         for (const reward of rule.rewards) {
@@ -361,7 +361,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         }
       }
     }
-    return errors;
+    if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
+    return [...new Set(errors)];
   };
   const errors = draft && mode === "edit" ? validation() : [];
   // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
@@ -517,14 +518,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
 
               {screen === "conditions" ? (
                 <>
-                  <PreviewRuleBar
-                    campaign={draft}
-                    onSetActive={(ruleId) => mutate((current) => previewSetActiveRule(current, ruleId))}
-                    onAdd={(ruleId, name) => mutate((current) => previewAddRule(current, ruleId, name))}
-                    onRename={(ruleId, name) => mutate((current) => previewRenameRule(current, ruleId, name))}
-                    onDuplicate={(ruleId, name) => mutate((current) => previewDuplicateRule(current, ruleId, previewNextRuleId(current), name))}
-                    onDelete={(ruleId) => mutate((current) => previewDeleteRule(current, ruleId))}
-                  />
                   {draft.claimPolicy==="code"?<Card className="!p-3"><Field id="preview-coupon" label={m.couponBinding} hint={m.couponNormalized}><Input value={draft.couponCode??""} dir="ltr" placeholder={m.couponBindingPlaceholder} onChange={event=>patch({couponCode:event.target.value.trim().toUpperCase()||null})}/></Field></Card>:null}
                   <PreviewConditionBuilder campaign={draft} locale={locale} messages={m} ownerContext={ownerContext} onChange={setCondition}
                     quantityState={activeRuleScopeState} onRepairQuantity={repairQuantityCondition} />
