@@ -103,13 +103,15 @@ export function MoneyInput({
   }, [text]);
 
   return (
-    <span className="relative inline-flex min-w-0 items-center">
+    <span className={suffix
+      ? `inline-flex w-full min-w-0 items-center gap-2 rounded-lg border bg-surface px-2 focus-within:ring-2 focus-within:ring-primary ${invalid ? "border-danger" : "border-border"}`
+      : "relative inline-flex min-w-0 items-center"}>
       <input
         ref={input}
         type="text"
         inputMode={decimalPlaces > 0 ? "decimal" : "numeric"}
         dir="ltr"
-        className={`min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface px-2 text-sm text-foreground aria-[invalid=true]:border-danger ${suffix ? "pe-12" : ""} ${className}`}
+        className={`min-h-11 w-full min-w-0 text-sm text-foreground ${suffix ? "flex-1 border-0 bg-transparent p-0 !outline-none !ring-0 [text-align:match-parent]" : "rounded-lg border border-border bg-surface px-2 aria-[invalid=true]:border-danger"} ${className}`}
         value={text}
         placeholder={placeholder}
         disabled={disabled}
@@ -145,7 +147,7 @@ export function MoneyInput({
           if (!invalid) setText(formatMoneyInput(emittedCanonical.current, culture));
         }}
       />
-      {suffix ? <span aria-hidden className="pointer-events-none absolute end-2 text-[11px] text-muted">{suffix}</span> : null}
+      {suffix ? <span aria-hidden className="pointer-events-none max-w-[45%] shrink-0 break-words text-[11px] text-muted" title={suffix}>{suffix}</span> : null}
     </span>
   );
 }
