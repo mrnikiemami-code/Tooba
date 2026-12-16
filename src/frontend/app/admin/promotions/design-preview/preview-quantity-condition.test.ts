@@ -3,7 +3,7 @@ import test from "node:test";
 import { previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
 import { PREVIEW_FULL_PLATFORM_FUNDING, previewNewGroup, previewSimulate, type PreviewCampaign, type PreviewReward } from "./preview-model.ts";
 import type { PreviewConditionNode } from "./preview-model-conditions.ts";
-import { ownerNewCondition, type OwnerCondition, type OwnerProductQuantity } from "./preview-owner-conditions.ts";
+import { OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_PAGE_SIZE, ownerNewCondition, ownerProductQuantitiesValid, type OwnerCondition, type OwnerProductQuantity } from "./preview-owner-conditions.ts";
 import { previewEmptyItemScope, previewEmptySelectorGroup } from "./preview-model-item-scope.ts";
 import {
   previewQuantityConditionAvailable, previewQuantityConditionExecutable, previewQuantityConditionIssues,
@@ -14,10 +14,10 @@ import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.t
 import type { ItemScopeProduct, ItemScopeResolveResult } from "../../../../features/admin-promotions/api/item-scope-api.ts";
 
 function products(count: number): ItemScopeProduct[] {
-  return Array.from({ length: Math.min(count, 20) }, (_, index) => ({ productId: `product-${index + 1}`, name: `Product ${index + 1}` }));
+  return Array.from({ length: Math.min(count, 50) }, (_, index) => ({ productId: `product-${index + 1}`, name: `Product ${index + 1}` }));
 }
 function state(count: number, list?: ItemScopeProduct[]): ItemScopeResolutionState {
-  const items = list ?? (count <= 20 ? products(count) : []);
+  const items = list ?? (count <= 50 ? products(count) : []);
   const result: ItemScopeResolveResult = {
     status: "valid", issueCodes: [], fingerprint: `fp-${count}`, productCount: count, offerCount: count * 2, sellerCount: 1,
     products: items, sellerIds: ["seller-1"], eligibleOfferCount: null, ineligibleOfferCount: null,
@@ -32,11 +32,13 @@ function quantityCondition(rows?: OwnerProductQuantity[] | null, patch: Partial<
   }]);
 }
 
-test("U09: quantity condition availability is exactly known 1..20 distinct products", () => {
+test("U09: quantity condition availability is exactly known 1..40 distinct products", () => {
   assert.equal(previewQuantityConditionAvailable(state(0)), false);
   assert.equal(previewQuantityConditionAvailable(state(1)), true);
   assert.equal(previewQuantityConditionAvailable(state(20)), true);
-  assert.equal(previewQuantityConditionAvailable(state(21)), false);
+  assert.equal(previewQuantityConditionAvailable(state(21)), true);
+  assert.equal(previewQuantityConditionAvailable(state(40)), true);
+  assert.equal(previewQuantityConditionAvailable(state(41)), false);
   assert.equal(previewQuantityConditionAvailable({ status: "loading" }), false);
   assert.equal(previewQuantityConditionAvailable({ status: "unavailable" }), false);
   assert.equal(previewQuantityConditionAvailable({ status: "unconfigured" }), false);
@@ -71,23 +73,23 @@ test("U09: 2 products with several Offers produce exactly 2 rows and sync preser
   assert.deepEqual(previewQuantityConditionIssues(reduced.condition, state(2, [{ productId: "product-1", name: "Shampoo renamed" }, { productId: "product-3", name: "Soap" }])), ["quantity-values-missing"]);
 });
 
-test("U09: 20 products supported; 21/unknown/zero blocks existing condition without removing rows", () => {
-  const twenty = state(20);
-  const added = previewSyncConditionQuantities(quantityCondition(), twenty);
-  const rows = Array.from({ length: 20 }, (_, index) => ({ productId: `product-${index + 1}`, productName: `Product ${index + 1}`, quantity: 1 }));
+test("U09: 40 products supported; 41/unknown/zero blocks existing condition without removing rows", () => {
+  const forty = state(40);
+  const added = previewSyncConditionQuantities(quantityCondition(), forty);
+  const rows = Array.from({ length: 40 }, (_, index) => ({ productId: `product-${index + 1}`, productName: `Product ${index + 1}`, quantity: 1 }));
   const filled = quantityCondition(rows);
-  assert.equal(previewQuantityConditionExecutable(filled, twenty), true);
-  const blocked = state(21);
+  assert.equal(previewQuantityConditionExecutable(filled, forty), true);
+  const blocked = state(41);
   assert.equal(previewQuantityConditionAvailable(blocked), false);
   const sync = previewSyncConditionQuantities(filled, blocked);
   assert.equal(sync.changed, false);
-  assert.equal((sync.condition.children[0] as Extract<PreviewConditionNode, { kind: "predicate" }>).ownerCondition!.productQuantities!.length, 20);
+  assert.equal((sync.condition.children[0] as Extract<PreviewConditionNode, { kind: "predicate" }>).ownerCondition!.productQuantities!.length, 40);
   assert.deepEqual(previewQuantityConditionIssues(filled, blocked), ["quantity-scope-blocked"]);
   assert.equal(previewQuantityConditionExecutable(filled, blocked), false);
   assert.deepEqual(previewQuantityConditionIssues(filled, state(0)), ["quantity-scope-blocked"]);
   assert.equal(previewQuantityConditionExecutable(filled, { status: "loading" }), false);
   assert.deepEqual(previewQuantityConditionIssues(filled, { status: "loading" }), ["quantity-scope-pending"]);
-  assert.deepEqual(previewQuantityConditionIssues(filled, state(20, products(19))), ["quantity-scope-blocked"]);
+  assert.deepEqual(previewQuantityConditionIssues(filled, state(40, products(39))), ["quantity-scope-blocked"]);
 });
 
 test("U09: legacy aggregate condition is flagged for explicit repair and never silently converted", () => {
@@ -152,4 +154,27 @@ test("U06: customer targeting participates in material-terms invalidation", () =
   const scopeChanged = previewParticipationConsequence(changed, "marketplace-platform", { sellerIds: ["seller-a"], scopeFingerprints: { r1: "scope-fp-2" } });
   assert.deepEqual(scopeChanged.accepted, []);
   assert.deepEqual(scopeChanged.termsChanged, ["seller-a"]);
+});
+
+
+test("Owner quantity amendment: 40 rows, 10 per page, all rows validated and preserved", () => {
+  assert.equal(OWNER_PRODUCT_QUANTITY_LIMIT, 40);
+  assert.equal(OWNER_PRODUCT_QUANTITY_PAGE_SIZE, 10);
+  const forty = state(40);
+  const synced = previewSyncConditionQuantities(quantityCondition(), forty);
+  const rows = (synced.condition.children[0] as Extract<PreviewConditionNode, { kind: "predicate" }>).ownerCondition!.productQuantities!;
+  assert.equal(rows.length, 40);
+  const filled = rows.map((row, i) => ({ ...row, quantity: i + 1 }));
+  const pages = Array.from({length: 4}, (_, i) => filled.slice(i * OWNER_PRODUCT_QUANTITY_PAGE_SIZE, (i + 1) * OWNER_PRODUCT_QUANTITY_PAGE_SIZE));
+  assert.deepEqual(pages.map(page => page.length), [10, 10, 10, 10]);
+  assert.equal(pages[3]![9]!.quantity, 40);
+  assert.equal(ownerProductQuantitiesValid(filled), true);
+  assert.equal(previewQuantityConditionExecutable(quantityCondition(filled), forty), true);
+  const invalid = filled.map((row, i) => i === 39 ? {...row, quantity: null} : row);
+  assert.equal(previewQuantityConditionExecutable(quantityCondition(invalid), forty), false);
+  assert.equal(ownerProductQuantitiesValid([...filled, {productId: "product-41", productName: "Product 41", quantity: 1}]), false);
+  const shrunk = previewSyncConditionQuantities(quantityCondition(filled), state(21));
+  const remaining = (shrunk.condition.children[0] as Extract<PreviewConditionNode, { kind: "predicate" }>).ownerCondition!.productQuantities!;
+  assert.deepEqual(remaining.map(row => row.quantity), filled.slice(0, 21).map(row => row.quantity));
+  assert.equal(previewQuantityConditionExecutable(shrunk.condition, state(21)), true);
 });
