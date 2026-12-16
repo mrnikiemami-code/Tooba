@@ -301,13 +301,13 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
       <div className="grid min-w-0 gap-2 sm:grid-cols-2">
         <fieldset className="min-w-0" data-testid="tier-basis-radios">
           <legend className="mb-1 text-[11px] font-bold text-muted">{m.tierBasis}</legend>
-          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={m.tierBasis}>
+          <div className="grid grid-cols-2 rounded-xl border border-border bg-secondary/40 p-1" role="radiogroup" aria-label={m.tierBasis}>
             {([
               { value: "quantity" as const, key: "quantity", label: m.tierBasisQuantity },
               { value: "amount" as const, key: "amount", label: m.tierBasisAmount },
             ]).map((option) => (
-              <label key={option.value} className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${basis === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"}`}>
-                <input type="radio" name={`${reward.id}-tier-basis`} value={option.value} data-testid={`tier-basis-${option.key}`} checked={basis === option.value} onChange={() => requestBasis(option.value)} />
+              <label key={option.value} className={`relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-primary ${basis === option.value ? "bg-surface text-primary font-semibold shadow-sm" : "text-muted hover:text-foreground"}`}>
+                <input className="sr-only" type="radio" name={`${reward.id}-tier-basis`} value={option.value} data-testid={`tier-basis-${option.key}`} checked={basis === option.value} onChange={() => requestBasis(option.value)} />
                 <span className="min-w-0 break-words">{option.label}</span>
               </label>
             ))}
@@ -315,13 +315,13 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
         </fieldset>
         <fieldset className="min-w-0" data-testid="tier-mode-radios">
           <legend className="mb-1 text-[11px] font-bold text-muted">{m.tierMode}</legend>
-          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={m.tierMode}>
+          <div className="grid grid-cols-2 rounded-xl border border-border bg-secondary/40 p-1" role="radiogroup" aria-label={m.tierMode}>
             {([
               { value: "all-units" as const, key: "final", label: m.tierModeFinal },
               { value: "marginal" as const, key: "cumulative", label: m.tierModeCumulative },
             ]).map((option) => (
-              <label key={option.value} className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${reward.mode === option.value ? "border-primary bg-primary/5 font-bold" : "border-border bg-surface"}`}>
-                <input type="radio" name={`${reward.id}-tier-mode`} value={option.value} data-testid={`tier-mode-${option.key}`} checked={reward.mode === option.value} onChange={() => onChange({ ...reward, mode: option.value } as PreviewReward)} />
+              <label key={option.value} className={`relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-primary ${reward.mode === option.value ? "bg-surface text-primary font-semibold shadow-sm" : "text-muted hover:text-foreground"}`}>
+                <input className="sr-only" type="radio" name={`${reward.id}-tier-mode`} value={option.value} data-testid={`tier-mode-${option.key}`} checked={reward.mode === option.value} onChange={() => onChange({ ...reward, mode: option.value } as PreviewReward)} />
                 <span className="min-w-0 break-words">{option.label}</span>
               </label>
             ))}
