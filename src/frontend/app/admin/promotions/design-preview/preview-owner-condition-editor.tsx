@@ -26,6 +26,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
   const registry=useRegistryLocale();
   const pm=promotionPreviewMessagesFor(registry.locale.culture);
   const family=ownerMeta(value.type)[4];
+  const quantityFormat = new Intl.NumberFormat(registry.locale.culture, { useGrouping: false });
   const campaignCurrency=usePreviewCampaignCurrency();
   const patch=(next:Partial<OwnerCondition>)=>onChange({...value,...next});
   const dynamic=(value.type==="offer"||value.type==="variant");
@@ -77,11 +78,11 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
         {Array.isArray(value.productQuantities)?<>
           {!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined
             ? <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-blocked">{pm.quantityScopeBlocked}</p>
-            : <div className="space-y-1.5" data-testid="owner-quantity-products">
-                {value.productQuantities.slice(0,20).map(row=><div key={row.productId} className="flex min-w-0 items-center justify-between gap-2" data-testid={"owner-quantity-row-"+row.productId}>
+            : <div className="w-full max-w-xl space-y-1.5" data-testid="owner-quantity-products">
+                {value.productQuantities.slice(0,20).map(row=><div key={row.productId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_5rem] items-center gap-3 rounded-md border border-border px-3 py-1.5" data-testid={"owner-quantity-row-"+row.productId}>
                   <span className="min-w-0 break-words text-sm">{row.productName || pm.quantityUnknownProduct}</span>
                   <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 text-center" aria-label={row.productName || pm.quantityUnknownProduct} data-testid={"owner-quantity-input-"+row.productId}
-                    value={row.quantity===null||row.quantity===undefined?"":String(row.quantity)} placeholder="0"
+                    value={row.quantity===null||row.quantity===undefined?"":quantityFormat.format(row.quantity)} placeholder="—"
                     onChange={event=>{const digits=event.target.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));if(!/^\d*$/.test(digits))return;const n=digits===""?null:Number(digits);if(n!==null&&!Number.isSafeInteger(n))return;patch({productQuantities:value.productQuantities!.map(item=>item.productId===row.productId?{...item,quantity:n}:item)});}}/>
                 </div>)}
               </div>}
@@ -91,7 +92,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
         </div>}
       </>:<p className="text-xs text-muted">{pm.quantityScopeBlocked}</p>}
     </div>:null}
-    {family==="history"||family==="cart"||family==="quantity"?<OwnerNumericBounds operator={value.operator} from={value.from} to={value.to} locale={locale} whole={value.type==="historyCount"||value.type==="cartLines"} onChange={(from,to)=>patch({from,to})}/>:null}
+    {(family==="history"||family==="cart"||family==="quantity")&&value.type!=="qualifyingQuantity"?<OwnerNumericBounds operator={value.operator} from={value.from} to={value.to} locale={locale} whole={value.type==="historyCount"||value.type==="cartLines"} onChange={(from,to)=>patch({from,to})}/>:null}
     {family==="clock"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm"><span>{fa?"ساعت شروع":"Start time"}</span><Input type="time" dir="ltr" value={value.startTime} onChange={event=>patch({startTime:event.target.value})}/></label>
       <label className="grid gap-1 text-sm"><span>{fa?"ساعت پایان":"End time"}</span><Input type="time" dir="ltr" value={value.endTime} onChange={event=>patch({endTime:event.target.value})}/></label>
