@@ -18,6 +18,7 @@ import {
   PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewShippingFields,
 } from "./preview-benefit-fields.tsx";
 import { PreviewSetPriceFields } from "./preview-set-price-fields.tsx";
+import { previewFixedCombinationAvailability } from "./preview-fixed-combination.ts";
 import { PreviewTierBenefitEditor } from "./preview-tier-benefit-editor.tsx";
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -48,12 +49,13 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState,
+  type, reward, currency, currencyLabel, currencyDecimals = 0, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
   currency: string;
   currencyLabel: string;
+  currencyDecimals?: number;
   sellerId?: string;
   edition: PreviewEdition;
   matchedAvailable: boolean;
@@ -103,8 +105,8 @@ export function PreviewBenefitTypeEditor({
   if (type === "fixed" && (reward.kind === "line-fixed" || reward.kind === "cart-fixed")) {
     return (
       <div className="space-y-3 text-start" data-testid="benefit-editor-fixed">
-        <PreviewFixedAmountField reward={reward} currencyLabel={currencyLabel} onChange={update} />
-        <PreviewFixedValueFields reward={reward} onChange={update} />
+        <PreviewFixedAmountField reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onChange={update} />
+        <PreviewFixedValueFields reward={reward} onChange={update} combination={previewFixedCombinationAvailability(itemScope, scopeState)} />
         {scopeNote}
       </div>
     );
@@ -113,7 +115,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
-        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} sellerId={sellerId} locale={locale} onChange={update}
+        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} sellerId={sellerId} locale={locale} onChange={update}
           scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} itemScope={itemScope} sellerPreviewId={sellerPreviewId} scopeState={scopeState} />
       </div>
     );
@@ -122,7 +124,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "tiered" && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")) {
     return (
       <div data-testid="benefit-editor-tiered">
-        <PreviewTierBenefitEditor reward={reward} currency={currency} onChange={update} />
+        <PreviewTierBenefitEditor reward={reward} currency={currency} currencyDecimals={currencyDecimals} onChange={update} />
       </div>
     );
   }
@@ -162,13 +164,13 @@ export function PreviewBenefitTypeEditor({
   }
 
   if (type === "shipping" && reward.kind === "shipping") {
-    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} onChange={update} /></div>;
+    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={update} /></div>;
   }
 
   if (type === "cashback" && reward.kind === "deferred-credit") {
     return (
       <div className="space-y-3" data-testid="benefit-editor-cashback">
-        <PreviewCashbackFields reward={reward} onChange={update} />
+        <PreviewCashbackFields reward={reward} currencyDecimals={currencyDecimals} onChange={update} />
         {scopeNote}
         {repeat}
       </div>

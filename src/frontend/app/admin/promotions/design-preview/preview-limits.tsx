@@ -6,7 +6,7 @@
  * limits; limit-exceeded examples. No eligibility conditions and no real counters/reservations.
  */
 
-import { Badge, Button, Checkbox, Field, Input, Select } from "../../../../design-system";
+import { Badge, Button, Checkbox, Field, Input, MoneyInput, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import type { PreviewCampaign, PreviewClaimPolicy, PreviewLocale } from "./preview-model.ts";
@@ -39,11 +39,12 @@ function NullableNumber({ id, label, value, onChange, hint }: {
 }
 
 export function PreviewLimits({
-  campaign, currency, currencyLabel, locale, messages, onLimits, onClaim, onRewards,
+  campaign, currency, currencyLabel, currencyDecimals = 0, locale, messages, onLimits, onClaim, onRewards,
 }: {
   campaign: PreviewCampaign;
   currency: string;
   currencyLabel: string;
+  currencyDecimals?: number;
   locale: PreviewLocale;
   messages: PreviewMessages;
   onLimits: (limits: PreviewFinalLimits) => void;
@@ -180,16 +181,9 @@ export function PreviewLimits({
               <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
                 <span className="text-sm font-medium">{title}</span>
                 <Field id={`benefit-limit-${reward.id}`} label={m.limitsIndividualDiscountCap}>
-                  <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid={`benefit-limit-cap-${reward.id}`}
-                    value={reward.capMinor == null ? "" : String(reward.capMinor)} placeholder={m.limitsNone}
-                    onChange={event => {
-                      const raw = event.target.value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
-                      if (!/^\d*$/.test(raw)) return;
-                      const value = raw === "" ? null : Number(raw);
-                      if (value !== null && !Number.isSafeInteger(value)) return;
-                      onRewards(campaign.rewards.map(row => row.id === reward.id ? { ...reward, capMinor: value } : row));
-                    }} />
-                  {currencyLabel ? <span className="text-xs text-muted">{currencyLabel}</span> : null}
+                                    <MoneyInput value={reward.capMinor} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`benefit-limit-cap-${reward.id}`}
+                    placeholder={m.limitsNone} suffix={currencyLabel || undefined}
+                    onChange={(value, valid) => { if (!valid) return; onRewards(campaign.rewards.map(row => row.id === reward.id ? { ...reward, capMinor: value } : row)); }} />
                 </Field>
               </div>
             );
@@ -197,18 +191,21 @@ export function PreviewLimits({
         </div>
       ) : null}
 
-      {campaign.rewards.some(reward => (reward.kind === "line-fixed" || reward.kind === "cart-fixed") && reward.design?.amountBasis !== "per-unit" && reward.design?.repeatEnabled === true) ? (
+      {campaign.rewards.some(reward => (reward.kind === "line-fixed" || reward.kind === "cart-fixed") && ((reward.design?.fixedMode === "combination") || (reward.design?.fixedMode === undefined && reward.design?.amountBasis !== "per-unit" && reward.design?.repeatEnabled === true))) ? (
         <div className="rounded-lg border border-border p-3 space-y-2" data-testid="promotion-preview-fixed-repeat-limits">
           <h3 className="text-sm font-bold">{m.fixedRepeatLimitsTitle}</h3>
           {campaign.rewards.map(reward => {
-            if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") || reward.design?.amountBasis === "per-unit" || reward.design?.repeatEnabled !== true) return null;
+            if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed")) return null;
+            const comboMode = reward.design?.fixedMode === "combination";
+            const legacyAggregate = reward.design?.fixedMode === undefined && reward.design?.amountBasis !== "per-unit" && reward.design?.repeatEnabled === true;
+            if (!comboMode && !legacyAggregate) return null;
             const fmt = new Intl.NumberFormat(registry.locale.culture);
             return (
               <div key={reward.id} className="grid items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-2">
                 <span className="text-sm font-medium">{m.familyFixed} — {fmt.format(reward.amountMinor)} {currencyLabel}</span>
                 <Field id={`benefit-repeat-limit-${reward.id}`} label={m.fixedRepeatLimitPerOrder}>
                   <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start"
-                    data-testid={`benefit-repeat-limit-${reward.id}`} value={reward.design.repeatCap == null ? "" : String(reward.design.repeatCap)} placeholder={m.limitsNone}
+                    data-testid={`benefit-repeat-limit-${reward.id}`} value={reward.design?.repeatCap == null ? "" : String(reward.design.repeatCap)} placeholder={m.limitsNone}
                     onChange={event => {
                       const raw = event.target.value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
                       if (!/^\d*$/.test(raw)) return;

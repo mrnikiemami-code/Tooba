@@ -147,7 +147,7 @@ function readResolve(value: unknown): ItemScopeResolveResult {
     productCount: int(data.productCount),
     offerCount: int(data.offerCount),
     sellerCount: int(data.sellerCount),
-    products: products.slice(0, 20).map(raw => {
+    products: products.slice(0, 50).map(raw => {
       const row = record(raw);
       return { productId: String(row.productId ?? ""), name: String(row.name ?? "") };
     }),

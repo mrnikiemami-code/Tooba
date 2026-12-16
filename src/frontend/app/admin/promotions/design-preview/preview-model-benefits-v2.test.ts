@@ -124,13 +124,21 @@ test("fixed amount authoring requires a positive integer amount and an explicit 
   const valid = {...draft, amountMinor: 100000};
   assert.deepEqual(previewBenefitBlockingIssues(valid), []);
   assert.ok(previewBenefitBlockingIssues({...valid, amountMinor: Infinity}).includes("amount-zero"));
+  // Legacy aggregate repeat settings (no fixedMode) remain distinguishable and require explicit repair.
   const repeating = {...valid, design:{...valid.design, amountBasis:"total" as const, repeatEnabled:true}};
-  assert.ok(previewBenefitBlockingIssues(repeating).includes("repeat-invalid"));
-  assert.ok(previewBenefitBlockingIssues({...repeating,design:{...repeating.design,repeatStep:0}}).includes("repeat-invalid"));
-  const configured = {...repeating,design:{...repeating.design,repeatStep:30,repeatCap:3}};
-  assert.deepEqual(previewBenefitBlockingIssues(configured),[]);
-  assert.ok(previewBenefitBlockingIssues({...configured,design:{...configured.design,amountBasis:"per-unit"}}).includes("repeat-invalid"));
-  assert.deepEqual(previewBenefitBlockingIssues({...configured,design:{...configured.design,amountBasis:"per-unit",repeatEnabled:false}}),[]);
+  assert.ok(previewBenefitBlockingIssues(repeating).includes("repeat-legacy-repair"));
+  const legacyConfigured = {...repeating,design:{...repeating.design,repeatStep:30,repeatCap:3}};
+  assert.ok(previewBenefitBlockingIssues(legacyConfigured).includes("repeat-legacy-repair"));
+  // New complete-combination authoring validates every product row strictly.
+  const combo = {...valid, design:{...valid.design, fixedMode:"combination" as const, amountBasis:"total" as const, repeatEnabled:false, repeatStep:null, repeatCap:3, combinationQuantities:[{productId:"p1",productName:"A",quantity:2}]}};
+  assert.deepEqual(previewBenefitBlockingIssues(combo),[]);
+  assert.ok(previewBenefitBlockingIssues({...combo,design:{...combo.design,combinationQuantities:[{productId:"p1",productName:"A",quantity:null}]}}).includes("repeat-invalid"));
+  assert.ok(previewBenefitBlockingIssues({...combo,design:{...combo.design,combinationQuantities:[]}}).includes("repeat-invalid"));
+  assert.ok(previewBenefitBlockingIssues({...combo,design:{...combo.design,repeatEnabled:true}}).includes("repeat-invalid"));
+  assert.ok(previewBenefitBlockingIssues({...combo,design:{...combo.design,repeatStep:30}}).includes("repeat-invalid"));
+  const perUnit = {...valid, design:{...valid.design, fixedMode:"per-unit" as const, amountBasis:"per-unit" as const, repeatEnabled:false, repeatStep:null}};
+  assert.deepEqual(previewBenefitBlockingIssues(perUnit),[]);
+  assert.ok(previewBenefitBlockingIssues({...perUnit,design:{...perUnit.design,repeatEnabled:true}}).includes("repeat-invalid"));
 });
 
 

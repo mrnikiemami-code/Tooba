@@ -49,6 +49,7 @@ import {
 import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
 import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
+import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
 import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
@@ -116,6 +117,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const edition = previewEditionOf(ownerContext.kind === "marketplace-admin" && draft?.ownerSellerId ? {kind:"marketplace-seller"} : ownerContext);
   const sellerPreviewId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft?.ownerSellerId ?? null;
   const scopeCurrency = draft?.currencyCode || "IRR";
+  const currencyDecimals = currencies.find((row) => row.code === scopeCurrency)?.decimalPlaces ?? 0;
   const resolutionCampaign = draft ?? campaigns[0] ?? PREVIEW_CAMPAIGNS[0]!;
   const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId);
   const activeRuleForResolution = draft && Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
@@ -209,6 +211,45 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     // Scope fingerprint changes own synchronization; condition edits without scope changes are untouched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeSyncKey]);
+  useEffect(() => {
+    if (!draft || !Array.isArray(draft.rules)) return;
+    const stateMap = scopeResolutions.byRuleId;
+    let hasSync = false;
+    for (const rule of draft.rules) {
+      const state = stateMap[rule.id];
+      if (!state || state.status !== "ready") continue;
+      const availability = previewFixedCombinationAvailability(rule.itemScope, state);
+      if (availability.status !== "available") continue;
+      for (const reward of rule.rewards) {
+        if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") || reward.design?.fixedMode !== "combination") continue;
+        const nextRows = previewSyncCombinationRows(reward.design.combinationQuantities, availability.products);
+        if (JSON.stringify(nextRows) !== JSON.stringify(reward.design.combinationQuantities ?? []) || reward.design.combinationScopeFingerprint !== availability.fingerprint) { hasSync = true; break; }
+      }
+      if (hasSync) break;
+    }
+    if (!hasSync) return;
+    mutate((current) => {
+      if (!Array.isArray(current.rules)) return current;
+      const rules = current.rules.map((rule) => {
+        const state = stateMap[rule.id];
+        if (!state || state.status !== "ready") return rule;
+        const availability = previewFixedCombinationAvailability(rule.itemScope, state);
+        if (availability.status !== "available") return rule;
+        let changed = false;
+        const rewards = rule.rewards.map((reward) => {
+          if ((reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") || reward.design?.fixedMode !== "combination") return reward;
+          const nextRows = previewSyncCombinationRows(reward.design.combinationQuantities, availability.products);
+          if (JSON.stringify(nextRows) === JSON.stringify(reward.design.combinationQuantities ?? []) && reward.design.combinationScopeFingerprint === availability.fingerprint) return reward;
+          changed = true;
+          return { ...reward, design: { ...reward.design, combinationQuantities: nextRows, combinationScopeFingerprint: availability.fingerprint } };
+        });
+        return changed ? { ...rule, rewards } : rule;
+      });
+      return previewSetActiveRule({ ...current, rules }, previewActiveRuleId(current));
+    });
+    // Scope fingerprint changes own synchronization; fixed combination rows preserve unchanged quantities.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeSyncKey]);
   const patchReward = (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => mutate((current) => {
     if (Array.isArray(current.rules)) {
       const rules = (current.rules ?? []).map((rule) => rule.rewards.some((reward) => reward.id === rewardId)
@@ -285,6 +326,14 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
         for (const reward of rule.rewards) {
+          if (reward.kind === "line-fixed" || reward.kind === "cart-fixed") {
+            if (previewFixedLegacyAggregate(reward.design)) errors.push(`${name}: ${pm.fixedLegacyRepair}`);
+            else if (reward.design?.fixedMode === "combination") {
+              const availability = previewFixedCombinationAvailability(rule.itemScope, state);
+              if (availability.status !== "available") errors.push(`${name}: ${availability.reason === "ambiguous" ? pm.fixedCombinationAmbiguous : pm.fixedCombinationBlocked}`);
+              else if (!previewCombinationRowsValid(reward.design.combinationQuantities, availability.products) || reward.design.combinationScopeFingerprint !== availability.fingerprint) errors.push(`${name}: ${pm.fixedCombinationStale}`);
+            }
+          }
           if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") continue;
           if (!scopedPriceAvailable(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeLimit60}`);
           else if (reward.kind !== "line-target-price" || reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
@@ -497,6 +546,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   condition={draft.condition}
                   currency={draft.currencyCode ?? ""}
                   currencyLabel={currencyLabel}
+                  currencyDecimals={currencyDecimals}
                   sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
                   edition={edition}
                   locale={locale}
@@ -524,7 +574,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               ) : null}
 
               {screen === "limits" ? (
-                <PreviewLimits campaign={draft} currency={draft.currencyCode ?? ""} currencyLabel={currencyLabel} locale={locale} messages={m}
+                <PreviewLimits campaign={draft} currency={draft.currencyCode ?? ""} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} locale={locale} messages={m}
                   onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} onRewards={setRewards} />
               ) : null}
 

@@ -7,6 +7,7 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewTierBenefits, previewTierOverlaps } from "./preview-model-tiers.ts";
 import type { PreviewFundingPlan } from "./preview-model-final-preview.ts";
+import { PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS, previewCombinationQuantityValid, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
 
 export type PreviewBenefitUiType =
   | "percentage" | "fixed" | "set-price" | "tiered"
@@ -113,7 +114,7 @@ export type PreviewBenefitIssueCode =
   | "shipping-methods" | "shipping-amount" | "cashback-zero" | "loyalty-zero"
   | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "repeat-invalid"
   | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
-  | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid"
+  | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid" | "repeat-legacy-repair"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
 export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean };
@@ -147,9 +148,23 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
     case "cart-fixed":
       if (!Number.isSafeInteger(reward.amountMinor) || reward.amountMinor <= 0) issues.add("amount-zero");
       if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
-      if (reward.design?.repeatEnabled === true) {
-        const step = reward.design.repeatStep;
-        if (reward.design.amountBasis === "per-unit" || typeof step !== "number" || !Number.isSafeInteger(step) || step <= 0) issues.add("repeat-invalid");
+      if (reward.design?.fixedMode === "combination") {
+        const rows = reward.design.combinationQuantities;
+        if (!rows || rows.length < 1 || rows.length > PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS) issues.add("repeat-invalid");
+        else {
+          const seen = new Set<string>();
+          for (const row of rows) {
+            if (!row || !row.productId || seen.has(row.productId) || !previewCombinationQuantityValid(row.quantity)) { issues.add("repeat-invalid"); break; }
+            seen.add(row.productId);
+          }
+        }
+        if (reward.design.repeatEnabled === true || reward.design.repeatStep != null) issues.add("repeat-invalid");
+        if (reward.design.repeatCap != null && (!Number.isSafeInteger(reward.design.repeatCap) || reward.design.repeatCap <= 0)) issues.add("repeat-invalid");
+      } else if (previewFixedLegacyAggregate(reward.design)) {
+        // Historical aggregate repeat settings are preserved read-only and require explicit repair.
+        issues.add("repeat-legacy-repair");
+      } else if (reward.design?.fixedMode !== undefined && reward.design.repeatEnabled === true) {
+        issues.add("repeat-invalid");
       }
       break;
     case "line-target-price": {

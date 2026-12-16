@@ -27,6 +27,7 @@ export type {
 
 import type { AppGridSelectionDialogProps, AppGridSelectionSnapshot } from "./dialog-types.ts";
 export type { AppGridSelectionDialogProps, AppGridSelectionSnapshot, AppGridSelectionConfirmation, AppGridSelectionAllMatchingAction } from "./dialog-types.ts";
+type PendingSelectionIntent<T> = { generation: number; pageIds: string[]; desired: string[] };
 function selectionMap<T extends { id: string }>(rows: readonly T[]): { map: Map<string, T>; invalidCount: number } {
   const map = new Map<string, T>();
   let invalidCount = 0;
@@ -124,6 +125,20 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const setPageReady = (ready: boolean) => { serverPageReadyRef.current = ready; };
   const setReadPending = (pending: boolean) => { serverReadPendingRef.current = pending; setServerReadPending(pending); };
   const setBusy = (busy: boolean) => { serverBusyRef.current = busy; setServerBusy(busy); };
+  const [serverSyncing, setServerSyncing] = useState(false);
+  const serverAckedPageRef = useRef<string[]>([]);
+  const serverPageSelectedRef = useRef<string[]>([]);
+  const pendingIntentRef = useRef<PendingSelectionIntent<T> | null>(null);
+  const failedIntentRef = useRef<PendingSelectionIntent<T> | null>(null);
+  const lastAttemptRef = useRef<PendingSelectionIntent<T> | null>(null);
+  const flushRef = useRef<Promise<void> | null>(null);
+  const retryDeltaRef = useRef<(() => void) | null>(null);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const updatePageSelected = (ids: string[]) => { serverPageSelectedRef.current = ids; setServerPageSelectedIds(ids); };
+  const [gridAppliedSelection, setGridAppliedSelection] = useState<string[]>([]);
+  const updateAckedPage = (ids: string[]) => { serverAckedPageRef.current = ids; updatePageSelected(ids); setGridAppliedSelection(ids); };
+  const updateRetryDelta = (value: (() => void) | null) => { retryDeltaRef.current = value; setRetryDelta(value === null ? null : () => value); };
   const errorText = (error: unknown, fallback: string) => serverSelection?.labels.resolveError?.(error) ?? fallback;
   serverSessionRef.current = serverSession;
   serverOpenRef.current = open;
@@ -152,7 +167,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
       setBusy(Boolean(serverSelection));
       setPageReady(false);
       setReadPending(false);
-      setServerPreview(null); setRetryDelta(null);
+      setServerPreview(null); updateRetryDelta(null); pendingIntentRef.current = null; failedIntentRef.current = null; lastAttemptRef.current = null; updateAckedPage([]);
       serverReadGeneration.current += 1;
       serverProbeRevision.current += 1;
       setServerAllMatchingCompleted(false);
@@ -170,7 +185,8 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         void serverSelection.adapter.cancel(active.selectionId, active.revision).catch(() => undefined);
       }
       setServerSession(null);
-      setServerPageSelectedIds([]);
+      updateAckedPage([]);
+      pendingIntentRef.current = null; failedIntentRef.current = null; lastAttemptRef.current = null; updateRetryDelta(null);
       setBusy(false);
       setPageReady(false);
       setReadPending(false);
@@ -208,7 +224,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         serverProbeRevision.current += 1;
         setPageReady(false);
         setReadPending(true);
-        setServerPageSelectedIds([]);
+        updateAckedPage([]);
         serverReturnedRows.current = null;
         setServerPreview(null);
         setAllMatchingConfirmOpen(false);
@@ -242,13 +258,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const selectedAdapter = useMemo(
     () => async (query: GridServerQuery) => {
       if (serverSelection) {
+        if (serverSelection.stableCandidatePage) await flushPendingSelection();
         const session = serverSessionRef.current;
         if (!session) throw new Error(serverErrorLabel ?? emptyLabel);
         const generation = ++serverReadGeneration.current;
         serverProbeRevision.current += 1;
         setPageReady(false);
         setReadPending(true);
-        setServerPageSelectedIds([]);
+        updateAckedPage([]);
         serverReturnedRows.current = null;
         try {
           const page = await serverSelection.adapter.readSelectedPage(session.selectionId, query);
@@ -304,14 +321,14 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     if (serverAdapter && session) {
       const probeRevision = ++serverProbeRevision.current;
       setPageReady(false);
-      setServerPageSelectedIds([]);
+      updateAckedPage([]);
       if (tab === "selected") {
-        setServerPageSelectedIds(rowIds);
+        updateAckedPage(rowIds);
         setPageReady(true);
       } else if (rowIds.length > 0) {
         void serverAdapter.probe(session.selectionId, rowIds).then((selectedIds) => {
           if (probeRevision === serverProbeRevision.current) {
-            setServerPageSelectedIds([...new Set(selectedIds)]);
+            updateAckedPage([...new Set(selectedIds)]);
             setPageReady(true);
           }
         }).catch(error => {
@@ -320,7 +337,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
           }
         });
       } else {
-        setServerPageSelectedIds([]);
+        updateAckedPage([]);
         setPageReady(true);
       }
       return;
@@ -359,55 +376,141 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     () => serverSelection ? serverPageSelectedIds : [...checked.keys()],
     [checked, serverPageSelectedIds, serverSelection],
   );
+  // Cooperative checkbox state for server-backed candidates: ordinary deltas are owned optimistically by the
+  // grid (never reconciled mid-typing), while external membership loads (probe, bulk, clear, page change)
+  // still apply authoritative IDs through the grid prop.
+  const gridSelectedIds = serverSelection?.stableCandidatePage ? (readOnly ? [] : gridAppliedSelection) : (readOnly ? [] : selectedIds);
+
+  const selectionPageDelta = (baseIds: readonly string[], desiredIds: readonly string[], pageIdSet: ReadonlySet<string>) => {
+    const base = baseIds.filter((id) => pageIdSet.has(id));
+    const baseSet = new Set(base);
+    const desiredSet = new Set(desiredIds.filter((id) => pageIdSet.has(id)));
+    return { add: [...desiredSet].filter((id) => !baseSet.has(id)), remove: base.filter((id) => !desiredSet.has(id)), desired: [...desiredSet] };
+  };
+
+  /** Serialize ordinary selection writes: coalesce rapid intent, keep the toolbar stable, acknowledge authoritative revisions. */
+  const flushPendingSelection = (): Promise<void> => {
+    if (flushRef.current) return flushRef.current;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    flushRef.current = gate;
+    void (async () => {
+      if (pendingIntentRef.current) setServerSyncing(true);
+      try {
+        while (pendingIntentRef.current) {
+          const intent = pendingIntentRef.current;
+          pendingIntentRef.current = null;
+          lastAttemptRef.current = intent;
+          const adapter = serverSelection?.adapter;
+          const session = serverSessionRef.current;
+          if (!adapter || !session || !serverOpenRef.current || serverCommittedRef.current || !serverSelection) break;
+          if (intent.generation !== serverReadGeneration.current) continue;
+          const pageIdSet = new Set(intent.pageIds);
+          const delta = selectionPageDelta(serverAckedPageRef.current, intent.desired, pageIdSet);
+          if (delta.add.length === 0 && delta.remove.length === 0) {
+            serverAckedPageRef.current = delta.desired;
+            updatePageSelected(delta.desired);
+            lastAttemptRef.current = null;
+            continue;
+          }
+          setServerError(null);
+          let next = session;
+          for (const batch of chunkAppGridSelectionDelta(delta.add, delta.remove)) {
+            next = await adapter.applyDelta(next.selectionId, next.revision, batch.add, batch.remove);
+            serverSessionRef.current = next;
+            setServerSession(next);
+          }
+          const latest = pendingIntentRef.current as PendingSelectionIntent<T> | null;
+          const currentIds = new Set(pageIds.current);
+          const samePage = intent.generation === serverReadGeneration.current && currentIds.size === pageIdSet.size && intent.pageIds.every((id) => currentIds.has(id));
+          if (samePage) {
+            // Only the intent we actually sent is acknowledged; newer rapid intent stays pending for the next write.
+            const acked = delta.desired.filter((id) => currentIds.has(id));
+            serverAckedPageRef.current = acked;
+            const displayed = latest && latest.generation === intent.generation ? latest.desired.filter((id) => currentIds.has(id)) : acked;
+            updatePageSelected(displayed);
+            if (serverSelection.stableCandidatePage && tabRef.current === "all") setPageReady(true);
+          } else {
+            serverAckedPageRef.current = [];
+            updatePageSelected([]);
+            if (serverSelection.stableCandidatePage) setCandidateRefresh((value) => value + 1);
+          }
+          lastAttemptRef.current = null;
+        }
+      } catch (error) {
+        const failed = pendingIntentRef.current ?? lastAttemptRef.current;
+        lastAttemptRef.current = null;
+        pendingIntentRef.current = null;
+        if (failed) updatePageSelected(serverAckedPageRef.current.filter((id) => failed.pageIds.includes(id)));
+        setServerError(errorText(error, serverSelection?.labels.errorLabel ?? ""));
+        failedIntentRef.current = failed;
+        updateRetryDelta(() => {
+          updateRetryDelta(null);
+          if (failedIntentRef.current) {
+            pendingIntentRef.current = failedIntentRef.current;
+            failedIntentRef.current = null;
+            void flushPendingSelection();
+          }
+        });
+      } finally {
+        flushRef.current = null;
+        setServerSyncing(false);
+        if (pendingIntentRef.current && !retryDeltaRef.current) void flushPendingSelection();
+        release();
+      }
+    })();
+    return gate;
+  };
 
   const onQueryPageSelection = (rows: T[], pageRows: T[]) => {
     setConfirmationError(null);
     if (serverSelection) {
       const session = serverSessionRef.current;
-      if (!session || retryDelta || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview || serverCommittedRef.current) { setServerPageSelectedIds(ids => [...ids]); return; }
-      if (pageRows.length !== pageIds.current.size || pageRows.some(row => !pageIds.current.has(row.id))) return;
-      const delta = getAppGridSelectionPageDelta(serverPageSelectedIds, rows, pageRows);
+      const locked = !session || retryDelta || serverBusyRef.current || !serverPageReadyRef.current || serverReadPendingRef.current || serverPreview || serverCommittedRef.current || (serverSelection.lockMatchingSnapshot && serverAllMatchingCompleted);
+      if (locked) { updatePageSelected([...serverPageSelectedRef.current]); return; }
+      if (pageRows.length !== pageIds.current.size || pageRows.some((row) => !pageIds.current.has(row.id))) return;
+      const delta = selectionPageDelta(serverAckedPageRef.current, rows.map((row) => row.id), pageIds.current);
       const limit = serverSelection.explicitLimit;
-      if ((serverSelection.lockMatchingSnapshot && serverAllMatchingCompleted) || (limit && session.selectedCount + delta.add.length - delta.remove.length > limit.maximum)) {
-        setServerError(limit?.label ?? serverSelection.labels.errorLabel); setServerPageSelectedIds(ids => [...ids]); return;
+      if (limit && session.selectedCount + delta.add.length - delta.remove.length > limit.maximum) {
+        setServerError(limit.label ?? serverSelection.labels.errorLabel);
+        updatePageSelected([...serverPageSelectedRef.current]);
+        return;
       }
-      const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
-      if (batches.length === 0) return;
-      const run = async () => {
-        if (serverBusyRef.current) return;
-        setBusy(true); setServerPreview(null); setAllMatchingConfirmOpen(false);
-        serverProbeRevision.current += 1; setServerError(null);
-        const pageGeneration = serverReadGeneration.current;
-        try {
-          let next = session;
-          for (const batch of batches) {
-            next = await serverSelection.adapter.applyDelta(
-              next.selectionId,
-              next.revision,
-              batch.add,
-              batch.remove,
-            );
-          }
-          setRetryDelta(null); setPageReady(false);
-          serverSessionRef.current = next;
-          setServerSession(next);
-          const visiblePageIds = new Set(pageRows.map((row) => row.id));
-          const samePage = pageGeneration === serverReadGeneration.current && pageIds.current.size === visiblePageIds.size && [...pageIds.current].every((id) => visiblePageIds.has(id));
-          if (samePage) {
-            setServerPageSelectedIds(rows.map((row) => row.id).filter((id) => visiblePageIds.has(id)));
-            if (serverSelection.stableCandidatePage && tab === "all") setPageReady(true);
-          } else if (serverSelection.stableCandidatePage && tab === "all") {
-            setCandidateRefresh(value => value + 1);
-          }
-        } catch (error) {
-          setServerError(errorText(error, serverSelection.labels.errorLabel));
-          setRetryDelta(() => () => void run()); setServerPageSelectedIds(ids => [...ids]);
-          serverProbeRevision.current += 1;
-          if (serverSelection.stableCandidatePage && tab === "all") setCandidateRefresh(value => value + 1);
-        } finally {
-          setBusy(false);
-        }
-      }; void run();
+      if (!serverSelection.stableCandidatePage) {
+        // Preserved serial path for consumers that did not opt into stable candidate pages.
+        const batches = chunkAppGridSelectionDelta(delta.add, delta.remove);
+        if (batches.length === 0) return;
+        const run = async () => {
+          if (serverBusyRef.current) return;
+          setBusy(true); setServerPreview(null); setAllMatchingConfirmOpen(false);
+          serverProbeRevision.current += 1; setServerError(null);
+          const pageGeneration = serverReadGeneration.current;
+          try {
+            let next = session;
+            for (const batch of batches) next = await serverSelection.adapter.applyDelta(next.selectionId, next.revision, batch.add, batch.remove);
+            updateRetryDelta(null); setPageReady(false);
+            serverSessionRef.current = next; setServerSession(next);
+            const visiblePageIds = new Set(pageRows.map((row) => row.id));
+            const samePage = pageGeneration === serverReadGeneration.current && pageIds.current.size === visiblePageIds.size && [...pageIds.current].every((id) => visiblePageIds.has(id));
+            if (samePage) {
+              const acked = rows.map((row) => row.id).filter((id) => visiblePageIds.has(id));
+              serverAckedPageRef.current = acked;
+              updatePageSelected(acked);
+            }
+          } catch (error) {
+            setServerError(errorText(error, serverSelection.labels.errorLabel));
+            updateRetryDelta(() => () => void run());
+            updatePageSelected([...serverPageSelectedRef.current]);
+            serverProbeRevision.current += 1;
+          } finally { setBusy(false); }
+        };
+        void run();
+        return;
+      }
+      pendingIntentRef.current = { generation: serverReadGeneration.current, pageIds: [...pageIds.current], desired: delta.desired };
+      failedIntentRef.current = null;
+      updatePageSelected(delta.desired);
+      void flushPendingSelection();
       return;
     }
     for (const row of pageRows) {
@@ -446,6 +549,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   };
 
   const openServerPreview = async () => {
+    if (serverSelection?.stableCandidatePage) await flushPendingSelection();
     const session = serverSessionRef.current;
     if (!serverSelection || !session || serverAllMatchingCompleted || retryDelta || serverCommittedRef.current || serverBusyRef.current || serverReadPendingRef.current || resultTotal <= 0) return;
     const filter = createAppGridSelectionFilterSnapshot(currentQuery);
@@ -467,6 +571,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
 
   const selectAllMatching = async () => {
     if (allMatchingLoading || serverBusyRef.current || (!serverSelection && resultTotal <= 0)) return;
+    if (serverSelection?.stableCandidatePage) await flushPendingSelection();
     if (serverSelection) {
       const session = serverSessionRef.current;
       if (!session || !serverPreview) {
@@ -487,7 +592,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
         serverSessionRef.current = next;
         setServerSession(next);
         setServerPreview(null);
-        setServerPageSelectedIds([]);
+        updateAckedPage([]);
         setServerAllMatchingCompleted(true);
         setCandidateRefresh(value => value + 1);
         setSelectionNotice(serverSelection.labels.completedLabel(next.selectedCount));
@@ -551,18 +656,22 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const clearSelection = async () => {
     setSelectionNotice(null);
     if (serverSelection) {
-      const session = serverSessionRef.current;
-      if (!session || retryDelta || serverCommittedRef.current || serverBusyRef.current) return;
+      if (retryDelta || serverCommittedRef.current || serverBusyRef.current) return;
       setBusy(true);
       setServerError(null);
       try {
+        if (serverSelection.stableCandidatePage) await flushPendingSelection();
+        if (serverCommittedRef.current) return;
+        const session = serverSessionRef.current;
+        if (!session) return;
         const next = await serverSelection.adapter.clear(session.selectionId, session.revision);
         serverSessionRef.current = next;
         setServerSession(next);
         setServerPreview(null);
         setAllMatchingConfirmOpen(false);
         setPageReady(false);
-        setServerPageSelectedIds([]);
+        updateAckedPage([]);
+        pendingIntentRef.current = null; failedIntentRef.current = null; lastAttemptRef.current = null; updateRetryDelta(null);
         setServerAllMatchingCompleted(false);
         setCandidateRefresh(value => value + 1);
         serverProbeRevision.current += 1;
@@ -586,13 +695,16 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     if (!open || (boundedMatching && allMatchingLoading)) return;
     if (!serverSelection) { onClose(); return; }
     if (serverBusyRef.current) return;
-    const session = serverSessionRef.current;
     if (serverCommittedRef.current) return; // A confirmed receipt must be acknowledged, not cancelled.
-    if (!session) { onClose(); return; }
     setBusy(true);
     setServerError(null);
     try {
+      if (serverSelection.stableCandidatePage) await flushPendingSelection();
+      const session = serverSessionRef.current;
+      if (serverCommittedRef.current) return;
+      if (!session) { onClose(); return; }
       await serverSelection.adapter.cancel(session.selectionId, session.revision);
+      pendingIntentRef.current = null; failedIntentRef.current = null; lastAttemptRef.current = null; updateRetryDelta(null);
       serverSessionRef.current = null;
       setServerSession(null);
       onClose();
@@ -603,14 +715,20 @@ export function AppGridSelectionDialog<T extends { id: string }>({
   const confirm = async () => {
     if (boundedMatching && allMatchingLoading) return;
     if (serverSelection) {
-      const session = serverSessionRef.current;
-      if (!session || retryDelta || !onConfirmServerSelection || serverBusyRef.current) {
+      if (retryDelta || !onConfirmServerSelection || serverBusyRef.current) {
         setServerError(serverSelection.labels.sessionErrorLabel);
         return;
       }
       setBusy(true);
       setServerError(null);
       try {
+        // Confirm awaits acknowledged pending changes; a failed write stays open for explicit retry.
+        if (serverSelection.stableCandidatePage) {
+          await flushPendingSelection();
+          if (pendingIntentRef.current || failedIntentRef.current) return;
+        }
+        const session = serverSessionRef.current;
+        if (!session) { setServerError(serverSelection.labels.sessionErrorLabel); return; }
         const committed = serverCommitReceiptRef.current ?? await serverSelection.adapter.commit(session.selectionId, session.revision);
         serverCommitReceiptRef.current = committed;
         serverCommittedRef.current = true;
@@ -640,16 +758,34 @@ export function AppGridSelectionDialog<T extends { id: string }>({
     onConfirm(rows);
   };
 
+  const switchTab = (next: "all" | "selected") => {
+    if (tab === next) return;
+    const apply = () => {
+      setPageReady(false);
+      serverReadGeneration.current += 1;
+      serverProbeRevision.current += 1;
+      serverReturnedRows.current = null;
+      setTab(next);
+      userSelection.current = false;
+    };
+    if (serverSelection?.stableCandidatePage) {
+      // Explicit ordering: acknowledged selection writes finish before the tab's read starts.
+      void flushPendingSelection().then(apply, apply);
+      return;
+    }
+    apply();
+  };
+
   return (
     <Dialog open={open} onClose={() => void closeDialog()} title={title} showCloseButton={false} size="2xl" contained>
       <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid={testId} data-app-grid-contained="" dir={direction} lang={culture}>
         {description ? <p className="text-xs text-muted">{description}</p> : null}
 
         {!readOnly ? <div className="flex shrink-0 flex-wrap items-center gap-2" role="tablist" aria-label={title}>
-          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "all") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("all"); } userSelection.current = false; }} data-testid={`${testId}-tab-all`}>
+          <Button type="button" role="tab" aria-selected={tab === "all"} tone={tab === "all" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => switchTab("all")} data-testid={`${testId}-tab-all`}>
             {allLabel}
           </Button>
-          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => { if (tab !== "selected") { setPageReady(false); serverReadGeneration.current += 1; serverProbeRevision.current += 1; serverReturnedRows.current = null; setTab("selected"); } userSelection.current = false; }} data-testid={`${testId}-tab-selected`}>
+          <Button type="button" role="tab" aria-selected={tab === "selected"} tone={tab === "selected" ? "primary" : "ghost"} className="min-h-9 px-3 text-xs" disabled={matchingLocked || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current} onClick={() => switchTab("selected")} data-testid={`${testId}-tab-selected`}>
             {selectedLabel} ({count.toLocaleString(culture)})
           </Button>
         </div> : null}
@@ -739,7 +875,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               culture={culture}
               key={pickerOptions ? "picker-all" : undefined}
               rowCountNoun={rowNoun}
-              selectedRowIds={readOnly ? [] : selectedIds}
+              selectedRowIds={gridSelectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
               refreshToken={serverSelection ? (serverSelection.stableCandidatePage ? candidateRefresh : serverSession?.revision) : undefined}
@@ -763,7 +899,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
               culture={culture}
               key={pickerOptions ? "picker-selected" : undefined}
               rowCountNoun={rowNoun}
-              selectedRowIds={selectedIds}
+              selectedRowIds={gridSelectedIds}
               defaultQuery={pickerOptions ? pickerQuery : undefined}
               capabilities={pickerOptions ? pickerCapabilities : undefined}
               refreshToken={serverSelection ? serverSession?.revision : undefined}
@@ -780,6 +916,7 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             <span className="text-xs text-muted" data-testid={`${testId}-total-count`}>{readOnly.countLabel ? readOnly.countLabel(resultTotal) : String(resultTotal)}</span>
           ) : (
           <span className="text-xs text-muted" data-testid={`${testId}-count`}>
+            {serverSelection?.stableCandidatePage ? <span aria-live="polite" aria-label={serverSyncing ? serverSelection.labels.processingLabel : undefined} data-testid={`${testId}-syncing`} data-active={serverSyncing ? "true" : "false"} className={`me-1 inline-block size-2 align-middle rounded-full ${serverSyncing ? "bg-primary" : "bg-transparent"}`} /> : null}
             {selectedLabel}: {count.toLocaleString(culture)}
             {!serverSelection && allMatching ? ` · ${allMatchingAction?.completedLabel(allMatching.selectedCount) ?? ""}` : ""}
           </span>
@@ -788,7 +925,18 @@ export function AppGridSelectionDialog<T extends { id: string }>({
             {readOnly ? (
               <Button type="button" tone="secondary" onClick={() => void closeDialog()} data-testid={`${testId}-close`}>{readOnly.closeLabel ?? cancelLabel}</Button>
             ) : null}
-            {!readOnly && (serverSelection ? count > 0 && !serverAllMatchingCompleted : Boolean(clearLabel && count > 0)) ? (
+            {!readOnly && serverSelection?.stableCandidatePage ? (
+              <Button
+                type="button"
+                tone="danger"
+                data-testid={`${testId}-clear`}
+                disabled={count <= 0 || serverAllMatchingCompleted || serverBusy || Boolean(serverPreview) || Boolean(retryDelta) || serverCommittedRef.current}
+                onClick={() => void clearSelection()}
+              >
+                {serverSelection.labels.clearLabel}
+              </Button>
+            ) : null}
+            {!readOnly && (serverSelection ? !serverSelection.stableCandidatePage && count > 0 && !serverAllMatchingCompleted : Boolean(clearLabel && count > 0)) ? (
               <Button
                 type="button"
                 tone="danger"

@@ -1,0 +1,1299 @@
+{
+  "buildId": "rwbRJUYrrY2j3xgBIBy9K",
+  "checks": [
+    {
+      "id": "U01-burst-stable-no-flicker",
+      "pass": true,
+      "detail": "count=10; flickerMutations=[]; clearTransitions=1; deltaWrites=6; candidateQueries=0; confirmStable=true; clearRectStable=true"
+    },
+    {
+      "id": "U01-sequential-toggles-and-same-row",
+      "pass": true,
+      "detail": "down=0; up=10; sameRowDouble=10; candidateQueries=0; deltaWrites=21; totalDeltaWrites=27 (UAT-02 baseline 42 serialized); offset=0; scroll=-1"
+    },
+    {
+      "id": "U01-selected-only-view",
+      "pass": true,
+      "detail": "selectedRows=10"
+    },
+    {
+      "id": "U01-clear-during-pending",
+      "pass": true,
+      "detail": "countAfterClear=0; delta=5; clear=1"
+    },
+    {
+      "id": "U01-confirm-awaits-pending",
+      "pass": true,
+      "detail": "scopeOffers=5/5/3; delta=5; commit=1"
+    },
+    {
+      "id": "U01-cancel-safe-ordering",
+      "pass": true,
+      "detail": "reopened=5; afterCancelReopen=5; delta=3"
+    },
+    {
+      "id": "U01-error-retry",
+      "pass": true,
+      "detail": "retryVisible=1; afterRetry=4; deltaWrites=2"
+    },
+    {
+      "id": "U01-bulk-and-cancel-base",
+      "pass": true,
+      "detail": "confirmText=\"3123 کالای واجد شرایط انتخاب می شود. ادامه می دهید؟ انصراف ت\"; bulkCount=3123; cleared=0; baseOffers=5"
+    },
+    {
+      "id": "U02-sixty-pagination-columns-money",
+      "pass": true,
+      "detail": "staged=60; scope=60; pageRows=20; total=\"60 مورد\"; pager=\"صفحهٔ 1 از 3\"; columns=true; groupDisplay=\"۱٬۲۰۰٬۰۰۰\"; row0=\"۱\""
+    },
+    {
+      "id": "U02-cross-page-edits-preserved",
+      "pass": true,
+      "detail": "pager3=\"صفحهٔ 3 از 3\"; rows=20; row40Group=۱; row0Back=۱; row40Back=۲; priceRefetch=0"
+    },
+    {
+      "id": "U02-off-page-invalid-blocks-save",
+      "pass": true,
+      "detail": "blockedOff=1 \"قیمت ویژه نباید از قیمت فعلی کالا بیشتر باشد. باشه\"; afterFixBlocked=0; savedRows=1"
+    },
+    {
+      "id": "U02-scope-change-blocks-stale-save",
+      "pass": true,
+      "detail": "editorRows=20; blocked=1 \"فهرست کالاها یا قیمت فعلی تغییر کرده است. قیمت های ویژه را دوباره بررس\""
+    },
+    {
+      "id": "U02-61-hidden-blocked-preserved",
+      "pass": true,
+      "detail": "staged=61; scope=61; catalog=0; editorOpen=0; block=1; rows=1->1"
+    },
+    {
+      "id": "U04-three-direct-modes-and-money",
+      "pass": true,
+      "detail": "products=2/48/4; modes=مبلغ ثابت روی مجموع کالاهای مشمول | به ازای هر واحد کالا | تکرارشونده (ترکیب کامل کالاها); amountDisplay=\"۵۰۰٬۰۰۰\"; legacyScalarInputs=0"
+    },
+    {
+      "id": "U04-combination-authoring-two-products",
+      "pass": true,
+      "detail": "comboRows=2; qty=0; blocked=0; benefitRows=1"
+    },
+    {
+      "id": "U04-scope-change-preserves-blocks-new",
+      "pass": true,
+      "detail": "products=3; modeCombination=true; rows=3; quantities=[\"2\",\"\",\"3\"]; blocked=\"برای همهٔ کالاهای مشمول تعداد مثبت صحیح وارد کنید. باشه\"; rewardPreserved=1"
+    },
+    {
+      "id": "U04-over-fifty-hides-blocks-preserves",
+      "pass": true,
+      "detail": "products=52; modes=مبلغ ثابت روی مجموع کالاهای مشمول | به ازای هر واحد کالا; blockedVisible=1; rewardRows=1; reviewError=true"
+    },
+    {
+      "id": "U04-forty-one-product-pages-preserve",
+      "pass": true,
+      "detail": "products=41; rows=20/20/1; pager1=\"صفحهٔ 1 از 3\"; pager3=\"صفحهٔ 3 از 3\"; page1QtyBack=4"
+    },
+    {
+      "id": "U04-zero-hidden-nine-available",
+      "pass": true,
+      "detail": "canon=0; zeroModes=2; asus=9; comboRows=9; total=\"9 کالای مشمول\""
+    },
+    {
+      "id": "U03-limits-money-input-central",
+      "pass": true,
+      "detail": "capInputs=1; display=\"۱٬۲۰۰٬۰۰۰\""
+    },
+    {
+      "id": "U03-money-en",
+      "pass": true,
+      "detail": "shown=\"1,200,000\" (normalized \"1200000\"); pasted=\"1,200,000\"; invalidKept=\"12,34\" aria-invalid=true"
+    },
+    {
+      "id": "U03-money-ru",
+      "pass": true,
+      "detail": "shown=\"1 200 000\" (normalized \"1 200 000\"); pasted=\"1 200 000\"; invalidKept=\"12,34\" aria-invalid=true"
+    },
+    {
+      "id": "U03-money-fa",
+      "pass": true,
+      "detail": "shown=\"۱٬۲۰۰٬۰۰۰\" (normalized \"1200000\"); pasted=\"۱٬۲۰۰٬۰۰۰\"; invalidKept=\"12,34\" aria-invalid=true"
+    },
+    {
+      "id": "U07-en-1440",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Basic|Items|Conditions|Customers|Benefits|Participation & Funding|Limits|Simulator; modes=3; overflow=1423/1440"
+    },
+    {
+      "id": "U07-en-390",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Basic|Items|Conditions|Customers|Benefits|Participation & Funding|Limits|Simulator; modes=3; overflow=373/390"
+    },
+    {
+      "id": "U07-ru-1440",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Основные сведения|Товары|Условия|Клиенты|Выгоды|Участие и финансирование|Лимиты|Симулятор; modes=3; overflow=1423/1440"
+    },
+    {
+      "id": "U07-ru-390",
+      "pass": true,
+      "detail": "dir=ltr; tabs=Основные сведения|Товары|Условия|Клиенты|Выгоды|Участие и финансирование|Лимиты|Симулятор; modes=3; overflow=373/390"
+    },
+    {
+      "id": "U07-fa-1440",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه|کالاها|شرایط|مشتریان|مزایا|مشارکت و تأمین مالی|محدودیت‌ها|شبیه‌ساز; modes=3; overflow=1423/1440"
+    },
+    {
+      "id": "U07-fa-390",
+      "pass": true,
+      "detail": "dir=rtl; tabs=اطلاعات پایه|کالاها|شرایط|مشتریان|مزایا|مشارکت و تأمین مالی|محدودیت‌ها|شبیه‌ساز; modes=3; overflow=373/390"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "label": "fa1440",
+      "phase": "u01-retry",
+      "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    }
+  ],
+  "network": {
+    "requests": [
+      {
+        "phase": "u01-open",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-open",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-open",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u01-burst",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-burst",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-burst",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 3
+      },
+      {
+        "phase": "u01-burst",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 3
+      },
+      {
+        "phase": "u01-burst",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-burst",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/selected/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-toggle20",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/clear",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-clear-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-56ca-7000-a1c7-b48382904beb/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-confirm-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "GET",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-7b93-7000-a7f3-80842731c453/cancel",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-cancel-pending",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u01-retry",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-retry",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/matching/preview",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/select-all",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/clear",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "GET",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7",
+        "maxArray": 0
+      },
+      {
+        "phase": "u01-bulk",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-860d-7000-9dfb-ae2acc0a62d7/cancel",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/clear",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 3
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/delta",
+        "maxArray": 2
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-998a-7000-b662-5c69618b2737/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-select-sixty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-offpage-invalid",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-offpage-invalid",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-offpage-invalid",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-offpage-invalid",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-ec9e-7000-946f-2d8b32b981e5/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-ec9e-7000-946f-2d8b32b981e5/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-ec9e-7000-946f-2d8b32b981e5/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce7-ec9e-7000-946f-2d8b32b981e5/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-stale-scope",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/matched",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-0672-7000-aa89-7ae1b87ce24e/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-0672-7000-aa89-7ae1b87ce24e/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-0672-7000-aa89-7ae1b87ce24e/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-0672-7000-aa89-7ae1b87ce24e/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-157f-7000-adf4-0e99c21ae57e/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u02-sixty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/candidates/query",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/probe",
+        "maxArray": 5
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-3c76-7000-8aaf-842a863da6e7/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-setup",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-cdf2-7000-907f-998061f3665e/candidates/query",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-cdf2-7000-907f-998061f3665e/probe",
+        "maxArray": 20
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-cdf2-7000-907f-998061f3665e/candidates/query",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-cdf2-7000-907f-998061f3665e/probe",
+        "maxArray": 5
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-cdf2-7000-907f-998061f3665e/delta",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/selections/edit-sessions/01a27ce8-cdf2-7000-907f-998061f3665e/confirm",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-scope-change",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 0
+      },
+      {
+        "phase": "u04-over-fifty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-over-fifty",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-forty-one",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-zero-nine",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 1
+      },
+      {
+        "phase": "u04-zero-nine",
+        "method": "POST",
+        "url": "/v1/admin/promotion-item-scopes/resolve",
+        "maxArray": 1
+      }
+    ],
+    "maxArray": 20,
+    "maxRequestBytes": 811
+  },
+  "failed": [],
+  "unexpectedConsoleErrors": []
+}

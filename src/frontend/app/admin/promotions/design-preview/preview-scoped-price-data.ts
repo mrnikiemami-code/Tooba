@@ -30,6 +30,7 @@ export async function readScopedPriceRows(scope: PreviewItemScope | undefined, c
       || matched.some(row => !row.offerId || !row.productTitle || !row.sellerId || row.currency !== currency || !Number.isSafeInteger(row.amount) || row.amount <= 0)) throw new Error("scope-changed");
   return [...matched.map((row): ScopedPriceRow => ({
     kind: "offer", id: row.offerId, label: row.productTitle, detail: [row.variantLabel, row.sellerName, row.sellerSku].filter(Boolean).join(" · "),
+    variant: row.variantLabel ?? "", seller: row.sellerName || row.sellerSku || row.sellerId,
     currentMinor: row.amount, currency: row.currency, sellerId: row.sellerId,
   })), ...bundles];
 }

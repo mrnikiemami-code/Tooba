@@ -2,7 +2,7 @@
 
 /** TOOBA-S11-A — family-specific benefit fields: SetPrice, gifts, shipping, Cashback, loyalty, repeat. */
 
-import { Badge, Checkbox, Field, Input, Select } from "../../../../design-system";
+import { Badge, Checkbox, Field, Input, MoneyInput, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -135,7 +135,7 @@ function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract
 
 /* ————————————————————— shipping / cashback / loyalty / repeat ————————————————————— */
 
-export function PreviewShippingFields({ reward, locale, messages, onChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void }) {
+export function PreviewShippingFields({ reward, locale, messages, currencyDecimals = 0, onChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; currencyDecimals?: number; onChange: (reward: PreviewReward) => void }) {
   const { registry, m } = useTexts();
   const methodMode = reward.design?.methodMode ?? (reward.targetMethods.length ? "selected" : "all");
   return (
@@ -165,8 +165,8 @@ export function PreviewShippingFields({ reward, locale, messages, onChange }: { 
         ) : null}
         {reward.mode === "fixed" ? (
           <Field id={`${reward.id}-ship-amount`} label={m.amountValue}>
-            <Input type="number" inputMode="numeric" min={0} step={1000} dir="ltr" value={String(reward.amountMinor ?? 0)}
-              onChange={(event) => onChange({ ...reward, amountMinor: Math.max(0, Number(event.target.value) || 0) })} />
+            <MoneyInput value={reward.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`${reward.id}-ship-amount`}
+              onChange={(value, valid) => { if (valid) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
           </Field>
         ) : null}
       </div>
@@ -179,8 +179,8 @@ export function PreviewShippingFields({ reward, locale, messages, onChange }: { 
   );
 }
 
-export function PreviewCashbackFields({ reward, onChange }: { reward: Extract<PreviewReward, { kind: "deferred-credit" }>; onChange: (reward: PreviewReward) => void }) {
-  const { m } = useTexts();
+export function PreviewCashbackFields({ reward, onChange, currencyDecimals = 0 }: { reward: Extract<PreviewReward, { kind: "deferred-credit" }>; onChange: (reward: PreviewReward) => void; currencyDecimals?: number }) {
+  const { registry, m } = useTexts();
   return (
     <div className="space-y-2" data-testid="promotion-preview-cashback">
       <div className="grid gap-2 sm:grid-cols-3">
@@ -197,8 +197,8 @@ export function PreviewCashbackFields({ reward, onChange }: { reward: Extract<Pr
           </Field>
         ) : (
           <Field id={`${reward.id}-cb-amount`} label={m.amountValue}>
-            <Input type="number" inputMode="numeric" min={0} step={1000} dir="ltr" value={String(reward.amountMinor ?? 0)}
-              onChange={(event) => onChange({ ...reward, amountMinor: Math.max(0, Number(event.target.value) || 0) })} />
+            <MoneyInput value={reward.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`${reward.id}-cb-amount`}
+              onChange={(value, valid) => { if (valid) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
           </Field>
         )}
         <Field id={`${reward.id}-cb-dest`} label={m.cbFuture}>

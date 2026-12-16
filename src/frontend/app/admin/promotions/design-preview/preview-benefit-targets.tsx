@@ -2,11 +2,20 @@
 
 /** TOOBA-S11-A — shared target selection for percentage/fixed benefits and value/basis controls. */
 
-import { Button, Field, Input } from "../../../../design-system";
+import { useState } from "react";
+import { Button, Field, Input, MoneyInput } from "../../../../design-system";
 import type { AppGridSelectionSnapshot } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
-import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import type { PreviewFixedCombinationAvailability, PreviewFixedMode } from "./preview-fixed-combination.ts";
+import {
+  PREVIEW_FIXED_COMBINATION_PAGE_SIZE,
+  previewCombinationQuantityValid,
+  previewFixedLegacyAggregate,
+  previewFixedMode,
+  previewSyncCombinationRows,
+} from "./preview-fixed-combination.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
@@ -110,7 +119,7 @@ function fixedInteger(raw: string): number | null | undefined {
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
-export function PreviewFixedAmountField({ reward, currencyLabel, onChange }: { reward: PreviewReward; currencyLabel: string; onChange: (reward: PreviewReward) => void }) {
+export function PreviewFixedAmountField({ reward, currencyLabel, currencyDecimals, onChange }: { reward: PreviewReward; currencyLabel: string; currencyDecimals: number; onChange: (reward: PreviewReward) => void }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   if (reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") return null;
@@ -118,10 +127,9 @@ export function PreviewFixedAmountField({ reward, currencyLabel, onChange }: { r
     <div className="max-w-xs">
       <Field id={`${reward.id}-amount`} label={m.fixedDiscountAmount}>
         <div className="relative min-w-0">
-          <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start pe-20"
-            data-testid={`${reward.id}-amount-input`} value={reward.amountMinor === 0 ? "" : String(reward.amountMinor)} placeholder="0"
-            onChange={event => { const value = fixedInteger(event.target.value); if (value !== undefined) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
-          {currencyLabel ? <span aria-hidden className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted">{currencyLabel}</span> : null}
+          <MoneyInput value={reward.amountMinor} culture={registry.locale.culture} decimalPlaces={currencyDecimals}
+            testId={`${reward.id}-amount-input`} suffix={currencyLabel || undefined}
+            onChange={(value, valid) => { if (!valid) return; onChange({ ...reward, amountMinor: value ?? 0 }); }} />
         </div>
       </Field>
     </div>
@@ -146,32 +154,106 @@ function FixedRadioGroup<T extends string>({ name, label, options, value, onChan
   );
 }
 
-export function PreviewFixedValueFields({ reward, onChange }: { reward: PreviewReward; onChange: (reward: PreviewReward) => void }) {
+export function PreviewFixedValueFields({ reward, onChange, combination }: { reward: PreviewReward; onChange: (reward: PreviewReward) => void; combination?: PreviewFixedCombinationAvailability }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
+  const fmt = new Intl.NumberFormat(registry.locale.culture);
+  const [page, setPage] = useState(0);
   if (reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") return null;
-  const basis = previewFixedBasis(reward);
-  const repeating = basis === "total" && reward.design?.repeatEnabled === true;
+  const design = reward.design;
+  const legacy = previewFixedLegacyAggregate(design);
+  const mode = previewFixedMode(design?.fixedMode, design?.amountBasis);
+  const available = combination?.status === "available" ? combination : null;
+  const switchMode = (next: PreviewFixedMode) => {
+    const quantities = next === "combination" && available
+      ? previewSyncCombinationRows(design?.combinationQuantities, available.products)
+      : undefined;
+    onChange({
+      ...reward,
+      design: {
+        ...design,
+        fixedMode: next,
+        amountBasis: next === "per-unit" ? "per-unit" : "total",
+        repeatEnabled: false,
+        repeatStep: null,
+        combinationQuantities: quantities,
+        combinationScopeFingerprint: next === "combination" && available ? available.fingerprint : undefined,
+      },
+    });
+    setPage(0);
+  };
+  if (legacy) {
+    return (
+      <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/5 p-2" data-testid="promotion-preview-fixed-basis">
+        <div className="space-y-2" data-testid="fixed-legacy-repair">
+          <p role="status" className="text-xs text-warning">{m.fixedLegacyRepair}</p>
+          <div className="flex flex-wrap gap-2">
+            {available ? (
+              <Button type="button" tone="primary" className="min-h-9 px-2 text-xs" data-testid="fixed-legacy-repair-combination" onClick={() => switchMode("combination")}>{m.fixedLegacyRepairCombination}</Button>
+            ) : null}
+            <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="fixed-legacy-repair-once" onClick={() => switchMode("once")}>{m.fixedLegacyRepairOnce}</Button>
+            <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="fixed-legacy-repair-per-unit" onClick={() => switchMode("per-unit")}>{m.fixedLegacyRepairPerUnit}</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const modeOptions: readonly { value: PreviewFixedMode; label: string }[] = [
+    { value: "once", label: m.fixedModeOnce },
+    { value: "per-unit", label: m.fixedModePerUnit },
+    ...(available ? [{ value: "combination" as const, label: m.fixedModeCombination }] : []),
+  ];
+  const rows = mode === "combination" && available ? previewSyncCombinationRows(design?.combinationQuantities, available.products) : [];
+  const pages = Math.max(1, Math.ceil(rows.length / PREVIEW_FIXED_COMBINATION_PAGE_SIZE));
+  const currentPage = Math.min(page, pages - 1);
+  const pageRows = rows.slice(currentPage * PREVIEW_FIXED_COMBINATION_PAGE_SIZE, (currentPage + 1) * PREVIEW_FIXED_COMBINATION_PAGE_SIZE);
+  const setQuantity = (productId: string, quantity: number | null) => {
+    if (!available) return;
+    const nextRows = rows.map((row) => row.productId === productId ? { ...row, quantity } : row);
+    onChange({
+      ...reward,
+      design: { ...design, fixedMode: "combination", amountBasis: "total", repeatEnabled: false, repeatStep: null, combinationQuantities: nextRows, combinationScopeFingerprint: available.fingerprint },
+    });
+  };
   return (
     <div className="space-y-3" data-testid="promotion-preview-fixed-basis">
-      <FixedRadioGroup<"total" | "per-unit"> name={`${reward.id}-basis`} label={m.basisLabel} testId="fixed-basis-radios"
-        options={[{ value: "total", label: m.basisTotal }, { value: "per-unit", label: m.basisPerUnit }]} value={basis}
-        onChange={amountBasis => onChange({ ...reward, design: { ...reward.design, amountBasis, repeatEnabled: amountBasis === "total" && reward.design?.repeatEnabled === true, repeatStep: amountBasis === "total" ? reward.design?.repeatStep : null, repeatCap: amountBasis === "total" ? reward.design?.repeatCap : null } })} />
-      {basis === "total" ? (
-        <>
-          <FixedRadioGroup<"once" | "repeat"> name={`${reward.id}-repeat`} label={m.repeatLabel} testId="fixed-repeat-radios"
-            options={[{ value: "once", label: m.repeatOnce }, { value: "repeat", label: m.repeatTimes }]} value={repeating ? "repeat" : "once"}
-            onChange={mode => onChange({ ...reward, design: { ...reward.design, repeatEnabled: mode === "repeat", repeatStep: mode === "repeat" ? reward.design?.repeatStep : null, repeatCap: mode === "repeat" ? reward.design?.repeatCap : null } })} />
-          {repeating ? (
-            <div className="max-w-xs">
-              <Field id={`${reward.id}-repeat-step`} label={m.fixedRepeatQuantity}>
-                <Input type="text" inputMode="numeric" dir={registry.locale.direction} className="!text-start" data-testid="fixed-repeat-step"
-                  value={reward.design?.repeatStep == null ? "" : String(reward.design.repeatStep)}
-                  onChange={event => { const value = fixedInteger(event.target.value); if (value !== undefined) onChange({ ...reward, design: { ...reward.design, repeatStep: value } }); }} />
-              </Field>
+      <FixedRadioGroup<PreviewFixedMode> name={`${reward.id}-mode`} label={m.fixedModeLabel} testId="fixed-mode-radios"
+        options={modeOptions} value={mode} onChange={switchMode} />
+      {mode === "combination" && !available ? (
+        <p role="status" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-xs text-warning" data-testid="fixed-combination-blocked">
+          {combination?.status === "hidden" && combination.reason === "ambiguous" ? m.fixedCombinationAmbiguous : m.fixedCombinationBlocked}
+        </p>
+      ) : null}
+      {mode === "combination" && available ? (
+        <div className="space-y-2" data-testid="fixed-combination-editor">
+          <p className="text-xs font-medium text-muted" data-testid="fixed-combination-total">{promotionPreviewText(m.fixedCombinationProductCount, { count: fmt.format(available.products.length) })}</p>
+          <div className="space-y-1.5" data-testid="fixed-combination-rows">
+            {pageRows.map((row) => (
+              <div key={row.productId} data-testid={`fixed-combo-row-${row.productId}`} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border p-2">
+                <span className="min-w-0 break-words text-sm">{row.productName}</span>
+                <label className="flex shrink-0 items-center gap-1">
+                  <span className="sr-only">{m.fixedCombinationQuantityLabel}</span>
+                  <Input type="text" inputMode="numeric" dir="ltr" className="!w-24 !min-h-9 !text-center"
+                    aria-label={`${m.fixedCombinationQuantityLabel} ${row.productName}`} data-testid={`fixed-combo-qty-${row.productId}`}
+                    value={row.quantity == null ? "" : String(row.quantity)} placeholder="—"
+                    onChange={(event) => {
+                      const value = fixedInteger(event.target.value);
+                      if (value === undefined) return;
+                      if (value !== null && !previewCombinationQuantityValid(value)) return;
+                      setQuantity(row.productId, value);
+                    }} />
+                </label>
+              </div>
+            ))}
+          </div>
+          {pages > 1 ? (
+            <div className="flex items-center justify-between gap-2" data-testid="fixed-combination-pagination">
+              <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" disabled={currentPage <= 0} onClick={() => setPage(currentPage - 1)} data-testid="fixed-combo-prev">{m.fixedCombinationPrev}</Button>
+              <span className="text-xs text-muted" data-testid="fixed-combo-page">{promotionPreviewText(m.fixedCombinationPage, { page: fmt.format(currentPage + 1), pages: fmt.format(pages) })}</span>
+              <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" disabled={currentPage >= pages - 1} onClick={() => setPage(currentPage + 1)} data-testid="fixed-combo-next">{m.fixedCombinationNext}</Button>
             </div>
           ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   );

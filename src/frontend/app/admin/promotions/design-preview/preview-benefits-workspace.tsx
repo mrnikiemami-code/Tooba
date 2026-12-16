@@ -23,6 +23,7 @@ import {
 } from "./preview-model-benefits-v2.ts";
 import { PreviewBenefitTypeEditor } from "./preview-benefit-type-editor.tsx";
 import { previewRuleSelectsItems } from "./preview-model-final-preview.ts";
+import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
 import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
 import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
 
@@ -79,12 +80,13 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, currencyLabel, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState,
+  rewards, condition, currency, currencyLabel, currencyDecimals = 0, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState,
 }: {
   rewards: readonly PreviewReward[];
   condition: PreviewConditionNode;
   currency: string;
   currencyLabel: string;
+  currencyDecimals?: number;
   sellerId?: string;
   edition: "single-store" | "marketplace-platform" | "marketplace-seller";
   locale: PreviewLocale;
@@ -225,6 +227,8 @@ export function PreviewBenefitsWorkspace({
         case "price-seller-scope": return m.spOfferSellerScope;
         case "price-exceeds-current": return m.spPriceExceedsCurrent;
         case "price-cap-invalid": return m.spQtyCapInvalid;
+        case "repeat-legacy-repair": return m.fixedLegacyRepair;
+        case "repeat-invalid": return m.fixedCombinationQuantityRequired;
         case "bundle-catalog-invalid": return m.spBundleUnsupported;
         case "bundle-currency": return m.spBundleCurrencyMismatch;
         case "bundle-campaign-currency": return m.spCampaignCurrencyMissing;
@@ -239,6 +243,21 @@ export function PreviewBenefitsWorkspace({
   const validateDraft = (draft: PreviewReward): boolean => {
     const matchedInvalid = !scopeManaged && (draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
     const issues = previewBenefitBlockingIssues(draft, { currency, sellerId, scopeManaged });
+    if ((draft.kind === "line-fixed" || draft.kind === "cart-fixed") && draft.design?.fixedMode === "combination") {
+      const availability = previewFixedCombinationAvailability(itemScope, scopeState);
+      if (availability.status !== "available") {
+        setBlocked(availability.reason === "ambiguous" ? m.fixedCombinationAmbiguous : m.fixedCombinationBlocked);
+        return false;
+      }
+      if (!previewCombinationRowsValid(draft.design.combinationQuantities, availability.products)) {
+        setBlocked(m.fixedCombinationQuantityRequired);
+        return false;
+      }
+      if (draft.design.combinationScopeFingerprint !== availability.fingerprint) {
+        setBlocked(m.fixedCombinationStale);
+        return false;
+      }
+    }
     const designIssues = previewBenefitBlockingDesignIssues(draft).filter((issue) => !(scopeManaged && issue === "target-incomplete"));
     if (issues.length > 0 || designIssues.length > 0 || matchedInvalid) {
       setBlocked(matchedInvalid && issues.length === 0 && designIssues.length === 0 ? m.targetMatchedDisabled : issueText(issues));
@@ -402,7 +421,7 @@ export function PreviewBenefitsWorkspace({
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
                   ) : (
                     <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
-                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} onChange={patchDraft} sellerId={sellerId}
+                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={patchDraft} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
                       scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
                       itemScope={itemScope} sellerPreviewId={sellerId ?? null} scopeState={scopeState} />

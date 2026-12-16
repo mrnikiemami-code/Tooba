@@ -41,3 +41,5 @@ Deliver a simple, stable promotion authoring preview: no visual button flicker o
 
 ## Constraints / closure
 Existing branch/worktree only; no new host/port/DB, no force push, no unnecessary Docker rebuild, no cross-module SQL expansion, no destructive cleanup, no fake evidence. Use shared components and central registry. No intermediate approval or execution loops. Deliver completed safe work and precise blockers if any. Final status READY_FOR_OWNER_UAT_03 only if required gates pass. Preview http://localhost:3000/fa/admin/promotions/design-preview. Stop after final delivery.
+
+Closure (2026-12-15): implementation and Chromium acceptance completed on the existing preview; see `evidence/uat-03/CLOSURE.md`. Status: READY_FOR_OWNER_UAT_03.

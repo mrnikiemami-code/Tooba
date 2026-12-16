@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button, Field, Input, MessageBox } from "../../../../design-system";
+import { Button, Field, MessageBox, MoneyInput } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
@@ -8,19 +8,15 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { previewBundleDefinition } from "./preview-model-set-price.ts";
+import { PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
 import { scopedPriceAvailable, scopedPriceDraft, scopedPriceKey, scopedPriceValid, scopedRewardPriceMap, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 
-function priceNumber(raw: string): number | undefined {
-  const value = raw.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-  if (!/^\d*$/.test(value)) return undefined;
-  const n = Number(value);
-  return Number.isSafeInteger(n) ? n : undefined;
-}
+const PAGE_SIZE = 20;
 type Loaded = { key: string; rows: ScopedPriceRow[] | null; failed: boolean };
-export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, currencyLabel, sellerId, onChange }: {
+export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, currencyLabel, decimalPlaces = 0, sellerId, onChange }: {
   reward: PreviewReward; scope?: PreviewItemScope; scopeState?: ItemScopeResolutionState; currency: string; currencyLabel: string;
-  sellerId?: string | null; onChange: (reward: PreviewReward) => void;
+  decimalPlaces?: number; sellerId?: string | null; onChange: (reward: PreviewReward) => void;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -30,7 +26,8 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   const fingerprint = scopeState?.status === "ready" ? scopeState.result.fingerprint : "";
   const loadKey = JSON.stringify([scopeKey, fingerprint, registry.locale.culture]);
   const [loaded, setLoaded] = useState<Loaded>({ key: "", rows: null, failed: false });
-  const [groupPrice, setGroupPrice] = useState(0);
+  const [groupPrice, setGroupPrice] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
   useEffect(() => {
     if (!available) return;
@@ -42,7 +39,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
       if (alive) setLoaded({ key: loadKey, rows: null, failed: true });
     });
     return () => { alive = false; controller.abort(); };
-    // Only commercial scope identity and culture control the read; price keystrokes must not reload rows.
+    // Only commercial scope identity and culture control the read; price keystrokes and paging never reload rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadKey, available]);
   if (!available) return <p role="status" className="text-sm text-muted">{m.spScopeLimit60}</p>;
@@ -51,6 +48,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   const values = scopedRewardPriceMap(reward);
   const update = (next: Record<string, number>) => onChange(scopedPriceDraft(reward, rows, next, scopeKey));
   const applyGroup = () => {
+    if (groupPrice === null || groupPrice <= 0) return;
     const next = { ...values };
     let skipped = 0;
     for (const row of rows) {
@@ -61,31 +59,72 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
     if (skipped) setFeedback(promotionPreviewText(m.spGroupSkipped, { count: fmt.format(skipped) }));
   };
   const money = (n: number) => fmt.format(n) + (currencyLabel ? " " + currencyLabel : "");
-  const priceInput = (value: number, change: (n: number) => void, testId: string) => <Input type="text" inputMode="numeric" className="!text-start" value={value > 0 ? String(value) : ""} placeholder="0" data-testid={testId}
-    onChange={event => { const parsed = priceNumber(event.target.value); if (parsed !== undefined) change(parsed); }} />;
-  return <div className="min-w-0 space-y-3" data-testid="scoped-setprice-table">
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageRows = rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const rowLabel = (row: ScopedPriceRow) => row.kind === "bundle"
+    ? resolveRegistryFixtureLabel(previewBundleDefinition(row.id)?.labels, registry, row.label)
+    : row.label;
+  const sellerLabel = (row: ScopedPriceRow) => {
+    if (row.kind === "bundle") {
+      const seller = PREVIEW_SELLERS.find((entry) => entry.id === row.sellerId);
+      return resolveRegistryFixtureLabel(seller?.labels, registry, m.dash);
+    }
+    return row.seller || row.sellerId || m.dash;
+  };
+  return <div className="min-w-0 space-y-3" data-testid="scoped-setprice-table" data-page={currentPage + 1} data-pages={pageCount}>
     <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3">
       <div className="w-full max-w-xs">
-        <Field id={reward.id + "-group-price"} label={m.spGroupPrice}>{priceInput(groupPrice, setGroupPrice, "sp-group-price")}</Field>
+        <Field id={reward.id + "-group-price"} label={m.spGroupPrice}>
+          <MoneyInput value={groupPrice} culture={registry.locale.culture} decimalPlaces={decimalPlaces} testId="sp-group-price"
+            ariaLabel={m.spGroupPrice} placeholder="0"
+            onChange={(value, valid) => { if (valid) setGroupPrice(value); }} />
+        </Field>
       </div>
-      <Button type="button" disabled={groupPrice <= 0} onClick={applyGroup} data-testid="sp-group-apply">{m.spApplyGroupPrice}</Button>
+      <Button type="button" disabled={groupPrice === null || groupPrice <= 0} onClick={applyGroup} data-testid="sp-group-apply">{m.spApplyGroupPrice}</Button>
+      <span className="ms-auto text-xs text-muted" data-testid="sp-total-count">{promotionPreviewText(m.spTotal, { count: fmt.format(rows.length) })}</span>
     </div>
     {rows.some(row => row.kind === "bundle") ? <p className="text-xs text-muted">{m.spBundlePreviewOnly}</p> : null}
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-start text-sm">
-        <thead className="bg-secondary/30"><tr><th className="p-3 text-start">{m.itemsColProduct}</th><th className="p-3 text-start">{m.spCurrent}</th><th className="p-3 text-start">{m.spSpecial}</th></tr></thead>
-        <tbody>{rows.map((row, i) => {
+      <table className="w-full min-w-[560px] text-start text-sm">
+        <thead className="bg-secondary/30">
+          <tr>
+            <th className="p-2 text-start">{m.spColItem}</th>
+            <th className="p-2 text-start">{m.spColVariation}</th>
+            <th className="p-2 text-start">{m.spColSeller}</th>
+            <th className="p-2 text-start">{m.spCurrent}</th>
+            <th className="p-2 text-start">{m.spSpecial}</th>
+          </tr>
+        </thead>
+        <tbody>{pageRows.map((row, index) => {
           const key = scopedPriceKey(row);
           const value = values[key] ?? 0;
-          const label = row.kind === "bundle" ? resolveRegistryFixtureLabel(previewBundleDefinition(row.id)?.labels, registry, row.label) : row.label;
-          return <tr key={key} className="border-t border-border" data-testid={"sp-price-row-" + row.kind}>
-            <td className="min-w-40 p-3"><div className="font-semibold">{label}</div><div className="text-xs text-muted">{row.kind === "bundle" ? m.spBundle : row.detail}</div></td>
-            <td className="whitespace-nowrap p-3 tabular-nums">{money(row.currentMinor)}</td>
-            <td className="min-w-32 p-3"><div className="max-w-xs">{priceInput(value, n => update({ ...values, [key]: n }), "sp-row-price-" + i)}</div>{value > 0 && !scopedPriceValid(value, row.currentMinor) ? <span className="text-xs text-danger">{m.spPriceExceedsCurrent}</span> : null}</td>
+          const globalIndex = currentPage * PAGE_SIZE + index;
+          const invalidValue = value > 0 && !scopedPriceValid(value, row.currentMinor);
+          return <tr key={key} className="border-t border-border" data-testid={"sp-price-row-" + row.kind} data-row-key={key}>
+            <td className="min-w-36 p-2"><div className="font-semibold break-words">{rowLabel(row)}</div>{row.kind === "bundle" ? <div className="text-xs text-muted">{m.spBundle}</div> : null}</td>
+            <td className="min-w-24 p-2 text-xs text-muted break-words">{row.kind === "bundle" ? m.dash : (row.variant || m.dash)}</td>
+            <td className="min-w-24 p-2 text-xs text-muted break-words">{sellerLabel(row)}</td>
+            <td className="whitespace-nowrap p-2 tabular-nums">{money(row.currentMinor)}</td>
+            <td className="min-w-32 p-2">
+              <div className="max-w-40">
+                <MoneyInput value={value > 0 ? value : null} culture={registry.locale.culture} decimalPlaces={decimalPlaces}
+                  testId={"sp-row-price-" + globalIndex} ariaLabel={m.spSpecial + " " + rowLabel(row)} placeholder="0"
+                  onChange={(next, valid) => { if (!valid) return; update({ ...values, [key]: next ?? 0 }); }} />
+              </div>
+              {invalidValue ? <span className="text-xs text-danger" data-testid={"sp-row-invalid-" + globalIndex}>{m.spPriceExceedsCurrent}</span> : null}
+            </td>
           </tr>;
         })}</tbody>
       </table>
     </div>
+    {pageCount > 1 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="sp-pagination">
+        <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" disabled={currentPage <= 0} onClick={() => setPage(currentPage - 1)} data-testid="sp-pager-prev">{m.spPrev}</Button>
+        <span className="text-xs text-muted" data-testid="sp-pager-page">{promotionPreviewText(m.spPage, { page: fmt.format(currentPage + 1), pages: fmt.format(pageCount) })}</span>
+        <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)} data-testid="sp-pager-next">{m.spNext}</Button>
+      </div>
+    ) : null}
     <MessageBox open={feedback !== null} title={m.spSpecial} text={feedback ?? ""} onClose={() => setFeedback(null)} testId="sp-group-feedback"
       actions={<Button type="button" onClick={() => setFeedback(null)}>{m.itemsViewClose}</Button>} />
   </div>;

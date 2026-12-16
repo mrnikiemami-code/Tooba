@@ -105,3 +105,5 @@ export type {
 
 export { SearchableSelect } from "./primitives/searchable-select";
 export type { SearchableSelectOption } from "./primitives/searchable-select";
+
+export { MoneyInput } from "./primitives/money-input";

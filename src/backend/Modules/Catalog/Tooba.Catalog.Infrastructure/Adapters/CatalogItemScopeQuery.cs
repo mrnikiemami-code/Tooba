@@ -154,7 +154,7 @@ public sealed class CatalogItemScopeQuery(CatalogDbContext db) : ICatalogItemSco
             }
         }
         if (productIds.Count == 0) return new CatalogItemScopeProductSummary(0, []);
-        if (productIds.Count > 20) return new CatalogItemScopeProductSummary(productIds.Count, []);
+        if (productIds.Count > 50) return new CatalogItemScopeProductSummary(productIds.Count, []);
         var names = await ResolveNamesAsync(productIds, CatalogLocalizedOwnerKind.Product, locale, token);
         var rows = productIds
             .Select(id => new CatalogItemScopeProductRow(id, names.GetValueOrDefault(id) ?? ""))

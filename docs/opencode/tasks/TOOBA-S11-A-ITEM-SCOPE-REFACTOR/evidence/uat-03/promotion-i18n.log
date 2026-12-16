@@ -1,0 +1,30 @@
+
+> tooba-web@0.0.1 test:promotion-i18n
+> node --experimental-strip-types --test lib/i18n/registry-locale-model.test.ts lib/i18n/promotion-economic-messages.test.ts
+
+(node:14600) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-economic-messages.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ economic resources resolve fa/en/ru from the registry culture and fall back to en (0.7619ms)
+✔ all three resource maps expose exactly the same keys (0.5174ms)
+✔ templates substitute named values without touching other text (0.1324ms)
+(node:37304) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/registry-locale-model.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ registry—not two-letter guesses—owns enabled locale, prefix, direction and calendar (0.7337ms)
+✔ malformed active registry rows do not become enabled fake languages (0.1969ms)
+✔ panel language switching preserves offer identity, seller context and tab (0.185ms)
+✔ active registry exposes owner language identity without inventing one for fallback (0.1039ms)
+✔ promotion sample labels use arbitrary registry identities for ten languages without a two-language branch (0.5993ms)
+✔ promotion benefit source guard: sample label resolution stays in the central registry helper (1.2739ms)
+✔ SetPrice authoring keeps rejection copy central and language-neutral (2.2273ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 102.0948

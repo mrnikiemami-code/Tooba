@@ -2,7 +2,7 @@
 
 /** BENEFITS-V2 — compact tier subeditor inside the shared benefit dialog (no separate main-screen tier section). */
 
-import { Badge, Button, Checkbox, Field, Input, Select } from "../../../../design-system";
+import { Badge, Button, Checkbox, Field, Input, MoneyInput, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -27,9 +27,10 @@ const offerOptions = (registry: RegistryLocaleState) => PREVIEW_OFFERS.map((offe
   label: resolveRegistryFixtureLabel(offer.labels, registry, offer.id),
 }));
 
-export function PreviewTierBenefitEditor({ reward, currency, onChange }: {
+export function PreviewTierBenefitEditor({ reward, currency, currencyDecimals = 0, onChange }: {
   reward: TierReward;
   currency: string;
+  currencyDecimals?: number;
   onChange: (reward: PreviewReward) => void;
 }) {
   const registry = useRegistryLocale();
@@ -125,9 +126,8 @@ export function PreviewTierBenefitEditor({ reward, currency, onChange }: {
                         onChange={(event) => patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, percentageBps: Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100 } : item))} />
                     ) : component.kind === "fixed" ? (
                       <div className="flex items-center gap-1">
-                        <Input type="number" inputMode="numeric" min={0} step={1000} dir="ltr" data-testid={`tier-component-value-${index}-${componentIndex}`}
-                          value={String(component.amountMinor ?? 0)}
-                          onChange={(event) => patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, amountMinor: Math.max(0, Number(event.target.value) || 0) } : item))} />
+                        <MoneyInput value={component.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`tier-component-value-${index}-${componentIndex}`}
+                          onChange={(value, valid) => { if (valid) patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, amountMinor: value ?? 0 } : item)); }} />
                         <Badge tone="info">{currency}</Badge>
                       </div>
                     ) : (

@@ -10,6 +10,8 @@ export type ScopedPriceRow = {
   id: string;
   label: string;
   detail: string;
+  variant?: string;
+  seller?: string;
   currentMinor: number;
   currency: string;
   sellerId: string;
@@ -48,7 +50,7 @@ export function scopedBundleRows(scope: PreviewItemScope | null | undefined, cur
     if (!previewBundleSupported(bundle) || bundle.currency !== currency || (sellerId && bundle.sellerPartyId !== sellerId)) throw new Error("bundle-invalid");
     const currentMinor = previewBundleApplicableNormal(bundle);
     if (currentMinor === null || !Number.isSafeInteger(currentMinor) || currentMinor <= 0) throw new Error("bundle-invalid");
-    return { kind: "bundle", id, label: Object.values(bundle.labels)[0] ?? id, detail: "", currentMinor, currency, sellerId: bundle.sellerPartyId, version: bundle.version };
+    return { kind: "bundle", id, label: Object.values(bundle.labels)[0] ?? id, detail: "", variant: "", seller: "", currentMinor, currency, sellerId: bundle.sellerPartyId, version: bundle.version };
   });
 }
 export function scopedRewardPriceMap(reward: PreviewReward): Record<string, number> {

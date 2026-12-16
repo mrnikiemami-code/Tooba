@@ -2,7 +2,13 @@
  * TOOBA-PROMOTION-P0 — مجموعهٔ reward، خانوادهٔ سود، شکل هدیه و محاسبهٔ ناب reward.
  */
 import type { PreviewCartLine, PreviewLineSelector } from "./preview-model-cart.ts";
-import { previewLineTotal, previewSelectLines } from "./preview-model-cart.ts";
+import { previewCartLineProductId, previewLineTotal, previewSelectLines } from "./preview-model-cart.ts";
+import {
+  previewFixedCombinationRepetitions,
+  previewFixedLegacyAggregate,
+  previewFixedMode,
+  previewPurchasedUnitsByProduct,
+} from "./preview-fixed-combination.ts";
 import type { PreviewFacts } from "./preview-model-eval.ts";
 import type { PreviewFundedAmounts, PreviewFundingSplit } from "./preview-model-money.ts";
 import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate, previewApplyRate, previewFundingIsValid, previewSplitFunding } from "./preview-model-money.ts";
@@ -88,6 +94,11 @@ export type PreviewRewardDesign = {
   repeatStep?: number | null;
   repeatCap?: number | null;
   repeatEnabled?: boolean;
+  /** UAT-03 fixed amount authoring: three direct modes; absence means legacy/once. */
+  fixedMode?: "once" | "per-unit" | "combination";
+  /** Complete-combination required quantities, one row per distinct eligible product (stable product id). */
+  combinationQuantities?: import("./preview-fixed-combination.ts").PreviewCombinationRow[];
+  combinationScopeFingerprint?: string;
 };
 
 type PreviewRewardBase = { id: string; funding: PreviewFundingSplit; design?: PreviewRewardDesign };
@@ -343,10 +354,25 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       if (context.scopeOfferIds) {
         const lines = context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId));
         if (lines.length === 0) { evidence.push("no-target-lines"); break; }
-        if (reward.design?.amountBasis === "per-unit") {
+        const fixedMode = previewFixedMode(reward.design?.fixedMode, reward.design?.amountBasis);
+        const legacyAggregate = previewFixedLegacyAggregate(reward.design);
+        if (fixedMode === "per-unit" && !legacyAggregate) {
           allocations = lines.map((line) => ({ lineId: line.id, amountMinor: Math.min(previewLineTotal(line), reward.amountMinor * line.quantity) }));
           benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
+        } else if (fixedMode === "combination" && !legacyAggregate) {
+          const eligibleMinor = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
+          const repetitions = previewFixedCombinationRepetitions(
+            reward.design?.combinationQuantities,
+            previewPurchasedUnitsByProduct(lines, previewCartLineProductId),
+          );
+          const cap = reward.design?.repeatCap;
+          const times = cap != null ? (Number.isSafeInteger(cap) && cap > 0 ? Math.min(repetitions, cap) : 0) : repetitions;
+          benefitMinor = Math.min(eligibleMinor, reward.amountMinor * times);
+          evidence.push(`fixed-combination:${times}`);
+          allocations = previewAllocateOverLines(benefitMinor, lines);
         } else {
+          // Historical aggregate repeat computation is preserved for legacy read behaviour only; new
+          // authoring validates it as needing explicit repair instead of translating the scalar step.
           const eligibleMinor = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
           const step = reward.design?.repeatStep;
           const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
