@@ -407,7 +407,7 @@ export function PreviewConditionBuilder({
           maxNodes={Math.max(1, PREVIEW_TREE_MAX_NODES - nestedSelectorMetrics.nodeCount)}
           createGroupId={() => previewNextNodeId(root, "group")}
           renderConditionLabel={(predicate) => predicate.ownerCondition
-            ? ownerConditionLabel(predicate.ownerCondition.type, locale)
+            ? (predicate.ownerCondition.type === "qualifyingQuantity" ? pm.quantityMinimumTitle : ownerConditionLabel(predicate.ownerCondition.type, locale))
             : previewFactLabel(predicate.field, locale)}
           renderConditionOperator={({ value: predicate, onChange: update, disabled }) => {
             if (previewConditionIsItemPredicate(predicate)) return null;
