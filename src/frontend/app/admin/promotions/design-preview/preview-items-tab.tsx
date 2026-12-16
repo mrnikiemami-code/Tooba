@@ -362,7 +362,6 @@ export function PreviewItemsTab({
     <section className="min-w-0 space-y-3 text-start" dir={registry.locale.direction} lang={registry.locale.culture} data-testid="promotion-items-tab">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-black text-foreground">{pm.itemsTitle}</h2>
-        <span className="text-xs font-medium text-muted" data-testid="items-active-rule">{rule.name?.trim() || pm.itemsRuleFallbackName}</span>
       </div>
       <fieldset className="min-w-0 space-y-2 rounded-lg border border-border p-2">
         <legend className="px-1 text-[11px] font-bold text-muted">{pm.itemsModeLabel}</legend>
