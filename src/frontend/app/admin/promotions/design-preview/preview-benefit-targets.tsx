@@ -11,6 +11,7 @@ import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../l
 import type { PreviewFixedCombinationAvailability, PreviewFixedMode } from "./preview-fixed-combination.ts";
 import {
   PREVIEW_FIXED_COMBINATION_PAGE_SIZE,
+  PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS,
   previewCombinationQuantityValid,
   previewFixedLegacyAggregate,
   previewFixedMode,
@@ -167,6 +168,14 @@ export function PreviewFixedValueFields({ reward, onChange, combination }: { rew
   const legacy = previewFixedLegacyAggregate(design);
   const mode = previewFixedMode(design?.fixedMode, design?.amountBasis);
   const available = combination?.status === "available" ? combination : null;
+  const unavailable = combination?.status === "hidden" ? combination : null;
+  const unavailableText = unavailable?.reason === "too-many" && unavailable.productCount !== undefined
+    ? promotionPreviewText(m.fixedCombinationTooMany, { limit: fmt.format(PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS), count: fmt.format(unavailable.productCount) })
+    : unavailable?.reason === "ambiguous" ? m.fixedCombinationAmbiguous
+    : unavailable?.reason === "scope" || unavailable?.reason === "zero" ? m.fixedCombinationSelectItems
+    : unavailable?.pending ? m.quantityScopePending
+    : m.fixedCombinationNoProducts;
+  const unavailableIsError = mode === "combination" || unavailable?.reason === "too-many" || unavailable?.reason === "ambiguous";
   const switchMode = (next: PreviewFixedMode) => {
     const quantities = next === "combination" && available
       ? previewSyncCombinationRows(design?.combinationQuantities, available.products)
@@ -222,9 +231,9 @@ export function PreviewFixedValueFields({ reward, onChange, combination }: { rew
     <div className="space-y-3" data-testid="promotion-preview-fixed-basis">
       <FixedRadioGroup<PreviewFixedMode> name={`${reward.id}-mode`} label={m.fixedModeLabel} testId="fixed-mode-radios"
         options={modeOptions} value={mode} onChange={switchMode} />
-      {mode === "combination" && !available ? (
-        <p role="status" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-xs text-warning" data-testid="fixed-combination-blocked">
-          {combination?.status === "hidden" && combination.reason === "ambiguous" ? m.fixedCombinationAmbiguous : m.fixedCombinationBlocked}
+      {unavailable ? (
+        <p role={unavailableIsError && !unavailable.pending ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${unavailableIsError && !unavailable.pending ? "border-danger/40 bg-danger/5 text-danger font-medium" : "border-border bg-secondary/30 text-muted"}`} data-testid={mode === "combination" ? "fixed-combination-blocked" : "fixed-combination-unavailable"}>
+          {unavailableText}
         </p>
       ) : null}
       {mode === "combination" && available ? (
