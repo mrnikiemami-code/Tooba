@@ -106,6 +106,7 @@ export function PreviewBenefitsWorkspace({
   const matchedAvailable = previewRuleSelectsItems(condition);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [moneyInvalid, setMoneyInvalid] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState<PreviewSelectionStale | null>(null);
@@ -192,18 +193,20 @@ export function PreviewBenefitsWorkspace({
     if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") return m.tierBasis;
     return "";
   };
-  const openAdd = () => { setDialog({ step: "catalog" }); };
+  const openAdd = () => { setMoneyInvalid(false); setDialog({ step: "catalog" }); };
   const openEdit = (reward: PreviewReward) => {
     const type = previewBenefitUiType(reward);
     if (type === "set-price" && !priceAvailable) { setBlocked(m.spScopeLimit60); return; }
+    setMoneyInvalid(false);
     setDialog({ step: "edit", type, draft: structuredClone(reward), isNew: false });
   };
   const startEditor = (type: PreviewBenefitUiType) => {
     if (type === "set-price" && !priceAvailable) { setBlocked(m.spScopeLimit60); return; }
     const id = `benefit-${crypto.randomUUID()}`;
+    setMoneyInvalid(false);
     setDialog({ step: "edit", type, draft: previewNewBenefitDraft(type, id, matchedAvailable), isNew: true });
   };
-  const cancelDialog = () => { setDialog(null); setBlocked(null); };
+  const cancelDialog = () => { setDialog(null); setBlocked(null); setMoneyInvalid(false); };
   const patchDraft = (next: PreviewReward) => {
     setDialog((current) => current && current.step === "edit" ? { ...current, draft: next } : current);
   };
@@ -241,6 +244,7 @@ export function PreviewBenefitsWorkspace({
     return m.benefitSaveBlocked;
   };
   const validateDraft = (draft: PreviewReward): boolean => {
+    if (moneyInvalid) { setBlocked(m.moneyInvalidInput); return false; }
     const matchedInvalid = !scopeManaged && (draft as { design?: { targetMode?: string } }).design?.targetMode === "matched" && !matchedAvailable;
     const issues = previewBenefitBlockingIssues(draft, { currency, sellerId, scopeManaged });
     if ((draft.kind === "line-fixed" || draft.kind === "cart-fixed") && draft.design?.fixedMode === "combination") {
@@ -271,6 +275,7 @@ export function PreviewBenefitsWorkspace({
     else onChange(rewards.map((reward) => reward.id === draft.id ? draft : reward));
     setDialog(null);
     setStale(null);
+    setMoneyInvalid(false);
     toast(m.benefitSaved);
   };
   const staleText = (result: BenefitOfferSelectionRevalidation): string => {
@@ -421,7 +426,7 @@ export function PreviewBenefitsWorkspace({
                     <div data-testid="benefit-editor-legacy"><p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.legacyBenefitNote}</p></div>
                   ) : (
                     <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
-                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={patchDraft} sellerId={sellerId}
+                      matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={patchDraft} onMoneyInvalidChange={setMoneyInvalid} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
                       scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
                       itemScope={itemScope} sellerPreviewId={sellerId ?? null} scopeState={scopeState} />

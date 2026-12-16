@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 
 /** BENEFITS-V2 — compact tier subeditor inside the shared benefit dialog (no separate main-screen tier section). */
 
@@ -27,13 +28,16 @@ const offerOptions = (registry: RegistryLocaleState) => PREVIEW_OFFERS.map((offe
   label: resolveRegistryFixtureLabel(offer.labels, registry, offer.id),
 }));
 
-export function PreviewTierBenefitEditor({ reward, currency, currencyDecimals = 0, onChange }: {
+export function PreviewTierBenefitEditor({ reward, currency, currencyDecimals = 0, onChange, onInvalidChange }: {
   reward: TierReward;
   currency: string;
   currencyDecimals?: number;
   onChange: (reward: PreviewReward) => void;
+  onInvalidChange?: (invalid: boolean) => void;
 }) {
   const registry = useRegistryLocale();
+  const [invalidComponents, setInvalidComponents] = useState<Record<string, string>>({});
+  useEffect(() => { onInvalidChange?.(Object.keys(invalidComponents).length > 0); }, [invalidComponents, onInvalidChange]);
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const options = offerOptions(registry);
   const basis: "quantity" | "amount" = reward.kind === "quantity-tier" ? "quantity" : "amount";
@@ -127,6 +131,8 @@ export function PreviewTierBenefitEditor({ reward, currency, currencyDecimals = 
                     ) : component.kind === "fixed" ? (
                       <div className="flex items-center gap-1">
                         <MoneyInput value={component.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`tier-component-value-${index}-${componentIndex}`}
+                          invalidText={invalidComponents[`${index}-${componentIndex}`] ?? null}
+                          onInvalidTextChange={(text) => setInvalidComponents((previous) => { const next = { ...previous }; const key = `${index}-${componentIndex}`; if (text === null) delete next[key]; else next[key] = text; return next; })}
                           onChange={(value, valid) => { if (valid) patchComponents(index, components.map((item, i) => i === componentIndex ? { ...item, amountMinor: value ?? 0 } : item)); }} />
                         <Badge tone="info">{currency}</Badge>
                       </div>

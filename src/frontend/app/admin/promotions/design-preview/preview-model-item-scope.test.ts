@@ -380,10 +380,10 @@ test("G06: conditions only gate eligibility; qualifying quantity is distinct fro
   assert.equal(previewSimulate({ campaigns: [cartAmount], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 60_000);
   // qualifying quantity references the Items scope (1), not total cart quantity (5)
   const qualifying = base();
-  qualifying.rules = [{ ...qualifying.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { productQuantities: [{ productId: "product-scoped-a", productName: "Scoped A", quantity: 2 }] }), "quantity") }];
+  qualifying.rules = [{ ...qualifying.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { operator: "gte", productQuantities: [{ productId: "product-scoped-a", productName: "Scoped A", quantity: 2 }] }), "quantity") }];
   assert.equal(previewSimulate({ campaigns: [qualifying], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 0);
   const qualifyingOk = base();
-  qualifyingOk.rules = [{ ...qualifyingOk.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { productQuantities: [{ productId: "product-scoped-a", productName: "Scoped A", quantity: 1 }] }), "quantity") }];
+  qualifyingOk.rules = [{ ...qualifyingOk.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { operator: "gte", productQuantities: [{ productId: "product-scoped-a", productName: "Scoped A", quantity: 1 }] }), "quantity") }];
   assert.equal(previewSimulate({ campaigns: [qualifyingOk], cart, couponCode: null, edition: "single-store" }).order.lineDiscountMinor, 60_000);
   const legacyAggregate = base();
   legacyAggregate.rules = [{ ...legacyAggregate.rules![0]!, condition: condTree("c", ownerCond("qualifyingQuantity", { operator: "gte", from: "1", usesItemScope: true }), "quantity") }];

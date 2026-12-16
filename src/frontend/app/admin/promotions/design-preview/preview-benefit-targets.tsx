@@ -2,7 +2,7 @@
 
 /** TOOBA-S11-A — shared target selection for percentage/fixed benefits and value/basis controls. */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Field, Input, MoneyInput } from "../../../../design-system";
 import type { AppGridSelectionSnapshot } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
@@ -119,8 +119,10 @@ function fixedInteger(raw: string): number | null | undefined {
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
-export function PreviewFixedAmountField({ reward, currencyLabel, currencyDecimals, onChange }: { reward: PreviewReward; currencyLabel: string; currencyDecimals: number; onChange: (reward: PreviewReward) => void }) {
+export function PreviewFixedAmountField({ reward, currencyLabel, currencyDecimals, onChange, onInvalidChange }: { reward: PreviewReward; currencyLabel: string; currencyDecimals: number; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void }) {
   const registry = useRegistryLocale();
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => { onInvalidChange?.(invalid); }, [invalid, onInvalidChange]);
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   if (reward.kind !== "line-fixed" && reward.kind !== "cart-fixed") return null;
   return (
@@ -129,6 +131,7 @@ export function PreviewFixedAmountField({ reward, currencyLabel, currencyDecimal
         <div className="relative min-w-0">
           <MoneyInput value={reward.amountMinor} culture={registry.locale.culture} decimalPlaces={currencyDecimals}
             testId={`${reward.id}-amount-input`} suffix={currencyLabel || undefined}
+            onInvalidTextChange={(text) => setInvalid(text !== null)}
             onChange={(value, valid) => { if (!valid) return; onChange({ ...reward, amountMinor: value ?? 0 }); }} />
         </div>
       </Field>

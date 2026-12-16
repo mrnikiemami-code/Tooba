@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 
 /** TOOBA-S11-A — family-specific benefit fields: SetPrice, gifts, shipping, Cashback, loyalty, repeat. */
 
@@ -135,8 +136,10 @@ function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract
 
 /* ————————————————————— shipping / cashback / loyalty / repeat ————————————————————— */
 
-export function PreviewShippingFields({ reward, locale, messages, currencyDecimals = 0, onChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; currencyDecimals?: number; onChange: (reward: PreviewReward) => void }) {
+export function PreviewShippingFields({ reward, locale, messages, currencyDecimals = 0, onChange, onInvalidChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; currencyDecimals?: number; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void }) {
   const { registry, m } = useTexts();
+  const [invalidAmount, setInvalidAmount] = useState(false);
+  useEffect(() => { onInvalidChange?.(invalidAmount); }, [invalidAmount, onInvalidChange]);
   const methodMode = reward.design?.methodMode ?? (reward.targetMethods.length ? "selected" : "all");
   return (
     <div className="space-y-2" data-testid="promotion-preview-shipping">
@@ -166,6 +169,7 @@ export function PreviewShippingFields({ reward, locale, messages, currencyDecima
         {reward.mode === "fixed" ? (
           <Field id={`${reward.id}-ship-amount`} label={m.amountValue}>
             <MoneyInput value={reward.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`${reward.id}-ship-amount`}
+              onInvalidTextChange={(text) => setInvalidAmount(text !== null)}
               onChange={(value, valid) => { if (valid) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
           </Field>
         ) : null}
@@ -179,8 +183,10 @@ export function PreviewShippingFields({ reward, locale, messages, currencyDecima
   );
 }
 
-export function PreviewCashbackFields({ reward, onChange, currencyDecimals = 0 }: { reward: Extract<PreviewReward, { kind: "deferred-credit" }>; onChange: (reward: PreviewReward) => void; currencyDecimals?: number }) {
+export function PreviewCashbackFields({ reward, onChange, currencyDecimals = 0, onInvalidChange }: { reward: Extract<PreviewReward, { kind: "deferred-credit" }>; onChange: (reward: PreviewReward) => void; currencyDecimals?: number; onInvalidChange?: (invalid: boolean) => void }) {
   const { registry, m } = useTexts();
+  const [invalidAmount, setInvalidAmount] = useState(false);
+  useEffect(() => { onInvalidChange?.(invalidAmount); }, [invalidAmount, onInvalidChange]);
   return (
     <div className="space-y-2" data-testid="promotion-preview-cashback">
       <div className="grid gap-2 sm:grid-cols-3">
@@ -198,6 +204,7 @@ export function PreviewCashbackFields({ reward, onChange, currencyDecimals = 0 }
         ) : (
           <Field id={`${reward.id}-cb-amount`} label={m.amountValue}>
             <MoneyInput value={reward.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`${reward.id}-cb-amount`}
+              onInvalidTextChange={(text) => setInvalidAmount(text !== null)}
               onChange={(value, valid) => { if (valid) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
           </Field>
         )}

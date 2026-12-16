@@ -29,3 +29,5 @@ Owner observed inability to select beyond 20 items and no visible pagination. Di
 
 ## Owner scope lock — shared selection component (2026-12-16)
 No changes to any shared selection modal/grid/pager implementation, public contract, layout, or shared CSS in this task. Verify zero diff in those components against the task baseline. The owner expressly prohibited modifying the global selection component. Continue single-campaign correction, quantity form polish and other approved promotion-local fixes. Test selection beyond 20 using the existing component; do not claim a pagination fix if it cannot be achieved within this boundary. This lock takes precedence over every earlier instruction in this task.
+
+Closure (2026-12-16): single-campaign restoration, quantity polish, selection >20 verification, consumed-unit combination allocation and invalid-money guards completed on the existing preview; see `evidence/single-campaign/CLOSURE.md`. Status: READY_FOR_OWNER_SINGLE_CAMPAIGN_RETEST (one BLOCKED_SHARED_COMPONENT note: shared modal pager visibility requires inner scroll; shared components unchanged).

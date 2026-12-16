@@ -49,7 +49,7 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, currencyDecimals = 0, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState,
+  type, reward, currency, currencyLabel, currencyDecimals = 0, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
 }: {
   type: PreviewBenefitUiType;
   reward: PreviewReward;
@@ -68,6 +68,7 @@ export function PreviewBenefitTypeEditor({
   itemScope?: import("./preview-model-item-scope.ts").PreviewItemScope;
   sellerPreviewId?: string | null;
   scopeState?: import("./preview-item-scope-resolution.ts").ItemScopeResolutionState;
+  onMoneyInvalidChange?: (invalid: boolean) => void;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -105,7 +106,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "fixed" && (reward.kind === "line-fixed" || reward.kind === "cart-fixed")) {
     return (
       <div className="space-y-3 text-start" data-testid="benefit-editor-fixed">
-        <PreviewFixedAmountField reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onChange={update} />
+        <PreviewFixedAmountField reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} />
         <PreviewFixedValueFields reward={reward} onChange={update} combination={previewFixedCombinationAvailability(itemScope, scopeState)} />
         {scopeNote}
       </div>
@@ -115,7 +116,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
-        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} sellerId={sellerId} locale={locale} onChange={update}
+        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} sellerId={sellerId} locale={locale} onInvalidChange={onMoneyInvalidChange} onChange={update}
           scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} itemScope={itemScope} sellerPreviewId={sellerPreviewId} scopeState={scopeState} />
       </div>
     );
@@ -124,7 +125,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "tiered" && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")) {
     return (
       <div data-testid="benefit-editor-tiered">
-        <PreviewTierBenefitEditor reward={reward} currency={currency} currencyDecimals={currencyDecimals} onChange={update} />
+        <PreviewTierBenefitEditor reward={reward} currency={currency} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} />
       </div>
     );
   }
@@ -164,13 +165,13 @@ export function PreviewBenefitTypeEditor({
   }
 
   if (type === "shipping" && reward.kind === "shipping") {
-    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={update} /></div>;
+    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} /></div>;
   }
 
   if (type === "cashback" && reward.kind === "deferred-credit") {
     return (
       <div className="space-y-3" data-testid="benefit-editor-cashback">
-        <PreviewCashbackFields reward={reward} currencyDecimals={currencyDecimals} onChange={update} />
+        <PreviewCashbackFields reward={reward} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} />
         {scopeNote}
         {repeat}
       </div>

@@ -39,12 +39,14 @@ function NullableNumber({ id, label, value, onChange, hint }: {
 }
 
 export function PreviewLimits({
-  campaign, currency, currencyLabel, currencyDecimals = 0, locale, messages, onLimits, onClaim, onRewards,
+  campaign, currency, currencyLabel, currencyDecimals = 0, locale, messages, onLimits, onClaim, onRewards, invalidCaps = {}, onInvalidCapChange,
 }: {
   campaign: PreviewCampaign;
   currency: string;
   currencyLabel: string;
   currencyDecimals?: number;
+  invalidCaps?: Record<string, string>;
+  onInvalidCapChange?: (rewardId: string, text: string | null) => void;
   locale: PreviewLocale;
   messages: PreviewMessages;
   onLimits: (limits: PreviewFinalLimits) => void;
@@ -183,6 +185,8 @@ export function PreviewLimits({
                 <Field id={`benefit-limit-${reward.id}`} label={m.limitsIndividualDiscountCap}>
                                     <MoneyInput value={reward.capMinor} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`benefit-limit-cap-${reward.id}`}
                     placeholder={m.limitsNone} suffix={currencyLabel || undefined}
+                    invalidText={invalidCaps[reward.id] ?? null}
+                    onInvalidTextChange={(text) => onInvalidCapChange?.(reward.id, text)}
                     onChange={(value, valid) => { if (!valid) return; onRewards(campaign.rewards.map(row => row.id === reward.id ? { ...reward, capMinor: value } : row)); }} />
                 </Field>
               </div>

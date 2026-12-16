@@ -106,6 +106,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const [mode, setMode] = useState<"edit" | "view">("edit");
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
+  const [limitsInvalid, setLimitsInvalid] = useState<Record<string, string>>({});
   const serial = useRef(1);
   const initial = useRef("");
   const fa = locale === "fa";
@@ -156,6 +157,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const copy = previewCloneCampaign(row);
     if (ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
     initial.current = JSON.stringify(copy);
+    setLimitsInvalid({});
     setDraft(copy);
     const historicalMultiple = Array.isArray(copy.rules) && copy.rules.length !== 1;
     setMode(historicalMultiple ? "view" : nextMode);
@@ -362,6 +364,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       }
     }
     if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
+    if (Object.keys(limitsInvalid).length > 0) errors.push(pm.moneyInvalidInput);
     return [...new Set(errors)];
   };
   const errors = draft && mode === "edit" ? validation() : [];
@@ -568,6 +571,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
 
               {screen === "limits" ? (
                 <PreviewLimits campaign={draft} currency={draft.currencyCode ?? ""} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} locale={locale} messages={m}
+                  invalidCaps={limitsInvalid} onInvalidCapChange={(rewardId, text) => setLimitsInvalid((previous) => { const next = { ...previous }; if (text === null) delete next[rewardId]; else next[rewardId] = text; return next; })}
                   onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} onRewards={setRewards} />
               ) : null}
 

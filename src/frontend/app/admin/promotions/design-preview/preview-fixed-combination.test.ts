@@ -45,9 +45,9 @@ function scopedCampaign(rewards: PreviewReward[]): PreviewCampaign {
     activeRuleId: "r1", condition, rewards,
   };
 }
-const line = (spec: { offerId: string; quantity: number; price?: number }): PreviewCartLine => ({
+const line = (spec: { offerId: string; quantity: number; price?: number; seller?: string }): PreviewCartLine => ({
   id: "line-" + spec.offerId + "-" + spec.quantity, offerId: spec.offerId, variantId: "variant-" + spec.offerId,
-  categoryId: "cat-general", brandId: "brand-general", sellerPartyId: "seller-a",
+  categoryId: "cat-general", brandId: "brand-general", sellerPartyId: spec.seller ?? "seller-a",
   unitPriceMinor: spec.price ?? 1_000_000, quantity: spec.quantity, titles: { "lang-en": spec.offerId },
 });
 const cartOf = (lines: PreviewCartLine[]): PreviewCartFixture => ({ ...previewCart("cart-single"), lines, shippingCostMinor: 0 });
@@ -148,4 +148,52 @@ test("UAT-03 U04: legacy aggregate repeat stays historical, distinguishable and 
   assert.equal(discountOf(legacy, cart), 150_000);
   // New authoring never turns the legacy scalar into product rows implicitly.
   assert.equal(previewFixedLegacyAggregate({ fixedMode: "combination", repeatEnabled: false, repeatStep: null }), false);
+});
+
+test("OWNER-CORRECTION: complete-combination discount allocates only to consumed eligible units", () => {
+  const rows = [
+    { productId: "sample-product-shampoo", productName: "Shampoo", quantity: 2 },
+    { productId: "sample-product-soap", productName: "Soap", quantity: 3 },
+    { productId: "sample-product-shoe", productName: "Toothbrush", quantity: 1 },
+  ];
+  const cart = cartOf([
+    line({ offerId: "offer-3", price: 100, quantity: 6 }),
+    line({ offerId: "offer-4", price: 1_000, quantity: 7 }),
+    line({ offerId: "offer-1", price: 10, quantity: 4 }),
+  ]);
+  const run = (reward: PreviewReward, c: PreviewCartFixture) => previewSimulate({ campaigns: [scopedCampaign([reward])], cart: c, couponCode: null, edition: "single-store" });
+  const base = run(fixedCombination(rows, { amountMinor: 100_000 }), cart);
+  // 2 repetitions consume 4 shampoo (400), 6 soap (6000) and 2 toothbrushes (20): benefit is capped at consumed 6,420.
+  assert.equal(base.order.lineDiscountMinor, 6_420);
+  assert.equal(base.lineResults.find((row) => row.lineId === "line-offer-3-6")!.discountMinor, 400);
+  assert.equal(base.lineResults.find((row) => row.lineId === "line-offer-4-7")!.discountMinor, 6_000);
+  assert.equal(base.lineResults.find((row) => row.lineId === "line-offer-1-4")!.discountMinor, 20);
+  // High extra subtotal must never pull the benefit above consumed units: cap 1 consumes 2/3/1 units only.
+  const highExtras = cartOf([
+    line({ offerId: "offer-3", price: 1_000, quantity: 100 }),
+    line({ offerId: "offer-4", price: 1_000, quantity: 100 }),
+    line({ offerId: "offer-1", price: 1_000, quantity: 100 }),
+  ]);
+  const capped = run(fixedCombination(rows, { amountMinor: 100, repeatCap: 1 }), highExtras);
+  assert.equal(capped.order.lineDiscountMinor, 6_000, "cap 1 consumes 2+3+1 units at 1000 each, extras are not discounted");
+  assert.equal(capped.lineResults.find((row) => row.lineId === "line-offer-3-100")!.discountMinor, 2_000);
+  assert.equal(capped.lineResults.find((row) => row.lineId === "line-offer-4-100")!.discountMinor, 3_000);
+  assert.equal(capped.lineResults.find((row) => row.lineId === "line-offer-1-100")!.discountMinor, 1_000);
+  // Fixed amount below consumed subtotal allocates exactly and proportionally over consumed units only.
+  const partial = run(fixedCombination(rows, { amountMinor: 3_210 }), cart);
+  assert.equal(partial.order.lineDiscountMinor, 6_420);
+  const small = run(fixedCombination([{ productId: "sample-product-shampoo", productName: "Shampoo", quantity: 1 }], { amountMinor: 1_000, repeatCap: 1 }), cartOf([line({ offerId: "offer-3", price: 100, quantity: 6 })]));
+  assert.equal(small.order.lineDiscountMinor, 100, "only one consumed shampoo unit is discounted");
+  assert.equal(small.lineResults[0]!.discountMinor, 100);
+});
+
+test("OWNER-CORRECTION: mixed seller and non-integer unit contexts fail closed for combinations", () => {
+  const rows = [{ productId: "sample-product-soap", productName: "Soap", quantity: 1 }];
+  const mixedSeller = cartOf([
+    line({ offerId: "offer-4", price: 1_000, quantity: 2 }),
+    line({ offerId: "offer-5", price: 1_000, quantity: 1, seller: "seller-b" }),
+  ]);
+  assert.equal(discountOf(fixedCombination(rows, { amountMinor: 500_000 }), mixedSeller), 0);
+  const fractional = cartOf([line({ offerId: "offer-4", price: 1_000, quantity: 1.5 })]);
+  assert.equal(discountOf(fixedCombination([{ productId: "sample-product-soap", productName: "Soap", quantity: 1 }], { amountMinor: 500 }), fractional), 0);
 });

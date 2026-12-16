@@ -35,6 +35,8 @@ export function MoneyInput({
   className = "",
   disabled = false,
   suffix,
+  invalidText,
+  onInvalidTextChange,
 }: {
   value: number | null | undefined;
   onChange: (value: number | null, valid: boolean, canonical: string) => void;
@@ -46,10 +48,14 @@ export function MoneyInput({
   className?: string;
   disabled?: boolean;
   suffix?: string;
+  /** Controlled invalid text so malformed input survives pagination/unmount and keeps blocking validation. */
+  invalidText?: string | null;
+  onInvalidTextChange?: (text: string | null) => void;
 }) {
   const initial = canonicalOf(value);
-  const [text, setText] = useState(() => formatMoneyInput(initial, culture));
-  const [invalid, setInvalid] = useState(false);
+  const controlled = invalidText !== undefined;
+  const [text, setText] = useState(() => controlled && invalidText ? invalidText : formatMoneyInput(initial, culture));
+  const [invalid, setInvalid] = useState(() => Boolean(controlled && invalidText));
   const input = useRef<HTMLInputElement>(null);
   const pendingCaret = useRef<number | null>(null);
   const emittedCanonical = useRef(initial);
@@ -73,6 +79,19 @@ export function MoneyInput({
     setText(formatMoneyInput(emittedCanonical.current, culture));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [culture]);
+
+  useEffect(() => {
+    if (!controlled) return;
+    if (invalidText) {
+      setText(invalidText);
+      setInvalid(true);
+    } else {
+      setInvalid(false);
+      setText(formatMoneyInput(emittedCanonical.current, culture));
+    }
+    // Controlled invalid text is the external source of truth for this field.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalidText]);
 
   useLayoutEffect(() => {
     const anchor = pendingCaret.current;
@@ -113,10 +132,12 @@ export function MoneyInput({
             lastValid.current = numeric;
             setText(formatMoneyInput(parsed.canonical, culture));
             setInvalid(false);
+            onInvalidTextChange?.(null);
             onChange(numeric, true, parsed.canonical);
           } else {
             setText(raw);
             setInvalid(true);
+            onInvalidTextChange?.(raw);
             onChange(lastValid.current, false, emittedCanonical.current);
           }
         }}

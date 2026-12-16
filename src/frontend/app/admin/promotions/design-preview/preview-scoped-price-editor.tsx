@@ -14,9 +14,9 @@ import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price
 
 const PAGE_SIZE = 20;
 type Loaded = { key: string; rows: ScopedPriceRow[] | null; failed: boolean };
-export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, currencyLabel, decimalPlaces = 0, sellerId, onChange }: {
+export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, currencyLabel, decimalPlaces = 0, sellerId, onChange, onInvalidChange }: {
   reward: PreviewReward; scope?: PreviewItemScope; scopeState?: ItemScopeResolutionState; currency: string; currencyLabel: string;
-  decimalPlaces?: number; sellerId?: string | null; onChange: (reward: PreviewReward) => void;
+  decimalPlaces?: number; sellerId?: string | null; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -29,6 +29,16 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   const [groupPrice, setGroupPrice] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [groupInvalid, setGroupInvalid] = useState<string | null>(null);
+  const [rowInvalid, setRowInvalid] = useState<Record<string, string>>({});
+  useEffect(() => {
+    onInvalidChange?.(groupInvalid !== null || Object.keys(rowInvalid).length > 0);
+  }, [groupInvalid, rowInvalid, onInvalidChange]);
+  useEffect(() => {
+    setGroupInvalid(null);
+    setRowInvalid({});
+    setPage(0);
+  }, [loadKey]);
   useEffect(() => {
     if (!available) return;
     const controller = new AbortController();
@@ -48,7 +58,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   const values = scopedRewardPriceMap(reward);
   const update = (next: Record<string, number>) => onChange(scopedPriceDraft(reward, rows, next, scopeKey));
   const applyGroup = () => {
-    if (groupPrice === null || groupPrice <= 0) return;
+    if (groupInvalid !== null || groupPrice === null || groupPrice <= 0) return;
     const next = { ...values };
     let skipped = 0;
     for (const row of rows) {
@@ -77,11 +87,11 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
       <div className="w-full max-w-xs">
         <Field id={reward.id + "-group-price"} label={m.spGroupPrice}>
           <MoneyInput value={groupPrice} culture={registry.locale.culture} decimalPlaces={decimalPlaces} testId="sp-group-price"
-            ariaLabel={m.spGroupPrice} placeholder="0"
+            ariaLabel={m.spGroupPrice} placeholder="0" invalidText={groupInvalid} onInvalidTextChange={setGroupInvalid}
             onChange={(value, valid) => { if (valid) setGroupPrice(value); }} />
         </Field>
       </div>
-      <Button type="button" disabled={groupPrice === null || groupPrice <= 0} onClick={applyGroup} data-testid="sp-group-apply">{m.spApplyGroupPrice}</Button>
+      <Button type="button" disabled={groupInvalid !== null || groupPrice === null || groupPrice <= 0} onClick={applyGroup} data-testid="sp-group-apply">{m.spApplyGroupPrice}</Button>
       <span className="ms-auto text-xs text-muted" data-testid="sp-total-count">{promotionPreviewText(m.spTotal, { count: fmt.format(rows.length) })}</span>
     </div>
     {rows.some(row => row.kind === "bundle") ? <p className="text-xs text-muted">{m.spBundlePreviewOnly}</p> : null}
@@ -110,8 +120,15 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
               <div className="max-w-40">
                 <MoneyInput value={value > 0 ? value : null} culture={registry.locale.culture} decimalPlaces={decimalPlaces}
                   testId={"sp-row-price-" + globalIndex} ariaLabel={m.spSpecial + " " + rowLabel(row)} placeholder="0"
+                  invalidText={rowInvalid[key] ?? null}
+                  onInvalidTextChange={(text) => setRowInvalid((previous) => {
+                    const next = { ...previous };
+                    if (text === null) delete next[key]; else next[key] = text;
+                    return next;
+                  })}
                   onChange={(next, valid) => { if (!valid) return; update({ ...values, [key]: next ?? 0 }); }} />
               </div>
+              {rowInvalid[key] ? <span className="text-xs text-danger" data-testid={"sp-row-invalid-text-" + globalIndex}>{m.moneyInvalid}</span> : null}
               {invalidValue ? <span className="text-xs text-danger" data-testid={"sp-row-invalid-" + globalIndex}>{m.spPriceExceedsCurrent}</span> : null}
             </td>
           </tr>;

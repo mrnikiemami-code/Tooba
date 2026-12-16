@@ -360,16 +360,47 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
           allocations = lines.map((line) => ({ lineId: line.id, amountMinor: Math.min(previewLineTotal(line), reward.amountMinor * line.quantity) }));
           benefitMinor = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
         } else if (fixedMode === "combination" && !legacyAggregate) {
-          const eligibleMinor = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
-          const repetitions = previewFixedCombinationRepetitions(
-            reward.design?.combinationQuantities,
-            previewPurchasedUnitsByProduct(lines, previewCartLineProductId),
-          );
-          const cap = reward.design?.repeatCap;
-          const times = cap != null ? (Number.isSafeInteger(cap) && cap > 0 ? Math.min(repetitions, cap) : 0) : repetitions;
-          benefitMinor = Math.min(eligibleMinor, reward.amountMinor * times);
-          evidence.push(`fixed-combination:${times}`);
-          allocations = previewAllocateOverLines(benefitMinor, lines);
+          // Only units actually consumed by complete combinations are discounted; extra eligible units are never
+          // allocated a discount. Mixed-seller or non-integer-unit contexts fail closed (no invented policy).
+          const sellers = new Set(lines.map((line) => line.sellerPartyId));
+          const unitsSupported = lines.every((line) => Number.isSafeInteger(line.quantity) && line.quantity > 0);
+          const rows = reward.design?.combinationQuantities;
+          if (sellers.size > 1) {
+            evidence.push("fixed-combination:unsupported-mixed-seller");
+          } else if (!unitsSupported) {
+            evidence.push("fixed-combination:unsupported-mixed-unit");
+          } else {
+            const purchased = previewPurchasedUnitsByProduct(lines, previewCartLineProductId);
+            const rawRepetitions = previewFixedCombinationRepetitions(rows, purchased);
+            const cap = reward.design?.repeatCap;
+            const times = cap != null ? (Number.isSafeInteger(cap) && cap > 0 ? Math.min(rawRepetitions, cap) : 0) : rawRepetitions;
+            const remaining = new Map<string, number>();
+            for (const row of rows ?? []) {
+              if (row && row.productId && typeof row.quantity === "number" && Number.isSafeInteger(row.quantity) && row.quantity > 0) {
+                remaining.set(row.productId, row.quantity * times);
+              }
+            }
+            const consumedAllocations: PreviewLineAllocation[] = [];
+            const consumedAmounts: number[] = [];
+            for (const line of lines) {
+              const productId = previewCartLineProductId(line.offerId);
+              const need = remaining.get(productId) ?? 0;
+              if (need <= 0) continue;
+              const units = Math.min(need, line.quantity);
+              remaining.set(productId, need - units);
+              if (units <= 0) continue;
+              const amount = Math.round(line.unitPriceMinor * units);
+              if (amount <= 0) continue;
+              consumedAllocations.push({ lineId: line.id, amountMinor: amount });
+              consumedAmounts.push(amount);
+            }
+            const consumedSubtotal = consumedAmounts.reduce((sum, value) => sum + value, 0);
+            const requested = reward.amountMinor * times;
+            benefitMinor = times > 0 ? Math.min(consumedSubtotal, requested) : 0;
+            const parts = benefitMinor > 0 && consumedSubtotal > 0 ? previewAllocate(benefitMinor, consumedAmounts) : [];
+            allocations = consumedAllocations.map((entry, index) => ({ lineId: entry.lineId, amountMinor: parts[index] ?? 0 }));
+            evidence.push(`fixed-combination:${times}`);
+          }
         } else {
           // Historical aggregate repeat computation is preserved for legacy read behaviour only; new
           // authoring validates it as needing explicit repair instead of translating the scalar step.
