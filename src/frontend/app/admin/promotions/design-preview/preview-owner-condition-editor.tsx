@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { Button, Checkbox, Input, SearchableSelect, Select } from "../../../../design-system";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
@@ -10,8 +11,8 @@ import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBou
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { PreviewOwnerOfferSelector } from "./preview-owner-offer-selector.tsx";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
-import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
-import { OWNER_CONDITIONS, ownerMeta, ownerConditionLabel, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
+import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { OWNER_CONDITIONS, OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_PAGE_SIZE, ownerMeta, ownerConditionLabel, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
 
 const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller"]);
 
@@ -27,6 +28,11 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
   const pm=promotionPreviewMessagesFor(registry.locale.culture);
   const family=ownerMeta(value.type)[4];
   const quantityFormat = new Intl.NumberFormat(registry.locale.culture, { useGrouping: false });
+  const [quantityPage, setQuantityPage] = useState(0);
+  const quantityRows = value.type === "qualifyingQuantity" ? (value.productQuantities ?? []) : [];
+  const quantityPages = Math.max(1, Math.ceil(quantityRows.length / OWNER_PRODUCT_QUANTITY_PAGE_SIZE));
+  const currentQuantityPage = Math.min(quantityPage, quantityPages - 1);
+  const visibleQuantityRows = quantityRows.slice(currentQuantityPage * OWNER_PRODUCT_QUANTITY_PAGE_SIZE, (currentQuantityPage + 1) * OWNER_PRODUCT_QUANTITY_PAGE_SIZE);
   const campaignCurrency=usePreviewCampaignCurrency();
   const patch=(next:Partial<OwnerCondition>)=>onChange({...value,...next});
   const dynamic=(value.type==="offer"||value.type==="variant");
@@ -76,18 +82,26 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     {family==="quantity"?<div className="space-y-2" data-testid="owner-quantity-scope">
       {value.type==="qualifyingQuantity"?<>
         {Array.isArray(value.productQuantities)&&value.operator==="gte"?<>
-          {!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined
+          {quantityRows.length > OWNER_PRODUCT_QUANTITY_LIMIT || (!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined)
             ? <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted" data-testid="owner-quantity-blocked">{pm.quantityScopeBlocked}</p>
-            : <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-surface" data-testid="owner-quantity-products">
+            : <div className="w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface" data-testid="owner-quantity-products" data-page={currentQuantityPage + 1} data-pages={quantityPages}>
                 <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border bg-secondary/30 px-3 py-2 text-xs font-semibold text-muted">
                   <span>{pm.itemsColProduct}</span><span className="text-center">{pm.fixedCombinationQuantityLabel}</span>
                 </div>
-                {value.productQuantities.slice(0,20).map(row=><div key={row.productId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border px-3 py-2 last:border-b-0" data-testid={"owner-quantity-row-"+row.productId}>
+                {visibleQuantityRows.map(row=><div key={row.productId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 border-b border-border px-3 py-2 last:border-b-0" data-testid={"owner-quantity-row-"+row.productId}>
                   <span className="min-w-0 break-words text-sm">{row.productName || pm.quantityUnknownProduct}</span>
                   <Input type="text" inputMode="numeric" dir="ltr" className="!w-full !min-h-9 text-center tabular-nums" aria-label={row.productName || pm.quantityUnknownProduct} data-testid={"owner-quantity-input-"+row.productId}
                     value={row.quantity===null||row.quantity===undefined?"":quantityFormat.format(row.quantity)} placeholder="—"
                     onChange={event=>{const digits=event.target.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));if(!/^\d*$/.test(digits))return;const n=digits===""?null:Number(digits);if(n!==null&&!Number.isSafeInteger(n))return;patch({productQuantities:value.productQuantities!.map(item=>item.productId===row.productId?{...item,quantity:n}:item)});}}/>
                 </div>)}
+                {quantityPages > 1 ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/20 px-3 py-2" data-testid="owner-quantity-pagination">
+                  <span className="text-xs text-muted tabular-nums">{promotionPreviewText(pm.fixedCombinationProductCount, { count: quantityFormat.format(quantityRows.length) })}</span>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" disabled={currentQuantityPage === 0} onClick={()=>setQuantityPage(currentQuantityPage-1)} data-testid="owner-quantity-prev">{pm.fixedCombinationPrev}</Button>
+                    <span className="text-xs text-muted tabular-nums" data-testid="owner-quantity-page">{promotionPreviewText(pm.fixedCombinationPage, { page: quantityFormat.format(currentQuantityPage+1), pages: quantityFormat.format(quantityPages) })}</span>
+                    <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" disabled={currentQuantityPage >= quantityPages-1} onClick={()=>setQuantityPage(currentQuantityPage+1)} data-testid="owner-quantity-next">{pm.fixedCombinationNext}</Button>
+                  </div>
+                </div> : null}
               </div>}
         </>:<div className="space-y-2" data-testid="owner-quantity-legacy">
           <p role="status" className="rounded-lg border border-border bg-secondary/30 p-2 text-xs text-muted">{pm.quantityLegacyRepair}</p>
