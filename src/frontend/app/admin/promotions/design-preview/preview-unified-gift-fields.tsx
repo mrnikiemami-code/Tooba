@@ -230,7 +230,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2" data-testid="gift-pending-note">
-        <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : (source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer)}</p>
+        <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : ((source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer) + " " + m.giftPendingInventoryNote)}</p>
         {items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL) ? <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" data-testid="gift-sample-toggle" onClick={() => { if (sampleMode) updateItems([]); setSampleMode(!sampleMode); setModalError(null); }}>{sampleMode ? m.giftDesignRealList : m.giftDesignSampleList}</Button> : null}
       </div>
 
