@@ -799,13 +799,21 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     }
     case "shipping": {
       const methods = reward.targetMethods.filter(Boolean);
-      if (methods.length > 0 && !methods.includes(context.facts.shippingMethod)) {
+      if ((reward.design?.methodMode === "selected" && methods.length === 0) || (methods.length > 0 && !methods.includes(context.facts.shippingMethod))) {
         evidence.push("shipping-method-not-targeted");
         break;
       }
+      if (!Number.isFinite(context.shippingCostMinor) || context.shippingCostMinor < 0) { evidence.push("shipping-quote-invalid"); break; }
       if (reward.mode === "free") benefitMinor = context.shippingCostMinor;
-      else if (reward.mode === "percentage") benefitMinor = previewApplyRate(context.shippingCostMinor, reward.percentageBps ?? 0);
-      else benefitMinor = Math.min(reward.amountMinor ?? 0, context.shippingCostMinor);
+      else if (reward.mode === "percentage") {
+        const rate = reward.percentageBps ?? 0;
+        if (!Number.isSafeInteger(rate) || rate <= 0 || rate > 10000) { evidence.push("shipping-rate-invalid"); break; }
+        benefitMinor = Math.min(context.shippingCostMinor, previewApplyRate(context.shippingCostMinor, rate));
+      } else if (reward.mode === "fixed") {
+        const amount = reward.amountMinor ?? 0;
+        if (!Number.isFinite(amount) || amount <= 0) { evidence.push("shipping-amount-invalid"); break; }
+        benefitMinor = Math.min(amount, context.shippingCostMinor);
+      }
       evidence.push(`shipping:${reward.mode}`);
       break;
     }
