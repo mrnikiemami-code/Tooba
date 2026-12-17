@@ -180,7 +180,9 @@ export function PreviewBenefitsWorkspace({
         else parts.push(m.cbCustomDays);
         return parts.join(" · ");
       }
-      case "loyalty-points": return reward.mode === "fixed" ? `${fmt.format(reward.fixedPoints)} ${m.lpFixed}` : `${fmt.format(reward.design?.pointsPerIncrement ?? 10)} / ${money(reward.design?.incrementMinor ?? 100000)}`;
+      case "loyalty-points": return reward.design?.loyaltyVersion === 2
+        ? reward.mode === "fixed" ? promotionPreviewText(m.lpSummaryFixed, { points: fmt.format(reward.fixedPoints) }) : promotionPreviewText(m.lpSummarySpend, { points: fmt.format(reward.design.pointsPerIncrement ?? 0), amount: money(reward.design.incrementMinor ?? 0) })
+        : reward.mode === "fixed" ? `${fmt.format(reward.fixedPoints)} ${m.lpFixed}` : `${fmt.format(reward.multiplier)} ×`;
       case "nth-item":
       case "referral": return "";
     }
@@ -265,6 +267,7 @@ export function PreviewBenefitsWorkspace({
         case "bundle-seller-scope": return m.spBundleSellerScope;
         case "bundle-price-exceeds-normal": return m.spPriceAboveNormal;
         case "bundle-incomplete": return m.spSpecialPriceMissing;
+        case "loyalty-zero": return m.lpInvalid;
         case "cashback-zero": return m.cbValueInvalid;
         case "cashback-policy-invalid": return m.cbPolicyInvalid;
         case "gift-items-empty": return m.giftItemsEmptyError;
