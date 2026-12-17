@@ -202,40 +202,74 @@ export function PreviewShippingFields({ reward, currencyLabel, currencyDecimals 
   );
 }
 
-export function PreviewCashbackFields({ reward, onChange, currencyDecimals = 0, onInvalidChange }: { reward: Extract<PreviewReward, { kind: "deferred-credit" }>; onChange: (reward: PreviewReward) => void; currencyDecimals?: number; onInvalidChange?: (invalid: boolean) => void }) {
+export function PreviewCashbackFields({ reward, onChange, currencyLabel, currencyDecimals = 0, onInvalidChange }: { reward: Extract<PreviewReward, { kind: "deferred-credit" }>; onChange: (reward: PreviewReward) => void; currencyLabel?: string; currencyDecimals?: number; onInvalidChange?: (invalid: boolean) => void }) {
   const { registry, m } = useTexts();
-  const [invalidAmount, setInvalidAmount] = useState(false);
-  useEffect(() => { onInvalidChange?.(invalidAmount); }, [invalidAmount, onInvalidChange]);
+  const culture = registry.locale.culture;
+  const [invalid, setInvalid] = useState({ value: false, cap: false, days: false });
+  const days = reward.design?.creditExpiryDays;
+  const [expiryMode, setExpiryMode] = useState<"unlimited" | "thirty" | "custom">(() => days === null ? "unlimited" : days === 30 ? "thirty" : "custom");
+  const invalidInput = invalid.value || (reward.mode === "percentage" && invalid.cap) || (expiryMode === "custom" && invalid.days);
+  useEffect(() => { onInvalidChange?.(invalidInput); }, [invalidInput, onInvalidChange]);
+  const setFieldInvalid = (field: keyof typeof invalid, value: boolean) => setInvalid(old => ({ ...old, [field]: value }));
+  const patchDesign = (patch: Partial<NonNullable<typeof reward.design>>) => onChange({ ...reward, design: { ...reward.design, ...patch } });
+  const segmentClass = (active: boolean) => "relative flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 py-2 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-primary " + (active ? "bg-surface text-primary font-semibold shadow-sm" : "text-muted hover:text-foreground");
+  const segment = <T extends string,>(name: string, label: string, value: T, options: readonly {value:T;label:string}[], change:(value:T)=>void) => (
+    <fieldset className="min-w-0">
+      <legend className="mb-1.5 text-sm font-medium">{label}</legend>
+      <div role="radiogroup" aria-label={label} className={`grid ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"} max-w-2xl rounded-xl border border-border bg-secondary/40 p-1`}>
+        {options.map(option => <label key={option.value} className={segmentClass(value === option.value)}>
+          <input className="sr-only" type="radio" name={reward.id + "-" + name} checked={value === option.value} data-testid={reward.id + "-" + name + "-" + option.value} onChange={() => change(option.value)} />
+          {option.label}
+        </label>)}
+      </div>
+    </fieldset>
+  );
+  if (reward.design?.creditVersion !== 2) {
+    const value = reward.mode === "percentage" ? (reward.percentageBps ?? 0) / 100 : reward.amountMinor ?? 0;
+    return <div className="space-y-3" data-testid="promotion-preview-cashback">
+      <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.cbLegacyPolicyNote}</p>
+      <p className="text-sm">{new Intl.NumberFormat(culture).format(value)} {reward.mode === "percentage" ? "%" : currencyLabel}</p>
+    </div>;
+  }
   return (
-    <div className="space-y-2" data-testid="promotion-preview-cashback">
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Field id={`${reward.id}-cb-mode`} label={m.familyCashback}>
-          <Select value={reward.mode} onChange={(event) => onChange({ ...reward, mode: event.target.value as "amount" | "percentage" })}>
-            <option value="percentage">{m.percentValue}</option>
-            <option value="amount">{m.amountValue}</option>
-          </Select>
-        </Field>
+    <div className="space-y-4 text-start" data-testid="promotion-preview-cashback">
+      {segment("cb-mode", m.cbCreditType, reward.mode, [{value:"percentage",label:m.cbPercentOption},{value:"amount",label:m.cbFixedOption}], mode => { setInvalid(old => ({ ...old, value:false, cap:false })); onChange({ ...reward, mode }); })}
+      <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
         {reward.mode === "percentage" ? (
-          <Field id={`${reward.id}-cb-pct`} label={m.percentValue}>
-            <Input type="number" inputMode="decimal" min={0} max={100} step={1} dir="ltr" value={String((reward.percentageBps ?? 0) / 100)}
-              onChange={(event) => onChange({ ...reward, percentageBps: Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100 })} />
-          </Field>
+          <>
+            <Field id={reward.id + "-cb-pct"} label={m.cbRateLabel}>
+              <MoneyInput key="credit-percent" value={reward.percentageBps == null ? null : reward.percentageBps / 100} culture={culture} decimalPlaces={2} suffix="%" testId={reward.id + "-cb-pct"}
+                onInvalidTextChange={text => setFieldInvalid("value", text !== null)}
+                onChange={(value, valid) => { const rate = Math.round((value ?? 0) * 100); setFieldInvalid("value", !valid || !Number.isSafeInteger(rate) || rate <= 0 || rate > 10000); if (valid) onChange({ ...reward, percentageBps: rate }); }} />
+            </Field>
+            <Field id={reward.id + "-cb-cap"} label={m.cbCapLabel}>
+              <MoneyInput value={reward.design.creditCapMinor ?? null} culture={culture} decimalPlaces={currencyDecimals} suffix={currencyLabel || undefined} testId={reward.id + "-cb-cap"}
+                onInvalidTextChange={text => setFieldInvalid("cap", text !== null)}
+                onChange={(value, valid) => { setFieldInvalid("cap", !valid || (value !== null && (!Number.isFinite(value) || value <= 0))); if (valid) patchDesign({ creditCapMinor: value }); }} />
+            </Field>
+          </>
         ) : (
-          <Field id={`${reward.id}-cb-amount`} label={m.amountValue}>
-            <MoneyInput value={reward.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`${reward.id}-cb-amount`}
-              onInvalidTextChange={(text) => setInvalidAmount(text !== null)}
-              onChange={(value, valid) => { if (valid) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
+          <Field id={reward.id + "-cb-amount"} label={m.cbAmountLabel}>
+            <MoneyInput key="credit-amount" value={reward.amountMinor ?? null} culture={culture} decimalPlaces={currencyDecimals} suffix={currencyLabel || undefined} testId={reward.id + "-cb-amount"}
+              onInvalidTextChange={text => setFieldInvalid("value", text !== null)}
+              onChange={(value, valid) => { setFieldInvalid("value", !valid || value === null || value <= 0); if (valid) onChange({ ...reward, amountMinor: value }); }} />
           </Field>
         )}
-        <Field id={`${reward.id}-cb-dest`} label={m.cbFuture}>
-          <Select value={reward.destination} onChange={(event) => onChange({ ...reward, destination: event.target.value as "wallet" | "gift-card" })}>
-            <option value="wallet">{m.cbPending}</option>
-            <option value="gift-card">{m.cbReleased}</option>
-          </Select>
-        </Field>
       </div>
-      <p className="text-[11px] text-muted">{m.cbNoPayable} · {m.cbBaseHint}</p>
-      <p className="text-[11px] text-warning">{m.cbPendingPolicies}</p>
+      <div className="border-t border-border pt-3 space-y-3">
+        {segment("cb-expiry", m.cbValidityLabel, expiryMode, [{value:"unlimited",label:m.cbUnlimited},{value:"thirty",label:m.cbThirtyDays},{value:"custom",label:m.cbCustomDays}], mode => {
+          setExpiryMode(mode); setFieldInvalid("days", false);
+          patchDesign({ creditExpiryDays: mode === "unlimited" ? null : mode === "thirty" ? 30 : 0 });
+        })}
+        {expiryMode === "custom" ? <div className="max-w-xs">
+          <Field id={reward.id + "-cb-days"} label={m.cbDaysLabel}>
+            <MoneyInput value={days === 0 ? null : days} culture={culture} decimalPlaces={0} testId={reward.id + "-cb-days"}
+              onInvalidTextChange={text => setFieldInvalid("days", text !== null)}
+              onChange={(value, valid) => { setFieldInvalid("days", !valid || value === null || !Number.isSafeInteger(value) || value <= 0); if (valid) patchDesign({ creditExpiryDays: value ?? 0 }); }} />
+          </Field>
+        </div> : null}
+      </div>
+      <p role="note" className="text-xs text-muted">{m.cbReleasePolicyNote}</p>
     </div>
   );
 }
