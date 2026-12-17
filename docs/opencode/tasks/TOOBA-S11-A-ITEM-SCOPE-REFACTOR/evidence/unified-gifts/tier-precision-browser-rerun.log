@@ -1,0 +1,16 @@
+PASS PREC-api-all-scope-authoritative-2 — {"label":"fa-all","status":"valid","productCount":567,"quantityDecimalPlaces":2,"hasField":true}
+PASS PREC-segmented-fa — basis=2; mode=2; hidden=true/true; border=1px; fieldsets=0px/0px,0px/0px; arrows=true/true
+PASS PREC-inputmode-decimal-fa — from=decimal; to=decimal
+PASS PREC-persian-raw-editing-preserved — partial="۲٫"; full="۲٫۵"
+PASS PREC-fa-fractional-tier-saved — row="1 1 تا 2.5 10٪ تخفیف ویرایش پله"
+PASS PREC-fa-decimal-second-tier-no-overlap — rows=2
+PASS PREC-api-whole-only-authoritative-0 — {"label":"fa-all","status":"valid","productCount":52,"quantityDecimalPlaces":0,"hasField":true}
+PASS PREC-whole-scope-blocks-decimal-retains-value — summary="1 1 تا 2.5 10٪ تخفیف ویرایش پله"; value="۲٫۵"; mode=numeric; invalid=true; invalidText=1; open=1; error=1
+PASS PREC-whole-scope-rejects-2.5 — invalid=1; open=1
+PASS PREC-segmented-en — basis=2; mode=2; hidden=true/true; border=1px; fieldsets=0px/0px,0px/0px; arrows=true/true
+PASS PREC-unknown-precision-pending-blocks-save — note=1; mode=numeric; open=1; error=1
+PASS PREC-segmented-en — basis=2; mode=2; hidden=true/true; border=1px; fieldsets=0px/0px,0px/0px; arrows=true/true
+PASS PREC-en-decimal-typing-saves — modes=decimal/decimal; row="1 1 to 2.5 10% off Edit tier"
+PASS PREC-segmented-ru — basis=2; mode=2; hidden=true/true; border=1px; fieldsets=0px/0px,0px/0px; arrows=true/true
+PASS PREC-ru-decimal-typing-saves — modes=decimal/decimal; row="1 от 1 до 2,5 10% скидки Редактировать ступень"
+SUMMARY 15/15 passed; consoleErrors=0

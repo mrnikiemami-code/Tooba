@@ -11,6 +11,7 @@ import type { PreviewConditionNode } from "./preview-model-conditions.ts";
 import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
 import { PREVIEW_SHARED_BUNDLE, PREVIEW_PARTNERS, previewFundingPlanFor, previewResolveFundingPlan, type PreviewEdition, type PreviewFundingPlan } from "./preview-model-final-preview.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
 
 export type PreviewSellerResponse = "pending" | "accepted" | "declined" | "no-response";
 export type PreviewSellerParticipationRecord = { response: PreviewSellerResponse; acceptedTermsFingerprint?: string };
@@ -116,6 +117,12 @@ function legacySellerCandidates(condition: PreviewConditionNode, rewards: readon
 
 function giftSupplierSellers(reward: PreviewReward, collector: Set<string>): void {
   if (reward.kind !== "gift-line") return;
+  if (previewGiftIsV2(reward.design)) {
+    for (const item of reward.design?.giftItems ?? []) {
+      if (item && typeof item.sellerId === "string" && item.sellerId.trim()) collector.add(item.sellerId);
+    }
+    return;
+  }
   if (reward.giftMode === "pack") { collector.add(PREVIEW_SHARED_BUNDLE.sellerPartyId); return; }
   if (giftSupplierFromOffer(reward.giftVariantId)) collector.add(giftSupplierFromOffer(reward.giftVariantId)!);
   for (const choice of reward.choices ?? []) {

@@ -25,6 +25,19 @@ import {
 } from "./preview-model-tiers.ts";
 import { previewBundleSpecialPriceOutcome, previewUnitSpecialPriceOutcome } from "./preview-model-set-price.ts";
 import { previewEvaluateTierV2, previewTierIsV2 } from "./preview-tier-v2.ts";
+import {
+  PREVIEW_GIFT_HARNESS_LABEL,
+  previewCustomerGiftChoice,
+  previewCustomerGiftChoiceAvailableKeys,
+  previewGiftIsV2,
+  previewGiftRepeatMultiplier,
+  previewGiftV2Issues,
+} from "./preview-gift-candidates.ts";
+import type {
+  PreviewGiftCandidate,
+  PreviewGiftItem,
+  PreviewGiftProvenance,
+} from "./preview-gift-candidates.ts";
 
 /* ————————————————————— Reward set ————————————————————— */
 
@@ -104,6 +117,10 @@ export type PreviewRewardDesign = {
   tierVersion?: number;
   /** Validated authoritative max decimal places for tier quantity bounds; absence on tierVersion 2 means whole units. */
   quantityPrecision?: number;
+  /** Explicit versioned unified gift collection marker; absent = legacy scalar/pack/choice evaluator preserved. */
+  giftVersion?: number;
+  /** Unified gift rows (Offer identity or BundleId+revision) for both gift benefits; no price fields. */
+  giftItems?: PreviewGiftItem[];
 };
 
 type PreviewRewardBase = { id: string; funding: PreviewFundingSplit; design?: PreviewRewardDesign };
@@ -273,6 +290,33 @@ export function previewRewardAffectsPayable(kind: PreviewRewardKind): boolean {
 
 export type PreviewLineAllocation = { lineId: string; amountMinor: number };
 
+export type PreviewGiftAward = {
+  key: string;
+  kind: "offer" | "bundle";
+  offerId?: string;
+  bundleId?: string;
+  bundleRevision?: number;
+  quantity: number;
+  productTitle: string;
+  variantLabel?: string | null;
+  sellerId: string;
+  sellerName: string;
+  authorization: "authorized" | "pending";
+  provenance?: PreviewGiftProvenance;
+  fixtureLabel?: string;
+};
+
+export type PreviewGiftChoiceOutcome = {
+  status: "pending" | "awarded" | "rejected";
+  selectedKey: string | null;
+  code: string | null;
+  availableKeys: string[];
+  award?: PreviewGiftAward;
+  awardQuantity?: 1;
+  completeBundle?: boolean;
+  evidence: string[];
+};
+
 export type PreviewRewardOutcome = {
   rewardId: string;
   kind: PreviewRewardKind;
@@ -282,6 +326,12 @@ export type PreviewRewardOutcome = {
   lineAllocations: PreviewLineAllocation[];
   /** Versioned tier-v2 gift awards with provenance; pending until an authoritative gift contract exists. */
   gifts?: import("./preview-tier-v2.ts").PreviewTierV2GiftAward[];
+  /** Versioned unified all-gifts awards; pending when the authoritative contract is absent. */
+  giftItems?: PreviewGiftAward[];
+  /** Versioned customer-choice result (exactly one Offer unit or one complete Bundle instance). */
+  giftChoice?: PreviewGiftChoiceOutcome;
+  /** Completed repeat intervals applied to every configured gift row. */
+  giftRepeatSets?: number;
   funding: PreviewFundedAmounts;
   points: number | null;
   evidence: string[];
@@ -296,6 +346,14 @@ export type PreviewRewardContext = {
   memberOfferIds?: ReadonlySet<string> | null;
   /** Resolved Items-scope offer IDs for scoped rules; absent on legacy authoring. */
   scopeOfferIds?: ReadonlySet<string>;
+  /** True only when an authoritative gift contract exists (isolated harness tests opt in explicitly). */
+  giftContractAvailable?: boolean;
+  /** Isolated labelled fixture harness switch; never enabled by production UI. */
+  giftFixtureAllowed?: boolean;
+  /** Customer single-choice selection keys for the choice gift benefit (more than one is rejected). */
+  giftSelectedKeys?: readonly string[];
+  /** Current authoritative candidate view used to revalidate the customer choice at reservation time. */
+  giftCurrentCandidates?: readonly PreviewGiftCandidate[];
 };
 
 export function previewScaleAllocations(allocations: PreviewLineAllocation[], targetMinor: number): PreviewLineAllocation[] {
@@ -325,6 +383,9 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
   let benefitMinor = 0;
   let allocations: PreviewLineAllocation[] = [];
   let gifts: import("./preview-tier-v2.ts").PreviewTierV2GiftAward[] = [];
+  let giftItems: PreviewGiftAward[] = [];
+  let giftChoice: PreviewGiftChoiceOutcome | undefined;
+  let giftRepeatSets: number | undefined;
   let tierFunding: PreviewFundedAmounts | undefined;
   if (!previewFundingIsValid(reward.funding)) return { ...base, benefitMinor: 0, lineAllocations: [], funding: { ...PREVIEW_ZERO_FUNDING }, evidence: ["invalid-funding"] };
   const fundTiers = (tiers: readonly PreviewTierRow[], basis: "quantity" | "subtotal", value: number, unit: number, selected: PreviewTierRow, subtotal: number, repeats: number) => {
@@ -560,6 +621,144 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "gift-line": {
+      if (previewGiftIsV2(reward.design)) {
+        const mode = previewGiftMode(reward) ?? "different";
+        const fixtureAllowed = context.giftFixtureAllowed === true;
+        const contractAvailable = context.giftContractAvailable === true;
+        const items = Array.isArray(reward.design?.giftItems) ? reward.design.giftItems : [];
+        const validation = previewGiftV2Issues({
+          giftMode: mode,
+          items,
+          chooseCount: reward.chooseCount,
+          repeatEnabled: reward.design?.repeatEnabled,
+          repeatStep: reward.design?.repeatStep,
+          repeatCap: reward.design?.repeatCap,
+          fixtureAllowed,
+        });
+        if (validation.length > 0) {
+          const code = validation[0]!.code;
+          evidence.push("gift-invalid:" + code);
+          if (mode === "choice") {
+            giftChoice = { status: "rejected", selectedKey: context.giftSelectedKeys?.[0] ?? null, code, availableKeys: [], evidence: ["gift-invalid:" + code] };
+          }
+          break;
+        }
+        if (mode === "choice") {
+          if (!contractAvailable) {
+            const pendingEvidence = ["gift-contract-pending"];
+            giftChoice = {
+              status: "pending",
+              selectedKey: context.giftSelectedKeys?.[0] ?? null,
+              code: "BLOCKED_GIFT_OFFER_CONTRACT",
+              availableKeys: [],
+              evidence: pendingEvidence,
+            };
+            evidence.push(...pendingEvidence, "gift-choice", "gift-value-excluded-from-cash-discount");
+            break;
+          }
+          const selectedKeys = context.giftSelectedKeys ?? [];
+          const currentCandidates = context.giftCurrentCandidates ?? [];
+          const result = previewCustomerGiftChoice(items, currentCandidates, selectedKeys, { contractAvailable: true, fixtureAllowed });
+          if (result.status === "awarded") {
+            const award: PreviewGiftAward = {
+              key: result.key,
+              kind: result.kind,
+              ...(result.offerId ? { offerId: result.offerId } : {}),
+              ...(result.bundleId ? { bundleId: result.bundleId } : {}),
+              ...(result.bundleRevision !== undefined ? { bundleRevision: result.bundleRevision } : {}),
+              quantity: 1,
+              productTitle: result.item.productTitle,
+              variantLabel: result.item.variantLabel ?? null,
+              sellerId: result.item.sellerId,
+              sellerName: result.item.sellerName,
+              authorization: "authorized",
+              ...(result.provenance ? { provenance: { ...result.provenance } } : {}),
+              ...(result.fixtureLabel ? { fixtureLabel: result.fixtureLabel } : {}),
+            };
+            giftChoice = {
+              status: "awarded",
+              selectedKey: result.key,
+              code: null,
+              availableKeys: previewCustomerGiftChoiceAvailableKeys(items, currentCandidates),
+              award,
+              awardQuantity: 1,
+              completeBundle: result.completeBundle,
+              evidence: result.evidence,
+            };
+            evidence.push(...result.evidence);
+          } else {
+            giftChoice = {
+              status: "rejected",
+              selectedKey: selectedKeys[0] ?? null,
+              code: result.code,
+              availableKeys: result.availableKeys,
+              evidence: result.evidence,
+            };
+            evidence.push(...result.evidence);
+          }
+          evidence.push("gift-choice", "gift-value-excluded-from-cash-discount");
+          break;
+        }
+        const scopeLines = context.scopeOfferIds
+          ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
+          : previewSelectLines(reward.target, context.lines, context.facts);
+        const eligibleLines = scopeLines.filter((line) => typeof line.quantity === "number" && Number.isFinite(line.quantity) && line.quantity > 0);
+        const eligibleQuantity = eligibleLines.reduce((sum, line) => sum + line.quantity, 0);
+        if (!(eligibleQuantity > 0)) {
+          evidence.push("gift-no-eligible-items");
+          break;
+        }
+        const repeat = previewGiftRepeatMultiplier({
+          eligibleQuantity,
+          repeatEnabled: reward.design?.repeatEnabled === true,
+          repeatStep: reward.design?.repeatStep ?? null,
+          repeatCap: reward.design?.repeatCap ?? null,
+        });
+        if (!repeat.ok) {
+          evidence.push("gift-invalid:" + repeat.code);
+          break;
+        }
+        if (repeat.multiplier <= 0) {
+          evidence.push("gift-repeat-no-completed-interval", "gift-repeat-sets:0");
+          break;
+        }
+        const authorization: PreviewGiftAward["authorization"] = contractAvailable ? "authorized" : "pending";
+        const hasFixture = items.some((item) => item.fixtureLabel !== undefined);
+        if (!contractAvailable) evidence.push("gift-contract-pending");
+        const scaleQuantity = (item: PreviewGiftItem): number => {
+          const precision = typeof item.quantityPrecision === "number" && Number.isSafeInteger(item.quantityPrecision) && item.quantityPrecision >= 0 && item.quantityPrecision <= 6
+            ? item.quantityPrecision
+            : 0;
+          const factor = 10 ** precision;
+          return Math.round(item.quantity * repeat.multiplier * factor) / factor;
+        };
+        giftItems = items.map((item) => ({
+          key: item.key,
+          kind: item.kind,
+          ...(item.offerId ? { offerId: item.offerId } : {}),
+          ...(item.bundleId ? { bundleId: item.bundleId } : {}),
+          ...(item.bundleRevision !== undefined ? { bundleRevision: item.bundleRevision } : {}),
+          quantity: scaleQuantity(item),
+          productTitle: item.productTitle,
+          variantLabel: item.variantLabel ?? null,
+          sellerId: item.sellerId,
+          sellerName: item.sellerName,
+          authorization,
+          ...(item.provenance ? { provenance: { ...item.provenance } } : {}),
+          ...(item.fixtureLabel ? { fixtureLabel: item.fixtureLabel } : {}),
+        }));
+        giftRepeatSets = repeat.multiplier;
+        evidence.push(
+          "gift-line",
+          "gift-version:2",
+          `gift-items:${giftItems.length}`,
+          reward.design?.repeatEnabled === true ? `gift-repeat-sets:${repeat.multiplier}` : "gift-once",
+        );
+        if (repeat.capApplied) evidence.push("gift-repeat-cap-applied");
+        if (hasFixture) evidence.push("gift-fixture:" + PREVIEW_GIFT_HARNESS_LABEL);
+        evidence.push("gift-value-excluded-from-cash-discount");
+        break;
+      }
       const lines = previewSelectLines(reward.target, context.lines, context.facts);
       const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
       if (quantity < reward.triggerQty) {
@@ -653,6 +852,9 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     benefitMinor,
     lineAllocations: allocations.filter((item) => item.amountMinor > 0),
     ...(gifts.length > 0 ? { gifts } : {}),
+    ...(giftItems.length > 0 ? { giftItems } : {}),
+    ...(giftChoice ? { giftChoice } : {}),
+    ...(giftRepeatSets !== undefined ? { giftRepeatSets } : {}),
     funding: tierFunding ?? previewSplitFunding(benefitMinor, reward.funding),
     evidence,
   };

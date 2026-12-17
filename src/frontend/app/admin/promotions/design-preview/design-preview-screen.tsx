@@ -49,6 +49,7 @@ import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
 import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
 import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from "./preview-tier-v2.ts";
+import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
 import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
@@ -343,6 +344,30 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
             } else {
               errors.push(`${name}: ${pm.tierLegacyNotice}`);
             }
+          }
+          if (reward.kind === "gift-line" && previewGiftIsV2(reward.design)) {
+            const giftIssues = previewGiftV2Issues({
+              giftMode: reward.giftMode ?? "different",
+              items: reward.design?.giftItems,
+              chooseCount: reward.chooseCount,
+              repeatEnabled: reward.design?.repeatEnabled,
+              repeatStep: reward.design?.repeatStep,
+              repeatCap: reward.design?.repeatCap,
+              fixtureAllowed: false,
+            });
+            const messageKeys = new Set<string>();
+            for (const issue of giftIssues) {
+              messageKeys.add(
+                issue.code === "gift-items-empty" ? "giftItemsEmptyError"
+                  : issue.code === "gift-items-limit" ? "giftItemsLimitError"
+                    : issue.code === "gift-item-quantity-invalid" || issue.code === "gift-quantity-metadata-unsupported" || issue.code === "gift-choice-quantity-not-one" ? "giftQuantityInvalidError"
+                      : issue.code === "gift-item-unauthorized" || issue.code === "gift-item-pending" || issue.code === "gift-fixture-not-allowed" ? "giftAuthorizationError"
+                        : issue.code === "gift-repeat-step-invalid" || issue.code === "gift-repeat-cap-invalid" ? "giftRepeatInvalidError"
+                          : issue.code === "gift-choice-repeat-not-allowed" || issue.code === "gift-choice-count-invalid" || issue.code === "gift-invalid-mode" ? "giftChoiceInvalidError"
+                            : "giftItemsInvalidError",
+              );
+            }
+            for (const key of messageKeys) errors.push(`${name}: ${pm[key as keyof typeof pm]}`);
           }
           if (reward.kind === "line-fixed" || reward.kind === "cart-fixed") {
             if (previewFixedLegacyAggregate(reward.design)) errors.push(`${name}: ${pm.fixedLegacyRepair}`);

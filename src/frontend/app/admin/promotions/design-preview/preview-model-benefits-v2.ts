@@ -10,6 +10,7 @@ import type { PreviewFundingPlan } from "./preview-model-final-preview.ts";
 import { PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS, previewCombinationQuantityValid, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
 import { PREVIEW_TIER_V2_VERSION, previewNewTierV2, previewTierIsV2, previewTierLegacyUnsupported, previewTierV2Issues } from "./preview-tier-v2.ts";
 import type { PreviewTierV2QuantitySupport } from "./preview-tier-v2.ts";
+import { PREVIEW_GIFT_ITEMS_VERSION, previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
 
 export type PreviewBenefitUiType =
   | "percentage" | "fixed" | "set-price" | "tiered"
@@ -22,7 +23,6 @@ export const PREVIEW_BENEFIT_CATALOG: readonly { type: PreviewBenefitUiType; gro
   { type: "set-price", group: "price" },
   { type: "tiered", group: "price" },
   { type: "gift-product", group: "gifts" },
-  { type: "gift-bundle", group: "gifts" },
   { type: "gift-choice", group: "gifts" },
   { type: "shipping", group: "other" },
   { type: "cashback", group: "other" },
@@ -96,11 +96,19 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
     case "tiered":
       return { kind: "quantity-tier", id, funding: fundingPlan, target: { kind: "all" }, tiers: [previewNewTierV2(`${id}-t1`)], mode: "all-units", repeatEvery: null, repeatCap: null, design: { tierVersion: PREVIEW_TIER_V2_VERSION } };
     case "gift-product":
-      return { kind: "gift-line", id, funding: fundingPlan, giftMode: "different", triggerQty: 1, giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0, inventoryPolicy: "reserve", target: { kind: "all" } };
+      return {
+        kind: "gift-line", id, funding: fundingPlan, giftMode: "different", triggerQty: 1,
+        giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0, inventoryPolicy: "reserve", target: { kind: "all" },
+        design: { giftVersion: PREVIEW_GIFT_ITEMS_VERSION, giftItems: [] },
+      };
     case "gift-bundle":
       return { kind: "gift-line", id, funding: fundingPlan, giftMode: "pack", triggerQty: 1, giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0, inventoryPolicy: "reserve", target: { kind: "all" }, design: { giftBundleId: "" } };
     case "gift-choice":
-      return { kind: "gift-line", id, funding: fundingPlan, giftMode: "choice", triggerQty: 1, giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0, inventoryPolicy: "reserve", target: { kind: "all" }, chooseCount: 1, design: { choiceOptions: [] } };
+      return {
+        kind: "gift-line", id, funding: fundingPlan, giftMode: "choice", triggerQty: 1,
+        giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0, inventoryPolicy: "reserve", target: { kind: "all" },
+        chooseCount: 1, design: { giftVersion: PREVIEW_GIFT_ITEMS_VERSION, giftItems: [] },
+      };
     case "shipping":
       return { kind: "shipping", id, funding: fundingPlan, mode: "free", percentageBps: null, amountMinor: null, targetMethods: [], design: { methodMode: "all" } };
     case "cashback":
@@ -117,6 +125,7 @@ export type PreviewBenefitIssueCode =
   | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "tier-benefit-invalid" | "repeat-invalid" | "tier-quantity-pending"
   | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
   | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid" | "repeat-legacy-repair"
+  | "gift-items-empty" | "gift-items-limit" | "gift-items-invalid" | "gift-quantity-invalid" | "gift-authorization-invalid" | "gift-repeat-invalid" | "gift-choice-invalid"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
 export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean; quantitySupport?: PreviewTierV2QuantitySupport };
@@ -280,6 +289,27 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       break;
     }
     case "gift-line":
+      if (previewGiftIsV2(reward.design)) {
+        const giftIssues = previewGiftV2Issues({
+          giftMode: reward.giftMode ?? "different",
+          items: reward.design?.giftItems,
+          chooseCount: reward.chooseCount,
+          repeatEnabled: reward.design?.repeatEnabled,
+          repeatStep: reward.design?.repeatStep,
+          repeatCap: reward.design?.repeatCap,
+          fixtureAllowed: false,
+        });
+        for (const issue of giftIssues) {
+          if (issue.code === "gift-items-empty") issues.add("gift-items-empty");
+          else if (issue.code === "gift-items-limit") issues.add("gift-items-limit");
+          else if (issue.code === "gift-item-quantity-invalid" || issue.code === "gift-quantity-metadata-unsupported" || issue.code === "gift-choice-quantity-not-one") issues.add("gift-quantity-invalid");
+          else if (issue.code === "gift-item-unauthorized" || issue.code === "gift-item-pending" || issue.code === "gift-fixture-not-allowed") issues.add("gift-authorization-invalid");
+          else if (issue.code === "gift-repeat-step-invalid" || issue.code === "gift-repeat-cap-invalid") issues.add("gift-repeat-invalid");
+          else if (issue.code === "gift-choice-repeat-not-allowed" || issue.code === "gift-choice-count-invalid" || issue.code === "gift-invalid-mode") issues.add("gift-choice-invalid");
+          else issues.add("gift-items-invalid");
+        }
+        break;
+      }
       if (reward.design?.choiceOptions?.length || reward.giftMode === "choice") {
         const options = reward.design?.choiceOptions ?? [];
         const choose = reward.chooseCount ?? 1;

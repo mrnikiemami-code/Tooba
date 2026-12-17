@@ -1,0 +1,266 @@
+(node:15096) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-currency-model.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ currency condition inherits one exact campaign currency (1.5453ms)
+✔ currency alignment clears incompatible monetary thresholds but preserves same-currency values (0.2018ms)
+✔ nested sale price and currency filters inherit currency (0.2154ms)
+✔ legacy conflicts are detected; unrelated conditions do not lock currency (0.2323ms)
+(node:15820) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-fixed-combination.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ UAT-03 U04: repeat availability boundaries 0,1,20,21,50,51 and unknown/invalid states (1.2655ms)
+✔ UAT-03 U04: variant or bundle scopes are ambiguous and fail closed (0.2708ms)
+✔ UAT-03 U04: rows sync preserves unchanged quantities by product id and requires all current products (0.8933ms)
+✔ UAT-03 U04: complete-combination formula and mandatory 2/3/1 example (5.5703ms)
+✔ UAT-03 U04: legacy aggregate repeat stays historical, distinguishable and requires repair (1.2261ms)
+✔ OWNER-CORRECTION: complete-combination discount allocates only to consumed eligible units (1.0341ms)
+✔ OWNER-CORRECTION: mixed seller and non-integer unit contexts fail closed for combinations (0.4732ms)
+✔ Owner amendment: repeating fixed discount has eight-row pages without changing its 50-product cap (0.3822ms)
+(node:28512) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-architect.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ architect: Unknown reaches the actual payable calculation, not just badge (4.3371ms)
+✔ architect: invalid child inside NOT cannot grant (0.2129ms)
+✔ architect: explicit exclusions are enforced in simulation (0.3433ms)
+✔ architect: separate per-tier funding is used for monetary benefits (0.924ms)
+✔ architect: clone scope selector does not alias original (0.9288ms)
+✔ architect: stacked line benefits cannot exceed paid base (0.4509ms)
+✔ architect: overlapping tiers fail closed (0.4292ms)
+✔ basic: non-matching campaign currency cannot grant a discount on IRR fixtures (0.1659ms)
+✔ basic: owner authority intersects scope without rewriting it (0.2251ms)
+(node:26856) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-benefits-v2.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ BENEFITS-V2 mapping: nine catalog choices map to existing kinds; exactly two gift cards; legacy kinds stay explicit (1.4974ms)
+✔ BENEFITS-V2 drafts are neutral: no fabricated offers, rates, choices or methods (0.4301ms)
+✔ BENEFITS-V2 validation blocks incomplete creations but accepts complete examples (1.5121ms)
+✔ BENEFITS-V2 tiers: explicit bounds, overlaps and repeat boundaries (0.3917ms)
+✔ BENEFITS-V2 duplication: independent IDs, funding remap, no shared mutable state (0.5488ms)
+✔ selected benefit must not silently expand to whole cart; preview bulk retains only descriptor (0.1711ms)
+✔ fixed amount authoring requires a positive integer amount and an explicit valid repeat quantity (0.2795ms)
+✔ special price blocks incomplete rows and above-current prices (0.1755ms)
+✔ canonical SetPrice validation: common price + server selection reference; legacy rows stay supported (0.2415ms)
+(node:28136) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-benefits.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ MONEY: rounding is half-away-from-zero and allocation never loses a unit (1.6876ms)
+✔ FUNDING: split sums to the benefit and rejects non-100% ratios (0.2796ms)
+✔ REWARD: capped percentage stops at the cap and allocates over target lines (1.8492ms)
+✔ REWARD: spend tiers pick the highest matching tier and gift lines stay non-payable (0.8266ms)
+✔ REWARD: shipping free benefit equals the cart shipping cost only for targeted methods (0.1923ms)
+✔ SIM: cart-basket fires stacked campaigns and rejects with explicit reasons (3.1846ms)
+✔ SIM: coupon + nearly exhausted budget trims the benefit and says so (0.815ms)
+✔ SIM: an exact tie inside an exclusive group fails closed for both candidates (0.2805ms)
+✔ SIM: exhausted and capped campaigns are rejected before any money moves (0.5731ms)
+✔ SIM: identical inputs produce an identical reward set (determinism) (0.6476ms)
+✔ BENEFIT/FD10: exactly nine owner benefit families, and every reward kind maps deliberately (0.1543ms)
+✔ MONEY/FD12: 3,500,000 IRR at 20% is 700,000 and the 75/25 split is exact (0.0792ms)
+✔ BENEFIT/FD10: same/different/pack/choice gifts are distinct and all nine families are represented (0.5814ms)
+✔ BENEFIT/FD10: duplicate actual values fire twice and each benefit keeps its own funding (0.422ms)
+✔ BENEFIT/FD10: invalid choice count or empty pack never fabricates a gift (0.2646ms)
+✔ FUNDING/FD12: mode distinguishes single payer from shared and gates partner without inventing policy (0.2183ms)
+(node:16888) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-conditions.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TREE: add, nest, unwrap and remove keep a single typed root (1.2312ms)
+✔ TREE: empty group, NOT arity, depth and node limits are reported as codes (0.9871ms)
+✔ TREE: evaluation is All / Any / Not over the same facts (0.7593ms)
+✔ TREE: numeric and enum predicates read the composed cart facts (0.2366ms)
+✔ TREE/FD09: Not(unknown) stays unknown and never grants eligibility (0.2196ms)
+✔ TREE/FD09: All over {true,unknown} is unknown; Any over {false,unknown} is unknown (0.2714ms)
+✔ TREE/FD09: line scope quantifies per line and an empty cart fails closed (0.3222ms)
+✔ TREE/FD09: nested All/Any/Not keeps parentheses and NOT is strictly unary (0.2731ms)
+✔ TREE/FD09: the campaign is one authoritative unit with one condition tree and one benefits collection (3.3495ms)
+✔ TREE/FD09: node limit fails closed and a full-depth valid tree is still accepted (0.6284ms)
+✔ TREE/FD04: a published revision snapshot is independent of later campaign edits (0.4233ms)
+(node:27308) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-customers.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ selected target with no conditions is not implicitly all customers (0.8307ms)
+✔ membership levels and customer groups combine with AND/OR/NOT and multiple values (0.3001ms)
+✔ direct customer selection accepts stable objects and explicit exclusions win (0.1151ms)
+✔ exclusions take precedence even in all-customers mode (0.1074ms)
+✔ selected customer rows derive from direct selection without duplicate tags (1.3937ms)
+✔ not-in never grants an empty selection and clone is independent (0.3975ms)
+✔ customer groups can be selected dynamically and exclusions remain higher priority (0.1357ms)
+✔ server-selection preview metadata never masquerades as customer IDs (0.2352ms)
+✔ an authored incomplete exclusion warns but contributes zero selected customers (0.1705ms)
+✔ third registered locale preserves registry culture direction and calendar while missing messages fall back (16.3217ms)
+(node:11508) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-economic-bundle.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ BUNDLE: illustrative 230k set prices at 180k with a 50k discount and exact allocation (1.818ms)
+✔ BUNDLE: repetition applies only to complete sets and honors the cap (0.2994ms)
+✔ BUNDLE: incomplete, unavailable, overlap, mixed seller, duplicate and price issues are explicit (0.5259ms)
+✔ BUNDLE: choose-N is visible with its unresolved repetition marked, never silently repeated (0.2233ms)
+✔ TIER: 30–40 qualifying units awards 20% + one gift; gifted units never count toward the trigger (0.9964ms)
+✔ TIER: every 30 purchased units yields floor(q/30) gifts with an explicit cap (0.1824ms)
+✔ STATUS: incomplete benefits produce actionable issue codes for the editor (0.497ms)
+(node:15704) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-final-preview.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ shared bundle: fixed, choose-N, incomplete and extra-item states (1.2353ms)
+✔ targets, fixed bases, repetition matrix and legacy same gift (1.0101ms)
+✔ unit special price: explicit offers, no increase, reduction computed (0.2395ms)
+✔ gift choice: duplicate variant and invalid count are rejected; fixed quantity allowed (0.4098ms)
+✔ funding plans: four modes, exact 100%, shared split and invalid totals (0.6679ms)
+✔ limits: budget state, usage caps and exceeded examples (0.2746ms)
+✔ 20 labeled scenarios are unique, internally consistent and stale-detecting (1.0069ms)
+✔ matched target gating follows the owner condition type (0.4336ms)
+✔ central resources expose identical keys across fa/en/ru and fall back to en (0.9683ms)
+(node:25964) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-gifts-unified-evaluation.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ UNIFIED GIFTS all-gifts evaluation awards every configured gift with no cash discount and pending contract fails closed (5.0879ms)
+✔ UNIFIED GIFTS customer choice awards exactly one Offer OR one complete Bundle (quantity 1) and revalidates inventory (0.9332ms)
+✔ UNIFIED GIFTS choice reward evaluation fixes selection/award count and rejects invalid definitions (0.564ms)
+✔ UNIFIED GIFTS design guards skip legacy gift checks for v2 and simulation never discounts payable (2.7457ms)
+✔ UNIFIED GIFTS v2 items drive supplier discovery, material fingerprint and valuation authority (2.2986ms)
+(node:19768) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-gifts-unified.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ UNIFIED GIFTS contracts fail closed with separate Offer/Bundle/Inventory blockers (1.7167ms)
+✔ UNIFIED GIFTS labelled harness filters before paging at 20/page and keeps fixtures explicitly gated (1.1573ms)
+✔ UNIFIED GIFTS candidate structure and availability rules (0.4576ms)
+✔ UNIFIED GIFTS merge keeps both kinds, quantities, order, provenance; choice fixes quantity 1 and 20 is the combined limit (1.2214ms)
+✔ UNIFIED GIFTS selected table pagination is exactly 8 rows (8/8/4 at 20) and clamps (0.4166ms)
+✔ UNIFIED GIFTS shared validation covers drafts, review and evaluation (1.2482ms)
+✔ UNIFIED GIFTS repeat multiplier: once = 1, repeating = completed intervals with optional cap (0.3732ms)
+(node:10416) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-i18n.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ I18N: fa and en have exactly the same keys and en carries no Persian text (2.3877ms)
+✔ I18N: every model union has a label key and both locales resolve it (0.1783ms)
+✔ I18N: money, percentage and evidence formatting follow the interface locale (11.4695ms)
+✔ I18N: direction comes from the DB registry rows, not from the locale code (0.1396ms)
+✔ BOUNDARY: preview code performs no network, storage or business write (42.7898ms)
+✔ I18N: owner-facing scope and reward labels are not internal implementation instructions (0.2631ms)
+(node:25900) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-item-scope.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ G01: independent rules keep stable RuleIds, isolated scopes/benefits and safe duplicate/delete (2.5475ms)
+✔ G01: legacy campaign-level model is not silently converted (0.1609ms)
+✔ G02: item-identifying predicates are classified as Items-only; eligibility predicates stay conditions (0.2186ms)
+✔ G03: explicit scope is mandatory and incomplete/empty/unavailable never means all (0.5427ms)
+✔ G03: dynamic selector counts distinct products/offers/sellers without expanding selections (17.5236ms)
+✔ G03: server-owned selection reports bounded membership counts without browser expansion (1.1955ms)
+✔ G04: seller scope isolation, inactive/sale-capable filtering and SetPrice Offer guards (1.7823ms)
+✔ G05: Samsung 30% applies only to scoped Offers; per-unit vs total and dedup are explicit (1.3594ms)
+✔ G06: conditions only gate eligibility; qualifying quantity is distinct from total cart quantity (0.9143ms)
+✔ G07: SetPrice 1M only discounts eligible scoped Offer B; others unchanged, no fake base price (1.0044ms)
+✔ G08: gifts remain explicit supply outputs and valuation authority follows effective marketplace share (0.4581ms)
+✔ G09: participation derives distinct sellers with roles, deadline rules and accept/decline consequences (1.6315ms)
+✔ G09: funding stays exact 100% per actual benefit and rejects invalid splits (0.1772ms)
+✔ G11: new Items/Participation/Funding/Rules copy exists centrally in fa/en/ru and benefits drafts stay neutral (0.646ms)
+✔ G11: new Items/Rules/Participation/Funding sources stay language-neutral and use central copy (3.7361ms)
+✔ OWNER UAT-02: scoped price visibility counts priceable Offer identities, including bundles, at 1..60 (0.2343ms)
+✔ OWNER UAT-02: price rows must match current scope, strict reduction, identity, currency and seller (0.269ms)
+✔ OWNER UAT-02: repeat total fixed amount by purchased eligible units, not product types or rows (0.4418ms)
+(node:2096) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-scopes.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ SELECT/FD13: exclusions win over the include list (0.7343ms)
+✔ SELECT/FD13: a condition target reuses the rule engine per line (0.7019ms)
+✔ SCOPE/FD08: qualifying and benefit scopes are independent with all/filter/direct and dynamic/frozen (1.0615ms)
+✔ SCALE/FD05: bounded choice page caps results and reports a logical total without materializing (0.2564ms)
+(node:2844) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-set-price.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ required example: complete bundles only, extras keep normal price (1.7904ms)
+✔ quantity cap limits complete bundles; cap applies to bundles not extra units (0.291ms)
+✔ legacy one-time bundle authoring keeps an equivalent cap of one (0.8343ms)
+✔ incomplete bundles never receive the bundle discount (0.157ms)
+✔ unit special price uses each offer's own price and respects the unit cap (1.2419ms)
+✔ customer-choice bundles validate against the cheapest allowed composition (10.0475ms)
+✔ the preview catalog exposes fixed and customer-choice sample bundles (0.192ms)
+✔ canonical common price: one price for every eligible purchased unit, cap respected, fail closed (0.3474ms)
+✔ canonical common price ignores legacy per-offer rows when a selection reference is present (0.1978ms)
+(node:27280) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-templates.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TEMPLATES: all 35 pattern ids are present, unique and carry a start config (1.4153ms)
+✔ TEMPLATES: seeding a campaign keeps the pattern id and isolates it from the fixture (0.3169ms)
+✔ FIXTURES: carts and campaigns reference real offers and patterns (0.1909ms)
+✔ FIXTURES: every selectable value has a localized label in both languages (0.1208ms)
+✔ TEMPLATES/FD15: every canonical pattern has exact positive/negative semantics or an explicit gate (6.0646ms)
+(node:4924) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-tiers.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TIER/FD11: [from,to) excludes the upper bound and includeMax admits it (0.5733ms)
+✔ TIER/FD11: multiple benefits in one tier sum their money (0.2342ms)
+✔ TIER/FD11: marginal applies each tier only to its own span (0.2006ms)
+✔ TIER/FD11: overlapping tiers on the same basis are detected (0.1346ms)
+✔ TIER/FD11: lower bound inclusion is explicit and overlap respects both endpoints (0.1381ms)
+✔ TIER/FD11: decimal quantity and spend marginal use continuous spans with no duplicate unit (0.135ms)
+✔ TIER/FD11: repeat multiplier respects cap, decimal quantity and invalid interval (0.1115ms)
+✔ TIER/FD11: cloning preserves bounds, multiple benefits, repeat and per-benefit funding (0.8165ms)
+✔ TIER/FD11: canonical 100,000/unit boundary discounts and pack counts (0.3809ms)
+(node:28392) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-owner-conditions.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ owner registry is exactly 19 unique families (0.8678ms)
+✔ exact decimal comparison, range and integer checks (0.3869ms)
+✔ selection, seller scope, history and clock validation (1.2791ms)
+✔ dynamic selection is typed, unary NOT, bounded and independently cloned (0.5571ms)
+✔ new authoring cannot accidentally grant a legacy simulated discount through NOT (0.3503ms)
+✔ all owner condition types enforce their required authoring fields (1.6493ms)
+✔ dynamic attribute requires canonical definition, reference product and value (0.1861ms)
+✔ sample and unavailable references cannot complete an authored condition (0.1662ms)
+✔ SingleStore context rejects authored seller scope without silently rewriting the rule (0.2276ms)
+(node:3652) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-quantity-condition.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ U09: quantity condition availability is exactly known 1..40 distinct products (0.9161ms)
+✔ U09: 2 products with several Offers produce exactly 2 rows and sync preserves unchanged values (0.9363ms)
+✔ U09: 40 products supported; 41/unknown/zero blocks existing condition without removing rows (0.2768ms)
+✔ U09: legacy aggregate condition is flagged for explicit repair and never silently converted (0.2053ms)
+✔ U09: per-product quantities execute independently and do not relax into aggregate quantity (2.76ms)
+✔ U06: customer targeting participates in material-terms invalidation (0.9105ms)
+✔ Owner quantity amendment: 40 rows, 10 per page, all rows validated and preserved (0.3461ms)
+(node:23292) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-registry-name.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ ten registered languages keep independent values, no cross-language fixture fallback (0.8703ms)
+✔ a name only in a newly registered language is still visible (0.1945ms)
+(node:28928) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-tier-v2.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TIER-V2 mandatory example: final and cumulative money and gifts (5.6687ms)
+✔ TIER-V2 inclusive transitions, singleton, gap, above last and zero (2.8041ms)
+✔ TIER-V2 eligible-only basis, amount basis and cap (0.8921ms)
+✔ TIER-V2 validation: bounds, overlaps, benefit completeness and legacy repair (1.2913ms)
+✔ GIFT OFFER contract adapter is explicitly pending/fail-closed; no sale Offer is treated as gift (0.749ms)
+✔ TIER-V2 tier gifts/quantities and mode participate in the material participation fingerprint (0.727ms)
+✔ TIER-V2 quantity precision: whole-only rejects decimals, authoritative fractional scope enables them (0.3299ms)
+✔ TIER-V2 fractional overlap and inclusive decimal bounds at precision 3 (0.1061ms)
+✔ TIER-V2 exact fractional boundary and cumulative covered quanta (0.2376ms)
+✔ TIER-V2 quantity input parsing preserves localized raw editing and rejects excess precision (0.3714ms)
+ℹ tests 174
+ℹ suites 0
+ℹ pass 174
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 463.4518

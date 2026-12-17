@@ -7,6 +7,7 @@ import { previewGiftMode } from "./preview-model-rewards.ts";
 import { previewFundingIsValid } from "./preview-model-money.ts";
 import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewRepeatMultiplier, previewTierBenefits, previewTierForQuantity, previewTierOverlaps } from "./preview-model-tiers.ts";
+import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
 
 export type PreviewBenefitIssueCode =
   | "no-benefits" | "choice-empty" | "choice-count" | "pack-empty" | "tier-overlap"
@@ -18,7 +19,7 @@ export function previewBenefitIssues(rewards: readonly PreviewReward[]): Preview
   if (relevant.length === 0) issues.add("no-benefits");
   for (const reward of relevant) {
     if (!previewFundingIsValid(reward.funding)) issues.add("funding-invalid");
-    if (reward.kind === "gift-line") {
+    if (reward.kind === "gift-line" && !previewGiftIsV2(reward.design)) {
       const mode = previewGiftMode(reward);
       if (mode === "pack" && (reward.components ?? []).filter((item) => item.offerId && item.quantity > 0).length === 0) issues.add("pack-empty");
       if (mode === "choice") {

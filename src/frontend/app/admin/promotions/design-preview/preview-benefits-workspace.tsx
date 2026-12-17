@@ -9,6 +9,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_SHARED_BUNDLE } from "./preview-model-final-preview.ts";
+import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
 import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewConditionNode, PreviewLocale } from "./preview-model.ts";
@@ -153,11 +154,17 @@ export function PreviewBenefitsWorkspace({
       case "bundle-price": return reward.priceMinor > 0 ? `${m.spBundle} · ${money(reward.priceMinor)}` : m.spBundle;
       case "quantity-tier":
       case "spend-tier": return `${m[reward.kind === "quantity-tier" ? "tierBasisQuantity" : "tierBasisAmount"]} · ${fmt.format(reward.tiers.length)}`;
-      case "gift-line": return reward.giftMode === "pack"
-        ? `${bundleLabel(PREVIEW_SHARED_BUNDLE.labels)} × ${fmt.format(reward.giftQty)}`
-        : reward.giftMode === "choice"
-          ? `${m.giftChoiceCount}: ${fmt.format(reward.chooseCount ?? 1)}`
-          : `${offerLabel(reward.giftVariantId)} × ${fmt.format(reward.giftQty)}`;
+      case "gift-line": {
+        if (previewGiftIsV2(reward.design)) {
+          const count = fmt.format(reward.design?.giftItems?.length ?? 0);
+          return promotionPreviewText(reward.giftMode === "choice" ? m.giftSummaryChoice : m.giftSummaryAll, { count });
+        }
+        return reward.giftMode === "pack"
+          ? `${bundleLabel(PREVIEW_SHARED_BUNDLE.labels)} × ${fmt.format(reward.giftQty)}`
+          : reward.giftMode === "choice"
+            ? `${m.giftChoiceCount}: ${fmt.format(reward.chooseCount ?? 1)}`
+            : `${offerLabel(reward.giftVariantId)} × ${fmt.format(reward.giftQty)}`;
+      }
       case "shipping": return reward.mode === "free" ? messages.shippingFree : reward.mode === "percentage" ? percent(reward.percentageBps ?? 0) : money(reward.amountMinor ?? 0);
       case "deferred-credit": return `${m.cbFuture} · ${reward.mode === "percentage" ? percent(reward.percentageBps ?? 0) : money(reward.amountMinor ?? 0)}`;
       case "loyalty-points": return reward.mode === "fixed" ? `${fmt.format(reward.fixedPoints)} ${m.lpFixed}` : `${fmt.format(reward.design?.pointsPerIncrement ?? 10)} / ${money(reward.design?.incrementMinor ?? 100000)}`;
@@ -245,6 +252,13 @@ export function PreviewBenefitsWorkspace({
         case "bundle-seller-scope": return m.spBundleSellerScope;
         case "bundle-price-exceeds-normal": return m.spPriceAboveNormal;
         case "bundle-incomplete": return m.spSpecialPriceMissing;
+        case "gift-items-empty": return m.giftItemsEmptyError;
+        case "gift-items-limit": return m.giftItemsLimitError;
+        case "gift-items-invalid": return m.giftItemsInvalidError;
+        case "gift-quantity-invalid": return m.giftQuantityInvalidError;
+        case "gift-authorization-invalid": return m.giftAuthorizationError;
+        case "gift-repeat-invalid": return m.giftRepeatInvalidError;
+        case "gift-choice-invalid": return m.giftChoiceInvalidError;
         default: break;
       }
     }

@@ -1,0 +1,12 @@
+✔ customer targeting is one accessible three-tab row and exclusions do not change inclusion mode (51.2515ms)
+✔ dynamic selection exposes only direct customers, membership and customer groups through shared controls (48.5565ms)
+✔ excluded tab warns on incomplete criteria, counts selected values and keeps the exclusion editor separate (17.4817ms)
+✔ matching controls are in shared headers and toggle without a second select (44.0638ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3284.7327

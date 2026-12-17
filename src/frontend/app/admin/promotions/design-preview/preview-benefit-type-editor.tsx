@@ -15,8 +15,10 @@ import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { PreviewFixedAmountField, PreviewFixedValueFields } from "./preview-benefit-targets.tsx";
 import {
-  PreviewCashbackFields, PreviewGiftFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewShippingFields,
+  PreviewCashbackFields, PreviewLoyaltyFields, PreviewRepeatControl, PreviewShippingFields,
 } from "./preview-benefit-fields.tsx";
+import { PreviewLegacyGiftReadonly, PreviewUnifiedGiftFields } from "./preview-unified-gift-fields.tsx";
+import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
 import { PreviewSetPriceFields } from "./preview-set-price-fields.tsx";
 import { previewFixedCombinationAvailability } from "./preview-fixed-combination.ts";
 import { PreviewTierBenefitEditor } from "./preview-tier-benefit-editor.tsx";
@@ -130,36 +132,15 @@ export function PreviewBenefitTypeEditor({
     );
   }
 
-  if (type === "gift-product" && reward.kind === "gift-line") {
+  if ((type === "gift-product" || type === "gift-bundle" || type === "gift-choice") && reward.kind === "gift-line") {
+    const mode = type === "gift-choice" ? "choice" : "all";
     return (
-      <div data-testid="benefit-editor-gift-product">
-        <PreviewGiftFields reward={reward} currency={currency} locale={locale} messages={messages} lockKind modeOverride="product" onChange={update} />
-        {repeat}
-      </div>
-    );
-  }
-
-  if (type === "gift-bundle" && reward.kind === "gift-line") {
-    return (
-      <div className="space-y-3" data-testid="benefit-editor-gift-bundle">
-        <Field id={`${reward.id}-bundle`} label={m.spBundlePick}>
-          <Select value={reward.design?.giftBundleId ?? ""} data-testid="benefit-gift-bundle-select"
-            onChange={(event) => onChange({ ...reward, giftMode: "pack", design: { ...reward.design, giftBundleId: event.target.value } })}>
-            <option value="">{m.dash}</option>
-            <option value={PREVIEW_SHARED_BUNDLE.id}>{bundleLabel} · {m.spVersion} {PREVIEW_SHARED_BUNDLE.version}</option>
-          </Select>
-        </Field>
-        <PreviewGiftFields reward={reward} currency={currency} locale={locale} messages={messages} lockKind modeOverride="bundle" onChange={update} />
-        {repeat}
-      </div>
-    );
-  }
-
-  if (type === "gift-choice" && reward.kind === "gift-line") {
-    return (
-      <div data-testid="benefit-editor-gift-choice">
-        <PreviewGiftFields reward={reward} currency={currency} locale={locale} messages={messages} lockKind modeOverride="choice" onChange={update} />
-        {repeat}
+      <div data-testid={`benefit-editor-${type}`}>
+        {previewGiftIsV2(reward.design) ? (
+          <PreviewUnifiedGiftFields reward={reward} mode={mode} onChange={update} />
+        ) : (
+          <PreviewLegacyGiftReadonly reward={reward} mode={mode} onChange={update} />
+        )}
       </div>
     );
   }

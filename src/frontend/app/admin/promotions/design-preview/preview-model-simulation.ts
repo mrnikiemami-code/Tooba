@@ -55,6 +55,9 @@ export type PreviewFiredReward = {
   payableBenefitMinor: number;
   allocations: PreviewLineAllocation[];
   gifts?: import("./preview-tier-v2.ts").PreviewTierV2GiftAward[];
+  giftItems?: import("./preview-model-rewards.ts").PreviewGiftAward[];
+  giftChoice?: import("./preview-model-rewards.ts").PreviewGiftChoiceOutcome;
+  giftRepeatSets?: number;
   funding: PreviewFundedAmounts;
   points: number | null;
   evidence: string[];
@@ -237,11 +240,13 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const matchedRules = entries.map((entry) => entry.rule);
     const outcomes = entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)));
     const benefitMinor = outcomes.reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
-    if (benefitMinor <= 0) {
+    const hasAward = (outcome: import("./preview-model-rewards.ts").PreviewRewardOutcome) =>
+      Boolean((outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded");
+    if (benefitMinor <= 0 && !outcomes.some(hasAward)) {
       rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: null });
       continue;
     }
-    const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0).sort((a, b) => b.benefitMinor - a.benefitMinor)[0]!;
+    const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0).sort((a, b) => b.benefitMinor - a.benefitMinor)[0] ?? outcomes[0]!;
     candidates.push({ campaign: campaign, outcome: primary, matchedRules, entries, context: entries[0]!.context });
   }
 
@@ -333,7 +338,10 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => ({ reward, context: entry.context })));
     for (const { reward, context: rewardContext } of matchedRewards) {
       const outcome = previewComputeReward(reward, rewardContext);
-      if (outcome.benefitMinor <= 0 && !(outcome.gifts && outcome.gifts.length > 0)) continue;
+      const hasGiftOutcome = Boolean(
+        (outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded",
+      );
+      if (outcome.benefitMinor <= 0 && !hasGiftOutcome) continue;
       let benefit = outcome.benefitMinor;
       const notes = [...outcome.evidence];
       if (remainingBudget !== null && remainingBudget <= 0) {
@@ -361,7 +369,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       }
 
       if (reward.kind === "shipping") benefit = Math.min(benefit, Math.max(0, cart.shippingCostMinor - shippingDiscount));
-      if (benefit <= 0 && !(outcome.gifts && outcome.gifts.length > 0)) {
+      if (benefit <= 0 && !hasGiftOutcome) {
         rejected.push({ campaignId: campaign.id, reason: benefit === 0 ? "min-price-floor" : "no-benefit", detail: reward.id });
         continue;
       }
@@ -386,6 +394,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         funding,
         points: outcome.points,
         ...(outcome.gifts ? { gifts: outcome.gifts } : {}),
+        ...(outcome.giftItems ? { giftItems: outcome.giftItems } : {}),
+        ...(outcome.giftChoice ? { giftChoice: outcome.giftChoice } : {}),
+        ...(outcome.giftRepeatSets !== undefined ? { giftRepeatSets: outcome.giftRepeatSets } : {}),
         evidence: notes,
       });
     }

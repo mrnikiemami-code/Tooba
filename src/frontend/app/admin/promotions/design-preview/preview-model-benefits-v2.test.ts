@@ -9,11 +9,16 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 
 const plan = { mode: "platform" as const, allocations: [{ id: "a1", partyType: "platform" as const, partyId: "platform", shareBps: 10000, agreement: "not-required" as const }] };
 
-test("BENEFITS-V2 mapping: ten catalog choices map to existing kinds; legacy kinds stay explicit", () => {
-  assert.equal(PREVIEW_BENEFIT_CATALOG.length, 10);
+test("BENEFITS-V2 mapping: nine catalog choices map to existing kinds; exactly two gift cards; legacy kinds stay explicit", () => {
+  assert.equal(PREVIEW_BENEFIT_CATALOG.length, 9);
   assert.deepEqual(PREVIEW_BENEFIT_CATALOG.map((entry) => entry.type), [
-    "percentage", "fixed", "set-price", "tiered", "gift-product", "gift-bundle", "gift-choice", "shipping", "cashback", "loyalty",
+    "percentage", "fixed", "set-price", "tiered", "gift-product", "gift-choice", "shipping", "cashback", "loyalty",
   ]);
+  assert.equal(PREVIEW_BENEFIT_CATALOG.filter((entry) => entry.group === "gifts").length, 2);
+  assert.deepEqual(PREVIEW_BENEFIT_CATALOG.filter((entry) => entry.group === "gifts").map((entry) => entry.type), ["gift-product", "gift-choice"]);
+  // Eight visible cards in default authoring (set-price hidden when scope price is unavailable) with no bundle gift card.
+  assert.equal(PREVIEW_BENEFIT_CATALOG.filter((entry) => entry.type !== "set-price").length, 8);
+  assert.equal(PREVIEW_BENEFIT_CATALOG.some((entry) => entry.type === "gift-bundle"), false);
   assert.equal(previewBenefitUiType({ kind: "cart-percentage" } as PreviewReward), "percentage");
   assert.equal(previewBenefitUiType({ kind: "bundle-price" } as PreviewReward), "set-price");
   assert.equal(previewBenefitUiType({ kind: "gift-line", giftMode: "pack" } as PreviewReward), "gift-bundle");
@@ -33,10 +38,14 @@ test("BENEFITS-V2 drafts are neutral: no fabricated offers, rates, choices or me
   assert.deepEqual(price.target, { kind: "offer", ids: [] });
   const gift = previewNewBenefitDraft("gift-product", "b4", true) as Extract<PreviewReward, { kind: "gift-line" }>;
   assert.equal(gift.giftVariantId, "");
+  assert.equal(gift.design?.giftVersion, 2);
+  assert.deepEqual(gift.design?.giftItems, []);
   const bundle = previewNewBenefitDraft("gift-bundle", "b5", true) as Extract<PreviewReward, { kind: "gift-line" }>;
   assert.equal(bundle.design?.giftBundleId, "");
   const choice = previewNewBenefitDraft("gift-choice", "b6", true) as Extract<PreviewReward, { kind: "gift-line" }>;
-  assert.deepEqual(choice.design?.choiceOptions, []);
+  assert.equal(choice.chooseCount, 1);
+  assert.equal(choice.design?.giftVersion, 2);
+  assert.deepEqual(choice.design?.giftItems, []);
   const tiered = previewNewBenefitDraft("tiered", "b7", true) as Extract<PreviewReward, { kind: "quantity-tier" }>;
   assert.equal(tiered.tiers.length, 1);
   assert.deepEqual(tiered.tiers[0]!.benefits, []);
@@ -49,18 +58,23 @@ test("BENEFITS-V2 validation blocks incomplete creations but accepts complete ex
   assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("percentage", "p", true)).includes("rate-zero"));
   assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("fixed", "f", true)).includes("amount-zero"));
   assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("set-price", "s", true)).includes("price-no-offers"));
-  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-product", "g", true)).includes("gift-product-missing"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-product", "g", true)).includes("gift-items-empty"));
   assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-bundle", "gb", true)).includes("gift-bundle-missing"));
-  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-choice", "gc", true)).includes("choice-invalid"));
+  assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("gift-choice", "gc", true)).includes("gift-items-empty"));
   assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("cashback", "c", true)).includes("cashback-zero"));
   assert.ok(previewBenefitBlockingIssues(previewNewBenefitDraft("loyalty", "l", true)).includes("loyalty-zero"));
 
   const percentage: PreviewReward = { ...previewNewBenefitDraft("percentage", "ok", true), percentageBps: 2000 } as PreviewReward;
   assert.deepEqual(previewBenefitBlockingIssues(percentage), []);
+  const giftItem = {
+    kind: "offer" as const, key: "offer:gift-offer-1", offerId: "gift-offer-1", productTitle: "Gift", variantLabel: "Default",
+    sellerId: "seller-1", sellerName: "Seller", quantity: 2, quantityPrecision: 0, capability: "gift-only" as const, authorization: "authorized" as const,
+  };
   const productGift = previewNewBenefitDraft("gift-product", "gift-product-ok", true) as Extract<PreviewReward, { kind: "gift-line" }>;
-  assert.deepEqual(previewBenefitBlockingIssues({ ...productGift, giftVariantId: "offer-1" }), []);
-  const choiceGift = previewNewBenefitDraft("gift-choice", "gift-choice-empty", true) as PreviewReward;
-  assert.ok(previewBenefitBlockingIssues(choiceGift).includes("choice-invalid"));
+  assert.deepEqual(previewBenefitBlockingIssues({ ...productGift, design: { ...productGift.design, giftItems: [giftItem] } }), []);
+  const choiceGift = previewNewBenefitDraft("gift-choice", "gift-choice-empty", true) as Extract<PreviewReward, { kind: "gift-line" }>;
+  assert.ok(previewBenefitBlockingIssues(choiceGift).includes("gift-items-empty"));
+  assert.deepEqual(previewBenefitBlockingIssues({ ...choiceGift, design: { ...choiceGift.design, giftItems: [{ ...giftItem, quantity: 1 }] } }), []);
   const unitPrice: PreviewReward = {
     kind: "line-target-price", id: "sp", funding: { platformBps: 10000, sellerBps: 0, partnerBps: 0 }, priceMinor: 1000,
     target: { kind: "offer", ids: ["offer-1"] }, design: { targetMode: "selected", offerPrices: [{ offerId: "offer-1", priceMinor: 1000, currentMinor: 5000 }] },

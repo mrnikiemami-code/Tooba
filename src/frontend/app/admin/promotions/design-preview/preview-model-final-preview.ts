@@ -298,13 +298,14 @@ export type PreviewBenefitDesignIssue = "legacy-same-gift" | "target-incomplete"
 
 export function previewBenefitDesignIssues(reward: PreviewReward, completeForDisplay = true): PreviewBenefitDesignIssue[] {
   const issues = new Set<PreviewBenefitDesignIssue>();
-  if (previewLegacySameGift(reward)) issues.add("legacy-same-gift");
+  const unifiedGift = reward.kind === "gift-line" && reward.design?.giftVersion === 2;
+  if (!unifiedGift && previewLegacySameGift(reward)) issues.add("legacy-same-gift");
   if ((reward.kind === "line-percentage" || reward.kind === "line-fixed" || reward.kind === "deferred-credit") &&
       previewRewardTargetMode(reward) === "selected" && !reward.design?.targetSelectionPreview && "target" in reward && (reward.target.kind === "all" || (reward.target as { ids?: string[] }).ids?.length === 0))
     issues.add("target-incomplete");
   if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) => row.priceMinor > (row.currentMinor ?? 0)))
     issues.add("price-increase");
-  if (reward.kind === "gift-line" && (reward.giftMode === "choice" || (reward.design?.choiceOptions?.length ?? 0) > 0)
+  if (!unifiedGift && reward.kind === "gift-line" && (reward.giftMode === "choice" || (reward.design?.choiceOptions?.length ?? 0) > 0)
       && previewGiftChoiceIssues(reward.design?.choiceOptions ?? [], reward.chooseCount ?? 1).length > 0) issues.add("gift-choice");
   if (reward.kind === "bundle-price" && !reward.design?.bundleId) issues.add("bundle-incomplete");
   if (reward.kind === "line-target-price") issues.add("abnormal-price-pending");
