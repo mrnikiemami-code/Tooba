@@ -158,7 +158,7 @@ export function PreviewBenefitTypeEditor({
   }
 
   if (type === "loyalty" && reward.kind === "loyalty-points") {
-    return <div data-testid="benefit-editor-loyalty"><PreviewLoyaltyFields reward={reward} onChange={update} /></div>;
+    return <div data-testid="benefit-editor-loyalty"><PreviewLoyaltyFields reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} /></div>;
   }
 
   return <div className="space-y-2" data-testid="benefit-editor-legacy">
