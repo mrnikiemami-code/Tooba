@@ -32,6 +32,7 @@ import {
   type PreviewGiftSource,
 } from "./preview-gift-candidates.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
+import { createGiftDesignSampleAdapter } from "./preview-gift-design-samples.ts";
 
 type GiftReward = Extract<PreviewReward, { kind: "gift-line" }>;
 type GiftPickerRow = PreviewGiftCandidate & { id: string };
@@ -122,8 +123,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
-  const adapter = useMemo(() => createGiftSelectionAdapter(), []);
+  const realAdapter = useMemo(() => createGiftSelectionAdapter(), []);
   const items = reward.design?.giftItems ?? [];
+  const [sampleMode, setSampleMode] = useState(() => realAdapter.contractStatus.status === "blocked" && items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL));
+  const sampleAdapter = useMemo(() => createGiftDesignSampleAdapter(culture), [culture]);
+  const adapter = sampleMode ? sampleAdapter : realAdapter;
   const [page, setPage] = useState(1);
   const [source, setSource] = useState<PreviewGiftSource>("offer");
   const [modalSource, setModalSource] = useState<PreviewGiftSource | null>(null);
@@ -155,8 +159,8 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   };
 
   const initialSelected = useMemo<GiftPickerRow[]>(
-    () => items.map((item) => ({ ...previewGiftCandidateFromItem(item), id: item.key })),
-    [reward.design?.giftItems],
+    () => items.filter(item => item.kind === modalSource).map((item) => ({ ...previewGiftCandidateFromItem(item), id: item.key })),
+    [reward.design?.giftItems, modalSource],
   );
 
   const columns = useMemo<GridColumnDef<GiftPickerRow>[]>(() => [
@@ -171,22 +175,22 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
     if (!modalSource) return { rows: [], total: 0 };
     const result = await adapter.readPage({ source: modalSource, search: query.search ?? "", page: query.page, pageSize: query.pageSize });
     const rows: GiftPickerRow[] = result.rows
-      .filter((candidate) => !candidate.fixtureLabel || candidate.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL)
+      .filter((candidate) => sampleMode ? candidate.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL : !candidate.fixtureLabel)
       .map((candidate) => ({ ...candidate, id: candidate.key }));
     return { rows, total: result.total };
-  }, [adapter, modalSource]);
+  }, [adapter, modalSource, sampleMode]);
 
   const validateSelection = (rows: readonly GiftPickerRow[]): string | null => {
-    if (rows.length > PREVIEW_GIFT_MAX_ITEMS) return m.giftModalLimitReached;
+    if (rows.length + items.filter(item => item.kind !== modalSource).length > PREVIEW_GIFT_MAX_ITEMS) return m.giftModalLimitReached;
     const candidates = rows.map(({ id: _id, ...candidate }) => candidate);
-    const validation = previewGiftSelectionValidate(candidates, { fixtureAllowed: false });
+    const validation = previewGiftSelectionValidate(candidates, { fixtureAllowed: sampleMode });
     if (!validation.ok) return mergeErrorMessage(validation.code, m);
     return null;
   };
 
   const confirmModal = (rows: readonly GiftPickerRow[]) => {
-    const candidates = rows.map(({ id: _id, ...candidate }) => candidate);
-    const result = previewGiftMergeSelection(items, candidates, { mode, fixtureAllowed: false });
+    const candidates = [...items.filter(item => item.kind !== modalSource).map(item => previewGiftCandidateFromItem(item)), ...rows.map(({ id: _id, ...candidate }) => candidate)];
+    const result = previewGiftMergeSelection(items, candidates, { mode, fixtureAllowed: sampleMode });
     if (!result.ok) {
       setModalError(mergeErrorMessage(result.code, m));
       return;
@@ -225,9 +229,10 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
         </div>
       </div>
 
-      <p role="note" className="text-[11px] text-warning" data-testid="gift-pending-note">
-        {source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer} {m.giftPendingInventoryNote}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="gift-pending-note">
+        <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : (source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer)}</p>
+        {items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL) ? <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" data-testid="gift-sample-toggle" onClick={() => { if (sampleMode) updateItems([]); setSampleMode(!sampleMode); setModalError(null); }}>{sampleMode ? m.giftDesignRealList : m.giftDesignSampleList}</Button> : null}
+      </div>
 
       <div className="overflow-x-auto rounded-lg border border-border" data-testid="gift-selected-table-wrap">
         <table className="w-full min-w-[560px] border-collapse text-start text-xs" data-testid="gift-selected-table">
@@ -335,7 +340,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
           onClose={() => { setModalSource(null); setModalError(null); }}
           onConfirm={confirmModal}
           title={modalSource === "bundle" ? m.giftModalTitleBundle : m.giftModalTitleOffer}
-          description={modalSource === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer}
+          description={sampleMode ? m.giftDesignSampleNote : (modalSource === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer)}
           columns={columns}
           queryAdapter={queryAdapter}
           initialSelected={initialSelected}
@@ -348,7 +353,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
           selectedLabel={m.giftModalSelectedLabel}
           confirmLabel={m.giftModalConfirm}
           cancelLabel={m.giftModalCancel}
-          emptyLabel={modalSource === "bundle" ? m.giftModalEmptyBundle : m.giftModalEmptyOffer}
+          emptyLabel={sampleMode ? m.giftSelectedEmpty : (modalSource === "bundle" ? m.giftModalEmptyBundle : m.giftModalEmptyOffer)}
           clearLabel={m.giftModalClear}
           rowNoun={{ fa: m.giftModalRowNoun, en: m.giftModalRowNoun }}
           pickerOptions={{ pageSize: PREVIEW_GIFT_CANDIDATE_PAGE_SIZE, searchDebounceMs: 300 }}
