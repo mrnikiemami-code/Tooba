@@ -104,8 +104,9 @@ export function previewRewardRepeatable(reward: PreviewReward): boolean {
     case "cart-fixed":
     case "bundle-price":
     case "gift-line":
-    case "loyalty-points":
       return true;
+    case "loyalty-points":
+      return reward.design?.loyaltyVersion !== 2;
     case "deferred-credit":
       return reward.design?.creditVersion !== 2 && reward.mode === "amount";
     default:
