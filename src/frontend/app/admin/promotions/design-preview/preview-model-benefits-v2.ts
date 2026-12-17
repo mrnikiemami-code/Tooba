@@ -112,7 +112,7 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
     case "shipping":
       return { kind: "shipping", id, funding: fundingPlan, mode: "free", percentageBps: null, amountMinor: null, targetMethods: [], design: { methodMode: "all" } };
     case "cashback":
-      return { kind: "deferred-credit", id, funding: fundingPlan, mode: "percentage", amountMinor: null, percentageBps: 0, destination: "wallet", design: { targetMode: baseTarget.mode } };
+      return { kind: "deferred-credit", id, funding: fundingPlan, mode: "percentage", amountMinor: null, percentageBps: 0, destination: "wallet", design: { targetMode: baseTarget.mode, creditVersion: 2, creditCapMinor: null, creditExpiryDays: 30 } };
     case "loyalty":
       return { kind: "loyalty-points", id, funding: fundingPlan, mode: "fixed", multiplier: 1, fixedPoints: 0, design: { pointsPerIncrement: 10, incrementMinor: 100000 } };
   }
@@ -121,7 +121,7 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
 export type PreviewBenefitIssueCode =
   | "target-incomplete" | "rate-zero" | "amount-zero" | "price-increase" | "price-no-offers"
   | "bundle-incomplete" | "gift-product-missing" | "gift-bundle-missing" | "choice-invalid"
-  | "shipping-methods" | "shipping-amount" | "cashback-zero" | "loyalty-zero"
+  | "shipping-methods" | "shipping-amount" | "cashback-zero" | "cashback-policy-invalid" | "loyalty-zero"
   | "tier-empty" | "tier-bounds" | "tier-overlap" | "tier-benefit-empty" | "tier-benefit-invalid" | "repeat-invalid" | "tier-quantity-pending"
   | "price-row-mismatch" | "price-current-missing" | "price-currency" | "price-campaign-currency"
   | "price-seller-scope" | "price-exceeds-current" | "price-cap-invalid" | "repeat-legacy-repair"
@@ -328,7 +328,12 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       if ((reward.design?.methodMode ?? "all") === "selected" && reward.targetMethods.length === 0) issues.add("shipping-methods");
       break;
     case "deferred-credit":
-      if (reward.mode === "percentage" ? !((reward.percentageBps ?? 0) > 0) : !((reward.amountMinor ?? 0) > 0)) issues.add("cashback-zero");
+      if (reward.mode === "percentage" ? (!Number.isSafeInteger(reward.percentageBps) || (reward.percentageBps ?? 0) <= 0 || (reward.percentageBps ?? 0) > 10000) : (!Number.isFinite(reward.amountMinor) || (reward.amountMinor ?? 0) <= 0)) issues.add("cashback-zero");
+      if (reward.design?.creditVersion === 2) {
+        const days = reward.design.creditExpiryDays;
+        const cap = reward.design.creditCapMinor;
+        if ((days !== null && (typeof days !== "number" || !Number.isSafeInteger(days) || days <= 0)) || (reward.mode === "percentage" && cap != null && (!Number.isFinite(cap) || cap <= 0)) || reward.destination !== "wallet" || reward.design.repeatEnabled) issues.add("cashback-policy-invalid");
+      }
       if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "loyalty-points":
