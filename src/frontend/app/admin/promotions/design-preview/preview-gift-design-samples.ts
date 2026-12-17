@@ -23,14 +23,15 @@ export function createGiftDesignSampleAdapter(culture: string) {
   const sample = ["نمونه", "Sample", "Пример"][language]!;
   const seller = ["تأمین‌کننده نمونه", "Sample supplier", "Учебный поставщик"][language]!;
   const variant = ["مدل", "Variant", "Вариант"][language]!;
+  const weighted = ["وزنی (کیلوگرم)", "By weight (kg)", "Весовой (кг)"][language]!;
   const offers: PreviewGiftOfferCandidate[] = Array.from({ length: 32 }, (_, i) => {
     const offerId = "design-sample-offer-" + (i + 1);
     return {
       kind: "offer", key: previewGiftOfferKey(offerId), offerId,
       productTitle: sample + " — " + names[i % names.length]![language],
-      variantLabel: variant + " " + fmt.format(Math.floor(i / names.length) + 1),
+      variantLabel: (i % names.length === 5 ? weighted : variant) + " " + fmt.format(Math.floor(i / names.length) + 1),
       sellerId: "design-sample-supplier-" + (i % 3 + 1), sellerName: seller + " " + fmt.format(i % 3 + 1),
-      capability: "gift-only", authorization: "authorized", availability: "unknown", quantityPrecision: 0,
+      capability: "gift-only", authorization: "authorized", availability: "unknown", quantityPrecision: i % names.length === 5 ? 2 : 0,
     };
   });
   const bundles: PreviewGiftCandidate[] = Array.from({ length: 24 }, (_, i) => {
