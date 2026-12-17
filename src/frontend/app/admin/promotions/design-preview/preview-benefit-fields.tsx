@@ -136,49 +136,68 @@ function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract
 
 /* ————————————————————— shipping / cashback / loyalty / repeat ————————————————————— */
 
-export function PreviewShippingFields({ reward, locale, messages, currencyDecimals = 0, onChange, onInvalidChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; currencyDecimals?: number; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void }) {
+export function PreviewShippingFields({ reward, currencyLabel, currencyDecimals = 0, onChange, onInvalidChange }: { reward: Extract<PreviewReward, { kind: "shipping" }>; locale: PreviewLocale; messages: PreviewMessages; currencyLabel?: string; currencyDecimals?: number; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void }) {
   const { registry, m } = useTexts();
-  const [invalidAmount, setInvalidAmount] = useState(false);
-  useEffect(() => { onInvalidChange?.(invalidAmount); }, [invalidAmount, onInvalidChange]);
+  const [invalidInput, setInvalidInput] = useState(false);
+  useEffect(() => { onInvalidChange?.(invalidInput); }, [invalidInput, onInvalidChange]);
   const methodMode = reward.design?.methodMode ?? (reward.targetMethods.length ? "selected" : "all");
+  const methods = previewRegistryChoiceOptions([
+    { id: "express", labels: { "lang-fa": "پست پیشتاز", "lang-en": "Express post", "lang-ru": "Экспресс-почта" } },
+    { id: "standard", labels: { "lang-fa": "پست عادی", "lang-en": "Standard post", "lang-ru": "Обычная почта" } },
+    { id: "pickup", labels: { "lang-fa": "تحویل حضوری", "lang-en": "Pickup", "lang-ru": "Самовывоз" } },
+  ], registry);
+  const segmentClass = (active: boolean) => "relative flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 py-2 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-primary " + (active ? "bg-surface text-primary font-semibold shadow-sm" : "text-muted hover:text-foreground");
   return (
-    <div className="space-y-2" data-testid="promotion-preview-shipping">
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Field id={`${reward.id}-ship-mode`} label={m.familyShipping}>
-          <Select value={reward.mode} data-testid={`${reward.id}-ship-mode-select`} onChange={(event) => onChange({ ...reward, mode: event.target.value as "free" | "percentage" | "fixed" })}>
-            <option value="free">{messages.shippingFree}</option>
-            <option value="percentage">{messages.shippingPercentage}</option>
-            <option value="fixed">{messages.shippingFixed}</option>
-          </Select>
-        </Field>
-        <Field id={`${reward.id}-ship-methods`} label={m.shipAllMethods}>
-          <Select value={methodMode} onChange={(event) => {
-            const mode = event.target.value as "all" | "selected";
-            onChange({ ...reward, targetMethods: mode === "all" ? [] : reward.targetMethods, design: { ...reward.design, methodMode: mode } });
-          }}>
-            <option value="all">{m.shipAllMethods}</option>
-            <option value="selected">{m.shipSelectedMethods}</option>
-          </Select>
-        </Field>
-        {reward.mode === "percentage" ? (
-          <Field id={`${reward.id}-ship-pct`} label={messages.percentage}>
-            <Input type="number" inputMode="decimal" min={0} max={100} step={1} dir="ltr" value={String((reward.percentageBps ?? 0) / 100)}
-              onChange={(event) => onChange({ ...reward, percentageBps: Math.max(0, Math.min(100, Number(event.target.value) || 0)) * 100 })} />
+    <div className="space-y-4 text-start" data-testid="promotion-preview-shipping">
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-sm font-medium">{m.shipDiscountType}</legend>
+        <div role="radiogroup" aria-label={m.shipDiscountType} className="grid grid-cols-3 max-w-2xl rounded-xl border border-border bg-secondary/40 p-1">
+          {([{value:"free",label:m.shipFreeOption},{value:"percentage",label:m.shipPercentOption},{value:"fixed",label:m.shipFixedOption}] as const).map(option => (
+            <label key={option.value} className={segmentClass(reward.mode === option.value)}>
+              <input className="sr-only" type="radio" name={reward.id + "-shipping-mode"} checked={reward.mode === option.value} data-testid={reward.id + "-ship-mode-" + option.value} onChange={() => { setInvalidInput(false); onChange({...reward,mode:option.value}); }} />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {reward.mode === "percentage" ? (
+        <div className="max-w-xs">
+          <Field id={reward.id + "-ship-pct"} label={m.percentValue}>
+            <MoneyInput key="shipping-percent" value={reward.percentageBps === null ? null : (reward.percentageBps ?? 0) / 100} culture={registry.locale.culture} decimalPlaces={2} suffix="%" testId={reward.id + "-ship-pct"}
+              onInvalidTextChange={text => setInvalidInput(text !== null)}
+              onChange={(value, valid) => { const rate = value === null ? 0 : Math.round(value * 100); setInvalidInput(!valid || rate > 10000 || rate < 0); if (valid) onChange({...reward, percentageBps:rate}); }} />
           </Field>
-        ) : null}
-        {reward.mode === "fixed" ? (
-          <Field id={`${reward.id}-ship-amount`} label={m.amountValue}>
-            <MoneyInput value={reward.amountMinor ?? 0} culture={registry.locale.culture} decimalPlaces={currencyDecimals} testId={`${reward.id}-ship-amount`}
-              onInvalidTextChange={(text) => setInvalidAmount(text !== null)}
-              onChange={(value, valid) => { if (valid) onChange({ ...reward, amountMinor: value ?? 0 }); }} />
-          </Field>
-        ) : null}
-      </div>
-      {methodMode === "selected" ? (
-        <PreviewMultiChoice label={m.shipSelectedMethods} values={reward.targetMethods} options={previewRegistryChoiceOptions([{ id: "express", labels: { "lang-fa": "پست پیشتاز", "lang-en": "Express" } }, { id: "standard", labels: { "lang-fa": "پست عادی", "lang-en": "Standard" } }, { id: "pickup", labels: { "lang-fa": "تحویل حضوری", "lang-en": "Pickup" } }], registry)}
-          locale={locale} messages={messages} onChange={(targetMethods) => onChange({ ...reward, targetMethods })} />
+        </div>
       ) : null}
-      <p className="text-[11px] text-muted">{m.shipNoProductTarget} · {m.shipQuoteUnknown}</p>
+      {reward.mode === "fixed" ? (
+        <div className="max-w-xs">
+          <Field id={reward.id + "-ship-amount"} label={m.amountValue}>
+            <MoneyInput key="shipping-amount" value={reward.amountMinor ?? null} culture={registry.locale.culture} decimalPlaces={currencyDecimals} suffix={currencyLabel || undefined} testId={reward.id + "-ship-amount"}
+              onInvalidTextChange={text => setInvalidInput(text !== null)}
+              onChange={(value, valid) => { if (valid) onChange({...reward,amountMinor:value ?? 0}); }} />
+          </Field>
+        </div>
+      ) : null}
+      <fieldset className="min-w-0 border-t border-border pt-3">
+        <legend className="mb-1.5 text-sm font-medium">{m.shipMethodScope}</legend>
+        <div role="radiogroup" aria-label={m.shipMethodScope} className="grid grid-cols-2 max-w-xl rounded-xl border border-border bg-secondary/40 p-1">
+          {([{value:"all",label:m.shipAllOption},{value:"selected",label:m.shipSelectedOption}] as const).map(option => (
+            <label key={option.value} className={segmentClass(methodMode === option.value)}>
+              <input className="sr-only" type="radio" name={reward.id + "-shipping-method-mode"} checked={methodMode === option.value} data-testid={reward.id + "-ship-method-" + option.value} onChange={() => onChange({...reward,targetMethods:option.value === "all" ? [] : reward.targetMethods,design:{...reward.design,methodMode:option.value}})} />
+              {option.label}
+            </label>
+          ))}
+        </div>
+        {methodMode === "selected" ? (
+          <div className="mt-3 space-y-2" data-testid="shipping-method-options">
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              {methods.map(method => <Checkbox key={method.value} label={method.label} checked={reward.targetMethods.includes(method.value)}
+                onChange={event => onChange({...reward,targetMethods:event.target.checked ? [...new Set([...reward.targetMethods,method.value])] : reward.targetMethods.filter(id => id !== method.value)})} />)}
+            </div>
+            <p className="text-xs text-muted">{m.shipSampleMethodsNote}</p>
+          </div>
+        ) : null}
+      </fieldset>
     </div>
   );
 }
