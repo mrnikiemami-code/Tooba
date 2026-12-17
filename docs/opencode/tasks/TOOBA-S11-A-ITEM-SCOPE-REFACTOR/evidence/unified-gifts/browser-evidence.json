@@ -1,10 +1,15 @@
 {
-  "buildId": "CQU9tRXKpxHr14zC1iABT",
+  "buildId": "yPca3zn4vJtKS4b0Pa7E5",
   "checks": [
     {
       "id": "GIFT-cards-fa-desktop-eight-two-gifts",
       "pass": true,
       "detail": "count=8; ids=benefit-catalog-percentage,benefit-catalog-fixed,benefit-catalog-tiered,benefit-catalog-gift-product,benefit-catalog-gift-choice,benefit-catalog-shipping,benefit-catalog-cashback,benefit-catalog-loyalty; gift=\"هدیه یک یا چند کالا و بستهٔ هدیه که همه به مشتری اعطا می شون\"; choice=\"هدیه انتخابی مشتری یک کالا یا یک بستهٔ کامل را از فهرست مجاز\""
+    },
+    {
+      "id": "GIFT-design-sample-catalog-fa",
+      "pass": true,
+      "detail": "Labelled design sample visible; no real catalog claim."
     },
     {
       "id": "GIFT-all-editor-fa",
@@ -52,6 +57,11 @@
       "detail": "count=8; ids=benefit-catalog-percentage,benefit-catalog-fixed,benefit-catalog-tiered,benefit-catalog-gift-product,benefit-catalog-gift-choice,benefit-catalog-shipping,benefit-catalog-cashback,benefit-catalog-loyalty; gift=\"Gift One or more gift products and bundles granted together\"; choice=\"Customer-choice gift The customer chooses one product or one\""
     },
     {
+      "id": "GIFT-design-sample-catalog-en",
+      "pass": true,
+      "detail": "Labelled design sample visible; no real catalog claim."
+    },
+    {
       "id": "GIFT-all-editor-en",
       "pass": true,
       "detail": "header=\"Gift items 0 / 20 Product Bundle Select items\"; count=\"0 / 20\"; select=\"Select items\"; offer=true; sources=\"Product|Bundle|Once|Repeating\"; cols=Item|Type|Variant|Seller|Gift quantity|Action; empty=1; pager=0; once=true; repeating=false; stepBefore=0; pending=\"BLOCKED_GIFT_OFFER_CONTRACT — The authorized gift Offer contract is unavailable; the real list is empty and selection is\"; selects=0"
@@ -85,6 +95,11 @@
       "id": "GIFT-cards-ru-desktop-eight-two-gifts",
       "pass": true,
       "detail": "count=8; ids=benefit-catalog-percentage,benefit-catalog-fixed,benefit-catalog-tiered,benefit-catalog-gift-product,benefit-catalog-gift-choice,benefit-catalog-shipping,benefit-catalog-cashback,benefit-catalog-loyalty; gift=\"Подарок Один или несколько товаров и наборов-подарков выдава\"; choice=\"Подарок на выбор Клиент выбирает один товар или один полный \""
+    },
+    {
+      "id": "GIFT-design-sample-catalog-ru",
+      "pass": true,
+      "detail": "Labelled design sample visible; no real catalog claim."
     },
     {
       "id": "GIFT-all-editor-ru",
@@ -128,6 +143,6 @@
     }
   ],
   "consoleErrors": [],
-  "passed": 25,
+  "passed": 28,
   "failed": 0
 }

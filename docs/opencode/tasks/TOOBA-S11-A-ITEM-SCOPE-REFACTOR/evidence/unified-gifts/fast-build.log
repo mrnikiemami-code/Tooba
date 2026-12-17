@@ -6,24 +6,24 @@
 > tooba-web@0.0.1 test:promotion-i18n
 > node --experimental-strip-types --test lib/i18n/registry-locale-model.test.ts lib/i18n/promotion-economic-messages.test.ts
 
-(node:30088) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-economic-messages.test.ts is not specified and it doesn't parse as CommonJS.
+(node:3088) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-economic-messages.test.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ economic resources resolve fa/en/ru from the registry culture and fall back to en (0.4999ms)
-✔ all three resource maps expose exactly the same keys (0.4891ms)
-✔ templates substitute named values without touching other text (0.1261ms)
-(node:17216) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/registry-locale-model.test.ts is not specified and it doesn't parse as CommonJS.
+✔ economic resources resolve fa/en/ru from the registry culture and fall back to en (0.4914ms)
+✔ all three resource maps expose exactly the same keys (0.4753ms)
+✔ templates substitute named values without touching other text (0.127ms)
+(node:32620) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/registry-locale-model.test.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ registry—not two-letter guesses—owns enabled locale, prefix, direction and calendar (0.7405ms)
-✔ malformed active registry rows do not become enabled fake languages (0.1799ms)
-✔ panel language switching preserves offer identity, seller context and tab (0.1876ms)
-✔ active registry exposes owner language identity without inventing one for fallback (0.1086ms)
-✔ promotion sample labels use arbitrary registry identities for ten languages without a two-language branch (0.5876ms)
-✔ promotion benefit source guard: sample label resolution stays in the central registry helper (2.0551ms)
-✔ SetPrice authoring keeps rejection copy central and language-neutral (1.7004ms)
+✔ registry—not two-letter guesses—owns enabled locale, prefix, direction and calendar (0.7403ms)
+✔ malformed active registry rows do not become enabled fake languages (0.1844ms)
+✔ panel language switching preserves offer identity, seller context and tab (0.1871ms)
+✔ active registry exposes owner language identity without inventing one for fallback (0.1029ms)
+✔ promotion sample labels use arbitrary registry identities for ten languages without a two-language branch (0.5661ms)
+✔ promotion benefit source guard: sample label resolution stays in the central registry helper (2.4591ms)
+✔ SetPrice authoring keeps rejection copy central and language-neutral (1.8069ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -31,7 +31,7 @@ To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\Sa
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 93.0232
+ℹ duration_ms 97.7013
 
 > tooba-web@0.0.1 build
 > next build
@@ -39,7 +39,7 @@ To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\Sa
    ▲ Next.js 15.5.23
 
    Creating an optimized production build ...
- ✓ Compiled successfully in 11.5s
+ ✓ Compiled successfully in 14.2s
    Linting and checking validity of types ...
 
 ./app/admin/admin-consolidated-package-section.tsx
@@ -381,24 +381,24 @@ To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\Sa
 22:39  Warning: 'previewGiftInventoryContractAvailable' is defined but never used.  @typescript-eslint/no-unused-vars
 
 ./app/admin/promotions/design-preview/preview-model-gifts-unified.test.ts
-5:51  Warning: 'previewSimulate' is defined but never used.  @typescript-eslint/no-unused-vars
-5:68  Warning: 'previewSimulationIsConsistent' is defined but never used.  @typescript-eslint/no-unused-vars
-16:34  Warning: 'previewCustomerGiftChoice' is defined but never used.  @typescript-eslint/no-unused-vars
-16:61  Warning: 'previewCustomerGiftChoiceAvailableKeys' is defined but never used.  @typescript-eslint/no-unused-vars
-18:3  Warning: 'previewGiftCandidatePageOf' is defined but never used.  @typescript-eslint/no-unused-vars
-25:10  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
-27:3  Warning: 'previewGiftValuationAuthority' is defined but never used.  @typescript-eslint/no-unused-vars
-27:34  Warning: 'previewGiftValuationIssues' is defined but never used.  @typescript-eslint/no-unused-vars
-27:62  Warning: 'previewMaterialTermsFingerprint' is defined but never used.  @typescript-eslint/no-unused-vars
-28:3  Warning: 'previewParticipationScope' is defined but never used.  @typescript-eslint/no-unused-vars
-30:10  Warning: 'previewBenefitDesignIssues' is defined but never used.  @typescript-eslint/no-unused-vars
-30:38  Warning: 'previewFundingPlanFor' is defined but never used.  @typescript-eslint/no-unused-vars
-62:10  Warning: 'lineOf' is defined but never used.  @typescript-eslint/no-unused-vars
-82:10  Warning: 'contextOf' is defined but never used.  @typescript-eslint/no-unused-vars
-92:10  Warning: 'giftReward' is defined but never used.  @typescript-eslint/no-unused-vars
-109:10  Warning: 'allScope' is defined but never used.  @typescript-eslint/no-unused-vars
-113:10  Warning: 'campaignWith' is defined but never used.  @typescript-eslint/no-unused-vars
-135:10  Warning: 'cartOf' is defined but never used.  @typescript-eslint/no-unused-vars
+6:51  Warning: 'previewSimulate' is defined but never used.  @typescript-eslint/no-unused-vars
+6:68  Warning: 'previewSimulationIsConsistent' is defined but never used.  @typescript-eslint/no-unused-vars
+17:34  Warning: 'previewCustomerGiftChoice' is defined but never used.  @typescript-eslint/no-unused-vars
+17:61  Warning: 'previewCustomerGiftChoiceAvailableKeys' is defined but never used.  @typescript-eslint/no-unused-vars
+19:3  Warning: 'previewGiftCandidatePageOf' is defined but never used.  @typescript-eslint/no-unused-vars
+26:10  Warning: 'previewComputeReward' is defined but never used.  @typescript-eslint/no-unused-vars
+28:3  Warning: 'previewGiftValuationAuthority' is defined but never used.  @typescript-eslint/no-unused-vars
+28:34  Warning: 'previewGiftValuationIssues' is defined but never used.  @typescript-eslint/no-unused-vars
+28:62  Warning: 'previewMaterialTermsFingerprint' is defined but never used.  @typescript-eslint/no-unused-vars
+29:3  Warning: 'previewParticipationScope' is defined but never used.  @typescript-eslint/no-unused-vars
+31:10  Warning: 'previewBenefitDesignIssues' is defined but never used.  @typescript-eslint/no-unused-vars
+31:38  Warning: 'previewFundingPlanFor' is defined but never used.  @typescript-eslint/no-unused-vars
+63:10  Warning: 'lineOf' is defined but never used.  @typescript-eslint/no-unused-vars
+83:10  Warning: 'contextOf' is defined but never used.  @typescript-eslint/no-unused-vars
+93:10  Warning: 'giftReward' is defined but never used.  @typescript-eslint/no-unused-vars
+110:10  Warning: 'allScope' is defined but never used.  @typescript-eslint/no-unused-vars
+114:10  Warning: 'campaignWith' is defined but never used.  @typescript-eslint/no-unused-vars
+136:10  Warning: 'cartOf' is defined but never used.  @typescript-eslint/no-unused-vars
 
 ./app/admin/promotions/design-preview/preview-model-i18n.test.ts
 12:3  Warning: 'PREVIEW_FULL_PLATFORM_FUNDING' is defined but never used.  @typescript-eslint/no-unused-vars
@@ -793,9 +793,9 @@ To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\Sa
 30:3  Warning: 'previewTierV2Mode' is defined but never used.  @typescript-eslint/no-unused-vars
 
 ./app/admin/promotions/design-preview/preview-unified-gift-fields.tsx
-159:5  Warning: React Hook useMemo has a missing dependency: 'items'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
-181:40  Warning: '_id' is defined but never used.  @typescript-eslint/no-unused-vars
-188:40  Warning: '_id' is defined but never used.  @typescript-eslint/no-unused-vars
+163:5  Warning: React Hook useMemo has a missing dependency: 'items'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+185:40  Warning: '_id' is defined but never used.  @typescript-eslint/no-unused-vars
+192:144  Warning: '_id' is defined but never used.  @typescript-eslint/no-unused-vars
 
 ./app/admin/settings/page.tsx
 186:6  Warning: React Hook useEffect has a missing dependency: 'refresh'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
@@ -923,36 +923,6 @@ To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\Sa
 info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
    Collecting page data ...
    Generating static pages (0/131) ...
-[TypeError: fetch failed] {
-  [cause]: Error: connect ECONNREFUSED 127.0.0.1:5088
-      at <unknown> (Error: connect ECONNREFUSED 127.0.0.1:5088) {
-    errno: -4078,
-    code: 'ECONNREFUSED',
-    syscall: 'connect',
-    address: '127.0.0.1',
-    port: 5088
-  }
-}
-[TypeError: fetch failed] {
-  [cause]: Error: connect ECONNREFUSED 127.0.0.1:5088
-      at <unknown> (Error: connect ECONNREFUSED 127.0.0.1:5088) {
-    errno: -4078,
-    code: 'ECONNREFUSED',
-    syscall: 'connect',
-    address: '127.0.0.1',
-    port: 5088
-  }
-}
-[TypeError: fetch failed] {
-  [cause]: Error: connect ECONNREFUSED 127.0.0.1:5088
-      at <unknown> (Error: connect ECONNREFUSED 127.0.0.1:5088) {
-    errno: -4078,
-    code: 'ECONNREFUSED',
-    syscall: 'connect',
-    address: '127.0.0.1',
-    port: 5088
-  }
-}
    Generating static pages (32/131) 
    Generating static pages (65/131) 
    Generating static pages (98/131) 
@@ -1011,7 +981,7 @@ Route (app)                                            Size  First Load JS
 ├ ƒ /admin/products/[productId]                     22.8 kB        1.08 MB
 ├ ƒ /admin/products/new                             4.99 kB        1.06 MB
 ├ ƒ /admin/promotions                               2.71 kB         869 kB
-├ ƒ /admin/promotions/design-preview                 187 kB        1.09 MB
+├ ƒ /admin/promotions/design-preview                 188 kB        1.09 MB
 ├ ƒ /admin/receipts                                  5.6 kB         844 kB
 ├ ƒ /admin/returns                                    250 B        1.06 MB
 ├ ƒ /admin/returns/[returnRequestId]                  250 B        1.06 MB

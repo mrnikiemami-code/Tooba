@@ -1,0 +1,61 @@
+{
+  "buildId": "yPca3zn4vJtKS4b0Pa7E5",
+  "sha": "b1bb3b3b349fcedba55269069c6fc42771a54038",
+  "startedAt": "2026-12-17T21:28:02.271Z",
+  "checks": [
+    {
+      "id": "SAMPLE-default-labelled-mode-fa",
+      "pass": true,
+      "detail": "note=\"پیش نمایش آزمایشی: کالاها و بسته های نمونه برای بررسی انتخاب و صفحه بندی هستند؛ ذخیره و اعطای این هدایا مجاز نیست. فهرست واقعی\"; toggle=\"فهرست واقعی\"; count=\"0 / 20\""
+    },
+    {
+      "id": "SAMPLE-offer-catalog-fa-32-20page",
+      "pass": true,
+      "detail": "rows=20; footer=\"انتخاب شده ها: 0\"; gridTail=\"ه 1 فقط هدیه نمونه — حوله کالا مدل 3 تأمین کننده نمونه 2 فقط هدیه نمایش 1 تا 20 از 32 مورد قبلی 1 2 بعدی اندازه صفحه: 20\""
+    },
+    {
+      "id": "SAMPLE-select-12-offers-fa",
+      "pass": true,
+      "detail": "modalSelected=\"انتخاب شده ها: 12\"; closed=0; count=\"12 / 20\"; rows=8; pager=1; status=\"صفحه 1 از 2\"; prevDisabled=true; nextDisabled=false; kinds=offer,offer,offer,offer,offer,offer,offer,offer; qty=[{\"tid\":\"gift-quantity-0\",\"val\":\"1\"},{\"tid\":\"gift-quantity-1\",\"val\":\"1\"},{\"tid\":\"gift-quantity-2\",\"val\":\"1\"},{\"tid\":\"gift-quantity-3\",\"val\":\"1\"},{\"tid\":\"gift-quantity-4\",\"val\":\"1\"},{\"tid\":\"gift-quantity-5\",\"val\":\"1\"},{\"tid\":\"gift-quantity-6\",\"val\":\"1\"},{\"tid\":\"gift-quantity-7\",\"val\":\"1\"}]"
+    },
+    {
+      "id": "SAMPLE-select-8-bundles-combined-20-fa",
+      "pass": true,
+      "detail": "bundleRows=20; bundleCatalogOk=true; tail=\"نه — بسته پذیرایی 7 بسته — تأمین کننده نمونه 1 فقط هدیه نمایش 1 تا 20 از 24 مورد قبلی 1 2 بعدی اندازه صفحه: 20\"; modalSelected=\"انتخاب شده ها: 8\"; closed=0; count=\"20 / 20\"; rows=8; status=\"صفحه 1 از 3\"; kinds=offer,offer,offer,offer,offer,offer,offer,offer; tids=gift-selected-row-0,gift-selected-row-1,gift-selected-row-2,gift-selected-row-3,gift-selected-row-4,gift-selected-row-5,gift-selected-row-6,gift-selected-row-7"
+    },
+    {
+      "id": "SAMPLE-pagination-8-8-4-fa",
+      "pass": true,
+      "detail": "counts=8/8/4; p2=(\"صفحه 2 از 3\",offer,offer,offer,offer,bundle,bundle,bundle,bundle,gift-selected-row-8..gift-selected-row-15,prev=false,next=false); p3=(\"صفحه 3 از 3\",bundle,bundle,bundle,bundle,gift-selected-row-16..gift-selected-row-19,prev=false,next=true)"
+    },
+    {
+      "id": "SAMPLE-quantity-retention-fa",
+      "pass": true,
+      "detail": "q0=5; p2before=1; q8=3; p3=[{\"tid\":\"gift-quantity-16\",\"val\":\"1\"},{\"tid\":\"gift-quantity-17\",\"val\":\"1\"},{\"tid\":\"gift-quantity-18\",\"val\":\"1\"},{\"tid\":\"gift-quantity-19\",\"val\":\"1\"}]; q8Back=3; q0Back=5; countAfterQty=\"20 / 20\"; reopenedFooter=\"انتخاب شده ها: 12\"; checked=12; closed=0; q0AfterReconfirm=5; countAfterReconfirm=\"20 / 20\""
+    },
+    {
+      "id": "SAMPLE-combined-limit-20-fa",
+      "pass": true,
+      "detail": "before=\"انتخاب شده ها: 12\"; after=\"انتخاب شده ها: 13\"; feedback=\"حداکثر 20 مورد متمایز مجاز است؛ موارد اضافی انتخاب نشد. برای ادامه، مواردی را حذف کنید. انصراف\"; dialogOpen=1; feedbackGone=0; count=\"20 / 20\"; q0=5"
+    },
+    {
+      "id": "SAMPLE-save-blocked-no-persist-fa",
+      "pass": true,
+      "detail": "blocked=\"این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه\"; editorOpen=1; count=\"20 / 20\"; q0=5; persistedBenefits=0"
+    },
+    {
+      "id": "SAMPLE-select-product-and-bundle-en",
+      "pass": true,
+      "detail": "note=\"Design preview: sample products and bundles let you test selection and pagination. Saving \"; toggle=\"Real catalog\"; offerTail=\"2 Gift only Showing 1 to 20 of 32 item Previous 1 2 Next Page size: 20\"; afterOffer=\"1 / 20/offer\"; bundleTail=\"1 Gift only Showing 1 to 20 of 24 item Previous 1 2 Next Page size: 20\"; afterBoth=\"2 / 20/offer,bundle/rows=2/pager=0/qty=[{\"tid\":\"gift-quantity-0\",\"val\":\"1\"},{\"tid\":\"gift-quantity-1\",\"val\":\"1\"}]\""
+    },
+    {
+      "id": "SAMPLE-save-blocked-en",
+      "pass": true,
+      "detail": "blocked=\"These items are design samples and cannot be saved as a real benefit. باشه\""
+    }
+  ],
+  "consoleErrors": [],
+  "finishedAt": "2026-12-17T21:28:37.091Z",
+  "passed": 10,
+  "failed": 0
+}

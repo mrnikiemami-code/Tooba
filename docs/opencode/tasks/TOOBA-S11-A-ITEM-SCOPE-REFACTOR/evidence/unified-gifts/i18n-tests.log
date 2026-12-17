@@ -2,24 +2,24 @@
 > tooba-web@0.0.1 test:promotion-i18n
 > node --experimental-strip-types --test lib/i18n/registry-locale-model.test.ts lib/i18n/promotion-economic-messages.test.ts
 
-(node:23468) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-economic-messages.test.ts is not specified and it doesn't parse as CommonJS.
+(node:22352) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/promotion-economic-messages.test.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ economic resources resolve fa/en/ru from the registry culture and fall back to en (0.4975ms)
-✔ all three resource maps expose exactly the same keys (0.4817ms)
-✔ templates substitute named values without touching other text (0.1257ms)
-(node:10904) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/registry-locale-model.test.ts is not specified and it doesn't parse as CommonJS.
+✔ economic resources resolve fa/en/ru from the registry culture and fall back to en (0.4816ms)
+✔ all three resource maps expose exactly the same keys (0.4641ms)
+✔ templates substitute named values without touching other text (0.1244ms)
+(node:27796) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/User/source/repos/SarvNewVer-opencode-iso-002/src/frontend/lib/i18n/registry-locale-model.test.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ registry—not two-letter guesses—owns enabled locale, prefix, direction and calendar (0.7687ms)
-✔ malformed active registry rows do not become enabled fake languages (0.1867ms)
-✔ panel language switching preserves offer identity, seller context and tab (0.1838ms)
-✔ active registry exposes owner language identity without inventing one for fallback (0.104ms)
-✔ promotion sample labels use arbitrary registry identities for ten languages without a two-language branch (0.5728ms)
-✔ promotion benefit source guard: sample label resolution stays in the central registry helper (2.0248ms)
-✔ SetPrice authoring keeps rejection copy central and language-neutral (1.5299ms)
+✔ registry—not two-letter guesses—owns enabled locale, prefix, direction and calendar (0.8269ms)
+✔ malformed active registry rows do not become enabled fake languages (0.1925ms)
+✔ panel language switching preserves offer identity, seller context and tab (0.1926ms)
+✔ active registry exposes owner language identity without inventing one for fallback (0.11ms)
+✔ promotion sample labels use arbitrary registry identities for ten languages without a two-language branch (0.5697ms)
+✔ promotion benefit source guard: sample label resolution stays in the central registry helper (2.8442ms)
+✔ SetPrice authoring keeps rejection copy central and language-neutral (2.4544ms)
 ℹ tests 10
 ℹ suites 0
 ℹ pass 10
@@ -27,4 +27,4 @@ To eliminate this warning, add "type": "module" to D:\Users\User\source\repos\Sa
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 97.8256
+ℹ duration_ms 109.0662
