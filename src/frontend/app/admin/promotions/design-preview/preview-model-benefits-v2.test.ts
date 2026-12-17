@@ -184,3 +184,18 @@ test("canonical SetPrice validation: common price + server selection reference; 
   };
   assert.deepEqual(previewBenefitBlockingIssues(legacy), []);
 });
+
+
+test("shipping requires a positive bounded rate or amount and at least one selected method", () => {
+  const shipping = previewNewBenefitDraft("shipping", "shipping-owner", true) as Extract<PreviewReward, {kind:"shipping"}>;
+  assert.deepEqual(previewBenefitBlockingIssues(shipping), []);
+  for (const rate of [0, -100, 10001, Infinity, NaN, 123.45]) {
+    assert.ok(previewBenefitBlockingIssues({...shipping, mode:"percentage", percentageBps:rate}).includes("shipping-amount"));
+  }
+  assert.deepEqual(previewBenefitBlockingIssues({...shipping, mode:"percentage", percentageBps:1250}), []);
+  for (const amount of [0, -1, Infinity, NaN]) {
+    assert.ok(previewBenefitBlockingIssues({...shipping, mode:"fixed", amountMinor:amount}).includes("shipping-amount"));
+  }
+  assert.ok(previewBenefitBlockingIssues({...shipping, design:{...shipping.design, methodMode:"selected"},targetMethods:[]}).includes("shipping-methods"));
+  assert.deepEqual(previewBenefitBlockingIssues({...shipping, design:{...shipping.design, methodMode:"selected"},targetMethods:["express"]}), []);
+});
