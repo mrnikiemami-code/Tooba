@@ -323,8 +323,8 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       }
       break;
     case "shipping":
-      if (reward.mode === "percentage" && !((reward.percentageBps ?? 0) > 0)) issues.add("shipping-amount");
-      if (reward.mode === "fixed" && !((reward.amountMinor ?? 0) > 0)) issues.add("shipping-amount");
+      if (reward.mode === "percentage" && (!Number.isSafeInteger(reward.percentageBps) || (reward.percentageBps ?? 0) <= 0 || (reward.percentageBps ?? 0) > 10000)) issues.add("shipping-amount");
+      if (reward.mode === "fixed" && (!Number.isFinite(reward.amountMinor) || (reward.amountMinor ?? 0) <= 0)) issues.add("shipping-amount");
       if ((reward.design?.methodMode ?? "all") === "selected" && reward.targetMethods.length === 0) issues.add("shipping-methods");
       break;
     case "deferred-credit":
