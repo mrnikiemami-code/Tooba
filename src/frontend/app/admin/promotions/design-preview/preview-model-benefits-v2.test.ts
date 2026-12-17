@@ -199,3 +199,24 @@ test("shipping requires a positive bounded rate or amount and at least one selec
   assert.ok(previewBenefitBlockingIssues({...shipping, design:{...shipping.design, methodMode:"selected"},targetMethods:[]}).includes("shipping-methods"));
   assert.deepEqual(previewBenefitBlockingIssues({...shipping, design:{...shipping.design, methodMode:"selected"},targetMethods:["express"]}), []);
 });
+
+
+test("loyalty v2 authoring requires positive whole points and explicit spend increment", () => {
+  const reward = previewNewBenefitDraft("loyalty", "loyalty-owner", true) as Extract<PreviewReward, {kind:"loyalty-points"}>;
+  assert.equal(reward.design?.loyaltyVersion, 2);
+  assert.equal(reward.fixedPoints, 0);
+  assert.equal(reward.design?.incrementMinor, 0);
+  assert.equal(reward.design?.pointsPerIncrement, 0);
+  assert.ok(previewBenefitBlockingIssues(reward).includes("loyalty-zero"));
+  for (const value of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.ok(previewBenefitBlockingIssues({...reward,fixedPoints:value}).includes("loyalty-zero"));
+  }
+  assert.deepEqual(previewBenefitBlockingIssues({...reward,fixedPoints:50}), []);
+  const spend = {...reward,mode:"multiplier" as const,design:{...reward.design,incrementMinor:100_000,pointsPerIncrement:10}};
+  assert.deepEqual(previewBenefitBlockingIssues(spend), []);
+  for (const value of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.ok(previewBenefitBlockingIssues({...spend,design:{...spend.design,incrementMinor:value}}).includes("loyalty-zero"));
+    assert.ok(previewBenefitBlockingIssues({...spend,design:{...spend.design,pointsPerIncrement:value}}).includes("loyalty-zero"));
+  }
+  assert.ok(previewBenefitBlockingIssues({...spend,design:{...spend.design,repeatEnabled:true}}).includes("loyalty-zero"));
+});
