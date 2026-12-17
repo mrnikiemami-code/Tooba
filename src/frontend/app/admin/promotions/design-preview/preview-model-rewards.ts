@@ -103,6 +103,10 @@ export type PreviewRewardDesign = {
   bundleId?: string;
   bundleMode?: "fixed" | "choose-n";
   methodMode?: "all" | "selected";
+  /** Versioned next-purchase credit authoring; null expiry means no expiry, measured from release. */
+  creditVersion?: 2;
+  creditCapMinor?: number | null;
+  creditExpiryDays?: number | null;
   incrementMinor?: number;
   pointsPerIncrement?: number;
   repeatStep?: number | null;
