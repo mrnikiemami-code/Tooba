@@ -468,3 +468,27 @@ test("design samples load both sources, retain the mixed selection and cannot be
   assert.equal(previewGiftMergeSelection(merged.items,[...offers.rows.slice(0,13), ...bundles.rows.slice(0,8)],{fixtureAllowed:true}).ok,false);
   assert.equal((await createGiftSelectionAdapter().readPage({source:"offer",search:"",page:1,pageSize:20})).total,0);
 });
+
+
+test("weighted design gift permits decimals only up to its own quantity precision; bundles and whole items reject fractions", async () => {
+  const adapter = createGiftDesignSampleAdapter("fa-IR");
+  const offers = await adapter.readPage({source:"offer", search:"", page:1, pageSize:20});
+  const bundles = await adapter.readPage({source:"bundle", search:"", page:1, pageSize:20});
+  const weighted = offers.rows.find(row => row.kind === "offer" && row.quantityPrecision === 2);
+  const whole = offers.rows.find(row => row.kind === "offer" && row.quantityPrecision === 0);
+  assert.ok(weighted && whole && bundles.rows[0]);
+  const merged = previewGiftMergeSelection([], [weighted, whole, bundles.rows[0]!], {fixtureAllowed:true});
+  assert.equal(merged.ok, true);
+  if (!merged.ok) throw new Error("expected sample selection");
+  const [w, n, b] = merged.items;
+  assert.ok(w && n && b);
+  assert.deepEqual(previewGiftQuantityIssues({...w, quantity:2.5}), []);
+  assert.deepEqual(previewGiftQuantityIssues({...w, quantity:0.25}), []);
+  for (const quantity of [2.555, 0, -1, Infinity, Number.MAX_SAFE_INTEGER]) {
+    assert.ok(previewGiftQuantityIssues({...w, quantity}).length > 0);
+  }
+  assert.ok(previewGiftQuantityIssues({...n, quantity:2.5}).length > 0);
+  assert.ok(previewGiftQuantityIssues({...b, quantity:1.5}).length > 0);
+  assert.equal(previewGiftItemsIssues(previewGiftSetQuantity(merged.items,w.key,0), {fixtureAllowed:true}).some(issue => issue.code === "gift-item-quantity-invalid"), true);
+  assert.equal(previewGiftItemsIssues(merged.items).some(issue => issue.code === "gift-fixture-not-allowed"), true);
+});
