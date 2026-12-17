@@ -252,6 +252,7 @@ export function PreviewBenefitsWorkspace({
         case "bundle-seller-scope": return m.spBundleSellerScope;
         case "bundle-price-exceeds-normal": return m.spPriceAboveNormal;
         case "bundle-incomplete": return m.spSpecialPriceMissing;
+        case "cashback-policy-invalid": return m.cbPolicyInvalid;
         case "gift-items-empty": return m.giftItemsEmptyError;
         case "gift-items-limit": return m.giftItemsLimitError;
         case "gift-items-invalid": return m.giftItemsInvalidError;
