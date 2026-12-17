@@ -9,7 +9,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_SHARED_BUNDLE } from "./preview-model-final-preview.ts";
-import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
+import { PREVIEW_GIFT_HARNESS_LABEL, previewGiftIsV2 } from "./preview-gift-candidates.ts";
 import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewConditionNode, PreviewLocale } from "./preview-model.ts";
@@ -324,6 +324,7 @@ export function PreviewBenefitsWorkspace({
   const saveDraft = async () => {
     if (!dialog || dialog.step !== "edit" || saving) return;
     const draft = dialog.draft;
+    if (draft.kind === "gift-line" && draft.design?.giftItems?.some(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL)) { setBlocked(m.giftDesignSampleSaveBlocked); return; }
     if (!scopeManaged || !itemScope || !onItemScopeChange) {
       if (!validateDraft(draft)) return;
       persistDraft(draft);
