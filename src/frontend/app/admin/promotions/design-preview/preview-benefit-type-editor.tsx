@@ -146,7 +146,7 @@ export function PreviewBenefitTypeEditor({
   }
 
   if (type === "shipping" && reward.kind === "shipping") {
-    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} /></div>;
+    return <div data-testid="benefit-editor-shipping"><PreviewShippingFields reward={reward} locale={locale} messages={messages} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} /></div>;
   }
 
   if (type === "cashback" && reward.kind === "deferred-credit") {
