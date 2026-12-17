@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createGiftDesignSampleAdapter } from "./preview-gift-design-samples.ts";
 import test from "node:test";
 import { previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
 import {
@@ -447,4 +448,23 @@ test("UNIFIED GIFTS repeat multiplier: once = 1, repeating = completed intervals
   assert.deepEqual(previewGiftRepeatMultiplier({ eligibleQuantity: 5, repeatEnabled: true, repeatStep: 3, repeatCap: 1.5 }), { ok: false, code: "gift-repeat-cap-invalid" });
   assert.deepEqual(previewGiftRepeatMultiplier({ eligibleQuantity: -1, repeatEnabled: true, repeatStep: 3 }), { ok: false, code: "gift-repeat-quantity-invalid" });
   assert.deepEqual(previewGiftRepeatMultiplier({ eligibleQuantity: Number.NaN, repeatEnabled: true, repeatStep: 3 }), { ok: false, code: "gift-repeat-quantity-invalid" });
+});
+
+
+test("design samples load both sources, retain the mixed selection and cannot be saved as gifts", async () => {
+  const adapter = createGiftDesignSampleAdapter("fa-IR");
+  const offers = await adapter.readPage({source:"offer", search:"", page:1, pageSize:20});
+  const bundles = await adapter.readPage({source:"bundle", search:"", page:1, pageSize:20});
+  assert.equal(offers.total, 32);
+  assert.equal(bundles.total, 24);
+  assert.equal(offers.rows.length, 20);
+  assert.equal(bundles.rows.length, 20);
+  assert.ok([...offers.rows, ...bundles.rows].every(row => row.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL));
+  const merged = previewGiftMergeSelection([], [...offers.rows.slice(0, 12), ...bundles.rows.slice(0, 8)], {fixtureAllowed:true});
+  assert.equal(merged.ok, true);
+  if (!merged.ok) throw new Error("expected sample selection");
+  assert.deepEqual([1,2,3].map(page => previewGiftSelectedPageOf(merged.items,page).rows.length), [8,8,4]);
+  assert.ok(previewGiftItemsIssues(merged.items).some(issue => issue.code === "gift-fixture-not-allowed"));
+  assert.equal(previewGiftMergeSelection(merged.items,[...offers.rows.slice(0,13), ...bundles.rows.slice(0,8)],{fixtureAllowed:true}).ok,false);
+  assert.equal((await createGiftSelectionAdapter().readPage({source:"offer",search:"",page:1,pageSize:20})).total,0);
 });
