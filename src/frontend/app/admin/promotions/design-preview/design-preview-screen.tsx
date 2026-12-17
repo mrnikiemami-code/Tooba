@@ -371,6 +371,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
             }
             for (const key of messageKeys) errors.push(`${name}: ${pm[key as keyof typeof pm]}`);
           }
+          if (reward.kind === "loyalty-points" && reward.design?.loyaltyVersion === 2 && previewBenefitBlockingIssues(reward, { currency, scopeManaged: true }).includes("loyalty-zero")) errors.push(`${name}: ${pm.lpInvalid}`);
           if (reward.kind === "deferred-credit" && reward.design?.creditVersion === 2) {
             const creditIssues = previewBenefitBlockingIssues(reward, { currency, scopeManaged: true });
             if (creditIssues.includes("cashback-zero")) errors.push(`${name}: ${pm.cbValueInvalid}`);
