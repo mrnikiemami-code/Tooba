@@ -152,9 +152,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "cashback" && reward.kind === "deferred-credit") {
     return (
       <div className="space-y-3" data-testid="benefit-editor-cashback">
-        <PreviewCashbackFields reward={reward} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} />
-        {scopeNote}
-        {repeat}
+        <PreviewCashbackFields reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} onInvalidChange={onMoneyInvalidChange} onChange={update} />
       </div>
     );
   }
