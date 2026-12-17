@@ -36,7 +36,7 @@ import { PreviewFunding } from "./preview-funding.tsx";
 import { PreviewLimits } from "./preview-limits.tsx";
 import { PreviewBenefitsWorkspace } from "./preview-benefits-workspace.tsx";
 import { previewEditionOf } from "./preview-model-final-preview.ts";
-import { previewCloneBenefitsForCampaign, previewRemapBenefitFunding, previewRemoveBenefit } from "./preview-model-benefits-v2.ts";
+import { previewBenefitBlockingIssues, previewCloneBenefitsForCampaign, previewRemapBenefitFunding, previewRemoveBenefit } from "./preview-model-benefits-v2.ts";
 import { PreviewTemplates } from "./preview-templates.tsx";
 import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
@@ -109,6 +109,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const [description, setDescription] = useState("");
   const [notice, setNotice] = useState("");
   const [limitsInvalid, setLimitsInvalid] = useState<Record<string, string>>({});
+  const [creditEditorInvalid, setCreditEditorInvalid] = useState(false);
   const serial = useRef(1);
   const initial = useRef("");
   const fa = locale === "fa";
@@ -316,6 +317,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const validation = (): string[] => {
     if (!draft) return [m.basicValidationName];
     const errors: string[] = [];
+    if (creditEditorInvalid) errors.push(pm.moneyInvalidInput);
     if (!registry.languages.filter(row=>row.active).some(row=>previewRegistryNameValue(draft.names,row).trim())) errors.push(m.basicValidationName);
     const from = Date.parse(draft.validFrom);
     const to = Date.parse(draft.validTo);
@@ -368,6 +370,11 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               );
             }
             for (const key of messageKeys) errors.push(`${name}: ${pm[key as keyof typeof pm]}`);
+          }
+          if (reward.kind === "deferred-credit" && reward.design?.creditVersion === 2) {
+            const creditIssues = previewBenefitBlockingIssues(reward, { currency, scopeManaged: true });
+            if (creditIssues.includes("cashback-zero")) errors.push(`${name}: ${pm.cbValueInvalid}`);
+            if (creditIssues.includes("cashback-policy-invalid")) errors.push(`${name}: ${pm.cbPolicyInvalid}`);
           }
           if (reward.kind === "line-fixed" || reward.kind === "cart-fixed") {
             if (previewFixedLegacyAggregate(reward.design)) errors.push(`${name}: ${pm.fixedLegacyRepair}`);
@@ -602,6 +609,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   itemScope={Array.isArray(draft.rules) ? previewActiveRule(draft)?.itemScope ?? previewEmptyItemScope() : undefined}
                   onItemScopeChange={Array.isArray(draft.rules) ? setItemScope : undefined}
                   scopeState={activeRuleScopeState}
+                  onEditorInvalidChange={setCreditEditorInvalid}
                 />
               ) : null}
 

@@ -2,7 +2,7 @@
 
 /** TOOBA-S11-A BENEFITS-V2 — one unified Benefits workspace (list + catalog + transactional editor). */
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, MessageBox, ToastRegion } from "../../../../design-system";
 import { CircleDollarSign, Gift, Layers, Percent, ShieldAlert, Star, Tag, Truck, Wallet } from "lucide-react";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
@@ -82,7 +82,7 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, currencyLabel, currencyDecimals = 0, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState,
+  rewards, condition, currency, currencyLabel, currencyDecimals = 0, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState, onEditorInvalidChange,
 }: {
   rewards: readonly PreviewReward[];
   condition: PreviewConditionNode;
@@ -98,6 +98,7 @@ export function PreviewBenefitsWorkspace({
   itemScope?: PreviewItemScope;
   scopeState?: ItemScopeResolutionState;
   onItemScopeChange?: (scope: PreviewItemScope) => void;
+  onEditorInvalidChange?: (invalid: boolean) => void;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -166,7 +167,19 @@ export function PreviewBenefitsWorkspace({
             : `${offerLabel(reward.giftVariantId)} × ${fmt.format(reward.giftQty)}`;
       }
       case "shipping": return reward.mode === "free" ? messages.shippingFree : reward.mode === "percentage" ? percent(reward.percentageBps ?? 0) : money(reward.amountMinor ?? 0);
-      case "deferred-credit": return `${m.cbFuture} · ${reward.mode === "percentage" ? percent(reward.percentageBps ?? 0) : money(reward.amountMinor ?? 0)}`;
+      case "deferred-credit": {
+        const base = `${m.cbFuture} · ${reward.mode === "percentage" ? percent(reward.percentageBps ?? 0) : money(reward.amountMinor ?? 0)}`;
+        if (reward.design?.creditVersion !== 2) return base;
+        const parts = [base];
+        const cap = reward.design.creditCapMinor;
+        if (reward.mode === "percentage" && cap != null) parts.push(promotionPreviewText(m.cbSummaryCap, { amount: money(cap) }));
+        const expiryDays = reward.design.creditExpiryDays;
+        if (expiryDays === null) parts.push(m.cbUnlimited);
+        else if (expiryDays === 30) parts.push(m.cbThirtyDays);
+        else if (typeof expiryDays === "number" && Number.isSafeInteger(expiryDays) && expiryDays > 0) parts.push(promotionPreviewText(m.cbSummaryDays, { count: fmt.format(expiryDays) }));
+        else parts.push(m.cbCustomDays);
+        return parts.join(" · ");
+      }
       case "loyalty-points": return reward.mode === "fixed" ? `${fmt.format(reward.fixedPoints)} ${m.lpFixed}` : `${fmt.format(reward.design?.pointsPerIncrement ?? 10)} / ${money(reward.design?.incrementMinor ?? 100000)}`;
       case "nth-item":
       case "referral": return "";
@@ -252,6 +265,7 @@ export function PreviewBenefitsWorkspace({
         case "bundle-seller-scope": return m.spBundleSellerScope;
         case "bundle-price-exceeds-normal": return m.spPriceAboveNormal;
         case "bundle-incomplete": return m.spSpecialPriceMissing;
+        case "cashback-zero": return m.cbValueInvalid;
         case "cashback-policy-invalid": return m.cbPolicyInvalid;
         case "gift-items-empty": return m.giftItemsEmptyError;
         case "gift-items-limit": return m.giftItemsLimitError;
@@ -379,6 +393,12 @@ export function PreviewBenefitsWorkspace({
   };
 
   const empty = rewards.length === 0;
+  const creditDraftInvalid = dialog?.step === "edit" && dialog.type === "cashback"
+    && (moneyInvalid || previewBenefitBlockingIssues(dialog.draft, { currency, scopeManaged }).length > 0);
+  useEffect(() => {
+    onEditorInvalidChange?.(creditDraftInvalid);
+    return () => { onEditorInvalidChange?.(false); };
+  }, [creditDraftInvalid, onEditorInvalidChange]);
 
   return (
     <section className="min-w-0 space-y-3" dir={registry.locale.direction} lang={culture} data-testid="promotion-benefits-workspace">

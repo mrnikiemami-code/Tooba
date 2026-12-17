@@ -328,11 +328,14 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       if ((reward.design?.methodMode ?? "all") === "selected" && reward.targetMethods.length === 0) issues.add("shipping-methods");
       break;
     case "deferred-credit":
-      if (reward.mode === "percentage" ? (!Number.isSafeInteger(reward.percentageBps) || (reward.percentageBps ?? 0) <= 0 || (reward.percentageBps ?? 0) > 10000) : (!Number.isFinite(reward.amountMinor) || (reward.amountMinor ?? 0) <= 0)) issues.add("cashback-zero");
+      if (reward.mode === "percentage" ? (!Number.isSafeInteger(reward.percentageBps) || (reward.percentageBps ?? 0) <= 0 || (reward.percentageBps ?? 0) > 10000) : (!Number.isSafeInteger(reward.amountMinor) || (reward.amountMinor ?? 0) <= 0)) issues.add("cashback-zero");
       if (reward.design?.creditVersion === 2) {
         const days = reward.design.creditExpiryDays;
         const cap = reward.design.creditCapMinor;
-        if ((days !== null && (typeof days !== "number" || !Number.isSafeInteger(days) || days <= 0)) || (reward.mode === "percentage" && cap != null && (!Number.isFinite(cap) || cap <= 0)) || reward.destination !== "wallet" || reward.design.repeatEnabled) issues.add("cashback-policy-invalid");
+        const badDays = days !== null && (typeof days !== "number" || !Number.isSafeInteger(days) || days <= 0);
+        const badCap = cap != null && (typeof cap !== "number" || !Number.isSafeInteger(cap) || cap <= 0);
+        const capOutsidePercentage = reward.mode !== "percentage" && cap != null;
+        if (badDays || badCap || capOutsidePercentage || reward.destination !== "wallet" || reward.design.repeatEnabled) issues.add("cashback-policy-invalid");
       }
       if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
       break;

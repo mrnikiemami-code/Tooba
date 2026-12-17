@@ -338,6 +338,8 @@ export type PreviewRewardOutcome = {
   giftRepeatSets?: number;
   funding: PreviewFundedAmounts;
   points: number | null;
+  /** Versioned credit only: net eligible merchandise after final payable discounts. */
+  creditBasisMinor?: number;
   evidence: string[];
 };
 
@@ -363,7 +365,14 @@ export type PreviewRewardContext = {
   giftSelectedKeys?: readonly string[];
   /** Current authoritative candidate view used to revalidate the customer choice at reservation time. */
   giftCurrentCandidates?: readonly PreviewGiftCandidate[];
+  /** Final payable merchandise discounts per line after all payable rewards; required as the versioned credit net basis. */
+  finalLineDiscountsMinor?: ReadonlyMap<string, number>;
 };
+
+/** New versioned next-purchase credit authoring; legacy records (no creditVersion) keep their historical behaviour. */
+export function previewCreditIsVersioned(reward: PreviewReward): boolean {
+  return reward.kind === "deferred-credit" && reward.design?.creditVersion === 2;
+}
 
 export function previewScaleAllocations(allocations: PreviewLineAllocation[], targetMinor: number): PreviewLineAllocation[] {
   const total = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
@@ -374,6 +383,11 @@ export function previewScaleAllocations(allocations: PreviewLineAllocation[], ta
 
 function previewAllocateOverLines(amountMinor: number, lines: readonly PreviewCartLine[]): PreviewLineAllocation[] {
   const parts = previewAllocate(amountMinor, lines.map((line) => previewLineTotal(line)));
+  return lines.map((line, index) => ({ lineId: line.id, amountMinor: parts[index] ?? 0 }));
+}
+
+function previewAllocateOverNet(amountMinor: number, lines: readonly PreviewCartLine[], netByLine: ReadonlyMap<string, number>): PreviewLineAllocation[] {
+  const parts = previewAllocate(amountMinor, lines.map((line) => Math.max(0, netByLine.get(line.id) ?? 0)));
   return lines.map((line, index) => ({ lineId: line.id, amountMinor: parts[index] ?? 0 }));
 }
 
@@ -396,6 +410,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
   let giftChoice: PreviewGiftChoiceOutcome | undefined;
   let giftRepeatSets: number | undefined;
   let tierFunding: PreviewFundedAmounts | undefined;
+  let creditBasisMinor: number | undefined;
   if (!previewFundingIsValid(reward.funding)) return { ...base, benefitMinor: 0, lineAllocations: [], funding: { ...PREVIEW_ZERO_FUNDING }, evidence: ["invalid-funding"] };
   const fundTiers = (tiers: readonly PreviewTierRow[], basis: "quantity" | "subtotal", value: number, unit: number, selected: PreviewTierRow, subtotal: number, repeats: number) => {
     const parts: { amount: number; funding: PreviewFundingSplit }[] = [];
@@ -832,6 +847,71 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "deferred-credit": {
+      if (reward.design?.creditVersion === 2) {
+        const expiry = reward.design.creditExpiryDays;
+        const cap = reward.design.creditCapMinor;
+        const expiryValid = expiry === null || (typeof expiry === "number" && Number.isSafeInteger(expiry) && expiry > 0);
+        const rateValid = Number.isSafeInteger(reward.percentageBps) && (reward.percentageBps ?? 0) > 0 && (reward.percentageBps ?? 0) <= 10000;
+        const amountValid = Number.isSafeInteger(reward.amountMinor) && (reward.amountMinor ?? 0) > 0;
+        const capValid = reward.mode === "percentage"
+          ? cap == null || (typeof cap === "number" && Number.isSafeInteger(cap) && cap > 0)
+          : cap == null;
+        if ((reward.mode === "percentage" ? !rateValid : !amountValid) || !expiryValid || !capValid
+          || reward.destination !== "wallet" || reward.design.repeatEnabled === true) {
+          evidence.push("credit-policy-invalid");
+          break;
+        }
+        const discounts = context.finalLineDiscountsMinor;
+        if (!discounts) {
+          // Net basis depends on final direct merchandise discounts; never fall back to gross value.
+          evidence.push("credit-awaiting-net-basis");
+          break;
+        }
+        const lines = context.scopeOfferIds
+          ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
+          : [...context.lines];
+        const netByLine = new Map<string, number>();
+        let netBase = 0;
+        let baseValid = true;
+        for (const line of lines) {
+          const gross = previewLineTotal(line);
+          const discount = discounts.get(line.id) ?? 0;
+          if (!Number.isSafeInteger(gross) || gross < 0 || !Number.isFinite(discount) || discount < 0) {
+            baseValid = false;
+            break;
+          }
+          const net = gross - Math.min(gross, discount);
+          netByLine.set(line.id, net);
+          netBase += net;
+        }
+        if (!baseValid || !Number.isSafeInteger(netBase) || netBase < 0) {
+          evidence.push("credit-base-invalid");
+          break;
+        }
+        creditBasisMinor = netBase;
+        evidence.push("credit-basis:net-merchandise", `credit-net:${netBase}`);
+        if (context.scopeOfferIds) evidence.push("scope-targets");
+        if (netBase <= 0 || lines.length === 0) {
+          evidence.push("credit-zero-net");
+          break;
+        }
+        if (reward.mode === "amount") {
+          benefitMinor = Math.min(reward.amountMinor!, netBase);
+          if (reward.amountMinor! > netBase) evidence.push("credit-capped-to-net");
+        } else {
+          const raw = previewApplyRate(netBase, reward.percentageBps!);
+          benefitMinor = cap != null ? Math.min(raw, cap) : raw;
+          if (cap != null && raw > cap) evidence.push("credit-cap-applied");
+        }
+        if (!Number.isSafeInteger(benefitMinor) || benefitMinor < 0) {
+          benefitMinor = 0;
+          evidence.push("credit-benefit-invalid");
+          break;
+        }
+        allocations = previewAllocateOverNet(benefitMinor, lines, netByLine);
+        evidence.push(`deferred:${reward.destination}`, "post-order", "deferred-obligation");
+        break;
+      }
       if (context.scopeOfferIds) {
         const lines = context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId));
         const base = lines.reduce((sum, line) => sum + previewLineTotal(line), 0);
@@ -878,6 +958,7 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     ...(giftChoice ? { giftChoice } : {}),
     ...(giftRepeatSets !== undefined ? { giftRepeatSets } : {}),
     funding: tierFunding ?? previewSplitFunding(benefitMinor, reward.funding),
+    ...(creditBasisMinor !== undefined ? { creditBasisMinor } : {}),
     evidence,
   };
 }

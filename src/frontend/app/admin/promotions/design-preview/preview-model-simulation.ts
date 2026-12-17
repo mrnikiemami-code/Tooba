@@ -10,8 +10,8 @@ import type { PreviewFactField } from "./preview-model-conditions.ts";
 import { previewEvaluateRuleTree, previewEvaluateTree } from "./preview-model-eval.ts";
 import type { PreviewFundedAmounts } from "./preview-model-money.ts";
 import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate } from "./preview-model-money.ts";
-import type { PreviewLineAllocation, PreviewRewardContext, PreviewRewardKind, PreviewRewardOutcome } from "./preview-model-rewards.ts";
-import { PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER, previewComputeReward, previewScaleAllocations } from "./preview-model-rewards.ts";
+import type { PreviewLineAllocation, PreviewReward, PreviewRewardContext, PreviewRewardKind, PreviewRewardOutcome } from "./preview-model-rewards.ts";
+import { PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER, previewComputeReward, previewCreditIsVersioned, previewScaleAllocations } from "./preview-model-rewards.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import { previewItemScopeIssues, previewItemScopeMatchesLine, previewRewardUsesItemScope, previewRuleItemBearing } from "./preview-model-item-scope.ts";
 import { previewParticipationConsequence } from "./preview-model-participation.ts";
@@ -60,6 +60,8 @@ export type PreviewFiredReward = {
   giftRepeatSets?: number;
   funding: PreviewFundedAmounts;
   points: number | null;
+  /** Versioned credit only: net eligible merchandise after final payable discounts. */
+  creditBasisMinor?: number;
   evidence: string[];
 };
 
@@ -249,7 +251,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const outcomes = entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)));
     const benefitMinor = outcomes.reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
     const hasAward = (outcome: import("./preview-model-rewards.ts").PreviewRewardOutcome) =>
-      Boolean((outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded");
+      Boolean((outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded")
+      || (outcome.kind === "deferred-credit" && outcome.evidence.includes("credit-awaiting-net-basis"));
     if (benefitMinor <= 0 && !outcomes.some(hasAward)) {
       for (const outcome of outcomes) {
         if (outcome.kind === "shipping" && outcome.evidence.includes(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER)) {
@@ -261,7 +264,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         reason: "no-benefit",
         detail: outcomes.some((outcome) => outcome.evidence.includes(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER))
           ? PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER
-          : null,
+          : outcomes.some((outcome) => outcome.evidence.includes("credit-policy-invalid"))
+            ? "credit-policy-invalid"
+            : null,
       });
       continue;
     }
@@ -272,6 +277,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   const benefitOf = (candidate: PreviewCandidate): number =>
     candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)))
       .reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
+  const hasVersionedCredit = (candidate: PreviewCandidate): boolean =>
+    candidate.entries.some((entry) => entry.rule.rewards.some((reward) => previewCreditIsVersioned(reward)));
 
   const winners: PreviewCandidate[] = [];
   const exclusive = candidates.filter((candidate) => candidate.campaign.stacking === "exclusive");
@@ -293,6 +300,13 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       groups.set(key, [...(groups.get(key) ?? []), candidate]);
     }
     for (const [groupKey, members] of groups) {
+      if (members.length > 1 && members.some(hasVersionedCredit)) {
+        // Net credit depends on final direct discounts; never rank it against other rewards on gross value.
+        for (const item of members) {
+          rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: `${groupKey}:credit-net-basis` });
+        }
+        continue;
+      }
       const scored = members.map((member) => ({ member, benefit: benefitOf(member) }));
       const top = Math.max(...scored.map((item) => item.benefit));
       const tied = scored.filter((item) => item.benefit === top);
@@ -314,17 +328,21 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
 
     const bestOf = candidates.filter((candidate) => candidate.campaign.stacking === "best-of" && !groupWinners.has(candidate.campaign.id));
     if (bestOf.length > 0) {
-      const scored = bestOf.map((member) => ({ member, benefit: benefitOf(member) }));
-      const top = Math.max(...scored.map((item) => item.benefit));
-      const tied = scored.filter((item) => item.benefit === top);
-      if (tied.length > 1) {
-        for (const item of bestOf) rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: "best-of" });
+      if (bestOf.length > 1 && bestOf.some(hasVersionedCredit)) {
+        for (const item of bestOf) rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: "best-of:credit-net-basis" });
       } else {
-        const winner = tied[0]!.member;
-        winners.push(winner);
-        for (const item of bestOf) {
-          if (item.campaign.id !== winner.campaign.id) {
-            rejected.push({ campaignId: item.campaign.id, reason: "best-of-lost", detail: winner.campaign.id });
+        const scored = bestOf.map((member) => ({ member, benefit: benefitOf(member) }));
+        const top = Math.max(...scored.map((item) => item.benefit));
+        const tied = scored.filter((item) => item.benefit === top);
+        if (tied.length > 1) {
+          for (const item of bestOf) rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: "best-of" });
+        } else {
+          const winner = tied[0]!.member;
+          winners.push(winner);
+          for (const item of bestOf) {
+            if (item.campaign.id !== winner.campaign.id) {
+              rejected.push({ campaignId: item.campaign.id, reason: "best-of-lost", detail: winner.campaign.id });
+            }
           }
         }
       }
@@ -351,11 +369,17 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     campaigns.map((campaign) => [campaign.id, previewLimitState(campaign.limits).budgetRemainingMinor]),
   );
 
+  const pendingCredits: Array<{ campaign: PreviewCampaign; reward: PreviewReward; context: PreviewRewardContext }> = [];
   for (const candidate of ordered) {
     const campaign = candidate.campaign;
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
     const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => ({ reward, context: entry.context })));
     for (const { reward, context: rewardContext } of matchedRewards) {
+      if (previewCreditIsVersioned(reward)) {
+        // Deferred until every direct merchandise discount has settled (order-independent net basis).
+        pendingCredits.push({ campaign, reward, context: rewardContext });
+        continue;
+      }
       const outcome = previewComputeReward(reward, rewardContext);
       const hasGiftOutcome = Boolean(
         (outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded",
@@ -399,8 +423,11 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         continue;
       }
 
-      for (const allocation of allocations) {
-        lineDiscounts.set(allocation.lineId, (lineDiscounts.get(allocation.lineId) ?? 0) + allocation.amountMinor);
+      // Non-payable outcomes (gifts, legacy credit, loyalty, referral) never enter the merchandise discount ledger.
+      if (outcome.affectsPayable) {
+        for (const allocation of allocations) {
+          lineDiscounts.set(allocation.lineId, (lineDiscounts.get(allocation.lineId) ?? 0) + allocation.amountMinor);
+        }
       }
       if (reward.kind === "shipping") shippingDiscount += benefit;
       const [platformMinor, sellerMinor, partnerMinor] = previewAllocate(benefit, [outcome.funding.platformMinor, outcome.funding.sellerMinor, outcome.funding.partnerMinor]);
@@ -426,6 +453,50 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       });
     }
     budgetRemaining.set(campaign.id, remainingBudget);
+  }
+
+  // Versioned credit settles after all payable merchandise discounts and never changes the current payable amount.
+  for (const pending of pendingCredits) {
+    const { campaign, reward } = pending;
+    let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
+    const outcome = previewComputeReward(reward, { ...pending.context, finalLineDiscountsMinor: lineDiscounts });
+    if (outcome.benefitMinor <= 0) {
+      const detail = outcome.evidence.includes("credit-zero-net") ? "credit-zero-net"
+        : outcome.evidence.includes("credit-base-invalid") ? "credit-base-invalid"
+          : outcome.evidence.includes("credit-policy-invalid") ? "credit-policy-invalid" : "no-benefit";
+      rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:${detail}` });
+      continue;
+    }
+    if (remainingBudget !== null && remainingBudget <= 0) {
+      rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: reward.id });
+      continue;
+    }
+    let benefit = outcome.benefitMinor;
+    const notes = [...outcome.evidence];
+    if (remainingBudget !== null && benefit > remainingBudget) {
+      benefit = remainingBudget;
+      notes.push("budget-partial");
+    }
+    const allocations = outcome.lineAllocations.length > 0 ? previewScaleAllocations(outcome.lineAllocations, benefit) : [];
+    const [platformMinor, sellerMinor, partnerMinor] = previewAllocate(benefit, [outcome.funding.platformMinor, outcome.funding.sellerMinor, outcome.funding.partnerMinor]);
+    const funding = { platformMinor: platformMinor ?? 0, sellerMinor: sellerMinor ?? 0, partnerMinor: partnerMinor ?? 0 };
+    fundingTotal = previewAddFunding(fundingTotal, funding);
+    benefitTotal += benefit;
+    if (remainingBudget !== null) remainingBudget = Math.max(0, remainingBudget - benefit);
+    budgetRemaining.set(campaign.id, remainingBudget);
+    fired.push({
+      campaignId: campaign.id,
+      campaignVersion: campaign.version,
+      rewardId: reward.id,
+      kind: reward.kind,
+      benefitMinor: benefit,
+      payableBenefitMinor: 0,
+      allocations,
+      funding,
+      points: outcome.points,
+      ...(outcome.creditBasisMinor !== undefined ? { creditBasisMinor: outcome.creditBasisMinor } : {}),
+      evidence: notes,
+    });
   }
 
   const lineResults = cart.lines.map((line) => {
@@ -471,6 +542,8 @@ export function previewSimulationIsConsistent(result: PreviewSimulationResult): 
   if (firedBenefit !== result.funding.benefitMinor) return false;
   if (result.order.shippingDiscountMinor < 0 || result.order.shippingDiscountMinor > result.order.shippingBaseMinor) return false;
   if (result.order.payableMinor !== result.order.subtotalMinor - result.order.lineDiscountMinor + result.order.shippingBaseMinor - result.order.shippingDiscountMinor) return false;
+  if (result.fired.some((reward) => reward.payableBenefitMinor < 0 || reward.payableBenefitMinor > reward.benefitMinor)) return false;
+  if (result.fired.some((reward) => reward.kind === "deferred-credit" && reward.payableBenefitMinor !== 0)) return false;
   return result.lineResults.every((line) => line.discountMinor <= line.subtotalMinor);
 }
 
