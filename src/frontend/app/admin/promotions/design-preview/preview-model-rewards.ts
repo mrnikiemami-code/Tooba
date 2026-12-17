@@ -107,6 +107,8 @@ export type PreviewRewardDesign = {
   creditVersion?: 2;
   creditCapMinor?: number | null;
   creditExpiryDays?: number | null;
+  /** New authoring: fixed points or points per complete net eligible spend increment. */
+  loyaltyVersion?: 2;
   incrementMinor?: number;
   pointsPerIncrement?: number;
   repeatStep?: number | null;
@@ -931,6 +933,11 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       break;
     }
     case "loyalty-points": {
+      if (reward.design?.loyaltyVersion === 2) {
+        // New terms must never fall through to the historical gross multiplier evaluator.
+        evidence.push("loyalty-v2-net-evaluator-pending");
+        break;
+      }
       if (reward.mode === "multiplier") {
         base.points = Math.round((context.cartSubtotalMinor / 10000) * reward.multiplier);
       } else {
