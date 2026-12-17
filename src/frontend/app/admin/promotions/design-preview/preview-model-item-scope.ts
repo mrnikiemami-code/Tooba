@@ -238,6 +238,7 @@ export function previewItemScopeIssues(
 export function previewRewardUsesItemScope(reward: PreviewReward): boolean {
   switch (reward.kind) {
     case "spend-tier": return previewTierIsV2(reward);
+    case "loyalty-points": return reward.design?.loyaltyVersion === 2;
     case "line-percentage": case "cart-percentage": case "line-fixed": case "cart-fixed":
     case "line-target-price": case "quantity-tier": case "gift-line": case "deferred-credit":
       return true;
