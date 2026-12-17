@@ -8,6 +8,7 @@
  * inventory contracts exist.
  */
 import { useMemo, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { AppGridSelectionDialog, Button, Field, Input, MessageBox } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
@@ -22,6 +23,7 @@ import {
   previewGiftCandidateFromItem,
   previewGiftIsV2,
   previewGiftMergeSelection,
+  previewGiftQuantityIssues,
   previewGiftRemoveItem,
   previewGiftSelectedPageCount,
   previewGiftSelectedPageOf,
@@ -56,29 +58,25 @@ function precisionOf(item: PreviewGiftItem): number {
   return typeof precision === "number" && Number.isSafeInteger(precision) && precision >= 0 && precision <= 6 ? precision : 0;
 }
 
-function GiftQuantityInput({ item, culture, label, testId, onChange }: {
-  item: PreviewGiftItem; culture: string; label: string; testId: string; onChange: (quantity: number) => void;
+function GiftQuantityInput({ item, culture, label, testId, raw, onChange, onBlur }: {
+  item: PreviewGiftItem; culture: string; label: string; testId: string; raw?: string;
+  onChange: (text: string, quantity: number) => void; onBlur: () => void;
 }) {
   const precision = precisionOf(item);
   const format = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 6 }), [culture]);
-  const [raw, setRaw] = useState<string | null>(null);
-  const parsed = raw === null ? null : parseLocalizedNumber(raw);
-  const invalid = raw !== null && (parsed === null || parsed <= 0 || (precision === 0 ? !Number.isSafeInteger(parsed) : Math.abs(parsed * 10 ** precision - Math.round(parsed * 10 ** precision)) > 1e-9));
+  const invalid = previewGiftQuantityIssues(item).length > 0;
   return (
     <Input type="text" inputMode={precision > 0 ? "decimal" : "numeric"} dir="ltr" className="!w-20 !min-h-8 !text-center tabular-nums"
       aria-label={label} aria-invalid={invalid ? true : undefined} data-testid={testId}
       value={raw ?? format.format(item.quantity)}
       onChange={(event) => {
         const text = event.target.value;
-        setRaw(text);
         const value = parseLocalizedNumber(text);
-        if (value === null || value <= 0) return;
-        if (precision === 0) { if (Number.isSafeInteger(value)) onChange(value); return; }
-        const factor = 10 ** precision;
-        const scaled = value * factor;
-        if (Math.abs(scaled - Math.round(scaled)) <= 1e-9 && Math.round(scaled) >= 1) onChange(Math.round(scaled) / factor);
+        const valid = value !== null && previewGiftQuantityIssues({ ...item, quantity: value }).length === 0;
+        // Invalid raw text remains visible across pages and makes the draft invalid, rather than retaining a hidden valid quantity.
+        onChange(text, valid && value !== null ? value : 0);
       }}
-      onBlur={() => setRaw(null)} />
+      onBlur={() => { if (!invalid) onBlur(); }} />
   );
 }
 
@@ -129,6 +127,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const sampleAdapter = useMemo(() => createGiftDesignSampleAdapter(culture), [culture]);
   const adapter = sampleMode ? sampleAdapter : realAdapter;
   const [page, setPage] = useState(1);
+  const [quantityRaw, setQuantityRaw] = useState<Record<string, string>>({});
   const [source, setSource] = useState<PreviewGiftSource>("offer");
   const [modalSource, setModalSource] = useState<PreviewGiftSource | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -153,6 +152,8 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   };
 
   const updateItems = (nextItems: PreviewGiftItem[]) => {
+    const keys = new Set(nextItems.map(item => item.key));
+    setQuantityRaw(old => Object.fromEntries(Object.entries(old).filter(([key]) => keys.has(key))));
     const nextPageCount = previewGiftSelectedPageCount(nextItems.length);
     if (page > nextPageCount) setPage(nextPageCount);
     commit({ giftItems: nextItems });
@@ -201,7 +202,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   };
 
   const removeItem = (key: string) => updateItems(previewGiftRemoveItem(items, key));
-  const setQuantity = (key: string, quantity: number) => commit({ giftItems: previewGiftSetQuantity(items, key, quantity) });
+  const setQuantity = (key: string, text: string, quantity: number) => {
+    setQuantityRaw(old => ({ ...old, [key]: text }));
+    commit({ giftItems: previewGiftSetQuantity(items, key, quantity) });
+  };
+  const clearQuantityRaw = (key: string) => setQuantityRaw(old => { const next = { ...old }; delete next[key]; return next; });
 
   const selectedCount = promotionPreviewText(m.giftSelectedCount, { count: fmtInt.format(items.length), limit: fmtInt.format(PREVIEW_GIFT_MAX_ITEMS) });
 
@@ -265,13 +270,13 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
                   {mode === "all" ? (
                     <td className="px-2 py-1.5">
                       <GiftQuantityInput item={item} culture={culture} label={m.giftColQuantity} testId={`gift-quantity-${index}`}
-                        onChange={(quantity) => setQuantity(item.key, quantity)} />
+                        raw={quantityRaw[item.key]} onChange={(text, quantity) => setQuantity(item.key, text, quantity)} onBlur={() => clearQuantityRaw(item.key)} />
                     </td>
                   ) : null}
                   <td className="px-2 py-1.5">
-                    <Button type="button" tone="ghost" className="min-h-8 px-2 text-[11px] text-danger" data-testid={`gift-remove-${index}`}
-                      aria-label={`${m.giftRemoveAction} ${item.productTitle}`} onClick={() => removeItem(item.key)}>
-                      {m.giftRemoveAction}
+                    <Button type="button" tone="ghost" className="!h-8 !min-h-8 !w-8 !p-0 text-muted hover:!text-danger hover:!bg-danger/10" data-testid={`gift-remove-${index}`}
+                      aria-label={`${m.giftRemoveAction} ${item.productTitle}`} title={m.giftRemoveAction} onClick={() => removeItem(item.key)}>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </td>
                 </tr>
