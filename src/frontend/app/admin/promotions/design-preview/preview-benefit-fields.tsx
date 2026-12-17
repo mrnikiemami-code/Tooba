@@ -8,7 +8,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_OFFERS, PREVIEW_SELLERS } from "./preview-fixtures-catalog.ts";
-import { PreviewMultiChoice, previewRegistryChoiceOptions } from "./preview-choice.tsx";
+import { previewRegistryChoiceOptions } from "./preview-choice.tsx";
 import {
   PREVIEW_SHARED_BUNDLE, previewGiftChoiceIssues, previewRewardRepeatable,
   type PreviewGiftOption,
