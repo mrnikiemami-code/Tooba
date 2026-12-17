@@ -114,7 +114,7 @@ export function previewNewBenefitDraft(type: PreviewBenefitUiType, id: string, m
     case "cashback":
       return { kind: "deferred-credit", id, funding: fundingPlan, mode: "percentage", amountMinor: null, percentageBps: 0, destination: "wallet", design: { targetMode: baseTarget.mode, creditVersion: 2, creditCapMinor: null, creditExpiryDays: 30 } };
     case "loyalty":
-      return { kind: "loyalty-points", id, funding: fundingPlan, mode: "fixed", multiplier: 1, fixedPoints: 0, design: { pointsPerIncrement: 10, incrementMinor: 100000 } };
+      return { kind: "loyalty-points", id, funding: fundingPlan, mode: "fixed", multiplier: 1, fixedPoints: 0, design: { loyaltyVersion: 2, pointsPerIncrement: 0, incrementMinor: 0 } };
   }
 }
 
@@ -340,7 +340,11 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       if (!context.scopeManaged && !targetComplete(reward)) issues.add("target-incomplete");
       break;
     case "loyalty-points":
-      if (reward.mode === "fixed" ? reward.fixedPoints <= 0 : !((reward.design?.pointsPerIncrement ?? 0) > 0 && (reward.design?.incrementMinor ?? 0) > 0)) issues.add("loyalty-zero");
+      if (reward.design?.loyaltyVersion === 2) {
+        const positiveInteger = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+        if (reward.mode === "fixed" ? !positiveInteger(reward.fixedPoints) : !positiveInteger(reward.design.pointsPerIncrement) || !positiveInteger(reward.design.incrementMinor)) issues.add("loyalty-zero");
+        if (reward.design.repeatEnabled) issues.add("loyalty-zero");
+      } else if (reward.mode === "fixed" ? reward.fixedPoints <= 0 : !((reward.design?.pointsPerIncrement ?? 0) > 0 && (reward.design?.incrementMinor ?? 0) > 0)) issues.add("loyalty-zero");
       break;
     case "nth-item":
     case "referral":
