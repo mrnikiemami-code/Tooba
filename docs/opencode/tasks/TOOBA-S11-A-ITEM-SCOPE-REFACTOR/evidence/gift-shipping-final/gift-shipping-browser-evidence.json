@@ -1,0 +1,147 @@
+{
+  "buildId": "e4-kKDIEZGoK24xHANVrx",
+  "sha": "33bb77bad311cdbed5831871188b0e2334aeeffe",
+  "startedAt": "2026-12-17T22:26:21.688Z",
+  "checks": [
+    {
+      "id": "GIFT-FA-tea-sample-selected",
+      "pass": true,
+      "detail": "teaRow=\"نمونه — چای کالا وزنی (کیلوگرم) 1 تأمین کننده نمونه 3 فقط هدیه\"; footer=\"انتخاب شده ها: 1\"; row0=\"نمونه — چای کالا وزنی (کیلوگرم) 1 تأمین کننده نمونه 3\"; count=\"1 / 20\""
+    },
+    {
+      "id": "GIFT-FA-weighted-precision2-localized-inputs",
+      "pass": true,
+      "detail": "init={\"value\":\"۱\",\"norm\":\"1\",\"invalid\":false,\"inputmode\":\"decimal\"}; 0.25={\"value\":\"۰٫۲۵\",\"norm\":\"0.25\",\"invalid\":false,\"inputmode\":\"decimal\"}; 2.5={\"value\":\"۲٫۵\",\"norm\":\"2.5\",\"invalid\":false,\"inputmode\":\"decimal\"}; 2.555={\"value\":\"2.555\",\"norm\":\"2.555\",\"invalid\":true,\"inputmode\":\"decimal\"}; zero={\"value\":\"0\",\"norm\":\"0\",\"invalid\":true,\"inputmode\":\"decimal\"}; neg={\"value\":\"-1\",\"norm\":\"-1\",\"invalid\":true,\"inputmode\":\"decimal\"}; malformed={\"value\":\"abc\",\"norm\":\"abc\",\"invalid\":true,\"inputmode\":\"decimal\"}; note=\"پیش نمایش آزمایشی: کالاها و بسته های نمونه برای بررسی انتخاب و صفحه بن\""
+    },
+    {
+      "id": "GIFT-FA-whole-offer-rejects-fraction",
+      "pass": true,
+      "detail": "row1=\"نمونه — شامپو کالا مدل 1 تأمین کننده نمونه 1\"; init={\"value\":\"۱\",\"norm\":\"1\",\"invalid\":false,\"inputmode\":\"numeric\"}; frac={\"value\":\"1.5\",\"norm\":\"1.5\",\"invalid\":true,\"inputmode\":\"numeric\"}; int={\"value\":\"2\",\"norm\":\"2\",\"invalid\":false,\"inputmode\":\"numeric\"}; teaRestored={\"value\":\"۲٫۵\",\"norm\":\"2.5\",\"invalid\":false,\"inputmode\":\"decimal\"}"
+    },
+    {
+      "id": "GIFT-FA-complete-bundle-rejects-fraction",
+      "pass": true,
+      "detail": "footer=\"انتخاب شده ها: 1\"; row2=\"نمونه — بسته بهداشتی 1 بسته نسخه 1 تأمین کننده نمونه 1\"; kind=bundle; init={\"value\":\"۱\",\"norm\":\"1\",\"invalid\":false,\"inputmode\":\"numeric\"}; frac={\"value\":\"1.5\",\"norm\":\"1.5\",\"invalid\":true,\"inputmode\":\"numeric\"}; int={\"value\":\"3\",\"norm\":\"3\",\"invalid\":false,\"inputmode\":\"numeric\"}"
+    },
+    {
+      "id": "GIFT-FA-combined-20-pagination-8-8-4-mixed",
+      "pass": true,
+      "detail": "count=\"20 / 20\"; rows=8/8/4; statuses=صفحه 1 از 3|صفحه 2 از 3|صفحه 3 از 3; offers=12; bundles=8"
+    },
+    {
+      "id": "GIFT-FA-invalid-raw-retained-pages-and-blocked-save",
+      "pass": true,
+      "detail": "before={\"value\":\"۲٫۵\",\"norm\":\"2.5\",\"invalid\":false,\"inputmode\":\"decimal\"}; afterPages={\"value\":\"2.555\",\"norm\":\"2.555\",\"invalid\":true,\"inputmode\":\"decimal\"}; blocked=\"این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه\"; afterBlocked={\"value\":\"2.555\",\"norm\":\"2.555\",\"invalid\":true,\"inputmode\":\"decimal\"}; editorOpen=1"
+    },
+    {
+      "id": "GIFT-FA-invalid-quantity-recoverable",
+      "pass": true,
+      "detail": "{\"value\":\"۲٫۵\",\"norm\":\"2.5\",\"invalid\":false,\"inputmode\":\"decimal\"}"
+    },
+    {
+      "id": "GIFT-FA-trash2-icon-accessible-red-hover-keyboard-delete",
+      "pass": true,
+      "detail": "trash={\"tag\":\"BUTTON\",\"text\":\"\",\"svg\":1,\"svgHidden\":\"true\",\"ariaLabel\":\"حذف نمونه — چای\",\"title\":\"حذف\",\"cls\":\"inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-transparent text-foreground !h-8 !min-h-8 !w-8 !p-0 text-muted hover:!text-danger hover:!bg-danger/10\",\"tabIndex\":0,\"before\":\"rgb(113, 113, 122)\",\"after\":\"rgb(185, 28, 28)\"}; removedKeyGone=true; count=\"19 / 20\"; rows=8/8/3; retainedQuantities=true; deletedKey=offer:design-sample-offer-1"
+    },
+    {
+      "id": "GIFT-FA-delete-clamps-page-and-count",
+      "pass": true,
+      "detail": "count=\"16 / 20\"; status=\"صفحه 2 از 2\"; rows=8; nextDisabled=true; deleted=bundle:design-sample-bundle-6@1"
+    },
+    {
+      "id": "GIFT-FA-modal-cancel-reopen-preserves-selection-rows-quantities",
+      "pass": true,
+      "detail": "checked=11/11 expected=11; closed=0/0; sameOrder=true; sameQty=true; q0=2.5/2.5"
+    },
+    {
+      "id": "GIFT-FA-sample-save-blocked-no-persist",
+      "pass": true,
+      "detail": "blocked=\"این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه\"; persisted=0"
+    },
+    {
+      "id": "GIFT-FA-choice-mixed-product-bundle-sample",
+      "pass": true,
+      "detail": "cols=کالا|نوع|تنوع|فروشنده|عملیات; fixedNote=1; repeat=0; kinds=offer,bundle,bundle; count=\"3 / 20\"; qtyInputs=0"
+    },
+    {
+      "id": "GIFT-FA-choice-trash2-keyboard-delete",
+      "pass": true,
+      "detail": "trash={\"tag\":\"BUTTON\",\"text\":\"\",\"svg\":1,\"svgHidden\":\"true\",\"ariaLabel\":\"حذف نمونه — بسته بهداشتی ۱\",\"title\":\"حذف\",\"cls\":\"inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-transparent text-foreground !h-8 !min-h-8 !w-8 !p-0 text-muted hover:!text-danger hover:!bg-danger/10\",\"tabIndex\":0,\"before\":\"rgb(113, 113, 122)\",\"after\":\"rgb(185, 28, 28)\"}; kindsAfter=offer,bundle; count=\"2 / 20\"; retainedText=true; row2=\"نمونه — بسته پذیرایی 1 بسته نسخه 1 تأمین کننده نمونه 1\""
+    },
+    {
+      "id": "GIFT-FA-choice-cancel-preserves-selection",
+      "pass": true,
+      "detail": "checkedOffers=1; countAfterCancel=\"2 / 20\""
+    },
+    {
+      "id": "GIFT-FA-choice-sample-save-blocked",
+      "pass": true,
+      "detail": "blocked=\"این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه\""
+    },
+    {
+      "id": "GIFT-EN-weighted-precision2-localized-inputs",
+      "pass": true,
+      "detail": "init={\"value\":\"1\",\"norm\":\"1\",\"invalid\":false,\"inputmode\":\"decimal\"}; 0.25={\"value\":\"0.25\",\"norm\":\"0.25\",\"invalid\":false,\"inputmode\":\"decimal\"}; 2.5={\"value\":\"2.5\",\"norm\":\"2.5\",\"invalid\":false,\"inputmode\":\"decimal\"}; 2.555={\"value\":\"2.555\",\"norm\":\"2.555\",\"invalid\":true,\"inputmode\":\"decimal\"}"
+    },
+    {
+      "id": "GIFT-EN-whole-and-bundle-reject-fractions",
+      "pass": true,
+      "detail": "whole={\"value\":\"1.5\",\"norm\":\"1.5\",\"invalid\":true,\"inputmode\":\"numeric\"}; bundle={\"value\":\"1.5\",\"norm\":\"1.5\",\"invalid\":true,\"inputmode\":\"numeric\"}"
+    },
+    {
+      "id": "SHIPPING-EN-segmented-controls-modes-methods-localized-save",
+      "pass": true,
+      "detail": "radios=2; selects=0; init={\"free\":true,\"all\":true,\"pctInputs\":0,\"amtInputs\":0,\"options\":0}; pctSuffix=\"%\"; pctValid={\"value\":\"12.5\",\"invalid\":false}; pctInvalid={\"value\":\"12.345\",\"invalid\":true}; amtSuffix=\"Iranian Rial\"; amtValid={\"value\":\"200000\",\"invalid\":false}; labels=Express post|Standard post|Pickup; note=\"Sample shipping methods for design preview.\"; nonCheckbox=0; blocked=0; saved=1"
+    },
+    {
+      "id": "GIFT-RU-weighted-precision2-localized-inputs",
+      "pass": true,
+      "detail": "init={\"value\":\"1\",\"norm\":\"1\",\"invalid\":false,\"inputmode\":\"decimal\"}; 0,25={\"value\":\"0,25\",\"norm\":\"025\",\"invalid\":false,\"inputmode\":\"decimal\"}; 2,5={\"value\":\"2,5\",\"norm\":\"25\",\"invalid\":false,\"inputmode\":\"decimal\"}; 2,555={\"value\":\"2,555\",\"norm\":\"2555\",\"invalid\":true,\"inputmode\":\"decimal\"}"
+    },
+    {
+      "id": "GIFT-RU-whole-and-bundle-reject-fractions",
+      "pass": true,
+      "detail": "whole={\"value\":\"1,5\",\"norm\":\"15\",\"invalid\":true,\"inputmode\":\"numeric\"}; bundle={\"value\":\"1,5\",\"norm\":\"15\",\"invalid\":true,\"inputmode\":\"numeric\"}"
+    },
+    {
+      "id": "SHIPPING-RU-segmented-controls-modes-methods-localized-save",
+      "pass": true,
+      "detail": "radios=2; selects=0; free=true; all=true; pctSuffix=\"%\"; pctValid={\"value\":\"12,5\",\"invalid\":false}; pctInvalid={\"value\":\"12,345\",\"invalid\":true}; amtSuffix=\"Iranian Rial\"; amtValid={\"value\":\"200 000\",\"invalid\":false}; labels=Экспресс-почта|Обычная почта|Самовывоз; note=\"Пример способов доставки для предпросмотра.\"; blocked=0; saved=1"
+    },
+    {
+      "id": "SHIPPING-FA-two-segmented-groups-default-free-all-full-width",
+      "pass": true,
+      "detail": "radios=2; selects=0; free=true; all=true; noInputs=true; noOptions=true; legends=نوع تخفیف|روش های ارسال مشمول تخفیف; labels=ارسال رایگان|تخفیف درصدی|تخفیف مبلغی|همه روش های ارسال مجاز|روش های انتخابی; widths=1021/1021; footer=2; extraCards=0"
+    },
+    {
+      "id": "SHIPPING-FA-percentage-invalid-blocked-mode-switch-clears-save",
+      "pass": true,
+      "detail": "suffix=\"%/%\"; amtAbsent=0; invalid={\"value\":\"12.345\",\"invalid\":true}; blockedMoney=\"مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه\"; afterBlocked={\"value\":\"12.345\",\"invalid\":true}; blockedOver100=\"مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه\"; pctGone=0; blockedAfterSwitch=0; rows=1:تخفیف ارسال رایگان ویرایش حذف"
+    },
+    {
+      "id": "SHIPPING-FA-fixed-currency-invalid-empty-selected-all-clears-selected-saves",
+      "pass": true,
+      "detail": "amtSuffix=\"ریال/ریال\"; pctAbsent=0; amtInvalid={\"value\":\"1.5\",\"invalid\":true}; fixedBlocked=\"مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه\"; amtValid={\"value\":\"۲۰۰٬۰۰۰\",\"invalid\":false}; labels=پست پیشتاز|پست عادی|تحویل حضوری; note=\"روش های ارسال نمونه برای پیش نمایش طراحی.\"; extraInputs=0; initialChecked=0; emptyBlocked=\"پیش از ذخیره، موارد ناقص همین مزیت را کامل کنید. باشه\"; checkedTwo=2; optionsGoneInAll=0; checkedAfterAll=0; rows=2:تخفیف ارسال 200000 ریال ویرایش حذف"
+    },
+    {
+      "id": "SHIPPING-FA-percentage-localized-valid-zero-blocked-save",
+      "pass": true,
+      "detail": "zeroBlocked=\"پیش از ذخیره، موارد ناقص همین مزیت را کامل کنید. باشه\"; pct={\"value\":\"۱۲٫۵\",\"invalid\":false}; rows=3:تخفیف ارسال 12.5% ویرایش حذف"
+    },
+    {
+      "id": "SHIPPING-FA-existing-selected-identities-preserved",
+      "pass": true,
+      "detail": "init={\"selected\":true,\"all\":false,\"free\":true}; m0=پست پیشتاز:1|پست عادی:1|تحویل حضوری:0; m1=پست پیشتاز:1|پست عادی:1|تحویل حضوری:0; m2=پست پیشتاز:1|پست عادی:1|تحویل حضوری:0"
+    },
+    {
+      "id": "SHIPPING-FA-mobile-390-no-horizontal-overflow",
+      "pass": true,
+      "detail": "doc=373/390; wrap={\"x\":45,\"y\":522,\"width\":283,\"height\":300}; radiosVisible=true; checkboxes=3"
+    }
+  ],
+  "consoleErrors": [],
+  "notes": [],
+  "finishedAt": "2026-12-17T22:28:06.358Z",
+  "passed": 27,
+  "failed": 0
+}

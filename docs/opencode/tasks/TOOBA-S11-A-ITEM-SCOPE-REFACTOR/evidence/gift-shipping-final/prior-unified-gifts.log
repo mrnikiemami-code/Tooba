@@ -1,0 +1,29 @@
+PASS GIFT-cards-fa-desktop-eight-two-gifts — count=8; ids=benefit-catalog-percentage,benefit-catalog-fixed,benefit-catalog-tiered,benefit-catalog-gift-product,benefit-catalog-gift-choice,benefit-catalog-shipping,benefit-catalog-cashback,benefit-catalog-loyalty; gift="هدیه یک یا چند کالا و بستهٔ هدیه که همه به مشتری اعطا می شون"; choice="هدیه انتخابی مشتری یک کالا یا یک بستهٔ کامل را از فهرست مجاز"
+PASS GIFT-design-sample-catalog-fa — Labelled design sample visible; no real catalog claim.
+PASS GIFT-all-editor-fa — header="کالاهای هدیه 0 / 20 کالا بسته انتخاب کالاها"; count="0 / 20"; select="انتخاب کالاها"; offer=true; sources="کالا|بسته|یک‌بار|تکرارشونده"; cols=کالا|نوع|تنوع|فروشنده|مقدار هدیه|عملیات; empty=1; pager=0; once=true; repeating=false; stepBefore=0; pending="BLOCKED_GIFT_OFFER_CONTRACT — قرارداد مجاز Offer هدیه هنوز در دسترس نیست؛ فهرست واقعی کالاها خالی و انتخاب غیرفعال است. "; selects=0
+PASS GIFT-all-editor-columns-no-raw-ids-fa — cols=کالا|نوع|تنوع|فروشنده|مقدار هدیه|عملیات; selects=0
+PASS GIFT-all-repeat-segmented-fa — repeating=true; step=1; cap=1; defaultStep="۳۰"; hiddenAgain=0
+PASS GIFT-central-modal-pending-fa — bundlePending="BLOCKED_GIFT_BUNDLE_CONTRACT — منبع مجاز بسته و ترکیب آن هنوز در دسترس نیست؛ بست"; bundleGrid=1; closed=0; offerPending="BLOCKED_GIFT_OFFER_CONTRACT — قرارداد مجاز Offer هدیه هنوز در دسترس نیست؛ فهرست "; modalGrid=1; modalHasBlocker=true; closed2=0; stillEmpty=1; rows=0
+PASS GIFT-save-blocked-empty-fa — blocked="حداقل یک کالا یا بستهٔ هدیه انتخاب کنید. باشه"
+PASS GIFT-choice-editor-fa — cols=کالا|نوع|تنوع|فروشنده|عملیات; fixedNote=1; repeat=0; qtyInputs=0; chooseCount=0; pending="BLOCKED_GIFT_OFFER_CONTRACT — قرارداد مجاز Offer هدیه هنوز در دسترس نیست؛ فهرست واقعی کالا"; empty=1; selects=0; count="0 / 20"
+PASS GIFT-mobile-390-compact-no-page-overflow — doc=373/390; tableWrap={"sw":560,"cw":281,"overflowX":"auto"}; selectVisible=true; header={"x":45,"y":617,"width":283,"height":66}
+PASS GIFT-legacy-readonly-no-auto-migration — existingBenefits=0
+PASS GIFT-cards-en-desktop-eight-two-gifts — count=8; ids=benefit-catalog-percentage,benefit-catalog-fixed,benefit-catalog-tiered,benefit-catalog-gift-product,benefit-catalog-gift-choice,benefit-catalog-shipping,benefit-catalog-cashback,benefit-catalog-loyalty; gift="Gift One or more gift products and bundles granted together"; choice="Customer-choice gift The customer chooses one product or one"
+PASS GIFT-design-sample-catalog-en — Labelled design sample visible; no real catalog claim.
+PASS GIFT-all-editor-en — header="Gift items 0 / 20 Product Bundle Select items"; count="0 / 20"; select="Select items"; offer=true; sources="Product|Bundle|Once|Repeating"; cols=Item|Type|Variant|Seller|Gift quantity|Action; empty=1; pager=0; once=true; repeating=false; stepBefore=0; pending="BLOCKED_GIFT_OFFER_CONTRACT — The authorized gift Offer contract is unavailable; the real list is empty and selection is"; selects=0
+PASS GIFT-all-editor-columns-no-raw-ids-en — cols=Item|Type|Variant|Seller|Gift quantity|Action; selects=0
+PASS GIFT-all-repeat-segmented-en — repeating=true; step=1; cap=1; defaultStep="30"; hiddenAgain=0
+PASS GIFT-central-modal-pending-en — bundlePending="BLOCKED_GIFT_BUNDLE_CONTRACT — No authorized bundle and composition source is av"; bundleGrid=1; closed=0; offerPending="BLOCKED_GIFT_OFFER_CONTRACT — The authorized gift Offer contract is unavailable;"; modalGrid=1; modalHasBlocker=true; closed2=0; stillEmpty=1; rows=0
+PASS GIFT-save-blocked-empty-en — blocked="Select at least one gift product or bundle. باشه"
+PASS GIFT-choice-editor-en — cols=Item|Type|Variant|Seller|Action; fixedNote=1; repeat=0; qtyInputs=0; chooseCount=0; pending="BLOCKED_GIFT_OFFER_CONTRACT — The authorized gift Offer contract is unavailable; the real "; empty=1; selects=0; count="0 / 20"
+PASS GIFT-cards-ru-desktop-eight-two-gifts — count=8; ids=benefit-catalog-percentage,benefit-catalog-fixed,benefit-catalog-tiered,benefit-catalog-gift-product,benefit-catalog-gift-choice,benefit-catalog-shipping,benefit-catalog-cashback,benefit-catalog-loyalty; gift="Подарок Один или несколько товаров и наборов-подарков выдава"; choice="Подарок на выбор Клиент выбирает один товар или один полный "
+PASS GIFT-design-sample-catalog-ru — Labelled design sample visible; no real catalog claim.
+PASS GIFT-all-editor-ru — header="Подарочные позиции 0 / 20 Товар Набор Выбрать позиции"; count="0 / 20"; select="Выбрать позиции"; offer=true; sources="Товар|Набор|Один раз|Повторяющийся"; cols=Товар|Тип|Вариант|Продавец|Количество подарка|Действие; empty=1; pager=0; once=true; repeating=false; stepBefore=0; pending="BLOCKED_GIFT_OFFER_CONTRACT — Авторизованный контракт подарочного Offer недоступен; реальный список пуст выбор отключён."; selects=0
+PASS GIFT-all-editor-columns-no-raw-ids-ru — cols=Товар|Тип|Вариант|Продавец|Количество подарка|Действие; selects=0
+PASS GIFT-all-repeat-segmented-ru — repeating=true; step=1; cap=1; defaultStep="30"; hiddenAgain=0
+PASS GIFT-central-modal-pending-ru — bundlePending="BLOCKED_GIFT_BUNDLE_CONTRACT — Авторизованный источник набора и его состава недо"; bundleGrid=1; closed=0; offerPending="BLOCKED_GIFT_OFFER_CONTRACT — Авторизованный контракт подарочного Offer недоступ"; modalGrid=1; modalHasBlocker=true; closed2=0; stillEmpty=1; rows=0
+PASS GIFT-save-blocked-empty-ru — blocked="Выберите хотя бы один подарочный товар или набор. باشه"
+PASS GIFT-choice-editor-ru — cols=Товар|Тип|Вариант|Продавец|Действие; fixedNote=1; repeat=0; qtyInputs=0; chooseCount=0; pending="BLOCKED_GIFT_OFFER_CONTRACT — Авторизованный контракт подарочного Offer недоступен; реальн"; empty=1; selects=0; count="0 / 20"
+PASS GIFT-regression-cards-present — [{"type":"percentage","visible":true},{"type":"fixed","visible":true},{"type":"tiered","visible":true}]
+PASS GIFT-regression-editors-open — tierFrom=1; basis=true; percent=1; fixed=1
+SUMMARY 28/28 passed; consoleErrors=0

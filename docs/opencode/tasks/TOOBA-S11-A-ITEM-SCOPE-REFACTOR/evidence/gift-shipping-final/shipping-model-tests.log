@@ -1,0 +1,50 @@
+(node:14524) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-benefits-v2.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ BENEFITS-V2 mapping: nine catalog choices map to existing kinds; exactly two gift cards; legacy kinds stay explicit (0.9205ms)
+✔ BENEFITS-V2 drafts are neutral: no fabricated offers, rates, choices or methods (0.2527ms)
+✔ BENEFITS-V2 validation blocks incomplete creations but accepts complete examples (0.8615ms)
+✔ BENEFITS-V2 tiers: explicit bounds, overlaps and repeat boundaries (0.2247ms)
+✔ BENEFITS-V2 duplication: independent IDs, funding remap, no shared mutable state (0.3069ms)
+✔ selected benefit must not silently expand to whole cart; preview bulk retains only descriptor (0.0878ms)
+✔ fixed amount authoring requires a positive integer amount and an explicit valid repeat quantity (0.1545ms)
+✔ special price blocks incomplete rows and above-current prices (0.0885ms)
+✔ canonical SetPrice validation: common price + server selection reference; legacy rows stay supported (0.1318ms)
+✔ shipping requires a positive bounded rate or amount and at least one selected method (0.1711ms)
+(node:14672) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-benefits.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ MONEY: rounding is half-away-from-zero and allocation never loses a unit (0.9329ms)
+✔ FUNDING: split sums to the benefit and rejects non-100% ratios (0.1332ms)
+✔ REWARD: capped percentage stops at the cap and allocates over target lines (0.9369ms)
+✔ REWARD: spend tiers pick the highest matching tier and gift lines stay non-payable (0.3852ms)
+✔ REWARD: shipping free benefit equals the cart shipping cost only for targeted methods (0.112ms)
+✔ SIM: cart-basket fires stacked campaigns and rejects with explicit reasons (1.6477ms)
+✔ SIM: coupon + nearly exhausted budget trims the benefit and says so (0.5447ms)
+✔ SIM: an exact tie inside an exclusive group fails closed for both candidates (0.2526ms)
+✔ SIM: exhausted and capped campaigns are rejected before any money moves (0.5242ms)
+✔ SIM: identical inputs produce an identical reward set (determinism) (0.5696ms)
+✔ BENEFIT/FD10: exactly nine owner benefit families, and every reward kind maps deliberately (0.1341ms)
+✔ MONEY/FD12: 3,500,000 IRR at 20% is 700,000 and the 75/25 split is exact (0.0699ms)
+✔ BENEFIT/FD10: same/different/pack/choice gifts are distinct and all nine families are represented (0.3778ms)
+✔ BENEFIT/FD10: duplicate actual values fire twice and each benefit keeps its own funding (0.2616ms)
+✔ BENEFIT/FD10: invalid choice count or empty pack never fabricates a gift (0.1579ms)
+✔ FUNDING/FD12: mode distinguishes single payer from shared and gates partner without inventing policy (0.1444ms)
+(node:26600) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-shipping-financial.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ SHIPPING: free, percentage and fixed discounts are computed only over the eligible fee (1.7567ms)
+✔ SHIPPING: simulation caps stacked discounts at the fee, reconciles funding and leaves goods untouched (2.502ms)
+✔ SHIPPING: mixed-seller scoped quotes fail closed instead of discounting unrelated sellers (0.7504ms)
+✔ SHIPPING: marketplace participation admits only accepted sellers and blocks unattributed mixed-seller quotes (1.0093ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 179.3545

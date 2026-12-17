@@ -1,0 +1,30 @@
+(node:23064) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-gifts-unified-evaluation.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ UNIFIED GIFTS all-gifts evaluation awards every configured gift with no cash discount and pending contract fails closed (2.7648ms)
+✔ UNIFIED GIFTS customer choice awards exactly one Offer OR one complete Bundle (quantity 1) and revalidates inventory (0.7072ms)
+✔ UNIFIED GIFTS choice reward evaluation fixes selection/award count and rejects invalid definitions (0.352ms)
+✔ UNIFIED GIFTS design guards skip legacy gift checks for v2 and simulation never discounts payable (1.985ms)
+✔ UNIFIED GIFTS v2 items drive supplier discovery, material fingerprint and valuation authority (1.3471ms)
+(node:21688) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-gifts-unified.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ UNIFIED GIFTS contracts fail closed with separate Offer/Bundle/Inventory blockers (1.057ms)
+✔ UNIFIED GIFTS labelled harness filters before paging at 20/page and keeps fixtures explicitly gated (0.6661ms)
+✔ UNIFIED GIFTS candidate structure and availability rules (0.272ms)
+✔ UNIFIED GIFTS merge keeps both kinds, quantities, order, provenance; choice fixes quantity 1 and 20 is the combined limit (0.7209ms)
+✔ UNIFIED GIFTS selected table pagination is exactly 8 rows (8/8/4 at 20) and clamps (0.2475ms)
+✔ UNIFIED GIFTS shared validation covers drafts, review and evaluation (0.6891ms)
+✔ UNIFIED GIFTS repeat multiplier: once = 1, repeating = completed intervals with optional cap (0.1934ms)
+✔ design samples load both sources, retain the mixed selection and cannot be saved as gifts (9.4745ms)
+✔ weighted design gift permits decimals only up to its own quantity precision; bundles and whole items reject fractions (0.4069ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 166.7788
