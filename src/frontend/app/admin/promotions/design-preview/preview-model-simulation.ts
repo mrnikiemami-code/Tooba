@@ -11,7 +11,7 @@ import { previewEvaluateRuleTree, previewEvaluateTree } from "./preview-model-ev
 import type { PreviewFundedAmounts } from "./preview-model-money.ts";
 import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate } from "./preview-model-money.ts";
 import type { PreviewLineAllocation, PreviewRewardContext, PreviewRewardKind, PreviewRewardOutcome } from "./preview-model-rewards.ts";
-import { previewComputeReward, previewScaleAllocations } from "./preview-model-rewards.ts";
+import { PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER, previewComputeReward, previewScaleAllocations } from "./preview-model-rewards.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import { previewItemScopeIssues, previewItemScopeMatchesLine, previewRewardUsesItemScope, previewRuleItemBearing } from "./preview-model-item-scope.ts";
 import { previewParticipationConsequence } from "./preview-model-participation.ts";
@@ -122,9 +122,17 @@ function previewRulesBenefit(rules: readonly PreviewRule[], context: PreviewRewa
  */
 export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO, unknownFields = [], edition = "marketplace-platform" }: PreviewSimulationInput): PreviewSimulationResult {
   const facts = { ...previewCartFacts(cart, couponCode), unknownFields };
+  const shippingBaseMinor = Number.isFinite(cart.shippingCostMinor) && cart.shippingCostMinor >= 0 ? cart.shippingCostMinor : 0;
+  const cartSellerIds = [...new Set(cart.lines.map((line) => line.sellerPartyId))];
   const contextFor = (lines: PreviewCartFixture['lines']): PreviewRewardContext => {
     const scopedFacts = { ...previewCartFacts({ ...cart, lines }, couponCode), unknownFields };
-    return { lines, cartSubtotalMinor: scopedFacts.cartSubtotalMinor, shippingCostMinor: cart.shippingCostMinor, facts: scopedFacts };
+    return {
+      lines,
+      cartSubtotalMinor: scopedFacts.cartSubtotalMinor,
+      shippingCostMinor: cart.shippingCostMinor,
+      shippingSellerScope: { cartSellerIds, contextSellerIds: [...new Set(lines.map((line) => line.sellerPartyId))] },
+      facts: scopedFacts,
+    };
   };
   const rejected: PreviewRejection[] = [];
   const evidence: PreviewSimulationResult["evidence"] = [];
@@ -243,7 +251,18 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const hasAward = (outcome: import("./preview-model-rewards.ts").PreviewRewardOutcome) =>
       Boolean((outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded");
     if (benefitMinor <= 0 && !outcomes.some(hasAward)) {
-      rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: null });
+      for (const outcome of outcomes) {
+        if (outcome.kind === "shipping" && outcome.evidence.includes(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER)) {
+          evidence.push({ campaignId: campaign.id, nodeId: `${outcome.rewardId}:shipping-quote-scope`, field: "shippingMethod", matched: false });
+        }
+      }
+      rejected.push({
+        campaignId: campaign.id,
+        reason: "no-benefit",
+        detail: outcomes.some((outcome) => outcome.evidence.includes(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER))
+          ? PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER
+          : null,
+      });
       continue;
     }
     const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0).sort((a, b) => b.benefitMinor - a.benefitMinor)[0] ?? outcomes[0]!;
@@ -341,7 +360,13 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       const hasGiftOutcome = Boolean(
         (outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded",
       );
-      if (outcome.benefitMinor <= 0 && !hasGiftOutcome) continue;
+      if (outcome.benefitMinor <= 0 && !hasGiftOutcome) {
+        if (outcome.kind === "shipping" && outcome.evidence.includes(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER)) {
+          evidence.push({ campaignId: campaign.id, nodeId: `${reward.id}:shipping-quote-scope`, field: "shippingMethod", matched: false });
+          rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:${PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER}` });
+        }
+        continue;
+      }
       let benefit = outcome.benefitMinor;
       const notes = [...outcome.evidence];
       if (remainingBudget !== null && remainingBudget <= 0) {
@@ -368,7 +393,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         benefit = allocations.reduce((sum, item) => sum + item.amountMinor, 0);
       }
 
-      if (reward.kind === "shipping") benefit = Math.min(benefit, Math.max(0, cart.shippingCostMinor - shippingDiscount));
+      if (reward.kind === "shipping") benefit = Math.min(benefit, Math.max(0, shippingBaseMinor - shippingDiscount));
       if (benefit <= 0 && !hasGiftOutcome) {
         rejected.push({ campaignId: campaign.id, reason: benefit === 0 ? "min-price-floor" : "no-benefit", detail: reward.id });
         continue;
@@ -410,7 +435,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   });
   const subtotal = lineResults.reduce((sum, line) => sum + line.subtotalMinor, 0);
   const lineDiscount = lineResults.reduce((sum, line) => sum + line.discountMinor, 0);
-  const payable = subtotal - lineDiscount + cart.shippingCostMinor - Math.min(shippingDiscount, cart.shippingCostMinor);
+  const shippingDiscountMinor = Math.min(shippingDiscount, shippingBaseMinor);
+  const payable = subtotal - lineDiscount + shippingBaseMinor - shippingDiscountMinor;
 
   const simulatedBudgetRemaining =
     campaigns.length === 1 ? budgetRemaining.get(campaigns[0]!.id) ?? null : null;
@@ -422,8 +448,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     order: {
       subtotalMinor: subtotal,
       lineDiscountMinor: lineDiscount,
-      shippingBaseMinor: cart.shippingCostMinor,
-      shippingDiscountMinor: Math.min(shippingDiscount, cart.shippingCostMinor),
+      shippingBaseMinor,
+      shippingDiscountMinor,
       payableMinor: payable,
     },
     funding: { ...fundingTotal, benefitMinor: benefitTotal },
@@ -443,6 +469,8 @@ export function previewSimulationIsConsistent(result: PreviewSimulationResult): 
   if (fundingSum !== result.funding.benefitMinor) return false;
   const firedBenefit = result.fired.reduce((sum, reward) => sum + reward.benefitMinor, 0);
   if (firedBenefit !== result.funding.benefitMinor) return false;
+  if (result.order.shippingDiscountMinor < 0 || result.order.shippingDiscountMinor > result.order.shippingBaseMinor) return false;
+  if (result.order.payableMinor !== result.order.subtotalMinor - result.order.lineDiscountMinor + result.order.shippingBaseMinor - result.order.shippingDiscountMinor) return false;
   return result.lineResults.every((line) => line.discountMinor <= line.subtotalMinor);
 }
 

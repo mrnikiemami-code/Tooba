@@ -337,10 +337,15 @@ export type PreviewRewardOutcome = {
   evidence: string[];
 };
 
+/** Live shipment quotes carry no seller attribution; mixed-seller scoped shipping discounts must fail closed. */
+export const PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER = "BLOCKED_SHIPPING_QUOTE_SCOPE_CONTRACT";
+
 export type PreviewRewardContext = {
   lines: readonly PreviewCartLine[];
   cartSubtotalMinor: number;
   shippingCostMinor: number;
+  /** Cart sellers vs the seller subset covered by this reward context; absent means the context covers the cart. */
+  shippingSellerScope?: { cartSellerIds: readonly string[]; contextSellerIds: readonly string[] } | null;
   facts: PreviewFacts;
   /** Explicit membership for a canonical common-price reward; absent means unresolved (fail closed). */
   memberOfferIds?: ReadonlySet<string> | null;
@@ -801,6 +806,11 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
       const methods = reward.targetMethods.filter(Boolean);
       if ((reward.design?.methodMode === "selected" && methods.length === 0) || (methods.length > 0 && !methods.includes(context.facts.shippingMethod))) {
         evidence.push("shipping-method-not-targeted");
+        break;
+      }
+      const sellerScope = context.shippingSellerScope;
+      if (sellerScope && sellerScope.cartSellerIds.length > 1 && sellerScope.cartSellerIds.some((sellerId) => !sellerScope.contextSellerIds.includes(sellerId))) {
+        evidence.push(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER);
         break;
       }
       if (!Number.isFinite(context.shippingCostMinor) || context.shippingCostMinor < 0) { evidence.push("shipping-quote-invalid"); break; }
