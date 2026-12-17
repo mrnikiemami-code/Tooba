@@ -1,0 +1,903 @@
+{
+  "summary": {
+    "total": 65,
+    "passed": 65,
+    "failed": 0,
+    "consoleErrors": []
+  },
+  "checks": [
+    {
+      "id": "fa.default.two_radiogroups_no_selects",
+      "pass": true,
+      "detail": {
+        "radGroups": 2,
+        "selectsInitial": 0
+      }
+    },
+    {
+      "id": "fa.default.percentage_thirty_preselect",
+      "pass": true,
+      "detail": {
+        "modePct": true,
+        "modeAmt": false,
+        "expThirty": true,
+        "expUnlimited": false,
+        "expCustom": false
+      }
+    },
+    {
+      "id": "fa.default.percentage_fields_only_cap_optional",
+      "pass": true,
+      "detail": {
+        "initialPct": {
+          "count": 1,
+          "value": "۰",
+          "normalized": "0",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "initialCap": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "initialAmount": {
+          "count": 0,
+          "value": null,
+          "normalized": null,
+          "ariaInvalid": null,
+          "inputmode": null
+        },
+        "initialDays": {
+          "count": 0,
+          "value": null,
+          "normalized": null,
+          "ariaInvalid": null,
+          "inputmode": null
+        }
+      }
+    },
+    {
+      "id": "fa.default.separate_currency_suffix",
+      "pass": true,
+      "detail": {
+        "pctSuffixText": "%",
+        "pctSuffixTitle": "%",
+        "capSuffixText": "ریال"
+      }
+    },
+    {
+      "id": "fa.default.labels_legends_title",
+      "pass": true,
+      "detail": {
+        "dialogTitle": "اعتبار خرید بعدی",
+        "legends": [
+          "نوع اعتبار",
+          "مدت اعتبار پس از آزادسازی"
+        ]
+      }
+    },
+    {
+      "id": "fa.default.single_policy_note",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "policyText": "اعتبار پس از تحویل سفارش و پایان مهلت مرجوعی قابل استفاده می‌شود. این فرم فقط پیش‌نمایش طراحی است."
+      }
+    },
+    {
+      "id": "fa.default.no_repeat_no_status_no_destination_no_extra_cards",
+      "pass": true,
+      "detail": {
+        "repeatCount": 0,
+        "extraCatalogCards": 0,
+        "selectsInitial": 0
+      }
+    },
+    {
+      "id": "fa.invalid.zero_rate_save_blocked",
+      "pass": true,
+      "detail": "درصد اعتبار باید بیشتر از صفر و حداکثر 100٪ باشد و مبلغ ثابت باید مبلغ مثبت معتبر باشد. باشه"
+    },
+    {
+      "id": "fa.invalid.zero_rate_no_row_persisted",
+      "pass": true,
+      "detail": {
+        "rows": 0
+      }
+    },
+    {
+      "id": "fa.review.zero_rate_blocked",
+      "pass": true,
+      "detail": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. • نام کمپین الزامی است. • بازه اعتبار معتبر نیست. • این گروه خالی است؛ حداقل یک شرط یا زیرگروه لازم دارد. • کالاهای مشمول کمپین: دامنه کالا برای کمپین اجباری است؛ خالی به معنای «همه» نیست."
+    },
+    {
+      "id": "fa.invalid.raw_rate_blocked",
+      "pass": true,
+      "detail": {
+        "rawPct": {
+          "count": 1,
+          "value": "abc",
+          "normalized": "abc",
+          "ariaInvalid": true,
+          "inputmode": "decimal"
+        },
+        "rawBlocked": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.raw_rate_retained_after_close",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "abc",
+        "normalized": "abc",
+        "ariaInvalid": true,
+        "inputmode": "decimal"
+      }
+    },
+    {
+      "id": "fa.review.raw_rate_blocked",
+      "pass": true,
+      "detail": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. • نام کمپین الزامی است. • بازه اعتبار معتبر نیست. • این گروه خالی است؛ حداقل یک شرط یا زیرگروه لازم دارد. • کالاهای مشمول کمپین: دامنه کالا برای کمپین اجباری است؛ خالی به معنای «همه» نیست."
+    },
+    {
+      "id": "fa.invalid.rate_over_100_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "۱۲۳٫۴۵",
+          "normalized": "123.45",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.rate_zero_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "۰",
+          "normalized": "0",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.rate_negative_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "-5",
+          "normalized": "-5",
+          "ariaInvalid": true,
+          "inputmode": "decimal"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.rate_excess_precision_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "1.234",
+          "normalized": "1.234",
+          "ariaInvalid": true,
+          "inputmode": "decimal"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.rate_101_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "۱۰۱",
+          "normalized": "101",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.valid.rate_10_accepted",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "۱۰",
+        "normalized": "10",
+        "ariaInvalid": false,
+        "inputmode": "decimal"
+      }
+    },
+    {
+      "id": "fa.invalid.cap_zero_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "۰",
+          "normalized": "0",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.cap_negative_raw_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "-5",
+          "normalized": "-5",
+          "ariaInvalid": true,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.cap_excess_precision_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "0.5",
+          "normalized": "0.5",
+          "ariaInvalid": true,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.cap_malformed_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "xyz",
+          "normalized": "xyz",
+          "ariaInvalid": true,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.valid.empty_cap_unlimited_no_error",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "",
+        "normalized": "",
+        "ariaInvalid": false,
+        "inputmode": "numeric"
+      }
+    },
+    {
+      "id": "fa.valid.cap_500000_formatted",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "۵۰۰٬۰۰۰",
+        "normalized": "500000",
+        "ariaInvalid": false,
+        "inputmode": "numeric"
+      }
+    },
+    {
+      "id": "fa.expiry.custom_empty_fields",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "",
+        "normalized": "",
+        "ariaInvalid": false,
+        "inputmode": "numeric"
+      }
+    },
+    {
+      "id": "fa.invalid.custom_days_empty_blocked",
+      "pass": true,
+      "detail": "مدت اعتبار باید عدد صحیح مثبت باشد و سقف اختیاری باید مبلغ مثبت معتبر باشد. باشه"
+    },
+    {
+      "id": "fa.invalid.days_zero_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "۰",
+          "normalized": "0",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.days_fraction_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "1.5",
+          "normalized": "1.5",
+          "ariaInvalid": true,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.days_negative_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "-2",
+          "normalized": "-2",
+          "ariaInvalid": true,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.days_malformed_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "1a",
+          "normalized": "1a",
+          "ariaInvalid": true,
+          "inputmode": "numeric"
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.expiry.custom_45_accepted",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "۴۵",
+        "normalized": "45",
+        "ariaInvalid": false,
+        "inputmode": "numeric"
+      }
+    },
+    {
+      "id": "fa.switch.amount_mode_fields_custom_expiry_kept",
+      "pass": true,
+      "detail": {
+        "amtMode": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "pctGone": {
+          "count": 0,
+          "value": null,
+          "normalized": null,
+          "ariaInvalid": null,
+          "inputmode": null
+        },
+        "capGone": {
+          "count": 0,
+          "value": null,
+          "normalized": null,
+          "ariaInvalid": null,
+          "inputmode": null
+        },
+        "daysKept": {
+          "count": 1,
+          "value": "۴۵",
+          "normalized": "45",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        }
+      }
+    },
+    {
+      "id": "fa.valid.amount_2000000_formatted",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "۲٬۰۰۰٬۰۰۰",
+        "normalized": "2000000",
+        "ariaInvalid": false,
+        "inputmode": "numeric"
+      }
+    },
+    {
+      "id": "fa.switch.percentage_restores_rate_cap_custom_days",
+      "pass": true,
+      "detail": {
+        "pct": {
+          "count": 1,
+          "value": "۱۰",
+          "normalized": "10",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "cap": {
+          "count": 1,
+          "value": "۵۰۰٬۰۰۰",
+          "normalized": "500000",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "days": {
+          "count": 1,
+          "value": "۴۵",
+          "normalized": "45",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "amtCount": 0
+      }
+    },
+    {
+      "id": "fa.switch.mode_clears_irrelevant_error",
+      "pass": true,
+      "detail": {
+        "stalePct": {
+          "count": 1,
+          "value": "۱۰",
+          "normalized": "10",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "editorStillOpen": 0
+      }
+    },
+    {
+      "id": "fa.save.percentage_cap_custom_summary",
+      "pass": true,
+      "detail": "اعتبار خرید بعدی اعتبار خرید بعدی · 10% · حداکثر 500000 ریال · 45 روز · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "fa.reopen.percentage_cap_custom_values_localized",
+      "pass": true,
+      "detail": {
+        "reopened": {
+          "pct": {
+            "count": 1,
+            "value": "۱۰",
+            "normalized": "10",
+            "ariaInvalid": false,
+            "inputmode": "decimal"
+          },
+          "cap": {
+            "count": 1,
+            "value": "۵۰۰٬۰۰۰",
+            "normalized": "500000",
+            "ariaInvalid": false,
+            "inputmode": "numeric"
+          },
+          "days": {
+            "count": 1,
+            "value": "۴۵",
+            "normalized": "45",
+            "ariaInvalid": false,
+            "inputmode": "numeric"
+          },
+          "modePct": true,
+          "expiryCustom": true
+        },
+        "rawValues": {
+          "pct": "۱۰",
+          "cap": "۵۰۰٬۰۰۰",
+          "days": "۴۵"
+        }
+      }
+    },
+    {
+      "id": "fa.expiry.unlimited_hides_days",
+      "pass": true,
+      "detail": {
+        "count": 0,
+        "value": null,
+        "normalized": null,
+        "ariaInvalid": null,
+        "inputmode": null
+      }
+    },
+    {
+      "id": "fa.save.unlimited_expiry_summary",
+      "pass": true,
+      "detail": "اعتبار خرید بعدی اعتبار خرید بعدی · 10% · حداکثر 500000 ریال · بدون انقضا · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "fa.fixed.default_thirty_amount_only_currency_suffix",
+      "pass": true,
+      "detail": {
+        "fixedDefault30": true,
+        "fixedFields": {
+          "amt": {
+            "count": 1,
+            "value": "",
+            "normalized": "",
+            "ariaInvalid": false,
+            "inputmode": "numeric"
+          },
+          "pct": {
+            "count": 0,
+            "value": null,
+            "normalized": null,
+            "ariaInvalid": null,
+            "inputmode": null
+          },
+          "cap": {
+            "count": 0,
+            "value": null,
+            "normalized": null,
+            "ariaInvalid": null,
+            "inputmode": null
+          },
+          "days": {
+            "count": 0,
+            "value": null,
+            "normalized": null,
+            "ariaInvalid": null,
+            "inputmode": null
+          }
+        },
+        "amtSuffixText": "ریال"
+      }
+    },
+    {
+      "id": "fa.save.fixed_30days_summary",
+      "pass": true,
+      "detail": "اعتبار خرید بعدی اعتبار خرید بعدی · 2000000 ریال · 30 روز · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "fa.reopen.fixed_values",
+      "pass": true,
+      "detail": {
+        "amt": {
+          "count": 1,
+          "value": "۲٬۰۰۰٬۰۰۰",
+          "normalized": "2000000",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "amtChecked": true,
+        "thirty": true,
+        "pctCount": 0
+      }
+    },
+    {
+      "id": "fa.cancel.no_row_mutation",
+      "pass": true,
+      "detail": 2
+    },
+    {
+      "id": "fa.legacy.read_only_summary_no_v2_form",
+      "pass": true,
+      "detail": {
+        "legacyVal": "200000",
+        "legacyPolicy": "اعتبار قدیمی با قرارداد قبلی حفظ شده است؛ برای تبدیل آن به قرارداد جدید، تأیید صریح لازم است.",
+        "legacyV2Fields": {
+          "mode": 0,
+          "expiry": 0,
+          "selects": 0,
+          "pct": 0,
+          "amt": 0
+        },
+        "legacyRowBefore": "اعتبار خرید بعدی اعتبار خرید بعدی · 200000 · کل سبد خرید ویرایش حذف"
+      }
+    },
+    {
+      "id": "fa.legacy.repair_confirmation_explicit",
+      "pass": true,
+      "detail": "با تأیید این تبدیل، نوع و نرخ/مبلغ فعلی حفظ می شود، مقصد به کیف اعتبار داخلی تغییر می کند، تکرار غیرفعال می شود و مدت اعتبار پیش فرض 30 روز پس از آزادسازی قرار می گیرد. این فقط پیش نمایش طراحی است و انتشار یا صدور واقعی انجام نمی دهد. انصراف تأیید تبدیل"
+    },
+    {
+      "id": "fa.legacy.repair_cancel_preserves_legacy",
+      "pass": true,
+      "detail": {
+        "confirmOpen": 0,
+        "readonly": 1,
+        "val": "200000",
+        "v2": 0
+      }
+    },
+    {
+      "id": "fa.legacy.repair_confirm_converts_fixed_200000_30days",
+      "pass": true,
+      "detail": {
+        "readonly": 0,
+        "amtChecked": true,
+        "amt": {
+          "count": 1,
+          "value": "۲۰۰٬۰۰۰",
+          "normalized": "200000",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "thirty": true,
+        "thirtyCount": 1,
+        "capCount": 0,
+        "daysCount": 0
+      }
+    },
+    {
+      "id": "fa.legacy.cancel_after_repair_keeps_row_legacy",
+      "pass": true,
+      "detail": {
+        "before": "اعتبار خرید بعدی اعتبار خرید بعدی · 200000 · کل سبد خرید ویرایش حذف",
+        "after": "اعتبار خرید بعدی اعتبار خرید بعدی · 200000 · کل سبد خرید ویرایش حذف"
+      }
+    },
+    {
+      "id": "en.labels_localized",
+      "pass": true,
+      "detail": {
+        "title": "Future purchase credit",
+        "legends": [
+          "Credit type",
+          "Validity after release"
+        ],
+        "labels": [
+          "Percentage",
+          "Fixed amount",
+          "Credit percentage",
+          "Maximum credit (optional)",
+          "No expiration",
+          "30 days",
+          "Custom duration"
+        ],
+        "policy": "Credit becomes usable after delivery and the return window. This form is a design preview only.",
+        "pctSuffix": "%",
+        "capSuffix": "Iranian Rial"
+      }
+    },
+    {
+      "id": "en.save.percentage_cap_custom_localized_summary",
+      "pass": true,
+      "detail": {
+        "enPctState": {
+          "count": 1,
+          "value": "12.5",
+          "normalized": "12.5",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "enRow": "Future purchase credit Future purchase credit · 12.5% · Max 500000 Iranian Rial · 45 days · From Items Edit Remove"
+      }
+    },
+    {
+      "id": "en.reopen.localized_values",
+      "pass": true,
+      "detail": {
+        "pct": {
+          "count": 1,
+          "value": "12.5",
+          "normalized": "12.5",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "cap": {
+          "count": 1,
+          "value": "500,000",
+          "normalized": "500000",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        },
+        "days": {
+          "count": 1,
+          "value": "45",
+          "normalized": "45",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        }
+      }
+    },
+    {
+      "id": "en.save.fixed_30days",
+      "pass": true,
+      "detail": {
+        "enAmtSuffix": "Iranian Rial",
+        "enRow2": "Future purchase credit Future purchase credit · 2000000 Iranian Rial · 30 days · From Items Edit Remove"
+      }
+    },
+    {
+      "id": "ru.labels_localized",
+      "pass": true,
+      "detail": {
+        "title": "Кредит на будущую покупку",
+        "legends": [
+          "Тип кредита",
+          "Срок после разблокировки"
+        ],
+        "labels": [
+          "Процент",
+          "Фиксированная сумма",
+          "Процент кредита",
+          "Максимум кредита (необязательно)",
+          "Без срока",
+          "30 дней",
+          "Другой срок"
+        ],
+        "policy": "Кредит доступен после доставки и окончания срока возврата. Это только предпросмотр дизайна.",
+        "capSuffix": "Iranian Rial"
+      }
+    },
+    {
+      "id": "ru.save.percentage_unlimited_localized_summary",
+      "pass": true,
+      "detail": {
+        "ruPct": {
+          "count": 1,
+          "value": "12,5",
+          "normalized": "125",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "ruRowRaw": "Кредит на будущую покупку\n\nКредит на будущую покупку · 12,5% · Без срока · Из вкладки товаров\n\nEdit\nRemove"
+      }
+    },
+    {
+      "id": "ru.reopen.localized_unlimited_values",
+      "pass": true,
+      "detail": {
+        "pct": {
+          "count": 1,
+          "value": "12,5",
+          "normalized": "125",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "unlimited": true,
+        "daysCount": 0
+      }
+    },
+    {
+      "id": "ru.save.fixed_custom_days_summary",
+      "pass": true,
+      "detail": "Кредит на будущую покупку\n\nКредит на будущую покупку · 200 000 Iranian Rial · 15 дн. · Из вкладки товаров\n\nEdit\nRemove"
+    },
+    {
+      "id": "mobile.390.no_horizontal_overflow_fields_visible",
+      "pass": true,
+      "detail": {
+        "overflow1": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "wrapBox": {
+          "x": 45,
+          "y": 337,
+          "width": 300,
+          "height": 397
+        },
+        "pctBox": {
+          "x": 72.75,
+          "y": 454,
+          "width": 263.25,
+          "height": 44
+        },
+        "suffixBox": {
+          "x": 54,
+          "y": 467.75,
+          "width": 10.75,
+          "height": 16.5
+        },
+        "radBoxes": [
+          {
+            "w": 300,
+            "h": 50
+          },
+          {
+            "w": 300,
+            "h": 50
+          }
+        ]
+      }
+    },
+    {
+      "id": "mobile.390.custom_days_no_overflow",
+      "pass": true,
+      "detail": {
+        "overflow2": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "daysBox": {
+          "x": 45,
+          "y": 722,
+          "width": 300,
+          "height": 44
+        }
+      }
+    },
+    {
+      "id": "mobile.390.save_row_no_overflow",
+      "pass": true,
+      "detail": {
+        "mRow": 1,
+        "mOverflowAfter": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        }
+      }
+    },
+    {
+      "id": "mobile.390.reopen_values",
+      "pass": true,
+      "detail": {
+        "pct": {
+          "count": 1,
+          "value": "۱۰",
+          "normalized": "10",
+          "ariaInvalid": false,
+          "inputmode": "decimal"
+        },
+        "days": {
+          "count": 1,
+          "value": "۷",
+          "normalized": "7",
+          "ariaInvalid": false,
+          "inputmode": "numeric"
+        }
+      }
+    },
+    {
+      "id": "reg.percentage_benefit_save",
+      "pass": true,
+      "detail": "تخفیف درصدی 10% · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "reg.fixed_benefit_save",
+      "pass": true,
+      "detail": "تخفیف مبلغی 100000 ریال · یک مبلغ ثابت روی مجموع کالاهای هدف · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "reg.shipping_editor_two_groups_no_selects",
+      "pass": true,
+      "detail": {
+        "shipState": {
+          "radios": 2,
+          "selects": 0,
+          "checked": [
+            "benefit-f0571a60-eb73-4598-b55f-dbe84d5e06d1-ship-mode-free",
+            "benefit-f0571a60-eb73-4598-b55f-dbe84d5e06d1-ship-method-all"
+          ]
+        },
+        "shipSaved": true,
+        "shipPctCount": 0
+      }
+    },
+    {
+      "id": "reg.gift_and_tier_editors_open",
+      "pass": true,
+      "detail": {
+        "giftEditorOpen": 1,
+        "tierEditorOpen": 1
+      }
+    }
+  ],
+  "consoleErrors": []
+}

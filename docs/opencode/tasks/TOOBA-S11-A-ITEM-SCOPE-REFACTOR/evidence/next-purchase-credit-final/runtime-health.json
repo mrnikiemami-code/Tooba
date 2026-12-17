@@ -1,0 +1,8 @@
+{
+  "capturedAt": "2026-12-18",
+  "sourceHead": "4cf4087f3b278401b0f752dc0d16bbbbd6d2288b",
+  "branch": "opencode/iso-agents-002",
+  "buildId": "yeUUs7MSyFHH1OaT1nye-",
+  "next": { "url": "http://localhost:3000/fa/admin/promotions/design-preview", "status": 200, "port": 3000, "pid": 19444 },
+  "host": { "healthUrl": "http://127.0.0.1:5088/health", "response": {"status":"ok"}, "port": 5088, "pid": 31420 }
+}

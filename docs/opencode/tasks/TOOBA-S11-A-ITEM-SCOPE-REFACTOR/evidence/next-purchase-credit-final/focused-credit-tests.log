@@ -1,0 +1,15 @@
+✔ CREDIT mandatory example: 10M eligible − 2M direct = 8M net; 10% = 800K; cap 500K; payable unchanged (9.5439ms)
+✔ CREDIT fixed mode is capped to eligible net and zero eligible net awards no credit (0.6976ms)
+✔ CREDIT basis uses final direct discounts regardless of campaign/reward ordering (0.9168ms)
+✔ CREDIT stacks multiple credits on the same net basis with exact funding and budget limits (0.4433ms)
+✔ CREDIT never leaks into payable line discounts even with scoped and legacy line allocations (0.4914ms)
+✔ CREDIT fail-closed: missing net facts, invalid policy, and ambiguous exclusive scoring award nothing (1.2517ms)
+✔ CREDIT material terms fingerprint changes with rate, cap and expiry; validation blocks invalid drafts (1.239ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 492.1912
