@@ -76,6 +76,15 @@ function watch(page, label) {
       await page.waitForSelector('[data-testid="benefit-editor-gift-product"]');
       await page.waitForSelector('[data-testid="promotion-unified-gift"]');
       await page.waitForTimeout(250);
+      // Owner design preview defaults to labelled samples; explicitly verify and switch back to the real pending catalog for the historical checks.
+      const sampleToggle = page.locator('[data-testid="gift-sample-toggle"]');
+      await page.click('[data-testid="gift-select-open"]');
+      await page.waitForSelector('[data-testid="promotion-gift-selection-dialog"]');
+      const sampleName = spec.locale === "fa" ? "شامپو" : spec.locale === "ru" ? "Шампунь" : "Shampoo";
+      await page.locator('[data-testid="promotion-gift-selection-dialog"]').getByText(sampleName, {exact:false}).first().waitFor({state:"visible"});
+      ok(`GIFT-design-sample-catalog-${spec.locale}`, true, "Labelled design sample visible; no real catalog claim.");
+      await page.click('[data-testid="promotion-gift-selection-dialog-cancel"]');
+      await sampleToggle.click();
       const header = norm(await page.locator('[data-testid="gift-selected-header"]').innerText());
       const countText = norm(await page.locator('[data-testid="gift-selected-count"]').innerText());
       const selectText = norm(await page.locator('[data-testid="gift-select-open"]').innerText());
@@ -172,6 +181,7 @@ function watch(page, label) {
       await page.waitForSelector('[data-testid="benefit-editor-gift-choice"]');
       await page.waitForSelector('[data-testid="promotion-unified-gift"]');
       await page.waitForTimeout(250);
+      await page.locator('[data-testid="gift-sample-toggle"]').click();
       const choiceCols = (await page.locator('[data-testid="gift-selected-table"] thead th').allInnerTexts()).map(norm);
       const choiceFixedNote = await page.locator('[data-testid="gift-choice-fixed-note"]').count();
       const choiceRepeatSection = await page.locator('[data-testid="gift-repeat-section"]').count();
