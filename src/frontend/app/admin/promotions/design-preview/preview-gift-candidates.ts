@@ -182,7 +182,7 @@ export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity"
   }
   const factor = 10 ** metadata.precision;
   const scaled = item.quantity * factor;
-  if (!Number.isFinite(scaled) || Math.abs(scaled - Math.round(scaled)) > 1e-9 || Math.round(scaled) < 1) {
+  if (!Number.isSafeInteger(Math.round(scaled)) || Math.abs(scaled - Math.round(scaled)) > 1e-9 || Math.round(scaled) < 1) {
     issues.push("gift-item-quantity-invalid");
   }
   return issues;
