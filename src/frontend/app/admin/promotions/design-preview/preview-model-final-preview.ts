@@ -107,7 +107,7 @@ export function previewRewardRepeatable(reward: PreviewReward): boolean {
     case "loyalty-points":
       return true;
     case "deferred-credit":
-      return reward.mode === "amount";
+      return reward.design?.creditVersion !== 2 && reward.mode === "amount";
     default:
       return false;
   }
