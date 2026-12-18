@@ -1,0 +1,679 @@
+{
+  "summary": {
+    "total": 56,
+    "passed": 56,
+    "failed": 0,
+    "consoleErrors": []
+  },
+  "checks": [
+    {
+      "id": "fa.default.one_segmented_group_no_selects_default_fixed",
+      "pass": true,
+      "detail": {
+        "radGroups": 1,
+        "selectsInitial": 0,
+        "fixedChecked": true,
+        "multiplierChecked": false
+      }
+    },
+    {
+      "id": "fa.default.fixed_only_points_no_increment",
+      "pass": true,
+      "detail": {
+        "pointsInit": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        },
+        "incrementInit": {
+          "count": 0,
+          "value": null,
+          "normalized": null,
+          "ariaInvalid": null
+        }
+      }
+    },
+    {
+      "id": "fa.default.heading_legends_labels_localized",
+      "pass": true,
+      "detail": {
+        "dialogTitle": "امتیاز وفاداری",
+        "legends": [
+          "نحوه محاسبه امتیاز"
+        ],
+        "labels": [
+          "امتیاز ثابت",
+          "به ازای مبلغ خرید",
+          "امتیاز ثابت"
+        ]
+      }
+    },
+    {
+      "id": "fa.default.single_policy_note",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "policyText": "امتیاز براساس کالاهای مشمول محاسبه می شود؛ ثبت و مصرف آن تابع برنامه وفاداری پلتفرم است."
+      }
+    },
+    {
+      "id": "fa.default.no_repeat_no_extra_cards_no_selector",
+      "pass": true,
+      "detail": {
+        "repeatCount": 0,
+        "extraCards": 0,
+        "selectsInitial": 0
+      }
+    },
+    {
+      "id": "fa.invalid.empty_points_save_blocked",
+      "pass": true,
+      "detail": "مبلغ خرید و تعداد امتیاز باید مقادیر مثبت معتبر باشند؛ امتیاز اعشاری مجاز نیست. باشه"
+    },
+    {
+      "id": "fa.invalid.empty_no_row_persisted",
+      "pass": true
+    },
+    {
+      "id": "fa.review.empty_points_blocked",
+      "pass": true,
+      "detail": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. • نام کمپین الزامی است. • بازه اعتبار معتبر نیست. • این گروه خالی است؛ حداقل یک شرط یا زیرگروه لازم دارد. • کالاهای مشمول کمپین: دامنه کالا برای کمپین اجباری است؛ خالی به معنای «همه» نیست."
+    },
+    {
+      "id": "fa.invalid.raw_points_blocked",
+      "pass": true,
+      "detail": {
+        "rawPts": {
+          "count": 1,
+          "value": "abc",
+          "normalized": "abc",
+          "ariaInvalid": true
+        },
+        "rawBlocked": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.raw_points_retained",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "abc",
+        "normalized": "abc",
+        "ariaInvalid": true
+      }
+    },
+    {
+      "id": "fa.switch.spend_fields_shown_no_fake_defaults",
+      "pass": true,
+      "detail": {
+        "points": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        },
+        "increment": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        }
+      }
+    },
+    {
+      "id": "fa.invalid.hidden_raw_points_still_blocks_save",
+      "pass": true,
+      "detail": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+    },
+    {
+      "id": "fa.switch.raw_points_restored_when_visible",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "abc",
+        "normalized": "abc",
+        "ariaInvalid": true
+      }
+    },
+    {
+      "id": "fa.review.hidden_raw_points_still_blocks",
+      "pass": true,
+      "detail": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. • نام کمپین الزامی است. • بازه اعتبار معتبر نیست. • این گروه خالی است؛ حداقل یک شرط یا زیرگروه لازم دارد. • کالاهای مشمول کمپین: دامنه کالا برای کمپین اجباری است؛ خالی به معنای «همه» نیست."
+    },
+    {
+      "id": "fa.invalid.points_zero_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "۰",
+          "normalized": "0",
+          "ariaInvalid": false
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.points_fraction_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "1.5",
+          "normalized": "1.5",
+          "ariaInvalid": true
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.points_negative_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "-5",
+          "normalized": "-5",
+          "ariaInvalid": true
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.points_malformed_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "12x",
+          "normalized": "12x",
+          "ariaInvalid": true
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.invalid.points_overflow_blocked",
+      "pass": true,
+      "detail": {
+        "st": {
+          "count": 1,
+          "value": "9007199254740992",
+          "normalized": "9007199254740992",
+          "ariaInvalid": true
+        },
+        "txt": "مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"
+      }
+    },
+    {
+      "id": "fa.valid.fixed_50_accepted",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "۵۰",
+        "normalized": "50",
+        "ariaInvalid": false
+      }
+    },
+    {
+      "id": "fa.save.fixed_summary_localized",
+      "pass": true,
+      "detail": "امتیاز وفاداری 50 امتیاز ویرایش حذف"
+    },
+    {
+      "id": "fa.reopen.fixed_values_localized",
+      "pass": true,
+      "detail": {
+        "fixedChecked": true,
+        "points": {
+          "count": 1,
+          "value": "۵۰",
+          "normalized": "50",
+          "ariaInvalid": false
+        },
+        "incrementCount": 0
+      }
+    },
+    {
+      "id": "fa.cancel.no_mutation_after_reopen",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "id": "fa.spend.fields_empty_currency_suffix",
+      "pass": true,
+      "detail": {
+        "increment": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        },
+        "suffix": "ریال"
+      }
+    },
+    {
+      "id": "fa.switch.fixed_value_preserved_valid",
+      "pass": true,
+      "detail": {
+        "count": 1,
+        "value": "۵۰",
+        "normalized": "50",
+        "ariaInvalid": false
+      }
+    },
+    {
+      "id": "fa.valid.spend_values_accepted",
+      "pass": true,
+      "detail": {
+        "increment": {
+          "count": 1,
+          "value": "۱٬۰۰۰٬۰۰۰",
+          "normalized": "1000000",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "۱۰",
+          "normalized": "10",
+          "ariaInvalid": false
+        }
+      }
+    },
+    {
+      "id": "fa.switch.spend_values_preserved_across_modes",
+      "pass": true,
+      "detail": {
+        "fixedStill": {
+          "count": 1,
+          "value": "۵۰",
+          "normalized": "50",
+          "ariaInvalid": false
+        },
+        "spendRestored": {
+          "increment": {
+            "count": 1,
+            "value": "۱٬۰۰۰٬۰۰۰",
+            "normalized": "1000000",
+            "ariaInvalid": false
+          },
+          "points": {
+            "count": 1,
+            "value": "۱۰",
+            "normalized": "10",
+            "ariaInvalid": false
+          }
+        }
+      }
+    },
+    {
+      "id": "fa.save.spend_summary_localized",
+      "pass": true,
+      "detail": {
+        "rowSpend": "امتیاز وفاداری 10 امتیاز به ازای هر 1000000 ریال ویرایش حذف",
+        "faSpendSummary": "10 امتیاز به ازای هر 1000000 ریال"
+      }
+    },
+    {
+      "id": "fa.reopen.spend_values_localized",
+      "pass": true,
+      "detail": {
+        "multiplierChecked": true,
+        "increment": {
+          "count": 1,
+          "value": "۱٬۰۰۰٬۰۰۰",
+          "normalized": "1000000",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "۱۰",
+          "normalized": "10",
+          "ariaInvalid": false
+        },
+        "incrementSuffix": "ریال"
+      }
+    },
+    {
+      "id": "fa.cancel.spend_no_mutation",
+      "pass": true,
+      "detail": "امتیاز وفاداری 10 امتیاز به ازای هر 1000000 ریال ویرایش حذف"
+    },
+    {
+      "id": "fa.layout.currency_suffix_nonoverlap",
+      "pass": true,
+      "detail": {
+        "incBox": {
+          "x": 798.4375,
+          "y": 590,
+          "width": 286.5625,
+          "height": 44
+        },
+        "incSuffixBox": {
+          "x": 773,
+          "y": 603.75,
+          "width": 17.4375,
+          "height": 16.5
+        }
+      }
+    },
+    {
+      "id": "fa.save.two_loyalty_summaries_fixed_and_spend",
+      "pass": true,
+      "detail": {
+        "count": 2,
+        "first": "امتیاز وفاداری 10 امتیاز به ازای هر 1000000 ریال ویرایش حذف",
+        "second": "امتیاز وفاداری 50 امتیاز ویرایش حذف"
+      }
+    },
+    {
+      "id": "fa.legacy.read_only_summary_no_v2_form",
+      "pass": true,
+      "detail": {
+        "legacyRowBefore": "امتیاز وفاداری 2 × ویرایش حذف",
+        "legacyView": {
+          "noteCount": 1,
+          "note": "تنظیمات قدیمی امتیاز حفظ شده اند. برای تغییر به روش جدید، تأیید لازم است.",
+          "summary": "2 ×",
+          "repairOpen": 1,
+          "radios": 0,
+          "selects": 0,
+          "points": 0,
+          "increment": 0
+        }
+      }
+    },
+    {
+      "id": "fa.legacy.repair_confirmation_explicit",
+      "pass": true,
+      "detail": "روش جدید براساس مبلغ خالص کالاهای مشمول است. برای حالت مبلغی، مبلغ و امتیاز را دوباره تعیین کنید. انصراف تأیید تبدیل"
+    },
+    {
+      "id": "fa.legacy.repair_cancel_preserves_legacy",
+      "pass": true,
+      "detail": {
+        "confirmOpen": 0,
+        "openBtn": 1,
+        "summary": "2 ×",
+        "radios": 0
+      }
+    },
+    {
+      "id": "fa.legacy.repair_confirm_v2_spend_requires_reentry",
+      "pass": true,
+      "detail": {
+        "openBtn": 0,
+        "multiplierChecked": true,
+        "increment": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "",
+          "normalized": "",
+          "ariaInvalid": false
+        }
+      }
+    },
+    {
+      "id": "fa.legacy.repaired_empty_spend_blocks_save",
+      "pass": true,
+      "detail": "مبلغ خرید و تعداد امتیاز باید مقادیر مثبت معتبر باشند؛ امتیاز اعشاری مجاز نیست. باشه"
+    },
+    {
+      "id": "fa.legacy.cancel_after_repair_keeps_row_legacy",
+      "pass": true,
+      "detail": {
+        "before": "امتیاز وفاداری 2 × ویرایش حذف",
+        "after": "امتیاز وفاداری 2 × ویرایش حذف"
+      }
+    },
+    {
+      "id": "fa.legacy.repaired_spend_save_summary",
+      "pass": true,
+      "detail": {
+        "legacyRowSaved": "امتیاز وفاداری 10 امتیاز به ازای هر 1000000 ویرایش حذف",
+        "currencySuffixInLegacyTemplate": false
+      }
+    },
+    {
+      "id": "en.labels_localized",
+      "pass": true,
+      "detail": {
+        "title": "Loyalty points",
+        "legends": [
+          "Points calculation"
+        ],
+        "labels": [
+          "Fixed points",
+          "Per purchase amount",
+          "Fixed points"
+        ],
+        "policy": "Points are calculated on eligible items; posting and redemption follow the platform loyalty program."
+      }
+    },
+    {
+      "id": "en.save.fixed_summary",
+      "pass": true,
+      "detail": "Loyalty points 50 points Edit Remove"
+    },
+    {
+      "id": "en.save.spend_summary_localized",
+      "pass": true,
+      "detail": {
+        "enLabels": [
+          "Fixed points",
+          "Per purchase amount",
+          "For each purchase amount",
+          "Points awarded"
+        ],
+        "enSuffix": "Iranian Rial",
+        "enRowSpend": "Loyalty points 10 points per 1000000 Iranian Rial Edit Remove",
+        "enExpected": "10 points per 1000000 Iranian Rial"
+      }
+    },
+    {
+      "id": "en.reopen.spend_localized_values",
+      "pass": true,
+      "detail": {
+        "increment": {
+          "count": 1,
+          "value": "1,000,000",
+          "normalized": "1000000",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "10",
+          "normalized": "10",
+          "ariaInvalid": false
+        },
+        "mode": true
+      }
+    },
+    {
+      "id": "ru.labels_localized",
+      "pass": true,
+      "detail": {
+        "title": "Бонусные баллы",
+        "legends": [
+          "Расчёт баллов"
+        ],
+        "labels": [
+          "Фиксированные баллы",
+          "За сумму покупки",
+          "Фиксированные баллы"
+        ],
+        "policy": "Баллы рассчитываются по подходящим товарам; начисление и использование регулируются программой лояльности платформы."
+      }
+    },
+    {
+      "id": "ru.save.fixed_summary",
+      "pass": true,
+      "detail": "Бонусные баллы 50 баллов Edit Remove"
+    },
+    {
+      "id": "ru.save.spend_summary_localized",
+      "pass": true,
+      "detail": {
+        "ruSpendLabels": [
+          "Фиксированные баллы",
+          "За сумму покупки",
+          "За каждые",
+          "Начисляемые баллы"
+        ],
+        "ruSuffix": "Iranian Rial",
+        "ruRowSpendRaw": "Бонусные баллы\n\n10 баллов за 1 000 000 Iranian Rial\n\nEdit\nRemove"
+      }
+    },
+    {
+      "id": "ru.reopen.spend_localized_values",
+      "pass": true,
+      "detail": {
+        "increment": {
+          "count": 1,
+          "value": "1 000 000",
+          "normalized": "1 000 000",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "10",
+          "normalized": "10",
+          "ariaInvalid": false
+        },
+        "mode": true
+      }
+    },
+    {
+      "id": "mobile.390.fixed_no_horizontal_overflow",
+      "pass": true,
+      "detail": {
+        "overflow1": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "wrapBox": {
+          "x": 45,
+          "y": 526,
+          "width": 300,
+          "height": 208
+        },
+        "ptsBox": {
+          "x": 45,
+          "y": 642,
+          "width": 300,
+          "height": 44
+        },
+        "radBoxes": [
+          {
+            "w": 300,
+            "h": 50
+          }
+        ]
+      }
+    },
+    {
+      "id": "mobile.390.spend_no_overflow_suffix_visible",
+      "pass": true,
+      "detail": {
+        "overflow2": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        },
+        "incBox2": {
+          "x": 79.4375,
+          "y": 643,
+          "width": 256.5625,
+          "height": 44
+        },
+        "suffixBox2": {
+          "x": 54,
+          "y": 656.75,
+          "width": 17.4375,
+          "height": 16.5
+        }
+      }
+    },
+    {
+      "id": "mobile.390.save_row_no_overflow",
+      "pass": true,
+      "detail": {
+        "mRow": "امتیاز وفاداری 10 امتیاز به ازای هر 1000000 ریال ویرایش حذف",
+        "faSpendSummary": "10 امتیاز به ازای هر 1000000 ریال",
+        "mOverflowAfter": {
+          "scrollWidth": 390,
+          "clientWidth": 390
+        }
+      }
+    },
+    {
+      "id": "mobile.390.reopen_values",
+      "pass": true,
+      "detail": {
+        "increment": {
+          "count": 1,
+          "value": "۱٬۰۰۰٬۰۰۰",
+          "normalized": "1000000",
+          "ariaInvalid": false
+        },
+        "points": {
+          "count": 1,
+          "value": "۱۰",
+          "normalized": "10",
+          "ariaInvalid": false
+        }
+      }
+    },
+    {
+      "id": "reg.credit_editor_preserved_two_groups_no_selects",
+      "pass": true,
+      "detail": {
+        "radios": 2,
+        "selects": 0
+      }
+    },
+    {
+      "id": "reg.percentage_benefit_save",
+      "pass": true,
+      "detail": "تخفیف درصدی 10% · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "reg.fixed_benefit_save",
+      "pass": true,
+      "detail": "تخفیف مبلغی 100000 ریال · یک مبلغ ثابت روی مجموع کالاهای هدف · از کالاهای مشمول ویرایش حذف"
+    },
+    {
+      "id": "reg.shipping_editor_two_groups_no_selects",
+      "pass": true,
+      "detail": {
+        "shipState": {
+          "radios": 2,
+          "selects": 0
+        },
+        "shipSaved": true,
+        "shipPctCount": 0
+      }
+    },
+    {
+      "id": "reg.gift_tier_price_editors_open",
+      "pass": true,
+      "detail": {
+        "giftOpen": 1,
+        "tierOpen": 1,
+        "priceOpen": "unavailable"
+      }
+    }
+  ],
+  "consoleErrors": []
+}

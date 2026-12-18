@@ -1,0 +1,14 @@
+✔ I18N: fa and en have exactly the same keys and en carries no Persian text (1.6304ms)
+✔ I18N: every model union has a label key and both locales resolve it (0.1892ms)
+✔ I18N: money, percentage and evidence formatting follow the interface locale (9.1566ms)
+✔ I18N: direction comes from the DB registry rows, not from the locale code (0.1444ms)
+✔ BOUNDARY: preview code performs no network, storage or business write (7.6594ms)
+✔ I18N: owner-facing scope and reward labels are not internal implementation instructions (0.2813ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 151.4334

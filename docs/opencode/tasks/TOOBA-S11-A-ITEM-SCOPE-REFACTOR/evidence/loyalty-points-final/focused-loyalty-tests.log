@@ -1,0 +1,18 @@
+✔ LOYALTY mandatory example: 2,500,000 net eligible / 1,000,000 increment / 10 points = 20 points (4.2646ms)
+✔ LOYALTY spend mode awards full increments only with exact boundaries and remainder (1.2289ms)
+✔ LOYALTY fixed mode awards configured points once per qualifying order, not per item (0.2989ms)
+✔ LOYALTY uses final net merchandise after direct discounts, independent of campaign/reward order (1.9847ms)
+✔ LOYALTY coexists with credit and cash rewards without deducting deferred or nonpayable benefits (0.5181ms)
+✔ LOYALTY zero or invalid net, missing final discounts, overflow and invalid config award no points (6.6501ms)
+✔ LOYALTY fail-closed on monetary budgets, co-funding and value-based conflicts (0.5942ms)
+✔ LOYALTY consumes existing Items scope and seller consent without duplicating selection (1.0746ms)
+✔ LOYALTY compatibility: historical fixed and gross multiplier evaluators remain unchanged (0.6072ms)
+✔ LOYALTY material terms fingerprint invalidates on mode, points and spend increments; validation blocks invalid drafts (0.763ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.31
