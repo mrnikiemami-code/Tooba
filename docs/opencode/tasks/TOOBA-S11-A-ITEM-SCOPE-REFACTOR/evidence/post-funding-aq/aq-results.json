@@ -1,0 +1,238 @@
+{
+  "task": "TOOBA-AQ-POST-FUNDING-CLAUDE-FINAL",
+  "role": "architect-local-execution-arm",
+  "generatedAt": "2026-12-18T16:20:00+03:30",
+  "notAnArchitectAcceptance": true,
+  "declaration": "This is worker execution evidence for architect independent review. It is not an architect AQ certificate and not owner UAT.",
+  "humanReadable": "evidence/post-funding-aq/ACCEPTANCE.md",
+  "rawLogs": "evidence/post-funding-aq/logs/ (00-official-fast-build .. 08-tab-sweep) and evidence/post-funding-aq/regression/*/run*.log",
+  "identity": {
+    "repo": "mrnikiemami-code/Tooba",
+    "branch": "opencode/iso-agents-002",
+    "expectedSourceBaselineSha": "eed870bca0a9cd56cae26038416ec55cd9f42d66",
+    "handoffCommitSha": "7168f269fda7fe46cd56e03daf5133d176aa5f1d",
+    "handoffCommitPaths": [
+      "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-POST-FUNDING-AQ-HANDOFF/TASK.md",
+      "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-POST-FUNDING-AQ-HANDOFF/REVIEW.md",
+      "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-POST-FUNDING-AQ-HANDOFF/CANDIDATE.patch"
+    ],
+    "handoffAncestryVerified": true,
+    "localHeadBeforeWorkerCommit": "7168f269fda7fe46cd56e03daf5133d176aa5f1d",
+    "remoteHeadBeforeWorkerCommit": "7168f269fda7fe46cd56e03daf5133d176aa5f1d",
+    "patchBlobSha": "cced97a44efa57bba7f73d8943f6f248bb7d8825",
+    "patchSha256Required": "f8021368625e793734096d93bd3ee612ca917269cfd2905fd5c8663845a31f11",
+    "patchSha256Observed": "f8021368625e793734096d93bd3ee612ca917269cfd2905fd5c8663845a31f11",
+    "patchSha256Match": true,
+    "patchByteExtractionMethod": "git cat-file blob cced97a44efa57bba7f73d8943f6f248bb7d8825 > /tmp/aq-candidate-verify.patch (avoids Windows CRLF conversion)",
+    "buildId": "efet3Ta94KTCrxWPgGTH8",
+    "buildIdMtime": "2026-12-18T14:43:03+03:30",
+    "officialFastBuildCount": 1,
+    "sourceDigestChangedAndAddedFiles": "sha256 over (blob, path) lines for 51 changed+added src files vs handoff = 88515e4d27ef9dd4e33e4a9fae243936e241ccadafb42f57d106a9674769a470"
+  },
+  "runtime": {
+    "next": { "pid": 25340, "bind": "0.0.0.0:3000", "buildId": "efet3Ta94KTCrxWPgGTH8" },
+    "host": {
+      "pid": 24172,
+      "bind": "127.0.0.1:5088",
+      "managed": true,
+      "startedAt": "2026-12-18T15:17:31+03:30",
+      "healthStatus": 200,
+      "healthBody": "{\"status\":\"ok\"}",
+      "provenance": "SingleStore / dev-singlestore / store-alpha / tenant-alpha"
+    },
+    "httpDesignPreview": [
+      { "locale": "fa", "status": 200, "bytes": 19205 },
+      { "locale": "en", "status": 200, "bytes": 19173 },
+      { "locale": "ru", "status": 200, "bytes": 19205 }
+    ]
+  },
+  "buildHonesty": {
+    "hostDownDuringOfficialBuild": true,
+    "hostDownEvidence": "build log logged ECONNREFUSED 127.0.0.1:5088 while generating static pages",
+    "whyBuildStillValid": "design-preview under /[locale]/admin/promotions/design-preview is a dynamic (ƒ) route; prerender-manifest contains 0 promotion routes and route table lists it as ƒ, so it was never prerendered/baked with Host-down content. Live verification was performed with Host healthy.",
+    "secondBuildPerformed": false,
+    "sourceNewerThanBuild": false
+  },
+  "aq": {
+    "AQ01": {
+      "meaning": "multilingual / registry culture / canonical resources",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "previewMessagesFa/En/Ru key+placeholder parity test passes (227/227 preview suite incl. promotion-preview-architecture-messages.test.ts)",
+        "npm run test:promotion-i18n 10/10 pass (registry cultures, setprice central copy, benefit source guard)",
+        "preview-readonly.tsx now resolves culture via legacyResourceLocaleForCulture(locale) instead of passing a two-letter raw value, fixing the typecheck defect without changing fallback semantics",
+        "Real Chromium FA/EN/RU dir assertion (rtl/ltr/ltr) passes 6/6 in tab sweep"
+      ],
+      "knownFallbackDisclosure": "RU uses the classic explicit fallback to shared/English text resources for any key not authored; the sweep proves no silent FA-for-RU and no fabricated catalog entities, but does not claim complete RU translation coverage (REVIEW.md already states full RU visual parity cannot be claimed)."
+    },
+    "AQ02": {
+      "meaning": "authority/ownership path to owning module",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "No ownership reversal or inferred identity introduced",
+        "scope-defining seller derivation preserved (item-scope-adapter.ts + preview-item-scope-resolution.ts unchanged in authority semantics)",
+        "funding participation fingerprint and fail-closed rules untouched"
+      ]
+    },
+    "AQ03": {
+      "meaning": "public feature import boundaries; no new private imports",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "13 deep feature import occurrences removed; imports routed through features/admin-promotions/index.ts public barrel",
+        "FE-BOUNDARY-001 guard passes (no new shared→feature reverse imports)",
+        "frontend-flat-folder.guard FE-FOLDER-001/002 violation sets contain zero design-preview/i18n/admin-promotions paths (see architecture section)"
+      ]
+    },
+    "AQ04": {
+      "meaning": "actual endpoint -> owning handler/validator/result contracts; no invented write/authority or CQRS bypass",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "Browser runs confirm design-only contract: no real network writes/persistence beyond design intent; design-preview resolver remains the existing endpoint path",
+        "uat03 matrix 13/13 includes injected-500 fault path (deliberate test fault injection at verify-item-scope-uat03.cjs:273) proving the retry/validator contract surfaces the error",
+        "No settlement/loyalty/wallet/consent/deadline-scheduler/valuation/production-funding contract invented"
+      ]
+    },
+    "AQ05": {
+      "meaning": "reuse shared components; no shared money/message/grid/pager/global-CSS contract edits",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "No modifications to MoneyInput, MessageBox, AppGridSelectionDialog, global CSS/modals/grid/pager",
+        "AppGridSelectionDialog.tsx git blob d97e311f3fad5e5cbbd60e955fbc41278fc2f337 is identical at baseline eed870bca and at current HEAD",
+        "AppDataGrid.tsx git blob 1b0e1e938f7c1201f349ade8b25b6b4ae88fa0b4 is identical at baseline eed870bca and at current HEAD; it appears in the FE-SIZE baseline violation list only because the recorded baseline value (1086) predates a prior branch drift - not a task change",
+        "All eight accepted tabs mount on shared primitives"
+      ]
+    },
+    "AQ06": {
+      "meaning": "dependency boundaries, typed ports, no new cross-feature dependency/cycle",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "Real ESM PREVIEW_PARTNERS initialization cycle fixed by the candidate",
+        "ESM initialization order confirmed by both import entry paths (screen + preview-model suites exercised in the 227-test run)",
+        "Typecheck (tsc --noEmit) EXIT=0 proves no import/type cycle breakage"
+      ]
+    },
+    "AQ07": {
+      "meaning": "actual source-size/cohesion guard incl. extracted files; no threshold/baseline inflation, exclusion or suppression",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "evidence": [
+        "All 51 task-changed/added source files are <=800 LOC (largest 771: promotion-preview-messages-ru.ts)",
+        "No guard, threshold, baseline JSON or package script was edited; frontend-source-size.guard.test.ts and frontend-flat-folder.guard.test.ts unchanged",
+        "Candidate reduced the FE-SIZE violation count from 18 to 15 (fixed 3: preview-funding.tsx, preview-model-rewards.ts, promotion-preview-messages.ts; introduced 0)",
+        "G11 guard extended by candidate to cover extracted files and real consumers (per REVIEW.md) and remains at least as strict"
+      ]
+    },
+    "AQ08": {
+      "meaning": "canonical Host architecture suite, all eight original tests; never edit/skip/weaken",
+      "result": "LOCALLY_EXECUTED_PASS",
+      "evidence": "dotnet test --filter FullyQualifiedName~ArchitectureBoundaryTests: Failed 0, Passed 8, Skipped 0, Total 8",
+      "note": "Host 8/8 is reported separately and is not interchangeable with AQ01-AQ07 evidence"
+    }
+  },
+  "hostArchitectureTests": {
+    "command": "dotnet test src/backend/Host/Tooba.Host.Tests/Tooba.Host.Tests.csproj --filter \"FullyQualifiedName~ArchitectureBoundaryTests\"",
+    "result": { "passed": 8, "failed": 0, "skipped": 0, "total": 8, "durationMs": 830 },
+    "tests": [
+      "Host_composes_modules_from_explicit_list",
+      "No_global_business_dbcontext_exists",
+      "Domain_does_not_reference_infrastructure_or_host",
+      "Application_does_not_reference_host",
+      "Module_infrastructure_does_not_reference_foreign_module_infrastructure_or_persistence",
+      "Non_host_projects_do_not_reference_foreign_module_infrastructure",
+      "Module_contracts_are_not_a_dumping_ground_or_persistence_leak",
+      "Building_blocks_do_not_depend_on_host_or_modules"
+    ],
+    "protectedFileHash": { "path": "src/backend/Host/Tooba.Host.Tests/ArchitectureBoundaryTests.cs", "gitBlob": "9500be3ca4d2c3c20c976bc27533a55089aab25e", "unchanged": true }
+  },
+  "gates": [
+    { "name": "frontend typecheck", "command": "npm run typecheck", "cwd": "src/frontend", "exit": 0, "output": "tsc --noEmit (clean)" },
+    { "name": "design-preview native suite (all design-preview model tests + promotion/customer-audience i18n + new architecture message tests)", "command": "node --experimental-strip-types --test app/admin/promotions/design-preview/*.test.ts lib/i18n/promotion-{economic,reference}-messages.test.ts lib/i18n/customer-audience-messages.test.ts lib/i18n/promotion-preview-architecture-messages.test.ts", "cwd": "src/frontend", "exit": 0, "tests": 227, "pass": 227, "fail": 0, "skipped": 0 },
+    { "name": "promotion i18n", "command": "npm run test:promotion-i18n", "exit": 0, "tests": 10, "pass": 10, "fail": 0 },
+    { "name": "customer-targeting mount suite", "command": "npm run test:customer-targeting", "exit": 0, "tests": 15, "pass": 15, "fail": 0 },
+    { "name": "frontend architecture suite", "command": "npm run test:architecture", "exit": 1, "tests": 11, "pass": 8, "fail": 3, "see": "architectureSection" }
+  ],
+  "architectureSection": {
+    "status": "PRE_EXISTING_RED_NOT_A_CANDIDATE_REGRESSION",
+    "guardsFailing": ["FE-FOLDER-001", "FE-FOLDER-002", "FE-SIZE"],
+    "currentAssertionActuals": { "FE-FOLDER-001": 23, "FE-FOLDER-002": 9, "FE-SIZE": 15 },
+    "baselineAtEed870bca": { "FE-FOLDER-001": 23, "FE-FOLDER-002": 9, "FE-SIZE": 18 },
+    "delta": { "fixedByCandidate": 3, "fixedPaths": ["preview-funding.tsx", "preview-model-rewards.ts", "promotion-preview-messages.ts"], "introducedByCandidate": 0 },
+    "remainingViolationPathsAreNonTaskFiles": true,
+    "baselineProofMethod": "/tmp/aq-guard-at-baseline.mjs evaluates the same three guard rules against baseline-commit blobs via git show",
+    "precedent": "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/evidence/unified-gifts/ACCEPTANCE.md documents the same pre-existing branch red",
+    "guardEditsMade": false
+  },
+  "browser": {
+    "fundingMatrix": {
+      "path": "evidence/post-funding-aq/browser-evidence.json",
+      "log": "evidence/post-funding-aq/browser-run.log",
+      "generatedAt": "2026-12-18T12:31:56Z",
+      "total": 51, "pass": 51, "fail": 0, "consoleErrors": 0
+    },
+    "tabSweep": {
+      "path": "evidence/post-funding-aq/tab-sweep/tab-sweep-evidence.json",
+      "log": "evidence/post-funding-aq/tab-sweep/tab-sweep-run.log",
+      "screenshots": "evidence/post-funding-aq/tab-sweep/screenshots (48 PNG)",
+      "matrix": { "expected": 48, "run": 48, "pass": 48, "fail": 0 },
+      "totalChecks": 54,
+      "dirAssertions": "6/6",
+      "consoleErrors": 0,
+      "tabs": ["basic", "items", "conditions", "customers", "rewards", "funding", "limits", "simulator"],
+      "locales": ["fa", "en", "ru"],
+      "viewports": ["1440", "390"]
+    },
+    "regression": [
+      { "suite": "verify-item-scope-uat03", "checks": 13, "pass": 13, "fail": 0, "note": "single console 500 is deliberate fault injection at verify-item-scope-uat03.cjs:273 for the retry contract; unexpectedConsoleErrors=0" },
+      { "suite": "verify-next-purchase-credit", "total": 65, "pass": 65, "fail": 0 },
+      { "suite": "verify-loyalty-points", "total": 56, "pass": 56, "fail": 0 },
+      { "suite": "verify-gift-final-and-shipping", "pass": 27, "fail": 0 },
+      { "suite": "verify-quantity-40", "checks": 4, "pass": 4, "fail": 0 },
+      { "suite": "verify-tier-precision", "pass": 15, "fail": 0 },
+      { "suite": "verify-unified-gifts", "pass": 28, "fail": 0 }
+    ],
+    "limitsTab": {
+      "scope": "regression-verification-only",
+      "implementedOrRedesigned": false,
+      "evidence": "limits tab mounts in all 6 tab-sweep cells (fa/en/ru x 1440/390) with no horizontal overflow and no console errors"
+    }
+  },
+  "protectedHashes": {
+    "src/backend/Host/Tooba.Host.Tests/ArchitectureBoundaryTests.cs": "9500be3ca4d2c3c20c976bc27533a55089aab25e",
+    "src/frontend/package.json": "a33576ce957ee7d0aaa240c8a14485a65137d51d",
+    "unchangedVsHandoff": true
+  },
+  "diffHygiene": {
+    "changedVsHandoff": "git diff --name-status 7168f269f = 43 modified + 2 deleted (preview-i18n-fa.ts, preview-i18n-en.ts) = 45 tracked. Of the 43 modified, 7 are pre-existing foreign dirty .log files and 36 are task source files. Plus 15 untracked new task source files and the new evidence/post-funding-aq/ directory.",
+    "gitDiffCheck": "clean",
+    "renamesRepresentedAsDeletePlusAdd": ["preview-i18n-fa.ts", "preview-i18n-en.ts"],
+    "noGuardOrBaselineEdits": true
+  },
+  "patchDeviations": [
+    "Two patch renames (preview-i18n-fa.ts, preview-i18n-en.ts) are represented as delete+add because the destination content was moved into lib/i18n extracted files",
+    "promotion-preview-architecture-messages.test.ts relocated from lib/i18n/ to app/admin/promotions/design-preview/ so test:architecture discovery wiring includes it",
+    "preview-readonly.tsx: replaced raw two-letter locale with legacyResourceLocaleForCulture(locale) for formatJalaliDateTime - typecheck-necessary mechanical fix, semantics preserved"
+  ],
+  "unrelatedWorkPreserved": {
+    "dirtyLogs": [
+      "docs/opencode/tasks/TOOBA-S08-A/evidence/final-closure/host-current/host-5088.log",
+      "docs/opencode/tasks/TOOBA-S08-A/evidence/reference-activation/host-5088.log",
+      "docs/opencode/tasks/TOOBA-S11-A-BENEFITS-V2/next-3000.out.log",
+      "docs/opencode/tasks/TOOBA-S11-A-FINAL-UI-PREVIEW/evidence/next-3000.out.log",
+      "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/evidence/uat-01/next-uat01.log",
+      "docs/opencode/tasks/TOOBA-S11-A-REMOVE-RULE-LAYER/next-3000.out.log",
+      "docs/opencode/tasks/TOOBA-S11-A/evidence/next-3000-lang.out.log"
+    ],
+    "untrackedForeign": [
+      "docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/*.png + visual-check.json",
+      "docs/opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/*.json",
+      "docs/opencode/tasks/TOOBA-S08-A/evidence/reference-activation/exclude-content-acceptance.json",
+      "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/runtime/"
+    ],
+    "note": "These are not staged or committed by this worker run."
+  },
+  "knownFallbackAndOperationalLimitations": [
+    "RU visual text for keys without authored RU resources falls back to explicit shared/English resources; complete RU translation is not claimed.",
+    "Official Fast Build ran with Host down; design-preview is dynamic (ƒ) so nothing was baked. Live browser verification used the healthy Host afterward.",
+    "15 pre-existing FE-SIZE / 23 FE-FOLDER-001 / 9 FE-FOLDER-002 violations remain at baseline; they are outside this task's scope, predate the candidate and are not weakened."
+  ],
+  "status": "READY_FOR_ARCHITECT_POST_FUNDING_REVIEW"
+}

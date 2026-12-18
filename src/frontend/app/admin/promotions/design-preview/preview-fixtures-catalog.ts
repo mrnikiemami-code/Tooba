@@ -1,8 +1,9 @@
 /**
  * TOOBA-PROMOTION-P0 — کاتالوگ هدف‌ها و انتخاب‌گرهای صفحه‌ای پیش‌نمایش.
  */
-import { PREVIEW_SCALE, previewBoundedChoicePage } from "./preview-model.ts";
-import type { PreviewBoundedChoicePage, PreviewFactField, PreviewLocalizedText } from "./preview-model.ts";
+import { PREVIEW_SCALE, previewBoundedChoicePage } from "./preview-model-base.ts";
+import type { PreviewBoundedChoicePage, PreviewLocalizedText } from "./preview-model-base.ts";
+import type { PreviewFactField } from "./preview-model-conditions.ts";
 
 /* ————————————————————— کاتالوگ هدف‌ها (انتخاب‌گرهای درخت شرط) ————————————————————— */
 

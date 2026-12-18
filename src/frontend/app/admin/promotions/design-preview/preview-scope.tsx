@@ -12,6 +12,8 @@
  * محدود می‌آیند و برچسب «نمونه» دارند. انتخاب مستقیم snapshot منجمد است و همه/فیلتر پویا.
  */
 
+import { previewLanguage } from "./preview-model-language.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { Badge, Button, Card, Field, Select } from "../../../../design-system";
 import {
   PREVIEW_SCALE,
@@ -137,7 +139,7 @@ function ScopeBlock({
   onChange: (definition: PreviewScopeDefinition) => void;
   testId: string;
 }) {
-  const fa = locale === "fa";
+
   const selector = definition?.selector ?? { kind: "all" as const };
   const exclusions = definition?.exclusions ?? [];
   const mode = previewScopeModeOf(selector);
@@ -336,7 +338,7 @@ function ScopeBlock({
         <div className="text-[11px] sm:text-end">
           <p className="font-bold text-muted">{messages.scopeEstimateLabel}</p>
           <p className="mt-1 tabular-nums text-foreground">
-            {selector.kind === "all" ? (fa ? "۵۰۰٬۰۰۰ محصول — ظرفیت هدف طراحی، نه شمارش" : "500,000 products — design target, not a count") : selector.kind === "offer" ? (fa ? `${new Intl.NumberFormat("fa-IR").format(estimateOf({ mode, selector, exclusions, dynamic }) ?? 0)} پیشنهاد انتخاب‌شده` : `${estimateOf({ mode, selector, exclusions, dynamic }) ?? 0} selected offers`) : (fa ? "شمارش واقعی پس از اتصال به کاتالوگ" : "Live count requires catalog integration")}
+            {selector.kind === "all" ? (promotionPreviewOwnerText(locale, "label500000ProductsDesignTargetNotA")) : selector.kind === "offer" ? (promotionPreviewOwnerText(locale, "selectedOfferCount").replace("{count}", new Intl.NumberFormat(locale, { useGrouping: previewLanguage(locale) === "fa" }).format(estimateOf({ mode, selector, exclusions, dynamic }) ?? 0))) : (promotionPreviewOwnerText(locale, "liveCountRequiresCatalogIntegration"))}
           </p>
         </div>
       </div>
@@ -361,7 +363,7 @@ export function PreviewScope({
   onChangeQualifying: (definition: PreviewScopeDefinition) => void;
   onChangeBenefit: (definition: PreviewScopeDefinition) => void;
 }) {
-  const fa = locale === "fa";
+
   const campaignScope = campaign.scope;
   const sellerValues = campaignScope?.sellerIds ?? [];
   const copyQualifying = () => {
@@ -418,9 +420,9 @@ export function PreviewScope({
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" tone="secondary" className="px-2 text-xs" onClick={copyQualifying} disabled={!campaign.qualifyingScope}>
-              {fa ? "استفاده از همان دامنهٔ شرط" : "Use the qualifying scope"}
+              {promotionPreviewOwnerText(locale, "useTheQualifyingScope")}
             </Button>
-            <span className="text-[11px] text-muted">{fa ? "ارجاع صریح؛ کپی مستقل" : "Explicit reference; independent copy"}</span>
+            <span className="text-[11px] text-muted">{promotionPreviewOwnerText(locale, "explicitReferenceIndependentCopy")}</span>
           </div>
         </div>
       </div>

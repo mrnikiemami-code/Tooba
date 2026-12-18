@@ -22,9 +22,9 @@ import { PREVIEW_OFFERS } from "./preview-fixtures-catalog.ts";
 import { loadPromotionReferencePage } from "../../../../features/admin-promotions/index.ts";
 import {
   BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionScope,
-} from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
-import { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "../../../../features/admin-promotions/api/benefit-offer-selection-adapter.ts";
-import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+} from "../../../../features/admin-promotions/index.ts";
+import { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "../../../../features/admin-promotions/index.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/index.ts";
 import { useSetPriceEligibility, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { PreviewScopedPriceEditor } from "./preview-scoped-price-editor.tsx";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";

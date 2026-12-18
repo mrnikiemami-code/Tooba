@@ -6,8 +6,9 @@
  * from the single item-scope resolver, shared server-owned selection dialogs and one
  * read-only matched-items viewer.
  */
+import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
 import { useEffect, useMemo, useState } from "react";
-import { Button, MessageBox, type AppGridServerSelectionCommit, type AppGridServerSelectionLabels } from "../../../../design-system";
+import { Button, MessageBox, type AppGridServerSelectionAdapter, type AppGridServerSelectionCommit, type AppGridServerSelectionLabels } from "../../../../design-system";
 import { AppGridSelectionDialog } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
@@ -23,9 +24,9 @@ import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
 import { PreviewCampaignCurrencyContext } from "./preview-currency-context.tsx";
 import {
   ItemScopeRequestError, createItemScopeSelectionApi, queryItemScopeMatched, type ItemScopeMatchedResult,
-} from "../../../../features/admin-promotions/api/item-scope-api.ts";
-import { createItemScopeSelectionAdapter, type ItemScopeSelectionCommit } from "../../../../features/admin-promotions/api/item-scope-adapter.ts";
-import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+} from "../../../../features/admin-promotions/index.ts";
+import { createItemScopeSelectionAdapter, type ItemScopeSelectionCommit } from "../../../../features/admin-promotions/index.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/index.ts";
 import { loadPromotionReferencePage } from "../../../../features/admin-promotions/index.ts";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
@@ -103,7 +104,7 @@ function DirectSelectionDialog({
   const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
   const scopeState = usePreviewScope(sellerPreviewId);
   const [binding, setBinding] = useState<null | {
-    adapter: ReturnType<typeof createItemScopeSelectionAdapter>["adapter"];
+    adapter: AppGridServerSelectionAdapter<OwnerRef>;
     queryAdapter: (query: GridServerQuery) => Promise<{ rows: OwnerRef[]; total: number }>;
     columns: GridColumnDef<OwnerRef>[];
     labels: AppGridServerSelectionLabels;
@@ -161,7 +162,7 @@ function DirectSelectionDialog({
       description={pm.itemsPickerDescription}
       columns={binding.columns}
       queryAdapter={binding.queryAdapter}
-      locale={locale}
+      locale={legacyResourceLocaleForCulture(locale)}
       culture={registry.locale.culture}
       direction={registry.locale.direction}
       gridId={`item-scope-selection.${kind}`}
@@ -209,7 +210,7 @@ function BundleSelectionDialog({ selected, currency, sellerId, locale, onClose, 
   return <AppGridSelectionDialog<BundlePickerRow> open onClose={onClose} title={pm.itemsSelectBundles} description={pm.spBundlePreviewOnly}
     columns={columns} queryAdapter={queryAdapter} initialSelected={rows.filter(row => selected.includes(row.id))}
     onConfirm={chosen => { onConfirm(chosen.map(row => row.id)); onClose(); }}
-    locale={locale} culture={registry.locale.culture} direction={registry.locale.direction}
+    locale={legacyResourceLocaleForCulture(locale)} culture={registry.locale.culture} direction={registry.locale.direction}
     gridId="promotion-item-scope-bundles-preview" testId="item-scope-picker-bundle"
     allLabel={refM.refAll} selectedLabel={refM.refSelected} confirmLabel={refM.refConfirm} cancelLabel={refM.refCancel}
     emptyLabel={pm.itemsEmpty} clearLabel={refM.refClear} pickerOptions={{ pageSize: 20, searchDebounceMs: 300 }}
@@ -264,7 +265,7 @@ function MatchedItemsDialog({
       title={pm.itemsViewTitle}
       columns={columns}
       queryAdapter={queryAdapter}
-      locale={locale}
+      locale={legacyResourceLocaleForCulture(locale)}
       culture={registry.locale.culture}
       direction={registry.locale.direction}
       gridId="item-scope-matched-view"

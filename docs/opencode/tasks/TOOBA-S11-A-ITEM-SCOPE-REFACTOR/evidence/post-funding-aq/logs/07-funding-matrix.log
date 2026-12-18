@@ -1,0 +1,53 @@
+PASS fa: single funding surface — undefined
+PASS fa: no duplicate funding section — undefined
+PASS fa: campaign funding panel — undefined
+PASS fa: budget strip has 4 cells — 4
+PASS fa: per-benefit table — undefined
+PASS fa: participation block — undefined
+PASS fa: no raw UUID — undefined
+PASS fa: no raw material hash — undefined
+PASS fa: no IRR internals — undefined
+PASS fa: no english internals (funding/share/allocation) — undefined
+PASS fa 1440: no horizontal page overflow — {"docH":1329,"winH":900,"bodyOverflowX":-17}
+PASS fa: shared mode offered to platform admin — ["platform","seller","partner","shared"]
+PASS fa: shared table appears — undefined
+PASS fa: total status shown — undefined
+PASS fa: total shows exact 100% requirement — "جمع سهم ها: 0٪ — باید 100٪ باشد."
+PASS fa: two shared rows exist — ["fund-1-platform","fund-2-seller"]
+PASS fa: 60+40 accepted as exactly 100% — "جمع سهم ها دقیقاً 100٪ است."
+PASS fa: malformed raw text is preserved, not zeroed — "abc"
+PASS fa: row issue message shown — undefined
+PASS fa: total is reported as not 100% — "جمع سهم ها: 60٪ — باید 100٪ باشد."
+PASS fa: negative rejected with row issue — undefined
+PASS fa: over-100 rejected with row issue — undefined
+PASS fa: cancel keeps shared mode and rows intact — {"afterCancel":2,"modeAfterCancel":"shared"}
+PASS fa: total 0 reported as not 100% — "جمع سهم ها: 0٪ — باید 100٪ باشد."
+PASS fa: total 90 rejected (not 100%) — "جمع سهم ها: 90٪ — باید 100٪ باشد."
+PASS fa: total 110 rejected (not 100%) — "جمع سهم ها: 110٪ — باید 100٪ باشد."
+PASS fa: third row added with a unique stable id — ["funding-campaign-row-fund-1-platform-share","funding-campaign-row-fund-2-seller-share","funding-campaign-row-fund-3-partner-share"]
+PASS fa: 33.33+33.33+33.34 sums to exactly 100% — "جمع سهم ها: 100٪ — ایراد ردیف ها باید برطرف شود."
+PASS fa: removing the added row returns to bound rows — 2
+PASS fa: invalid funding blocks simulator — {"sim":"شبیه ساز — پیش نمایش توضیحی همهٔ اعداد نمونه اند؛ هیچ quote، رزرو، کیف پول یا سفارش واقعی ساخته نمی شود. پلتفرم / فروشنده / شریک ترکیب کمپین ها: خاموش سناریوی نمونهٔ برچسب خورده پیامد مشارکت فروشندگان","liveBlocked":true}
+PASS fa: repaired funding unblocks simulator — {"repairedBlocked":false}
+PASS fa: participation sample-only banner — undefined
+PASS fa: deadline field present (jalali) — undefined
+PASS fa: deadline time field present — undefined
+PASS fa: search + status filter — undefined
+PASS fa: non-overlapping counts line — "0 پذیرفته · 0 در انتظار · 0 رد کرده · 0 بدون پاسخ · 0 نیازمند تأیید مجدد"
+PASS en: english labels rendered — "Campaign funding Nothing real is saved, reserved or published. · No debt is assigned to an unauthorized party. Budget cap 10,000,000 Reserved 1,200,000 Consumed 3,400,000 Remaining 5,400,000 Budget (r"
+PASS en: no persian leakage — undefined
+PASS en 1280: no horizontal overflow — -17
+PASS ru: cyrillic labels rendered — "Финансирование кампании Ничего реального не сохраняется, не резервируется и не публикуется. · Долг не переносится на неавторизованную сторону. Лимит бюджета 10 000 000 Зарезервировано 1 200 000 Израсх"
+PASS ru 1440: no horizontal overflow — -17
+PASS fa-390: no horizontal page overflow — -17
+PASS fa-390: funding surface visible — undefined
+PASS fa-768: no horizontal page overflow — -17
+PASS fa-768: funding surface visible — undefined
+PASS fa seller-owned: implicit seller status shown — "فروشندهٔ مالک به طور خودکار پذیرفته است. پذیرفته دیجی کالای نمونه فروشنده"
+PASS fa seller-owned: invitation UI is not shown — undefined
+PASS fa seller-owned: no deadline field — undefined
+PASS fa sim: funding card reflects split (not platform-only) — "تأمین مالی پیش نویس زنده (طبق مدل مؤثر) تخفیف درصدی — پلتفرم / فروشگاه 60٪ · فروشندهٔ کمپین 40٪ · شریک تجاری 0٪"
+PASS fa sim: live draft funding strip shows authored split — "تأمین مالی پیش نویس زنده (طبق مدل مؤثر) تخفیف درصدی — پلتفرم / فروشگاه 60٪ · فروشندهٔ کمپین 40٪ · شریک تجاری 0٪"
+PASS fa sim: live draft funding is not blocked when settled — undefined
+
+TOTAL 51/51 pass, 0 fail, console errors 0

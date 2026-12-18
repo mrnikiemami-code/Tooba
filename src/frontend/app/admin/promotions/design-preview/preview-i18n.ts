@@ -21,14 +21,14 @@ import {
 } from "./preview-model.ts";
 
 
-import { previewMessagesFa } from "./preview-i18n-fa.ts";
-import { previewMessagesEn as previewMessagesEnRaw } from "./preview-i18n-en.ts";
+import {
+  promotionPreviewLegacyMessagesFor, previewMessagesFa, previewMessagesEn,
+  type PreviewLegacyMessages,
+} from "../../../../lib/i18n/promotion-preview-legacy-messages.ts";
+import { previewCulture, previewLanguage } from "./preview-model-language.ts";
 
-export { previewMessagesFa };
-
-export type PreviewMessages = { [K in keyof typeof previewMessagesFa]: string };
-
-export const previewMessagesEn: PreviewMessages = previewMessagesEnRaw;
+export { previewMessagesFa, previewMessagesEn };
+export type PreviewMessages = PreviewLegacyMessages;
 
 const STATUS_KEYS: Readonly<Record<PreviewCampaignStatus, keyof PreviewMessages>> = {
   draft: "statusDraft",
@@ -125,7 +125,7 @@ const REJECTION_KEYS: Readonly<Record<PreviewRejectionReason, keyof PreviewMessa
 };
 
 export function previewMessages(locale: PreviewLocale): PreviewMessages {
-  return locale === "fa" ? previewMessagesFa : previewMessagesEn;
+  return promotionPreviewLegacyMessagesFor(previewCulture(locale));
 }
 
 export function previewFormat(template: string, values: Record<string, string | number>): string {
@@ -134,7 +134,7 @@ export function previewFormat(template: string, values: Record<string, string | 
   );
 }
 
-const numericLocale = (locale: PreviewLocale): string => (locale === "fa" ? "fa-IR" : "en-US");
+const numericLocale = previewCulture;
 
 export function formatPreviewNumber(value: number, locale: PreviewLocale, fractionDigits = 0): string {
   if (!Number.isFinite(value)) return previewMessages(locale).dash;
@@ -147,8 +147,8 @@ export function formatPreviewNumber(value: number, locale: PreviewLocale, fracti
 /** مبلغ از واحد صحیح (ریال)؛ واحد نمایش فقط برچسب است و هیچ تبدیل ارزی انجام نمی‌شود. */
 export function formatPreviewMoney(amountMinor: number, locale: PreviewLocale, currency = PREVIEW_STORE_CURRENCY): string {
   const digits = formatPreviewNumber(amountMinor, locale, 0);
-  const unit = locale === "fa" ? (currency === "IRR" ? "ریال" : currency) : currency;
-  return locale === "fa" ? `${digits} ${unit}` : `${unit} ${digits}`;
+  const unit = previewLanguage(locale) === "fa" ? (currency === "IRR" ? "ریال" : currency) : currency;
+  return previewLanguage(locale) === "fa" ? `${digits} ${unit}` : `${unit} ${digits}`;
 }
 
 /** درصد از basis point؛ ۱۵۰۰ ⇒ ۱۵٪. */
@@ -173,11 +173,11 @@ export function formatPreviewFundingSplit(
 export function formatPreviewDate(iso: string, locale: PreviewLocale): string {
   const time = Date.parse(iso);
   if (!Number.isFinite(time)) return previewMessages(locale).dash;
-  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-GB", { dateStyle: "medium" }).format(time);
+  return new Intl.DateTimeFormat(previewCulture(locale) === "en-US" ? "en-GB" : previewCulture(locale), { dateStyle: "medium" }).format(time);
 }
 
 export function formatPreviewDateRange(fromIso: string, toIso: string, locale: PreviewLocale): string {
-  const separator = locale === "fa" ? " تا " : " – ";
+  const separator = previewLanguage(locale) === "fa" ? " تا " : " – ";
   return `${formatPreviewDate(fromIso, locale)}${separator}${formatPreviewDate(toIso, locale)}`;
 }
 

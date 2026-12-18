@@ -26,8 +26,8 @@ import { PreviewBenefitTypeEditor } from "./preview-benefit-type-editor.tsx";
 import { previewRuleSelectsItems } from "./preview-model-final-preview.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate } from "./preview-fixed-combination.ts";
 import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
-import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-api.ts";
-import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../../../../features/admin-promotions/index.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/index.ts";
 
 type PreviewSelectionStale = {
   draft: PreviewReward;

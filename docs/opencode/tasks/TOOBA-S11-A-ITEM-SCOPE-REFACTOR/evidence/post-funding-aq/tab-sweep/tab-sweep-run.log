@@ -1,0 +1,58 @@
+PASS fa-1440: document dir is rtl — "rtl"
+PASS fa-1440: basic mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: items mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: conditions mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: customers mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: rewards mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: funding mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: limits mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-1440: simulator mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: document dir is ltr — "ltr"
+PASS en-1440: basic mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: items mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: conditions mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: customers mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: rewards mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: funding mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: limits mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-1440: simulator mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: document dir is ltr — "ltr"
+PASS ru-1440: basic mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: items mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: conditions mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: customers mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: rewards mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: funding mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: limits mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-1440: simulator mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: document dir is rtl — "rtl"
+PASS fa-390: basic mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: items mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: conditions mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: customers mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: rewards mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: funding mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: limits mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS fa-390: simulator mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: document dir is ltr — "ltr"
+PASS en-390: basic mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: items mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: conditions mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: customers mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: rewards mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: funding mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: limits mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS en-390: simulator mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: document dir is ltr — "ltr"
+PASS ru-390: basic mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: items mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: conditions mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: customers mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: rewards mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: funding mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: limits mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+PASS ru-390: simulator mounts without horizontal overflow — {"mounted":true,"overflow":-17}
+
+MATRIX 48/48 tab renders pass
+TOTAL CHECKS 48/54
+CONSOLE ERRORS 0

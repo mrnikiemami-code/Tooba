@@ -3,7 +3,7 @@
  * از preview-i18n.ts جدا شد تا فایل واژه‌نامه کوچک و قابل‌نگهداری بماند.
  */
 
-import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
+import { promotionReferenceMessagesFor } from "./messages.ts";
 
 export const previewMessagesFa = {
   ...promotionReferenceMessagesFor("fa-IR"),

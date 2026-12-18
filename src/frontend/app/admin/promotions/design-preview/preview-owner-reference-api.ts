@@ -1,4 +1,5 @@
 /** Route-local typed read adapters; authority and paging remain in owning modules. */
+import { previewLanguage } from "./preview-model-language.ts";
 import { queryAdminOffersGrid, loadAdminOfferCurrencies } from "../../offers/admin-offer-api";
 import { loadOneLevelCatalog } from "../../shipping-services/flat-method-catalog-api.ts";
 import { loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE } from "../../../../features/admin-promotions";
@@ -16,8 +17,8 @@ const localPage = (rows: OwnerRef[], query: string, page: number, source: Refere
   return { rows: matches.slice((page - 1) * REFERENCE_PAGE_SIZE, page * REFERENCE_PAGE_SIZE), total: matches.length, source };
 };
 
-export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: "fa" | "en", languageId?: string, sellerId?: string): Promise<ReferencePage> {
-  const fa = locale === "fa";
+export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: string, languageId?: string, sellerId?: string): Promise<ReferencePage> {
+  const fa = previewLanguage(locale) === "fa";
   const grid = { page, pageSize: REFERENCE_PAGE_SIZE, search: query, sorts: [], filters: {} };
   // sellerId identifies the separate condition scope; reference listing does not prove that seller's entitlement.
   void sellerId;
@@ -73,8 +74,8 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
 }
 
 /** A source product is only used to browse canonical axis definitions/options, not as a hidden predicate. */
-export async function loadOwnerVariantAxes(productId:string, locale:"fa"|"en") {
-  const result=await getProductVariantEditorState(productId,locale==="fa"?"fa-IR":"en-US");
+export async function loadOwnerVariantAxes(productId:string, culture:string) {
+  const result=await getProductVariantEditorState(productId,culture);
   if(result.state!=="ok" || !result.data) throw new Error("reference-unavailable");
   return result.data.axes.map(axis=>({
     definition:ref(axis.definitionId,axis.localizedName),
@@ -85,7 +86,7 @@ export async function loadOwnerVariantAxes(productId:string, locale:"fa"|"en") {
 type PagedKind="seller"|"brand"|"category"|"product"|"variant";
 const pagedKinds=new Set<ReferenceKind>(["seller","brand","category","product","variant"]);
 /** Resolve only the visible selected page in one owning query; no full-set request or N+1. */
-export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale:"fa"|"en",languageId?:string,options?:readonly OwnerRef[]):Promise<OwnerRef[]>{
+export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale: string,languageId?:string,options?:readonly OwnerRef[]):Promise<OwnerRef[]>{
   if(ids.length===0)return [];
   if(ids.length>REFERENCE_PAGE_SIZE||new Set(ids).size!==ids.length)throw new Error("reference-unavailable");
   if(options)return options.filter(row=>ids.includes(row.id));
@@ -97,7 +98,7 @@ export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly 
   if(kind==="currency"){
     const rows=await loadAdminOfferCurrencies();
     if(!rows.length)throw new Error("reference-unavailable");
-    return rows.filter(row=>ids.includes(row.code)).map(row=>ref(row.code,(locale==="fa"?row.nativeName:row.englishName)+" · "+row.code));
+    return rows.filter(row=>ids.includes(row.code)).map(row=>ref(row.code,(previewLanguage(locale) === "fa"?row.nativeName:row.englishName)+" · "+row.code));
   }
   if(kind==="payment"){
     const result=await loadPaymentMethods(false);

@@ -10,6 +10,9 @@
  * برگ‌ها نوع‌دار و بسته‌اند (بدون عبارت/اسکریپت): انتخاب فیلد، عملگر و مقدار از مجموعهٔ ثابت.
  */
 
+import { previewCulture } from "./preview-model-language.ts";
+import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadPaymentMethods, type PaymentMethodRow } from "../../../../features/admin-payment-methods";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context";
@@ -90,12 +93,12 @@ export function PreviewOptionChecks({
   if (options.length === 0) {
     return <p className="text-[11px] text-muted">{messages.leafNoValues}</p>;
   }
-  const fa=locale==="fa";
+
   return <div className="min-w-0 space-y-2">
-    <SearchableSelect label={messages.leafValues} placeholder={fa?"جستجو و افزودن":"Search and add"} searchLabel={fa?"جستجوی نام یا کد":"Search name or code"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value="" options={options.filter(o=>!values.includes(o.id)).map(o=>({value:o.id,label:previewOptionLabel(o.labels,locale),searchText:previewOptionLabel(o.labels,locale)+" "+o.id}))} onChange={id=>{if(id&&!values.includes(id))onChange([...values,id]);}}/>
+    <SearchableSelect label={messages.leafValues} placeholder={promotionPreviewOwnerText(locale, "searchAndAdd")} searchLabel={promotionPreviewOwnerText(locale, "searchNameOrCode")} emptyLabel={promotionPreviewOwnerText(locale, "noResults")} fitViewport value="" options={options.filter(o=>!values.includes(o.id)).map(o=>({value:o.id,label:previewOptionLabel(o.labels,locale),searchText:previewOptionLabel(o.labels,locale)+" "+o.id}))} onChange={id=>{if(id&&!values.includes(id))onChange([...values,id]);}}/>
     <div className="flex flex-wrap gap-1">{values.map(id=><Button key={id} type="button" tone="secondary" className="px-2 text-xs" onClick={()=>onChange(values.filter(v=>v!==id))}>{options.find(o=>o.id===id)?previewOptionLabel(options.find(o=>o.id===id)!.labels,locale):id} ×</Button>)}</div>
     {values.length>0?<Button type="button" tone="ghost" className="px-2 text-xs" onClick={()=>onChange([])}>{messages.leafClear}</Button>:null}
-    <p className="text-xs text-muted">{fa?"گزینه‌های نمونه محدود؛ انتخاب انبوه سمت سرور هنوز متصل نیست.":"Bounded sample options; server bulk selection is not connected."}</p>
+    <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleOptionsServerBulkSelectionIs")}</p>
   </div>;
 }
 
@@ -219,7 +222,7 @@ function PredicateEditor({
             onChange={(event) => onChange({ ...predicate, value: { kind: "enum", value: event.target.value } })}
           >
             <option value="">{messages.dash}</option>
-            {predicate.field === "paymentMethod" && predicate.value.kind === "enum" && predicate.value.value && !options.some(row => row.id === (predicate.value.kind === "enum" ? predicate.value.value : "")) ? <option value={predicate.value.value} disabled>{predicate.value.value} ({locale === "fa" ? "قدیمی یا غیرفعال" : "Legacy or inactive"})</option> : null}
+            {predicate.field === "paymentMethod" && predicate.value.kind === "enum" && predicate.value.value && !options.some(row => row.id === (predicate.value.kind === "enum" ? predicate.value.value : "")) ? <option value={predicate.value.value} disabled>{predicate.value.value} ({promotionPreviewOwnerText(locale, "legacyOrInactive")})</option> : null}
             {options.map((option) => (
               <option key={option.id} value={option.id}>
                 {previewOptionLabel(option.labels, locale)}
@@ -304,7 +307,7 @@ function RuleConditionEditor({
   const currency=usePreviewCampaignCurrency()??"";
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
-  const fa = locale === "fa";
+
   const stats = previewTreeStats(root);
 
   return (
@@ -335,9 +338,7 @@ function RuleConditionEditor({
       ) : (
         <div className="space-y-2">
           <p className="text-xs text-muted">
-            {fa
-              ? "این شرط از نسخه قبلی با نوع ثابت حفظ شده است؛ برای تغییر نوع، آن را حذف و شرط جدید اضافه کنید."
-              : "This condition is preserved from an earlier version with a fixed type; delete it and add a new condition to change the type."}
+            {promotionPreviewOwnerText(locale, "thisConditionIsPreservedFromAnEarlier")}
           </p>
           {predicate.field==="currency"?<PreviewInheritedCurrency code={currency} mismatch={previewConditionCurrencyMismatch(predicate,currency)} repair={()=>onChange({...predicate,operator:"eq",value:{kind:"enum",value:currency}})}/>:<PredicateEditor
             predicate={predicate}
@@ -386,7 +387,7 @@ export function PreviewConditionBuilder({
   const root = campaign.condition;
   const currency=campaign.currencyCode??"IRR";
   const nestedSelectorMetrics = previewNestedSelectorMetrics(root);
-  const fa = locale === "fa";
+
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
 
   return (
@@ -399,7 +400,7 @@ export function PreviewConditionBuilder({
         <AppConditionBuilder<PreviewPredicate>
           value={previewRootToApp(root)}
           onChange={(next) => onChange(appNodeToPreview(next))}
-          locale={locale}
+          locale={legacyResourceLocaleForCulture(locale)}
           culture={registry.locale.culture}
           direction={registry.locale.direction}
           testId="promotion-preview-campaign-condition-tree"
@@ -458,21 +459,21 @@ export function PreviewConditionBuilder({
           )}
           labels={{
             all: messages.opAll,
-            allShort: fa ? "همه" : "All",
+            allShort: promotionPreviewOwnerText(locale, "all"),
             any: messages.opAny,
-            anyShort: fa ? "حداقل یکی" : "Any",
+            anyShort: promotionPreviewOwnerText(locale, "any"),
             not: messages.opNot,
-            notToggle: fa ? "نتیجه برعکس شود" : "Invert result",
-            condition: fa ? "شرط" : "Condition",
-            addGroup: fa ? "افزودن مجموعه" : "Add set",
-            removeGroup: fa ? "حذف مجموعه" : "Remove set",
-            removeCondition: fa ? "حذف شرط" : "Remove condition",
-            emptyGroupTitle: fa ? "هنوز شرطی اضافه نشده است" : "No conditions added yet",
-            emptyGroupHint: fa ? "نوع شرط را انتخاب کنید تا ردیف آن فوراً اضافه شود." : "Choose a condition type to add its row immediately.",
-            connectorAll: fa ? "و" : "and",
-            connectorAny: fa ? "یا" : "or",
+            notToggle: promotionPreviewOwnerText(locale, "invertResult"),
+            condition: promotionPreviewOwnerText(locale, "condition"),
+            addGroup: promotionPreviewOwnerText(locale, "addSet"),
+            removeGroup: promotionPreviewOwnerText(locale, "removeSet"),
+            removeCondition: promotionPreviewOwnerText(locale, "removeCondition"),
+            emptyGroupTitle: promotionPreviewOwnerText(locale, "noConditionsAddedYet"),
+            emptyGroupHint: promotionPreviewOwnerText(locale, "chooseAConditionTypeToAddIts"),
+            connectorAll: promotionPreviewOwnerText(locale, "and"),
+            connectorAny: promotionPreviewOwnerText(locale, "or"),
             limitReached: messages.notAddBlocked,
-            itemCount: (count) => count.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " مورد" : " items"),
+            itemCount: (count) => count.toLocaleString(previewCulture(locale)) + (promotionPreviewOwnerText(locale, "items")),
           }}
         />
       </PaymentReferenceContext.Provider>

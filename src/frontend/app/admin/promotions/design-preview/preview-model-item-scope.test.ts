@@ -627,7 +627,8 @@ test("G11: new Items/Participation/Funding/Rules copy exists centrally in fa/en/
 });
 
 test("G11: new Items/Rules/Participation/Funding sources stay language-neutral and use central copy", () => {
-  const files = ["preview-items-tab.tsx", "preview-rule-bar.tsx", "preview-funding.tsx", "preview-model-item-scope.ts", "preview-model-rules.ts", "preview-model-participation.ts"];
+  const fundingFiles = ["preview-funding.tsx", "preview-funding-plans.tsx", "preview-funding-gift-valuation.tsx", "preview-funding-participation.tsx", "preview-funding-labels.ts", "preview-funding-model.ts"];
+  const files = ["preview-items-tab.tsx", "preview-rule-bar.tsx", ...fundingFiles, "preview-model-item-scope.ts", "preview-model-rules.ts", "preview-model-participation.ts"];
   for (const file of files) {
     const source = readFileSync(new URL("./" + file, import.meta.url), "utf8");
     assert.doesNotMatch(source, /\.startsWith\(\s*["'](?:fa|en|ru)["']\s*\)/, file + " must not use binary language branches");
@@ -637,9 +638,14 @@ test("G11: new Items/Rules/Participation/Funding sources stay language-neutral a
   const items = readFileSync(new URL("./preview-items-tab.tsx", import.meta.url), "utf8");
   assert.match(items, /promotionPreviewMessagesFor\(/, "Items tab must read central preview copy");
   assert.doesNotMatch(items, /\blabels\s*(?:\?\.)?\s*\[/, "Items tab must not index translated labels directly");
-  const funding = readFileSync(new URL("./preview-funding.tsx", import.meta.url), "utf8");
-  assert.match(funding, /resolveRegistryFixtureLabel\(/, "Participation & Funding must use the shared label resolver");
-  assert.doesNotMatch(funding, /\blabels\s*(?:\?\.)?\s*\[/, "Participation & Funding must not index translated labels directly");
+  for (const file of ["preview-funding-labels.ts", "preview-funding-gift-valuation.tsx"]) {
+    const source = readFileSync(new URL("./" + file, import.meta.url), "utf8");
+    assert.match(source, /resolveRegistryFixtureLabel\(/, file + " must use the shared label resolver");
+  }
+  for (const file of fundingFiles) {
+    const source = readFileSync(new URL("./" + file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /\blabels\s*(?:\?\.)?\s*\[/, file + " must not index translated labels directly");
+  }
 });
 
 

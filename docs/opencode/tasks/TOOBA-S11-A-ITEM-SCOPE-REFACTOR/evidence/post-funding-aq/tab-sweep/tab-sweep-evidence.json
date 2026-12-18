@@ -1,0 +1,428 @@
+{
+  "generatedAt": "2026-12-18T12:29:26.124Z",
+  "base": "http://127.0.0.1:3000",
+  "matrix": {
+    "expected": 48,
+    "run": 48,
+    "pass": 48,
+    "fail": 0
+  },
+  "totalChecks": 54,
+  "consoleErrors": [],
+  "checks": [
+    {
+      "id": "fa-1440: document dir is rtl",
+      "pass": true,
+      "detail": "rtl"
+    },
+    {
+      "id": "fa-1440: basic mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: items mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: conditions mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: customers mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: rewards mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: funding mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: limits mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-1440: simulator mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: document dir is ltr",
+      "pass": true,
+      "detail": "ltr"
+    },
+    {
+      "id": "en-1440: basic mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: items mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: conditions mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: customers mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: rewards mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: funding mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: limits mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-1440: simulator mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: document dir is ltr",
+      "pass": true,
+      "detail": "ltr"
+    },
+    {
+      "id": "ru-1440: basic mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: items mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: conditions mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: customers mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: rewards mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: funding mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: limits mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-1440: simulator mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: document dir is rtl",
+      "pass": true,
+      "detail": "rtl"
+    },
+    {
+      "id": "fa-390: basic mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: items mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: conditions mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: customers mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: rewards mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: funding mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: limits mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "fa-390: simulator mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: document dir is ltr",
+      "pass": true,
+      "detail": "ltr"
+    },
+    {
+      "id": "en-390: basic mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: items mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: conditions mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: customers mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: rewards mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: funding mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: limits mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "en-390: simulator mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: document dir is ltr",
+      "pass": true,
+      "detail": "ltr"
+    },
+    {
+      "id": "ru-390: basic mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: items mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: conditions mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: customers mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: rewards mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: funding mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: limits mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    },
+    {
+      "id": "ru-390: simulator mounts without horizontal overflow",
+      "pass": true,
+      "detail": {
+        "mounted": true,
+        "overflow": -17
+      }
+    }
+  ]
+}

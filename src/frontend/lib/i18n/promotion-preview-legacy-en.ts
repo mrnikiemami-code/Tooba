@@ -3,7 +3,7 @@
  * Split out of preview-i18n.ts for the same reason as the Persian dictionary.
  */
 
-import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
+import { promotionReferenceMessagesFor } from "./messages.ts";
 
 export const previewMessagesEn = {
   ...promotionReferenceMessagesFor("en-US"),

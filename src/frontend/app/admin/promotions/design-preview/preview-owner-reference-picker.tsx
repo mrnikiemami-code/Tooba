@@ -10,7 +10,7 @@ import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
 type Props = {
   kind: ReferenceKind; label: string; value: OwnerRef[]; single?: boolean;
-  locale: "fa" | "en"; onChange: (value: OwnerRef[]) => void; sellerId?: string;
+  locale: string; onChange: (value: OwnerRef[]) => void; sellerId?: string;
   /** For bounded product-local axis values, reuse the same selection grid. */
   options?: readonly OwnerRef[];
   /** Opt-in design-only bulk filter intent. No membership IDs are materialized. */
@@ -66,7 +66,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       return {rows:rows.slice((query.page-1)*REFERENCE_PAGE_SIZE,query.page*REFERENCE_PAGE_SIZE),total:rows.length};
     }
     try {
-      const result=await queryOwnerReferences(kind,term,query.page,locale,languageId,sellerId);
+      const result=await queryOwnerReferences(kind,term,query.page,culture,languageId,sellerId);
       if(result.refineSearch) throw new Error("refine-search");
       if(result.source!=="reference"||result.rows.length>REFERENCE_PAGE_SIZE) throw new Error("reference-unavailable");
       return {rows:result.rows,total:result.total};
@@ -74,12 +74,12 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       const code=error instanceof Error?error.message:"";
       throw new Error(code==="refine-search"?(m.refRefineSearch):code==="market-reference-unavailable"?(m.refMarketUnavailable):(m.refLoadFailed));
     }
-  },[kind,locale,languageId,sellerId,options,m,termOf]);
+  },[kind,culture,languageId,sellerId,options,m,termOf]);
   const resolveSelected=useCallback(async(rows:readonly OwnerRef[])=>{
-    const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),locale,languageId,options);
+    const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),culture,languageId,options);
     const byId=new Map(fresh.map(row=>[row.id,row]));
     return rows.map(row=>{const resolved=byId.get(row.id);return resolved?{...row,...resolved,price:resolved.price??row.price}:{...row,source:"unavailable" as const,label:(m.refUnavailablePrefix)+row.label};});
-  },[kind,locale,languageId,options,m]);
+  },[kind,culture,languageId,options,m]);
   const count=(previewBulk?.snapshot?.selectedCount ?? value.length).toLocaleString(culture);
   const bulkAction = previewBulk ? {
     label: benefitCopy.targetSelectAll, resultCountLabel: (n:number) => `${n.toLocaleString(culture)} ${m.refRowNoun}`,

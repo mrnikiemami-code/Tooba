@@ -1,0 +1,20 @@
+PASS U01-burst-stable-no-flicker — count=10; flickerMutations=[]; clearTransitions=1; deltaWrites=10; candidateQueries=0; confirmStable=true; clearRectStable=true
+PASS U01-sequential-toggles-and-same-row — down=0; up=10; sameRowDouble=10; candidateQueries=0; deltaWrites=21; totalDeltaWrites=31 (UAT-02 baseline 42 serialized); offset=0; scroll=-1
+PASS U01-selected-only-view — selectedRows=10
+PASS U01-clear-during-pending — countAfterClear=0; delta=5; clear=1
+PASS U01-confirm-awaits-pending — scopeOffers=5/5/3; delta=4; commit=1
+PASS U01-cancel-safe-ordering — reopened=5; afterCancelReopen=5; delta=3
+PASS U01-error-retry — retryVisible=1; afterRetry=4; deltaWrites=2
+PASS U01-bulk-and-cancel-base — confirmText="3123 کالای واجد شرایط انتخاب می شود. ادامه می دهید؟ انصراف ت"; bulkCount=3123; cleared=0; baseOffers=5
+PASS U02-sixty-pagination-columns-money — staged=60; scope=60; pageRows=20; total="60 مورد"; pager="صفحهٔ 1 از 3"; columns=true; groupDisplay="۱٬۲۰۰٬۰۰۰"; row0="۱"
+PASS U02-cross-page-edits-preserved — pager3="صفحهٔ 3 از 3"; rows=20; row40Group=۱; row0Back=۱; row40Back=۲; priceRefetch=0
+PASS U02-off-page-invalid-blocks-save — blockedOff=1 "قیمت ویژه نباید از قیمت فعلی کالا بیشتر باشد. باشه"; afterFixBlocked=0; savedRows=1
+PASS U02-scope-change-blocks-stale-save — editorRows=20; blocked=1 "فهرست کالاها یا قیمت فعلی تغییر کرده است. قیمت های ویژه را دوباره بررس"
+PASS U02-61-hidden-blocked-preserved — staged=61; scope=61; catalog=0; editorOpen=0; block=1; rows=1->1
+SCRIPT ERROR page.waitForSelector: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="promotion-preview-rule-bar"]') to be visible[22m
+
+    at C:\Users\User\AppData\Local\Temp\aq-verify-item-scope-uat03.cjs:452:16
+SUMMARY passed=13 failed=0 unexpectedConsoleErrors=0 expectedRetryConsoleErrors=1
+FAILED []

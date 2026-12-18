@@ -51,10 +51,19 @@ export function previewLanguageById(languageId: string): RegistryLocaleDefinitio
  * `parseRegistryLanguages` پارس شده‌اند. هیچ فهرست زبان موازی ساخته نمی‌شود.
  */
 export const PREVIEW_INTERFACE_LOCALES = ["fa", "en"] as const;
-export type PreviewLocale = (typeof PREVIEW_INTERFACE_LOCALES)[number];
+/** BCP-47 culture from the active registry; short codes remain fixture/test-compatible. */
+export type PreviewLocale = string;
+export function previewCulture(locale: PreviewLocale): string {
+  if (locale === "fa") return "fa-IR";
+  if (locale === "en") return "en-US";
+  return new Intl.Locale(locale).baseName;
+}
+export function previewLanguage(locale: PreviewLocale): string {
+  return new Intl.Locale(previewCulture(locale)).language;
+}
 
 export function previewLocaleLanguageId(locale: PreviewLocale): string {
-  return locale === "fa" ? "lang-fa" : "lang-en";
+  return "lang-" + previewLanguage(locale);
 }
 
 /** جهت از ردیف رجیستری می‌آید، نه از کد زبان. */

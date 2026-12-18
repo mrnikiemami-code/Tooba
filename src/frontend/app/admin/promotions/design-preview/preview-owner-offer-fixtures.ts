@@ -4,6 +4,7 @@
  * Bounded, local-only Offer selector fixtures for the promotion design preview.
  * These rows deliberately do not call Offer/Catalog/Pricing APIs.
  */
+import { previewLanguage } from "./preview-model-language.ts";
 import type { OwnerRef, SelectorField } from "./preview-owner-conditions.ts";
 
 export type PreviewOfferRow = OwnerRef & {
@@ -139,8 +140,8 @@ const OFFER_DATA = [
   },
 ] as const;
 
-export function previewOfferRows(locale: "fa" | "en"): PreviewOfferRow[] {
-  const fa = locale === "fa";
+export function previewOfferRows(locale: string): PreviewOfferRow[] {
+  const fa = previewLanguage(locale) === "fa";
   return OFFER_DATA.map((row) => ({
     id: row.id,
     label: [row.product[fa ? 0 : 1], row.variant[fa ? 0 : 1], row.seller[fa ? 0 : 1], row.sku].join(" · "),
@@ -199,8 +200,8 @@ const SELECTOR_OPTIONS: Record<SelectorField, readonly { id: string; fa: string;
   salePrice: [],
 };
 
-export function previewOfferSelectorOptions(field: SelectorField, locale: "fa" | "en"): OwnerRef[] {
-  const fa = locale === "fa";
+export function previewOfferSelectorOptions(field: SelectorField, locale: string): OwnerRef[] {
+  const fa = previewLanguage(locale) === "fa";
   return SELECTOR_OPTIONS[field].map((row) => ({
     id: row.id,
     label: row[fa ? "fa" : "en"],

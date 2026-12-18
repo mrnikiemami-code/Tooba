@@ -1,5 +1,7 @@
 "use client";
 
+import { previewLanguage } from "./preview-model-language.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useState } from "react";
 import { Badge, Button, Card, Field, Input, SearchableSelect, Select, Textarea } from "../../../../design-system";
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
@@ -13,10 +15,10 @@ import { previewChoiceOptions } from "./preview-choice.tsx";
 import { previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 import type { AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
 
-function PreviewDateTime({label, value, locale, onChange, id}: {label:string; value:string; locale:PreviewLocale; onChange:(iso:string)=>void; id:string}) {
+function PreviewDateTime({label, value, jalali, onChange, id}: {label:string; value:string; jalali:boolean; onChange:(iso:string)=>void; id:string}) {
   const date=dayjs(value);
   const valid=Boolean(value)&&date.isValid();
-  if(locale==="en") return <Field id={id} label={label}><Input type="datetime-local" value={valid?date.format("YYYY-MM-DDTHH:mm"):""} onChange={e=>{const next=dayjs(e.target.value);onChange(e.target.value&&next.isValid()?next.toISOString():"");}} /></Field>;
+  if(!jalali) return <Field id={id} label={label}><Input type="datetime-local" value={valid?date.format("YYYY-MM-DDTHH:mm"):""} onChange={e=>{const next=dayjs(e.target.value);onChange(e.target.value&&next.isValid()?next.toISOString():"");}} /></Field>;
   return <div className="min-w-0 space-y-1" data-testid={id}>
     <span className="block text-sm font-medium">{label}</span>
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,6.5rem)] gap-2">
@@ -40,7 +42,7 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
  onPatch:(patch:Partial<PreviewCampaign>)=>void; onDescriptionChange:(value:string)=>void;
  ownerContext:PreviewOwnerContext; currencies:readonly AdminOfferCurrencyOption[]; currencyStatus:"loading"|"ready"|"unavailable"; onRetryCurrencies:()=>void;
 }) {
-  const fa=locale==="fa";
+  const fa=previewLanguage(locale) === "fa";
   const registry=useRegistryLocale();
   const previewMessagesForRegistry=promotionPreviewMessagesFor(registry.locale.culture);
   const languages=registry.languages.filter(row=>row.active);
@@ -86,20 +88,20 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
         </div>
         <div className="min-w-0 space-y-1">
           <span className="block text-sm font-medium">{messages.currencyLabel} *</span>
-          <SearchableSelect label={messages.currencyLabel} placeholder={fa?"انتخاب ارز":"Select currency"} searchLabel={fa?"جستجوی ارز":"Search currency"} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:(fa?row.nativeName:row.englishName)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>{if(!currencyLocked)onPatch({currencyCode:code});}} disabled={currencyStatus!=="ready"||currencyLocked} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
+          <SearchableSelect label={messages.currencyLabel} placeholder={promotionPreviewOwnerText(locale, "selectCurrency")} searchLabel={promotionPreviewOwnerText(locale, "searchCurrency")} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:(fa?row.nativeName:row.englishName)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>{if(!currencyLocked)onPatch({currencyCode:code});}} disabled={currencyStatus!=="ready"||currencyLocked} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
           <p className="text-xs text-muted">{previewMessagesForRegistry.basicCurrencyHint}</p>
           {currencyLocked?<p className="text-xs text-muted" data-testid="promotion-preview-currency-locked">{previewMessagesForRegistry.basicCurrencyLocked}</p>:null}
-          {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{fa?"مرجع ارز در دسترس نیست.":"Currency reference unavailable."}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{fa?"تلاش مجدد":"Retry"}</Button></div>:null}
-          {currency&&currency!==PREVIEW_STORE_CURRENCY?<p className="text-xs text-muted">{fa?"سبد نمونه ریالی است؛ شبیه‌سازی ارز دیگر بدون سبد هم‌ارز انجام نمی‌شود.":"Sample carts are IRR; other currencies require a matching cart."}</p>:null}
+          {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{promotionPreviewOwnerText(locale, "currencyReferenceUnavailable")}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{promotionPreviewOwnerText(locale, "retry")}</Button></div>:null}
+          {currency&&currency!==PREVIEW_STORE_CURRENCY?<p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "sampleCartsAreIRROtherCurrenciesRequire")}</p>:null}
         </div>
         {ownerContext.kind==="marketplace-admin"?<div className="min-w-0 space-y-1">
           <span className="block text-sm font-medium">{messages.ownerLabel}</span>
-          <SearchableSelect label={messages.ownerLabel} placeholder={fa?"انتخاب مالک":"Select owner"} searchLabel={fa?"جستجوی فروشنده":"Search seller"} emptyLabel={messages.choiceEmpty} fitViewport value={campaign.ownerSellerId??""} options={[{value:"",label:fa?"پلتفرم":"Platform"},...previewChoiceOptions(PREVIEW_SELLERS,locale)]} onChange={id=>onPatch({ownerSellerId:id||null})} testId="promotion-preview-owner" />
+          <SearchableSelect label={messages.ownerLabel} placeholder={promotionPreviewOwnerText(locale, "selectOwner")} searchLabel={promotionPreviewOwnerText(locale, "searchSeller")} emptyLabel={messages.choiceEmpty} fitViewport value={campaign.ownerSellerId??""} options={[{value:"",label:promotionPreviewOwnerText(locale, "platform")},...previewChoiceOptions(PREVIEW_SELLERS,locale)]} onChange={id=>onPatch({ownerSellerId:id||null})} testId="promotion-preview-owner" />
           <p className="text-xs text-muted">{previewMessagesForRegistry.basicOwnerHint}</p>
           <p className="text-xs text-muted">{campaign.ownerSellerId?previewMessagesForRegistry.basicSellerOwner:previewMessagesForRegistry.basicPlatformOwner}</p>
         </div>:<div className="min-w-0 space-y-1"><Field id="preview-fixed-owner" label={messages.ownerLabel}><div className="rounded-ds border border-border bg-secondary/40 px-3 py-2 text-sm">{ownerContext.kind==="single-store"?previewMessagesForRegistry.basicStoreOwner:(previewChoiceOptions(PREVIEW_SELLERS,locale).find(row=>row.value===ownerContext.sellerId)?.label??ownerContext.sellerId)}</div></Field><p className="text-xs text-muted">{previewMessagesForRegistry.basicFixedOwnerHint}</p></div>}
-        <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} locale={locale} onChange={validFrom=>onPatch({validFrom})}/>
-        <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} locale={locale} onChange={validTo=>onPatch({validTo})}/>
+        <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} jalali={registry.locale.calendar==="jalali"} onChange={validFrom=>onPatch({validFrom})}/>
+        <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} jalali={registry.locale.calendar==="jalali"} onChange={validTo=>onPatch({validTo})}/>
         <div className="sm:col-span-2"><Field id="preview-description" label={messages.descriptionLabel}><Textarea value={description} onChange={e=>onDescriptionChange(e.target.value)}/></Field></div>
         <div className="min-w-0 space-y-1 sm:col-span-2" data-testid="preview-combination">
           <label className="inline-flex items-center gap-2 text-sm font-medium">

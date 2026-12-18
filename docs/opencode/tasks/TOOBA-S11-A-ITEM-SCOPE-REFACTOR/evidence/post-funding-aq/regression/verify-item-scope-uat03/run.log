@@ -1,0 +1,38 @@
+PASS U01-burst-stable-no-flicker — count=10; flickerMutations=[]; clearTransitions=1; deltaWrites=4; candidateQueries=0; confirmStable=true; clearRectStable=true
+PASS U01-sequential-toggles-and-same-row — down=0; up=10; sameRowDouble=10; candidateQueries=0; deltaWrites=19; totalDeltaWrites=23 (UAT-02 baseline 42 serialized); offset=0; scroll=-1
+PASS U01-selected-only-view — selectedRows=10
+PASS U01-clear-during-pending — countAfterClear=0; delta=3; clear=1
+PASS U01-confirm-awaits-pending — scopeOffers=5/5/3; delta=3; commit=1
+PASS U01-cancel-safe-ordering — reopened=5; afterCancelReopen=5; delta=3
+PASS U01-error-retry — retryVisible=1; afterRetry=4; deltaWrites=2
+SCRIPT ERROR page.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="item-scope-picker-offer-cancel"]')[22m
+[2m    - locator resolved to <button type="button" data-testid="item-scope-picker-offer-cancel" class="inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-secondary text-secondary-foreground">انصراف</button>[22m
+[2m  - attempting click action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <dialog open="" class="z-[var(--z-modal)] box-border overflow-x-hidden whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds overflow-y-auto w-full max-w-[min(32rem,calc(100vw-2rem))]">…</dialog> intercepts pointer events[22m
+[2m    - retrying click action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <dialog open="" class="z-[var(--z-modal)] box-border overflow-x-hidden whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds overflow-y-auto w-full max-w-[min(32rem,calc(100vw-2rem))]">…</dialog> intercepts pointer events[22m
+[2m    - retrying click action[22m
+[2m      - waiting 100ms[22m
+[2m    56 × waiting for element to be visible, enabled and stable[22m
+[2m       - element is visible, enabled and stable[22m
+[2m       - scrolling into view if needed[22m
+[2m       - done scrolling[22m
+[2m       - <dialog open="" class="z-[var(--z-modal)] box-border overflow-x-hidden whitespace-normal rounded-ds border border-border bg-surface p-4 shadow-ds overflow-y-auto w-full max-w-[min(32rem,calc(100vw-2rem))]">…</dialog> intercepts pointer events[22m
+[2m     - retrying click action[22m
+[2m       - waiting 500ms[22m
+
+    at cancelPicker (C:\Users\User\AppData\Local\Temp\aq-verify-item-scope-uat03.cjs:108:14)
+    at C:\Users\User\AppData\Local\Temp\aq-verify-item-scope-uat03.cjs:299:11
+SUMMARY passed=7 failed=0 unexpectedConsoleErrors=0 expectedRetryConsoleErrors=1
+FAILED []

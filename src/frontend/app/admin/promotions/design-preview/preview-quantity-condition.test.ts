@@ -11,7 +11,7 @@ import {
 } from "./preview-quantity-condition.ts";
 import { previewMaterialTermsFingerprint, previewParticipationConsequence } from "./preview-model-participation.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
-import type { ItemScopeProduct, ItemScopeResolveResult } from "../../../../features/admin-promotions/api/item-scope-api.ts";
+import type { ItemScopeProduct, ItemScopeResolveResult } from "../../../../features/admin-promotions/index.ts";
 
 function products(count: number): ItemScopeProduct[] {
   return Array.from({ length: Math.min(count, 50) }, (_, index) => ({ productId: `product-${index + 1}`, name: `Product ${index + 1}` }));

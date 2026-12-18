@@ -7,6 +7,7 @@
  * پیش‌نویس درون‌حافظه می‌سازد که در زبانه‌های شرایط/مزایای کمپین قابل ویرایش است؛ هیچ انتشار/ذخیره‌ای نیست.
  */
 
+import { previewCulture } from "./preview-model-language.ts";
 import { useMemo, useState } from "react";
 import { Badge, Button, Card, Dialog, EmptyState, Input } from "../../../../design-system";
 import {
@@ -264,7 +265,7 @@ export function PreviewTemplates({
 
 /** شمارش با قالب پیام؛ در یک تابع کوچک تا هر دو کارت و دیالوگ یکسان بمانند. */
 function formatCount(count: number, template: string, locale: PreviewLocale): string {
-  return template.replace("{count}", new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US").format(count));
+  return template.replace("{count}", new Intl.NumberFormat(previewCulture(locale)).format(count));
 }
 
 /** برای مصرف بیرونی: آیا این الگو پیش‌نویس قابل ساخت دارد. */

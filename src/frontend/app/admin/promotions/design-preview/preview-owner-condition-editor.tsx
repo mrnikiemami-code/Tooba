@@ -1,4 +1,5 @@
 "use client";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useState } from "react";
 import { Button, Checkbox, Input, SearchableSelect, Select } from "../../../../design-system";
 import type { PreviewOwnerContext } from "./preview-basic.tsx";
@@ -17,13 +18,13 @@ import { OWNER_CONDITIONS, OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_
 const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller"]);
 
 export function OwnerConditionSelect({value,locale,allowQuantityCondition=false,onChange}:{value:OwnerConditionType|"";locale:Locale;allowQuantityCondition?:boolean;onChange:(value:OwnerConditionType)=>void}) {
-  const fa=locale==="fa";
+
   const visible = OWNER_CONDITIONS.filter(row=>row[0]!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(row[0])&&(row[0]!=="qualifyingQuantity"||allowQuantityCondition));
-  return <SearchableSelect label={fa?"نوع شرط":"Condition type"} placeholder={fa?"انتخاب نوع شرط":"Select condition type"} searchLabel={fa?"جستجوی شرط":"Search condition"} emptyLabel={fa?"موردی یافت نشد":"No results"} fitViewport value={value} options={visible.map(row=>({value:row[0],label:row[fa?2:3],searchText:row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(next)&&visible.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
+  return <SearchableSelect label={promotionPreviewOwnerText(locale, "conditionType")} placeholder={promotionPreviewOwnerText(locale, "selectConditionType")} searchLabel={promotionPreviewOwnerText(locale, "searchCondition")} emptyLabel={promotionPreviewOwnerText(locale, "noResults")} fitViewport value={value} options={visible.map(row=>({value:row[0],label:ownerConditionLabel(row[0],locale),searchText:ownerConditionLabel(row[0],locale)+" "+row[2]+" "+row[3]}))} onChange={next=>{if(next!=="currency"&&!ITEM_IDENTIFYING_TYPES.has(next)&&visible.some(row=>row[0]===next))onChange(next as OwnerConditionType);}}/>;
 }
 type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;maxDepth:number;remaining:number;onChange:(next:OwnerCondition)=>void;quantityState?:ItemScopeResolutionState;onRepairQuantity?:()=>void};
 export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange,quantityState,onRepairQuantity}:Props) {
-  const fa=locale==="fa";
+
   const registry=useRegistryLocale();
   const pm=promotionPreviewMessagesFor(registry.locale.culture);
   const family=ownerMeta(value.type)[4];
@@ -44,47 +45,47 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
   const patch=(next:Partial<OwnerCondition>)=>onChange({...value,...next});
   const dynamic=(value.type==="offer"||value.type==="variant");
   const label=ownerConditionLabel(value.type,locale);
-  const modeLabel=fa?"نوع انتخاب":"Selection mode";
+  const modeLabel=promotionPreviewOwnerText(locale, "selectionMode");
   // The condition type is fixed by the add workflow and shown in the shared header; this editor edits parameters only.
   return <div className="min-w-0 space-y-3" data-testid={"promotion-owner-condition-"+value.type}>
     {ownerHasScope(value.type)?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm"><span>{fa?"محدوده شرط":"Condition scope"}</span>
+      <label className="grid gap-1 text-sm"><span>{promotionPreviewOwnerText(locale, "conditionScope")}</span>
         <Select value={value.scope} onChange={event=>patch({scope:event.target.value==="seller"?"seller":"store",seller:null,...(value.type==="shipping"?{refs:[]}:{})})}>
-          <option value="store">{fa?"کل فروشگاه / پلتفرم":"Entire store / platform"}</option>
-          {ownerContext.kind!=="single-store"?<option value="seller">{fa?"یک فروشنده مشخص":"One specific seller"}</option>:null}
+          <option value="store">{promotionPreviewOwnerText(locale, "entireStorePlatform")}</option>
+          {ownerContext.kind!=="single-store"?<option value="seller">{promotionPreviewOwnerText(locale, "oneSpecificSeller")}</option>:null}
         </Select>
       </label>
-      {value.scope==="seller"&&ownerContext.kind==="single-store"?<p role="alert" className="text-xs text-danger">{fa?"این محدوده در فروشگاه تک‌فروشنده معتبر نیست؛ کل فروشگاه را انتخاب کنید.":"Seller scope is invalid in SingleStore; select the entire store."}</p>:null}
-      {value.scope==="seller"&&ownerContext.kind!=="single-store"?<OwnerReferencePicker kind="seller" single label={fa?"فروشنده":"Seller"} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
+      {value.scope==="seller"&&ownerContext.kind==="single-store"?<p role="alert" className="text-xs text-danger">{promotionPreviewOwnerText(locale, "sellerScopeIsInvalidInSingleStoreSelect")}</p>:null}
+      {value.scope==="seller"&&ownerContext.kind!=="single-store"?<OwnerReferencePicker kind="seller" single label={promotionPreviewOwnerText(locale, "seller")} locale={locale} value={value.seller?[value.seller]:[]} onChange={rows=>patch({seller:rows[0]??null,...(value.type==="shipping"?{refs:[]}:{})})}/>:null}
     </div>:null}
     {value.type==="offer"?<PreviewOwnerOfferSelector value={value} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={onChange} operatorInHeader/>:<>
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>
-      <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{fa?"مستقیم":"Direct"}</Button>
-      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{fa?"پویا":"Dynamic"}</Button>
+      <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{promotionPreviewOwnerText(locale, "direct")}</Button>
+      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{promotionPreviewOwnerText(locale, "dynamic")}</Button>
     </div>:null}
     {family==="reference"?(value.type==="currency"&&campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewOwnerCurrencyMismatch(value,campaignCurrency)} repair={()=>onChange(previewAlignConditionCurrency(value,campaignCurrency))}/>:dynamic&&value.mode==="dynamic"?
       <OwnerDynamicSelector value={value.selector} type={value.type as "offer"|"variant"} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={selector=>patch({selector})}/>:
       <OwnerReferencePicker key={value.type+":"+value.scope+":"+(value.seller?.id??"")} kind={value.type as ReferenceKind} sellerId={value.type==="shipping"&&value.scope==="seller"?value.seller?.id:undefined} label={label} value={value.refs} single={ownerIsSingle(value.operator)} locale={locale} onChange={refs=>patch({refs})}/>):null}
     </>}
-    {value.type==="category"?<Checkbox label={fa?"شامل زیردسته‌ها نیز باشد":"Include descendants"} checked={value.includeDescendants} onChange={event=>patch({includeDescendants:event.target.checked})}/>:null}
+    {value.type==="category"?<Checkbox label={promotionPreviewOwnerText(locale, "includeDescendants")} checked={value.includeDescendants} onChange={event=>patch({includeDescendants:event.target.checked})}/>:null}
     {family==="history"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm"><span>{fa?"بازه سابقه خرید":"Purchase history period"}</span>
+      <label className="grid gap-1 text-sm"><span>{promotionPreviewOwnerText(locale, "purchaseHistoryPeriod")}</span>
         <Select value={value.history} onChange={event=>patch({history:event.target.value as OwnerCondition["history"]})}>
-          <option value="all">{fa?"تمام سابقه":"All history"}</option>
-          <option value="days">{fa?"تعداد روز گذشته":"Last N days"}</option>
-          <option value="dates">{fa?"از تاریخ تا تاریخ":"Date range"}</option>
+          <option value="all">{promotionPreviewOwnerText(locale, "allHistory")}</option>
+          <option value="days">{promotionPreviewOwnerText(locale, "lastNDays")}</option>
+          <option value="dates">{promotionPreviewOwnerText(locale, "dateRange")}</option>
         </Select>
       </label>
-      {value.history==="days"?<OwnerDecimalInput label={fa?"تعداد روز":"Number of days"} whole value={value.days} locale={locale} onChange={days=>patch({days})}/>:null}
+      {value.history==="days"?<OwnerDecimalInput label={promotionPreviewOwnerText(locale, "numberOfDays")} whole value={value.days} locale={locale} onChange={days=>patch({days})}/>:null}
       {value.history==="dates"?<div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
-        <OwnerDateInput id="history-from" label={fa?"از تاریخ":"Start date"} value={value.dateFrom} locale={locale} onChange={dateFrom=>patch({dateFrom})}/>
-        <OwnerDateInput id="history-to" label={fa?"تا تاریخ":"End date"} value={value.dateTo} locale={locale} onChange={dateTo=>patch({dateTo})}/>
+        <OwnerDateInput id="history-from" label={promotionPreviewOwnerText(locale, "startDate")} value={value.dateFrom} locale={locale} onChange={dateFrom=>patch({dateFrom})}/>
+        <OwnerDateInput id="history-to" label={promotionPreviewOwnerText(locale, "endDate")} value={value.dateTo} locale={locale} onChange={dateTo=>patch({dateTo})}/>
       </div>:null}
     </div>:null}
     {value.type==="historyAmount"||value.type==="cartAmount"?(campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewOwnerCurrencyMismatch(value,campaignCurrency)} repair={()=>onChange(previewAlignConditionCurrency(value,campaignCurrency))}/>:<OwnerCurrencyPicker value={value.currency} locale={locale} onChange={currency=>patch({currency})}/>):null}
-    {value.type==="cartWeight"?<label className="grid gap-1 text-sm"><span>{fa?"واحد وزن":"Weight unit"}</span>
-      <Select value={value.weightUnit} onChange={event=>patch({weightUnit:event.target.value==="g"?"g":"kg"})}><option value="kg">{fa?"کیلوگرم":"Kilogram"}</option><option value="g">{fa?"گرم":"Gram"}</option></Select>
+    {value.type==="cartWeight"?<label className="grid gap-1 text-sm"><span>{promotionPreviewOwnerText(locale, "weightUnit")}</span>
+      <Select value={value.weightUnit} onChange={event=>patch({weightUnit:event.target.value==="g"?"g":"kg"})}><option value="kg">{promotionPreviewOwnerText(locale, "kilogram")}</option><option value="g">{promotionPreviewOwnerText(locale, "gram")}</option></Select>
     </label>:null}
     {family==="quantity"?<div className="space-y-2" data-testid="owner-quantity-scope">
       {value.type==="qualifyingQuantity"?<>
@@ -118,9 +119,9 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     </div>:null}
     {(family==="history"||family==="cart"||family==="quantity")&&value.type!=="qualifyingQuantity"?<OwnerNumericBounds operator={value.operator} from={value.from} to={value.to} locale={locale} whole={value.type==="historyCount"||value.type==="cartLines"} onChange={(from,to)=>patch({from,to})}/>:null}
     {family==="clock"?<div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm"><span>{fa?"ساعت شروع":"Start time"}</span><Input type="time" dir="ltr" value={value.startTime} onChange={event=>patch({startTime:event.target.value})}/></label>
-      <label className="grid gap-1 text-sm"><span>{fa?"ساعت پایان":"End time"}</span><Input type="time" dir="ltr" value={value.endTime} onChange={event=>patch({endTime:event.target.value})}/></label>
-      {value.startTime&&value.endTime&&value.endTime<value.startTime?<p className="text-xs text-muted sm:col-span-2">{fa?"بازه از نیمه‌شب عبور می‌کند.":"Range crosses midnight."}</p>:null}
+      <label className="grid gap-1 text-sm"><span>{promotionPreviewOwnerText(locale, "startTime")}</span><Input type="time" dir="ltr" value={value.startTime} onChange={event=>patch({startTime:event.target.value})}/></label>
+      <label className="grid gap-1 text-sm"><span>{promotionPreviewOwnerText(locale, "endTime")}</span><Input type="time" dir="ltr" value={value.endTime} onChange={event=>patch({endTime:event.target.value})}/></label>
+      {value.startTime&&value.endTime&&value.endTime<value.startTime?<p className="text-xs text-muted sm:col-span-2">{promotionPreviewOwnerText(locale, "rangeCrossesMidnight")}</p>:null}
     </div>:null}
   </div>;
 }

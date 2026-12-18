@@ -1,5 +1,6 @@
 "use client";
 
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, Field, Input } from "../../../../design-system";
 import {
@@ -107,7 +108,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   useEffect(()=>{let current=true;setCurrencyStatus("loading");void loadAdminOfferCurrencies().then(rows=>{if(current){setCurrencies(rows);setCurrencyStatus(rows.length?"ready":"unavailable");}}).catch(()=>{if(current){setCurrencies([]);setCurrencyStatus("unavailable");}});return()=>{current=false;};},[currencyAttempt]);
   // The active registry is the interface-language authority; the legacy fa/en dictionaries are fallback text only.
   const registry = useRegistryLocale();
-  const locale: PreviewLocale = registry.locale.culture.toLowerCase().startsWith("fa") ? "fa" : "en";
+  const locale: PreviewLocale = registry.locale.culture;
   const [screen, setScreen] = useState<Screen>("campaigns");
   const [campaigns, setCampaigns] = useState<PreviewCampaign[]>(() => PREVIEW_CAMPAIGNS.map(previewCloneCampaign));
   const [draft, setDraft] = useState<PreviewCampaign | null>(null);
@@ -118,7 +119,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const [creditEditorInvalid, setCreditEditorInvalid] = useState(false);
   const serial = useRef(1);
   const initial = useRef("");
-  const fa = locale === "fa";
   const m = previewMessages(locale);
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const lang = previewLocaleLanguageId(locale);
@@ -312,7 +312,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       finalLimits: copy.finalLimits ? { ...copy.finalLimits, reservedMinor: 0, consumedMinor: 0, releasedMinor: 0 } : undefined,
     };
     open(next, "edit");
-    setNotice(fa ? "کپی مستقل با هویت تازه ساخته شد؛ مصرف صفر شد." : "Independent copy with a fresh identity; usage reset.");
+    setNotice(promotionPreviewOwnerText(locale, "independentCopyWithAFreshIdentityUsage"));
   };
   const makeNew = () => {
     const row = blankCampaign(`campaign-new-${serial.current++}`, "", "", "custom");
@@ -333,7 +333,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const to = Date.parse(draft.validTo);
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) errors.push(m.basicValidationDates);
     const currency = draft.currencyCode || "IRR";
-    if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(fa?"ارز معتبر انتخاب کنید.":"Select a valid currency.");
+    if (!currency || (currencyStatus === "ready" && !currencies.some(row=>row.code===currency))) errors.push(promotionPreviewOwnerText(locale, "selectAValidCurrency"));
     if (previewCampaignCurrencyMismatch(draft)) errors.push(promotionPreviewMessagesFor(registry.locale.culture).basicCurrencyConflict);
     if (Array.isArray(draft.rules)) {
       for (const rule of draft.rules) {
@@ -463,7 +463,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const errors = draft && mode === "edit" ? validation() : [];
   // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
   const currencyLabel = draft?.currencyCode
-    ? currencies.find((row) => row.code === draft.currencyCode)?.[registry.locale.culture.toLowerCase().startsWith("fa") ? "nativeName" : "englishName"] ?? draft.currencyCode
+    ? currencies.find((row) => row.code === draft.currencyCode)?.[registry.locale.language === "fa" ? "nativeName" : "englishName"] ?? draft.currencyCode
     : "";
   const save = () => {
     if (!draft || mode !== "edit") return;
@@ -500,7 +500,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   };
   const removeCampaign = (id: string) => {
     setCampaigns((rows) => rows.filter((row) => row.id !== id));
-    setNotice(fa ? "پیش‌نویس از حافظهٔ پیش‌نمایش حذف شد." : "Draft removed from preview memory.");
+    setNotice(promotionPreviewOwnerText(locale, "draftRemovedFromPreviewMemory"));
   };
 
   const workspace = draft !== null;
@@ -511,7 +511,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         <h1 className="text-lg font-semibold">{m.pageTitle}</h1>
       </header>
       <p role="note" className="rounded-ds border border-border bg-secondary/50 px-3 py-2 text-xs text-muted" data-testid="promotion-preview-banner">
-        {fa ? "پیش‌نمایش طراحی با داده نمونه؛ هیچ تغییری در فروشگاه ذخیره نمی‌شود." : "Design preview with sample data; no store changes are saved."}
+        {promotionPreviewOwnerText(locale, "designPreviewWithSampleDataNoStore")}
       </p>
       {notice ? (
         <p role="status" className="text-sm text-foreground" data-testid="promotion-preview-notice">
@@ -542,14 +542,14 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
 
       {!workspace && screen === "templates" ? (
         <>
-          <Button type="button" tone="ghost" onClick={back}>{fa ? "بازگشت" : "Back"}</Button>
+          <Button type="button" tone="ghost" onClick={back}>{promotionPreviewOwnerText(locale, "back")}</Button>
           <PreviewTemplates patterns={PREVIEW_PATTERNS} locale={locale} messages={m} onApply={template} />
         </>
       ) : null}
 
       {!workspace && screen === "offer-discounts" ? (
         <>
-          <Button type="button" tone="ghost" onClick={back}>{fa ? "بازگشت" : "Back"}</Button>
+          <Button type="button" tone="ghost" onClick={back}>{promotionPreviewOwnerText(locale, "back")}</Button>
           <PreviewOfferDiscountsTab campaigns={campaigns} locale={locale} messages={m} offerId="offer-1" onNewDiscount={newOffer} onView={view} />
         </>
       ) : null}
@@ -558,15 +558,15 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         <section className="min-w-0 space-y-3" data-testid="promotion-preview-workspace">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold">{previewRegistryCampaignName(draft.names, registry.locale, registry.languages) || (fa ? "کمپین جدید" : "New campaign")}</h2>
+              <h2 className="text-base font-semibold">{previewRegistryCampaignName(draft.names, registry.locale, registry.languages) || (promotionPreviewOwnerText(locale, "newCampaign2"))}</h2>
               <Badge tone={previewStatusTone(draft.status)}>{previewStatusLabel(draft.status, locale)}</Badge>
               {mode === "view" ? <Badge tone="neutral">{m.readOnlyBadge}</Badge> : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" tone="secondary" onClick={back}>{fa ? "بازگشت" : "Back"}</Button>
+              <Button type="button" tone="secondary" onClick={back}>{promotionPreviewOwnerText(locale, "back")}</Button>
               {mode === "edit" ? (
                 <>
-                  <Button type="button" onClick={save} data-testid="promotion-preview-save-draft">{fa ? "ذخیره در پیش‌نمایش" : "Save preview draft"}</Button>
+                  <Button type="button" onClick={save} data-testid="promotion-preview-save-draft">{promotionPreviewOwnerText(locale, "savePreviewDraft")}</Button>
                   <Button type="button" tone="secondary" onClick={() => { if(errors.length){setScreen("basic");setNotice(errors.join(" • "));}else setNotice(m.reviewGate); }} data-testid="promotion-preview-review">{m.reviewPublish}</Button>
                 </>
               ) : null}

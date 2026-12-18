@@ -8,6 +8,8 @@
  * حذف واقعی وجود ندارد.
  */
 
+import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useMemo } from "react";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { Copy, Eye, Pause, Pencil, Play, Trash2 } from "lucide-react";
@@ -64,12 +66,11 @@ export function PreviewCampaignList({
   onLifecycle: (id: string, status: PreviewCampaignStatus) => void;
   onDelete: (id: string) => void;
 }) {
-  const fa = locale === "fa";
   const lang = previewLocaleLanguageId(locale);
   const registry = useRegistryLocale();
 
   const columns = useMemo<GridColumnDef<PreviewCampaign>[]>(() => [
-    { id: "name", header: fa ? "نام کمپین" : "Campaign", accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
+    { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
     { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages), width: 160, minWidth: 120, filterKind: "text" },
     {
       id: "status",
@@ -85,10 +86,10 @@ export function PreviewCampaignList({
     { id: "scope", header: messages.listScopeColumn, accessor: (row) => scopeLabel(row, messages), cell: (row) => <span className="text-xs">{scopeLabel(row, messages)}</span>, width: 110, minWidth: 90, filterKind: "text" },
     {
       id: "pattern",
-      header: fa ? "نوع" : "Type",
+      header: promotionPreviewOwnerText(locale, "type"),
       accessor: (row) => {
         const pattern = previewPattern(row.patternId);
-        return pattern ? previewTextFor(pattern.titles, lang) : fa ? "سفارشی" : "Custom";
+        return pattern ? previewTextFor(pattern.titles, lang) : promotionPreviewOwnerText(locale, "custom");
       },
       width: 130,
       minWidth: 100,
@@ -97,7 +98,7 @@ export function PreviewCampaignList({
     { id: "budget", header: messages.budget, accessor: (row) => row.limits.budgetMinor ?? "", cell: (row) => (row.limits.budgetMinor === null ? messages.noBudget : formatPreviewMoney(row.limits.budgetMinor, locale)), width: 140, minWidth: 110, filterKind: "number" },
     {
       id: "actions",
-      header: fa ? "عملیات" : "Actions",
+      header: promotionPreviewOwnerText(locale, "actions"),
       accessor: () => "",
       cell: (row) => (
         <AppGridRowActionsCell
@@ -105,11 +106,11 @@ export function PreviewCampaignList({
           compact
           actions={[
             { id: "view", label: messages.actionView, icon: Eye, onClick: (target) => onView(target.id), testId: (target) => "promotion-preview-view-" + target.id },
-            { id: "edit", label: row.status === "draft" ? messages.edit : fa ? "ویرایش فقط برای پیش‌نویس" : "Only drafts are editable", icon: Pencil, disabled: (target) => target.status !== "draft", onClick: (target) => onEdit(target.id), testId: (target) => "promotion-preview-select-" + target.id },
+            { id: "edit", label: row.status === "draft" ? messages.edit : promotionPreviewOwnerText(locale, "onlyDraftsAreEditable"), icon: Pencil, disabled: (target) => target.status !== "draft", onClick: (target) => onEdit(target.id), testId: (target) => "promotion-preview-select-" + target.id },
             { id: "duplicate", label: messages.duplicate, icon: Copy, onClick: (target) => onDuplicate(target.id) },
             { id: "pause", label: messages.actionPause, icon: Pause, visible: (target) => target.status === "active", onClick: (target) => onLifecycle(target.id, "paused") },
             { id: "resume", label: messages.actionResume, icon: Play, visible: (target) => target.status === "paused", onClick: (target) => onLifecycle(target.id, "active") },
-            { id: "delete", label: messages.actionDelete, icon: Trash2, variant: "destructive", disabled: (target) => target.status !== "draft", confirm: (target) => (target.status === "draft" ? (fa ? "این پیش‌نویس از حافظهٔ پیش‌نمایش حذف شود؟" : "Remove this draft from preview memory?") : false), onClick: (target) => onDelete(target.id) },
+            { id: "delete", label: messages.actionDelete, icon: Trash2, variant: "destructive", disabled: (target) => target.status !== "draft", confirm: (target) => (target.status === "draft" ? (promotionPreviewOwnerText(locale, "removeThisDraftFromPreviewMemory")) : false), onClick: (target) => onDelete(target.id) },
           ]}
         />
       ),
@@ -120,21 +121,21 @@ export function PreviewCampaignList({
       filterable: false,
       exportable: false,
     },
-  ], [fa, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete]);
+  ], [lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete]);
 
   const queryAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
-  const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale, direction: fa ? "rtl" : "ltr" });
+  const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });
 
   return (
     <section className="min-w-0 space-y-3" data-testid="promotion-preview-campaigns">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{messages.navCampaigns}</h2>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" tone="secondary" onClick={onTemplates}>{fa ? "از الگو" : "From template"}</Button>
-          <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{fa ? "+ کمپین جدید" : "+ New campaign"}</Button>
+          <Button type="button" tone="secondary" onClick={onTemplates}>{promotionPreviewOwnerText(locale, "fromTemplate")}</Button>
+          <Button type="button" onClick={onNew} data-testid="promotion-preview-new">{promotionPreviewOwnerText(locale, "newCampaign")}</Button>
         </div>
       </div>
-      <p className="text-xs text-muted">{fa ? "داده نمونه محدود؛ برای اعمال جستجو Enter را بزنید. تغییر وضعیت فقط در حافظهٔ پیش‌نمایش است." : "Bounded sample data; press Enter to apply search. Status changes are preview memory only."}</p>
+      <p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "boundedSampleDataPressEnterToApply")}</p>
       <AppDataGrid<PreviewCampaign> {...props} pageSelectionOnly rowCountNoun={{ fa: "کمپین", en: "campaigns" }} />
     </section>
   );

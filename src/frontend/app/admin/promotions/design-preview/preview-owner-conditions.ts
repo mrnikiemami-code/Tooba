@@ -1,26 +1,28 @@
 /** Owner-approved UI authoring contract only; never a production evaluation contract. */
+import { previewCulture } from "./preview-model-language.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import type { PreviewFactField, PreviewPredicate } from "./preview-model-conditions.ts";
 
 export const OWNER_CONDITIONS = [
-  ["offer", "offerId", "پیشنهاد فروش", "Offer", "reference"],
-  ["variant", "variantId", "وارینت", "Variant", "reference"],
-  ["brand", "brandId", "برند", "Brand", "reference"],
-  ["category", "categoryId", "دسته‌بندی", "Category", "reference"],
-  ["seller", "sellerPartyId", "فروشنده", "Seller", "reference"],
-  ["market", "market", "بازار", "Market", "reference"],
-  ["currency", "currency", "ارز", "Currency", "reference"],
-  ["firstPurchase", "firstPurchase", "خرید اول", "First purchase", "first"],
-  ["historyCount", "lifetimeOrderCount", "تعداد سفارش‌های گذشته", "Past order count", "history"],
-  ["historyAmount", "lifetimeSpend", "مجموع مبلغ خرید گذشته", "Past purchase amount", "history"],
-  ["cartAmount", "cartSubtotal", "مبلغ سبد خرید", "Cart amount", "cart"],
-  ["cartLines", "itemCount", "تعداد ردیف سبد خرید", "Cart line count", "cart"],
-  ["cartQuantity", "quantity", "تعداد کل اقلام سبد خرید", "Cart total quantity", "cart"],
-  ["cartWeight", "quantity", "وزن سبد خرید", "Cart weight", "cart"],
-  ["shipping", "shippingMethod", "روش ارسال", "Shipping method", "reference"],
-  ["payment", "paymentMethod", "روش پرداخت", "Payment method", "reference"],
-  ["weekday", "dayOfWeek", "روز هفته", "Weekday", "reference"],
-  ["clock", "dayOfWeek", "بازه ساعت", "Time range", "clock"],
-  ["qualifyingQuantity", "quantity", "تعداد خرید از کالاهای مشمول", "Purchase quantity of eligible items", "quantity"],
+  ["offer", "offerId", promotionPreviewOwnerText("fa", "conditionLabelOffer"), promotionPreviewOwnerText("en", "conditionLabelOffer"), "reference"],
+  ["variant", "variantId", promotionPreviewOwnerText("fa", "conditionLabelVariant"), promotionPreviewOwnerText("en", "conditionLabelVariant"), "reference"],
+  ["brand", "brandId", promotionPreviewOwnerText("fa", "conditionLabelBrand"), promotionPreviewOwnerText("en", "conditionLabelBrand"), "reference"],
+  ["category", "categoryId", promotionPreviewOwnerText("fa", "conditionLabelCategory"), promotionPreviewOwnerText("en", "conditionLabelCategory"), "reference"],
+  ["seller", "sellerPartyId", promotionPreviewOwnerText("fa", "conditionLabelSeller"), promotionPreviewOwnerText("en", "conditionLabelSeller"), "reference"],
+  ["market", "market", promotionPreviewOwnerText("fa", "conditionLabelMarket"), promotionPreviewOwnerText("en", "conditionLabelMarket"), "reference"],
+  ["currency", "currency", promotionPreviewOwnerText("fa", "conditionLabelCurrency"), promotionPreviewOwnerText("en", "conditionLabelCurrency"), "reference"],
+  ["firstPurchase", "firstPurchase", promotionPreviewOwnerText("fa", "conditionLabelFirstPurchase"), promotionPreviewOwnerText("en", "conditionLabelFirstPurchase"), "first"],
+  ["historyCount", "lifetimeOrderCount", promotionPreviewOwnerText("fa", "conditionLabelHistoryCount"), promotionPreviewOwnerText("en", "conditionLabelHistoryCount"), "history"],
+  ["historyAmount", "lifetimeSpend", promotionPreviewOwnerText("fa", "conditionLabelHistoryAmount"), promotionPreviewOwnerText("en", "conditionLabelHistoryAmount"), "history"],
+  ["cartAmount", "cartSubtotal", promotionPreviewOwnerText("fa", "conditionLabelCartAmount"), promotionPreviewOwnerText("en", "conditionLabelCartAmount"), "cart"],
+  ["cartLines", "itemCount", promotionPreviewOwnerText("fa", "conditionLabelCartLines"), promotionPreviewOwnerText("en", "conditionLabelCartLines"), "cart"],
+  ["cartQuantity", "quantity", promotionPreviewOwnerText("fa", "conditionLabelCartQuantity"), promotionPreviewOwnerText("en", "conditionLabelCartQuantity"), "cart"],
+  ["cartWeight", "quantity", promotionPreviewOwnerText("fa", "conditionLabelCartWeight"), promotionPreviewOwnerText("en", "conditionLabelCartWeight"), "cart"],
+  ["shipping", "shippingMethod", promotionPreviewOwnerText("fa", "conditionLabelShipping"), promotionPreviewOwnerText("en", "conditionLabelShipping"), "reference"],
+  ["payment", "paymentMethod", promotionPreviewOwnerText("fa", "conditionLabelPayment"), promotionPreviewOwnerText("en", "conditionLabelPayment"), "reference"],
+  ["weekday", "dayOfWeek", promotionPreviewOwnerText("fa", "conditionLabelWeekday"), promotionPreviewOwnerText("en", "conditionLabelWeekday"), "reference"],
+  ["clock", "dayOfWeek", promotionPreviewOwnerText("fa", "conditionLabelClock"), promotionPreviewOwnerText("en", "conditionLabelClock"), "clock"],
+  ["qualifyingQuantity", "quantity", promotionPreviewOwnerText("fa", "conditionLabelQualifyingQuantity"), promotionPreviewOwnerText("en", "conditionLabelQualifyingQuantity"), "quantity"],
 ] as const satisfies readonly (readonly [string, PreviewFactField, string, string, string])[];
 
 export type OwnerConditionType = typeof OWNER_CONDITIONS[number][0];
@@ -71,7 +73,8 @@ export const SELECTION_OPERATORS = ["eq", "ne", "any", "none"] as const;
 export const NUMERIC_OPERATORS = ["eq", "ne", "gt", "gte", "lt", "lte", "between"] as const;
 export const OFFER_OPERATORS = ["any", "all", "none"] as const;
 export const ownerMeta = (type: OwnerConditionType) => OWNER_CONDITIONS.find(row => row[0] === type)!;
-export const ownerConditionLabel = (type: OwnerConditionType, locale: "fa" | "en") => ownerMeta(type)[locale === "fa" ? 2 : 3];
+const conditionLabelKeys = { offer: "conditionLabelOffer", variant: "conditionLabelVariant", brand: "conditionLabelBrand", category: "conditionLabelCategory", seller: "conditionLabelSeller", market: "conditionLabelMarket", currency: "conditionLabelCurrency", firstPurchase: "conditionLabelFirstPurchase", historyCount: "conditionLabelHistoryCount", historyAmount: "conditionLabelHistoryAmount", cartAmount: "conditionLabelCartAmount", cartLines: "conditionLabelCartLines", cartQuantity: "conditionLabelCartQuantity", cartWeight: "conditionLabelCartWeight", shipping: "conditionLabelShipping", payment: "conditionLabelPayment", weekday: "conditionLabelWeekday", clock: "conditionLabelClock", qualifyingQuantity: "conditionLabelQualifyingQuantity" } as const;
+export const ownerConditionLabel = (type: OwnerConditionType, locale: string) => promotionPreviewOwnerText(locale, conditionLabelKeys[type]);
 export function ownerOperators(type: OwnerConditionType): readonly OwnerOperator[] {
   const family = ownerMeta(type)[4];
   if (type === "qualifyingQuantity") return ["gte"];
@@ -196,41 +199,36 @@ export function ownerConditionValid(value: OwnerCondition): boolean {
 export function ownerConditionClone(value: OwnerCondition): OwnerCondition {
   return structuredClone(value);
 }
-const opSummary: Record<OwnerOperator, readonly [string,string]> = {
-  eq:["برابر","Equals"],ne:["نابرابر","Not equal"],any:["شامل یکی","Includes any"],all:["شامل همه","Includes all"],none:["شامل هیچ‌کدام نیست","Excludes all"],
-  gt:["بیشتر از","Greater than"],gte:["حداقل","At least"],lt:["کمتر از","Less than"],lte:["حداکثر","At most"],between:["بین","Between"],
-};
-export function ownerSelectorSummary(node:SelectorNode,locale:"fa"|"en"):string {
-  const fa=locale==="fa";
+const opSummaryKeys = { eq: "operatorSummaryEq", ne: "operatorSummaryNe", any: "operatorSummaryAny", all: "operatorSummaryAll", none: "operatorSummaryNone", gt: "operatorSummaryGt", gte: "operatorSummaryGte", lt: "operatorSummaryLt", lte: "operatorSummaryLte", between: "operatorSummaryBetween" } as const;
+export function ownerSelectorSummary(node:SelectorNode,locale: string):string {
+
   if(node.kind==="group") return (node.operator==="all"?"AND":node.operator==="any"?"OR":"NOT")+" ("+node.children.map(child=>ownerSelectorSummary(child,locale)).join("؛ ")+")";
-  const fields:Record<SelectorField,readonly [string,string]>={
-    product:["کالا","Product"],variant:["وارینت","Variant"],brand:["برند","Brand"],category:["دسته‌بندی","Category"],seller:["فروشنده","Seller"],market:["بازار","Market"],currency:["ارز","Currency"],attribute:["ویژگی","Attribute"],salePrice:["قیمت فروش","Sale price"]
-  };
-  return [fields[node.field][fa?0:1],node.attributeDefinition?.label,opSummary[node.operator][fa?0:1],node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
+  const fieldsKeys = { product: "selectorSummaryProduct", variant: "selectorSummaryVariant", brand: "selectorSummaryBrand", category: "selectorSummaryCategory", seller: "selectorSummarySeller", market: "selectorSummaryMarket", currency: "selectorSummaryCurrency", attribute: "selectorSummaryAttribute", salePrice: "selectorSummarySalePrice" } as const;
+  return [promotionPreviewOwnerText(locale, fieldsKeys[node.field]),node.attributeDefinition?.label,promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
 }
-function referenceSummary(refs:readonly OwnerRef[],locale:"fa"|"en"):string {
+function referenceSummary(refs:readonly OwnerRef[],locale: string):string {
   const n=refs.length;
   if(n<=2)return refs.map(row=>row.label).join("؛ ");
-  return refs.slice(0,2).map(row=>row.label).join("؛ ")+" + "+(n-2).toLocaleString(locale==="fa"?"fa-IR":"en-US");
+  return refs.slice(0,2).map(row=>row.label).join("؛ ")+" + "+(n-2).toLocaleString(previewCulture(locale));
 }
-export function ownerConditionSummary(value: OwnerCondition, locale: "fa" | "en"): string {
+export function ownerConditionSummary(value: OwnerCondition, locale: string): string {
   const label = ownerConditionLabel(value.type, locale);
-  const fa = locale === "fa";
+
   const family=ownerMeta(value.type)[4];
-  const scope=ownerHasScope(value.type)?value.scope==="seller"?(value.seller?.label??(fa?"فروشنده نامشخص":"Seller unspecified")):(fa?"کل فروشگاه / پلتفرم":"Entire store / platform"):"";
-  const operator=ownerOperators(value.type).length?opSummary[value.operator][fa?0:1]:"";
-  const history=family==="history"?value.history==="all"?(fa?"تمام سابقه":"All history"):value.history==="days"?value.days+(fa?" روز گذشته":" past days"):[value.dateFrom,value.dateTo].join(" – "):"";
+  const scope=ownerHasScope(value.type)?value.scope==="seller"?(value.seller?.label??(promotionPreviewOwnerText(locale, "sellerUnspecified"))):(promotionPreviewOwnerText(locale, "entireStorePlatform")):"";
+  const operator=ownerOperators(value.type).length?promotionPreviewOwnerText(locale, opSummaryKeys[value.operator]):"";
+  const history=family==="history"?value.history==="all"?(promotionPreviewOwnerText(locale, "allHistory")):value.history==="days"?value.days+(promotionPreviewOwnerText(locale, "pastDays")):[value.dateFrom,value.dateTo].join(" – "):"";
   const quantityKind=family==="quantity"?(value.type==="qualifyingQuantity"
     ? (Array.isArray(value.productQuantities)
-      ? value.productQuantities.map(row => `${row.productName || row.productId}: ${row.quantity ?? (fa?"؟":"?")}`).join(" · ")
-      : (fa?"نیازمند اصلاح — شرط قدیمی":"Needs repair — legacy condition"))
-    : (value.itemKind==="product"?(fa?"کالا":"Product"):(fa?"وارینت":"Variant"))):"";
+      ? value.productQuantities.map(row => `${row.productName || row.productId}: ${row.quantity ?? (promotionPreviewOwnerText(locale, "unknownValue"))}`).join(" · ")
+      : (promotionPreviewOwnerText(locale, "needsRepairLegacyCondition")))
+    : (value.itemKind==="product"?(promotionPreviewOwnerText(locale, "product")):(promotionPreviewOwnerText(locale, "variant2")))):"";
   const references=referenceSummary(value.refs,locale);
   let detail="";
   if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);
   else if(value.type==="clock") detail=[value.startTime,value.endTime].filter(Boolean).join(" – ");
   else if(family==="reference") detail=references;
   else if(value.type!=="qualifyingQuantity"&&value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
-  const descendants=value.type==="category"&&value.includeDescendants?(fa?"با زیردسته‌ها":"Including descendants"):"";
+  const descendants=value.type==="category"&&value.includeDescendants?(promotionPreviewOwnerText(locale, "includingDescendants")):"";
   return [label,scope,history,quantityKind,family==="quantity"&&!value.usesItemScope?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
 }

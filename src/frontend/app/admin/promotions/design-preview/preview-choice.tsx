@@ -8,6 +8,7 @@
  * شناسه‌های فنی داخلی می‌مانند و برچسب خوانا به کاربر نشان داده می‌شود.
  */
 
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { Button, SearchableSelect, type SearchableSelectOption } from "../../../../design-system";
 import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
 import { previewLocaleLanguageId, type PreviewLocale, type PreviewLocalizedText } from "./preview-model.ts";
@@ -51,7 +52,6 @@ export function PreviewMultiChoice({
   onChange: (values: string[]) => void;
   testId?: string;
 }) {
-  const fa = locale === "fa";
   const selected = options.filter((option) => values.includes(option.value));
   const available = options.filter((option) => !values.includes(option.value));
   return (
@@ -59,7 +59,7 @@ export function PreviewMultiChoice({
       <SearchableSelect
         label={label}
         placeholder={messages.choiceSearch}
-        searchLabel={fa ? "جستجوی نام یا کد" : "Search name or code"}
+        searchLabel={promotionPreviewOwnerText(locale, "searchNameOrCode")}
         emptyLabel={messages.choiceEmpty}
         fitViewport
         value=""

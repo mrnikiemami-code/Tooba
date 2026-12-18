@@ -2,8 +2,8 @@
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { PREVIEW_MAX_PRICE_TARGETS, scopedBundleIds, scopedBundleRows, scopedHasOrdinarySelection, scopedPriceAvailable, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
-import { queryItemScopeMatched, resolveItemScope } from "../../../../features/admin-promotions/api/item-scope-api.ts";
-import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+import { queryItemScopeMatched, resolveItemScope } from "../../../../features/admin-promotions/index.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/index.ts";
 
 /** Stable, commercial scope key; display names and the price input are not part of request identity. */
 export function scopedPriceScopeKey(scope: PreviewItemScope | undefined, currency: string, sellerId?: string | null): string {

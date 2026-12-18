@@ -8,8 +8,8 @@ import type { SelectorGroup, SelectorNode } from "./preview-owner-conditions.ts"
 import {
   ItemScopeRequestError, isItemScopeGuid, resolveItemScope,
   type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload,
-} from "../../../../features/admin-promotions/api/item-scope-api.ts";
-import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/api/benefit-offer-selection-scope.ts";
+} from "../../../../features/admin-promotions/index.ts";
+import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/index.ts";
 import { loadPromotionReferencePage } from "../../../../features/admin-promotions/index.ts";
 
 export type ItemScopeResolutionState =

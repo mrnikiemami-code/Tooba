@@ -1,4 +1,7 @@
 "use client";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { previewLanguage } from "./preview-model-language.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import dayjs from "dayjs";
 import { AppConditionOperator, Field, Input } from "../../../../design-system";
 import { fromPersianDigits, toPersianDigits } from "../../../../lib/persian-digits";
@@ -6,20 +9,14 @@ import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerOperator, OwnerRef } from "./preview-owner-conditions.ts";
 
-export type Locale = "fa" | "en";
-const operatorLabels: Record<OwnerOperator, readonly [string, string]> = {
-  eq: ["برابر با","Equals"], ne: ["برابر نباشد با","Not equal"],
-  any: ["شامل یکی از موارد باشد","Includes any"], all: ["شامل همه موارد باشد","Includes all"],
-  none: ["شامل هیچ‌کدام نباشد","Excludes all"], gt: ["بزرگ‌تر از","Greater than"],
-  gte: ["بزرگ‌تر یا مساوی","Greater or equal"], lt: ["کوچک‌تر از","Less than"],
-  lte: ["کوچک‌تر یا مساوی","Less or equal"], between: ["بین دو مقدار","Between"],
-};
+export type Locale = string;
+const operatorLabelsKeys = { eq: "operatorLabelEq", ne: "operatorLabelNe", any: "operatorLabelAny", all: "operatorLabelAll", none: "operatorLabelNone", gt: "operatorLabelGt", gte: "operatorLabelGte", lt: "operatorLabelLt", lte: "operatorLabelLte", between: "operatorLabelBetween" } as const;
 export function OwnerOperatorSelect({value, options, locale, onChange, disabled}: {value:OwnerOperator;options:readonly OwnerOperator[];locale:Locale;onChange:(value:OwnerOperator)=>void;disabled?:boolean}) {
-  return <AppConditionOperator label={locale === "fa" ? "عملگر" : "Operator"} value={value} disabled={disabled}
-    options={options.map(op=>({value:op,label:operatorLabels[op][locale==="fa"?0:1]}))} onChange={onChange}/>;
+  return <AppConditionOperator label={promotionPreviewOwnerText(locale, "operator")} value={value} disabled={disabled}
+    options={options.map(op=>({value:op,label:promotionPreviewOwnerText(locale, operatorLabelsKeys[op])}))} onChange={onChange}/>;
 }
 export function OwnerDecimalInput({label,value,locale,onChange,whole=false}: {label:string;value:string;locale:Locale;onChange:(value:string)=>void;whole?:boolean}) {
-  const fa=locale==="fa";
+  const fa=previewLanguage(locale) === "fa";
   return <label className="grid min-w-0 gap-1 text-sm"><span>{label}</span>
     <Input inputMode={whole?"numeric":"decimal"} dir="ltr" value={fa?toPersianDigits(value).replace(".", "٫"):value} onChange={event=>{
       const next=fromPersianDigits(event.target.value).replace(/٫/g,".");
@@ -28,16 +25,16 @@ export function OwnerDecimalInput({label,value,locale,onChange,whole=false}: {la
   </label>;
 }
 export function OwnerNumericBounds({operator,from,to,locale,whole,onChange}: {operator:OwnerOperator;from:string;to:string;locale:Locale;whole?:boolean;onChange:(from:string,to:string)=>void}) {
-  const fa=locale==="fa";
   return <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-    <OwnerDecimalInput label={operator==="between"?(fa?"از مقدار":"From"):(fa?"مقدار":"Value")} value={from} locale={locale} whole={whole} onChange={next=>onChange(next,to)}/>
-    {operator==="between"?<OwnerDecimalInput label={fa?"تا مقدار":"To"} value={to} locale={locale} whole={whole} onChange={next=>onChange(from,next)}/>:null}
+    <OwnerDecimalInput label={operator==="between"?(promotionPreviewOwnerText(locale, "from")):(promotionPreviewOwnerText(locale, "value"))} value={from} locale={locale} whole={whole} onChange={next=>onChange(next,to)}/>
+    {operator==="between"?<OwnerDecimalInput label={promotionPreviewOwnerText(locale, "to")} value={to} locale={locale} whole={whole} onChange={next=>onChange(from,next)}/>:null}
   </div>;
 }
 export function OwnerCurrencyPicker({value,locale,onChange}: {value:OwnerRef|null;locale:Locale;onChange:(value:OwnerRef|null)=>void}) {
-  return <OwnerReferencePicker kind="currency" single label={locale==="fa"?"ارز مبنای مقایسه":"Comparison currency"} locale={locale} value={value?[value]:[]} onChange={rows=>onChange(rows[0]??null)}/>;
+  return <OwnerReferencePicker kind="currency" single label={promotionPreviewOwnerText(locale, "comparisonCurrency")} locale={locale} value={value?[value]:[]} onChange={rows=>onChange(rows[0]??null)}/>;
 }
 export function OwnerDateInput({id,label,value,locale,onChange}: {id:string;label:string;value:string;locale:Locale;onChange:(value:string)=>void}) {
-  return locale==="fa" ? <div className="grid min-w-0 gap-1 text-sm"><span>{label}</span><JalaliDatePicker locale="fa" ariaLabel={label} value={value ? dayjs(value + "T00:00:00").toISOString() : undefined} onChange={iso=>onChange(iso ? dayjs(iso).format("YYYY-MM-DD") : "")}/></div> :
+  const { calendar } = useRegistryLocale().locale;
+  return calendar === "jalali" ? <div className="grid min-w-0 gap-1 text-sm"><span>{label}</span><JalaliDatePicker locale="fa" ariaLabel={label} value={value ? dayjs(value + "T00:00:00").toISOString() : undefined} onChange={iso=>onChange(iso ? dayjs(iso).format("YYYY-MM-DD") : "")}/></div> :
     <Field id={id} label={label}><Input type="date" value={value} onChange={event=>onChange(event.target.value)}/></Field>;
 }

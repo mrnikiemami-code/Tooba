@@ -1,0 +1,54 @@
+PASS GIFT-FA-tea-sample-selected — teaRow="نمونه — چای کالا وزنی (کیلوگرم) 1 تأمین کننده نمونه 3 فقط هدیه"; footer="انتخاب شده ها: 1"; row0="نمونه — چای کالا وزنی (کیلوگرم) 1 تأمین کننده نمونه 3"; count="1 / 20"
+PASS GIFT-FA-weighted-precision2-localized-inputs — init={"value":"۱","norm":"1","invalid":false,"inputmode":"decimal"}; 0.25={"value":"۰٫۲۵","norm":"0.25","invalid":false,"inputmode":"decimal"}; 2.5={"value":"۲٫۵","norm":"2.5","invalid":false,"inputmode":"decimal"}; 2.555={"value":"2.555","norm":"2.555","invalid":true,"inputmode":"decimal"}; zero={"value":"0","norm":"0","invalid":true,"inputmode":"decimal"}; neg={"value":"-1","norm":"-1","invalid":true,"inputmode":"decimal"}; malformed={"value":"abc","norm":"abc","invalid":true,"inputmode":"decimal"}; note="پیش نمایش آزمایشی: کالاها و بسته های نمونه برای بررسی انتخاب و صفحه بن"
+PASS GIFT-FA-whole-offer-rejects-fraction — row1="نمونه — شامپو کالا مدل 1 تأمین کننده نمونه 1"; init={"value":"۱","norm":"1","invalid":false,"inputmode":"numeric"}; frac={"value":"1.5","norm":"1.5","invalid":true,"inputmode":"numeric"}; int={"value":"2","norm":"2","invalid":false,"inputmode":"numeric"}; teaRestored={"value":"۲٫۵","norm":"2.5","invalid":false,"inputmode":"decimal"}
+PASS GIFT-FA-complete-bundle-rejects-fraction — footer="انتخاب شده ها: 1"; row2="نمونه — بسته بهداشتی 1 بسته نسخه 1 تأمین کننده نمونه 1"; kind=bundle; init={"value":"۱","norm":"1","invalid":false,"inputmode":"numeric"}; frac={"value":"1.5","norm":"1.5","invalid":true,"inputmode":"numeric"}; int={"value":"3","norm":"3","invalid":false,"inputmode":"numeric"}
+PASS GIFT-FA-combined-20-pagination-8-8-4-mixed — count="20 / 20"; rows=8/8/4; statuses=صفحه 1 از 3|صفحه 2 از 3|صفحه 3 از 3; offers=12; bundles=8
+PASS GIFT-FA-invalid-raw-retained-pages-and-blocked-save — before={"value":"۲٫۵","norm":"2.5","invalid":false,"inputmode":"decimal"}; afterPages={"value":"2.555","norm":"2.555","invalid":true,"inputmode":"decimal"}; blocked="این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه"; afterBlocked={"value":"2.555","norm":"2.555","invalid":true,"inputmode":"decimal"}; editorOpen=1
+PASS GIFT-FA-invalid-quantity-recoverable — {"value":"۲٫۵","norm":"2.5","invalid":false,"inputmode":"decimal"}
+PASS GIFT-FA-trash2-icon-accessible-red-hover-keyboard-delete — trash={"tag":"BUTTON","text":"","svg":1,"svgHidden":"true","ariaLabel":"حذف نمونه — چای","title":"حذف","cls":"inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-transparent text-foreground !h-8 !min-h-8 !w-8 !p-0 text-muted hover:!text-danger hover:!bg-danger/10","tabIndex":0,"before":"rgb(113, 113, 122)","after":"rgb(185, 28, 28)"}; removedKeyGone=true; count="19 / 20"; rows=8/8/3; retainedQuantities=true; deletedKey=offer:design-sample-offer-1
+PASS GIFT-FA-delete-clamps-page-and-count — count="16 / 20"; status="صفحه 2 از 2"; rows=8; nextDisabled=true; deleted=bundle:design-sample-bundle-6@1
+PASS GIFT-FA-modal-cancel-reopen-preserves-selection-rows-quantities — checked=11/11 expected=11; closed=0/0; sameOrder=true; sameQty=true; q0=2.5/2.5
+PASS GIFT-FA-sample-save-blocked-no-persist — blocked="این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه"; persisted=0
+PASS GIFT-FA-choice-mixed-product-bundle-sample — cols=کالا|نوع|تنوع|فروشنده|عملیات; fixedNote=1; repeat=0; kinds=offer,bundle,bundle; count="3 / 20"; qtyInputs=0
+PASS GIFT-FA-choice-trash2-keyboard-delete — trash={"tag":"BUTTON","text":"","svg":1,"svgHidden":"true","ariaLabel":"حذف نمونه — بسته بهداشتی ۱","title":"حذف","cls":"inline-flex min-h-11 items-center justify-center rounded-ds px-4 text-base font-medium disabled:opacity-50 bg-transparent text-foreground !h-8 !min-h-8 !w-8 !p-0 text-muted hover:!text-danger hover:!bg-danger/10","tabIndex":0,"before":"rgb(113, 113, 122)","after":"rgb(185, 28, 28)"}; kindsAfter=offer,bundle; count="2 / 20"; retainedText=true; row2="نمونه — بسته پذیرایی 1 بسته نسخه 1 تأمین کننده نمونه 1"
+PASS GIFT-FA-choice-cancel-preserves-selection — checkedOffers=1; countAfterCancel="2 / 20"
+PASS GIFT-FA-choice-sample-save-blocked — blocked="این موارد فقط برای تست طراحی هستند و قابل ذخیره به عنوان مزیت واقعی نیستند. باشه"
+PASS GIFT-EN-weighted-precision2-localized-inputs — init={"value":"1","norm":"1","invalid":false,"inputmode":"decimal"}; 0.25={"value":"0.25","norm":"0.25","invalid":false,"inputmode":"decimal"}; 2.5={"value":"2.5","norm":"2.5","invalid":false,"inputmode":"decimal"}; 2.555={"value":"2.555","norm":"2.555","invalid":true,"inputmode":"decimal"}
+PASS GIFT-EN-whole-and-bundle-reject-fractions — whole={"value":"1.5","norm":"1.5","invalid":true,"inputmode":"numeric"}; bundle={"value":"1.5","norm":"1.5","invalid":true,"inputmode":"numeric"}
+PASS SHIPPING-EN-segmented-controls-modes-methods-localized-save — radios=2; selects=0; init={"free":true,"all":true,"pctInputs":0,"amtInputs":0,"options":0}; pctSuffix="%"; pctValid={"value":"12.5","invalid":false}; pctInvalid={"value":"12.345","invalid":true}; amtSuffix="Iranian Rial"; amtValid={"value":"200000","invalid":false}; labels=Express post|Standard post|Pickup; note="Sample shipping methods for design preview."; nonCheckbox=0; blocked=0; saved=1
+PASS GIFT-RU-weighted-precision2-localized-inputs — init={"value":"1","norm":"1","invalid":false,"inputmode":"decimal"}; 0,25={"value":"0,25","norm":"025","invalid":false,"inputmode":"decimal"}; 2,5={"value":"2,5","norm":"25","invalid":false,"inputmode":"decimal"}; 2,555={"value":"2,555","norm":"2555","invalid":true,"inputmode":"decimal"}
+PASS GIFT-RU-whole-and-bundle-reject-fractions — whole={"value":"1,5","norm":"15","invalid":true,"inputmode":"numeric"}; bundle={"value":"1,5","norm":"15","invalid":true,"inputmode":"numeric"}
+PASS SHIPPING-RU-segmented-controls-modes-methods-localized-save — radios=2; selects=0; free=true; all=true; pctSuffix="%"; pctValid={"value":"12,5","invalid":false}; pctInvalid={"value":"12,345","invalid":true}; amtSuffix="Iranian Rial"; amtValid={"value":"200 000","invalid":false}; labels=Экспресс-почта|Обычная почта|Самовывоз; note="Пример способов доставки для предпросмотра."; blocked=0; saved=1
+PASS SHIPPING-FA-two-segmented-groups-default-free-all-full-width — radios=2; selects=0; free=true; all=true; noInputs=true; noOptions=true; legends=نوع تخفیف|روش های ارسال مشمول تخفیف; labels=ارسال رایگان|تخفیف درصدی|تخفیف مبلغی|همه روش های ارسال مجاز|روش های انتخابی; widths=1021/1021; footer=2; extraCards=0
+PASS SHIPPING-FA-percentage-invalid-blocked-mode-switch-clears-save — suffix="%/%"; amtAbsent=0; invalid={"value":"12.345","invalid":true}; blockedMoney="مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"; afterBlocked={"value":"12.345","invalid":true}; blockedOver100="مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"; pctGone=0; blockedAfterSwitch=0; rows=1:تخفیف ارسال رایگان ویرایش حذف
+PASS SHIPPING-FA-fixed-currency-invalid-empty-selected-all-clears-selected-saves — amtSuffix="ریال/ریال"; pctAbsent=0; amtInvalid={"value":"1.5","invalid":true}; fixedBlocked="مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. باشه"; amtValid={"value":"۲۰۰٬۰۰۰","invalid":false}; labels=پست پیشتاز|پست عادی|تحویل حضوری; note="روش های ارسال نمونه برای پیش نمایش طراحی."; extraInputs=0; initialChecked=0; emptyBlocked="پیش از ذخیره، موارد ناقص همین مزیت را کامل کنید. باشه"; checkedTwo=2; optionsGoneInAll=0; checkedAfterAll=0; rows=2:تخفیف ارسال 200000 ریال ویرایش حذف
+PASS SHIPPING-FA-percentage-localized-valid-zero-blocked-save — zeroBlocked="پیش از ذخیره، موارد ناقص همین مزیت را کامل کنید. باشه"; pct={"value":"۱۲٫۵","invalid":false}; rows=3:تخفیف ارسال 12.5% ویرایش حذف
+PASS SHIPPING-FA-existing-selected-identities-preserved — init={"selected":true,"all":false,"free":true}; m0=پست پیشتاز:1|پست عادی:1|تحویل حضوری:0; m1=پست پیشتاز:1|پست عادی:1|تحویل حضوری:0; m2=پست پیشتاز:1|پست عادی:1|تحویل حضوری:0
+SUMMARY 26/26 passed; consoleErrors=5
+fa-mobile-shipping:console:Failed to load resource: net::ERR_CONNECTION_REFUSED
+fa-mobile-shipping:console:Failed to load resource: net::ERR_CONNECTION_REFUSED
+fa-mobile-shipping:console:Failed to load resource: net::ERR_CONNECTION_REFUSED
+fa-mobile-shipping:console:Failed to fetch RSC payload for http://127.0.0.1:3000/. Falling back to browser navigation. TypeError: Failed to fetch
+    at y (http://127.0.0.1:3000/_next/static/chunks/1255-d3668eefd1b4a69b.js:1:44
+script:fa-mobile-shipping:locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-testid="promotion-preview-currency"]')[22m
+[2m    - locator resolved to <button disabled type="button" aria-label="ارز" aria-expanded="false" aria-haspopup="listbox" data-testid="promotion-preview-currency" class="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:opacity-50">…</button>[22m
+[2m  - attempting click action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is not enabled[22m
+[2m    - retrying click action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is not enabled[22m
+[2m    - retrying click action[22m
+[2m      - waiting 100ms[22m
+[2m    56 × waiting for element to be visible, enabled and stable[22m
+[2m       - element is not enabled[22m
+[2m     - retrying click action[22m
+[2m       - waiting 500ms[22m
+
+    at openNew (C:\Users\User\AppData\Local\Temp\aq-verify-gift-final-and-shipping.cjs:37:15)
+    at async C:\Users\User\AppData\Local\Temp\aq-verify-gift-final-and-shipping.cjs:876:7
+    at async section (C:\Users\User\AppData\Local\Temp\aq-verify-gift-final-and-shipping.cjs:221:9)
+    at async C:\Users\User\AppData\Local\Temp\aq-verify-gift-final-and-shipping.cjs:872:5

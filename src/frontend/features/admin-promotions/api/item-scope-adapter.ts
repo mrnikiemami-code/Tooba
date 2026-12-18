@@ -5,7 +5,6 @@ import type {
   AppGridServerSelectionCommit,
   AppGridServerSelectionSnapshot,
 } from "../../../design-system/app-grid-selection/server-selection.ts";
-import type { OwnerRef } from "../../../app/admin/promotions/design-preview/preview-owner-conditions.ts";
 import {
   ItemScopeRequestError, toItemScopeSelectionQuery, toItemScopeSelectionQueryFromFilter,
   type ItemScopeSelectionApi, type ItemScopeSelectionSession,
@@ -17,10 +16,10 @@ export type ItemScopeSelectionCommit = AppGridServerSelectionCommit & { setRevis
 const conflict = (): never => { throw new ItemScopeRequestError(409, "promotion.authoring.revision_conflict"); };
 
 /** One adapter per mounted item-scope picker; browser sees <=20 IDs per page and server counts only. */
-export function createItemScopeSelectionAdapter(
+export function createItemScopeSelectionAdapter<TRow extends { id: string }>(
   api: ItemScopeSelectionApi,
   params: { selectionSetId?: string | null; expectedSetRevision?: number | null; kind: "offer" | "product" | "variant"; currency: string },
-  resolveRows: (ids: readonly string[]) => Promise<OwnerRef[]>,
+  resolveRows: (ids: readonly string[]) => Promise<TRow[]>,
   newId: () => string = () => crypto.randomUUID(),
 ) {
   let active: ItemScopeSelectionSession | undefined;
@@ -77,7 +76,7 @@ export function createItemScopeSelectionAdapter(
     return { rows, total: page.totalCount };
   }
 
-  const adapter: AppGridServerSelectionAdapter<OwnerRef> = {
+  const adapter: AppGridServerSelectionAdapter<TRow> = {
     selectedSortSupported: false,
     begin: () => write(async () => {
       if (active?.state === "editing" || confirming || cancelling) return conflict();

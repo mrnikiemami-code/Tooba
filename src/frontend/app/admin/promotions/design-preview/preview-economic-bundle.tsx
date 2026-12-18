@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import { previewLocaleLanguageId } from "./preview-model-language.ts";
 import { Badge, Button, Card, Field, Input, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionEconomicMessagesFor, promotionEconomicText, type PromotionEconomicMessages } from "../../../../lib/i18n/promotion-economic-messages.ts";
@@ -36,7 +37,7 @@ const OFFER_SELLERS: Readonly<Record<string, string>> = Object.fromEntries(PREVI
 function offerLabel(id: string, culture: string): string {
   const offer = PREVIEW_OFFERS.find((item) => item.id === id);
   if (!offer) return id;
-  const language = culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en";
+  const language = previewLocaleLanguageId(culture);
   return offer.labels[language] ?? offer.labels["lang-en"] ?? id;
 }
 

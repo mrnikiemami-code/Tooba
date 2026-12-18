@@ -8,6 +8,7 @@
  */
 
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
 import { Badge, Card, formatJalaliDateTime } from "../../../../design-system";
 import {
   PREVIEW_STORE_CURRENCY,
@@ -73,8 +74,8 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
         </div>
         <div className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
           <p><span className="text-muted">{messages.currencyLabel}: </span>{(campaign.currencyCode ?? PREVIEW_STORE_CURRENCY) || messages.dash}</p>
-          <p><span className="text-muted">{messages.startLabel}: </span>{formatJalaliDateTime(campaign.validFrom,locale)}</p>
-          <p><span className="text-muted">{messages.endLabel}: </span>{formatJalaliDateTime(campaign.validTo,locale)}</p>
+          <p><span className="text-muted">{messages.startLabel}: </span>{formatJalaliDateTime(campaign.validFrom,legacyResourceLocaleForCulture(locale))}</p>
+          <p><span className="text-muted">{messages.endLabel}: </span>{formatJalaliDateTime(campaign.validTo,legacyResourceLocaleForCulture(locale))}</p>
           <p><span className="text-muted">{messages.activationLabel}: </span>{campaign.claimPolicy === "code" ? campaign.couponCode ?? messages.activationCoupon : messages.activationAuto}</p>
           <p><span className="text-muted">{messages.ownerLabel}: </span>{sellerLabels(campaign, locale) || messages.listOwnerAll}</p>
           <p><span className="text-muted">{messages.rewards}: </span>{campaign.rewards.length}</p>

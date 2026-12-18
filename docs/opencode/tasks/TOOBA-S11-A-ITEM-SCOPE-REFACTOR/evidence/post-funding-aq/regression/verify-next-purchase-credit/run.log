@@ -1,0 +1,71 @@
+PASS fa.default.two_radiogroups_no_selects — [object Object]
+PASS fa.default.percentage_thirty_preselect — [object Object]
+PASS fa.default.percentage_fields_only_cap_optional — [object Object]
+PASS fa.default.separate_currency_suffix — [object Object]
+PASS fa.default.labels_legends_title — [object Object]
+PASS fa.default.single_policy_note — [object Object]
+PASS fa.default.no_repeat_no_status_no_destination_no_extra_cards — [object Object]
+PASS fa.invalid.zero_rate_save_blocked — درصد اعتبار باید بیشتر از صفر و حداکثر 100٪ باشد و مبلغ ثابت باید مبلغ مثبت معتبر باشد. باشه
+PASS fa.invalid.zero_rate_no_row_persisted — [object Object]
+PASS fa.review.zero_rate_blocked — مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. • نام کمپین الزامی است. • بازه اعتبار معتبر نیست. • این گروه خالی است؛ حداقل یک شرط یا زیرگروه لازم دارد. • کالاهای مشمول کمپین: دامنه کالا برای کمپین اجباری است؛ خالی به معنای «همه» نیست.
+PASS fa.invalid.raw_rate_blocked — [object Object]
+PASS fa.invalid.raw_rate_retained_after_close — [object Object]
+PASS fa.review.raw_rate_blocked — مبلغ واردشده معتبر نیست؛ پیش از ادامه آن را اصلاح کنید. • نام کمپین الزامی است. • بازه اعتبار معتبر نیست. • این گروه خالی است؛ حداقل یک شرط یا زیرگروه لازم دارد. • کالاهای مشمول کمپین: دامنه کالا برای کمپین اجباری است؛ خالی به معنای «همه» نیست.
+PASS fa.invalid.rate_over_100_blocked — [object Object]
+PASS fa.invalid.rate_zero_blocked — [object Object]
+PASS fa.invalid.rate_negative_blocked — [object Object]
+PASS fa.invalid.rate_excess_precision_blocked — [object Object]
+PASS fa.invalid.rate_101_blocked — [object Object]
+PASS fa.valid.rate_10_accepted — [object Object]
+PASS fa.invalid.cap_zero_blocked — [object Object]
+PASS fa.invalid.cap_negative_raw_blocked — [object Object]
+PASS fa.invalid.cap_excess_precision_blocked — [object Object]
+PASS fa.invalid.cap_malformed_blocked — [object Object]
+PASS fa.valid.empty_cap_unlimited_no_error — [object Object]
+PASS fa.valid.cap_500000_formatted — [object Object]
+PASS fa.expiry.custom_empty_fields — [object Object]
+PASS fa.invalid.custom_days_empty_blocked — مدت اعتبار باید عدد صحیح مثبت باشد و سقف اختیاری باید مبلغ مثبت معتبر باشد. باشه
+PASS fa.invalid.days_zero_blocked — [object Object]
+PASS fa.invalid.days_fraction_blocked — [object Object]
+PASS fa.invalid.days_negative_blocked — [object Object]
+PASS fa.invalid.days_malformed_blocked — [object Object]
+PASS fa.expiry.custom_45_accepted — [object Object]
+PASS fa.switch.amount_mode_fields_custom_expiry_kept — [object Object]
+PASS fa.valid.amount_2000000_formatted — [object Object]
+PASS fa.switch.percentage_restores_rate_cap_custom_days — [object Object]
+PASS fa.switch.mode_clears_irrelevant_error — [object Object]
+PASS fa.save.percentage_cap_custom_summary — اعتبار خرید بعدی اعتبار خرید بعدی · 10% · حداکثر 500000 ریال · 45 روز · از کالاهای مشمول ویرایش حذف
+PASS fa.reopen.percentage_cap_custom_values_localized — [object Object]
+PASS fa.expiry.unlimited_hides_days — [object Object]
+PASS fa.save.unlimited_expiry_summary — اعتبار خرید بعدی اعتبار خرید بعدی · 10% · حداکثر 500000 ریال · بدون انقضا · از کالاهای مشمول ویرایش حذف
+PASS fa.fixed.default_thirty_amount_only_currency_suffix — [object Object]
+PASS fa.save.fixed_30days_summary — اعتبار خرید بعدی اعتبار خرید بعدی · 2000000 ریال · 30 روز · از کالاهای مشمول ویرایش حذف
+PASS fa.reopen.fixed_values — [object Object]
+PASS fa.cancel.no_row_mutation — 2
+PASS fa.legacy.read_only_summary_no_v2_form — [object Object]
+PASS fa.legacy.repair_confirmation_explicit — با تأیید این تبدیل، نوع و نرخ/مبلغ فعلی حفظ می شود، مقصد به کیف اعتبار داخلی تغییر می کند، تکرار غیرفعال می شود و مدت اعتبار پیش فرض 30 روز پس از آزادسازی قرار می گیرد. این فقط پیش نمایش طراحی است و انتشار یا صدور واقعی انجام نمی دهد. انصراف تأیید تبدیل
+PASS fa.legacy.repair_cancel_preserves_legacy — [object Object]
+PASS fa.legacy.repair_confirm_converts_fixed_200000_30days — [object Object]
+PASS fa.legacy.cancel_after_repair_keeps_row_legacy — [object Object]
+PASS en.labels_localized — [object Object]
+PASS en.save.percentage_cap_custom_localized_summary — [object Object]
+PASS en.reopen.localized_values — [object Object]
+PASS en.save.fixed_30days — [object Object]
+PASS ru.labels_localized — [object Object]
+PASS ru.save.percentage_unlimited_localized_summary — [object Object]
+PASS ru.reopen.localized_unlimited_values — [object Object]
+PASS ru.save.fixed_custom_days_summary — Кредит на будущую покупку
+
+Кредит на будущую покупку · 200 000 Iranian Rial · 15 дн. · Из вкладки товаров
+
+Изменить
+Удалить
+PASS mobile.390.no_horizontal_overflow_fields_visible — [object Object]
+PASS mobile.390.custom_days_no_overflow — [object Object]
+PASS mobile.390.save_row_no_overflow — [object Object]
+PASS mobile.390.reopen_values — [object Object]
+PASS reg.percentage_benefit_save — تخفیف درصدی 10% · از کالاهای مشمول ویرایش حذف
+PASS reg.fixed_benefit_save — تخفیف مبلغی 100000 ریال · یک مبلغ ثابت روی مجموع کالاهای هدف · از کالاهای مشمول ویرایش حذف
+PASS reg.shipping_editor_two_groups_no_selects — [object Object]
+PASS reg.gift_and_tier_editors_open — [object Object]
+SUMMARY {"total":65,"passed":65,"failed":0,"consoleErrors":[]}

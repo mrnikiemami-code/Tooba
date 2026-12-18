@@ -217,7 +217,7 @@ export function PreviewSimulator({
           <div className="mt-1 grid gap-2 sm:grid-cols-2">
             <Field id="sim-customer" label={s.customerPick}>
               <Select value={inputs.customerId} data-testid="promotion-preview-sim-customer-select" onChange={(event) => edit({ customerId: event.target.value })}>
-                {PREVIEW_SCENARIO_CUSTOMERS.map((row) => <option key={row.id} value={row.id}>{row.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? row.id}</option>)}
+                {PREVIEW_SCENARIO_CUSTOMERS.map((row) => <option key={row.id} value={row.id}>{resolveRegistryFixtureLabel(row.labels, registry, row.id)}</option>)}
               </Select>
             </Field>
             <p className="self-end pb-2 text-[11px] text-muted">{customer.segment} · {customer.membership}</p>
@@ -253,7 +253,7 @@ export function PreviewSimulator({
               <Select value="" onChange={(event) => { if (event.target.value) addLine(event.target.value); }}>
                 <option value="">{m.add}</option>
                 {PREVIEW_OFFERS.filter((offer) => !inputs.basket.some((line) => line.offerId === offer.id)).map((offer) => (
-                  <option key={offer.id} value={offer.id}>{offer.labels[registry.locale.culture.toLowerCase().startsWith("fa") ? "lang-fa" : "lang-en"] ?? offer.id}</option>
+                  <option key={offer.id} value={offer.id}>{resolveRegistryFixtureLabel(offer.labels, registry, offer.id)}</option>
                 ))}
               </Select>
             </Field>

@@ -1,5 +1,9 @@
 "use client";
 
+import { previewCulture } from "./preview-model-language.ts";
+import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
+import { legacyResourceLocaleForCulture } from "../../../../lib/i18n/locale.ts";
+import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import {
   AppConditionBuilder,
   Select,
@@ -26,17 +30,7 @@ import {
   type SelectorField,
 } from "./preview-owner-conditions.ts";
 
-const labels: Record<SelectorField, readonly [string, string]> = {
-  product: ["کالا", "Product"],
-  variant: ["واریانت", "Variant"],
-  brand: ["برند", "Brand"],
-  category: ["دسته‌بندی", "Category"],
-  seller: ["فروشنده", "Seller"],
-  market: ["بازار", "Market"],
-  currency: ["ارز", "Currency"],
-  attribute: ["ویژگی واریانت", "Variant attribute"],
-  salePrice: ["قیمت فروش", "Sale price"],
-};
+const labelsKeys = { product: "selectorLabelProduct", variant: "selectorLabelVariant", brand: "selectorLabelBrand", category: "selectorLabelCategory", seller: "selectorLabelSeller", market: "selectorLabelMarket", currency: "selectorLabelCurrency", attribute: "selectorLabelAttribute", salePrice: "selectorLabelSalePrice" } as const;
 
 function nextSelectorId(root: SelectorGroup): string {
   const ids = new Set<string>([root.id]);
@@ -93,7 +87,7 @@ function SelectorLeafEditor({
   sampleOnly: boolean;
   onChange: (node: SelectorLeaf) => void;
 }) {
-  const fa = locale === "fa";
+
   const campaignCurrency=usePreviewCampaignCurrency();
   // The filter field is fixed by the add-filter workflow and shown in the shared condition header;
   // this leaf edits operators, references and bounds only.
@@ -102,7 +96,7 @@ function SelectorLeafEditor({
       {node.field === "salePrice" ? (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           {campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewSelectorCurrencyMismatch(node,campaignCurrency)} repair={()=>onChange(previewAlignSelectorCurrency(node,campaignCurrency))}/>:sampleOnly
-            ? <OwnerReferencePicker kind="currency" single label={fa ? "ارز قیمت" : "Price currency"} locale={locale} value={node.currency ? [node.currency] : []} options={previewOfferSelectorOptions("currency", locale)} onChange={(rows) => onChange({ ...node, currency: rows[0] ?? null })} />
+            ? <OwnerReferencePicker kind="currency" single label={promotionPreviewOwnerText(locale, "priceCurrency")} locale={locale} value={node.currency ? [node.currency] : []} options={previewOfferSelectorOptions("currency", locale)} onChange={(rows) => onChange({ ...node, currency: rows[0] ?? null })} />
             : <OwnerCurrencyPicker value={node.currency} locale={locale} onChange={(currency) => onChange({ ...node, currency })} />}
           <OwnerNumericBounds operator={node.operator} from={node.from} to={node.to} locale={locale} onChange={(from, to) => onChange({ ...node, from, to })} />
         </div>
@@ -113,7 +107,7 @@ function SelectorLeafEditor({
       ) : (
         <OwnerReferencePicker
           kind={node.field}
-          label={labels[node.field][fa ? 0 : 1]}
+          label={promotionPreviewOwnerText(locale, labelsKeys[node.field])}
           locale={locale}
           value={node.refs}
           single={ownerIsSingle(node.operator)}
@@ -142,7 +136,8 @@ export function OwnerDynamicSelector({
   sampleOnly?: boolean;
   onChange: (value: SelectorGroup) => void;
 }) {
-  const fa = locale === "fa";
+  const registry = useRegistryLocale();
+
   const campaignCurrency=usePreviewCampaignCurrency();
   const currentCount = ownerSelectorStats(value).count;
   const appValue = selectorToAppGroup(value);
@@ -152,12 +147,14 @@ export function OwnerDynamicSelector({
       <AppConditionBuilder<SelectorLeaf>
         value={appValue}
         onChange={(next) => onChange(appGroupToSelector(next))}
-        locale={locale}
+        locale={legacyResourceLocaleForCulture(locale)}
+        culture={registry.locale.culture}
+        direction={registry.locale.direction}
         testId="promotion-offer-filter"
         maxDepth={maxDepth}
         maxNodes={currentCount + remaining}
         createGroupId={() => nextSelectorId(value)}
-        renderConditionLabel={(node) => labels[node.field][fa ? 0 : 1]}
+        renderConditionLabel={(node) => promotionPreviewOwnerText(locale, labelsKeys[node.field])}
         renderConditionOperator={({ value: node, onChange: update, disabled }) => node.field === "currency" && campaignCurrency !== undefined ? null : (
           <OwnerOperatorSelect value={node.operator} options={node.field === "salePrice" ? NUMERIC_OPERATORS : SELECTION_OPERATORS}
             locale={locale} disabled={disabled} onChange={operator => update({ ...node, operator, refs: ownerIsSingle(operator) ? node.refs.slice(0, 1) : node.refs })} />
@@ -172,7 +169,7 @@ export function OwnerDynamicSelector({
         )}
         renderAddCondition={({ onAdd, disabled }) => (
           <label className="grid min-w-0 gap-1 text-sm">
-            <span>{fa ? "افزودن فیلتر" : "Add a filter"}</span>
+            <span>{promotionPreviewOwnerText(locale, "addAFilter")}</span>
             <Select
               value=""
               disabled={disabled}
@@ -191,30 +188,30 @@ export function OwnerDynamicSelector({
               }}
               data-testid="promotion-offer-add-filter"
             >
-              <option value="">{fa ? "ویژگی موردنظر را انتخاب کنید…" : "Choose an attribute…"}</option>
+              <option value="">{promotionPreviewOwnerText(locale, "chooseAnAttribute")}</option>
               {ownerSelectorFields(type).filter(field => campaignCurrency === undefined || field !== "currency").map((field) => (
-                <option key={field} value={field}>{labels[field][fa ? 0 : 1]}</option>
+                <option key={field} value={field}>{promotionPreviewOwnerText(locale, labelsKeys[field])}</option>
               ))}
             </Select>
           </label>
         )}
         labels={{
-          all: fa ? "همه این فیلترها" : "All of these filters",
-          allShort: fa ? "همه" : "All",
-          any: fa ? "حداقل یکی از این فیلترها" : "Any of these filters",
-          anyShort: fa ? "حداقل یکی" : "Any",
-          not: fa ? "نتیجه معکوس" : "Inverted result",
-          notToggle: fa ? "نتیجه برعکس شود" : "Invert result",
-          condition: fa ? "فیلتر" : "Filter",
-          addGroup: fa ? "افزودن مجموعه" : "Add set",
-          removeGroup: fa ? "حذف مجموعه" : "Remove set",
-          removeCondition: fa ? "حذف فیلتر" : "Remove filter",
-          emptyGroupTitle: fa ? "هنوز فیلتری اضافه نشده است" : "No filters added yet",
-          emptyGroupHint: fa ? "ویژگی فیلتر را انتخاب کنید تا ردیف آن فوراً اضافه شود." : "Choose a filter field to add its row immediately.",
-          connectorAll: fa ? "و" : "and",
-          connectorAny: fa ? "یا" : "or",
-          limitReached: fa ? "حد مجاز تعداد یا عمق فیلترها تکمیل شده است." : "The filter count or nesting limit has been reached.",
-          itemCount: (count) => count.toLocaleString(fa ? "fa-IR" : "en-US") + (fa ? " مورد" : " items"),
+          all: promotionPreviewOwnerText(locale, "allOfTheseFilters"),
+          allShort: promotionPreviewOwnerText(locale, "all"),
+          any: promotionPreviewOwnerText(locale, "anyOfTheseFilters"),
+          anyShort: promotionPreviewOwnerText(locale, "any"),
+          not: promotionPreviewOwnerText(locale, "invertedResult"),
+          notToggle: promotionPreviewOwnerText(locale, "invertResult"),
+          condition: promotionPreviewOwnerText(locale, "filter"),
+          addGroup: promotionPreviewOwnerText(locale, "addSet"),
+          removeGroup: promotionPreviewOwnerText(locale, "removeSet"),
+          removeCondition: promotionPreviewOwnerText(locale, "removeFilter"),
+          emptyGroupTitle: promotionPreviewOwnerText(locale, "noFiltersAddedYet"),
+          emptyGroupHint: promotionPreviewOwnerText(locale, "chooseAFilterFieldToAddIts"),
+          connectorAll: promotionPreviewOwnerText(locale, "and"),
+          connectorAny: promotionPreviewOwnerText(locale, "or"),
+          limitReached: promotionPreviewOwnerText(locale, "theFilterCountOrNestingLimitHas"),
+          itemCount: (count) => count.toLocaleString(previewCulture(locale)) + (promotionPreviewOwnerText(locale, "items")),
         }}
       />
     </div>

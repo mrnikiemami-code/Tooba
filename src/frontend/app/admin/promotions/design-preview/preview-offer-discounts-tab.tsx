@@ -8,6 +8,7 @@
  * هیچ مسیر یا کامپوننت تولیدی تغییر نمی‌کند.
  */
 
+import { previewLocaleLanguageId } from "./preview-model-language.ts";
 import { useMemo, useState } from "react";
 import { Badge, Button, Card, Checkbox, Select } from "../../../../design-system";
 import {
@@ -248,7 +249,7 @@ export function PreviewOfferDiscountsTab({
                 return (
                   <li key={campaign.id} className="rounded-lg border border-border p-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] text-muted">{pattern ? previewTextFor(pattern.titles, locale === "fa" ? "lang-fa" : "lang-en") : messages.dash}</span>
+                      <span className="text-[10px] text-muted">{pattern ? previewTextFor(pattern.titles, previewLocaleLanguageId(locale)) : messages.dash}</span>
                       <span className="text-xs font-black text-foreground">{previewTextFor(campaign.names, contentLanguageId) || campaign.id}</span>
                       <Badge tone={previewStatusTone(campaign.status)}>{previewStatusLabel(campaign.status, locale)}</Badge>
                       <Badge tone={RELATION_TONE[relation]}>{messages[RELATION_KEYS[relation]]}</Badge>
