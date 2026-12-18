@@ -11,7 +11,7 @@ import { previewEvaluateRuleTree, previewEvaluateTree } from "./preview-model-ev
 import type { PreviewFundedAmounts } from "./preview-model-money.ts";
 import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate } from "./preview-model-money.ts";
 import type { PreviewLineAllocation, PreviewReward, PreviewRewardContext, PreviewRewardKind, PreviewRewardOutcome } from "./preview-model-rewards.ts";
-import { PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER, previewComputeReward, previewCreditIsVersioned, previewScaleAllocations } from "./preview-model-rewards.ts";
+import { PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER, previewComputeReward, previewCreditIsVersioned, previewLoyaltyIsVersioned, previewScaleAllocations } from "./preview-model-rewards.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import { previewItemScopeIssues, previewItemScopeMatchesLine, previewRewardUsesItemScope, previewRuleItemBearing } from "./preview-model-item-scope.ts";
 import { previewParticipationConsequence } from "./preview-model-participation.ts";
@@ -161,10 +161,6 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       rejected.push({ campaignId: campaign.id, reason: "customer-limit", detail: null });
       continue;
     }
-    if (campaign.limits.budgetMinor !== null && campaign.limits.consumedMinor >= campaign.limits.budgetMinor) {
-      rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: null });
-      continue;
-    }
     if (campaign.claimPolicy === "code" && (unknownFields.includes("couponCode") || !campaign.couponCode?.trim() || campaign.couponCode.trim().toUpperCase() !== couponCode?.trim().toUpperCase())) {
       rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "coupon-required-or-unknown" });
       continue;
@@ -172,6 +168,18 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const scope = campaign.scope;
     const excluded = new Set(scope?.excludedOfferIds ?? []);
     const rules = previewCampaignRules(campaign);
+    const versionedLoyaltyCampaign = rules.some((rule) => rule.rewards.some((reward) => previewLoyaltyIsVersioned(reward)));
+    if (versionedLoyaltyCampaign && (campaign.limits.budgetMinor !== null
+      || (campaign.finalLimits?.budgetMode === "limited" && campaign.finalLimits.budgetMinor != null)
+      || campaign.finalLimits?.benefitAmountCapMinor != null)) {
+      // A monetary budget/cap cannot bound point cost without an authoritative point valuation.
+      rejected.push({ campaignId: campaign.id, reason: "conflict-fail-closed", detail: "loyalty-budget-valuation" });
+      continue;
+    }
+    if (campaign.limits.budgetMinor !== null && campaign.limits.consumedMinor >= campaign.limits.budgetMinor) {
+      rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: null });
+      continue;
+    }
     const scopedModel = Array.isArray(campaign.rules);
     if (scopedModel && rules.length === 0) {
       rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "no-rules" });
@@ -252,7 +260,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const benefitMinor = outcomes.reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
     const hasAward = (outcome: import("./preview-model-rewards.ts").PreviewRewardOutcome) =>
       Boolean((outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded")
-      || (outcome.kind === "deferred-credit" && outcome.evidence.includes("credit-awaiting-net-basis"));
+      || (outcome.kind === "deferred-credit" && outcome.evidence.includes("credit-awaiting-net-basis"))
+      || (outcome.kind === "loyalty-points" && outcome.evidence.includes("loyalty-awaiting-net-basis"));
     if (benefitMinor <= 0 && !outcomes.some(hasAward)) {
       for (const outcome of outcomes) {
         if (outcome.kind === "shipping" && outcome.evidence.includes(PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER)) {
@@ -266,11 +275,15 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
           ? PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER
           : outcomes.some((outcome) => outcome.evidence.includes("credit-policy-invalid"))
             ? "credit-policy-invalid"
-            : null,
+            : outcomes.some((outcome) => outcome.evidence.includes("loyalty-policy-invalid"))
+              ? "loyalty-policy-invalid"
+              : outcomes.some((outcome) => outcome.evidence.includes("loyalty-cofunding-valuation"))
+                ? "loyalty-cofunding-valuation"
+                : null,
       });
       continue;
     }
-    const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0).sort((a, b) => b.benefitMinor - a.benefitMinor)[0] ?? outcomes[0]!;
+    const primary = outcomes.filter((outcome) => outcome.benefitMinor > 0 || outcome.points !== null).sort((a, b) => b.benefitMinor - a.benefitMinor)[0] ?? outcomes[0]!;
     candidates.push({ campaign: campaign, outcome: primary, matchedRules, entries, context: entries[0]!.context });
   }
 
@@ -279,6 +292,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       .reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
   const hasVersionedCredit = (candidate: PreviewCandidate): boolean =>
     candidate.entries.some((entry) => entry.rule.rewards.some((reward) => previewCreditIsVersioned(reward)));
+  const hasVersionedLoyalty = (candidate: PreviewCandidate): boolean =>
+    candidate.entries.some((entry) => entry.rule.rewards.some((reward) => previewLoyaltyIsVersioned(reward)));
 
   const winners: PreviewCandidate[] = [];
   const exclusive = candidates.filter((candidate) => candidate.campaign.stacking === "exclusive");
@@ -307,6 +322,13 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         }
         continue;
       }
+      if (members.length > 1 && members.some(hasVersionedLoyalty)) {
+        // Points have no monetary valuation; never let unknown-value points win or suppress a known reward.
+        for (const item of members) {
+          rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: `${groupKey}:loyalty-points-valuation` });
+        }
+        continue;
+      }
       const scored = members.map((member) => ({ member, benefit: benefitOf(member) }));
       const top = Math.max(...scored.map((item) => item.benefit));
       const tied = scored.filter((item) => item.benefit === top);
@@ -330,6 +352,8 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     if (bestOf.length > 0) {
       if (bestOf.length > 1 && bestOf.some(hasVersionedCredit)) {
         for (const item of bestOf) rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: "best-of:credit-net-basis" });
+      } else if (bestOf.length > 1 && bestOf.some(hasVersionedLoyalty)) {
+        for (const item of bestOf) rejected.push({ campaignId: item.campaign.id, reason: "conflict-fail-closed", detail: "best-of:loyalty-points-valuation" });
       } else {
         const scored = bestOf.map((member) => ({ member, benefit: benefitOf(member) }));
         const top = Math.max(...scored.map((item) => item.benefit));
@@ -370,6 +394,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   );
 
   const pendingCredits: Array<{ campaign: PreviewCampaign; reward: PreviewReward; context: PreviewRewardContext }> = [];
+  const pendingLoyalties: Array<{ campaign: PreviewCampaign; reward: PreviewReward; context: PreviewRewardContext }> = [];
   for (const candidate of ordered) {
     const campaign = candidate.campaign;
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
@@ -378,6 +403,11 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       if (previewCreditIsVersioned(reward)) {
         // Deferred until every direct merchandise discount has settled (order-independent net basis).
         pendingCredits.push({ campaign, reward, context: rewardContext });
+        continue;
+      }
+      if (previewLoyaltyIsVersioned(reward)) {
+        // Points are evaluated after direct merchandise discounts settle; they never change payable or cash funding.
+        pendingLoyalties.push({ campaign, reward, context: rewardContext });
         continue;
       }
       const outcome = previewComputeReward(reward, rewardContext);
@@ -499,6 +529,34 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     });
   }
 
+  // Versioned loyalty points settle after all direct discounts; point-only awards carry zero monetary benefit/funding and preserve payable.
+  for (const pending of pendingLoyalties) {
+    const { campaign, reward } = pending;
+    const outcome = previewComputeReward(reward, { ...pending.context, finalLineDiscountsMinor: lineDiscounts });
+    if (outcome.points === null || outcome.points <= 0 || outcome.benefitMinor !== 0 || outcome.affectsPayable) {
+      const detail = outcome.evidence.includes("loyalty-zero-net") ? "loyalty-zero-net"
+        : outcome.evidence.includes("loyalty-below-increment") ? "loyalty-below-increment"
+          : outcome.evidence.includes("loyalty-base-invalid") ? "loyalty-base-invalid"
+            : outcome.evidence.includes("loyalty-policy-invalid") ? "loyalty-policy-invalid"
+              : outcome.evidence.includes("loyalty-cofunding-valuation") ? "loyalty-cofunding-valuation"
+                : outcome.evidence.includes("loyalty-overflow") ? "loyalty-overflow" : "no-benefit";
+      rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:${detail}` });
+      continue;
+    }
+    fired.push({
+      campaignId: campaign.id,
+      campaignVersion: campaign.version,
+      rewardId: reward.id,
+      kind: reward.kind,
+      benefitMinor: 0,
+      payableBenefitMinor: 0,
+      allocations: [],
+      funding: { ...PREVIEW_ZERO_FUNDING },
+      points: outcome.points,
+      evidence: [...outcome.evidence],
+    });
+  }
+
   const lineResults = cart.lines.map((line) => {
     const subtotalMinor = previewLineTotal(line);
     const discountMinor = Math.min(subtotalMinor, lineDiscounts.get(line.id) ?? 0);
@@ -544,6 +602,10 @@ export function previewSimulationIsConsistent(result: PreviewSimulationResult): 
   if (result.order.payableMinor !== result.order.subtotalMinor - result.order.lineDiscountMinor + result.order.shippingBaseMinor - result.order.shippingDiscountMinor) return false;
   if (result.fired.some((reward) => reward.payableBenefitMinor < 0 || reward.payableBenefitMinor > reward.benefitMinor)) return false;
   if (result.fired.some((reward) => reward.kind === "deferred-credit" && reward.payableBenefitMinor !== 0)) return false;
+  if (result.fired.some((reward) => reward.kind === "loyalty-points" && reward.evidence.includes("loyalty-pending-program")
+    && (reward.payableBenefitMinor !== 0 || reward.benefitMinor !== 0
+      || reward.funding.platformMinor !== 0 || reward.funding.sellerMinor !== 0 || reward.funding.partnerMinor !== 0
+      || reward.points === null || reward.points <= 0))) return false;
   return result.lineResults.every((line) => line.discountMinor <= line.subtotalMinor);
 }
 

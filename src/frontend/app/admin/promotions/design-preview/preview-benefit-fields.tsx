@@ -315,17 +315,21 @@ export function PreviewLoyaltyFields({ reward, onChange, currencyLabel, currency
   const { registry, m } = useTexts();
   const culture = registry.locale.culture;
   const fmt = new Intl.NumberFormat(culture);
-  const [invalid, setInvalid] = useState({ points: false, amount: false });
+  // Per-field validity and raw invalid text survive mode switching/unmount so hidden input stays blocking.
+  const [invalid, setInvalid] = useState({ fixed: false, pointsPer: false, increment: false });
+  const [raw, setRaw] = useState<{ fixed: string | null; pointsPer: string | null; increment: string | null }>({ fixed: null, pointsPer: null, increment: null });
   const [legacyConfirm, setLegacyConfirm] = useState(false);
-  const activeInvalid = invalid.points || (reward.mode === "multiplier" && invalid.amount);
+  const incrementPrecisionBlocked = reward.mode === "multiplier" && currencyDecimals !== 0;
+  const activeInvalid = invalid.fixed || invalid.pointsPer || invalid.increment || incrementPrecisionBlocked;
   useEffect(() => { onInvalidChange?.(activeInvalid); }, [activeInvalid, onInvalidChange]);
   const setFieldInvalid = (field: keyof typeof invalid, value: boolean) => setInvalid(old => ({ ...old, [field]: value }));
+  const setFieldRaw = (field: keyof typeof raw, text: string | null) => setRaw(old => ({ ...old, [field]: text }));
   const patchDesign = (patch: Partial<NonNullable<typeof reward.design>>) => onChange({ ...reward, design: { ...reward.design, ...patch } });
   const segmentClass = (active: boolean) => "relative flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 py-2 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-primary " + (active ? "bg-surface text-primary font-semibold shadow-sm" : "text-muted hover:text-foreground");
   if (reward.design?.loyaltyVersion !== 2) {
     const repair = () => {
       onChange({ ...reward, multiplier: 1, design: { ...reward.design, loyaltyVersion: 2, incrementMinor: 0, pointsPerIncrement: 0, repeatEnabled: false, repeatStep: undefined, repeatCap: undefined } });
-      setInvalid({ points: false, amount: false }); setLegacyConfirm(false);
+      setInvalid({ fixed: false, pointsPer: false, increment: false }); setRaw({ fixed: null, pointsPer: null, increment: null }); setLegacyConfirm(false);
     };
     return <div className="space-y-3" data-testid="promotion-preview-loyalty">
       <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs text-warning">{m.lpLegacyNote}</p>
@@ -335,7 +339,8 @@ export function PreviewLoyaltyFields({ reward, onChange, currencyLabel, currency
         actions={<><Button type="button" tone="secondary" onClick={() => setLegacyConfirm(false)}>{m.cbLegacyRepairCancel}</Button><Button type="button" tone="primary" onClick={repair}>{m.cbLegacyRepairConfirm}</Button></>} />
     </div>;
   }
-  const points = reward.mode === "fixed" ? reward.fixedPoints : reward.design.pointsPerIncrement ?? 0;
+  const fixedPoints = reward.fixedPoints;
+  const pointsPer = reward.design.pointsPerIncrement ?? 0;
   return (
     <div className="space-y-4 text-start" data-testid="promotion-preview-loyalty">
       <fieldset className="min-w-0">
@@ -343,7 +348,7 @@ export function PreviewLoyaltyFields({ reward, onChange, currencyLabel, currency
         <div role="radiogroup" aria-label={m.lpCalculation} className="grid grid-cols-2 max-w-2xl rounded-xl border border-border bg-secondary/40 p-1">
           {([{value:"fixed",label:m.lpFixed},{value:"multiplier",label:m.lpSpendOption}] as const).map(option => (
             <label key={option.value} className={segmentClass(reward.mode === option.value)}>
-              <input className="sr-only" type="radio" name={reward.id + "-lp-mode"} checked={reward.mode === option.value} data-testid={reward.id + "-lp-mode-" + option.value} onChange={() => { setInvalid({points:false,amount:false}); onChange({...reward,mode:option.value}); }} />
+              <input className="sr-only" type="radio" name={reward.id + "-lp-mode"} checked={reward.mode === option.value} data-testid={reward.id + "-lp-mode-" + option.value} onChange={() => onChange({...reward,mode:option.value})} />
               {option.label}
             </label>
           ))}
@@ -353,16 +358,42 @@ export function PreviewLoyaltyFields({ reward, onChange, currencyLabel, currency
         {reward.mode === "multiplier" ? (
           <Field id={reward.id + "-lp-increment"} label={m.lpSpendAmount}>
             <MoneyInput value={reward.design.incrementMinor || null} culture={culture} decimalPlaces={currencyDecimals} suffix={currencyLabel || undefined} testId={reward.id + "-lp-increment"}
-              onInvalidTextChange={text => setFieldInvalid("amount", text !== null)}
-              onChange={(value, valid) => { const ok = valid && value !== null && Number.isFinite(value) && value > 0; setFieldInvalid("amount", !ok); if (valid) patchDesign({ incrementMinor:value ?? 0 }); }} />
+              invalidText={raw.increment}
+              onInvalidTextChange={text => { setFieldRaw("increment", text); setFieldInvalid("increment", text !== null); }}
+              onChange={(value, valid) => {
+                const ok = valid && value !== null && Number.isSafeInteger(value) && value > 0 && currencyDecimals === 0;
+                setFieldInvalid("increment", !ok);
+                if (valid) patchDesign({ incrementMinor: value ?? 0 });
+              }} />
           </Field>
         ) : null}
-        <Field id={reward.id + "-lp-points"} label={reward.mode === "fixed" ? m.lpFixed : m.lpPointsLabel}>
-          <MoneyInput key={reward.mode} value={points || null} culture={culture} decimalPlaces={0} testId={reward.id + "-lp-points"}
-            onInvalidTextChange={text => setFieldInvalid("points", text !== null)}
-            onChange={(value, valid) => { const ok = valid && value !== null && Number.isSafeInteger(value) && value > 0; setFieldInvalid("points", !ok); if (valid) { if (reward.mode === "fixed") onChange({...reward,fixedPoints:value ?? 0}); else patchDesign({pointsPerIncrement:value ?? 0}); } }} />
-        </Field>
+        {reward.mode === "fixed" ? (
+          <Field id={reward.id + "-lp-points"} label={m.lpFixed}>
+            <MoneyInput key="lp-points-fixed" value={fixedPoints || null} culture={culture} decimalPlaces={0} testId={reward.id + "-lp-points"}
+              invalidText={raw.fixed}
+              onInvalidTextChange={text => { setFieldRaw("fixed", text); setFieldInvalid("fixed", text !== null); }}
+              onChange={(value, valid) => {
+                const ok = valid && value !== null && Number.isSafeInteger(value) && value > 0;
+                setFieldInvalid("fixed", !ok);
+                if (valid) onChange({...reward,fixedPoints:value ?? 0});
+              }} />
+          </Field>
+        ) : (
+          <Field id={reward.id + "-lp-points"} label={m.lpPointsLabel}>
+            <MoneyInput key="lp-points-spend" value={pointsPer || null} culture={culture} decimalPlaces={0} testId={reward.id + "-lp-points"}
+              invalidText={raw.pointsPer}
+              onInvalidTextChange={text => { setFieldRaw("pointsPer", text); setFieldInvalid("pointsPer", text !== null); }}
+              onChange={(value, valid) => {
+                const ok = valid && value !== null && Number.isSafeInteger(value) && value > 0;
+                setFieldInvalid("pointsPer", !ok);
+                if (valid) patchDesign({ pointsPerIncrement: value ?? 0 });
+              }} />
+          </Field>
+        )}
       </div>
+      {reward.mode === "multiplier" && incrementPrecisionBlocked ? (
+        <p role="alert" className="text-xs text-danger" data-testid="loyalty-precision-unsupported">{m.lpInvalid}</p>
+      ) : null}
       <p role="note" className="text-xs text-muted">{m.lpReleaseNote}</p>
     </div>
   );

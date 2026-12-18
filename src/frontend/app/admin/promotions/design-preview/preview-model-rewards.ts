@@ -11,7 +11,7 @@ import {
 } from "./preview-fixed-combination.ts";
 import type { PreviewFacts } from "./preview-model-eval.ts";
 import type { PreviewFundedAmounts, PreviewFundingSplit } from "./preview-model-money.ts";
-import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate, previewApplyRate, previewFundingIsValid, previewSplitFunding } from "./preview-model-money.ts";
+import { PREVIEW_ZERO_FUNDING, previewAddFunding, previewAllocate, previewApplyRate, previewFundingIsValid, previewFundingMode, previewSplitFunding } from "./preview-model-money.ts";
 import type { PreviewTierMode, PreviewTierRow } from "./preview-model-tiers.ts";
 import {
   previewMarginalMoneyMinor,
@@ -374,6 +374,30 @@ export type PreviewRewardContext = {
 /** New versioned next-purchase credit authoring; legacy records (no creditVersion) keep their historical behaviour. */
 export function previewCreditIsVersioned(reward: PreviewReward): boolean {
   return reward.kind === "deferred-credit" && reward.design?.creditVersion === 2;
+}
+
+/** New versioned loyalty points authoring; legacy records keep their historical evaluator. */
+export function previewLoyaltyIsVersioned(reward: PreviewReward): boolean {
+  return reward.kind === "loyalty-points" && reward.design?.loyaltyVersion === 2;
+}
+
+/** Shared pure net eligible merchandise basis: gross line total minus actual direct merchandise discounts. */
+function previewNetEligibleMerchandise(
+  lines: readonly PreviewCartLine[],
+  discounts: ReadonlyMap<string, number>,
+): { ok: true; netBase: number; netByLine: Map<string, number> } | { ok: false } {
+  const netByLine = new Map<string, number>();
+  let netBase = 0;
+  for (const line of lines) {
+    const gross = previewLineTotal(line);
+    const discount = discounts.get(line.id) ?? 0;
+    if (!Number.isSafeInteger(gross) || gross < 0 || !Number.isFinite(discount) || discount < 0) return { ok: false };
+    const net = gross - Math.min(gross, discount);
+    netByLine.set(line.id, net);
+    netBase += net;
+  }
+  if (!Number.isSafeInteger(netBase) || netBase < 0) return { ok: false };
+  return { ok: true, netBase, netByLine };
 }
 
 export function previewScaleAllocations(allocations: PreviewLineAllocation[], targetMinor: number): PreviewLineAllocation[] {
@@ -872,24 +896,12 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         const lines = context.scopeOfferIds
           ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
           : [...context.lines];
-        const netByLine = new Map<string, number>();
-        let netBase = 0;
-        let baseValid = true;
-        for (const line of lines) {
-          const gross = previewLineTotal(line);
-          const discount = discounts.get(line.id) ?? 0;
-          if (!Number.isSafeInteger(gross) || gross < 0 || !Number.isFinite(discount) || discount < 0) {
-            baseValid = false;
-            break;
-          }
-          const net = gross - Math.min(gross, discount);
-          netByLine.set(line.id, net);
-          netBase += net;
-        }
-        if (!baseValid || !Number.isSafeInteger(netBase) || netBase < 0) {
+        const basis = previewNetEligibleMerchandise(lines, discounts);
+        if (!basis.ok) {
           evidence.push("credit-base-invalid");
           break;
         }
+        const { netBase, netByLine } = basis;
         creditBasisMinor = netBase;
         evidence.push("credit-basis:net-merchandise", `credit-net:${netBase}`);
         if (context.scopeOfferIds) evidence.push("scope-targets");
@@ -934,8 +946,70 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
     }
     case "loyalty-points": {
       if (reward.design?.loyaltyVersion === 2) {
-        // New terms must never fall through to the historical gross multiplier evaluator.
-        evidence.push("loyalty-v2-net-evaluator-pending");
+        const positiveInteger = (value: unknown): value is number =>
+          typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+        const fixed = reward.mode === "fixed";
+        const pointsPer = fixed ? reward.fixedPoints : reward.design.pointsPerIncrement;
+        const increment = reward.design.incrementMinor;
+        if ((!fixed && reward.mode !== "multiplier") || !positiveInteger(pointsPer)
+          || (!fixed && !positiveInteger(increment)) || reward.design.repeatEnabled === true) {
+          evidence.push("loyalty-policy-invalid");
+          break;
+        }
+        if (previewFundingMode(reward.funding) === "shared") {
+          // Point cost has no authoritative valuation, so shared co-funding cannot be split.
+          evidence.push("loyalty-cofunding-valuation");
+          break;
+        }
+        const discounts = context.finalLineDiscountsMinor;
+        if (!discounts) {
+          // Net basis depends on final direct merchandise discounts; never fall back to gross value.
+          evidence.push("loyalty-awaiting-net-basis");
+          break;
+        }
+        const lines = context.scopeOfferIds
+          ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId))
+          : [...context.lines];
+        const basis = previewNetEligibleMerchandise(lines, discounts);
+        if (!basis.ok) {
+          evidence.push("loyalty-base-invalid");
+          break;
+        }
+        evidence.push("loyalty-basis:net-merchandise", `loyalty-net:${basis.netBase}`);
+        if (context.scopeOfferIds) evidence.push("scope-targets");
+        if (basis.netBase <= 0 || lines.length === 0) {
+          evidence.push("loyalty-zero-net");
+          break;
+        }
+        let awarded = 0;
+        if (fixed) {
+          awarded = pointsPer;
+          evidence.push("points:fixed");
+        } else {
+          try {
+            const increments = BigInt(basis.netBase) / BigInt(increment!);
+            const total = increments * BigInt(pointsPer);
+            if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
+              evidence.push("loyalty-overflow");
+              break;
+            }
+            awarded = Number(total);
+          } catch {
+            evidence.push("loyalty-base-invalid");
+            break;
+          }
+          if (awarded <= 0) {
+            evidence.push("loyalty-below-increment");
+            break;
+          }
+          evidence.push("points:multiplier");
+        }
+        if (!Number.isSafeInteger(awarded) || awarded <= 0) {
+          evidence.push("loyalty-overflow");
+          break;
+        }
+        base.points = awarded;
+        evidence.push("loyalty-once", "loyalty-estimated", "loyalty-pending-program", "points-separate-from-monetary");
         break;
       }
       if (reward.mode === "multiplier") {

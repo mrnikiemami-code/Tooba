@@ -396,8 +396,9 @@ export function PreviewBenefitsWorkspace({
   };
 
   const empty = rewards.length === 0;
-  const creditDraftInvalid = dialog?.step === "edit" && dialog.type === "cashback"
-    && (moneyInvalid || previewBenefitBlockingIssues(dialog.draft, { currency, scopeManaged }).length > 0);
+  const creditDraftInvalid = dialog?.step === "edit"
+    && ((dialog.type === "cashback" || (dialog.type === "loyalty" && dialog.draft.kind === "loyalty-points" && dialog.draft.design?.loyaltyVersion === 2))
+      && (moneyInvalid || previewBenefitBlockingIssues(dialog.draft, { currency, scopeManaged }).length > 0));
   useEffect(() => {
     onEditorInvalidChange?.(creditDraftInvalid);
     return () => { onEditorInvalidChange?.(false); };
