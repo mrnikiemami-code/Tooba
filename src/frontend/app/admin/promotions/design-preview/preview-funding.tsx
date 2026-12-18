@@ -508,7 +508,7 @@ function PlanEditor({
               : validation.totalBps === 10_000
                 // The shares already sum to exactly 100%; only a row issue keeps it unsettled, so the
                 // status must say that — it must never claim the total is wrong when it is 100%.
-                ? promotionPreviewText(messages.fundingTotalCompletePending, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(1) })
+                ? promotionPreviewText(messages.fundingTotalCompletePending, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(100) })
                 : promotionPreviewText(messages.fundingTotalStatus, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(validation.totalBps / 100) })}
           </p>
           {planIssues.map((issue) => (
