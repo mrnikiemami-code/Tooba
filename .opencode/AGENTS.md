@@ -43,3 +43,11 @@ Accepting any task requires MEASURED proof, never "home page 200" alone:
 Single source of truth: `docs/opencode/test-infra/DEV-TEST-ENV.json`.
 One command: `scripts/dev/verify-dev-alignment.ps1` (returns non-zero on mismatch = auto-enforced).
 Harnesses MUST read config/env + runtime discovery; NEVER hardcode old ports/dbs/actor ids.
+
+## graphify
+
+This worktree maintains a local, zero-API-cost code knowledge graph at `graphify-out/graph.json` (`GRAPHIFY_BACKEND=none`, `graphify extract . --code-only`).
+- **Mandatory before analyzing any task**: When `graphify-out/graph.json` exists, run `graphify query "<question>" --budget 1200 --depth 2` (or `graphify path "<A>" "<B>"` / `graphify explain "<symbol>"` / `graphify affected "<symbol>"`) BEFORE broad `grep`/`glob`/`read` exploration, and include this rule in every subagent prompt.
+- **After source changes**: Run `graphify update .` (`GRAPHIFY_BACKEND=none`) for incremental AST-only refresh at zero API cost.
+- **Hygiene & authority**: Never read `graphify-out/graph.json` or `manifest.json` in full; keep `graphify-out/` gitignored (`TOOBA-GIT-HYGIENE.md`). Graphify is orientation only — confirm final claims in source, and keep all existing `AGENTS.md`, ECC, OpenSpec, and Tooba architecture guard rules authoritative.
+

@@ -12,36 +12,86 @@
 
 # ── Secrets and key material ──────────────────────────────────────────────────
 App_Data/
+**/App_Data/
+**/dataprotection-keys/
 secrets/
+.secrets/
 .credentials/
+.env
+.env.*
+**/appsettings*.json
+**/Properties/launchSettings.json
 *.snk
 *.pfx
 *.p12
 *.pem
 *.key
+*.cer
+*.crt
+*.der
+*.jks
+*.keystore
 
-# ── Dependencies / vendored third-party code ──────────────────────────────────
+# ── Dependencies / vendored third-party code & lockfiles ──────────────────────
 .pnpm-store/
+**/node_modules/
 **/wwwroot/lib/
+package-lock.json
+**/package-lock.json
+pnpm-lock.yaml
+**/pnpm-lock.yaml
+yarn.lock
+**/yarn.lock
+bun.lock
+bun.lockb
+
+# ── Caches (IDE, linter, test, bundler, browser) ──────────────────────────────
+.cache/
+**/.cache/
+.vs/
+**/.vs/
+.turbo/
+**/.turbo/
+.vite/
+.parcel-cache/
+.eslintcache
+coverage/
+**/coverage/
+.nyc_output/
+playwright-report/
+**/playwright-report/
+test-results/
+**/test-results/
+*.tsbuildinfo
 
 # ── Generated build output (.NET, Next.js, published/run trees) ───────────────
 **/bin/
 **/obj/
 **/Release/
 **/Debug/
+**/publish/
 .next/
+**/.next/
 .next-dev/
+**/.next-dev/
 dist/
+**/dist/
+build/
+**/build/
 out/
+**/out/
 .artifacts/
 artifacts/
 *.Designer.cs
 *.g.cs
+*.g.i.cs
 *.generated.cs
+*ModelSnapshot.cs
 *.AssemblyInfo.cs
 *.min.js
 *.min.css
 *.bundle.js
+*.map
 
 # ── Backups, temporary work/run trees, logs, dumps ────────────────────────────
 .tmp*
@@ -57,9 +107,20 @@ logs/
 *.bak
 *.zip
 
-# ── Non-source tool/runtime data ──────────────────────────────────────────────
+# ── Non-source tool/runtime data & generated task/evidence dumps ──────────────
+graphify-out/
+.claude/
+.cursor/
+.hermes/
 .opencode/
 open code/
 screens/
 iso-runs/
 prompts-local/
+measure-one.ps1
+docs/evidence/
+docs/architecture/evidence/
+docs/opencode/tasks/
+docs/opencode/smoke/
+docs/ai/tasks/
+scripts/capture-*.mjs

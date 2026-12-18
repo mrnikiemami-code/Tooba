@@ -39,3 +39,17 @@ Follow the owner-authorized mechanical-correction rule in `docs/opencode/ARCHITE
 
 ## Low-risk local corrections (v1.5.3)
 Follow the current delivery method: worker fixes mechanical and unambiguous local presentation/test-harness defects in the same goal. Architect retains substantive result semantics, data/security, domain, central locale and architecture repairs. No weakening assertions, bypassing dialogs, unsafe fixture cleanup or stopping independent safe cases. Exact separate correction/evidence commits required.
+
+## graphify
+
+This worktree maintains a local, zero-API-cost code knowledge graph at `graphify-out/graph.json` (built with `GRAPHIFY_BACKEND=none` and `graphify extract . --code-only`; scoped via `.graphifyignore`).
+
+When the user types `/graphify`, use the installed graphify skill (`.claude/skills/graphify/SKILL.md`, `.opencode/skills/graphify/SKILL.md`, `.hermes/skills/graphify/SKILL.md`, or `.cursor/rules/graphify.mdc`) before doing anything else.
+
+Mandatory rules (apply to Claude, Cursor, OpenCode, Hermes, and every spawned subagent/specialist):
+- **Orient from the graph BEFORE analyzing any task**: When `graphify-out/graph.json` exists, run `graphify query "<question>" --budget 1200 --depth 2` (or `graphify path "<A>" "<B>"`, `graphify explain "<symbol>"`, `graphify affected "<symbol>"`, `graphify god-nodes --top 10`) BEFORE your first raw `Read`, `Grep`, `Glob`, or shell file search, and include this requirement in every subagent/specialist prompt that explores code. Read raw source files only after graph orientation locates the target files/lines.
+- **Offline / zero API cost only**: Keep `GRAPHIFY_BACKEND=none` and `--code-only` (`graphify extract . --code-only` for initial/full build). Never send source, secrets, `.env`, or `appsettings*.json` to any external LLM/cloud service for graph extraction or labeling.
+- **Incremental update after source edits**: After modifying source code, run `graphify update .` (with `GRAPHIFY_BACKEND=none`) to incrementally refresh `graphify-out/graph.json` via local AST parsing with zero API cost.
+- **Token & Git hygiene**: Never read `graphify-out/graph.json` or `graphify-out/manifest.json` in full (use scoped `query`/`path`/`explain`; read `graphify-out/GRAPH_REPORT.md` only for broad hub review when needed). Keep `graphify-out/` gitignored per `docs/architecture/TOOBA-GIT-HYGIENE.md`; `.graphifyignore` stays versioned.
+- **Authority preserved (no rule override)**: Graphify is structural orientation, not authority. Always verify final claims in actual source files, and never override or weaken existing `AGENTS.md`, ECC, OpenSpec, `docs/opencode/iso-rules/*`, or Tooba architecture guards (`ArchitectureBoundaryTests`, `ARCHITECT-QUALITY-GATE.md`).
+
