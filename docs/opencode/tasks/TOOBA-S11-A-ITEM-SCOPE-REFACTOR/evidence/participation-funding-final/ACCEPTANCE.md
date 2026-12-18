@@ -60,5 +60,9 @@ Absent contracts remain out of scope and are not faked:
 - Loyalty valuation/club and operational settlement/ledger/reserve/wallet — none implemented or claimed.
 
 ## Closure
+- SOURCE_SHA (feature): `a9c06043d...`
+- SOURCE_SHA (display fix + extended matrix): `3d6814a04...`
+- EVIDENCE_SHA: `784a5215d02745bc7b35405f945a9fb97ec34a41` (evidence + this report)
+- REMOTE_SHA verified via `git ls-remote origin opencode/iso-agents-002` = `784a5215d02745bc7b35405f945a9fb97ec34a41` (fast-forward `03ce4582a..784a5215d`); a documentation addendum commit records this line afterward.
 - No destructive git operations; fast-forward push only; pre-existing dirty `.log` files and unrelated untracked `TOOBA-PROMOTION-*` artifacts left untouched.
 - Final status: `READY_FOR_OWNER_PARTICIPATION_FUNDING_UAT`.
