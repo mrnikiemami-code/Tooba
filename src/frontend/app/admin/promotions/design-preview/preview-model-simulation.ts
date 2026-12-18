@@ -15,6 +15,8 @@ import { PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER, previewComputeReward, previewCred
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import { previewItemScopeIssues, previewItemScopeMatchesLine, previewRewardUsesItemScope, previewRuleItemBearing } from "./preview-model-item-scope.ts";
 import { previewParticipationConsequence } from "./preview-model-participation.ts";
+import type { PreviewFundingContext } from "./preview-funding-model.ts";
+import { previewAttributeSellerMinor, previewCampaignFundingBlocker, previewFundingContextOf, previewRewardWithEffectiveFunding } from "./preview-funding-model.ts";
 
 export type PreviewRejectionReason =
   | "not-active"
@@ -62,6 +64,10 @@ export type PreviewFiredReward = {
   points: number | null;
   /** Versioned credit only: net eligible merchandise after final payable discounts. */
   creditBasisMinor?: number;
+  /** Seller share attributed line by line to the actual selling party of each eligible line. */
+  sellerAttribution?: Array<{ lineId: string; sellerId: string; amountMinor: number }>;
+  /** False when the seller share could not be attributed per line (no authoritative line split). */
+  sellerFundingReconciled?: boolean;
   evidence: string[];
 };
 
@@ -139,6 +145,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   const rejected: PreviewRejection[] = [];
   const evidence: PreviewSimulationResult["evidence"] = [];
   const candidates: PreviewCandidate[] = [];
+  /** One funding context per campaign; seller authorization is never inferred from ownership. */
+  const fundingContextOf = (campaign: PreviewCampaign): PreviewFundingContext =>
+    previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
 
   for (const campaign of campaigns) {
     if (campaign.status !== "active") {
@@ -178,6 +187,13 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     }
     if (campaign.limits.budgetMinor !== null && campaign.limits.consumedMinor >= campaign.limits.budgetMinor) {
       rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: null });
+      continue;
+    }
+    // An explicit v2 funding plan is a campaign precondition: if any benefit's effective plan is
+    // not settled, nothing may be paid. This is not a "no benefit" result — it is a hard block.
+    const fundingBlocker = previewCampaignFundingBlocker(campaign, fundingContextOf(campaign));
+    if (fundingBlocker) {
+      rejected.push({ campaignId: campaign.id, reason: "conflict-fail-closed", detail: fundingBlocker });
       continue;
     }
     const scopedModel = Array.isArray(campaign.rules);
@@ -256,7 +272,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       continue;
     }
     const matchedRules = entries.map((entry) => entry.rule);
-    const outcomes = entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)));
+    const fundingContext = fundingContextOf(campaign);
+    const effectiveOf = (reward: PreviewReward) => previewRewardWithEffectiveFunding(reward, campaign, fundingContext);
+    const outcomes = entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(effectiveOf(reward).reward, entry.context)));
     const benefitMinor = outcomes.reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
     const hasAward = (outcome: import("./preview-model-rewards.ts").PreviewRewardOutcome) =>
       Boolean((outcome.gifts && outcome.gifts.length > 0) || (outcome.giftItems && outcome.giftItems.length > 0) || outcome.giftChoice?.status === "awarded")
@@ -287,9 +305,12 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     candidates.push({ campaign: campaign, outcome: primary, matchedRules, entries, context: entries[0]!.context });
   }
 
-  const benefitOf = (candidate: PreviewCandidate): number =>
-    candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(reward, entry.context)))
+  const benefitOf = (candidate: PreviewCandidate): number => {
+    const fundingContext = fundingContextOf(candidate.campaign);
+    return candidate.entries
+      .flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(previewRewardWithEffectiveFunding(reward, candidate.campaign, fundingContext).reward, entry.context)))
       .reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
+  };
   const hasVersionedCredit = (candidate: PreviewCandidate): boolean =>
     candidate.entries.some((entry) => entry.rule.rewards.some((reward) => previewCreditIsVersioned(reward)));
   const hasVersionedLoyalty = (candidate: PreviewCandidate): boolean =>
@@ -393,21 +414,31 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     campaigns.map((campaign) => [campaign.id, previewLimitState(campaign.limits).budgetRemainingMinor]),
   );
 
-  const pendingCredits: Array<{ campaign: PreviewCampaign; reward: PreviewReward; context: PreviewRewardContext }> = [];
-  const pendingLoyalties: Array<{ campaign: PreviewCampaign; reward: PreviewReward; context: PreviewRewardContext }> = [];
+  const pendingCredits: Array<{ campaign: PreviewCampaign; reward: PreviewReward; effective: import("./preview-funding-model.ts").PreviewEffectiveFunding; context: PreviewRewardContext }> = [];
+  const pendingLoyalties: Array<{ campaign: PreviewCampaign; reward: PreviewReward; effective: import("./preview-funding-model.ts").PreviewEffectiveFunding; context: PreviewRewardContext }> = [];
   for (const candidate of ordered) {
     const campaign = candidate.campaign;
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
-    const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((reward) => ({ reward, context: entry.context })));
-    for (const { reward, context: rewardContext } of matchedRewards) {
+    const fundingContext = fundingContextOf(campaign);
+    const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((authored) => {
+      const { reward, effective } = previewRewardWithEffectiveFunding(authored, campaign, fundingContext);
+      return { reward, effective, context: entry.context };
+    }));
+    for (const { reward, effective, context: rewardContext } of matchedRewards) {
+      if (!effective.ok) {
+        // An explicit v2 plan that is not settled blocks the money it would fund; it never defaults
+        // to platform money. The precise reason is the first canonical funding issue.
+        rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:${effective.issues[0]?.code ?? "invalid-funding"}` });
+        continue;
+      }
       if (previewCreditIsVersioned(reward)) {
         // Deferred until every direct merchandise discount has settled (order-independent net basis).
-        pendingCredits.push({ campaign, reward, context: rewardContext });
+        pendingCredits.push({ campaign, reward, effective, context: rewardContext });
         continue;
       }
       if (previewLoyaltyIsVersioned(reward)) {
         // Points are evaluated after direct merchandise discounts settle; they never change payable or cash funding.
-        pendingLoyalties.push({ campaign, reward, context: rewardContext });
+        pendingLoyalties.push({ campaign, reward, effective, context: rewardContext });
         continue;
       }
       const outcome = previewComputeReward(reward, rewardContext);
@@ -465,6 +496,11 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       fundingTotal = previewAddFunding(fundingTotal, funding);
       benefitTotal += benefit;
       if (remainingBudget !== null) remainingBudget = Math.max(0, remainingBudget - benefit);
+      // Seller money is attributed to the actual selling party of each eligible line; a reward
+      // without a line split cannot reconcile a seller share and reports that explicitly.
+      const sellerSplit = allocations.length > 0
+        ? previewAttributeSellerMinor(allocations, (lineId) => cart.lines.find((line) => line.id === lineId)?.sellerPartyId ?? null, funding.sellerMinor)
+        : null;
       fired.push({
         campaignId: campaign.id,
         campaignVersion: campaign.version,
@@ -475,6 +511,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         allocations,
         funding,
         points: outcome.points,
+        ...(sellerSplit ? { sellerAttribution: sellerSplit.lines, sellerFundingReconciled: sellerSplit.reconciled } : {}),
         ...(outcome.gifts ? { gifts: outcome.gifts } : {}),
         ...(outcome.giftItems ? { giftItems: outcome.giftItems } : {}),
         ...(outcome.giftChoice ? { giftChoice: outcome.giftChoice } : {}),
@@ -514,6 +551,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     benefitTotal += benefit;
     if (remainingBudget !== null) remainingBudget = Math.max(0, remainingBudget - benefit);
     budgetRemaining.set(campaign.id, remainingBudget);
+    const sellerSplit = allocations.length > 0
+      ? previewAttributeSellerMinor(allocations, (lineId) => cart.lines.find((line) => line.id === lineId)?.sellerPartyId ?? null, funding.sellerMinor)
+      : null;
     fired.push({
       campaignId: campaign.id,
       campaignVersion: campaign.version,
@@ -524,6 +564,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       allocations,
       funding,
       points: outcome.points,
+      ...(sellerSplit ? { sellerAttribution: sellerSplit.lines, sellerFundingReconciled: sellerSplit.reconciled } : {}),
       ...(outcome.creditBasisMinor !== undefined ? { creditBasisMinor: outcome.creditBasisMinor } : {}),
       evidence: notes,
     });

@@ -228,7 +228,9 @@ function specModeNone(scope: PreviewItemScope | undefined | null): boolean {
 
 /** Resolves real display names for bounded seller candidate ids; never invents a fake name. */
 export function useSellerDisplayNames(sellerIds: readonly string[]): Record<string, string> {
-  const key = [...new Set(sellerIds)].filter(Boolean).slice(0, 20).join(",");
+  // Only real seller references are queryable: the reference endpoint keys on a seller GUID and rejects
+  // fixture ids with a 500. Fixture sellers already resolve from their local labels, so they are skipped.
+  const key = [...new Set(sellerIds)].filter(id => isItemScopeGuid(id)).slice(0, 20).join(",");
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
     const ids = key ? key.split(",") : [];

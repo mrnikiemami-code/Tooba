@@ -42,7 +42,7 @@ import { PreviewOfferDiscountsTab } from "./preview-offer-discounts-tab.tsx";
 import { PreviewReadOnly } from "./preview-readonly.tsx";
 import { PreviewItemsTab } from "./preview-items-tab.tsx";
 import {
-  previewActiveRule, previewActiveRuleId, previewSetActiveRule, previewUpdateActiveRule,
+  previewActiveRule, previewActiveRuleId, previewRuleList, previewSetActiveRule, previewUpdateActiveRule,
 } from "./preview-model-rules.ts";
 import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
@@ -52,7 +52,13 @@ import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from
 import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
 import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
-import { previewParticipationConsequence, previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
+import {
+  previewParticipationConsequence, previewMaterialTermsFingerprint, previewGiftValuationInputs,
+} from "./preview-model-participation.ts";
+import {
+  previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf, previewGiftRowsBlocking,
+  previewGiftValuationRows, previewPruneFundingV2,
+} from "./preview-funding-model.ts";
 import {
   previewQuantityConditionIssues, previewRepairQuantityCondition, previewSyncConditionQuantities,
 } from "./preview-quantity-condition.ts";
@@ -280,15 +286,18 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const nextId = `campaign-copy-${serial.current++}`;
     let base: PreviewCampaign;
     let nextFunding: PreviewCampaign["benefitFunding"];
+    let nextFundingV2: PreviewCampaign["benefitFundingV2"];
     if (Array.isArray(copy.rules)) {
       const cloned = previewCampaignWithClonedRules(copy, nextId);
       base = cloned;
       nextFunding = cloned.benefitFunding;
+      nextFundingV2 = cloned.benefitFundingV2;
     } else {
       // Independent benefit identity: new IDs, funding overrides remapped; only usage/reservation resets.
       const { rewards: clonedRewards, idMap } = previewCloneBenefitsForCampaign(copy.rewards, nextId);
       base = { ...copy, condition: copy.condition, rewards: clonedRewards };
       nextFunding = previewRemapBenefitFunding(copy.benefitFunding, idMap);
+      nextFundingV2 = previewPruneFundingV2(copy.benefitFundingV2, clonedRewards.map((reward) => reward.id), idMap);
     }
     const next: PreviewCampaign = {
       ...base,
@@ -297,6 +306,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       status: "draft",
       names: { ...copy.names, "lang-fa": `${previewTextFor(copy.names, "lang-fa")} (کپی)`, "lang-en": `${previewTextFor(copy.names, "lang-en")} (copy)` },
       benefitFunding: nextFunding,
+      benefitFundingV2: nextFundingV2,
       participation: undefined,
       limits: { ...copy.limits, usedTotal: 0, usedByCustomer: 0, consumedMinor: 0 },
       finalLimits: copy.finalLimits ? { ...copy.finalLimits, reservedMinor: 0, consumedMinor: 0, releasedMinor: 0 } : undefined,
@@ -414,8 +424,42 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     }
     if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
     if (Object.keys(limitsInvalid).length > 0) errors.push(pm.moneyInvalidInput);
+    errors.push(...fundingActivationErrors(draft));
     return [...new Set(errors)];
   };
+  /**
+   * One central activation gate across campaign default funding, per-benefit overrides, gift
+   * valuation authority and seller participation. Everything here is derived from the shared model,
+   * so switching tabs or remounting the funding UI cannot bypass it.
+   */
+  function fundingActivationErrors(campaign: PreviewCampaign): string[] {
+    const blockers: string[] = [];
+    const fundingContext = previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
+    if (previewCampaignFundingBlocker(campaign, fundingContext)) blockers.push(pm.fundingTabInvalid);
+    if (Array.isArray(campaign.rules)) {
+      for (const rule of campaign.rules) {
+        for (const reward of rule.rewards) {
+          const inputs = previewGiftValuationInputs(reward);
+          if (inputs.length === 0) continue;
+          const validation = previewEffectiveFunding(
+            { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
+            fundingContext,
+            reward.funding,
+          );
+          const rows = previewGiftValuationRows(inputs, validation.ok ? validation.split : null, reward.design, {
+            marketplaceEditable: false,
+            currency: campaign.currencyCode ?? null,
+          });
+          if (previewGiftRowsBlocking(rows)) blockers.push(`${pm.fundingTabGiftBlocked} (${pm.fundingPerBenefitTitle})`);
+        }
+      }
+      const consequence = resolvedParticipation?.consequence ?? previewParticipationConsequence(campaign, edition);
+      if (consequence.mode === "platform" && consequence.excluded.length > 0 && consequence.accepted.length === 0) {
+        blockers.push(pm.fundingTabParticipationBlocked);
+      }
+    }
+    return [...new Set(blockers)];
+  }
   const errors = draft && mode === "edit" ? validation() : [];
   // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
   const currencyLabel = draft?.currencyCode
@@ -598,14 +642,18 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   messages={m}
                   onChange={setRewards}
                   onDelete={(rewardId) => mutate((current) => {
+                    const prune = (campaign: PreviewCampaign) => ({
+                      benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, previewRuleList(campaign).flatMap((rule) => rule.rewards.map((reward) => reward.id))),
+                    });
                     if (Array.isArray(current.rules)) {
                       const rule = previewActiveRule(current);
                       if (!rule) return current;
                       const { rewards, benefitFunding } = previewRemoveBenefit(rule.rewards, current.benefitFunding, rewardId);
-                      return previewUpdateActiveRule({ ...current, benefitFunding }, { rewards });
+                      const next = previewUpdateActiveRule({ ...current, benefitFunding }, { rewards });
+                      return { ...next, ...prune(next) };
                     }
                     const { rewards, benefitFunding } = previewRemoveBenefit(current.rewards, current.benefitFunding, rewardId);
-                    return { ...current, rewards, benefitFunding };
+                    return { ...current, rewards, benefitFunding, ...prune({ ...current, rewards }) };
                   })}
                   itemScope={Array.isArray(draft.rules) ? previewActiveRule(draft)?.itemScope ?? previewEmptyItemScope() : undefined}
                   onItemScopeChange={Array.isArray(draft.rules) ? setItemScope : undefined}
@@ -616,6 +664,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
 
               {screen === "funding" ? (
                 <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward}
+                  currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
                   participation={resolvedParticipation?.consequence} materialFingerprint={resolvedParticipation?.fingerprint} />
               ) : null}
 

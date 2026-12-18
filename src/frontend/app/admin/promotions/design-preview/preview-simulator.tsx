@@ -16,6 +16,7 @@ import type { PreviewCampaign } from "./preview-model.ts";
 import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { previewParticipationConsequence, type PreviewParticipationConsequence, type PreviewParticipationIssueCode } from "./preview-model-participation.ts";
+import { previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf } from "./preview-funding-model.ts";
 import { previewIsLegacyRuleModel } from "./preview-model-rules.ts";
 import { useSellerDisplayNames, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import {
@@ -34,6 +35,25 @@ const freshInputs = (scenario: PreviewScenario): Inputs => ({
   basket: scenario.basket.map((line) => ({ ...line })),
   unknownFacts: [...scenario.unknownFacts],
 });
+
+/** Human family label for a benefit kind; never a reward id or internal kind string in the UI. */
+function benefitFamilyKey(kind: string, giftMode?: string): ScenarioKey {
+  switch (kind) {
+    case "line-percentage":
+    case "cart-percentage": return "familyPercentage";
+    case "quantity-tier":
+    case "spend-tier": return "familyTiered";
+    case "line-fixed":
+    case "cart-fixed": return "familyFixed";
+    case "line-target-price":
+    case "bundle-price": return "familySetPrice";
+    case "gift-line": return giftMode === "pack" ? "familyGiftBundle" : giftMode === "choice" ? "familyGiftChoice" : "familyGiftProduct";
+    case "shipping": return "familyShipping";
+    case "deferred-credit": return "familyCashback";
+    case "loyalty-points": return "familyLoyalty";
+    default: return "familyPercentage";
+  }
+}
 
 const SIM_PARTICIPATION_ISSUES = {
   "participation-deadline-missing": "participationDeadlineMissing",
@@ -129,6 +149,27 @@ export function PreviewSimulator({
   const result = scenario.result;
   const currencyCode = currency;
   const fmtMoney = (minor: number) => `${new Intl.NumberFormat(registry.locale.culture).format(Math.round(minor))} ${currencyCode}`;
+  const pct = (bps: number) => new Intl.NumberFormat(registry.locale.culture, { style: "percent", maximumFractionDigits: 2 }).format(bps / 10_000);
+
+  // The scenario numbers above are static fixtures. This block is the live draft: the same canonical
+  // effective-funding resolver the funding tab and the simulation engine use, evaluated against the
+  // current draft, so the reviewer sees the actual authored split (or an explicit fail-closed gate)
+  // rather than a sample. It never writes and never settles anything.
+  const liveFunding = useMemo(() => {
+    if (!campaign) return null;
+    const fundingContext = previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
+    const benefits = Array.isArray(campaign.rules) ? campaign.rules.flatMap((rule) => rule.rewards) : campaign.rewards;
+    const rows = benefits.map((reward) => ({
+      id: reward.id,
+      titleKey: benefitFamilyKey(reward.kind, reward.kind === "gift-line" ? reward.giftMode : undefined),
+      effective: previewEffectiveFunding(
+        { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
+        fundingContext,
+        reward.funding,
+      ),
+    }));
+    return { blocker: previewCampaignFundingBlocker(campaign, fundingContext), rows, authored: Boolean(campaign.fundingPlanV2) || Object.keys(campaign.benefitFundingV2 ?? {}).length > 0 };
+  }, [campaign, edition]);
 
   const apply = (next: PreviewScenario) => { setScenarioId(next.id); setInputs(freshInputs(next)); };
   const edit = (patch: Partial<Inputs>) => setInputs((current) => ({ ...current, ...patch }));
@@ -299,6 +340,27 @@ export function PreviewSimulator({
               {result.funding.length === 0 ? <p className="text-[11px] text-muted">{m.dash}</p> : null}
               {result.funding.map((row, index) => <p key={`${row.partyType}-${index}`} className="mt-0.5 text-[11px] text-muted">{row.partyType} — <span className="tabular-nums text-foreground">{fmtMoney(row.amountMinor)}</span></p>)}
               {result.pendingNote ? <p className="mt-1 text-[11px] text-warning">{text(result.pendingNote)}</p> : null}
+
+              {campaign && liveFunding ? (
+                <div className="mt-2 border-t border-border pt-2" data-testid="promotion-preview-sim-live-funding">
+                  <p className="text-[11px] font-bold text-foreground">{m.fundingSimLiveDraft}</p>
+                  {liveFunding.blocker ? (
+                    <p className="mt-0.5 text-[11px] font-bold text-danger" data-testid="promotion-preview-sim-live-blocked">{m.fundingSimLiveBlocked}</p>
+                  ) : !liveFunding.authored ? (
+                    <p className="mt-0.5 text-[11px] text-muted">{m.fundingSimLiveNone}</p>
+                  ) : liveFunding.rows.length === 0 ? (
+                    <p className="mt-0.5 text-[11px] text-muted">{m.dash}</p>
+                  ) : (
+                    liveFunding.rows.map((row) => (
+                      <p key={row.id} className="mt-0.5 text-[11px] text-muted" data-testid={`promotion-preview-sim-live-row-${row.id}`}>
+                        {text(row.titleKey)} — {row.effective.ok && row.effective.split
+                          ? `${m.fundingModePlatform} ${pct(row.effective.split.platformBps)} · ${m.fundingModeSeller} ${pct(row.effective.split.sellerBps)} · ${m.fundingModePartner} ${pct(row.effective.split.partnerBps)}`
+                          : m.fundingSimLiveBlocked}
+                      </p>
+                    ))
+                  )}
+                </div>
+              ) : null}
             </Card>
           </div>
 

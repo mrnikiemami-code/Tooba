@@ -4,6 +4,7 @@
  * Responses are visibly fixture-simulated; no real consent, notification or contract is claimed.
  */
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
+import { PREVIEW_NOW_ISO } from "./preview-model-base.ts";
 import { previewCampaignRules } from "./preview-model-campaign.ts";
 import type { PreviewItemScope, PreviewItemScopeContext } from "./preview-model-item-scope.ts";
 import { PREVIEW_ITEM_SCOPE_OFFERS, previewResolveItemScope } from "./preview-model-item-scope.ts";
@@ -12,6 +13,7 @@ import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } f
 import { PREVIEW_SHARED_BUNDLE, PREVIEW_PARTNERS, previewFundingPlanFor, previewResolveFundingPlan, type PreviewEdition, type PreviewFundingPlan } from "./preview-model-final-preview.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
+import type { PreviewGiftValuationRowInput } from "./preview-funding-model.ts";
 
 export type PreviewSellerResponse = "pending" | "accepted" | "declined" | "no-response";
 export type PreviewSellerParticipationRecord = { response: PreviewSellerResponse; acceptedTermsFingerprint?: string };
@@ -220,6 +222,9 @@ export function previewMaterialTermsFingerprint(campaign: PreviewCampaign, scope
     rules: previewCampaignRules(campaign).map((rule) => ({ id: rule.id, condition: rule.condition, rewards: rule.rewards, itemScope: rule.itemScope ?? null })),
     fundingPlan: campaign.fundingPlan ?? null,
     benefitFunding: campaign.benefitFunding ?? null,
+    // v2 funding is materially different from legacy: changing a share must invalidate acceptance.
+    fundingPlanV2: campaign.fundingPlanV2 ?? null,
+    benefitFundingV2: campaign.benefitFundingV2 ?? null,
     finalLimits: campaign.finalLimits ?? null,
     targetCustomers: campaign.targetCustomers ?? null,
     scopeFingerprints: scopeFingerprints ?? null,
@@ -242,13 +247,28 @@ export type PreviewResolvedParticipationInput = {
   scopeFingerprints?: Record<string, string | null | undefined>;
 };
 
-export function previewParticipationConsequence(campaign: PreviewCampaign, edition: PreviewEdition, resolved?: PreviewResolvedParticipationInput): PreviewParticipationConsequence {
+/** Gift-supply sellers derived from the campaign itself, independent of the Items-scope read path. */
+function campaignGiftSuppliers(campaign: PreviewCampaign): Set<string> {
+  const gift = new Set<string>();
+  for (const rule of previewCampaignRules(campaign)) for (const reward of rule.rewards) giftSupplierSellers(reward, gift);
+  return gift;
+}
+
+export function previewParticipationConsequence(campaign: PreviewCampaign, edition: PreviewEdition, resolved?: PreviewResolvedParticipationInput, nowIso: string = PREVIEW_NOW_ISO): PreviewParticipationConsequence {
   const scope = previewParticipationScope(campaign, edition);
   const useResolved = scope.mode === "platform" && resolved !== undefined;
+  // Resolved scope carries selling sellers only; gift-supply roles always come from the campaign so
+  // supplier-only sellers are never dropped (or granted selling permission) by the resolved path.
   const resolvedIds = useResolved ? [...new Set(resolved!.sellerIds)].sort() : [];
-  const candidates: PreviewParticipationCandidate[] = useResolved
-    ? resolvedIds.map((sellerId) => ({ sellerId, labels: previewSellerLabels(sellerId), roles: ["selling" as const] }))
-    : scope.candidates.map((sellerId) => ({ sellerId, labels: previewSellerLabels(sellerId), roles: scope.candidateRoles[sellerId] ?? [] }));
+  const giftSuppliers = scope.mode === "platform" ? campaignGiftSuppliers(campaign) : new Set<string>();
+  const candidateIds = useResolved ? [...new Set([...resolvedIds, ...giftSuppliers])].sort() : scope.candidates;
+  const candidates: PreviewParticipationCandidate[] = candidateIds.map((sellerId) => {
+    const roles: PreviewParticipationRole[] = [];
+    const selling = useResolved ? resolvedIds.includes(sellerId) : (scope.candidateRoles[sellerId] ?? []).includes("selling");
+    if (selling) roles.push("selling");
+    if (giftSuppliers.has(sellerId)) roles.push("gift-supplier");
+    return { sellerId, labels: previewSellerLabels(sellerId), roles };
+  });
   const candidatesPending = useResolved ? Boolean(resolved!.pending || resolved!.truncated) : scope.candidatesPending;
   const issues: PreviewParticipationIssueCode[] = [];
   if (scope.mode === "platform") {
@@ -262,18 +282,26 @@ export function previewParticipationConsequence(campaign: PreviewCampaign, editi
   const noResponse: string[] = [];
   const termsChanged: string[] = [];
   if (scope.mode === "seller-owned" && scope.sellerId) {
+    // The authenticated owner participates implicitly for its own authorized role only.
     accepted.push(scope.sellerId);
   } else if (scope.mode === "platform") {
+    const deadline = campaign.participation?.responseDeadline?.trim() ?? "";
+    const deadlineAt = Date.parse(deadline);
+    const nowAt = Date.parse(nowIso);
+    const windowClosed = Number.isFinite(deadlineAt) && Number.isFinite(nowAt) && nowAt >= deadlineAt;
     for (const sellerId of candidates.map(row => row.sellerId)) {
       const record = campaign.participation?.responses?.[sellerId];
-      if (!record) { pending.push(sellerId); continue; }
+      if (!record || record.response === "pending") {
+        // Pending is a real state only inside the window; after the cutoff it deterministically
+        // becomes «بدون پاسخ» rather than staying indefinitely pending.
+        if (windowClosed) noResponse.push(sellerId); else pending.push(sellerId);
+        continue;
+      }
       if (record.response === "accepted") {
-        if (record.acceptedTermsFingerprint && record.acceptedTermsFingerprint !== fingerprint) termsChanged.push(sellerId);
-        else if (!record.acceptedTermsFingerprint) termsChanged.push(sellerId);
+        if (!record.acceptedTermsFingerprint || record.acceptedTermsFingerprint !== fingerprint) termsChanged.push(sellerId);
         else accepted.push(sellerId);
       } else if (record.response === "declined") declined.push(sellerId);
-      else if (record.response === "no-response") noResponse.push(sellerId);
-      else pending.push(sellerId);
+      else noResponse.push(sellerId);
     }
     if (candidates.length > 0 && accepted.length === 0) issues.push("participation-no-accepted-sellers");
   }
@@ -326,6 +354,53 @@ export function previewGiftValuationIssues(campaign: PreviewCampaign, edition: P
   const amount = reward.design?.giftValuationMinor;
   if (amount === undefined || amount === null || !Number.isSafeInteger(amount) || amount <= 0) return ["gift-valuation-missing"];
   return [];
+}
+
+/**
+ * Distinct gift identities inside one reward, each with its own supplier. This is the granularity
+ * the funding valuation authority is evaluated at: one v2 collection may contain many offers,
+ * bundles and suppliers, so a single scalar on the reward is not sufficient.
+ */
+export function previewGiftValuationInputs(reward: PreviewReward): PreviewGiftValuationRowInput[] {
+  if (reward.kind !== "gift-line" && reward.kind !== "quantity-tier" && reward.kind !== "spend-tier") return [];
+  const rows: PreviewGiftValuationRowInput[] = [];
+  if (reward.kind === "gift-line" && previewGiftIsV2(reward.design)) {
+    for (const item of reward.design?.giftItems ?? []) {
+      if (!item || !item.key) continue;
+      rows.push({ key: item.key, title: item.productTitle, supplierId: item.sellerId?.trim() ? item.sellerId : null, supplierName: item.sellerName, quantity: item.quantity });
+    }
+    return rows;
+  }
+  if (reward.kind === "gift-line") {
+    if (reward.giftMode === "pack") {
+      for (const component of reward.components ?? []) {
+        rows.push({
+          key: `pack:${component.offerId}`, title: component.offerId,
+          supplierId: giftSupplierFromOffer(component.offerId), quantity: component.quantity,
+        });
+      }
+      return rows;
+    }
+    const offers = reward.giftMode === "choice"
+      ? [...(reward.choices ?? []), ...(reward.design?.choiceOptions ?? []).map((option) => option.offerId)]
+      : [reward.giftVariantId];
+    for (const offerId of offers) {
+      if (!offerId) continue;
+      rows.push({ key: `gift:${offerId}`, title: offerId, supplierId: giftSupplierFromOffer(offerId), quantity: reward.giftQty });
+    }
+    return rows;
+  }
+  // Tier gift components: only when the tier row carries an explicit gift identity.
+  for (const tier of reward.tiers) {
+    for (const benefit of tier.benefits ?? []) {
+      if (!benefit.giftOfferId) continue;
+      rows.push({
+        key: `${tier.id}:${benefit.giftOfferId}`, title: benefit.giftMeta?.productTitle ?? benefit.giftOfferId,
+        supplierId: giftSupplierFromOffer(benefit.giftOfferId), supplierName: benefit.giftMeta?.sellerName, quantity: benefit.giftQty ?? 1,
+      });
+    }
+  }
+  return rows;
 }
 
 export { PREVIEW_PARTNERS };

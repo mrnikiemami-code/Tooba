@@ -166,6 +166,11 @@ export type PreviewCampaign = {
   combinableWithCampaigns?: boolean;
   fundingPlan?: import("./preview-model-final-preview.ts").PreviewFundingPlan;
   benefitFunding?: Record<string, import("./preview-model-final-preview.ts").PreviewFundingPlan>;
+  /** Explicit v2 funding intent; legacy campaigns leave this absent and keep their historical split. */
+  fundingPlanV2?: import("./preview-funding-model.ts").PreviewFundingPlanV2;
+  benefitFundingV2?: Record<string, import("./preview-funding-model.ts").PreviewFundingPlanV2>;
+  /** Monotonic per-campaign serial for stable funding row ids (never array position). */
+  fundingRowSerial?: number;
   finalLimits?: import("./preview-model-final-preview.ts").PreviewFinalLimits;
   claimPolicy: PreviewClaimPolicy;
   couponCode: string | null;
