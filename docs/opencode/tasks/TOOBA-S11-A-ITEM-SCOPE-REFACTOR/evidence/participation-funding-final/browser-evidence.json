@@ -1,0 +1,267 @@
+{
+  "generatedAt": "2026-12-18T05:57:42.964Z",
+  "base": "http://127.0.0.1:3000",
+  "totals": {
+    "total": 51,
+    "pass": 51,
+    "fail": 0
+  },
+  "consoleErrors": [],
+  "checks": [
+    {
+      "id": "fa: single funding surface",
+      "pass": true
+    },
+    {
+      "id": "fa: no duplicate funding section",
+      "pass": true
+    },
+    {
+      "id": "fa: campaign funding panel",
+      "pass": true
+    },
+    {
+      "id": "fa: budget strip has 4 cells",
+      "pass": true,
+      "detail": 4
+    },
+    {
+      "id": "fa: per-benefit table",
+      "pass": true
+    },
+    {
+      "id": "fa: participation block",
+      "pass": true
+    },
+    {
+      "id": "fa: no raw UUID",
+      "pass": true
+    },
+    {
+      "id": "fa: no raw material hash",
+      "pass": true
+    },
+    {
+      "id": "fa: no IRR internals",
+      "pass": true
+    },
+    {
+      "id": "fa: no english internals (funding/share/allocation)",
+      "pass": true
+    },
+    {
+      "id": "fa 1440: no horizontal page overflow",
+      "pass": true,
+      "detail": {
+        "docH": 1329,
+        "winH": 900,
+        "bodyOverflowX": -17
+      }
+    },
+    {
+      "id": "fa: shared mode offered to platform admin",
+      "pass": true,
+      "detail": [
+        "platform",
+        "seller",
+        "partner",
+        "shared"
+      ]
+    },
+    {
+      "id": "fa: shared table appears",
+      "pass": true
+    },
+    {
+      "id": "fa: total status shown",
+      "pass": true
+    },
+    {
+      "id": "fa: total shows exact 100% requirement",
+      "pass": true,
+      "detail": "جمع سهم ها: 0٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: two shared rows exist",
+      "pass": true,
+      "detail": [
+        "fund-1-platform",
+        "fund-2-seller"
+      ]
+    },
+    {
+      "id": "fa: 60+40 accepted as exactly 100%",
+      "pass": true,
+      "detail": "جمع سهم ها دقیقاً 100٪ است."
+    },
+    {
+      "id": "fa: malformed raw text is preserved, not zeroed",
+      "pass": true,
+      "detail": "abc"
+    },
+    {
+      "id": "fa: row issue message shown",
+      "pass": true
+    },
+    {
+      "id": "fa: total is reported as not 100%",
+      "pass": true,
+      "detail": "جمع سهم ها: 60٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: negative rejected with row issue",
+      "pass": true
+    },
+    {
+      "id": "fa: over-100 rejected with row issue",
+      "pass": true
+    },
+    {
+      "id": "fa: cancel keeps shared mode and rows intact",
+      "pass": true,
+      "detail": {
+        "afterCancel": 2,
+        "modeAfterCancel": "shared"
+      }
+    },
+    {
+      "id": "fa: total 0 reported as not 100%",
+      "pass": true,
+      "detail": "جمع سهم ها: 0٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: total 90 rejected (not 100%)",
+      "pass": true,
+      "detail": "جمع سهم ها: 90٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: total 110 rejected (not 100%)",
+      "pass": true,
+      "detail": "جمع سهم ها: 110٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: third row added with a unique stable id",
+      "pass": true,
+      "detail": [
+        "funding-campaign-row-fund-1-platform-share",
+        "funding-campaign-row-fund-2-seller-share",
+        "funding-campaign-row-fund-3-partner-share"
+      ]
+    },
+    {
+      "id": "fa: 33.33+33.33+33.34 sums to exactly 100%",
+      "pass": true,
+      "detail": "جمع سهم ها: 100٪ — ایراد ردیف ها باید برطرف شود."
+    },
+    {
+      "id": "fa: removing the added row returns to bound rows",
+      "pass": true,
+      "detail": 2
+    },
+    {
+      "id": "fa: invalid funding blocks simulator",
+      "pass": true,
+      "detail": {
+        "sim": "شبیه ساز — پیش نمایش توضیحی همهٔ اعداد نمونه اند؛ هیچ quote، رزرو، کیف پول یا سفارش واقعی ساخته نمی شود. پلتفرم / فروشنده / شریک ترکیب کمپین ها: خاموش سناریوی نمونهٔ برچسب خورده پیامد مشارکت فروشندگان",
+        "liveBlocked": true
+      }
+    },
+    {
+      "id": "fa: repaired funding unblocks simulator",
+      "pass": true,
+      "detail": {
+        "repairedBlocked": false
+      }
+    },
+    {
+      "id": "fa: participation sample-only banner",
+      "pass": true
+    },
+    {
+      "id": "fa: deadline field present (jalali)",
+      "pass": true
+    },
+    {
+      "id": "fa: deadline time field present",
+      "pass": true
+    },
+    {
+      "id": "fa: search + status filter",
+      "pass": true
+    },
+    {
+      "id": "fa: non-overlapping counts line",
+      "pass": true,
+      "detail": "0 پذیرفته · 0 در انتظار · 0 رد کرده · 0 بدون پاسخ · 0 نیازمند تأیید مجدد"
+    },
+    {
+      "id": "en: english labels rendered",
+      "pass": true,
+      "detail": "Campaign funding Nothing real is saved, reserved or published. · No debt is assigned to an unauthorized party. Budget cap 10,000,000 Reserved 1,200,000 Consumed 3,400,000 Remaining 5,400,000 Budget (r"
+    },
+    {
+      "id": "en: no persian leakage",
+      "pass": true
+    },
+    {
+      "id": "en 1280: no horizontal overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "ru: cyrillic labels rendered",
+      "pass": true,
+      "detail": "Финансирование кампании Ничего реального не сохраняется, не резервируется и не публикуется. · Долг не переносится на неавторизованную сторону. Лимит бюджета 10 000 000 Зарезервировано 1 200 000 Израсх"
+    },
+    {
+      "id": "ru 1440: no horizontal overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "fa-390: no horizontal page overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "fa-390: funding surface visible",
+      "pass": true
+    },
+    {
+      "id": "fa-768: no horizontal page overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "fa-768: funding surface visible",
+      "pass": true
+    },
+    {
+      "id": "fa seller-owned: implicit seller status shown",
+      "pass": true,
+      "detail": "فروشندهٔ مالک به طور خودکار پذیرفته است. پذیرفته دیجی کالای نمونه فروشنده"
+    },
+    {
+      "id": "fa seller-owned: invitation UI is not shown",
+      "pass": true
+    },
+    {
+      "id": "fa seller-owned: no deadline field",
+      "pass": true
+    },
+    {
+      "id": "fa sim: funding card reflects split (not platform-only)",
+      "pass": true,
+      "detail": "تأمین مالی پیش نویس زنده (طبق مدل مؤثر) تخفیف درصدی — پلتفرم / فروشگاه 60٪ · فروشندهٔ کمپین 40٪ · شریک تجاری 0٪"
+    },
+    {
+      "id": "fa sim: live draft funding strip shows authored split",
+      "pass": true,
+      "detail": "تأمین مالی پیش نویس زنده (طبق مدل مؤثر) تخفیف درصدی — پلتفرم / فروشگاه 60٪ · فروشندهٔ کمپین 40٪ · شریک تجاری 0٪"
+    },
+    {
+      "id": "fa sim: live draft funding is not blocked when settled",
+      "pass": true
+    }
+  ]
+}
