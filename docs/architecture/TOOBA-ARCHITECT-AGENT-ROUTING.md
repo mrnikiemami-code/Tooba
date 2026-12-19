@@ -51,3 +51,6 @@ Owner explicitly requires all AQ-01..08 before design acceptance. Read docs/open
 
 ## Promotion R3B architect decision (2026-11-30)
 Read docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/domain-r3b/ARCHITECT-DESIGN-DECISIONS.md after R3B. Preserve trusted CommerceContext (Marketplace null tenant; SingleStore active string TenantId), existing Checkout Contracts root, legacy behavior and all existing OpenCode guards. P0 not accepted; incomplete CQRS and scale design remain. No new worker task automatically issued.
+
+## Paperclip-managed Tooba work — owner operating standard (2026-12-19)
+When assigned a Paperclip task on the existing `opencode/iso-agents-002` worktree, before dispatch/edits read `docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md` and the issued task/receipt requirements. Hermes coordinates the approved dependency queue, scope/resource leases, Git integration and test receipts as the architect's execution arm; all capable workers (including optional Cursor) may execute disjoint ready tasks. No self-dispatch, conflicting writes, or bypass of the original eight AQ criteria, actual guards, ECC, Graphify, architect review, owner UAT or Git hygiene. Scope-specific Paperclip scheduling/routing replaces only conflicting historical single-team/main routing; standalone protocols remain. Policy registration is not runtime activation.

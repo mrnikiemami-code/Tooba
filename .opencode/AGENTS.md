@@ -51,3 +51,6 @@ This worktree maintains a local, zero-API-cost code knowledge graph at `graphify
 - **After source changes**: Run `graphify update .` (`GRAPHIFY_BACKEND=none`) for incremental AST-only refresh at zero API cost.
 - **Hygiene & authority**: Never read `graphify-out/graph.json` or `manifest.json` in full; keep `graphify-out/` gitignored (`TOOBA-GIT-HYGIENE.md`). Graphify is orientation only — confirm final claims in source, and keep all existing `AGENTS.md`, ECC, OpenSpec, and Tooba architecture guard rules authoritative.
 
+
+## Paperclip-managed Tooba work — owner operating standard (2026-12-19)
+When assigned a Paperclip task on the existing `opencode/iso-agents-002` worktree, before dispatch/edits read `docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md` and the issued task/receipt requirements. Hermes coordinates the approved dependency queue, scope/resource leases, Git integration and test receipts as the architect's execution arm; all capable workers (including optional Cursor) may execute disjoint ready tasks. No self-dispatch, conflicting writes, or bypass of the original eight AQ criteria, actual guards, ECC, Graphify, architect review, owner UAT or Git hygiene. Scope-specific Paperclip scheduling/routing replaces only conflicting historical single-team/main routing; standalone protocols remain. Policy registration is not runtime activation.

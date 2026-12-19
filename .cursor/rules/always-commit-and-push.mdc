@@ -23,3 +23,6 @@ on `127.0.0.1:10808` (HTTP + SOCKS5) and does reach GitHub. This repo therefore 
 
 Use that scoped form (never a global proxy) so other hosts and repos stay direct. If a push still fails, test with
 `curl.exe -x socks5h://127.0.0.1:10808 https://github.com` before touching any git state.
+
+## Paperclip-mode exception — owner decision 2026-12-19
+For a verified Paperclip assignment in the existing `opencode/iso-agents-002` worktree ONLY, `docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md` governs Git integration: stage only assigned paths during Hermes-authorized exclusive Git index/commit/push lease; commit and fast-forward push only to `origin/opencode/iso-agents-002` (or hand off the owned diff to the authorized integrator for commit/push). **Never push main for this mode**, never change proxy settings, and never interfere with another worker's files. Original standalone Bridge/main instructions remain valid outside Paperclip. Do not claim delivered before the authorized commit/remote SHA is verified.
