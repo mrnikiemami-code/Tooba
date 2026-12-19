@@ -21,13 +21,23 @@ export type PreviewFundingMode = "platform" | "seller" | "partner" | "shared";
 export type PreviewAgreementStatus = "approved" | "pending" | "missing" | "expired" | "not-required";
 export const PREVIEW_FUNDING_MODES: readonly PreviewFundingMode[] = ["platform", "seller", "partner", "shared"];
 
-/** Partner identity/agreement is resolved from approved reference data, never authored in the UI. */
-export type PreviewPartnerReference = { id: string; labels: Record<string, string>; agreement: PreviewAgreementStatus };
+/**
+ * Partner identity is resolved from registered reference data, never authored in the UI. A
+ * commercial partner is a pre-established relationship maintained outside a campaign: only an
+ * active/eligible flag matters for new authoring. `agreement` survives solely for the legacy v1
+ * plan path and is never consulted for v2 selection.
+ */
+export type PreviewPartnerReference = { id: string; labels: Record<string, string>; agreement: PreviewAgreementStatus; active: boolean };
 export const PREVIEW_PARTNER_REFERENCES: readonly PreviewPartnerReference[] = PREVIEW_PARTNERS;
 
 export function previewPartnerReference(partnerId: string | null): PreviewPartnerReference | null {
   if (!partnerId) return null;
   return PREVIEW_PARTNER_REFERENCES.find((row) => row.id === partnerId) ?? null;
+}
+
+/** Registered partners eligible for NEW selection: active identities only, ineligible ones excluded. */
+export function previewSelectablePartners(): PreviewPartnerReference[] {
+  return PREVIEW_PARTNER_REFERENCES.filter((row) => row.active);
 }
 
 /* ————————————————————— plan shape (v2) ————————————————————— */
@@ -155,7 +165,7 @@ export type PreviewFundingIssueCode =
   | "funding-duplicate-role"
   | "funding-role-mismatch"
   | "funding-unknown-party"
-  | "funding-agreement-required"
+  | "funding-partner-inactive"
   | "funding-seller-unavailable"
   | "funding-unauthorized"
   | "funding-multi-partner-unsupported";
@@ -241,17 +251,22 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
 
     // Platform and seller rows are derived responsibilities: the platform is the marketplace/store
     // itself and the seller share is the selling seller of each actual eligible line (attributed per
-    // line after caps), never a manually picked identity. Partner rows need an explicit, verified
-    // reference; an unset partner is never defaulted. In shared mode a seller row may stay unbound —
+    // line after caps), never a manually picked identity. Partner rows need an explicit, registered
+    // identity; an unset partner is never defaulted. In shared mode a seller row may stay unbound —
     // it is the aggregate selling-seller dimension resolved per line; in single-party seller mode
     // the picker must still name the party.
+    //
+    // A commercial partner is a pre-established relationship maintained outside a campaign, so a
+    // selected partner needs only to be a registered, active/eligible identity. There is no
+    // per-campaign approval, expiry or pending cycle: an inactive registered partner is reported as
+    // inactive (never as an agreement error) and an unrecognized id is rejected fail-closed.
     const blank = row.partyId === null || row.partyId.trim() === "";
     if (row.partyType === "partner") {
       const partner = previewPartnerReference(row.partyId);
       if (!partner) {
         issues.push({ code: "funding-unknown-party", allocationId: row.id });
-      } else if (partner.agreement !== "approved") {
-        issues.push({ code: "funding-agreement-required", allocationId: row.id, partyId: partner.id });
+      } else if (!partner.active) {
+        issues.push({ code: "funding-partner-inactive", allocationId: row.id, partyId: partner.id });
       }
       // Duplicate partner identity is prohibited regardless of share (blank/zero included).
       if (!blank) {

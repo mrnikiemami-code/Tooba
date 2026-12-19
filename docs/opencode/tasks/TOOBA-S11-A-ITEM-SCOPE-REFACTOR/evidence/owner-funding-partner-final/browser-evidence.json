@@ -1,0 +1,212 @@
+{
+  "generatedAt": "2026-12-19T13:07:42.104Z",
+  "buildId": "GvZfqnK03FwlhKtxGI9fS",
+  "base": "http://127.0.0.1:3000",
+  "totals": {
+    "total": 38,
+    "pass": 38,
+    "fail": 0
+  },
+  "consoleErrors": [],
+  "checks": [
+    {
+      "id": "fa draft: Stage-1 definition-gap sentence shown",
+      "pass": true,
+      "detail": "ابتدا کالاهای مشمول کمپین را مشخص کنید. رفتن به کالاها"
+    },
+    {
+      "id": "fa draft: no fake eligible count while scope missing",
+      "pass": true
+    },
+    {
+      "id": "fa draft: no fake monitoring table in draft",
+      "pass": true
+    },
+    {
+      "id": "fa draft: optional Items navigation offered",
+      "pass": true
+    },
+    {
+      "id": "fa draft: Items nav opens the Items tab",
+      "pass": true
+    },
+    {
+      "id": "fa items: all-scope resolves to sellers",
+      "pass": true,
+      "detail": {
+        "status": "",
+        "sellers": "6"
+      }
+    },
+    {
+      "id": "fa stage2: eligible count from authoritative total",
+      "pass": true,
+      "detail": "فروشندگان مشمول: 6"
+    },
+    {
+      "id": "fa stage2: consent sentence shown",
+      "pass": true
+    },
+    {
+      "id": "fa stage2: deadline field present (jalali)",
+      "pass": true
+    },
+    {
+      "id": "fa stage2: send action present",
+      "pass": true
+    },
+    {
+      "id": "fa stage2: untouched draft has no hard deadline error",
+      "pass": true
+    },
+    {
+      "id": "fa stage2: no seller answer controls in business form",
+      "pass": true
+    },
+    {
+      "id": "fa stage2: read-only seller list has no raw UUID",
+      "pass": true,
+      "detail": "نام فروشنده فیلتر وضعیت همه پذیرفته در انتظار رد کرده بدون پاسخ نیازمند تأیید مجدد نام فروشنده نقش وضعیت نام در دسترس نیست فروشنده در انتظار نام در دسترس نیست ف"
+    },
+    {
+      "id": "fa stage2: read-only list has no response controls",
+      "pass": true
+    },
+    {
+      "id": "fa stage3: deadline-missing hint shown before send",
+      "pass": true
+    },
+    {
+      "id": "fa stage3: send is disabled while deadline missing",
+      "pass": true
+    },
+    {
+      "id": "fa stage3: Jalali deadline committed",
+      "pass": true,
+      "detail": "1404/10/01"
+    },
+    {
+      "id": "fa stage3: no red on untouched draft, only constraint text when relevant",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "fa stage4: send transitions to monitoring",
+      "pass": true,
+      "detail": "پاسخ فروشندگان 6 بدون پاسخ هیچ فروشنده ای شرایط را نپذیرفته است؛ کمپین فعال نمی شود. نام فروشنده فیلتر وضعیت همه پذیرفته"
+    },
+    {
+      "id": "fa stage4: useful totals rendered",
+      "pass": true
+    },
+    {
+      "id": "fa stage4: monitoring has no raw UUID",
+      "pass": true
+    },
+    {
+      "id": "fa stage4: no admin 'answer on behalf' controls",
+      "pass": true
+    },
+    {
+      "id": "fa: shared method offered",
+      "pass": true,
+      "detail": [
+        "platform",
+        "seller",
+        "partner",
+        "shared"
+      ]
+    },
+    {
+      "id": "fa funding: platform + four partners authored",
+      "pass": true,
+      "detail": [
+        "fund-1-platform",
+        "fund-3-partner",
+        "fund-4-partner",
+        "fund-5-partner",
+        "fund-6-partner"
+      ]
+    },
+    {
+      "id": "fa funding: inactive partner excluded from picker",
+      "pass": true,
+      "detail": [
+        "",
+        "partner-alpha",
+        "partner-beta"
+      ]
+    },
+    {
+      "id": "fa funding: 30+20+20+15+15 reads exactly 100%",
+      "pass": true,
+      "detail": "جمع سهم ها: 100٪"
+    },
+    {
+      "id": "fa funding: duplicate identity blocked (alpha not re-offered)",
+      "pass": true,
+      "detail": [
+        "",
+        "partner-beta",
+        "partner-gamma"
+      ]
+    },
+    {
+      "id": "fa sim: authored 30/20/20/15/15 split shown live in Simulator",
+      "pass": true,
+      "detail": "تخفیف درصدی — پلتفرم / فروشگاه 30٪ · شریک آلفا 20٪ · شریک گاما 20٪ · شریک دلتا 15٪ · شریک اپسیلون 15٪"
+    },
+    {
+      "id": "fa sim: per-partner money is either settled with named partners or explicitly unavailable",
+      "pass": true,
+      "detail": {
+        "settled": false,
+        "partnerMoneyNodes": 0,
+        "moneyUnavailable": true
+      }
+    },
+    {
+      "id": "fa sim: never a fabricated unreconciled warning on a draft",
+      "pass": true,
+      "detail": false
+    },
+    {
+      "id": "fa sim: seller-response scenario lives in Simulator",
+      "pass": true,
+      "detail": 1
+    },
+    {
+      "id": "en: english rendered, no persian leakage",
+      "pass": true,
+      "detail": "Campaign funding Funding method Platform / store Campaign seller Business partner Shared funding Platform / store 100% Benefit funding No benefit has a separate share to set. Seller participation Firs"
+    },
+    {
+      "id": "en: stage-1 copy localized (no Persian)",
+      "pass": true
+    },
+    {
+      "id": "en 1280: no horizontal overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "ru: cyrillic rendered",
+      "pass": true,
+      "detail": "Финансирование кампании Способ финансирования Платформа / магазин Продавец кампании Бизнес-партнёр Совместное финансирование Платформа / магазин 100 % Финансирование льгот Нет льготы с отдельной долей"
+    },
+    {
+      "id": "ru 1440: no horizontal overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "fa 390: no horizontal page overflow",
+      "pass": true,
+      "detail": -17
+    },
+    {
+      "id": "fa 390: participation block visible",
+      "pass": true
+    }
+  ]
+}

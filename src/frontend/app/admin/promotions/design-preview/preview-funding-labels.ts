@@ -28,7 +28,7 @@ export const ISSUE_KEYS = {
   "funding-duplicate-role": "fundingIssueDuplicateRole",
   "funding-role-mismatch": "fundingIssueRoleMismatch",
   "funding-unknown-party": "fundingIssueUnknownParty",
-  "funding-agreement-required": "fundingIssueAgreement",
+  "funding-partner-inactive": "fundingIssuePartnerInactive",
   "funding-seller-unavailable": "fundingIssueSellerUnavailable",
   "funding-unauthorized": "fundingIssueUnauthorized",
   "funding-multi-partner-unsupported": "fundingIssueMultiPartner",
@@ -53,6 +53,15 @@ export const MODE_KEYS = {
   partner: "fundingModePartner",
   shared: "fundingModeShared",
 } as const satisfies Record<PreviewFundingMode, keyof Messages>;
+
+// Plain per-row payer labels in the shared table: «پلتفرم» / «فروشنده کالا» / «شریک تجاری».
+// Distinct from MODE_KEYS (the method selector); MODE_KEYS wording is preserved for the selector,
+// the effective-split summaries and existing approved surfaces.
+export const PARTY_LABEL_KEYS = {
+  platform: "fundingPayerPlatform",
+  seller: "fundingPayerSeller",
+  partner: "fundingPayerPartner",
+} as const satisfies Record<PreviewFundingPartyType, keyof Messages>;
 
 export type CandidateStatus = "accepted" | "pending" | "declined" | "noResponse" | "changed";
 

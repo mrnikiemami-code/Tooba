@@ -1,0 +1,54 @@
+{
+  "task": "TOOBA-S11-A-ITEM-SCOPE-REFACTOR / OWNER-FUNDING-PARTNER-REGISTRY-SELLER-CONSENT-FINAL",
+  "purpose": "Screenshot proof is kept locally per hygiene; this manifest records their SHA-256 so the run is verifiable remotely without tracking raw PNGs.",
+  "recordedAt": "2026-12-19T13:08:52.762Z",
+  "buildId": "GvZfqnK03FwlhKtxGI9fS",
+  "count": 9,
+  "screenshots": [
+    {
+      "file": "screenshots/en-1280-funding.png",
+      "bytes": 66095,
+      "sha256": "08f5640e37589f10b1abd3b7c02c93e8cc660bbcc299d13b5ae3cd15a8c82d8e"
+    },
+    {
+      "file": "screenshots/fa-1440-funding-five-funders.png",
+      "bytes": 133137,
+      "sha256": "9af12a4513b8a4018f23a58fd88a85a0ba6edc15a01e4aab324acb3e1ed99e9a"
+    },
+    {
+      "file": "screenshots/fa-1440-simulator-money.png",
+      "bytes": 191274,
+      "sha256": "b43659c402d863dd2299eec5b922d6af1b22c6f04195c682bff4f0b4b9c85e94"
+    },
+    {
+      "file": "screenshots/fa-1440-stage1-scope-missing.png",
+      "bytes": 69123,
+      "sha256": "7f8e6064d7eae0d72418ac5b3994164b3de9d5e9378ff394b31c22b2ba9f92bb"
+    },
+    {
+      "file": "screenshots/fa-1440-stage2-ready.png",
+      "bytes": 86133,
+      "sha256": "bb7348c1c9dcceca948395cf2f71138adeb1a2b4c0f9a50eeb4f3a07739cb77b"
+    },
+    {
+      "file": "screenshots/fa-1440-stage2-seller-list.png",
+      "bytes": 107461,
+      "sha256": "f647ffe4ba01c7937050df12a581f695351161647a5049c8ef6311fb561c4899"
+    },
+    {
+      "file": "screenshots/fa-1440-stage4-monitoring.png",
+      "bytes": 106530,
+      "sha256": "1366fca59a0df217b340802a187306227a471fef61f06f7ff96e97fd2e15923b"
+    },
+    {
+      "file": "screenshots/fa-390-funding.png",
+      "bytes": 37451,
+      "sha256": "8db62a3eda925de39291140bd90d40ceeba21458ceb2e53bc5724d23cfed0acc"
+    },
+    {
+      "file": "screenshots/ru-1440-funding.png",
+      "bytes": 78786,
+      "sha256": "941dae31a35a56a92272ea0c1d91e60678d2a95683b8a7ea04f82f6070ff7e86"
+    }
+  ]
+}

@@ -577,6 +577,33 @@ test("G09: participation derives distinct sellers with roles, deadline rules and
   assert.ok(previewSimulationIsConsistent(sim));
 });
 
+test("G09/R3: scope resolution states are distinct — unconfigured, loading, failed vs a valid empty result", () => {
+  const campaign = scopedCampaign([{ id: "r1", rewards: [linePct("r1-b1", 1000)], itemScope: directScope(["sample-offer-1001"]) }]);
+  // No resolution passed: the synchronously-derived path; scopeUnconfigured/Failed/Loading all false.
+  const derived = previewParticipationConsequence(campaign, "marketplace-platform");
+  assert.equal(derived.scopeUnconfigured, false);
+  assert.equal(derived.scopeFailed, false);
+  // Unconfigured scope: a draft-definition gap, never an error or a 0/0/0 dashboard.
+  const unconfigured = previewParticipationConsequence(campaign, "marketplace-platform", { sellerIds: [], unconfigured: true, scopeFingerprints: {} });
+  assert.equal(unconfigured.scopeUnconfigured, true);
+  assert.equal(unconfigured.scopeFailed, false);
+  // Failed request: retryable, distinct from an empty valid result.
+  const failed = previewParticipationConsequence(campaign, "marketplace-platform", { sellerIds: [], failed: true, scopeFingerprints: {} });
+  assert.equal(failed.scopeFailed, true);
+  assert.equal(failed.scopeUnconfigured, false);
+  // Loading: distinct from a real empty result.
+  const loading = previewParticipationConsequence(campaign, "marketplace-platform", { sellerIds: [], pending: true, scopeFingerprints: {} });
+  assert.equal(loading.scopeLoading, true);
+  assert.equal(loading.scopeUnconfigured, false);
+  assert.equal(loading.scopeFailed, false);
+  // Ready empty: no gap/error/loading flags at all.
+  const empty = previewParticipationConsequence(campaign, "marketplace-platform", { sellerIds: [], candidateTotal: 0, scopeFingerprints: {} });
+  assert.equal(empty.scopeUnconfigured, false);
+  assert.equal(empty.scopeFailed, false);
+  assert.equal(empty.scopeLoading, false);
+  assert.equal(empty.candidateTotal, 0);
+});
+
 test("G09: funding stays exact 100% per actual benefit and rejects invalid splits", () => {
   const valid = previewFundingPlanFor("shared", "marketplace-platform");
   assert.deepEqual(previewFundingPlanIssues(valid, "marketplace-platform").issues, []);

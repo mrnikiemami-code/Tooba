@@ -8,6 +8,7 @@ import {
   PREVIEW_FULL_PLATFORM_FUNDING, previewNewGroup, previewSimulate, previewSimulationIsConsistent,
   type PreviewCampaign, type PreviewReward,
 } from "./preview-model.ts";
+import { previewFiredFundingByParty, previewSimulatedFundingByParty } from "./preview-model-simulation.ts";
 import type { PreviewCartFixture, PreviewCartLine } from "./preview-model-cart.ts";
 import type { PreviewConditionNode } from "./preview-model-conditions.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
@@ -21,7 +22,7 @@ import {
   previewFundingPartnerBreakdown, previewSplitPartnerMinor,
   previewGiftRowsBlocking, previewGiftValuationRows, previewGiftValueOf, previewLegacyPlanMode,
   previewNewFundingPlanV2, previewParseShareBps, previewPruneFundingV2, previewRewardWithEffectiveFunding,
-  previewValidateFundingPlan,
+  previewSelectablePartners, previewValidateFundingPlan,
   type PreviewFundingAllocationV2, type PreviewFundingPlanV2,
 } from "./preview-funding-model.ts";
 import { previewMaterialTermsFingerprint } from "./preview-model-participation.ts";
@@ -231,12 +232,22 @@ test("FUNDING shared seller row is a derived role: an unbound seller stays valid
   assert.ok(codes(plan("shared", [row(1, "platform", "platform", 6_000), row(2, "partner", null, 4_000)])).includes("funding-unknown-party"));
 });
 
-test("FUNDING partners: verified reference only, agreement read-only; multi-partner authoring allowed (settlement still fail-closed)", () => {
-  const approved = plan("partner", [row(1, "partner", "partner-alpha", 10_000)]);
-  assert.deepEqual(codes(approved), []);
-  // Expired agreement is blocking; the UI never lets the author flip it.
-  const expired = plan("partner", [row(1, "partner", "partner-beta", 10_000)]);
-  assert.ok(codes(expired).includes("funding-agreement-required"));
+test("FUNDING partners: registered active identity only; no per-campaign approval; multi-partner authoring allowed (settlement still fail-closed)", () => {
+  const registered = plan("partner", [row(1, "partner", "partner-alpha", 10_000)]);
+  assert.deepEqual(codes(registered), []);
+  // Beta is an ACTIVE registered sample: selection assumes the pre-established relationship, so no
+  // campaign-level approval/expiry error is ever produced (the fake fixture gate is gone).
+  const activeBeta = plan("partner", [row(1, "partner", "partner-beta", 10_000)]);
+  assert.deepEqual(codes(activeBeta), []);
+  assert.equal(codes(activeBeta).includes("funding-agreement-required"), false);
+  // An inactive registered identity is filtered from new selection and blocked explicitly as inactive.
+  const inactive = plan("partner", [row(1, "partner", "partner-zeta", 10_000)]);
+  assert.ok(codes(inactive).includes("funding-partner-inactive"));
+  assert.equal(codes(inactive).includes("funding-agreement-required"), false);
+  // `previewSelectablePartners` never offers an ineligible identity for a new pick.
+  const selectable = previewSelectablePartners().map((item) => item.id);
+  assert.equal(selectable.includes("partner-zeta"), false);
+  assert.equal(selectable.includes("partner-beta"), true);
   const unknown = plan("partner", [row(1, "partner", "partner-free-text", 10_000)]);
   assert.ok(codes(unknown).includes("funding-unknown-party"));
 
@@ -600,3 +611,69 @@ test("FUNDING prune: deleted or remapped benefits never leave orphan v2 override
 });
 
 
+
+/* ————————————————————— R4 actual simulated money per named partner ————————————————————— */
+
+test("FUNDING R4: 1,000,000 IRR splits into exact per-party simulated money", () => {
+  const cart = cartOf([cartLine("l1", "offer-1", 1_000_000, "seller-1")]);
+  const reward = linePct("b1", 10_000);
+  const shared = plan("shared", [
+    row(1, "platform", "platform", 3_000), row(2, "seller", "seller-1", 2_000),
+    row(3, "partner", "partner-gamma", 2_000), row(4, "partner", "partner-delta", 1_500), row(5, "partner", "partner-epsilon", 1_500),
+  ]);
+  const result = previewSimulate({
+    campaigns: [campaignWith([{ id: "r1", rewards: [reward], itemScope: allScope() }], { benefitFundingV2: { b1: shared } })],
+    cart, couponCode: null, edition: "marketplace-platform",
+  });
+  const fired = result.fired.find((item) => item.rewardId === "b1");
+  assert.ok(fired);
+  const byParty = previewFiredFundingByParty(fired!);
+  assert.equal(byParty.benefitMinor, 1_000_000);
+  assert.equal(byParty.platformMinor, 300_000);
+  assert.equal(byParty.sellerMinor, 200_000);
+  assert.equal(byParty.partnerMinor, 500_000);
+  const byPartner = Object.fromEntries(byParty.partners.map((item) => [item.partnerId, item.amountMinor]));
+  assert.deepEqual(byPartner, { "partner-gamma": 200_000, "partner-delta": 150_000, "partner-epsilon": 150_000 });
+  assert.equal(byParty.partners.reduce((sum, item) => sum + item.amountMinor, 0), 500_000);
+  assert.equal(byParty.reconciled, true);
+  // Aggregate reconciles to the same exact numbers and to the fired benefit.
+  const aggregate = previewSimulatedFundingByParty(result);
+  assert.equal(aggregate.platformMinor + aggregate.sellerMinor + aggregate.partnerMinor, 1_000_000);
+  assert.equal(aggregate.partnerMinor, 500_000);
+  assert.equal(aggregate.reconciled, true);
+  assert.ok(previewSimulationIsConsistent(result));
+});
+
+test("FUNDING R4: odd total keeps per-partner reconciliation exact at the minor unit", () => {
+  const cart = cartOf([cartLine("l1", "offer-1", 1_000_001, "seller-1")]);
+  const reward = linePct("b1", 10_000);
+  const shared = plan("shared", [
+    row(1, "platform", "platform", 3_000), row(2, "seller", "seller-1", 2_000),
+    row(3, "partner", "partner-gamma", 2_000), row(4, "partner", "partner-delta", 1_500), row(5, "partner", "partner-epsilon", 1_500),
+  ]);
+  const result = previewSimulate({
+    campaigns: [campaignWith([{ id: "r1", rewards: [reward], itemScope: allScope() }], { benefitFundingV2: { b1: shared } })],
+    cart, couponCode: null, edition: "marketplace-platform",
+  });
+  const fired = result.fired.find((item) => item.rewardId === "b1");
+  assert.ok(fired);
+  const byParty = previewFiredFundingByParty(fired!);
+  assert.equal(byParty.platformMinor + byParty.sellerMinor + byParty.partnerMinor, 1_000_001);
+  assert.equal(byParty.partners.reduce((sum, item) => sum + item.amountMinor, 0), byParty.partnerMinor);
+  assert.equal(byParty.reconciled, true);
+});
+
+test("FUNDING R4: a partner-free reward reports zero partner money, never a fabricated row", () => {
+  const cart = cartOf([cartLine("l1", "offer-1", 200_000, "seller-1")]);
+  const reward = linePct("b1", 1_000);
+  const result = previewSimulate({
+    campaigns: [campaignWith([{ id: "r1", rewards: [reward], itemScope: allScope() }])],
+    cart, couponCode: null, edition: "marketplace-platform",
+  });
+  const fired = result.fired.find((item) => item.rewardId === "b1");
+  assert.ok(fired);
+  const byParty = previewFiredFundingByParty(fired!);
+  assert.equal(byParty.partnerMinor, 0);
+  assert.deepEqual(byParty.partners, []);
+  assert.equal(byParty.reconciled, true);
+});

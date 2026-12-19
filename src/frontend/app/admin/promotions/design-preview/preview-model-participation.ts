@@ -21,6 +21,12 @@ export type PreviewParticipationState = {
   /** ISO date/time; must precede campaign start for marketplace campaigns. */
   responseDeadline?: string;
   responses?: Record<string, PreviewSellerParticipationRecord>;
+  /**
+   * Local design-preview marker only: set when the reviewer simulates sending the request to all
+   * relevant sellers as ONE action. It modeles the draft→monitoring stage transition without any
+   * real dispatch, scheduler, notification or network write. Absent on ordinary drafts (stage 2).
+   */
+  requestSentAt?: string;
 };
 
 export type PreviewParticipationRole = "selling" | "gift-supplier";
@@ -37,6 +43,12 @@ export type PreviewParticipationConsequence = {
   issues: PreviewParticipationIssueCode[];
   candidatesPending: boolean;
   candidateTotal?: number;
+  /** No relevant eligible scope configured yet — a draft-definition gap, not an error/zero state. */
+  scopeUnconfigured?: boolean;
+  /** The authoritative seller resolution request failed — a retryable request failure, not empty. */
+  scopeFailed?: boolean;
+  /** The authoritative seller resolution is still in flight — distinct from a valid empty result. */
+  scopeLoading?: boolean;
 };
 export type PreviewParticipationIssueCode =
   | "participation-deadline-missing" | "participation-deadline-invalid" | "participation-deadline-after-start"
@@ -242,6 +254,8 @@ export function previewMaterialTermsFingerprint(campaign: PreviewCampaign, scope
 export type PreviewResolvedParticipationInput = {
   sellerIds: string[];
   pending?: boolean;
+  failed?: boolean;
+  unconfigured?: boolean;
   truncated?: boolean;
   candidateTotal?: number;
   scopeFingerprints?: Record<string, string | null | undefined>;
@@ -306,7 +320,15 @@ export function previewParticipationConsequence(campaign: PreviewCampaign, editi
     if (candidates.length > 0 && accepted.length === 0) issues.push("participation-no-accepted-sellers");
   }
   const excluded = [...pending, ...declined, ...noResponse, ...termsChanged];
-  return { mode: scope.mode, candidates, accepted, pending, declined, noResponse, termsChanged, excluded, issues, candidatesPending, candidateTotal: useResolved ? resolved!.candidateTotal : scope.candidates.length };
+  return {
+    mode: scope.mode, candidates, accepted, pending, declined, noResponse, termsChanged, excluded, issues, candidatesPending,
+    candidateTotal: useResolved ? resolved!.candidateTotal : scope.candidates.length,
+    // Only meaningful for a platform campaign whose scope resolution is the source of truth; a
+    // seller-owned/implicit-store campaign has no external scope read to fail or leave unconfigured.
+    scopeUnconfigured: useResolved ? Boolean(resolved!.unconfigured) : false,
+    scopeFailed: useResolved ? Boolean(resolved!.failed) : false,
+    scopeLoading: useResolved ? Boolean(resolved!.pending) : Boolean(scope.candidatesPending),
+  };
 }
 
 /** Seller is admitted for execution only when accepted (implicit store always admitted). */

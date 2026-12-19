@@ -117,6 +117,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const [notice, setNotice] = useState("");
   const [limitsInvalid, setLimitsInvalid] = useState<Record<string, string>>({});
   const [creditEditorInvalid, setCreditEditorInvalid] = useState(false);
+  // User-initiated retry for a failed authoritative scope/seller read; bumps the resolver request key.
+  const [scopeRetryToken, setScopeRetryToken] = useState(0);
   const serial = useRef(1);
   const initial = useRef("");
   const m = previewMessages(locale);
@@ -127,7 +129,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   const scopeCurrency = draft?.currencyCode || "IRR";
   const currencyDecimals = currencies.find((row) => row.code === scopeCurrency)?.decimalPlaces ?? 0;
   const resolutionCampaign = draft ?? campaigns[0] ?? PREVIEW_CAMPAIGNS[0]!;
-  const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId);
+  const scopeResolutions = useCampaignItemScopeResolutions(resolutionCampaign, scopeCurrency, registry.locale.culture, sellerPreviewId, scopeRetryToken);
   const activeRuleForResolution = draft && Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
   const activeRuleScopeState = activeRuleForResolution ? scopeResolutions.byRuleId[activeRuleForResolution.id] : undefined;
   const resolvedParticipation = useMemo(() => {
@@ -135,6 +137,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const sellerIds: string[] = [];
     const scopeFingerprints: Record<string, string | null> = {};
     let pending = false;
+    let failed = false;
+    let unconfigured = false;
     let truncated = false;
     let candidateTotal = 0;
     for (const rule of draft.rules) {
@@ -148,13 +152,19 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
         } else {
           candidateTotal += state.result.sellerIds.length;
         }
+      } else if (state?.status === "unconfigured") {
+        // Not an error: the reviewer simply has not configured a relevant eligible scope yet.
+        unconfigured = true;
+      } else if (state?.status === "unavailable") {
+        failed = true;
       } else {
+        // loading (or a state not yet published for a configured rule)
         pending = true;
       }
     }
     const uniqueCount = new Set(sellerIds).size;
     const consequence = previewParticipationConsequence(draft, edition, {
-      sellerIds, pending, truncated,
+      sellerIds, pending, failed, unconfigured, truncated,
       candidateTotal: truncated ? Math.max(candidateTotal, uniqueCount) : uniqueCount,
       scopeFingerprints,
     });
@@ -665,7 +675,9 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               {screen === "funding" ? (
                 <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward}
                   currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
-                  participation={resolvedParticipation?.consequence} materialFingerprint={resolvedParticipation?.fingerprint} />
+                  participation={resolvedParticipation?.consequence} materialFingerprint={resolvedParticipation?.fingerprint}
+                  onRetryScope={() => setScopeRetryToken((token) => token + 1)}
+                  onNavigateItems={() => setScreen("items")} />
               ) : null}
 
               {screen === "limits" ? (
@@ -683,6 +695,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   campaign={draft}
                   participation={resolvedParticipation?.consequence}
                   activeScopeState={activeRuleScopeState}
+                  materialFingerprint={resolvedParticipation?.fingerprint}
+                  onSimulateResponse={(sellerId, state) => patch({ participation: { ...(draft.participation ?? {}), responses: { ...(draft.participation?.responses ?? {}), [sellerId]: state } } })}
                 />
               ) : null}
             </>

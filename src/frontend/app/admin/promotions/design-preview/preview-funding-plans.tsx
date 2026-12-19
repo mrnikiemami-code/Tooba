@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Badge, Button, Field, Input, MessageBox, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_PARTNER_REFERENCES, previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
+import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
-import { ISSUE_KEYS, MODE_KEYS, partnerReference, partnerLabel, agreementLabel, partyLabel, splitTextWithPartners, benefitTitle, benefitSummary } from "./preview-funding-labels.ts";
+import { ISSUE_KEYS, MODE_KEYS, PARTY_LABEL_KEYS, partnerLabel, partyLabel, splitTextWithPartners, benefitTitle, benefitSummary } from "./preview-funding-labels.ts";
 import type { Messages } from "./preview-funding-labels.ts";
 
 /* ————————————————————— plan editor ————————————————————— */
@@ -98,35 +98,18 @@ export function PlanEditor({
 
   return (
     <div className="min-w-0 space-y-2 rounded-ds border border-border p-2" data-testid={testId}>
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <p className="text-sm font-bold text-foreground">{messages.fundingPartyLabel}</p>
-        <Badge tone="info">
-          {context.edition === "single-store" ? messages.fundingEditionSingle : messages.fundingEditionMarket}
-        </Badge>
-      </div>
-
       <Field id={`${testId}-mode`} label={messages.fundingMethodLabel}>
         <Select value={mode} data-testid={`${testId}-mode`} onChange={(event) => requestMode(event.target.value as PreviewFundingMode)}>
           {allowedModes.map((option) => <option key={option} value={option}>{messages[MODE_KEYS[option]]}</option>)}
         </Select>
       </Field>
 
-      {singleParty && derived && !sellerPicker ? (
+      {singleParty && derived && !sellerPicker && mode !== "partner" ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/30 p-2" data-testid={`${testId}-derived`}>
-          <span className="text-[11px] text-muted">{messages.fundingPartyDerived}:</span>
           <span className="break-all text-xs font-bold text-foreground">
-            {mode === "partner"
-              ? (plan?.allocations[0]?.partyId
-                ? partnerLabel(plan.allocations[0].partyId, registry, messages)
-                : messages.fundingPartnerPick)
-              : partyLabel(derived.partyType, derived.partyId, sellerOptions, messages)}
+            {partyLabel(derived.partyType, derived.partyId, sellerOptions, messages)}
           </span>
           <Badge tone="neutral">{percentText(10_000)}</Badge>
-          {mode === "partner" && plan?.allocations[0]?.partyId ? (
-            <Badge tone={partnerReference(plan.allocations[0].partyId)?.agreement === "approved" ? "success" : "danger"}>
-              {agreementLabel(partnerReference(plan.allocations[0].partyId)?.agreement, messages)}
-            </Badge>
-          ) : null}
         </div>
       ) : null}
 
@@ -143,23 +126,15 @@ export function PlanEditor({
       ) : null}
 
       {singleParty && mode === "partner" && plan ? (
-        <div className="grid gap-1 rounded-lg border border-border p-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <Field id={`${testId}-partner`} label={messages.fundingPartnerPick}>
-            <Select value={plan.allocations[0]?.partyId ?? ""} data-testid={`${testId}-partner`}
-              onChange={(event) => updateRow(plan.allocations[0]!.id, { partyId: event.target.value || null })}>
-              <option value="">{messages.fundingPartnerPick}</option>
-              {PREVIEW_PARTNER_REFERENCES.map((item) => (
-                <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
-              ))}
-            </Select>
-          </Field>
-          <div className="pb-2">
-            <Badge tone={partnerReference(plan.allocations[0]?.partyId ?? null)?.agreement === "approved" ? "success" : "warning"}
-              data-testid={`${testId}-partner-agreement`}>
-              {messages.fundingAgreement}: {agreementLabel(partnerReference(plan.allocations[0]?.partyId ?? null)?.agreement, messages)}
-            </Badge>
-          </div>
-        </div>
+        <Field id={`${testId}-partner`} label={messages.fundingPartnerPick}>
+          <Select value={plan.allocations[0]?.partyId ?? ""} data-testid={`${testId}-partner`}
+            onChange={(event) => updateRow(plan.allocations[0]!.id, { partyId: event.target.value || null })}>
+            <option value="">{messages.fundingPartnerPick}</option>
+            {previewSelectablePartners().map((item) => (
+              <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
+            ))}
+          </Select>
+        </Field>
       ) : null}
 
       {!singleParty && plan ? (
@@ -167,10 +142,10 @@ export function PlanEditor({
           <table className="w-full min-w-[34rem] border-collapse text-[11px]">
             <thead>
               <tr className="text-muted">
-                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingPartyType}</th>
-                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingPartyIdentity}</th>
+                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingColPayer}</th>
+                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingColName}</th>
                 <th className="px-1.5 py-1 text-start font-bold">{messages.fundingShareField}</th>
-                <th className="px-1.5 py-1 text-start font-bold" />
+                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingColActions}</th>
               </tr>
             </thead>
             <tbody>
@@ -180,17 +155,18 @@ export function PlanEditor({
                 return (
                   <tr key={row.id} className="border-t border-border align-top" data-testid={`${testId}-row-${row.id}`}>
                     <td className="px-1.5 py-1.5">
-                      {/* Party type is a readable label, not an editable redundant dropdown. */}
+                      {/* Party type is a plain readable payer label, never an editable redundant
+                          dropdown or provider/identity vocabulary. */}
                       <span className="whitespace-nowrap font-bold text-foreground" data-testid={`${testId}-row-${row.id}-role`}>
-                        {messages[MODE_KEYS[row.partyType]]}
+                        {messages[PARTY_LABEL_KEYS[row.partyType]]}
                       </span>
                     </td>
                     <td className="px-1.5 py-1.5">
                       {row.partyType === "partner" ? (
-                        <Select value={row.partyId ?? ""} aria-label={messages.fundingPartnerPick} data-testid={`${testId}-row-${row.id}-party`}
+                        <Select value={row.partyId ?? ""} aria-label={messages.fundingColName} data-testid={`${testId}-row-${row.id}-party`}
                           onChange={(event) => updateRow(row.id, { partyId: event.target.value || null })}>
                           <option value="">{messages.fundingPartnerPick}</option>
-                          {PREVIEW_PARTNER_REFERENCES
+                          {previewSelectablePartners()
                             .filter((item) => item.id === row.partyId || !usedByOthers.has(item.id))
                             .map((item) => (
                               <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
@@ -345,9 +321,8 @@ export function BenefitFundingTable({
 
   return (
     <div className="min-w-0 space-y-2" data-testid="funding-benefits">
-      <h2 className="text-lg font-black text-foreground">{messages.fundingPerBenefitTitle}</h2>
-      <p className="text-[11px] text-muted">{messages.fundingSellerRoleNote}</p>
-      {benefits.length === 0 ? <p className="text-[11px] text-muted">{messages.issueNoBenefits}</p> : null}
+      <h2 className="text-lg font-black text-foreground">{messages.fundingBenefitSectionTitle}</h2>
+      {benefits.length === 0 ? <p className="text-[11px] text-muted">{messages.fundingNoBenefits}</p> : null}
       {benefits.length > 0 ? (
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse text-[11px]">
@@ -355,7 +330,7 @@ export function BenefitFundingTable({
               <tr className="text-muted">
                 <th className="px-1.5 py-1 text-start font-bold">{messages.fundingBenefitColumn}</th>
                 <th className="px-1.5 py-1 text-start font-bold">{messages.fundingDefaultColumn}</th>
-                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingEffectiveColumn}</th>
+                <th className="px-1.5 py-1 text-start font-bold">{messages.fundingAppliedColumn}</th>
                 <th className="px-1.5 py-1 text-start font-bold">{messages.fundingStatusColumn}</th>
                 <th className="px-1.5 py-1 text-start font-bold" />
               </tr>

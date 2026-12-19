@@ -107,6 +107,18 @@ const fa = {
   reasonFeature: "وابستگی فعال نیست",
   reasonQuote: "quote ارسال معتبر نیست",
   reasonCombo: "اجازهٔ ترکیب وجود ندارد",
+  simMoneyTitle: "پول شبیه‌سازی‌شده به تفکیک طرف",
+  simMoneyBenefit: "کل مزیت اعمال‌شده",
+  simMoneyUnavailable: "قابل محاسبه نیست",
+  simMoneyReconciled: "جمع دقیقاً برابر مبلغ مزیت است.",
+  simMoneyUnreconciled: "تفکیک دقیق طرف‌ها ممکن نشد؛ مبلغ نمایش داده نمی‌شود.",
+  simResponseTitle: "شبیه‌سازی پاسخ فروشنده",
+  simResponseNote: "این اقدام فقط دادهٔ نمونهٔ پیش‌نمایش را تغییر می‌دهد؛ هیچ اطلاع‌رسانی واقعی ارسال نمی‌شود.",
+  simResponseAction: "شبیه‌سازی پاسخ",
+  simResponseAccepted: "پذیرفته",
+  simResponseRejected: "رد کرده",
+  simResponsePending: "در انتظار",
+  simResponseClose: "بستن",
 } as const;
 
 export type PromotionSimulatorMessages = { readonly [K in keyof typeof fa]: string };
@@ -215,6 +227,18 @@ const en: PromotionSimulatorMessages = {
   reasonFeature: "A dependency is not active",
   reasonQuote: "The shipping quote is invalid",
   reasonCombo: "Combination is not permitted",
+  simMoneyTitle: "Simulated money by party",
+  simMoneyBenefit: "Total applied benefit",
+  simMoneyUnavailable: "Not computable",
+  simMoneyReconciled: "The total reconciles exactly to the applied benefit.",
+  simMoneyUnreconciled: "Exact per-party split is unavailable; no amount is shown.",
+  simResponseTitle: "Simulate seller response",
+  simResponseNote: "This action only changes preview sample data; no real notification is sent.",
+  simResponseAction: "Simulate response",
+  simResponseAccepted: "Accepted",
+  simResponseRejected: "Declined",
+  simResponsePending: "Pending",
+  simResponseClose: "Close",
 };
 
 const ru: PromotionSimulatorMessages = {
@@ -321,6 +345,18 @@ const ru: PromotionSimulatorMessages = {
   reasonFeature: "Зависимость неактивна",
   reasonQuote: "Котировка доставки некорректна",
   reasonCombo: "Комбинация не разрешена",
+  simMoneyTitle: "Смоделированные деньги по сторонам",
+  simMoneyBenefit: "Итоговая применённая выгода",
+  simMoneyUnavailable: "Не вычислимо",
+  simMoneyReconciled: "Итог точно равен применённой выгоде.",
+  simMoneyUnreconciled: "Точное разбиение по сторонам недоступно; сумма не показывается.",
+  simResponseTitle: "Симулировать ответ продавца",
+  simResponseNote: "Это действие меняет только демо-данные предпросмотра; реальные уведомления не отправляются.",
+  simResponseAction: "Симулировать ответ",
+  simResponseAccepted: "Принято",
+  simResponseRejected: "Отклонено",
+  simResponsePending: "Ожидание",
+  simResponseClose: "Закрыть",
 };
 
 const resources: Readonly<Record<string, PromotionSimulatorMessages>> = { fa, en, ru };

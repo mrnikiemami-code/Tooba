@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, Checkbox, Field, Input, Select } from "../../../../design-system";
+import { Badge, Button, Card, Checkbox, Field, Input, MessageBox, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionSimulatorMessagesFor, type PromotionSimulatorMessages } from "../../../../lib/i18n/promotion-simulator-messages.ts";
@@ -15,10 +15,13 @@ import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
-import { previewParticipationConsequence, type PreviewParticipationConsequence, type PreviewParticipationIssueCode } from "./preview-model-participation.ts";
+import { previewParticipationConsequence, type PreviewParticipationConsequence, type PreviewParticipationIssueCode, type PreviewSellerResponse } from "./preview-model-participation.ts";
 import { previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf } from "./preview-funding-model.ts";
 import { partnerLabel as fundingPartnerLabel } from "./preview-funding-labels.ts";
 import { previewIsLegacyRuleModel } from "./preview-model-rules.ts";
+import { previewSimulate, previewSimulatedFundingByParty } from "./preview-model-simulation.ts";
+import { previewCart } from "./preview-fixtures.ts";
+import type { PreviewCartFixture } from "./preview-model-cart.ts";
 import { useSellerDisplayNames, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import {
   PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioById, previewScenarioInputs,
@@ -64,10 +67,12 @@ const SIM_PARTICIPATION_ISSUES = {
   "participation-no-accepted-sellers": "participationIssueNoAccepted",
 } as const satisfies Record<PreviewParticipationIssueCode, keyof ReturnType<typeof promotionPreviewMessagesFor>>;
 
-function PreviewSimParticipationCard({ campaign, edition, participation, activeScopeState }: { campaign: PreviewCampaign; edition: PreviewEdition; participation?: PreviewParticipationConsequence; activeScopeState?: ItemScopeResolutionState }) {
+function PreviewSimParticipationCard({ campaign, edition, participation, activeScopeState, materialFingerprint, onSimulateResponse }: { campaign: PreviewCampaign; edition: PreviewEdition; participation?: PreviewParticipationConsequence; activeScopeState?: ItemScopeResolutionState; materialFingerprint?: string; onSimulateResponse?: (sellerId: string, state: { response: PreviewSellerResponse; acceptedTermsFingerprint?: string }) => void }) {
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
+  const s = promotionSimulatorMessagesFor(registry.locale.culture);
   const fmt = new Intl.NumberFormat(registry.locale.culture);
+  const [simulate, setSimulate] = useState<string | null>(null);
   const consequence = participation ?? previewParticipationConsequence(campaign, edition);
   const legacy = previewIsLegacyRuleModel(campaign);
   const sellerNames = useSellerDisplayNames(consequence.candidates.map(candidate => candidate.sellerId), registry.locale.culture);
@@ -79,6 +84,14 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
   const excluded = consequence.excluded;
   const countText = (value: number) => fmt.format(value);
   const scopeReady = activeScopeState?.status === "ready" && activeScopeState.result.status === "valid";
+  const simulateCandidate = simulate ? consequence.candidates.find(row => row.sellerId === simulate) ?? null : null;
+  const setResponse = (sellerId: string, response: PreviewSellerResponse) => {
+    if (!onSimulateResponse) return;
+    onSimulateResponse(sellerId, response === "accepted"
+      ? { response, acceptedTermsFingerprint: materialFingerprint ?? "" }
+      : { response });
+    setSimulate(null);
+  };
   return (
     <Card className="!p-3">
       <div data-testid="promotion-preview-sim-participation">
@@ -122,13 +135,46 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
             </div>
           )}
         </div>
+        {/* Scenario-only seller response simulation — never in the business form, never on the
+            seller's behalf in the real workflow. Changes local preview sample data only. */}
+        {consequence.mode === "platform" && onSimulateResponse && consequence.candidates.length > 0 ? (
+          <div className="mt-2 border-t border-border pt-2" data-testid="sim-response-controls">
+            <p className="text-[11px] font-bold text-foreground">{s.simResponseTitle}</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {consequence.candidates.slice(0, 8).map((candidate) => (
+                <Button key={candidate.sellerId} type="button" tone="secondary" className="min-h-8 px-2 text-[11px]"
+                  data-testid={`sim-response-${candidate.sellerId}`} onClick={() => setSimulate(candidate.sellerId)}>
+                  {s.simResponseAction}: {nameOf(candidate.sellerId)}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <MessageBox
+          open={simulateCandidate !== null}
+          title={s.simResponseTitle}
+          text={s.simResponseNote}
+          closeLabel={s.simResponseClose}
+          testId="sim-response-dialog"
+          onClose={() => setSimulate(null)}
+          actions={simulateCandidate ? (
+            <>
+              <Button type="button" tone="secondary" className="min-h-9 px-2 text-[11px]" data-testid="sim-response-pending"
+                onClick={() => setResponse(simulateCandidate.sellerId, "pending")}>{s.simResponsePending}</Button>
+              <Button type="button" tone="ghost" className="min-h-9 px-2 text-[11px]" data-testid="sim-response-declined"
+                onClick={() => setResponse(simulateCandidate.sellerId, "declined")}>{s.simResponseRejected}</Button>
+              <Button type="button" className="min-h-9 px-2 text-[11px]" data-testid="sim-response-accepted"
+                onClick={() => setResponse(simulateCandidate.sellerId, "accepted")}>{s.simResponseAccepted}</Button>
+            </>
+          ) : null}
+        />
       </div>
     </Card>
   );
 }
 
 export function PreviewSimulator({
-  currency, edition, comboEnabled, onComboChange, campaign, participation, activeScopeState,
+  currency, edition, comboEnabled, onComboChange, campaign, participation, activeScopeState, materialFingerprint, onSimulateResponse,
 }: {
   currency: string;
   edition: PreviewEdition;
@@ -137,6 +183,8 @@ export function PreviewSimulator({
   campaign?: PreviewCampaign;
   participation?: PreviewParticipationConsequence;
   activeScopeState?: ItemScopeResolutionState;
+  materialFingerprint?: string;
+  onSimulateResponse?: (sellerId: string, state: { response: PreviewSellerResponse; acceptedTermsFingerprint?: string }) => void;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -172,6 +220,38 @@ export function PreviewSimulator({
     return { blocker: previewCampaignFundingBlocker(campaign, fundingContext), rows, authored: Boolean(campaign.fundingPlanV2) || Object.keys(campaign.benefitFundingV2 ?? {}).length > 0 };
   }, [campaign, edition]);
 
+  // Actual simulated money for the current draft: the same canonical previewSimulate engine that
+  // enforces conditions, caps, floors, seller admission and exact splits. Money shown here is the
+  // real canonical outcome (after cap/floor), itemized per named partner via the reconciled
+  // partnerAttribution — never the sample fixture total multiplied by current percentages.
+  const liveSimulation = useMemo(() => {
+    if (!campaign) return null;
+    const lines = inputs.basket.map((line, index) => {
+      const offer = PREVIEW_OFFERS.find((row) => row.id === line.offerId);
+      return {
+        id: `sim-line-${index}`,
+        offerId: line.offerId,
+        variantId: line.variantId,
+        categoryId: offer?.categoryId ?? "cat-general",
+        brandId: offer?.brandId ?? "brand-general",
+        sellerPartyId: line.sellerId,
+        unitPriceMinor: line.unitPriceMinor,
+        quantity: line.quantity,
+        titles: { "lang-en": offer?.labels["lang-en"] ?? line.offerId },
+      };
+    });
+    const cart: PreviewCartFixture = {
+      ...previewCart("cart-simulator"),
+      lines,
+      shippingCostMinor: inputs.shipping.costMinor,
+      shippingMethod: inputs.shipping.method,
+      market: inputs.market,
+      salesChannel: inputs.channel,
+    };
+    const simulated = previewSimulate({ campaigns: [campaign], cart, couponCode: inputs.coupon || null, edition });
+    return { summary: previewSimulatedFundingByParty(simulated), firedCount: simulated.fired.length };
+  }, [campaign, edition, inputs]);
+
   const apply = (next: PreviewScenario) => { setScenarioId(next.id); setInputs(freshInputs(next)); };
   const edit = (patch: Partial<Inputs>) => setInputs((current) => ({ ...current, ...patch }));
   const editLine = (index: number, patch: Partial<ScenarioBasketLine>) =>
@@ -198,7 +278,7 @@ export function PreviewSimulator({
         </div>
       </div>
 
-      {campaign ? <PreviewSimParticipationCard campaign={campaign} edition={edition} participation={participation} activeScopeState={activeScopeState} /> : null}
+      {campaign ? <PreviewSimParticipationCard campaign={campaign} edition={edition} participation={participation} activeScopeState={activeScopeState} materialFingerprint={materialFingerprint} onSimulateResponse={onSimulateResponse} /> : null}
 
       <Card className="!p-3" data-testid="promotion-preview-sim-scenario">
         <div className="flex flex-wrap items-end gap-2">
@@ -369,6 +449,48 @@ export function PreviewSimulator({
               ) : null}
             </Card>
           </div>
+
+          {campaign && liveSimulation ? (
+            <Card className="!p-3" data-testid="promotion-preview-sim-actual-money">
+              <p className="text-[11px] font-bold text-foreground">{s.simMoneyTitle}</p>
+              <p className="mt-0.5 text-[11px] text-muted tabular-nums">
+                {s.simMoneyBenefit}: <span className="font-bold text-foreground">{fmtMoney(liveSimulation.summary.benefitMinor)}</span>
+                {liveSimulation.firedCount === 0 ? ` · ${m.fundingSimLiveBlocked}` : ""}
+              </p>
+              {liveSimulation.firedCount > 0 && liveSimulation.summary.reconciled ? (
+                <div className="mt-1 space-y-0.5 text-[11px]">
+                  {([
+                    { key: "platform", label: m.fundingPayerPlatform, amountMinor: liveSimulation.summary.platformMinor },
+                    { key: "seller", label: m.fundingPayerSeller, amountMinor: liveSimulation.summary.sellerMinor },
+                    ...liveSimulation.summary.partners.map((partner) => ({
+                      key: `partner-${partner.partnerId}`,
+                      label: fundingPartnerLabel(partner.partnerId, registry, m),
+                      amountMinor: partner.amountMinor,
+                      partnerId: partner.partnerId,
+                    })),
+                  ] as Array<{ key: string; label: string; amountMinor: number; partnerId?: string }>).map((row) => (
+                    <p key={row.key} className="flex items-center justify-between gap-2" data-testid={row.partnerId ? `sim-money-partner-${row.partnerId}` : `sim-money-${row.key}`}>
+                      <span className="text-muted">{row.label}</span>
+                      <span className="tabular-nums text-foreground">
+                        {liveSimulation.summary.benefitMinor > 0 ? `${pct(Math.round((row.amountMinor * 10_000) / liveSimulation.summary.benefitMinor))} · ` : ""}{fmtMoney(row.amountMinor)}
+                      </span>
+                    </p>
+                  ))}
+                  {liveSimulation.summary.partners.length === 0 && liveSimulation.summary.partnerMinor > 0 ? (
+                    <p className="flex items-center justify-between gap-2">
+                      <span className="text-muted">{m.fundingPayerPartner}</span>
+                      <span className="tabular-nums text-foreground">{fmtMoney(liveSimulation.summary.partnerMinor)}</span>
+                    </p>
+                  ) : null}
+                  <p className="pt-0.5 text-[10px] text-muted">{s.simMoneyReconciled}</p>
+                </div>
+              ) : liveSimulation.firedCount > 0 ? (
+                <p className="mt-1 text-[11px] text-warning" data-testid="sim-money-unreconciled">{s.simMoneyUnreconciled}</p>
+              ) : (
+                <p className="mt-1 text-[11px] text-muted" data-testid="sim-money-unavailable">{s.simMoneyUnavailable}</p>
+              )}
+            </Card>
+          ) : null}
 
           <Card className="!p-3" data-testid="promotion-preview-sim-financial">
             <p className="text-[11px] font-bold text-foreground">{s.payableBeforeTax}</p>

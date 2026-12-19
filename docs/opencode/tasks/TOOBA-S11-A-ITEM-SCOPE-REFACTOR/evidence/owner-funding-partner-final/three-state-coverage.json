@@ -1,0 +1,51 @@
+{
+  "task": "TOOBA-S11-A-ITEM-SCOPE-REFACTOR / OWNER-FUNDING-PARTNER-REGISTRY-SELLER-CONSENT-FINAL",
+  "authority": "owner UAT decision 2026-12-19",
+  "branch": "opencode/iso-agents-002",
+  "buildId": "GvZfqnK03FwlhKtxGI9fS",
+  "claimsRealActivation": false,
+  "claimsProductionGreen": false,
+  "states": [
+    {
+      "id": "state-1-design-preview-correction",
+      "title": "Design-preview correction",
+      "status": "DELIVERED_GATED",
+      "evidence": {
+        "browser_evidence": "browser-evidence.json",
+        "totals": { "total": 38, "pass": 38, "fail": 0 },
+        "console_errors": 0,
+        "model_funding_suite": "24/24",
+        "model_item_scope_suite": "19/19",
+        "i18n_suite": "30/30",
+        "typecheck": "clean",
+        "fast_build": "success",
+        "architecture_reds": { "FE-FOLDER-001": 23, "FE-FOLDER-002": 9, "FE-SIZE": 15, "increased": false }
+      },
+      "notes": "Funding/participation/simulator UX implemented and proven on candidate build. Limits untouched. No shared-component edits. settlementSupportsMultiplePartners remains false."
+    },
+    {
+      "id": "state-2-real-partner-master-settlement",
+      "title": "Real partner master / settlement contract",
+      "status": "NOT_DELIVERED_PLANNED",
+      "blocker": "No authoritative commercial-partner capability/reference/edit flow exists. PartyCapabilityCodes.cs enumerates only seller, agency, corporate_buyer (no partner). No partner master or settlement/valuation contract built.",
+      "preview_substitute": "Isolated registered active sample partners via PREVIEW_PARTNERS (not real Party data, no fake pending/expired approval).",
+      "plan_requires": "Separate architect authorization for a typed public contract under the owning Party/Settlement/Promotion module (CQRS, authorized bounded paged search, exact-ID resolution, activate/deactivate, locale display, permission + audit, historical reference preservation) before any new DB/runtime write.",
+      "claimsDelivered": false
+    },
+    {
+      "id": "state-3-real-seller-directory-participation-operational",
+      "title": "Real seller directory / participation operational coverage",
+      "status": "BLOCKED",
+      "blocker": "DEV has 10 parties, 0 Seller-capability; seller totalCount=0. Preview seller flow proven only against isolated sample data.",
+      "blockedCoverage": [
+        "real seller search/select",
+        "rapid A->B identity comparison across tabs",
+        "save/reopen against real seller",
+        "authorized error/zero cases against real seller"
+      ],
+      "requiredPath": "Legitimate DEV seller provisioning via the existing official admin/onboarding API under separate authorization. No direct SQL write, no migration, no production write, no unauthorized seed, no new DB.",
+      "reportedAs": "BLOCKED (not 'no defect proven')",
+      "claimsFixed": false
+    }
+  ]
+}

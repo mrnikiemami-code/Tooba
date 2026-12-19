@@ -73,6 +73,7 @@ export function useCampaignItemScopeResolutions(
   currency: string,
   locale: string,
   sellerPreviewId?: string | null,
+  retryToken = 0,
 ): { legacy: boolean; byRuleId: ScopeResolutionMap } {
   const rules = Array.isArray(campaign.rules) ? campaign.rules : null;
   type Entry = { key: string; state: ItemScopeResolutionState };
@@ -81,8 +82,10 @@ export function useCampaignItemScopeResolutions(
     const direct = spec.direct;
     const emptyDirect = spec.mode === "direct" && !((direct?.offerIds?.length ?? 0) + (direct?.productIds?.length ?? 0) + (direct?.variantIds?.length ?? 0)
       + (direct?.offerSet?.memberCount ?? 0) + (direct?.productSet?.memberCount ?? 0) + (direct?.variantSet?.memberCount ?? 0));
+    // The retry token is part of the request identity so a user-initiated retry re-issues the read
+    // for an otherwise unchanged spec (a failed request is never silently stuck).
     return { id: rule.id, spec, configured: spec.mode !== "none" && !emptyDirect,
-      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null }) };
+      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, retry: retryToken }) };
   });
   const specsKey = JSON.stringify(requests.map(row => [row.id, row.key]));
   const cache = useRef<Record<string, Entry>>({});

@@ -173,14 +173,19 @@ export type PreviewFundingIssue =
   | "funding-agreement" | "funding-identity";
 
 // Explicitly sample-only partner references for design-preview authoring/simulation. Stable,
-// nonproduction ids; never a real agreement or database row. Alpha and the expired Beta are the
-// historical fixtures; Gamma/Delta/Epsilon are approved samples added for multi-partner authoring.
+// nonproduction ids; never a real Party row or settlement contract. A commercial partner is a
+// pre-established relationship maintained outside a campaign, so these samples carry only a
+// registered active/inactive eligibility flag — no per-campaign approval, expiry or pending cycle.
+// Alpha/Beta/Gamma/Delta/Epsilon are active registered samples; Zeta is inactive and proves that an
+// ineligible identity is filtered from new selection. `agreement` is retained only for the legacy v1
+// plan path (previewFundingPlanFor) and is never consulted for new v2 authoring.
 export const PREVIEW_PARTNERS = [
-  { id: "partner-alpha", labels: { "lang-fa": "شریک آلفا", "lang-en": "Partner Alpha", "lang-ru": "Партнёр Альфа" }, agreement: "approved" as PreviewAgreementStatus },
-  { id: "partner-beta", labels: { "lang-fa": "شریک بتا", "lang-en": "Partner Beta", "lang-ru": "Партнёр Бета" }, agreement: "expired" as PreviewAgreementStatus },
-  { id: "partner-gamma", labels: { "lang-fa": "شریک گاما", "lang-en": "Partner Gamma", "lang-ru": "Партнёр Гамма" }, agreement: "approved" as PreviewAgreementStatus },
-  { id: "partner-delta", labels: { "lang-fa": "شریک دلتا", "lang-en": "Partner Delta", "lang-ru": "Партнёр Дельта" }, agreement: "approved" as PreviewAgreementStatus },
-  { id: "partner-epsilon", labels: { "lang-fa": "شریک اپسیلون", "lang-en": "Partner Epsilon", "lang-ru": "Партнёр Эпсилон" }, agreement: "approved" as PreviewAgreementStatus },
+  { id: "partner-alpha", labels: { "lang-fa": "شریک آلفا", "lang-en": "Partner Alpha", "lang-ru": "Партнёр Альфа" }, agreement: "approved" as PreviewAgreementStatus, active: true },
+  { id: "partner-beta", labels: { "lang-fa": "شریک بتا", "lang-en": "Partner Beta", "lang-ru": "Партнёр Бета" }, agreement: "approved" as PreviewAgreementStatus, active: true },
+  { id: "partner-gamma", labels: { "lang-fa": "شریک گاما", "lang-en": "Partner Gamma", "lang-ru": "Партнёр Гамма" }, agreement: "approved" as PreviewAgreementStatus, active: true },
+  { id: "partner-delta", labels: { "lang-fa": "شریک دلتا", "lang-en": "Partner Delta", "lang-ru": "Партнёр Дельта" }, agreement: "approved" as PreviewAgreementStatus, active: true },
+  { id: "partner-epsilon", labels: { "lang-fa": "شریک اپسیلون", "lang-en": "Partner Epsilon", "lang-ru": "Партнёр Эпсилон" }, agreement: "approved" as PreviewAgreementStatus, active: true },
+  { id: "partner-zeta", labels: { "lang-fa": "شریک زتا", "lang-en": "Partner Zeta", "lang-ru": "Партнёр Зета" }, agreement: "not-required" as PreviewAgreementStatus, active: false },
 ];
 
 export function previewFundingPlanFor(mode: "platform" | "seller" | "partner" | "shared", edition: PreviewEdition, partnerId: string | null = null): PreviewFundingPlan {

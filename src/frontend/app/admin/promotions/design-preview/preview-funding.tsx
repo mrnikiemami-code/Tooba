@@ -15,7 +15,7 @@ import { ParticipationBlock } from "./preview-funding-participation.tsx";
 
 export function PreviewFunding({
   campaign, edition, currency, currencyLabel = "", currencyDecimals = 0,
-  onPatch, onRewardChange, participation, materialFingerprint,
+  onPatch, onRewardChange, participation, materialFingerprint, onRetryScope, onNavigateItems,
 }: {
   campaign: PreviewCampaign;
   edition: PreviewEdition;
@@ -26,6 +26,8 @@ export function PreviewFunding({
   onRewardChange?: (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => void;
   participation?: PreviewParticipationConsequence;
   materialFingerprint?: string;
+  onRetryScope?: () => void;
+  onNavigateItems?: () => void;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
@@ -156,6 +158,8 @@ export function PreviewFunding({
         fmt={fmt}
         onDeadline={setDeadline}
         onPatch={onPatch}
+        onRetryScope={onRetryScope}
+        onNavigateItems={onNavigateItems}
       />
     </section>
   );
