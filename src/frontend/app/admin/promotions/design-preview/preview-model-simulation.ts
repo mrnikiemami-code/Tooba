@@ -16,7 +16,7 @@ import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import { previewItemScopeIssues, previewItemScopeMatchesLine, previewRewardUsesItemScope, previewRuleItemBearing } from "./preview-model-item-scope.ts";
 import { previewParticipationConsequence } from "./preview-model-participation.ts";
 import type { PreviewFundingContext } from "./preview-funding-model.ts";
-import { previewAttributeSellerMinor, previewCampaignFundingBlocker, previewFundingContextOf, previewRewardWithEffectiveFunding } from "./preview-funding-model.ts";
+import { previewAttributeSellerMinor, previewCampaignFundingBlocker, previewFundingContextOf, previewRewardWithEffectiveFunding, previewSplitPartnerMinor } from "./preview-funding-model.ts";
 
 export type PreviewRejectionReason =
   | "not-active"
@@ -61,6 +61,10 @@ export type PreviewFiredReward = {
   giftChoice?: import("./preview-model-rewards.ts").PreviewGiftChoiceOutcome;
   giftRepeatSets?: number;
   funding: PreviewFundedAmounts;
+  /** Per-partner share of the aggregate partner amount (largest-remainder, exact reconciliation). */
+  partnerAttribution?: Array<{ partnerId: string; bps: number; amountMinor: number }>;
+  /** False when the aggregate partner amount could not be split (invalid track); never silently dropped. */
+  partnerFundingReconciled?: boolean;
   points: number | null;
   /** Versioned credit only: net eligible merchandise after final payable discounts. */
   creditBasisMinor?: number;
@@ -501,6 +505,11 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       const sellerSplit = allocations.length > 0
         ? previewAttributeSellerMinor(allocations, (lineId) => cart.lines.find((line) => line.id === lineId)?.sellerPartyId ?? null, funding.sellerMinor)
         : null;
+      // Partner money is split across the plan's named partners by their individual BPS using the
+      // same deterministic largest-remainder allocation; the sum always reconciles to partnerMinor.
+      const partnerSplit = effective.partners.length > 0
+        ? previewSplitPartnerMinor(funding.partnerMinor, effective.partners)
+        : null;
       fired.push({
         campaignId: campaign.id,
         campaignVersion: campaign.version,
@@ -512,6 +521,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         funding,
         points: outcome.points,
         ...(sellerSplit ? { sellerAttribution: sellerSplit.lines, sellerFundingReconciled: sellerSplit.reconciled } : {}),
+        ...(partnerSplit ? { partnerAttribution: partnerSplit.rows, partnerFundingReconciled: partnerSplit.reconciled } : {}),
         ...(outcome.gifts ? { gifts: outcome.gifts } : {}),
         ...(outcome.giftItems ? { giftItems: outcome.giftItems } : {}),
         ...(outcome.giftChoice ? { giftChoice: outcome.giftChoice } : {}),
@@ -554,6 +564,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const sellerSplit = allocations.length > 0
       ? previewAttributeSellerMinor(allocations, (lineId) => cart.lines.find((line) => line.id === lineId)?.sellerPartyId ?? null, funding.sellerMinor)
       : null;
+    const creditPartnerSplit = pending.effective.partners.length > 0
+      ? previewSplitPartnerMinor(funding.partnerMinor, pending.effective.partners)
+      : null;
     fired.push({
       campaignId: campaign.id,
       campaignVersion: campaign.version,
@@ -565,6 +578,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       funding,
       points: outcome.points,
       ...(sellerSplit ? { sellerAttribution: sellerSplit.lines, sellerFundingReconciled: sellerSplit.reconciled } : {}),
+      ...(creditPartnerSplit ? { partnerAttribution: creditPartnerSplit.rows, partnerFundingReconciled: creditPartnerSplit.reconciled } : {}),
       ...(outcome.creditBasisMinor !== undefined ? { creditBasisMinor: outcome.creditBasisMinor } : {}),
       evidence: notes,
     });
@@ -642,6 +656,12 @@ export function previewSimulationIsConsistent(result: PreviewSimulationResult): 
   if (result.order.shippingDiscountMinor < 0 || result.order.shippingDiscountMinor > result.order.shippingBaseMinor) return false;
   if (result.order.payableMinor !== result.order.subtotalMinor - result.order.lineDiscountMinor + result.order.shippingBaseMinor - result.order.shippingDiscountMinor) return false;
   if (result.fired.some((reward) => reward.payableBenefitMinor < 0 || reward.payableBenefitMinor > reward.benefitMinor)) return false;
+  // Per-partner attribution must reconcile exactly to the aggregate partner amount on every reward.
+  if (result.fired.some((reward) => {
+    if (!reward.partnerAttribution) return false;
+    const sum = reward.partnerAttribution.reduce((total, row) => total + row.amountMinor, 0);
+    return sum !== reward.funding.partnerMinor || reward.partnerFundingReconciled === false;
+  })) return false;
   if (result.fired.some((reward) => reward.kind === "deferred-credit" && reward.payableBenefitMinor !== 0)) return false;
   if (result.fired.some((reward) => reward.kind === "loyalty-points" && reward.evidence.includes("loyalty-pending-program")
     && (reward.payableBenefitMinor !== 0 || reward.benefitMinor !== 0

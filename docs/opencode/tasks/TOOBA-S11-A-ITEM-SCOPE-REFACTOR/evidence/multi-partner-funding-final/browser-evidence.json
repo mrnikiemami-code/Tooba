@@ -1,0 +1,231 @@
+{
+  "generatedAt": "2026-12-19T08:44:51.751Z",
+  "buildId": "EkUB4Eh_H6GdeucizhiEs",
+  "base": "http://127.0.0.1:3000",
+  "totals": {
+    "total": 44,
+    "pass": 44,
+    "fail": 0
+  },
+  "consoleErrors": [],
+  "checks": [
+    {
+      "id": "fa: single funding surface",
+      "pass": true
+    },
+    {
+      "id": "fa: campaign funding panel",
+      "pass": true
+    },
+    {
+      "id": "fa: per-benefit table",
+      "pass": true
+    },
+    {
+      "id": "fa: participation block",
+      "pass": true
+    },
+    {
+      "id": "fa: method control labelled «روش تأمین مالی»",
+      "pass": true
+    },
+    {
+      "id": "fa: no dummy budget KPI cards",
+      "pass": true
+    },
+    {
+      "id": "fa: no normalize/round dev copy",
+      "pass": true
+    },
+    {
+      "id": "fa: no cost-basis dev copy",
+      "pass": true
+    },
+    {
+      "id": "fa: no raw material hash",
+      "pass": true
+    },
+    {
+      "id": "fa: no raw UUID",
+      "pass": true
+    },
+    {
+      "id": "fa: shared method offered",
+      "pass": true,
+      "detail": [
+        "platform",
+        "seller",
+        "partner",
+        "shared"
+      ]
+    },
+    {
+      "id": "fa: shared seeds platform+seller rows",
+      "pass": true,
+      "detail": [
+        "fund-1-platform",
+        "fund-2-seller"
+      ]
+    },
+    {
+      "id": "fa: platform row retained",
+      "pass": true,
+      "detail": [
+        "fund-1-platform"
+      ]
+    },
+    {
+      "id": "fa: untouched shared total is a neutral prompt",
+      "pass": true,
+      "detail": {
+        "quietText": "سهم هر طرف را وارد کنید تا جمع به 100٪ برسد.",
+        "quietClass": "text-[11px] text-muted"
+      }
+    },
+    {
+      "id": "fa: no blocking total-issue on untouched shared form",
+      "pass": true
+    },
+    {
+      "id": "fa: five funders (platform + 4 partners)",
+      "pass": true,
+      "detail": [
+        "fund-1-platform",
+        "fund-3-partner",
+        "fund-4-partner",
+        "fund-5-partner",
+        "fund-6-partner"
+      ]
+    },
+    {
+      "id": "fa: partner type is a readable label, not an editable dropdown",
+      "pass": true
+    },
+    {
+      "id": "fa: second picker excludes the first partner",
+      "pass": true,
+      "detail": [
+        "",
+        "partner-beta",
+        "partner-gamma",
+        "partner-delta",
+        "partner-epsilon"
+      ]
+    },
+    {
+      "id": "fa: 30+20+20+15+15 reads exactly 100% success",
+      "pass": true,
+      "detail": "جمع سهم ها: 100٪"
+    },
+    {
+      "id": "fa: valid plan has no blocking total-issue",
+      "pass": true
+    },
+    {
+      "id": "fa: 99.99% rejected (not 100%)",
+      "pass": true,
+      "detail": "جمع سهم ها: 99.99٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: 100.01% rejected (not 100%)",
+      "pass": true,
+      "detail": "جمع سهم ها: 100.01٪ — باید 100٪ باشد."
+    },
+    {
+      "id": "fa: malformed raw text preserved (not zeroed)",
+      "pass": true,
+      "detail": "xyz"
+    },
+    {
+      "id": "fa: malformed row shows one inline issue",
+      "pass": true
+    },
+    {
+      "id": "fa: malformed total line is red (single, not duplicated)",
+      "pass": true
+    },
+    {
+      "id": "fa: malformed shows no duplicate plan-level issue",
+      "pass": true
+    },
+    {
+      "id": "fa: restored plan is valid again",
+      "pass": true
+    },
+    {
+      "id": "fa sim: not blocked when settled",
+      "pass": true
+    },
+    {
+      "id": "fa sim: shows multiple named partners with shares",
+      "pass": true,
+      "detail": "تأمین مالی پیش نویس زنده (طبق مدل مؤثر) تخفیف درصدی — پلتفرم / فروشگاه 30٪ · شریک آلفا 20٪ · شریک گاما 20٪ · شریک دلتا 15٪ · شریک اپسیلون 15٪"
+    },
+    {
+      "id": "fa: rows survive tab switch",
+      "pass": true,
+      "detail": 5
+    },
+    {
+      "id": "fa 390: no horizontal page overflow",
+      "pass": true
+    },
+    {
+      "id": "fa 1440: no horizontal page overflow",
+      "pass": true
+    },
+    {
+      "id": "en: english funding labels",
+      "pass": true,
+      "detail": "Campaign funding Funding party Platform / seller / partner Funding method Platform / store Campaign seller Business partner Shared funding Funding party (derive"
+    },
+    {
+      "id": "en: no persian leakage in funding body",
+      "pass": true
+    },
+    {
+      "id": "en 1440: no horizontal overflow",
+      "pass": true
+    },
+    {
+      "id": "en: 60+40 reads 100% success",
+      "pass": true,
+      "detail": "Shares total: 100%."
+    },
+    {
+      "id": "en sim: shows partners + shares",
+      "pass": true,
+      "detail": "Live draft funding (effective model) Percentage discount — Partner Alpha 60% · Partner Gamma 40%"
+    },
+    {
+      "id": "ru: cyrillic funding labels",
+      "pass": true,
+      "detail": "Финансирование кампании Сторона финансирования Платформа / продавец / партнёр Способ финансирования Платформа / магазин Продавец кампании Бизнес-партнёр Совмест"
+    },
+    {
+      "id": "ru 1440: no horizontal overflow",
+      "pass": true
+    },
+    {
+      "id": "fa 390 fresh: no horizontal page overflow",
+      "pass": true
+    },
+    {
+      "id": "fa 390 fresh: funding surface visible",
+      "pass": true
+    },
+    {
+      "id": "fa owner: real seller picker trigger present (not a fixture dropdown)",
+      "pass": true
+    },
+    {
+      "id": "fa owner: opens the shared paginated seller dialog",
+      "pass": true
+    },
+    {
+      "id": "fa owner: dialog surfaces empty state honestly (no fake first seller)",
+      "pass": true,
+      "detail": "جستجو بر اساس نام یا کد؛ انتخاب ها در صفحات مختلف حفظ می شوند. همه موارد انتخاب شده ها (0) فیلتر پیشرفته نام / کد ردیفی برای نمایش نیست نمایش 0 تا 0 از 0 مورد قبلی 1 بعدی اندازه صفحه: 20 انتخاب شده ها"
+    }
+  ]
+}

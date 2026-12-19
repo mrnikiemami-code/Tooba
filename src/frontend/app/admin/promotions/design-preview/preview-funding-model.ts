@@ -80,8 +80,17 @@ export function previewFundingAllocation(serial: number, partyType: PreviewFundi
 /**
  * A new plan carries no invented ratios: shared starts with two valid, blank party rows and
  * single-party modes start locked at the full 100% for the derived party.
+ *
+ * Switching from a single-party plan into shared passes the previous allocations as `preserve`:
+ * the existing identity and entered share are carried onto the matching seeded row (never silently
+ * reset or normalized), and any preserved distinct partner is appended so nothing is dropped.
  */
-export function previewNewFundingPlanV2(mode: PreviewFundingMode, context: PreviewFundingContext, serialStart = 1): PreviewFundingPlanV2 {
+export function previewNewFundingPlanV2(
+  mode: PreviewFundingMode,
+  context: PreviewFundingContext,
+  serialStart = 1,
+  preserve?: readonly PreviewFundingAllocationV2[] | null,
+): PreviewFundingPlanV2 {
   const platformParty = context.edition === "single-store" ? context.storePartyId ?? "store" : "platform";
   const sellerParty = context.ownerSellerId ?? null;
   if (mode === "shared") {
@@ -91,11 +100,26 @@ export function previewNewFundingPlanV2(mode: PreviewFundingMode, context: Previ
     } else {
       rows.push(previewFundingAllocation(serialStart + 1, "partner", null));
     }
+    if (preserve && preserve.length > 0) {
+      for (const prior of preserve) {
+        // Prefer binding onto an existing seeded row of the same role that is still unbound/blank.
+        const target = rows.find((row) => row.partyType === prior.partyType
+          && (row.shareBps === null || prior.partyType === "platform" || prior.partyType === "seller")
+          && !(prior.partyType === "partner" && row.partyId));
+        if (target) {
+          target.partyId = prior.partyId;
+          target.shareBps = prior.shareBps;
+          target.shareRaw = prior.shareRaw;
+        } else {
+          rows.push({ ...prior, id: previewFundingAllocationId(serialStart + rows.length, prior.partyType) });
+        }
+      }
+    }
     return { version: 2, mode, allocations: rows };
   }
   if (mode === "platform") return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "platform", platformParty, 10_000, "100")] };
   if (mode === "seller") return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "seller", sellerParty, 10_000, "100")] };
-  return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "partner", null)] };
+  return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "partner", preserve?.[0]?.partyId ?? null, preserve?.[0]?.shareBps ?? null, preserve?.[0]?.shareRaw ?? null)] };
 }
 
 /** Modes a caller may choose in this context; seller mode is meaningless in a standalone store. */
@@ -188,7 +212,11 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
   if (!allowed.includes(plan.mode)) issues.push({ code: context.edition === "marketplace-seller" ? "funding-unauthorized" : "funding-seller-unavailable" });
   if (plan.allocations.length === 0) issues.push({ code: "funding-zero" });
 
-  const identities = new Set<string>();
+  // Duplicate identity is a material defect even at zero/blank: the same partner id must never
+  // appear on two rows. Platform/seller role duplication is likewise prohibited, but distinct
+  // partner rows (partner A, B, C) are allowed without limit.
+  const seenPartnerIds = new Set<string>();
+  const roleIdentities = new Set<string>();
   const roles = new Set<string>();
   let total = 0;
   let active = 0;
@@ -213,10 +241,10 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
 
     // Platform and seller rows are derived responsibilities: the platform is the marketplace/store
     // itself and the seller share is the selling seller of each actual eligible line (attributed per
-    // line after caps), never a manually picked identity. Only a partner row needs an explicit,
-    // verified reference; an unset partner is never defaulted. In shared mode a seller row may stay
-    // unbound — it is the aggregate selling-seller dimension resolved per line, so an empty seller
-    // identity is valid there; in single-party seller mode the picker must still name the party.
+    // line after caps), never a manually picked identity. Partner rows need an explicit, verified
+    // reference; an unset partner is never defaulted. In shared mode a seller row may stay unbound —
+    // it is the aggregate selling-seller dimension resolved per line; in single-party seller mode
+    // the picker must still name the party.
     const blank = row.partyId === null || row.partyId.trim() === "";
     if (row.partyType === "partner") {
       const partner = previewPartnerReference(row.partyId);
@@ -225,24 +253,37 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
       } else if (partner.agreement !== "approved") {
         issues.push({ code: "funding-agreement-required", allocationId: row.id, partyId: partner.id });
       }
+      // Duplicate partner identity is prohibited regardless of share (blank/zero included).
+      if (!blank) {
+        if (seenPartnerIds.has(row.partyId!)) issues.push({ code: "funding-duplicate-identity", allocationId: row.id });
+        seenPartnerIds.add(row.partyId!);
+      }
     } else if (blank && !(row.partyType === "seller" && plan.mode === "shared")) {
       issues.push({ code: "funding-unknown-party", allocationId: row.id });
     }
 
     if (row.shareBps !== null && row.shareBps > 0) {
       active += 1;
-      const identity = `${row.partyType}:${row.partyId ?? ""}`;
-      if (identities.has(identity)) issues.push({ code: "funding-duplicate-identity", allocationId: row.id });
-      identities.add(identity);
-      if (roles.has(row.partyType) && plan.mode === "shared") issues.push({ code: "funding-duplicate-role", allocationId: row.id });
-      roles.add(row.partyType);
+      // Platform and seller are single dimensions: only one row of each may carry money. Repeating
+      // the same identity is a duplicate-identity defect; a second positive row of the same role in
+      // shared mode is also a duplicate-role defect.
+      if (row.partyType !== "partner") {
+        const identity = `${row.partyType}:${row.partyId ?? ""}`;
+        if (roleIdentities.has(identity)) issues.push({ code: "funding-duplicate-identity", allocationId: row.id });
+        if (roles.has(row.partyType) && plan.mode === "shared") issues.push({ code: "funding-duplicate-role", allocationId: row.id });
+        roleIdentities.add(identity);
+        roles.add(row.partyType);
+      }
     }
   }
 
+  // Design-preview authoring/simulation supports multiple distinct approved partners regardless of
+  // any real settlement contract; the settlement contract flag stays false and this preview never
+  // claims production multi-partner settlement readiness (no money is actually settled here).
+  void context.settlementSupportsMultiplePartners;
+
   if (plan.mode === "shared") {
     if (active < 2) issues.push({ code: "funding-single-active" });
-    const partnerRows = plan.allocations.filter((row) => row.partyType === "partner" && (row.shareBps ?? 0) > 0);
-    if (partnerRows.length > 1 && !context.settlementSupportsMultiplePartners) issues.push({ code: "funding-multi-partner-unsupported" });
   } else {
     if (active > 1) issues.push({ code: "funding-single-active" });
     if (plan.allocations.length > 1) issues.push({ code: "funding-single-active" });
@@ -270,6 +311,8 @@ export type PreviewEffectiveFunding = {
   ok: boolean;
   source: PreviewEffectiveFundingSource;
   split: PreviewFundingSplit | null;
+  /** Named partner shares of the settled plan (empty when fail closed or no partners). */
+  partners: PreviewPartnerShare[];
   issues: PreviewFundingIssue[];
 };
 
@@ -292,6 +335,39 @@ export function previewFundingSplitOfPlan(plan: PreviewFundingPlanV2): PreviewFu
   return { platformBps, sellerBps, partnerBps };
 }
 
+/** Per-partner shares in plan order, with only positively-shared, identified partners. */
+export type PreviewPartnerShare = { partnerId: string; bps: number };
+
+export function previewFundingPartnerBreakdown(plan: PreviewFundingPlanV2): PreviewPartnerShare[] {
+  const rows: PreviewPartnerShare[] = [];
+  for (const row of plan.allocations) {
+    if (row.partyType !== "partner") continue;
+    const bps = row.shareBps ?? 0;
+    if (bps <= 0 || !row.partyId) continue;
+    rows.push({ partnerId: row.partyId, bps });
+  }
+  return rows;
+}
+
+/**
+ * Split an aggregate partner amount across distinct partners by their individual BPS with the same
+ * deterministic largest-remainder allocation (stable index tie-break). Exact reconciliation is
+ * guaranteed: the returned amounts always sum to `partnerMinor`. Invalid/overflowing input yields
+ * an empty list and `reconciled=false` so the caller can reject instead of mis-allocating.
+ */
+export function previewSplitPartnerMinor(
+  partnerMinor: number,
+  shares: ReadonlyArray<PreviewPartnerShare>,
+): { rows: Array<PreviewPartnerShare & { amountMinor: number }>; reconciled: boolean } {
+  if (!Number.isSafeInteger(partnerMinor) || partnerMinor < 0) return { rows: [], reconciled: false };
+  if (shares.length === 0) return { rows: [], reconciled: partnerMinor === 0 };
+  if (shares.some((row) => !Number.isSafeInteger(row.bps) || row.bps <= 0)) return { rows: [], reconciled: false };
+  const parts = previewAllocate(partnerMinor, shares.map((row) => row.bps));
+  const rows = shares.map((row, index) => ({ ...row, amountMinor: parts[index] ?? 0 }));
+  const sum = rows.reduce((total, row) => total + row.amountMinor, 0);
+  return { rows, reconciled: sum === partnerMinor };
+}
+
 export type PreviewEffectiveFundingInput = {
   fundingPlanV2?: PreviewFundingPlanV2 | null;
   benefitFundingV2?: Record<string, PreviewFundingPlanV2> | null;
@@ -306,12 +382,13 @@ export type PreviewEffectiveFundingInput = {
 export function previewEffectiveFunding(input: PreviewEffectiveFundingInput, context: PreviewFundingContext, legacySplit: PreviewFundingSplit): PreviewEffectiveFunding {
   const override = input.benefitFundingV2?.[input.benefitId];
   const plan = override ?? input.fundingPlanV2 ?? null;
-  if (!plan) return { ok: true, source: "legacy", split: legacySplit, issues: [] };
+  if (!plan) return { ok: true, source: "legacy", split: legacySplit, partners: [], issues: [] };
   const validation = previewValidateFundingPlan(plan, context);
   return {
     ok: validation.ok,
     source: override ? "benefit-override" : "campaign-default",
     split: validation.ok ? previewFundingSplitOfPlan(plan) : null,
+    partners: validation.ok ? previewFundingPartnerBreakdown(plan) : [],
     issues: validation.issues,
   };
 }

@@ -17,6 +17,7 @@ import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-mes
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { previewParticipationConsequence, type PreviewParticipationConsequence, type PreviewParticipationIssueCode } from "./preview-model-participation.ts";
 import { previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf } from "./preview-funding-model.ts";
+import { partnerLabel as fundingPartnerLabel } from "./preview-funding-labels.ts";
 import { previewIsLegacyRuleModel } from "./preview-model-rules.ts";
 import { useSellerDisplayNames, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import {
@@ -69,7 +70,7 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
   const fmt = new Intl.NumberFormat(registry.locale.culture);
   const consequence = participation ?? previewParticipationConsequence(campaign, edition);
   const legacy = previewIsLegacyRuleModel(campaign);
-  const sellerNames = useSellerDisplayNames(consequence.candidates.map(candidate => candidate.sellerId));
+  const sellerNames = useSellerDisplayNames(consequence.candidates.map(candidate => candidate.sellerId), registry.locale.culture);
   const nameOf = (sellerId: string) => {
     const candidate = consequence.candidates.find(row => row.sellerId === sellerId);
     return sellerNames[sellerId] ?? (candidate ? resolveRegistryFixtureLabel(candidate.labels, registry, sellerId) : sellerId);
@@ -354,7 +355,12 @@ export function PreviewSimulator({
                     liveFunding.rows.map((row) => (
                       <p key={row.id} className="mt-0.5 text-[11px] text-muted" data-testid={`promotion-preview-sim-live-row-${row.id}`}>
                         {text(row.titleKey)} — {row.effective.ok && row.effective.split
-                          ? `${m.fundingModePlatform} ${pct(row.effective.split.platformBps)} · ${m.fundingModeSeller} ${pct(row.effective.split.sellerBps)} · ${m.fundingModePartner} ${pct(row.effective.split.partnerBps)}`
+                          ? [
+                              row.effective.split.platformBps > 0 ? `${m.fundingModePlatform} ${pct(row.effective.split.platformBps)}` : null,
+                              row.effective.split.sellerBps > 0 ? `${m.fundingModeSeller} ${pct(row.effective.split.sellerBps)}` : null,
+                              ...row.effective.partners.map((partner) => `${fundingPartnerLabel(partner.partnerId, registry, m)} ${pct(partner.bps)}`),
+                              row.effective.partners.length === 0 && row.effective.split.partnerBps > 0 ? `${m.fundingModePartner} ${pct(row.effective.split.partnerBps)}` : null,
+                            ].filter(Boolean).join(" · ")
                           : m.fundingSimLiveBlocked}
                       </p>
                     ))

@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Badge, Button, Field, Input, MessageBox, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_PARTNER_REFERENCES, previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingSplitOfPlan, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
+import { PREVIEW_PARTNER_REFERENCES, previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
-import { ISSUE_KEYS, MODE_KEYS, partnerReference, partnerLabel, agreementLabel, partyLabel, splitTextOf, benefitTitle, benefitSummary } from "./preview-funding-labels.ts";
+import { ISSUE_KEYS, MODE_KEYS, partnerReference, partnerLabel, agreementLabel, partyLabel, splitTextWithPartners, benefitTitle, benefitSummary } from "./preview-funding-labels.ts";
 import type { Messages } from "./preview-funding-labels.ts";
 
 /* ————————————————————— plan editor ————————————————————— */
@@ -28,18 +28,19 @@ export function PlanEditor({
   testId: string;
   validation: ReturnType<typeof previewValidateFundingPlan> | null;
   percentText: (bps: number) => string;
-  onCreate: (mode: PreviewFundingMode) => void;
+  onCreate: (mode: PreviewFundingMode, preserve?: readonly PreviewFundingAllocationV2[]) => void;
   onChange: (plan: PreviewFundingPlanV2) => void;
   onSerial: (serial: number) => void;
   compact?: boolean;
 }) {
   const registry = useRegistryLocale();
   const [pendingMode, setPendingMode] = useState<PreviewFundingMode | null>(null);
-  const [addRole, setAddRole] = useState<PreviewFundingPartyType | "">("");
 
+  // Switching into a mode clears prior shares, but the explicit mode change carries the current
+  // allocations as `preserve`: single→shared keeps identity and entered share instead of resetting.
   const requestMode = (next: PreviewFundingMode) => {
     if (next === mode) return;
-    if (!plan || plan.allocations.every((row) => row.shareRaw === null && row.shareBps === null)) { onCreate(next); return; }
+    if (!plan || plan.allocations.every((row) => row.shareRaw === null && row.shareBps === null)) { onCreate(next, plan?.allocations); return; }
     setPendingMode(next);
   };
 
@@ -61,26 +62,39 @@ export function PlanEditor({
     if (role === "platform" && context.edition === "marketplace-seller" && !context.sellerAuthorized) return false;
     return true;
   };
-  const usedRoles = new Set((plan?.allocations ?? []).map((row) => row.partyType));
-  const addableRoles = (["platform", "seller", "partner"] as PreviewFundingPartyType[])
-    .filter((role) => roleAllowed(role) && !usedRoles.has(role));
-  const addRow = () => {
-    if (!plan || addRole === "") return;
-    const role = addRole;
-    const partyId = role === "platform"
-      ? (context.edition === "single-store" ? context.storePartyId ?? "store" : "platform")
-      : role === "seller" ? (context.ownerSellerId ?? null) : null;
+  const hasPlatformRow = (plan?.allocations ?? []).some((row) => row.partyType === "platform");
+  const hasSellerRow = (plan?.allocations ?? []).some((row) => row.partyType === "seller");
+  // Platform/store and the derived selling-seller are single dimensions; partners are not capped.
+  const addPartner = () => {
+    if (!plan) return;
     onChange({
       ...plan,
-      allocations: [...plan.allocations, { id: previewFundingAllocationId(serial, role), partyType: role, partyId, shareBps: null, shareRaw: null }],
+      allocations: [...plan.allocations, { id: previewFundingAllocationId(serial, "partner"), partyType: "partner", partyId: null, shareBps: null, shareRaw: null }],
     });
     onSerial(serial + 1);
-    setAddRole("");
+  };
+  const addPlatform = () => {
+    if (!plan || hasPlatformRow) return;
+    const partyId = context.edition === "single-store" ? context.storePartyId ?? "store" : "platform";
+    onChange({ ...plan, allocations: [...plan.allocations, { id: previewFundingAllocationId(serial, "platform"), partyType: "platform", partyId, shareBps: null, shareRaw: null }] });
+    onSerial(serial + 1);
+  };
+  const addSeller = () => {
+    if (!plan || hasSellerRow || !roleAllowed("seller")) return;
+    onChange({ ...plan, allocations: [...plan.allocations, { id: previewFundingAllocationId(serial, "seller"), partyType: "seller", partyId: context.ownerSellerId ?? null, shareBps: null, shareRaw: null }] });
+    onSerial(serial + 1);
   };
 
   const derived = previewFundingModeParty(mode, context);
   const singleParty = mode !== "shared";
   const sellerPicker = mode === "seller" && !context.ownerSellerId;
+  // Partner ids already used by another row are filtered out of this row's picker; a row keeps its
+  // own current selection so an older draft value is preserved (a now-invalid one shows an error).
+  const partnerIdsExcept = (rowId: string): Set<string> => new Set(
+    (plan?.allocations ?? [])
+      .filter((row) => row.partyType === "partner" && row.id !== rowId && row.partyId)
+      .map((row) => row.partyId!),
+  );
 
   return (
     <div className="min-w-0 space-y-2 rounded-ds border border-border p-2" data-testid={testId}>
@@ -91,7 +105,7 @@ export function PlanEditor({
         </Badge>
       </div>
 
-      <Field id={`${testId}-mode`} label={messages.fundingRoleSelect}>
+      <Field id={`${testId}-mode`} label={messages.fundingMethodLabel}>
         <Select value={mode} data-testid={`${testId}-mode`} onChange={(event) => requestMode(event.target.value as PreviewFundingMode)}>
           {allowedModes.map((option) => <option key={option} value={option}>{messages[MODE_KEYS[option]]}</option>)}
         </Select>
@@ -162,33 +176,25 @@ export function PlanEditor({
             <tbody>
               {plan.allocations.map((row) => {
                 const issue = rowIssues(row);
+                const usedByOthers = partnerIdsExcept(row.id);
                 return (
                   <tr key={row.id} className="border-t border-border align-top" data-testid={`${testId}-row-${row.id}`}>
                     <td className="px-1.5 py-1.5">
-                      <Select value={row.partyType} aria-label={messages.fundingPartyType} data-testid={`${testId}-row-${row.id}-role`}
-                        onChange={(event) => {
-                          const partyType = event.target.value as PreviewFundingPartyType;
-                          updateRow(row.id, {
-                            partyType,
-                            partyId: partyType === "platform"
-                              ? (context.edition === "single-store" ? context.storePartyId ?? "store" : "platform")
-                              : partyType === "seller" ? (context.ownerSellerId ?? null) : null,
-                          });
-                        }}>
-                        {(["platform", "seller", "partner"] as PreviewFundingPartyType[])
-                          .filter((role) => role === row.partyType || !(plan.allocations.some((item) => item.id !== row.id && item.partyType === role && item.partyId)))
-                          .filter((role) => role !== "seller" || context.edition !== "single-store")
-                          .map((role) => <option key={role} value={role}>{messages[MODE_KEYS[role]]}</option>)}
-                      </Select>
+                      {/* Party type is a readable label, not an editable redundant dropdown. */}
+                      <span className="whitespace-nowrap font-bold text-foreground" data-testid={`${testId}-row-${row.id}-role`}>
+                        {messages[MODE_KEYS[row.partyType]]}
+                      </span>
                     </td>
                     <td className="px-1.5 py-1.5">
                       {row.partyType === "partner" ? (
                         <Select value={row.partyId ?? ""} aria-label={messages.fundingPartnerPick} data-testid={`${testId}-row-${row.id}-party`}
                           onChange={(event) => updateRow(row.id, { partyId: event.target.value || null })}>
                           <option value="">{messages.fundingPartnerPick}</option>
-                          {PREVIEW_PARTNER_REFERENCES.map((item) => (
-                            <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
-                          ))}
+                          {PREVIEW_PARTNER_REFERENCES
+                            .filter((item) => item.id === row.partyId || !usedByOthers.has(item.id))
+                            .map((item) => (
+                              <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
+                            ))}
                         </Select>
                       ) : row.partyType === "seller" ? (
                         sellerOptions.length > 0 && !context.ownerSellerId ? (
@@ -237,47 +243,45 @@ export function PlanEditor({
       ) : null}
 
       {!singleParty && plan ? (
-        <div className="flex flex-wrap items-end gap-2">
-          {addableRoles.length > 0 ? (
-            <>
-              <div className="min-w-[10rem]">
-                <Field id={`${testId}-add-role`} label={messages.fundingRoleSelect}>
-                  <Select value={addRole} data-testid={`${testId}-add-role`} onChange={(event) => setAddRole(event.target.value as PreviewFundingPartyType | "")}>
-                    <option value="">{messages.fundingRoleSelect}</option>
-                    {addableRoles.map((role) => <option key={role} value={role}>{messages[MODE_KEYS[role]]}</option>)}
-                  </Select>
-                </Field>
-              </div>
-              <Button type="button" tone="secondary" className="min-h-9 px-2 text-[11px]" disabled={addRole === ""}
-                data-testid={`${testId}-add`} onClick={addRow}>{messages.fundingAddRowAction}</Button>
-            </>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" tone="secondary" className="min-h-9 px-2 text-[11px]"
+            data-testid={`${testId}-add`} onClick={addPartner}>{messages.fundingAddPartner}</Button>
+          {!hasPlatformRow && roleAllowed("platform") ? (
+            <Button type="button" tone="ghost" className="min-h-9 px-2 text-[11px]"
+              data-testid={`${testId}-add-platform`} onClick={addPlatform}>{messages.fundingAddPlatform}</Button>
+          ) : null}
+          {!hasSellerRow && roleAllowed("seller") ? (
+            <Button type="button" tone="ghost" className="min-h-9 px-2 text-[11px]"
+              data-testid={`${testId}-add-seller`} onClick={addSeller}>{messages.fundingAddSeller}</Button>
           ) : null}
         </div>
       ) : null}
 
-      {validation ? (
-        <div className="space-y-0.5" data-testid={`${testId}-total`}>
-          <p className={validation.ok ? "text-[11px] font-bold text-success" : "text-[11px] font-bold text-danger"} data-testid={`${testId}-total-status`}>
-            {validation.ok
-              ? messages.fundingTotalOk
-              : validation.totalBps === 10_000
-                // The shares already sum to exactly 100%; only a row issue keeps it unsettled, so the
-                // status must say that — it must never claim the total is wrong when it is 100%.
-                ? promotionPreviewText(messages.fundingTotalCompletePending, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(100) })
-                : promotionPreviewText(messages.fundingTotalStatus, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(validation.totalBps / 100) })}
-          </p>
-          {planIssues.map((issue) => (
-            <p key={issue.code} className="text-[11px] text-danger">{messages[ISSUE_KEYS[issue.code]]}</p>
-          ))}
-          {!validation.ok ? <p className="text-[11px] text-warning">{messages.fundingBlockedHint}</p> : null}
-        </div>
-      ) : (
-        <p className="text-[11px] text-muted" data-testid={`${testId}-total-status`}>
-          {modeSource === "derived" ? messages.fundingNoNormalize : null}
-        </p>
+      {validation ? (() => {
+        // Quiet untouched form: no red messages until the author actually entered a share. Until
+        // then show a neutral prompt; once touched, show exactly one total line plus at most one
+        // actionable error (a row-level issue is already shown inline on its field).
+        const touched = (plan?.allocations ?? []).some((row) => row.shareRaw !== null || row.shareBps !== null);
+        const totalText = validation.ok
+          ? messages.fundingTotalOk
+          : validation.totalBps === 10_000
+            ? promotionPreviewText(messages.fundingTotalCompletePending, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(100) })
+            : promotionPreviewText(messages.fundingTotalStatus, { total: new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(validation.totalBps / 100) });
+        const firstPlanIssue = planIssues[0]?.code ?? null;
+        return (
+          <div className="space-y-0.5" data-testid={`${testId}-total`}>
+            <p className={validation.ok ? "text-[11px] font-bold text-success" : touched ? "text-[11px] font-bold text-danger" : "text-[11px] text-muted"}
+              data-testid={`${testId}-total-status`}>
+              {validation.ok ? totalText : touched ? totalText : messages.fundingTotalPrompt}
+            </p>
+            {touched && firstPlanIssue ? (
+              <p className="text-[11px] text-danger" data-testid={`${testId}-total-issue`}>{messages[ISSUE_KEYS[firstPlanIssue]]}</p>
+            ) : null}
+          </div>
+        );
+      })() : (
+        <p className="text-[11px] text-muted" data-testid={`${testId}-total-status`} />
       )}
-
-      {!compact ? <p className="text-[11px] text-muted">{messages.fundingNoNormalize}</p> : null}
 
       <MessageBox
         open={pendingMode !== null}
@@ -293,7 +297,7 @@ export function PlanEditor({
             <Button type="button" data-testid={`${testId}-mode-apply`} onClick={() => {
               const next = pendingMode;
               setPendingMode(null);
-              if (next) onCreate(next);
+              if (next) onCreate(next, plan?.allocations);
             }}>
               {messages.fundingModeChangeConfirmAction}
             </Button>
@@ -328,9 +332,9 @@ export function BenefitFundingTable({
   const registry = useRegistryLocale();
   const culture = registry.locale.culture;
 
-  const defaultSplit = campaignPlan
-    ? (previewValidateFundingPlan(campaignPlan, context).ok ? previewFundingSplitOfPlan(campaignPlan) : null)
-    : null;
+  const campaignPlanValidation = campaignPlan ? previewValidateFundingPlan(campaignPlan, context) : null;
+  const defaultSplit = campaignPlan && campaignPlanValidation?.ok ? previewFundingSplitOfPlan(campaignPlan) : null;
+  const defaultPartners = campaignPlan && campaignPlanValidation?.ok ? (previewFundingPartnerBreakdown(campaignPlan)) : [];
 
   const setOverride = (benefitId: string, plan: PreviewFundingPlanV2 | undefined) => {
     const map = { ...overrides };
@@ -370,14 +374,15 @@ export function BenefitFundingTable({
                 const tone = !effective.ok ? "danger" : isOverride ? "info" : "neutral";
                 const effectiveText = reward.kind === "loyalty-points"
                   ? messages.fundingPointsNotValued
-                  : !effective.ok ? messages.fundingIssueTotal : splitTextOf(effective.split, messages, percentText);
+                  : !effective.ok ? messages.fundingIssueTotal
+                    : splitTextWithPartners(effective.split, effective.partners, messages, percentText, (id) => partnerLabel(id, registry, messages));
                 return (
                   <tr key={reward.id} className="border-t border-border align-top" data-testid={`funding-benefit-${reward.id}`}>
                     <td className="px-1.5 py-1.5">
                       <p className="font-bold text-foreground">{benefitTitle(reward, messages, culture)}</p>
                       <p className="text-muted">{benefitSummary(reward, culture, messages)}</p>
                     </td>
-                    <td className="px-1.5 py-1.5 text-muted">{defaultSplit ? splitTextOf(defaultSplit, messages, percentText) : messages.fundingStatusInherited}</td>
+                    <td className="px-1.5 py-1.5 text-muted">{defaultSplit ? splitTextWithPartners(defaultSplit, defaultPartners, messages, percentText, (id) => partnerLabel(id, registry, messages)) : messages.fundingStatusInherited}</td>
                     <td className="px-1.5 py-1.5 break-words text-foreground">{effectiveText}</td>
                     <td className="px-1.5 py-1.5"><Badge tone={tone}>{status}</Badge></td>
                     <td className="px-1.5 py-1.5">
@@ -427,8 +432,8 @@ export function BenefitFundingTable({
               validation={validation}
               percentText={percentText}
               compact
-              onCreate={(mode) => {
-                const next = previewNewFundingPlanV2(mode, context, editorSerial);
+              onCreate={(mode, preserve) => {
+                const next = previewNewFundingPlanV2(mode, context, editorSerial, preserve);
                 setEditorSerial(editorSerial + next.allocations.length);
                 setOverride(editing, next);
               }}
@@ -441,12 +446,6 @@ export function BenefitFundingTable({
           </div>
         );
       })() : null}
-
-      {campaignPlan ? null : (
-        <p className="text-[11px] text-muted" data-testid="funding-benefits-legacy-note">
-          {messages.fundingNoNormalize} · {messages.fundingNoDebt}
-        </p>
-      )}
 
       <MessageBox
         open={resetId !== null}

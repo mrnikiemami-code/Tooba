@@ -31,7 +31,7 @@ export function GiftValuationBlock({
     () => [...new Set(rewards.flatMap((reward) => previewGiftValuationInputs(reward).map((row) => row.supplierId)).filter((id): id is string => Boolean(id)))],
     [rewards],
   );
-  const sellerNames = useSellerDisplayNames(suppliers);
+  const sellerNames = useSellerDisplayNames(suppliers, culture);
   const registry = useRegistryLocale();
 
   const supplierLabel = (id: string | null): string => {

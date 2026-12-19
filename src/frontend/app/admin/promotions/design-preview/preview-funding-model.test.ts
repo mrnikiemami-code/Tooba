@@ -18,6 +18,7 @@ import type { PreviewRewardDesign } from "./preview-model-rewards.ts";
 import {
   previewAttributeSellerMinor, previewEffectiveFunding, previewFundingAllocation, previewFundingAllowedModes,
   previewFundingContextOf, previewFundingModeParty, previewFundingPlanSettled, previewFundingSplitOfPlan,
+  previewFundingPartnerBreakdown, previewSplitPartnerMinor,
   previewGiftRowsBlocking, previewGiftValuationRows, previewGiftValueOf, previewLegacyPlanMode,
   previewNewFundingPlanV2, previewParseShareBps, previewPruneFundingV2, previewRewardWithEffectiveFunding,
   previewValidateFundingPlan,
@@ -230,7 +231,7 @@ test("FUNDING shared seller row is a derived role: an unbound seller stays valid
   assert.ok(codes(plan("shared", [row(1, "platform", "platform", 6_000), row(2, "partner", null, 4_000)])).includes("funding-unknown-party"));
 });
 
-test("FUNDING partners: verified reference only, agreement read-only, unsupported multi-partner fails closed", () => {
+test("FUNDING partners: verified reference only, agreement read-only; multi-partner authoring allowed (settlement still fail-closed)", () => {
   const approved = plan("partner", [row(1, "partner", "partner-alpha", 10_000)]);
   assert.deepEqual(codes(approved), []);
   // Expired agreement is blocking; the UI never lets the author flip it.
@@ -238,12 +239,47 @@ test("FUNDING partners: verified reference only, agreement read-only, unsupporte
   assert.ok(codes(expired).includes("funding-agreement-required"));
   const unknown = plan("partner", [row(1, "partner", "partner-free-text", 10_000)]);
   assert.ok(codes(unknown).includes("funding-unknown-party"));
-  // Two partner balances are unsupported without an explicit settlement contract.
-  const twoPartners = plan("shared", [row(1, "partner", "partner-alpha", 6_000), row(2, "partner", "partner-beta", 4_000)]);
-  assert.ok(codes(twoPartners).includes("funding-multi-partner-unsupported"));
+
+  // OWNER-FUNDING-FORM-MULTI-PARTNER: design-preview authoring/simulation now supports MULTIPLE
+  // distinct approved partners (A/B/C). This legitimately supersedes the previous single-partner
+  // "funding-multi-partner-unsupported" assertion: this preview never settles money, and
+  // `settlementSupportsMultiplePartners` remains false, so no real settlement readiness is claimed.
+  const twoPartners = plan("shared", [row(1, "partner", "partner-gamma", 6_000), row(2, "partner", "partner-delta", 4_000)]);
+  assert.deepEqual(codes(twoPartners), []);
+  // Distinct partner ids are required: a repeated partner id fails even at zero/blank share.
+  const duplicatePartner = plan("shared", [row(1, "partner", "partner-gamma", 6_000), row(2, "partner", "partner-gamma", 4_000)]);
+  assert.ok(codes(duplicatePartner).includes("funding-duplicate-identity"));
+  // A repeated partner id is prohibited even when the duplicate share is zero.
+  const duplicateAtZero = plan("shared", [row(1, "partner", "partner-gamma", 10_000), row(2, "partner", "partner-gamma", 0)]);
+  assert.ok(codes(duplicateAtZero).includes("funding-duplicate-identity"));
+  // Platform and seller remain single dimensions (one row each); distinct partners are uncapped.
+  const twoPlatforms = plan("shared", [row(1, "platform", "platform", 3_000), row(2, "platform", "platform", 3_000), row(3, "partner", "partner-gamma", 4_000)]);
+  assert.ok(codes(twoPlatforms).includes("funding-duplicate-role"));
+  const combined = plan("shared", [
+    row(1, "platform", "platform", 3_000), row(2, "seller", "seller-1", 2_000),
+    row(3, "partner", "partner-gamma", 2_000), row(4, "partner", "partner-delta", 1_500), row(5, "partner", "partner-epsilon", 1_500),
+  ]);
+  assert.deepEqual(codes(combined), []);
   // A seller may not bind another seller's identity without authorization.
   const otherSeller = plan("seller", [row(1, "seller", "seller-2", 10_000)]);
   assert.ok(codes(otherSeller, sellerContext).includes("funding-unauthorized"));
+});
+
+test("FUNDING partner-only shared split: per-partner breakdown and exact largest-remainder allocation", () => {
+  const partnerOnly = plan("shared", [row(1, "partner", "partner-gamma", 6_000), row(2, "partner", "partner-delta", 4_000)]);
+  assert.deepEqual(codes(partnerOnly), []);
+  assert.deepEqual(previewFundingSplitOfPlan(partnerOnly), { platformBps: 0, sellerBps: 0, partnerBps: 10_000 });
+  assert.deepEqual(previewFundingPartnerBreakdown(partnerOnly), [
+    { partnerId: "partner-gamma", bps: 6_000 }, { partnerId: "partner-delta", bps: 4_000 },
+  ]);
+  // Odd minor-unit total must reconcile exactly to partnerMinor (100001 → 60001 + 40000).
+  const split = previewSplitPartnerMinor(100_001, previewFundingPartnerBreakdown(partnerOnly));
+  assert.equal(split.reconciled, true);
+  assert.deepEqual(split.rows.map((item) => item.amountMinor), [60_001, 40_000]);
+  assert.equal(split.rows.reduce((sum, item) => sum + item.amountMinor, 0), 100_001);
+  // Invalid input is rejected, never mis-allocated.
+  assert.equal(previewSplitPartnerMinor(-1, previewFundingPartnerBreakdown(partnerOnly)).reconciled, false);
+  assert.equal(previewSplitPartnerMinor(100, [{ partnerId: "partner-gamma", bps: 0 }]).reconciled, false);
 });
 
 /* ————————————————————— effective resolver precedence ————————————————————— */
@@ -412,6 +448,37 @@ test("FUNDING simulation: settled per-benefit override drives funding after caps
   assert.deepEqual(fired?.funding, { platformMinor: 3_000, sellerMinor: 9_000, partnerMinor: 0 });
   assert.deepEqual(fired?.sellerAttribution, [{ lineId: "l1", sellerId: "seller-1", amountMinor: 9_000 }]);
   assert.equal(fired?.sellerFundingReconciled, true);
+  assert.ok(previewSimulationIsConsistent(result));
+});
+
+test("FUNDING simulation: three distinct partners split the aggregate partner amount exactly", () => {
+  const cart = cartOf([cartLine("l1", "offer-1", 1_000_001, "seller-1")]);
+  // 30% platform +20% selling seller +20% A +15% B +15% C on an odd total that forces rounding.
+  const reward: PreviewReward = {
+    id: "b1", kind: "cart-fixed", funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, amountMinor: 100_001, minSubtotalMinor: null,
+  };
+  const shared = plan("shared", [
+    row(1, "platform", "platform", 3_000), row(2, "seller", "seller-1", 2_000),
+    row(3, "partner", "partner-gamma", 2_000), row(4, "partner", "partner-delta", 1_500), row(5, "partner", "partner-epsilon", 1_500),
+  ]);
+  const result = previewSimulate({
+    campaigns: [campaignWith([{ id: "r1", rewards: [reward], itemScope: allScope() }], { benefitFundingV2: { b1: shared } })],
+    cart, couponCode: null, edition: "marketplace-platform",
+  });
+  const fired = result.fired.find((item) => item.rewardId === "b1");
+  assert.ok(fired);
+  assert.equal(fired?.benefitMinor, 100_001);
+  // Aggregate three-way: 30% / 20% / 50% of 100,001 → largest remainder.
+  assert.equal((fired?.funding.platformMinor ?? 0) + (fired?.funding.sellerMinor ?? 0) + (fired?.funding.partnerMinor ?? 0), 100_001);
+  // Per-partner amounts must sum exactly to the aggregate partner amount and be named A/B/C.
+  const partnerRows = fired?.partnerAttribution ?? [];
+  assert.deepEqual(partnerRows.map((item) => item.partnerId).sort(), ["partner-delta", "partner-epsilon", "partner-gamma"]);
+  assert.equal(partnerRows.reduce((sum, item) => sum + item.amountMinor, 0), fired?.funding.partnerMinor);
+  assert.equal(fired?.partnerFundingReconciled, true);
+  // Same share 15/15 → both epsilon and delta get equal BPS; gamma (20%) gets at least as much.
+  const byPartner = Object.fromEntries(partnerRows.map((item) => [item.partnerId, item.amountMinor]));
+  assert.equal(byPartner["partner-delta"], byPartner["partner-epsilon"]);
+  assert.ok(byPartner["partner-gamma"]! >= byPartner["partner-delta"]!);
   assert.ok(previewSimulationIsConsistent(result));
 });
 

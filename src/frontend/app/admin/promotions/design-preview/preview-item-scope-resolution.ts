@@ -227,22 +227,27 @@ function specModeNone(scope: PreviewItemScope | undefined | null): boolean {
 }
 
 /** Resolves real display names for bounded seller candidate ids; never invents a fake name. */
-export function useSellerDisplayNames(sellerIds: readonly string[]): Record<string, string> {
+export function useSellerDisplayNames(sellerIds: readonly string[], culture?: string): Record<string, string> {
   // Only real seller references are queryable: the reference endpoint keys on a seller GUID and rejects
   // fixture ids with a 500. Fixture sellers already resolve from their local labels, so they are skipped.
+  // The key includes culture so a locale switch re-resolves the localized name; the sequence guard makes
+  // the latest request win so a slow earlier response cannot overwrite a newer one.
   const key = [...new Set(sellerIds)].filter(id => isItemScopeGuid(id)).slice(0, 20).join(",");
   const [names, setNames] = useState<Record<string, string>>({});
+  const sequence = useRef(0);
   useEffect(() => {
+    const requestId = ++sequence.current;
     const ids = key ? key.split(",") : [];
     if (ids.length === 0) { setNames({}); return; }
     let alive = true;
     void loadPromotionReferencePage("seller", "", 1, ids).then(page => {
-      if (!alive) return;
+      if (!alive || requestId !== sequence.current) return;
       const next: Record<string, string> = {};
       for (const row of page.rows) next[row.id] = row.label;
       setNames(next);
-    }).catch(() => { if (alive) setNames({}); });
+    }).catch(() => { if (alive && requestId === sequence.current) setNames({}); });
     return () => { alive = false; };
-  }, [key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, culture]);
   return names;
 }

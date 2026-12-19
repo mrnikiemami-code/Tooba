@@ -33,8 +33,10 @@ import { formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, preview
 function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages): string {
   const sellerId = campaign.ownerSellerId;
   if (!sellerId) return messages.listOwnerAll;
+  // Sample owners resolve to their sample label; a real owner GUID is retained as-is (never shown
+  // as "platform/all" and never rewritten to a different seller).
   const seller = PREVIEW_SELLERS.find((row) => row.id === sellerId);
-  return seller ? previewOptionLabel(seller.labels, locale) : messages.listOwnerAll;
+  return seller ? previewOptionLabel(seller.labels, locale) : sellerId;
 }
 
 function scopeLabel(campaign: PreviewCampaign, messages: PreviewMessages): string {

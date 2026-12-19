@@ -122,6 +122,29 @@ export function splitTextOf(split: PreviewFundingSplit | null, messages: Message
   return parts.length ? parts.join(" · ") : messages.fundingIssueZero;
 }
 
+/**
+ * Split text that names each distinct partner (A/B/C) instead of the aggregate "partner" bucket.
+ * Falls back to the aggregate three-way text when there is no named partner breakdown.
+ */
+export function splitTextWithPartners(
+  split: PreviewFundingSplit | null,
+  partners: ReadonlyArray<{ partnerId: string; bps: number }>,
+  messages: Messages,
+  percentText: (bps: number) => string,
+  partnerLabelOf: (partnerId: string) => string,
+): string {
+  if (!split) return messages.fundingUnavailable;
+  const parts: string[] = [];
+  if (split.platformBps > 0) parts.push(`${messages.fundingModePlatform} ${percentText(split.platformBps)}`);
+  if (split.sellerBps > 0) parts.push(`${messages.fundingModeSeller} ${percentText(split.sellerBps)}`);
+  if (partners.length > 0) {
+    for (const row of partners) parts.push(`${partnerLabelOf(row.partnerId)} ${percentText(row.bps)}`);
+  } else if (split.partnerBps > 0) {
+    parts.push(`${messages.fundingModePartner} ${percentText(split.partnerBps)}`);
+  }
+  return parts.length ? parts.join(" · ") : messages.fundingIssueZero;
+}
+
 export function benefitTitle(reward: PreviewReward, messages: Messages, culture: string): string {
   void culture;
   switch (reward.kind) {

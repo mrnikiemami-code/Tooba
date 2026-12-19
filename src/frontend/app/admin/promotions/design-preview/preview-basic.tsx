@@ -10,8 +10,10 @@ import { PREVIEW_STORE_CURRENCY, previewRegistryLanguageKey, previewRegistryName
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { previewCampaignCurrencyLocked } from "./preview-currency-model.ts";
-import { PREVIEW_SELLERS } from "./preview-fixtures.ts";
-import { previewChoiceOptions } from "./preview-choice.tsx";
+import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
+import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
+import type { OwnerRef } from "./preview-owner-conditions.ts";
+import { isItemScopeGuid } from "../../../../features/admin-promotions/index.ts";
 import { previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 import type { AdminOfferCurrencyOption } from "../../offers/admin-offer-api";
 
@@ -36,6 +38,54 @@ function PreviewDateTime({label, value, jalali, onChange, id}: {label:string; va
 }
 
 export type PreviewOwnerContext = { kind:"single-store" } | { kind:"marketplace-seller"; sellerId:string } | { kind:"marketplace-admin" };
+
+/**
+ * Real campaign-owner seller selection. Uses the existing bounded, searchable, paginated seller
+ * reference dialog (potential thousands of sellers; ≤20 per page; no full preload) instead of a
+ * fixture dropdown. The stored owner is the seller's exact GUID; its display name is re-resolved
+ * by id so a locale/tab switch or reopen never shows a raw UUID or a fabricated name.
+ */
+function OwnerOwnerField({campaign, locale, messages, onPatch, previewMessages}:{
+  campaign:PreviewCampaign; locale:PreviewLocale; messages:PreviewMessages;
+  onPatch:(patch:Partial<PreviewCampaign>)=>void; previewMessages:ReturnType<typeof promotionPreviewMessagesFor>;
+}) {
+  const ownerId = campaign.ownerSellerId ?? null;
+  const resolved = useSellerDisplayNames(ownerId && isItemScopeGuid(ownerId) ? [ownerId] : [], locale);
+  const ownerRefs: OwnerRef[] = ownerId ? [{ id: ownerId, label: resolved[ownerId] ?? ownerId, source: resolved[ownerId] ? "reference" : "unavailable" }] : [];
+  const onChange = (rows: OwnerRef[]) => {
+    const row = rows[0];
+    onPatch({ ownerSellerId: row && isItemScopeGuid(row.id) ? row.id : null });
+  };
+  return <div className="min-w-0 space-y-1">
+    <span className="block text-sm font-medium">{messages.ownerLabel}</span>
+    <div className="flex min-w-0 flex-wrap items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <OwnerReferencePicker kind="seller" single label={messages.ownerLabel} locale={locale} value={ownerRefs} onChange={onChange} triggerTone="secondary" triggerTestId="promotion-preview-owner" />
+      </div>
+      {ownerId ? <Button type="button" tone="ghost" onClick={()=>onPatch({ ownerSellerId: null })} data-testid="promotion-preview-owner-platform">{previewMessages.basicPlatformOwner}</Button> : null}
+    </div>
+    <p className="text-xs text-muted">{previewMessages.basicOwnerHint}</p>
+    <p className="text-xs text-muted">{ownerId?previewMessages.basicSellerOwner:previewMessages.basicPlatformOwner}</p>
+  </div>;
+}
+
+/** Seller-owned / single-store campaigns are locked to the context's real identity; never editable and
+ * never a fixture label — a real seller GUID re-resolves its name, otherwise the exact ID is retained. */
+function FixedOwnerField({kind, sellerId, locale, messages, previewMessages}:{
+  kind:"single-store"|"marketplace-seller"; sellerId:string|null; locale:PreviewLocale; messages:PreviewMessages;
+  previewMessages:ReturnType<typeof promotionPreviewMessagesFor>;
+}) {
+  const resolved = useSellerDisplayNames(sellerId && isItemScopeGuid(sellerId) ? [sellerId] : [], locale);
+  const label = kind==="single-store"
+    ? previewMessages.basicStoreOwner
+    : sellerId ? (resolved[sellerId] ?? sellerId) : previewMessages.basicSellerOwner;
+  return <div className="min-w-0 space-y-1">
+    <Field id="preview-fixed-owner" label={messages.ownerLabel}>
+      <div className="rounded-ds border border-border bg-secondary/40 px-3 py-2 text-sm">{label}</div>
+    </Field>
+    <p className="text-xs text-muted">{previewMessages.basicFixedOwnerHint}</p>
+  </div>;
+}
 
 export function PreviewBasic({campaign, description, locale, messages, errors, onPatch, onDescriptionChange, ownerContext, currencies, currencyStatus, onRetryCurrencies}:{
  campaign:PreviewCampaign; description:string; locale:PreviewLocale; messages:PreviewMessages; errors:readonly string[];
@@ -94,12 +144,7 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
           {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{promotionPreviewOwnerText(locale, "currencyReferenceUnavailable")}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{promotionPreviewOwnerText(locale, "retry")}</Button></div>:null}
           {currency&&currency!==PREVIEW_STORE_CURRENCY?<p className="text-xs text-muted">{promotionPreviewOwnerText(locale, "sampleCartsAreIRROtherCurrenciesRequire")}</p>:null}
         </div>
-        {ownerContext.kind==="marketplace-admin"?<div className="min-w-0 space-y-1">
-          <span className="block text-sm font-medium">{messages.ownerLabel}</span>
-          <SearchableSelect label={messages.ownerLabel} placeholder={promotionPreviewOwnerText(locale, "selectOwner")} searchLabel={promotionPreviewOwnerText(locale, "searchSeller")} emptyLabel={messages.choiceEmpty} fitViewport value={campaign.ownerSellerId??""} options={[{value:"",label:promotionPreviewOwnerText(locale, "platform")},...previewChoiceOptions(PREVIEW_SELLERS,locale)]} onChange={id=>onPatch({ownerSellerId:id||null})} testId="promotion-preview-owner" />
-          <p className="text-xs text-muted">{previewMessagesForRegistry.basicOwnerHint}</p>
-          <p className="text-xs text-muted">{campaign.ownerSellerId?previewMessagesForRegistry.basicSellerOwner:previewMessagesForRegistry.basicPlatformOwner}</p>
-        </div>:<div className="min-w-0 space-y-1"><Field id="preview-fixed-owner" label={messages.ownerLabel}><div className="rounded-ds border border-border bg-secondary/40 px-3 py-2 text-sm">{ownerContext.kind==="single-store"?previewMessagesForRegistry.basicStoreOwner:(previewChoiceOptions(PREVIEW_SELLERS,locale).find(row=>row.value===ownerContext.sellerId)?.label??ownerContext.sellerId)}</div></Field><p className="text-xs text-muted">{previewMessagesForRegistry.basicFixedOwnerHint}</p></div>}
+        {ownerContext.kind==="marketplace-admin"?<OwnerOwnerField campaign={campaign} locale={locale} messages={messages} onPatch={onPatch} previewMessages={previewMessagesForRegistry} />:<FixedOwnerField kind={ownerContext.kind} sellerId={ownerContext.kind==="marketplace-seller"?ownerContext.sellerId:null} locale={locale} messages={messages} previewMessages={previewMessagesForRegistry} />}
         <PreviewDateTime id="preview-start" label={messages.startLabel+" *"} value={campaign.validFrom} jalali={registry.locale.calendar==="jalali"} onChange={validFrom=>onPatch({validFrom})}/>
         <PreviewDateTime id="preview-end" label={messages.endLabel+" *"} value={campaign.validTo} jalali={registry.locale.calendar==="jalali"} onChange={validTo=>onPatch({validTo})}/>
         <div className="sm:col-span-2"><Field id="preview-description" label={messages.descriptionLabel}><Textarea value={description} onChange={e=>onDescriptionChange(e.target.value)}/></Field></div>

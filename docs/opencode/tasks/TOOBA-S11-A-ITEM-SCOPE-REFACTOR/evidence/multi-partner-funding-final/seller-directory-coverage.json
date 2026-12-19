@@ -1,0 +1,40 @@
+{
+  "task": "TOOBA-S11-A-ITEM-SCOPE-REFACTOR / OWNER-FUNDING-FORM-MULTI-PARTNER-SELLER-FINAL",
+  "requirement": "REQ-03 real seller selection/identity across every chart",
+  "classification": "operational-coverage-gap-in-legitimate-DEV",
+  "notACodeDefect": true,
+  "recordedAt": "2026-12-19",
+  "buildId": "EkUB4Eh_H6GdeucizhiEs",
+  "host": {
+    "origin": "http://127.0.0.1:5088",
+    "health": "HTTP 200 (unchanged executable/settings; not rebuilt or restarted by this task)"
+  },
+  "devActor": {
+    "actorUserId": "01a036c2-970e-7000-8eb7-94bf5cc2d8db",
+    "actorLabel": "admin-actor@tooba.local",
+    "tenantId": "store-alpha"
+  },
+  "sellerDirectoryProbe": {
+    "endpoint": "GET /v1/admin/sellers/references?search=&page=1",
+    "requestHeader": "X-Tooba-Dev-Actor-User-Id: 01a036c2-970e-7000-8eb7-94bf5cc2d8db",
+    "response": { "items": [], "totalCount": 0 }
+  },
+  "databaseProbe": {
+    "command": "select count(*) total_parties, count(*) filter (where caps like '%Seller%') with_seller_cap from (select p.party_id, coalesce(string_agg(c.capability_code,', '),'') caps from party.parties p left join party.party_capabilities c on c.party_id=p.party_id group by p.party_id) t;",
+    "result": { "totalParties": 10, "partiesWithSellerCapability": 0 }
+  },
+  "rootCause": "The Host seller-reference reader (SellerReferenceReader.cs) lists only party.parties rows that carry the PartyCapabilityCodes.Seller capability. In this DEV database all 10 parties exist but none has any party_capabilities row, so the authoritative directory is legitimately empty. Offer rows still carry real sellerPartyId GUIDs, but using the offer feed as a seller registry would be the forbidden parallel registry and is not done.",
+  "whyNotFixedHere": "Seeding the Seller capability would require a database write / migration, which the task constraints explicitly prohibit (\"no new port/DB/migration/Docker rebuild ... or production writes\"). No fixture, fake, or first-live-seller substitution is used: resolvePreviewSelectionScope fails closed for non-GUID sample identities and never rewrites to a live seller.",
+  "whatWasStillProven": [
+    "No first-live-seller fallback and no process-global seller cache exist (unit test: benefit-offer-selection-scope.test.ts, 5/5).",
+    "The Basic campaign owner field is the real paginated, searchable shared seller dialog (mount + browser).",
+    "The owner picker honestly surfaces 'نمایش 0 تا 0 از 0 مورد' (0 of 0) instead of fabricating an identity (browser: fa owner dialog empty-state).",
+    "Sample/fixture seller identities fail closed and cannot authorize a real read (unit test).",
+    "The independent sample design-preview path is fully exercised (multi-partner funding, simulator breakdown, 48-cell eight-tab sweep)."
+  ],
+  "whatCouldNotBeProvenInThisDev": [
+    "Two actual distinct authorized real sellers A/B selected via the paginated directory and compared across every tab, because legitimate DEV has zero Seller-capability parties.",
+    "Real A->B scope isolation, real 401/403/500 from a real seller read, and real name resolution by id for live sellers."
+  ],
+  "recommendation": "When a DEV/CI database with at least two Seller-capability parties is available, re-run the two-real-seller Chromium sweep; the code path (resolvePreviewSelectionScope -> {kind:'seller',sellerPartyId}) is already GUID-exact with no fallback."
+}

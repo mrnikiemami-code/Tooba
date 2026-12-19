@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
-import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { previewBudgetAvailable, previewDefaultFinalLimits, type PreviewEdition } from "./preview-model-final-preview.ts";
 import { previewGiftValuationInputs, previewParticipationConsequence, previewParticipationDeadlineIssues, type PreviewParticipationConsequence } from "./preview-model-participation.ts";
 import { previewFundingAllowedModes, previewFundingContextOf, previewNewFundingPlanV2, previewValidateFundingPlan, type PreviewFundingMode } from "./preview-funding-model.ts";
@@ -66,8 +66,8 @@ export function PreviewFunding({
   const percentText = (bps: number): string =>
     new Intl.NumberFormat(culture, { style: "percent", maximumFractionDigits: 2 }).format(bps / 10_000);
   const nextSerial = campaign.fundingRowSerial ?? 1;
-  const materializePlan = (mode: PreviewFundingMode) => {
-    const plan = previewNewFundingPlanV2(mode, context, nextSerial);
+  const materializePlan = (mode: PreviewFundingMode, preserve?: readonly import("./preview-funding-model.ts").PreviewFundingAllocationV2[]) => {
+    const plan = previewNewFundingPlanV2(mode, context, nextSerial, preserve);
     onPatch({ fundingPlanV2: plan, fundingRowSerial: nextSerial + plan.allocations.length });
   };
   const setDeadline = (iso: string) => {
@@ -76,6 +76,7 @@ export function PreviewFunding({
 
   const campaignValidation = planV2 ? previewValidateFundingPlan(planV2, context) : null;
   const budgetRemaining = previewBudgetAvailable(limits);
+  const budgetUnlimited = limits.budgetMode === "unlimited";
 
   return (
     <section className="min-w-0 space-y-4" data-testid="promotion-preview-funding">
@@ -83,23 +84,15 @@ export function PreviewFunding({
       <div className="min-w-0 space-y-2" data-testid="funding-campaign">
         <div>
           <h2 className="text-lg font-black text-foreground">{m.fundingCampaignTitle}</h2>
-          <p className="mt-1 max-w-3xl text-xs text-muted">{m.sampleNote} · {m.fundingNoDebt}</p>
         </div>
 
-        <div className="grid gap-1.5 text-[11px] sm:grid-cols-2 lg:grid-cols-4" data-testid="funding-budget">
-          {[
-            { key: "funding-budget-cap", label: m.fundingBudgetCap, value: limits.budgetMode === "unlimited" ? m.limitsUnlimited : moneyText(limits.budgetMinor) },
-            { key: "funding-budget-reserved", label: m.fundingBudgetReserved, value: moneyText(limits.reservedMinor) },
-            { key: "funding-budget-consumed", label: m.fundingBudgetConsumed, value: moneyText(limits.consumedMinor) },
-            { key: "funding-budget-remaining", label: m.fundingBudgetRemaining, value: budgetRemaining === null ? m.limitsUnlimited : moneyText(budgetRemaining) },
-          ].map((row) => (
-            <div key={row.key} className="min-w-0 rounded-lg bg-secondary/30 p-2" data-testid={row.key}>
-              <p className="text-muted">{row.label}</p>
-              <p className="break-words font-bold text-foreground tabular-nums">{row.value}</p>
-            </div>
-          ))}
-        </div>
-        <p className="text-[11px] text-muted">{m.fundingBudgetStripTitle} · {m.fundingReadOnlyBudget}</p>
+        {/* Budget belongs to Limits. Here: at most one compact read-only line, and only when a real
+            finite budget is configured — never fictitious consumed/reserved cards for a new campaign. */}
+        {campaign.finalLimits && !budgetUnlimited ? (
+          <p className="text-[11px] text-muted" data-testid="funding-budget-line">
+            {promotionPreviewText(m.fundingBudgetLine, { budget: moneyText(limits.budgetMinor), remaining: budgetRemaining === null ? m.limitsUnlimited : moneyText(budgetRemaining) })}
+          </p>
+        ) : null}
 
         <PlanEditor
           plan={planV2}
@@ -118,11 +111,6 @@ export function PreviewFunding({
           validation={campaignValidation}
           percentText={percentText}
         />
-        {planV2 ? (
-          <p className="text-[11px] text-muted">
-            {m.fundingCostBasis} · {m.fundingCostAfterCaps}
-          </p>
-        ) : null}
       </div>
 
       {/* ——— 2) Per-benefit effective funding ——— */}

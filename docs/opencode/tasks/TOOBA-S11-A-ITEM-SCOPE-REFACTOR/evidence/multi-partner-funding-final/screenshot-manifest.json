@@ -1,0 +1,64 @@
+{
+  "task": "TOOBA-S11-A-ITEM-SCOPE-REFACTOR / OWNER-FUNDING-FORM-MULTI-PARTNER-SELLER-FINAL",
+  "purpose": "Screenshot proof is kept locally per hygiene; this manifest records their SHA-256 so the run is verifiable remotely without tracking raw PNGs.",
+  "recordedAt": "2026-12-19T09:20:16.304Z",
+  "buildId": "EkUB4Eh_H6GdeucizhiEs",
+  "count": 11,
+  "screenshots": [
+    {
+      "file": "screenshots/en-1440-funding.png",
+      "bytes": 114773,
+      "sha256": "5032341dc0b391d163b4e922ce1a54da27d2021cd6247a719ded34eacfa16d89"
+    },
+    {
+      "file": "screenshots/en-1440-simulator-partners.png",
+      "bytes": 171395,
+      "sha256": "ee9a910c81baa4a1cf899f72d0efe707bb0772b26ec06f3883ea331bb1626f29"
+    },
+    {
+      "file": "screenshots/fa-1440-funding-five-funders.png",
+      "bytes": 134752,
+      "sha256": "2f2e5280a0a2983b6b55b4a4e62f3c860a934e4ce2f39113c2cab712c873cf0a"
+    },
+    {
+      "file": "screenshots/fa-1440-funding-five-partners.png",
+      "bytes": 133130,
+      "sha256": "d8f51fe54bdb22a57a263d82aa036455a7c22b501010c969fafe73102ac4f1a2"
+    },
+    {
+      "file": "screenshots/fa-1440-funding-initial.png",
+      "bytes": 108420,
+      "sha256": "ee1702135b2cbabe63aa6cf26c73339f79380a85d15b4fb6323015296b313c8a"
+    },
+    {
+      "file": "screenshots/fa-1440-owner-picker.png",
+      "bytes": 76390,
+      "sha256": "52858657a47e640b9e57facdd59b238997da1b3c9244c887f9e674a365d2a98b"
+    },
+    {
+      "file": "screenshots/fa-1440-simulator-multi-partner.png",
+      "bytes": 163794,
+      "sha256": "da8cad3f707db732dd60804d9c289db2eb39c10f383abce2ca16a41bbdc87637"
+    },
+    {
+      "file": "screenshots/fa-390-funding-five-funders.png",
+      "bytes": 87874,
+      "sha256": "b3c5f7bd8acea3864229ff40c7796db62c67e2b482de7c308db6184053eb124d"
+    },
+    {
+      "file": "screenshots/fa-390-funding-five-partners.png",
+      "bytes": 88689,
+      "sha256": "36c5ec2303e61282949617c3cdda1e0dff9ceb053dfa5fc58619395a6201c908"
+    },
+    {
+      "file": "screenshots/fa-390-funding-fresh.png",
+      "bytes": 69280,
+      "sha256": "a6959e5cacef4aa05525cf679835d649bb8a67643443f7a3160fe65ef6781db0"
+    },
+    {
+      "file": "screenshots/ru-1440-funding.png",
+      "bytes": 117991,
+      "sha256": "945ecd37f7b6c05aad9f6a1f6d6509e0ac05d3765082715367af1d7e0fb2acf6"
+    }
+  ]
+}

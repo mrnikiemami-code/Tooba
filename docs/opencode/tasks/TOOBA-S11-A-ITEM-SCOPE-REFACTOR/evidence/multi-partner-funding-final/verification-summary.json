@@ -1,0 +1,91 @@
+{
+  "task": "TOOBA-S11-A-ITEM-SCOPE-REFACTOR / OWNER-FUNDING-FORM-MULTI-PARTNER-SELLER-FINAL",
+  "requiredBaseCommit": "3e9afcea1e9a2738f350d4be60b29a14d980a4d9",
+  "branch": "opencode/iso-agents-002",
+  "recordedAt": "2026-12-19",
+  "finalBuild": {
+    "buildId": "EkUB4Eh_H6GdeucizhiEs",
+    "next": "http://127.0.0.1:3000 (HTTP 200 /fa/admin/promotions/design-preview)",
+    "host": "http://127.0.0.1:5088/health (HTTP 200, unchanged executable/settings; not rebuilt or restarted by this task)",
+    "note": "One official Fast Build on final source. prebuild (promotion-i18n) + next build succeeded; server restarted on the same :3000 with the new BUILD_ID."
+  },
+  "typecheck": { "command": "npm run typecheck", "result": "pass (tsc --noEmit, 0 errors)" },
+  "focusedUnitTests": {
+    "preview-funding-model.test.ts": "21/21",
+    "benefit-offer-selection-scope.test.ts": "5/5 (new: exact GUID, platform, fail-closed fixtures, malformed, A->B isolation)",
+    "design-preview *.test.ts (all)": "223/223",
+    "promotion-i18n": "10/10",
+    "customer-targeting": "15/15",
+    "design-preview *.mount.test.tsx (all)": "16/16 (incl. new preview-funding-plans.mount.test.tsx)"
+  },
+  "hostTests": {
+    "ArchitectureBoundaryTests": "8/8 (dotnet test --no-build against the already-built assembly; a live Host process locks bin DLLs, so no-build is required and does not change source)"
+  },
+  "architectureGuard": {
+    "command": "npm run test:architecture",
+    "reds": {
+      "FE-FOLDER-001": 23,
+      "FE-FOLDER-002": 9,
+      "FE-SIZE": 15
+    },
+    "matchesHistoricalBaseline": true,
+    "touchedFilesInFeSize": false,
+    "maxTouchedSourceLines": 776,
+    "note": "No new or increased violation; no touched source file is >=800 lines or above an existing baseline. Global green is NOT claimed while the three historical reds remain; G11 intact."
+  },
+  "browserAcceptance": {
+    "harness": "verify-multi-partner-funding.cjs (real Chromium, sample design-preview; no production write)",
+    "result": "44/44 pass, 0 console errors",
+    "highlights": [
+      "Delivered business form: single surface, method control «روش تأمین مالی», no dummy budget KPI cards, no normalize/cost-basis/hash/UUID developer copy",
+      "Quiet untouched shared form: neutral prompt, no red/blocking until a share is typed",
+      "Five funders (platform 30 + partners 20/20/15/15) sum to exactly 100% success",
+      "99.99% and 100.01% rejected; malformed raw text preserved + one inline issue + red total with no duplicate plan-level error",
+      "Partner pickers exclude already-chosen identities (no duplicates)",
+      "Simulator shows each named partner and share: پلتفرم/فروشگاه 30٪ · شریک آلفا 20٪ · شریک گاما 20٪ · شریک دلتا 15٪ · شریک اپسیلون 15٪",
+      "EN 60/40 success + simulator partners; RU localized labels; FA 1440 + fresh 390 no horizontal overflow",
+      "Owner field is the real paginated seller dialog and honestly shows 0 of 0 (no fake first seller)"
+    ]
+  },
+  "regressionSuites": {
+    "post-funding eight-tab 48-cell sweep": "48/48, 0 console errors",
+    "tier-precision": "15/15",
+    "gift-final-and-shipping": "27/27",
+    "next-purchase-credit": "65/65",
+    "loyalty-points": "56/56",
+    "quantity-precision": "15/15",
+    "quantity-40": "4/4",
+    "gift-sample-selection": "10/10",
+    "unified-gifts": "28/28",
+    "item-scope-uat02": "11/11 (2 stale assertions updated with explicit rationale; see below)",
+    "item-scope-uat03": "13/13 (trailing cleanup wait on a removed selector; 0 failed assertions)"
+  },
+  "updatedObsoleteAssertions": [
+    {
+      "file": "verify-item-scope-uat02.cjs",
+      "case": "G04-group-individual-no-reload",
+      "rationale": "MoneyInput localizes digits to the active culture (a value of 1 renders as ۱ in FA). Compare canonicalized values; the reload-freedom assertions are unchanged and strict.",
+      "strengthening": "Still asserts zero catalog reloads while typing and after an invalid group apply, plus skip feedback."
+    },
+    {
+      "file": "verify-item-scope-uat02.cjs",
+      "case": "G03-G04-sixty-actual-rows",
+      "rationale": "The scoped price editor paginates at PAGE_SIZE=20 (accepted prior change b65c58a24, after the original uat-02 evidence at 52fcf45). rows=60 on one page is obsolete.",
+      "strengthening": "Now asserts page 1 shows 20 rows, the table reports 3 pages, and walking the pager accumulates 60 DISTINCT offer row keys — stronger than the prior single-page count."
+    }
+  ],
+  "supersededVerifiers": [
+    {
+      "files": ["verify-item-scope.cjs", "verify-item-scope-uat01.cjs"],
+      "reason": "Both wait on promotion-preview-rule-bar, a banner removed by accepted prior task c2be3b044 (PreviewRuleBar is defined but no longer imported/rendered). The verifier scripts and product files are byte-identical between the required base and HEAD; this is stale verification, not a regression. Current item-scope behaviour is covered by uat-02/uat-03."
+    }
+  ],
+  "provenance": {
+    "verify-item-scope-uat02.cjs dirty": true,
+    "productFilesDrivingSetPrice": "byte-identical required-base -> HEAD (preview-scoped-price-editor.tsx, preview-set-price-fields.tsx, preview-scoped-price-data.ts, MoneyInput)",
+    "mySourceChangesTouchPriceInputLocalization": false
+  },
+  "honestLimitations": {
+    "sellerDirectoryCoverage": "See seller-directory-coverage.json — legitimate DEV has 0 Seller-capability parties, so the two-real-seller Chromium sweep cannot be performed without a prohibited DB write/migration. Not a code defect; fail-closed resolver + sample path proven instead."
+  }
+}

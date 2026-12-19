@@ -303,11 +303,14 @@ async function priceRowCount(page) { return page.locator('[data-testid="sp-price
     await page.fill('[data-testid="sp-group-price"]', "1");
     await page.click('[data-testid="sp-group-apply"]');
     await page.waitForTimeout(400);
-    const groupValue = await rowInput.inputValue();
+    // The price inputs localize digits to the active registry culture (MoneyInput), so a value of 1
+    // renders as "۱" in FA. Compare canonicalized values instead of assuming ASCII (post-UAT-02
+    // localization change; the underlying model value is unchanged). Reload-freedom stays strict.
+    const groupValue = norm(await rowInput.inputValue());
     await page.fill('[data-testid="sp-group-price"]', "999999999999");
     await page.click('[data-testid="sp-group-apply"]');
     await page.waitForTimeout(500);
-    const afterSkip = await rowInput.inputValue();
+    const afterSkip = norm(await rowInput.inputValue());
     const feedback = await page.locator('[data-testid="sp-group-feedback"]').count();
     if (feedback) await page.locator('[data-testid="sp-group-feedback"]').getByRole("button").last().click();
     await rowInput.fill("2");
@@ -337,13 +340,29 @@ async function priceRowCount(page) { return page.locator('[data-testid="sp-price
     if (sixtyEntry) await page.click('[data-testid="benefit-catalog-set-price"]');
     await page.waitForTimeout(600);
     await page.waitForSelector('[data-testid="scoped-setprice-table"]', { timeout: 60000 });
-    const sixtyRows = await priceRowCount(page);
-    // group + individual on 60 rows
+    // The scoped price editor paginates at PAGE_SIZE=20 (accepted UAT-03 change b65c58a24, after this
+    // evidence was first recorded). Assert the accepted paginated behaviour more strongly than the
+    // obsolete one-page count: page 1 renders 20 rows, the table reports 3 pages, and walking pager
+    // next accumulates all 60 distinct offer rows. Row keying stays sp-price-row-<kind>.
+    const page1Rows = await priceRowCount(page);
+    const pageMeta = await page.locator('[data-testid="scoped-setprice-table"]').evaluate(el => ({ page: el.getAttribute("data-page"), pages: el.getAttribute("data-pages") }));
     await page.fill('[data-testid="sp-group-price"]', "1");
     await page.click('[data-testid="sp-group-apply"]');
     await page.waitForTimeout(600);
     await page.locator('[data-testid="sp-row-price-7"]').fill("2");
     await page.waitForTimeout(300);
+    // Walk every page and accumulate distinct row keys to prove all 60 rows exist across pagination.
+    const seenKeys = new Set();
+    let pagesWalked = Number(pageMeta.page ?? 1);
+    for (let guard = 0; guard < 10; guard++) {
+      const keys = await page.locator('[data-testid="sp-price-row-offer"]').evaluateAll(rows => rows.map(r => r.getAttribute("data-row-key")));
+      for (const k of keys) if (k) seenKeys.add(k);
+      const next = page.locator('[data-testid="sp-pager-next"]');
+      if (!(await next.count()) || await next.isDisabled()) break;
+      await next.click(); await page.waitForTimeout(400);
+      pagesWalked += 1;
+    }
+    const sixtyRows = seenKeys.size;
     await page.click('[data-testid="benefit-editor-save"]');
     await page.waitForTimeout(1500);
     const blockedSixty = await page.locator('[data-testid="benefit-save-blocked"]').count();
@@ -351,8 +370,9 @@ async function priceRowCount(page) { return page.locator('[data-testid="sp-price
     await page.click('[data-testid="benefit-editor-cancel"]').catch(() => undefined);
     await page.waitForTimeout(400);
     await shot(page, "g04-sixty-rows-fa-1440");
-    ok("G03-G04-sixty-actual-rows", sixty === 60 && sixtyCounts[1] === 60 && sixtyEntry === 1 && sixtyRows === 60 && blockedSixty === 0,
-      `picker=${sixty}; scopeOffers=${sixtyCounts[1]}; entry=${sixtyEntry}; rows=${sixtyRows}; blocked=${blockedSixty}`);
+    ok("G03-G04-sixty-actual-rows", sixty === 60 && sixtyCounts[1] === 60 && sixtyEntry === 1 && page1Rows === 20 &&
+      pageMeta.pages === "3" && pagesWalked === 3 && sixtyRows === 60 && blockedSixty === 0,
+      `picker=${sixty}; scopeOffers=${sixtyCounts[1]}; entry=${sixtyEntry}; page1Rows=${page1Rows}; pages=${pageMeta.pages}; walked=${pagesWalked}; distinctRows=${sixtyRows}; blocked=${blockedSixty}`);
 
     // ——— G03 stale scope: 61 targets hide + block + preserve ———
     phase = "price-sixty-one";

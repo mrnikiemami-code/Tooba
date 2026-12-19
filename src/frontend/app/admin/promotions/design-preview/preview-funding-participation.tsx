@@ -60,7 +60,7 @@ export function ParticipationBlock({
   const pageCount = Math.max(1, Math.ceil(pageRowsAll.length / PARTICIPATION_PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const pageRows = pageRowsAll.slice((safePage - 1) * PARTICIPATION_PAGE_SIZE, safePage * PARTICIPATION_PAGE_SIZE);
-  const sellerNames = useSellerDisplayNames(pageRows.map((row) => row.candidate.sellerId));
+  const sellerNames = useSellerDisplayNames(pageRows.map((row) => row.candidate.sellerId), culture);
 
   const setResponse = (sellerId: string, response: PreviewSellerResponse) => {
     const previous = campaign.participation ?? {};
