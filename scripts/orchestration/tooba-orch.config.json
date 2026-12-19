@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "policy": "docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md",
+  "task": "docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/TASK.md",
+  "branch": "opencode/iso-agents-002",
+  "protectedBranches": ["main", "master"],
+  "paperclip": {
+    "apiUrl": "http://127.0.0.1:3100/api",
+    "companyId": "0b24f9ef-2302-4d53-bc05-df7dbdfd6480",
+    "projectId": "e629d64c-05ad-4269-961d-40cb3a754c71",
+    "projectWorkspaceId": "a9ab4735-f705-413b-a4a9-a9c882955d09"
+  },
+  "coordinator": {
+    "key": "hermes",
+    "agentId": "f7b2be41-c111-4fcf-bf3c-255c31592c6b",
+    "name": "Hermes Orchestrator",
+    "adapter": "hermes_local",
+    "capabilities": ["coordinator", "integration", "shell", "graphify", "ecc", "tests"],
+    "writeEnforcement": "tooba-orch-integrate"
+  },
+  "architect": {
+    "key": "architect",
+    "agentId": "f2bd1f05-36eb-4cad-8e07-008af4827fb1",
+    "name": "Chief Architect",
+    "adapter": "codex_local",
+    "capabilities": ["architect"],
+    "writeEnforcement": "read-only-review"
+  },
+  "workers": [
+    {
+      "key": "worker-b",
+      "agentId": "7e49b2d1-f18c-4c91-85c1-1ff409ca59e1",
+      "name": "Engineering Worker B",
+      "adapter": "opencode_local",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "shell", "graphify", "ecc", "tests", "opencode-plugin"],
+      "writeEnforcement": "opencode-plugin:.opencode/plugins/tooba-lease-guard.js loaded via agent env OPENCODE_CONFIG_CONTENT (Paperclip sets OPENCODE_DISABLE_PROJECT_CONFIG=true, so project .opencode/ is not read)"
+    },
+    {
+      "key": "worker-a",
+      "agentId": "d305f81f-3684-4cb3-a013-916df4fba848",
+      "name": "Engineering Worker A",
+      "adapter": "claude_local",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "shell", "graphify", "ecc", "tests", "claude-hook"],
+      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json (node scripts/orchestration/tooba-orch.mjs hook claude); adapter extraArgs --setting-sources project,local"
+    },
+    {
+      "key": "cursor",
+      "agentId": null,
+      "name": "Cursor (optional)",
+      "adapter": "cursor",
+      "optional": true,
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "shell"],
+      "availability": "OPTIONAL_UNAVAILABLE",
+      "reason": "Paperclip cursor_local adapter 2026.1207.0 test-environment: cursor_command_unresolvable (no agent/cursor-agent CLI installed) and cursor_api_key_missing (no CURSOR_API_KEY, no stored agent login); activation needs an owner-interactive `agent login` or an owner-issued CURSOR_API_KEY"
+    }
+  ],
+  "defaults": {
+    "leaseTtlSec": 1800,
+    "jobEstimateCents": 5,
+    "safetyReconcileSec": 20
+  }
+}

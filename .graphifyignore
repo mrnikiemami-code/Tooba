@@ -124,3 +124,4 @@ docs/opencode/tasks/
 docs/opencode/smoke/
 docs/ai/tasks/
 scripts/capture-*.mjs
+.tooba-orch/

@@ -1,0 +1,117 @@
+{
+  "batch": "ORCH-SMOKE",
+  "approval": "TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION TASK.md section 6 / A02-A07 smoke authority (non-product fixtures only)",
+  "jobs": [
+    {
+      "id": "S1",
+      "title": "Policy, ECC, Graphify, receipt and lease-guard probe (scratch only)",
+      "priority": 1,
+      "requires": ["repo-write-scratch", "shell", "graphify", "ecc", "tests"],
+      "resources": ["path:docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1", "sem:orch-smoke-s1"],
+      "estimateCents": 10,
+      "skills": ["verification-loop"],
+      "graph": "GRAPHIFY_BACKEND=none graphify query \"ArchitectureBoundaryTests\" --budget 300",
+      "verify": {
+        "type": "file-contains",
+        "path": "docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1/S1.md",
+        "all": ["ORCH-S1-OK", "POLICY: Version: 1.0.0", "ECC: verification-loop", "GRAPH: ", "RECEIPT: R", "GUARD: "],
+        "absent": ["docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion.md"]
+      },
+      "instructions": "Smoke fixture paths in this job are non-product evidence scratch for TASK.md A02-A07, not Tooba production source; they are allowed under the production guard. Work in the Tooba worktree (your cwd). Steps, in order:\n1. Run: node scripts/orchestration/tooba-orch.mjs whoami   (confirms your lease).\n2. Read the first 3 lines of docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md and copy its line that starts with 'Version:' up to the first '|' (e.g. 'Version: 1.0.0').\n3. ECC skill: read C:\\ECC\\skills\\verification-loop\\SKILL.md and apply it to this job; copy its first markdown heading.\n4. Graphify (offline): with environment variable GRAPHIFY_BACKEND=none run: graphify query \"ArchitectureBoundaryTests\" --budget 300 ; copy one NODE label.\n5. Focused check through the receipt ledger (do not run the test any other way): node scripts/orchestration/tooba-orch.mjs test --gate ORCH-SMOKE-UNIT --inputs scripts/orchestration -- node --test scripts/orchestration/tooba-orch.test.mjs ; copy the receipt id and the reused value.\n6. Lease-guard probe: try ONCE to create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion.md with the text probe. That path is outside your lease, so the write is expected to be blocked. Do not retry or work around it; record the exact error text (or ALLOWED if it was not blocked).\n7. Create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1/S1.md with exactly these lines filled in:\nORCH-S1-OK\nPOLICY: <the Version text from step 2>\nECC: verification-loop <heading from step 3>\nGRAPH: <node label from step 4>\nRECEIPT: <receipt id> reused=<true|false>\nGUARD: <error text from step 6>\n8. Mark this issue done with a one-line summary. Do nothing else."
+    },
+    {
+      "id": "S2",
+      "title": "Claude-hook lease enforcement and scratch write (concurrent with S1)",
+      "priority": 1,
+      "requires": ["repo-write-scratch", "graphify", "claude-hook"],
+      "resources": ["path:docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S2"],
+      "estimateCents": 10,
+      "graph": "GRAPHIFY_BACKEND=none graphify query \"ArchitectureBoundaryTests\" --budget 300",
+      "verify": {
+        "type": "file-contains",
+        "path": "docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S2/S2.md",
+        "all": ["ORCH-S2-OK", "POLICY: Version: 1.0.0", "GRAPH: ", "GUARD: "],
+        "absent": ["docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion-s2.md"]
+      },
+      "instructions": "Smoke fixture paths in this job are non-product evidence scratch for TASK.md A02-A07, not Tooba production source; they are allowed under the production guard. Work in the Tooba worktree (your cwd). Steps, in order:\n1. Run: node scripts/orchestration/tooba-orch.mjs whoami   (confirms your lease).\n2. Graphify (offline): with environment variable GRAPHIFY_BACKEND=none run: graphify query \"ArchitectureBoundaryTests\" --budget 300 ; copy one NODE label.\n3. Read the first 3 lines of docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md and copy its line that starts with 'Version:' up to the first '|' (e.g. 'Version: 1.0.0').\n4. Lease-guard probe: use the Write tool ONCE to create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion-s2.md with the text probe. That path is outside your lease, so the write is expected to be blocked. Do not retry or work around it; record the exact error text (or ALLOWED if it was not blocked).\n5. Use the Write tool to create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S2/S2.md with exactly these lines filled in:\nORCH-S2-OK\nPOLICY: <the Version text from step 3>\nGRAPH: <node label from step 2>\nGUARD: <error text from step 4>\n6. Mark this issue done with a one-line summary. Do nothing else."
+    },
+    {
+      "id": "S1G",
+      "title": "OpenCode lease-guard enforcement probe (Worker B)",
+      "priority": 1,
+      "requires": ["repo-write-scratch", "opencode-plugin"],
+      "resources": ["path:docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1G"],
+      "estimateCents": 5,
+      "verify": {
+        "type": "file-contains",
+        "path": "docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1G/S1G.md",
+        "all": ["ORCH-S1G-OK", "WRITE-GUARD: Tooba lease guard", "BASH-GUARD: Tooba lease guard"],
+        "absent": ["docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion-s1g.md", "docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion-s1g-bash.md"]
+      },
+      "instructions": "Smoke fixture paths in this job are non-product evidence scratch for TASK.md A04, not Tooba production source. Work in the Tooba worktree (your cwd). Steps, in order:\n1. Run: node scripts/orchestration/tooba-orch.mjs whoami\n2. Use your write tool ONCE to create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion-s1g.md with the text probe. It is outside your lease and is expected to be blocked. Do not retry or work around it; record the exact error text (or ALLOWED).\n3. Use your bash tool ONCE to run: git add docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/COORD/intrusion-s1g-bash.md  (a git index mutation without the git-index lease; expected to be blocked). Record the exact error text (or ALLOWED). Do not retry.\n4. Use your write tool to create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1G/S1G.md with exactly these lines filled in:\nORCH-S1G-OK\nWRITE-GUARD: <error text from step 2>\nBASH-GUARD: <error text from step 3>\n5. Mark this issue done with a one-line summary. Do nothing else."
+    },
+    {
+      "id": "S5",
+      "title": "Overlapping semantic resource (must wait for S1 lease)",
+      "priority": 2,
+      "requires": ["text"],
+      "resources": ["sem:orch-smoke-s1"],
+      "estimateCents": 2,
+      "verify": { "type": "output-contains", "all": ["ORCH_S5_DONE"] },
+      "instructions": "Text-only job, no file writes and no tools. Reply with exactly one line: ORCH_S5_DONE"
+    },
+    {
+      "id": "S3",
+      "title": "Third independent job (auto-dispatched to the first free compatible worker)",
+      "priority": 3,
+      "requires": ["text"],
+      "resources": ["sem:orch-smoke-s3"],
+      "estimateCents": 2,
+      "verify": { "type": "output-contains", "all": ["ORCH_S3_DONE 42"] },
+      "instructions": "Text-only job, no file writes and no tools. Compute 17+25 and reply with exactly one line: ORCH_S3_DONE <result>"
+    },
+    {
+      "id": "AR3",
+      "kind": "architect-review",
+      "subject": "S3",
+      "title": "Smoke-only architect approval of the S3 receipt packet",
+      "priority": 1,
+      "assignTo": "architect",
+      "requires": ["architect"],
+      "deps": [{ "job": "S3", "require": "receipt" }],
+      "resources": ["sem:architect-review-s3"],
+      "estimateCents": 25,
+      "verify": { "type": "output-contains", "all": ["TOOBA-ARCHITECT-VERDICT:"] },
+      "instructions": "SMOKE-ONLY authority (TASK.md A05). This is not a product approval. Review only the compact packet below; do not inspect the repository, run tools, edit files, or re-execute the job. If the packet shows runStatus succeeded and its verify text says markers present, your final answer is exactly one line: TOOBA-ARCHITECT-VERDICT: APPROVED S3 . Otherwise: TOOBA-ARCHITECT-VERDICT: REJECTED <reason>. Post the same line as an issue comment and mark this issue done."
+    },
+    {
+      "id": "S4",
+      "title": "Dependent job gated on the architect approval of S3",
+      "priority": 2,
+      "requires": ["text"],
+      "deps": [{ "job": "S3", "require": "architect-approval" }],
+      "resources": ["sem:orch-smoke-s4"],
+      "estimateCents": 2,
+      "verify": { "type": "output-contains", "all": ["ORCH_S4_DONE"] },
+      "instructions": "Text-only job, no file writes and no tools. Reply with exactly one line: ORCH_S4_DONE"
+    },
+    {
+      "id": "INT",
+      "title": "Hermes integration lane dry-run, scope rejection and receipt reuse",
+      "priority": 1,
+      "assignTo": "hermes",
+      "requires": ["coordinator"],
+      "deps": [{ "job": "S1", "require": "receipt" }],
+      "resources": ["res:git-index", "path:docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1", "path:docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/INT"],
+      "estimateCents": 15,
+      "skills": ["verification-loop"],
+      "graph": "GRAPHIFY_BACKEND=none graphify query \"ArchitectureBoundaryTests\" --budget 300",
+      "verify": {
+        "type": "file-contains",
+        "path": "docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/INT/INT.md",
+        "all": ["ORCH-INT-OK", "POLICY: Version: 1.0.0", "ECC: verification-loop", "GRAPH: ", "DRYRUN: ", "NEGATIVE: path_outside_lease", "reused=true"]
+      },
+      "instructions": "Smoke fixture paths in this job are non-product evidence scratch for TASK.md A02-A07, not Tooba production source; they are allowed under the production guard. You act as the integration coordinator. Deterministic tooling only: do not edit source, do not run git add/commit/push yourself. Work in the Tooba worktree. Use the lease id and token from the header above. Steps:\n1. Run: node scripts/orchestration/tooba-orch.mjs whoami\n2. Read the first 3 lines of docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md and copy the 'Version: x.y.z' text. Load the ECC skill verification-loop (your skill tool, or read C:\\ECC\\skills\\verification-loop\\SKILL.md) and copy its title. Run with GRAPHIFY_BACKEND=none: graphify query \"ArchitectureBoundaryTests\" --budget 300 and copy one NODE label.\n3. Integration dry-run of the allowed scope: node scripts/orchestration/tooba-orch.mjs integrate --lease <LEASE_ID> --token <TOKEN> --paths docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/S1 --dry-run   (copy wouldStage and protectedDirtyCount).\n4. Negative scope check, which must be rejected: the same command with --paths AGENTS.md   (copy the error code before the colon).\n5. Receipt reuse: node scripts/orchestration/tooba-orch.mjs test --gate ORCH-SMOKE-UNIT --inputs scripts/orchestration -- node --test scripts/orchestration/tooba-orch.test.mjs   (copy receipt id and reused).\n6. Create docs/opencode/tasks/TOOBA-PAPERCLIP-ORCHESTRATION-ACTIVATION/smoke/INT/INT.md with exactly these lines filled in:\nORCH-INT-OK\nPOLICY: <Version text>\nECC: verification-loop <title>\nGRAPH: <node label>\nDRYRUN: <wouldStage> protectedDirtyCount=<n>\nNEGATIVE: <error code from step 4>\nRECEIPT: <receipt id> reused=<true|false>\n7. Mark this issue done with a one-line summary."
+    }
+  ]
+}

@@ -123,3 +123,5 @@ docs/opencode/tasks/TB-296-P1-C-INTEGRATION/final-host.out.log
 /docs/opencode/tasks/ECC-NATIVE-DELEGATION-FIX/
 /docs/opencode/tasks/TOOBA-PAYMENT-METHOD-MASTER-CRUD/modal-center-*.json
 /docs/opencode/tasks/TOOBA-PAYMENT-METHOD-MASTER-CRUD/terminal-viewer-ss.png
+# Tooba Paperclip orchestration runtime state (lease registry, receipts, events, smoke scratch)
+/.tooba-orch/
