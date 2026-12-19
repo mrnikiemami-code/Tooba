@@ -116,7 +116,7 @@ export function PreviewFunding({
       </div>
 
       {/* ——— 2) Per-benefit effective funding ——— */}
-      <BenefitFundingTable
+      {benefits.length > 0 ? <BenefitFundingTable
         benefits={benefits}
         campaign={{ fundingPlanV2: planV2, benefitFundingV2: overridesV2 }}
         overrides={overridesV2}
@@ -128,7 +128,7 @@ export function PreviewFunding({
         sellerOptions={sellerOptions}
         serial={nextSerial}
         onPatch={onPatch}
-      />
+      /> : null}
 
       {/* ——— 3) Gift valuation (only when gifts exist) ——— */}
       {giftRewards.length > 0 ? (
@@ -157,7 +157,6 @@ export function PreviewFunding({
         jalali={jalali}
         fmt={fmt}
         onDeadline={setDeadline}
-        onPatch={onPatch}
         onRetryScope={onRetryScope}
         onNavigateItems={onNavigateItems}
       />

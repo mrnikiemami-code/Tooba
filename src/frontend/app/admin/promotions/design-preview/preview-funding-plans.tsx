@@ -173,17 +173,9 @@ export function PlanEditor({
                             ))}
                         </Select>
                       ) : row.partyType === "seller" ? (
-                        sellerOptions.length > 0 && !context.ownerSellerId ? (
-                          <Select value={row.partyId ?? ""} aria-label={messages.participationColName} data-testid={`${testId}-row-${row.id}-party`}
-                            onChange={(event) => updateRow(row.id, { partyId: event.target.value || null })}>
-                            <option value="">{messages.participationNameUnavailable}</option>
-                            {sellerOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                          </Select>
-                        ) : (
-                          <span className="break-all text-foreground">
-                            {row.partyId ? partyLabel("seller", row.partyId, sellerOptions, messages) : messages.fundingSellerDerived}
-                          </span>
-                        )
+                        <span className="break-words text-foreground">
+                          {context.ownerSellerId ? partyLabel("seller", context.ownerSellerId, sellerOptions, messages) : messages.fundingSellerDerived}
+                        </span>
                       ) : (
                         <span className="break-all text-foreground">
                           {partyLabel("platform", row.partyId, sellerOptions, messages)}

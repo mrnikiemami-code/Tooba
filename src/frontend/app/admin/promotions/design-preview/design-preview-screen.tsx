@@ -56,6 +56,8 @@ import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   previewParticipationConsequence, previewMaterialTermsFingerprint, previewGiftValuationInputs,
 } from "./preview-model-participation.ts";
+import { previewPrepareParticipationRequest } from "./preview-participation-review.ts";
+import { PREVIEW_NOW_ISO } from "./preview-model-base.ts";
 import {
   previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf, previewGiftRowsBlocking,
   previewGiftValuationRows, previewPruneFundingV2,
@@ -434,15 +436,14 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     }
     if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
     if (Object.keys(limitsInvalid).length > 0) errors.push(pm.moneyInvalidInput);
-    errors.push(...fundingActivationErrors(draft));
+    errors.push(...fundingReviewErrors(draft));
     return [...new Set(errors)];
   };
   /**
-   * One central activation gate across campaign default funding, per-benefit overrides, gift
-   * valuation authority and seller participation. Everything here is derived from the shared model,
-   * so switching tabs or remounting the funding UI cannot bypass it.
+   * Financial review gate. Consent is a separate subsequent phase: requiring acceptance before
+   * review would prevent the first invitation from ever being registered.
    */
-  function fundingActivationErrors(campaign: PreviewCampaign): string[] {
+  function fundingReviewErrors(campaign: PreviewCampaign): string[] {
     const blockers: string[] = [];
     const fundingContext = previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
     if (previewCampaignFundingBlocker(campaign, fundingContext)) blockers.push(pm.fundingTabInvalid);
@@ -463,10 +464,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
           if (previewGiftRowsBlocking(rows)) blockers.push(`${pm.fundingTabGiftBlocked} (${pm.fundingPerBenefitTitle})`);
         }
       }
-      const consequence = resolvedParticipation?.consequence ?? previewParticipationConsequence(campaign, edition);
-      if (consequence.mode === "platform" && consequence.excluded.length > 0 && consequence.accepted.length === 0) {
-        blockers.push(pm.fundingTabParticipationBlocked);
-      }
     }
     return [...new Set(blockers)];
   }
@@ -481,6 +478,20 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     setDraft(null);
     setScreen("campaigns");
     setNotice(m.savedPreview);
+  };
+  const review = () => {
+    if (!draft || mode !== "edit") return;
+    if (errors.length) { setScreen("basic"); setNotice(errors.join(" • ")); return; }
+    const scope = resolvedParticipation?.consequence ?? previewParticipationConsequence(draft, edition);
+    if (scope.mode !== "platform") { setNotice(m.reviewGate); return; }
+    const result = previewPrepareParticipationRequest(draft, scope, resolvedParticipation?.fingerprint ?? "", PREVIEW_NOW_ISO);
+    setScreen("funding");
+    if (!result.ok) {
+      setNotice(result.reason === "scope" ? pm.participationRosterIncomplete : result.reason === "future" ? pm.participationDeadlineFuture : pm.participationReviewDeadline);
+      return;
+    }
+    if (result.changed) patch({ participation: result.participation });
+    setNotice(pm.participationPreviewRequestRegistered);
   };
   const template = (id: string) => {
     const row = previewTemplateSeed(id, `campaign-template-${serial.current++}`);
@@ -577,7 +588,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               {mode === "edit" ? (
                 <>
                   <Button type="button" onClick={save} data-testid="promotion-preview-save-draft">{promotionPreviewOwnerText(locale, "savePreviewDraft")}</Button>
-                  <Button type="button" tone="secondary" onClick={() => { if(errors.length){setScreen("basic");setNotice(errors.join(" • "));}else setNotice(m.reviewGate); }} data-testid="promotion-preview-review">{m.reviewPublish}</Button>
+                  <Button type="button" tone="secondary" onClick={review} data-testid="promotion-preview-review">{m.reviewPublish}</Button>
                 </>
               ) : null}
             </div>

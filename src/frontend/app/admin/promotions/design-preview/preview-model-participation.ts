@@ -22,11 +22,11 @@ export type PreviewParticipationState = {
   responseDeadline?: string;
   responses?: Record<string, PreviewSellerParticipationRecord>;
   /**
-   * Local design-preview marker only: set when the reviewer simulates sending the request to all
-   * relevant sellers as ONE action. It modeles the draft→monitoring stage transition without any
-   * real dispatch, scheduler, notification or network write. Absent on ordinary drafts (stage 2).
+   * Local design-preview review marker only; no real dispatch or notification.
    */
   requestSentAt?: string;
+  /** Material terms at the last confirmed preview review. */
+  requestFingerprint?: string;
 };
 
 export type PreviewParticipationRole = "selling" | "gift-supplier";
@@ -322,7 +322,7 @@ export function previewParticipationConsequence(campaign: PreviewCampaign, editi
   const excluded = [...pending, ...declined, ...noResponse, ...termsChanged];
   return {
     mode: scope.mode, candidates, accepted, pending, declined, noResponse, termsChanged, excluded, issues, candidatesPending,
-    candidateTotal: useResolved ? resolved!.candidateTotal : scope.candidates.length,
+    candidateTotal: useResolved && resolved!.truncated ? Math.max(resolved!.candidateTotal ?? 0, candidates.length) : candidates.length,
     // Only meaningful for a platform campaign whose scope resolution is the source of truth; a
     // seller-owned/implicit-store campaign has no external scope read to fail or leave unconfigured.
     scopeUnconfigured: useResolved ? Boolean(resolved!.unconfigured) : false,
