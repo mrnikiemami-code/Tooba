@@ -1,0 +1,6 @@
+PASS Q40-21-products-10-row-pagination-fullwidth — products=21; rows=10/10/1; pages="صفحهٔ 1 از 3"|"صفحهٔ 2 از 3"|"صفحهٔ 3 از 3"; values p1=۲/۲ p2=۳; width=992/992 ratio=1 fullClass=true
+PASS Q40-40-products-4-pages-preserved — products=40; rows page1=10 page4=10; pages="صفحهٔ 1 از 4"|"صفحهٔ 4 از 4"; preservedBefore=۲ after=۲; width=992/992 ratio=1
+PASS Q40-pagination-visible-4-pages — pagination=1
+PASS Q40-41-products-unavailable-blocked — products=41; blocked=1; rowsHidden=0; optionHidden=true; review="نام کمپین الزامی است. • بازهٔ اعتبار معتبر نیست. • مقدار این شرط کامل نیست. • کالاهای مشمو"; restoredRows=10; restoredValue=۲
+SUMMARY passed=4 failed=0 consoleErrors=0
+FAILED []

@@ -1,0 +1,55 @@
+(node:6744) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-model-item-scope.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ G01: independent rules keep stable RuleIds, isolated scopes/benefits and safe duplicate/delete (2.5188ms)
+✔ G01: legacy campaign-level model is not silently converted (0.1273ms)
+✔ G02: item-identifying predicates are classified as Items-only; eligibility predicates stay conditions (0.2401ms)
+✔ G03: explicit scope is mandatory and incomplete/empty/unavailable never means all (0.634ms)
+✔ G03: dynamic selector counts distinct products/offers/sellers without expanding selections (15.5609ms)
+✔ G03: server-owned selection reports bounded membership counts without browser expansion (1.5133ms)
+✔ G04: seller scope isolation, inactive/sale-capable filtering and SetPrice Offer guards (1.9181ms)
+✔ G05: Samsung 30% applies only to scoped Offers; per-unit vs total and dedup are explicit (1.4477ms)
+✔ G06: conditions only gate eligibility; qualifying quantity is distinct from total cart quantity (1.0238ms)
+✔ G07: SetPrice 1M only discounts eligible scoped Offer B; others unchanged, no fake base price (1.0509ms)
+✔ G08: gifts remain explicit supply outputs and valuation authority follows effective marketplace share (0.4495ms)
+✔ G09: participation derives distinct sellers with roles, deadline rules and accept/decline consequences (1.5266ms)
+✔ G09: funding stays exact 100% per actual benefit and rejects invalid splits (0.1874ms)
+✔ G11: new Items/Participation/Funding/Rules copy exists centrally in fa/en/ru and benefits drafts stay neutral (0.642ms)
+✔ G11: new Items/Rules/Participation/Funding sources stay language-neutral and use central copy (4.9594ms)
+✔ OWNER UAT-02: scoped price visibility counts priceable Offer identities, including bundles, at 1..60 (0.2339ms)
+✔ OWNER UAT-02: price rows must match current scope, strict reduction, identity, currency and seller (0.2701ms)
+✔ OWNER UAT-02: repeat total fixed amount by purchased eligible units, not product types or rows (0.4771ms)
+(node:2260) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-quantity-condition.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ U09: quantity condition availability is exactly known 1..40 distinct products (0.6023ms)
+✔ U09: 2 products with several Offers produce exactly 2 rows and sync preserves unchanged values (0.8604ms)
+✔ U09: 40 products supported; 41/unknown/zero blocks existing condition without removing rows (0.1997ms)
+✔ U09: legacy aggregate condition is flagged for explicit repair and never silently converted (0.1589ms)
+✔ U09: per-product quantities execute independently and do not relax into aggregate quantity (3.1767ms)
+✔ U06: customer targeting participates in material-terms invalidation (0.8984ms)
+✔ Owner quantity amendment: 40 rows, 10 per page, all rows validated and preserved (0.2922ms)
+(node:3140) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Users/user/source/repos/SarvNewVer-opencode-iso-002/src/frontend/app/admin/promotions/design-preview/preview-tier-v2.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Users\user\source\repos\SarvNewVer-opencode-iso-002\src\frontend\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TIER-V2 mandatory example: final and cumulative money and gifts (5.0041ms)
+✔ TIER-V2 inclusive transitions, singleton, gap, above last and zero (2.3003ms)
+✔ TIER-V2 eligible-only basis, amount basis and cap (0.3931ms)
+✔ TIER-V2 validation: bounds, overlaps, benefit completeness and legacy repair (0.5594ms)
+✔ GIFT OFFER contract adapter is explicitly pending/fail-closed; no sale Offer is treated as gift (0.6741ms)
+✔ TIER-V2 tier gifts/quantities and mode participate in the material participation fingerprint (0.724ms)
+✔ TIER-V2 quantity precision: whole-only rejects decimals, authoritative fractional scope enables them (0.3157ms)
+✔ TIER-V2 fractional overlap and inclusive decimal bounds at precision 3 (0.0976ms)
+✔ TIER-V2 exact fractional boundary and cumulative covered quanta (0.2194ms)
+✔ TIER-V2 quantity input parsing preserves localized raw editing and rejects excess precision (0.3932ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 207.3014

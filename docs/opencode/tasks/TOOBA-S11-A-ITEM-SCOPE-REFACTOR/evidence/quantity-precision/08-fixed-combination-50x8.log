@@ -1,0 +1,16 @@
+✔ UAT-03 U04: repeat availability boundaries 0,1,20,21,50,51 and unknown/invalid states (0.788ms)
+✔ UAT-03 U04: variant or bundle scopes are ambiguous and fail closed (0.1479ms)
+✔ UAT-03 U04: rows sync preserves unchanged quantities by product id and requires all current products (0.6418ms)
+✔ UAT-03 U04: complete-combination formula and mandatory 2/3/1 example (4.1847ms)
+✔ UAT-03 U04: legacy aggregate repeat stays historical, distinguishable and requires repair (0.8061ms)
+✔ OWNER-CORRECTION: complete-combination discount allocates only to consumed eligible units (0.6227ms)
+✔ OWNER-CORRECTION: mixed seller and non-integer unit contexts fail closed for combinations (0.3093ms)
+✔ Owner amendment: repeating fixed discount has eight-row pages without changing its 50-product cap (0.2208ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.386
