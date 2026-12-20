@@ -1072,6 +1072,34 @@ function hookClaude() {
 
 // Hermes shell hook (`hooks.pre_tool_call`, fail_closed). Hermes passes the run env to the hook
 // process; a run it does not identify is refused rather than allowed.
+// Hermes shell hook (`hooks.pre_tool_call`, fail_closed).
+// Identity comes from the real Paperclip run env: PAPERCLIP_AGENT_ID names the agent and
+// PAPERCLIP_RUN_ID names the run. A run that identifies its agent authoritatively can never be
+// downgraded to a `local:<os-user>:<pid>` holder, because the lease registry would then never see
+// the agent the job was dispatched to and write admission would silently target the wrong holder.
+function hermesIdentity(env = process.env) {
+  const agentId = env.PAPERCLIP_AGENT_ID || null;
+  const runId = env.PAPERCLIP_RUN_ID || null;
+  const agentName = env.PAPERCLIP_AGENT_NAME || null;
+  return { agentId, runId, agentName };
+}
+
+// The holder this Hermes session acts as. `--holder` may only *narrow* the identity to the same
+// agent; it may never claim another agent's lease or invent a local holder inside an identified run.
+function hermesHolder(opts, identity) {
+  const explicit = opts.holder || null;
+  if (explicit && identity.agentId && explicit !== identity.agentId) {
+    throw new OrchError("holder_mismatch", `${explicit} is not the run's agent ${identity.agentId}`);
+  }
+  if (!identity.agentId) {
+    // Fail closed: a Paperclip run that did not export its agent cannot act under a local identity,
+    // because write admission would then never match the dispatched agent's lease.
+    if (identity.runId) throw new OrchError("identity_required", `run ${identity.runId} did not export PAPERCLIP_AGENT_ID`);
+    return { id: `local:${process.env.USERNAME || "operator"}:${process.pid}`, name: "unidentified-local", runId: null, identified: false };
+  }
+  return { id: identity.agentId, name: identity.agentName || identity.agentId, runId: identity.runId, identified: true };
+}
+
 function hookHermes() {
   const raw = fs.readFileSync(0, "utf8");
   let evt = {};
@@ -1082,10 +1110,21 @@ function hookHermes() {
     process.stdout.write(JSON.stringify({ action: "block", message: "Tooba lease guard: unparseable hook payload" }));
     return 0;
   }
-  const agentId = process.env.PAPERCLIP_AGENT_ID || null;
+  const identity = hermesIdentity(process.env);
+  const agentId = identity.agentId;
   const taskId = process.env.PAPERCLIP_TASK_ID || null;
+  // Real Hermes identity must reach the registry: an identified run whose agent has no active
+  // lease cannot be treated as an anonymous local operator. Record the holder on every decision.
+  let holder = null;
+  try {
+    holder = hermesHolder({}, identity);
+  } catch (e) {
+    appendEvent({ type: "guard.deny", runtime: "hermes", reason: e.code ?? "holder_unresolved" });
+    process.stdout.write(JSON.stringify({ action: "block", message: `Tooba lease guard: ${e.code ?? "holder_unresolved"} ${e.message ?? ""}` }));
+    return 0;
+  }
   const d = guardDecision({ agentId, taskId, tool: evt.tool_name, input: evt.tool_input ?? evt.args, payload: evt, strict: process.env.TOOBA_READONLY === "1" });
-  appendEvent({ type: d.allowed ? "guard.allow" : "guard.deny", runtime: "hermes", agentId, tool: evt.tool_name, reason: d.reason ?? d.skipped ?? null, target: d.target ?? d.detail ?? null });
+  appendEvent({ type: d.allowed ? "guard.allow" : "guard.deny", runtime: "hermes", agentId, holder: holder.id, identified: holder.identified, runId: holder.runId, tool: evt.tool_name, reason: d.reason ?? d.skipped ?? null, target: d.target ?? d.detail ?? null });
   if (d.allowed) return 0;
   process.stdout.write(JSON.stringify({ action: "block", message: `Tooba lease guard: ${d.reason} ${d.target ?? d.detail ?? ""}. Writes go only to your leased paths via the Write/Edit tools; git, builds and tests go through the fenced runner (docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md).` }));
   appendEvent({ type: "hermes.hook.block", tool: evt.tool_name, reason: d.reason });
@@ -1117,8 +1156,19 @@ function parseArgs(argv) {
 const list = (v) => (typeof v === "string" ? v.split(",").map((x) => x.trim()).filter(Boolean) : []);
 
 function holderFrom(opts) {
-  const id = opts.holder || process.env.PAPERCLIP_AGENT_ID || `local:${process.env.USERNAME || "operator"}:${process.pid}`;
-  return { id, name: opts["holder-name"] || id, runId: process.env.PAPERCLIP_RUN_ID || null };
+  const env = process.env;
+  const identity = hermesIdentity(env);
+  const explicit = opts.holder || null;
+  // An identified Paperclip run may not claim a foreign holder: the lease must name the dispatched
+  // agent or write admission will target a holder the registry never granted.
+  if (identity.agentId) {
+    if (explicit && explicit !== identity.agentId) {
+      throw new OrchError("holder_mismatch", `${explicit} is not this run's agent ${identity.agentId}`);
+    }
+    return { id: identity.agentId, name: identity.agentName || identity.agentId, runId: identity.runId };
+  }
+  const id = explicit || `local:${env.USERNAME || "operator"}:${process.pid}`;
+  return { id, name: opts["holder-name"] || id, runId: env.PAPERCLIP_RUN_ID || null };
 }
 
 function out(obj) {

@@ -22,6 +22,21 @@ const READ_ONLY = new Set([
 // Executables allowed only for a fenced runner invocation (the runner re-checks leases/gates itself).
 const FENCED = new Set(["resolve-path", "cd", "echo", "pwd"]);
 
+// A bare `python`/`py`/`python3` that is handed a script, module or stdin can execute arbitrary
+// code and write anywhere, so only an interpreter with no code-bearing argument stays read-only
+// (e.g. `python --version`). Any `.py` token, `-m`, a script path or shell redirection is denied.
+const INTERPRETER = /^(python|python3|py|pyw|node|nodejs)(\.exe)?$/i;
+const INTERPRETER_SAFE_FLAGS = /^-{1,2}(version|help|-v|-h|h|v)$/i;
+function interpreterIsReadOnly(segment) {
+  const words = segment.trim().split(/\s+/);
+  if (!INTERPRETER.test(path.basename(words[0]))) return null; // not an interpreter
+  const rest = words.slice(1);
+  if (rest.some((w) => /\.py[wo]?$/i.test(w) || w === "-m" || w === "--module" || w === "-" || w === "-c" || w === "--eval" || w === "--print")) return false;
+  if (rest.every((w) => INTERPRETER_SAFE_FLAGS.test(w))) return true;
+  // An interpreter with any other positional argument is executing a script or module.
+  return rest.length === 0 ? true : false;
+}
+
 // Any of these tokens in a command means it can mutate something: deny.
 const MUTATION = [
   // shell/redirect/system mutators (redirects are checked per segment on the raw text)
@@ -113,6 +128,11 @@ export function classifyShell({ command, strict = false }) {
   for (const segment of segments) {
     const w = firstWord(segment);
     if (!w) return { allowed: false, reason: "unclassified", detail: segment.slice(0, 40) };
+    // A runner reached through a chain is not a fenced invocation; this must be classified before
+    // the interpreter rule so `cd x && node tooba-orch ...` keeps its specific reason.
+    if (w === "node" && /tooba-orch\.mjs/.test(segment)) return { allowed: false, reason: "fenced_runner_compound", detail: segment.slice(0, 60) };
+    const interp = interpreterIsReadOnly(segment);
+    if (interp === false) return { allowed: false, reason: "mutating_command", detail: `interpreter_executes_code: ${segment.slice(0, 50)}` };
     if (w === "node" && /tooba-orch\.mjs/.test(segment)) return { allowed: false, reason: "fenced_runner_compound", detail: segment.slice(0, 60) };
     if (!READ_ONLY.has(w) && !FENCED.has(w)) return { allowed: false, reason: "unclassified_command", detail: w };
   }
