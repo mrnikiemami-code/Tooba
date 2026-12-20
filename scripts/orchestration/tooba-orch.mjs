@@ -409,11 +409,14 @@ export function runTest({ gate, inputs, argv, executor, retryReason, waitTimeout
   }
 }
 
-export function acceptGate({ gate, receiptId, by }) {
+function validateGateReceipt({ gate, receiptId, requireEvidence = false }) {
   const receipt = withRegistry((s) => Object.values(s.receipts).find((r) => r.id === receiptId), { readOnly: true });
   if (!receipt) throw new OrchError("receipt_unknown", receiptId);
   if (!receipt.gates.includes(gate)) throw new OrchError("gate_mismatch", `${receiptId} was not produced for ${gate}`);
   if (receipt.status !== "PASS") throw new OrchError("gate_failed_cannot_accept", `${receiptId} status ${receipt.status} exit ${receipt.exitCode}`);
+  if (requireEvidence && (!receipt.evidence?.path || !receipt.evidence?.sha256 || receipt.exitCode !== 0 || !receipt.inputs?.files?.length)) {
+    throw new OrchError("product_gate_evidence_incomplete", receiptId);
+  }
   // Evidence integrity: the stored gate log must still hash to what the receipt recorded, so a
   // receipt cannot outlive an edited/tampered log (no PASS from a rewritten evidence file).
   if (receipt.evidence?.path && receipt.evidence?.sha256) {
@@ -425,6 +428,11 @@ export function acceptGate({ gate, receiptId, by }) {
   }
   const current = hashInputs([...new Set(receipt.inputs.files.map((f) => f.p))]);
   if (current.digest !== receipt.inputs.digest) throw new OrchError("stale_receipt_inputs_changed", `${receiptId} inputs changed since execution`);
+  return receipt;
+}
+
+export function acceptGate({ gate, receiptId, by }) {
+  validateGateReceipt({ gate, receiptId });
   withRegistry((s) => {
     s.acceptances[gate] = { receiptId, by, at: iso() };
   });
@@ -602,6 +610,13 @@ export function packetShaOf(job) {
   const r = job.receipt;
   const body = { id: r.id ?? null, gates: r.gates ?? null, status: r.status ?? null, counts: r.counts ?? null, packet: r.packet ?? null };
   return sha256(JSON.stringify(body));
+}
+
+// Store the same derived identity that dependency and architect checks consume.
+export function recordJobReceipt(job, receipt) {
+  job.receipt = receipt;
+  job.packetSha = packetShaOf(job);
+  return job.packetSha;
 }
 
 export function depsSatisfied(state, job) {
@@ -808,6 +823,19 @@ export async function verifyJob(cfg, job, run) {
     if (!job.gate) return { ok: false, detail: "product job has no gate/anchor" };
     if (!job.verify || job.verify.type === "run-succeeded") return { ok: false, detail: "product job cannot be accepted on run-succeeded alone" };
   }
+  let gateEvidence = null;
+  if (job.product === true) {
+    // A gate label or a success marker is not evidence. Require a recorded, still-valid
+    // acceptance of the issued gate before producing a product receipt.
+    const accepted = withRegistry((s) => s.acceptances[job.gate], { readOnly: true });
+    if (!accepted?.receiptId) return { ok: false, detail: "product gate has no accepted receipt" };
+    try {
+      const receipt = validateGateReceipt({ gate: job.gate, receiptId: accepted.receiptId, requireEvidence: true });
+      gateEvidence = { id: receipt.id, gate: job.gate, inputDigest: receipt.inputs.digest, evidenceSha: receipt.evidence.sha256 };
+    } catch (e) {
+      return { ok: false, detail: `product gate receipt rejected: ${e.message}` };
+    }
+  }
   const v = job.verify ?? { type: "run-succeeded" };
   if (v.type === "run-succeeded") return { ok: true, detail: "run succeeded" };
   if (v.type === "file-contains") {
@@ -818,13 +846,13 @@ export async function verifyJob(cfg, job, run) {
     if (missing.length) return { ok: false, detail: `missing markers ${missing.join(",")}` };
     const present = (v.absent ?? []).filter((p) => fs.existsSync(path.resolve(REPO_ROOT, p)));
     if (present.length) return { ok: false, detail: `must not exist: ${present.join(",")}` };
-    return { ok: true, detail: `${v.path} sha256 ${sha256(body)}`, artifactSha: sha256(body) };
+    return { ok: true, detail: `${v.path} sha256 ${sha256(body)}`, artifactSha: sha256(body), ...(gateEvidence ? { gateEvidence } : {}) };
   }
   if (v.type === "output-contains") {
     const comments = job.issueId ? await pc(cfg, "GET", `/issues/${job.issueId}/comments`) : [];
     const text = `${await runText(cfg, run)}\n${JSON.stringify(comments ?? [])}`;
     const missing = (v.all ?? [v.text]).filter((t) => !text.includes(t));
-    return missing.length ? { ok: false, detail: `missing markers ${missing.join(",")}` } : { ok: true, detail: `markers present in run/comments`, artifactSha: sha256(text) };
+    return missing.length ? { ok: false, detail: `missing markers ${missing.join(",")}` } : { ok: true, detail: `markers present in run/comments`, artifactSha: sha256(text), ...(gateEvidence ? { gateEvidence } : {}) };
   }
   return { ok: false, detail: `unknown verify type ${v.type}` };
 }
@@ -871,8 +899,8 @@ export async function reconcile({ log = console.log } = {}) {
       baseSha: head,
       at: iso(),
     };
-    receipt.packet = { task: job.id, issue: job.issueIdentifier, baseSha: head, resources: job.resources, run: run.id, runStatus: run.status, verify: v.detail, artifactSha: v.artifactSha ?? null };
-    receipt.packetSha = sha256(JSON.stringify(receipt.packet));
+    receipt.packet = { task: job.id, issue: job.issueIdentifier, baseSha: head, resources: job.resources, run: run.id, runStatus: run.status, verify: v.detail, artifactSha: v.artifactSha ?? null, ...(v.gateEvidence ? { gateEvidence: v.gateEvidence } : {}) };
+    receipt.packetSha = packetShaOf({ receipt });
     let approval = null;
     if (v.ok && job.kind === "architect-review") {
       const text = `${await runText(cfg, run)}\n${JSON.stringify((await pc(cfg, "GET", `/issues/${job.issueId}/comments`)) ?? [])}`;
@@ -895,7 +923,7 @@ export async function reconcile({ log = console.log } = {}) {
     }
     withRegistry((s) => {
       const j = s.jobs[job.id];
-      j.receipt = receipt;
+      recordJobReceipt(j, receipt);
       const lease = s.leases[j.leaseId];
       if (lease?.status === "active") release(s, { leaseId: lease.id, token: lease.token, reason: `job ${j.id} ${v.ok ? "verified" : "failed verification"}` });
       if (approval) s.approvals[job.subject] = approval;

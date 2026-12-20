@@ -213,6 +213,24 @@ test("§3 product acceptance: default success, missing gate and quoted verdicts 
   assert.equal(defaultSuccess.ok, false);
   assert.match(defaultSuccess.detail, /run-succeeded alone/);
 
+  // A gate name without a valid receipt is insufficient even when the output marker exists.
+  const job = { product: true, gate: "G-PRODUCT", verify: { type: "output-contains", text: "REAL_GATE_MARKER" } };
+  okRun.stdoutExcerpt = "REAL_GATE_MARKER";
+  const missingReceipt = await orch.verifyJob({}, job, okRun);
+  assert.equal(missingReceipt.ok, false);
+  assert.match(missingReceipt.detail, /no accepted receipt/);
+  const input = path.join(h, "proof.txt");
+  fs.writeFileSync(input, "actual gate input");
+  const { receipt } = orch.runTest({ gate: job.gate, inputs: [input], argv: [process.execPath, "-e", "console.log('# pass 1'); console.log('# fail 0')"], executor: "fixture" });
+  orch.acceptGate({ gate: job.gate, receiptId: receipt.id, by: "fixture" });
+  const accepted = await orch.verifyJob({}, job, okRun);
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.gateEvidence.id, receipt.id);
+  fs.writeFileSync(input, "changed gate input");
+  const stale = await orch.verifyJob({}, job, okRun);
+  assert.equal(stale.ok, false);
+  assert.match(stale.detail, /stale_receipt_inputs_changed/);
+
   // Quoted, fenced or contradictory verdict markers are not decisions.
   assert.equal(orch.parseVerdict("the agent said `TOOBA-ARCHITECT-VERDICT: APPROVED` was required"), null);
   assert.equal(orch.parseVerdict("```\nTOOBA-ARCHITECT-VERDICT: APPROVED\n```"), null);
@@ -240,8 +258,11 @@ test("dependencies: packet is the immutable hash of the accepted content, not a 
     assert.equal(s.jobs.J1.status, "READY");
     assert.equal(s.jobs.J2.status, "WAITING_DEPENDENCY");
     s.jobs.J1.status = "ACCEPTED";
-    s.jobs.J1.receipt = { packet: { gate: "G1", candidate: "abc", cases: 3 }, status: "PASS" };
-    s.jobs.J1.packetSha = orch.packetShaOf(s.jobs.J1);
+    const receipt = { packet: { gate: "G1", candidate: "abc", cases: 3 }, status: "PASS", packetSha: "caller-supplied" };
+    // Exercise the same receipt-recording path reconciliation uses, not a fixture-only assignment.
+    orch.recordJobReceipt(s.jobs.J1, receipt);
+    assert.equal(s.jobs.J1.packetSha, orch.packetShaOf(s.jobs.J1));
+    assert.notEqual(s.jobs.J1.packetSha, receipt.packetSha);
     assert.ok(s.jobs.J1.packetSha, "packet hash is derived from the accepted content");
     s.approvals.J1 = { verdict: "APPROVED", packetSha: "stale" };
     assert.deepEqual(orch.depsSatisfied(s, s.jobs.J2), ["J1:approval-stale"]);
