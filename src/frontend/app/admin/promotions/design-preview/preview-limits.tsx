@@ -102,7 +102,8 @@ export function PreviewLimits({
             onChange={(mode) => patch({ budget: { mode, capMinor: limits.budget.capMinor } })} />
           {budgetLimited ? (
             <LimitMoneyInput id="limits-budget-amount" label={m.budgetAmount} testId="promotion-preview-limits-budget-input"
-              value={limits.budget.capMinor} decimals={currencyDecimals} suffix={currencyLabel} placeholder={m.noLimit}
+              value={limits.budget.capMinor} decimals={currencyDecimals} suffix={currencyLabel} placeholder={m.budgetEnterAmount}
+              invalidText={invalidCaps["budget"] ?? null} onInvalidTextChange={(text) => onInvalidCapChange?.("budget", text)}
               onChange={(amount) => patch({ budget: { mode: "limited", capMinor: amount } })} />
           ) : <p className="self-center text-xs text-muted">{m.budgetCapHint}</p>}
         </div>
@@ -110,7 +111,7 @@ export function PreviewLimits({
         <p className="text-[11px] text-muted tabular-nums" data-testid="promotion-preview-limits-budget-remaining">
           {m.budgetRemaining}: {(() => {
             const capacity = previewBudgetCapacity(resolved);
-            return capacity === null ? m.budgetNotModeled : fmt.format(capacity) + (currencyLabel ? ` ${currencyLabel}` : "");
+            return budgetLimited && limits.budget.capMinor === null ? m.budgetBlank : capacity === null ? m.budgetNotModeled : fmt.format(capacity) + (currencyLabel ? ` ${currencyLabel}` : "");
           })()}
         </p>
       </section>
@@ -120,17 +121,17 @@ export function PreviewLimits({
         <h3 id="limits-general-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionGeneral}</h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <LimitsCountInput id="limits-max-orders" label={m.maxOrders} value={limits.maxOrders} testId="promotion-preview-limits-max-orders"
-            placeholder={m.noLimit} onChange={(value) => patch({ maxOrders: value })} />
+            placeholder={m.noLimit} invalidText={invalidCaps["max-orders"] ?? null} errorText={m.countInvalid}
+            onInvalidTextChange={(text) => onInvalidCapChange?.("max-orders", text)} onChange={(value) => patch({ maxOrders: value })} />
           <LimitsCountInput id="limits-max-uses" label={m.maxUsesPerCustomer} value={limits.maxUsesPerCustomer} testId="promotion-preview-limits-max-uses"
-            placeholder={m.noLimit} onChange={(value) => patch({ maxUsesPerCustomer: value })} />
-          <LimitsSegment name={periodId} label={m.perCustomerPeriod} value={limits.perCustomerPeriod} options={periodOptions}
-            testId="promotion-preview-limits-customer-period" onChange={(period) => patch({ perCustomerPeriod: period })} />
+            placeholder={m.noLimit} invalidText={invalidCaps["max-uses"] ?? null} errorText={m.countInvalid}
+            onInvalidTextChange={(text) => onInvalidCapChange?.("max-uses", text)} onChange={(value) => patch({ maxUsesPerCustomer: value })} />
+          {customerCapLimited ? <LimitsSegment name={periodId} label={m.perCustomerPeriod} value={limits.perCustomerPeriod} options={periodOptions}
+            testId="promotion-preview-limits-customer-period" onChange={(period) => patch({ perCustomerPeriod: period })} /> : null}
           <LimitMoneyInput id={orderMoneyId} label={m.maxOrderMoney} value={limits.maxMonetaryPerOrderMinor} testId="promotion-preview-limits-order-money"
-            decimals={currencyDecimals} suffix={currencyLabel} placeholder={m.noLimit} onChange={(amount) => patch({ maxMonetaryPerOrderMinor: amount })} />
+            decimals={currencyDecimals} suffix={currencyLabel} placeholder={m.noLimit} invalidText={invalidCaps["order-money"] ?? null}
+            onInvalidTextChange={(text) => onInvalidCapChange?.("order-money", text)} onChange={(amount) => patch({ maxMonetaryPerOrderMinor: amount })} />
         </div>
-        {!customerCapLimited && limits.perCustomerPeriod !== "campaign" ? (
-          <p className="text-[11px] text-muted">{m.perCustomerPeriod}: {m.noLimit}</p>
-        ) : null}
 
         {/* R03 — compact "نحوهٔ استفاده" claim/coupon sub-row inside the general section. */}
         <div className="grid gap-3 rounded-lg bg-secondary/40 p-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:items-end" data-testid="promotion-preview-limits-usage">
@@ -162,9 +163,10 @@ export function PreviewLimits({
           rosterQuery={rosterQuery} onLimits={onLimits} m={m} fmt={fmt} />
       </section>
 
-      {Object.keys(invalidCaps).length > 0 ? <p className="text-[11px] text-danger" data-testid="promotion-preview-limits-errors">{m.capInvalid}</p> : null}
+      {Object.keys(invalidCaps).length > 0 ? <p className="text-[11px] text-danger" data-testid="promotion-preview-limits-errors">{m.invalidLimits}</p> : null}
 
       <p className="text-[11px] text-muted">{m.previewOnly}</p>
     </section>
   );
 }
+

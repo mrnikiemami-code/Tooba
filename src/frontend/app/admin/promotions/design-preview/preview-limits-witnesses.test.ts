@@ -56,6 +56,8 @@ import type { PreviewTierRow } from "./preview-model-tiers.ts";
 
 /* ————————————————————— shared fixture helpers ————————————————————— */
 
+const unlimitedLimits = (): PreviewLimitsV2 => ({ ...previewDefaultLimitsV2(), budget: { mode: "unlimited", capMinor: null } });
+
 function trueCondition(id: string): PreviewConditionNode {
   return previewNewGroup(`g-${id}`, "all", [
     { kind: "predicate", id: `p-${id}`, field: "cartSubtotal", operator: "gte", value: { kind: "number", from: 0, to: null } },
@@ -96,7 +98,7 @@ function campaignWith(
     qualifyingScope: undefined,
     benefitScope: undefined,
     targetCustomers: undefined,
-    limitsV2: previewDefaultLimitsV2(),
+    limitsV2: unlimitedLimits(),
     rules: [rule],
     activeRuleId: rule.id,
     condition,
@@ -152,20 +154,20 @@ test("WITNESS money ladder: 20% of 2,000,000=400,000 → own 300k → order 250k
   const cart = cartOf([line("l1", "offer-1", 1_000_000, 2)]); // subtotal 2,000,000
   const reward = pctReward("pct", 2_000, 300_000); // 20% raw = 400,000, own cap 300,000
 
-  const own = run(campaignWith("c-own", [reward], { limitsV2: previewDefaultLimitsV2() }), cart);
+  const own = run(campaignWith("c-own", [reward], { limitsV2: unlimitedLimits() }), cart);
   assert.equal(own.order.lineDiscountMinor, 300_000, "own cap trims 400,000 to 300,000");
   assert.ok(own.fired[0]!.evidence.includes("cap-applied"));
 
-  const order = run(campaignWith("c-order", [reward], { limitsV2: { ...previewDefaultLimitsV2(), maxMonetaryPerOrderMinor: 250_000 } }), cart);
+  const order = run(campaignWith("c-order", [reward], { limitsV2: { ...unlimitedLimits(), maxMonetaryPerOrderMinor: 250_000 } }), cart);
   assert.equal(order.order.lineDiscountMinor, 250_000, "general order cap lowers 300,000 to 250,000");
   assert.ok(order.fired[0]!.evidence.includes("order-monetary-partial"));
 
-  const budget = run(campaignWith("c-budget", [reward], { limitsV2: { ...previewDefaultLimitsV2(), budget: { mode: "limited", capMinor: 200_000 } } }), cart);
+  const budget = run(campaignWith("c-budget", [reward], { limitsV2: { ...unlimitedLimits(), budget: { mode: "limited", capMinor: 200_000 } } }), cart);
   assert.equal(budget.order.lineDiscountMinor, 200_000, "remaining budget lowers 300,000 to 200,000");
   assert.ok(budget.fired[0]!.evidence.includes("budget-partial"));
   assert.equal(budget.budgetRemainingMinor, 0);
 
-  const zero = run(campaignWith("c-zero", [reward], { limitsV2: { ...previewDefaultLimitsV2(), budget: { mode: "limited", capMinor: 0 } } }), cart);
+  const zero = run(campaignWith("c-zero", [reward], { limitsV2: { ...unlimitedLimits(), budget: { mode: "limited", capMinor: 0 } } }), cart);
   assert.deepEqual(zero.fired, [], "zero remaining budget grants nothing");
   assert.equal(zero.order.lineDiscountMinor, 0);
   assert.equal(zero.rejected[0]!.reason, "budget-exhausted");
@@ -176,7 +178,7 @@ test("WITNESS per-order monetary cap bounds the total benefit of a single order 
   const cart = cartOf([line("l1", "offer-1", 240_000, 1)]);
   const a = fixedReward("a", 120_000);
   const b = fixedReward("b", 120_000);
-  const result = run(campaignWith("c", [a, b], { limitsV2: { ...previewDefaultLimitsV2(), maxMonetaryPerOrderMinor: 200_000 } }), cart);
+  const result = run(campaignWith("c", [a, b], { limitsV2: { ...unlimitedLimits(), maxMonetaryPerOrderMinor: 200_000 } }), cart);
   assert.equal(result.order.lineDiscountMinor, 200_000, "two 120k benefits share one 200k order authority");
   assert.equal(result.fired.reduce((sum, row) => sum + row.benefitMinor, 0), 200_000);
   assert.equal(result.fired.find((row) => row.rewardId === "b")!.benefitMinor, 80_000, "second benefit trimmed to remaining 80k");
@@ -194,7 +196,7 @@ test("WITNESS loyalty points: base 20 → cap 15 → 15 integer points, no money
     funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, design: { loyaltyVersion: 2, incrementMinor: 1_000_000, pointsPerIncrement: 10 },
   } as Extract<PreviewReward, { kind: "loyalty-points" }>;
   // A monetary budget/cap cannot value points, so the campaign is explicitly unlimited to pass that guard.
-  const baseLimits: PreviewLimitsV2 = { ...previewDefaultLimitsV2(), budget: { mode: "unlimited", capMinor: null } };
+  const baseLimits: PreviewLimitsV2 = { ...unlimitedLimits(), budget: { mode: "unlimited", capMinor: null } };
   const runWithCap = (amount: number | null) => run(
     campaignWith("c-pts", [loyalty], { limitsV2: amount === null ? baseLimits : previewSetBenefitCap(baseLimits, "pts", "points", amount) }),
     cart,
@@ -243,11 +245,11 @@ test("WITNESS tier final 250k vs cumulative 350k (overall 300k); raw contributio
 
   // Same economics through the simulator; an overall benefit money cap 300,000 then bounds 350,000 → 300,000.
   const cart = cartOf([line("l1", "offer-1", 100_000, 15)]);
-  const finalRun = run(campaignWith("cf", [base], { limitsV2: { ...previewDefaultLimitsV2(), tierCaps: { tier: tierCaps } } }), cart);
+  const finalRun = run(campaignWith("cf", [base], { limitsV2: { ...unlimitedLimits(), tierCaps: { tier: tierCaps } } }), cart);
   assert.equal(finalRun.order.lineDiscountMinor, 250_000);
-  const cumRun = run(campaignWith("cc", [cumulativeReward], { limitsV2: { ...previewDefaultLimitsV2(), tierCaps: { tier: tierCaps } } }), cart);
+  const cumRun = run(campaignWith("cc", [cumulativeReward], { limitsV2: { ...unlimitedLimits(), tierCaps: { tier: tierCaps } } }), cart);
   assert.equal(cumRun.order.lineDiscountMinor, 350_000);
-  const overallLimits = previewSetBenefitCap({ ...previewDefaultLimitsV2(), tierCaps: { tier: tierCaps } }, "tier", "money", 300_000);
+  const overallLimits = previewSetBenefitCap({ ...unlimitedLimits(), tierCaps: { tier: tierCaps } }, "tier", "money", 300_000);
   const overallRun = run(campaignWith("co", [cumulativeReward], { limitsV2: overallLimits }), cart);
   assert.equal(overallRun.order.lineDiscountMinor, 300_000);
   assert.ok(overallRun.fired[0]!.evidence.includes("benefit-cap-applied"));
@@ -256,7 +258,7 @@ test("WITNESS tier final 250k vs cumulative 350k (overall 300k); raw contributio
 
 test("WITNESS tier caps setter stores by stable benefit key and prunes an emptied set", () => {
   const key = previewTierBenefitKey("t1", { kind: "fixed", percentageBps: null, amountMinor: 120_000 });
-  let limits = previewSetTierBenefitCap(previewDefaultLimitsV2(), "tier", "t1", key, 90_000);
+  let limits = previewSetTierBenefitCap(unlimitedLimits(), "tier", "t1", key, 90_000);
   limits = previewSetTierAggregate(limits, "tier", "t1", 200_000);
   assert.equal(limits.tierCaps["tier"]?.["t1"]?.benefitCaps[key]?.amount, 90_000);
   assert.equal(limits.tierCaps["tier"]?.["t1"]?.aggregateMinor, 200_000);
@@ -273,13 +275,13 @@ test("WITNESS complete gift pack cost 80,000: blocked at 50,000 remaining, grant
   const reward = giftReward("gift");
 
   // Remaining budget 50,000 < known authorized funded cost 80,000 → withheld whole (no misleading object).
-  const blocked = run(campaignWith("c-blocked", [reward], { limitsV2: { ...previewDefaultLimitsV2(), budget: { mode: "limited", capMinor: 50_000 } } }), cart);
+  const blocked = run(campaignWith("c-blocked", [reward], { limitsV2: { ...unlimitedLimits(), budget: { mode: "limited", capMinor: 50_000 } } }), cart);
   assert.deepEqual(blocked.fired, [], "no gift object and no cost when the pack cannot fit");
   assert.ok(blocked.rejected.some((row) => row.detail === "gift:gift-cost" && row.reason === "budget-exhausted"));
   assert.equal(blocked.order.lineDiscountMinor, 0);
 
   // Remaining budget 80,000 fits the complete pack → granted and correctly funded (gift never adds cash discount).
-  const granted = run(campaignWith("c-granted", [reward], { limitsV2: { ...previewDefaultLimitsV2(), budget: { mode: "limited", capMinor: 80_000 } } }), cart);
+  const granted = run(campaignWith("c-granted", [reward], { limitsV2: { ...unlimitedLimits(), budget: { mode: "limited", capMinor: 80_000 } } }), cart);
   assert.equal(granted.fired.length, 1);
   assert.equal(granted.fired[0]!.giftItems!.length, 1);
   assert.equal(granted.fired[0]!.benefitMinor, 0, "gift value is excluded from the cash discount");
@@ -349,7 +351,7 @@ test("WITNESS seller own remaining 100,000 caps a 20%-seller divisible outcome t
     minPriceFloorMinor: null,
   });
 
-  const remaining = previewInitialFunderRemaining(previewUpsertFunderLimit(previewDefaultLimitsV2(), "seller", "seller-1", 100_000));
+  const remaining = previewInitialFunderRemaining(previewUpsertFunderLimit(unlimitedLimits(), "seller", "seller-1", 100_000));
   assert.equal(previewFunderCapacityCovers(remaining, settle(500_000).funding, previewSettledShares(settle(500_000)).sellerShares, []), true, "500,000 → seller 100,000 fits");
 
   const capped = previewFunderMaxBenefit(remaining, 600_000, settle)!;
@@ -365,7 +367,7 @@ test("WITNESS seller own remaining 100,000 caps a 20%-seller divisible outcome t
 });
 
 test("WITNESS seller default 100,000 is independent per seller; A override 60,000 does not restrict B", () => {
-  let limits = previewUpsertFunderLimit(previewDefaultLimitsV2(), "seller", null, 100_000);
+  let limits = previewUpsertFunderLimit(unlimitedLimits(), "seller", null, 100_000);
   limits = previewUpsertFunderLimit(limits, "seller", "seller-a", 60_000);
   const remaining = previewInitialFunderRemaining(limits);
   const funds = (sellerMinor: number) => ({ platformMinor: 0, sellerMinor, partnerMinor: 0 });
@@ -397,7 +399,7 @@ test("WITNESS seller default 100,000 is independent per seller; A override 60,00
 });
 
 test("WITNESS named partner cap applies to the summed partner amount across benefits", () => {
-  const limits = previewUpsertFunderLimit(previewDefaultLimitsV2(), "partner", "partner-alpha", 150_000);
+  const limits = previewUpsertFunderLimit(unlimitedLimits(), "partner", "partner-alpha", 150_000);
   const remaining = previewInitialFunderRemaining(limits);
   const funding = { platformMinor: 0, sellerMinor: 0, partnerMinor: 150_000 };
   const partnerShare = (amountMinor: number) => [{ partnerId: "partner-alpha", amountMinor }];
@@ -411,13 +413,13 @@ test("WITNESS resolver prefers v2 over stale legacy; unlimited never coerces to 
   const campaign = campaignWith("c", [fixedReward("r", 1)], {
     limits: { ...previewEmptyLimits(), budgetMinor: 900_000, consumedMinor: 0 },
     finalLimits: { budgetMode: "limited", budgetMinor: 900_000 } as PreviewCampaign["finalLimits"],
-    limitsV2: { ...previewDefaultLimitsV2(), budget: { mode: "limited", capMinor: 500_000 } },
+    limitsV2: { ...unlimitedLimits(), budget: { mode: "limited", capMinor: 500_000 } },
   });
   const resolved = previewResolveLimits(campaign);
   assert.equal(resolved.source, "v2");
   assert.equal(resolved.budgetCapMinor, 500_000, "v2 500k wins over legacy 900k (never a min)");
 
-  const unlimited = previewResolveLimits(campaignWith("u", [], { limitsV2: { ...previewDefaultLimitsV2(), budget: { mode: "unlimited", capMinor: 900_000 } } }));
+  const unlimited = previewResolveLimits(campaignWith("u", [], { limitsV2: { ...unlimitedLimits(), budget: { mode: "unlimited", capMinor: 900_000 } } }));
   assert.equal(unlimited.budgetCapMinor, null);
   assert.equal(previewBudgetCapacity(unlimited), null, "unlimited is never coerced to zero");
 });
@@ -456,7 +458,7 @@ test("WITNESS usage counter at N-1 vs N; a no-grant order does not consume", () 
   const reward = fixedReward("r", 1_000);
   const withUsage = (usedTotal: number) => campaignWith("c", [reward], {
     limits: { ...previewEmptyLimits(), usedTotal },
-    limitsV2: { ...previewDefaultLimitsV2(), maxOrders: 2 },
+    limitsV2: { ...unlimitedLimits(), maxOrders: 2 },
   });
 
   const below = run(withUsage(1), cart);
@@ -469,7 +471,7 @@ test("WITNESS usage counter at N-1 vs N; a no-grant order does not consume", () 
 
   const customerBlocked = run(campaignWith("cc", [reward], {
     limits: { ...previewEmptyLimits(), usedByCustomer: 1 },
-    limitsV2: { ...previewDefaultLimitsV2(), maxUsesPerCustomer: 1 },
+    limitsV2: { ...unlimitedLimits(), maxUsesPerCustomer: 1 },
   }), cart);
   assert.equal(customerBlocked.rejected[0]!.reason, "customer-limit");
 });
@@ -477,7 +479,7 @@ test("WITNESS usage counter at N-1 vs N; a no-grant order does not consume", () 
 test("WITNESS each customer period is a distinct, deterministic fact", () => {
   const periods = ["campaign", "day", "week", "month"] as const;
   for (const period of periods) {
-    const resolved = previewResolveLimits(campaignWith("c", [], { limitsV2: { ...previewDefaultLimitsV2(), perCustomerPeriod: period } }));
+    const resolved = previewResolveLimits(campaignWith("c", [], { limitsV2: { ...unlimitedLimits(), perCustomerPeriod: period } }));
     assert.equal(resolved.customerPeriod, period);
   }
 });
@@ -492,3 +494,4 @@ test("WITNESS validity boundary is inclusive and time zone independent (ISO inst
   const before = previewSimulate({ campaigns: [campaign], cart, couponCode: null, edition: "single-store", nowIso: justBefore });
   assert.equal(before.rejected[0]!.reason, "outside-validity", "1ms before validFrom is outside");
 });
+

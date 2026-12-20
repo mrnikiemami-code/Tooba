@@ -459,7 +459,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       }
     }
     if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
-    if (Object.keys(limitsInvalid).length > 0) errors.push(pm.moneyInvalidInput);
+    if (Object.keys(limitsInvalid).length > 0) errors.push(promotionLimitsFormMessagesFor(registry.locale.culture).invalidLimits);
     // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
     for (const issue of previewResolvedLimitIssues(draft)) errors.push(`${promotionLimitsFormMessagesFor(registry.locale.culture).formTitle}: ${issue.code}`);
     errors.push(...fundingReviewErrors(draft));
@@ -755,3 +755,4 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     </div>
   );
 }
+

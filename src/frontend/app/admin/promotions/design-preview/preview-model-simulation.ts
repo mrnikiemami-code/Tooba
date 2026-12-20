@@ -4,7 +4,7 @@
 import { PREVIEW_NOW_ISO, PREVIEW_STORE_CURRENCY } from "./preview-model-base.ts";
 import type { PreviewCampaign, PreviewRule } from "./preview-model-campaign.ts";
 import { previewCampaignRules, previewScopeLines } from "./preview-model-campaign.ts";
-import { previewBudgetCapacity, previewExistingMoneyCap, previewResolveLimits } from "./preview-limits-model.ts";
+import { previewBudgetCapacity, previewExistingMoneyCap, previewLimitsV2Issues, previewResolveLimits } from "./preview-limits-model.ts";
 import type { PreviewCartFixture } from "./preview-model-cart.ts";
 import { previewCartFacts, previewLineTotal } from "./preview-model-cart.ts";
 import type { PreviewFactField } from "./preview-model-conditions.ts";
@@ -91,6 +91,10 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       continue;
     }
     const resolved = previewResolveLimits(campaign);
+    if (campaign.limitsV2 && previewLimitsV2Issues(campaign.limitsV2).length > 0) {
+      rejected.push({ campaignId: campaign.id, reason: "conflict-fail-closed", detail: "invalid-limits" });
+      continue;
+    }
     if (resolved.maxOrders !== null && resolved.usedOrders >= resolved.maxOrders) {
       rejected.push({ campaignId: campaign.id, reason: "total-limit", detail: null });
       continue;
@@ -237,6 +241,12 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   }
 
   const benefitOf = (candidate: PreviewCandidate): number => {
+    if (candidate.campaign.limitsV2) {
+      // Compare the actually grantable benefit, not the uncapped nominal offer.
+      // One stackable campaign cannot enter the best-of comparison recursively.
+      return previewSimulate({ campaigns: [{ ...candidate.campaign, stacking: "stackable" }],
+        cart, couponCode, nowIso, unknownFields, edition }).funding.benefitMinor;
+    }
     const fundingContext = fundingContextOf(candidate.campaign);
     return candidate.entries
       .flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(previewRewardWithEffectiveFunding(reward, candidate.campaign, fundingContext).reward, entry.context)))
@@ -366,8 +376,9 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   };
 
   // General per-order monetary benefit cap (merchandise + shipping + cash-denominated credit).
-  const orderMonetaryCap = limitsByCampaign.get(ordered[0]?.campaign.id ?? "")?.maxMonetaryPerOrderMinor ?? null;
-  let orderMonetaryRemaining: number | null = orderMonetaryCap;
+  const monetaryRemainingByCampaign = new Map<string, number | null>(
+    campaigns.map((campaign) => [campaign.id, limitsByCampaign.get(campaign.id)?.maxMonetaryPerOrderMinor ?? null]),
+  );
   const isAtomicOutcome = (kind: PreviewRewardKind): boolean => kind === "line-target-price" || kind === "bundle-price";
   const benefitCapOf = (campaignId: string, reward: PreviewReward): number | null => {
     const caps = limitsByCampaign.get(campaignId)?.benefits ?? {};
@@ -383,6 +394,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   for (const candidate of ordered) {
     const campaign = candidate.campaign;
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
+    let orderMonetaryRemaining = monetaryRemainingByCampaign.get(campaign.id) ?? null;
     const fundingContext = fundingContextOf(campaign);
     const matchedRewards = candidate.entries.flatMap((entry) => entry.rule.rewards.map((authored) => {
       const { reward, effective } = previewRewardWithEffectiveFunding(authored, campaign, fundingContext);
@@ -436,7 +448,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         benefit = perBenefit;
         notes.push("benefit-cap-applied");
       }
-      if (orderMonetaryRemaining !== null && orderMonetaryRemaining <= 0) {
+      if (benefit > 0 && orderMonetaryRemaining !== null && orderMonetaryRemaining <= 0) {
         rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:order-monetary-cap` });
         continue;
       }
@@ -512,7 +524,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         // excluded from the cash-discount amount.
         remainingBudget = Math.max(0, remainingBudget - benefit - giftGate.costMinor);
       }
-      if (orderMonetaryRemaining !== null && outcome.affectsPayable) orderMonetaryRemaining = Math.max(0, orderMonetaryRemaining - benefit);
+      if (orderMonetaryRemaining !== null) orderMonetaryRemaining = Math.max(0, orderMonetaryRemaining - benefit);
       if (funderHasCaps(campaign.id)) {
         // Consume exactly the settled shares so later awards see the reduced commitment.
         const shares = previewSettledShares(settled);
@@ -538,12 +550,14 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       });
     }
     budgetRemaining.set(campaign.id, remainingBudget);
+    monetaryRemainingByCampaign.set(campaign.id, orderMonetaryRemaining);
   }
 
   // Versioned credit settles after all payable merchandise discounts and never changes the current payable amount.
   for (const pending of pendingCredits) {
     const { campaign, reward } = pending;
     let remainingBudget = budgetRemaining.get(campaign.id) ?? null;
+    let orderMonetaryRemaining = monetaryRemainingByCampaign.get(campaign.id) ?? null;
     const outcome = previewComputeReward(reward, { ...pending.context, finalLineDiscountsMinor: lineDiscounts });
     if (outcome.benefitMinor <= 0) {
       const detail = outcome.evidence.includes("credit-zero-net") ? "credit-zero-net"
@@ -605,6 +619,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     if (remainingBudget !== null) remainingBudget = Math.max(0, remainingBudget - benefit);
     budgetRemaining.set(campaign.id, remainingBudget);
     if (orderMonetaryRemaining !== null) orderMonetaryRemaining = Math.max(0, orderMonetaryRemaining - benefit);
+    monetaryRemainingByCampaign.set(campaign.id, orderMonetaryRemaining);
     if (funderHasCaps(campaign.id)) {
       const shares = previewSettledShares(creditSettled);
       previewConsumeFunderRemaining(funderRemaining.get(campaign.id)!, funding, shares.sellerShares, shares.partnerShares);
@@ -727,3 +742,4 @@ export function previewPayableBenefit(result: PreviewSimulationResult): number {
 /** Per-party projection lives in preview-simulation-party.ts; re-exported for one import path. */
 export type { PreviewFiredFundingByParty } from "./preview-simulation-party.ts";
 export { previewFiredFundingByParty, previewSimulatedFundingByParty } from "./preview-simulation-party.ts";
+

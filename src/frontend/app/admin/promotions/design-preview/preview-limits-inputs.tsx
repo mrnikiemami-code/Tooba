@@ -2,7 +2,7 @@
 
 /** OWNER-LIMITS-FORM-FINAL — shared inputs for the four-section limits form (design preview only). */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Field, Input, MoneyInput } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import type { PromotionPreviewMessages } from "../../../../lib/i18n/promotion-preview-messages.ts";
@@ -48,25 +48,26 @@ export function LimitMoneyInput({ id, label, value, testId, decimals, suffix, pl
 }
 
 /** Non-negative integer count; empty means "no limit". Emits only safe integers, keeps raw text meanwhile. */
-export function LimitsCountInput({ id, label, value, testId, placeholder, onChange }: {
+export function LimitsCountInput({ id, label, value, testId, placeholder, invalidText, onInvalidTextChange, errorText, onChange }: {
   id: string; label: string; value: number | null; testId: string; placeholder: string;
+  invalidText: string | null; onInvalidTextChange: (text: string | null) => void; errorText: string;
   onChange: (value: number | null) => void;
 }) {
   const registry = useRegistryLocale();
   const format = useMemo(() => new Intl.NumberFormat(registry.locale.culture, { useGrouping: false }), [registry.locale.culture]);
-  const [raw, setRaw] = useState<string | null>(null);
   return (
     <Field id={id} label={label}>
       <Input type="text" inputMode="numeric" dir="ltr" className="!text-center tabular-nums" data-testid={testId} placeholder={placeholder}
-        value={raw ?? (value === null ? "" : format.format(value))}
+        aria-invalid={invalidText !== null || undefined}
+        value={invalidText ?? (value === null ? "" : format.format(value))}
         onChange={(event) => {
           const text = event.target.value;
-          setRaw(text);
           const parsed = parseLimitsCount(text);
+          onInvalidTextChange(parsed.status === "invalid" ? text : null);
           if (parsed.status === "empty") onChange(null);
           else if (parsed.status === "valid") onChange(parsed.value);
-        }}
-        onBlur={() => setRaw(null)} />
+        }} />
+      {invalidText !== null ? <p className="mt-1 text-xs text-danger">{errorText}</p> : null}
     </Field>
   );
 }
@@ -200,3 +201,4 @@ export function limitsUnitCapLabel(kind: PreviewRewardKind, m: import("../../../
   if (kind === "bundle-price") return m.benefitCapBundles;
   return m.benefitCapUnits;
 }
+

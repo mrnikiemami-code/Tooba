@@ -129,7 +129,10 @@ export function previewNewFundingPlanV2(
   }
   if (mode === "platform") return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "platform", platformParty, 10_000, "100")] };
   if (mode === "seller") return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "seller", sellerParty, 10_000, "100")] };
-  return { version: 2, mode, allocations: [previewFundingAllocation(serialStart, "partner", preserve?.[0]?.partyId ?? null, preserve?.[0]?.shareBps ?? null, preserve?.[0]?.shareRaw ?? null)] };
+  const partners = (preserve ?? []).filter((row) => row.partyType === "partner");
+  return { version: 2, mode, allocations: partners.length > 0
+    ? partners.map((row, index) => ({ ...row, id: previewFundingAllocationId(serialStart + index, "partner") }))
+    : [previewFundingAllocation(serialStart, "partner", null, 10_000, "100")] };
 }
 
 /** Modes a caller may choose in this context; seller mode is meaningless in a standalone store. */
@@ -299,6 +302,8 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
 
   if (plan.mode === "shared") {
     if (active < 2) issues.push({ code: "funding-single-active" });
+  } else if (plan.mode === "partner") {
+    if (active < 1) issues.push({ code: "funding-zero" });
   } else {
     if (active > 1) issues.push({ code: "funding-single-active" });
     if (plan.allocations.length > 1) issues.push({ code: "funding-single-active" });
@@ -612,3 +617,4 @@ export function previewGiftRowsBlocking(rows: ReadonlyArray<PreviewGiftRow>): bo
 export function previewLegacyPlanMode(plan: { mode: PreviewFundingMode } | undefined | null, fallback: PreviewFundingMode): PreviewFundingMode {
   return plan?.mode ?? fallback;
 }
+

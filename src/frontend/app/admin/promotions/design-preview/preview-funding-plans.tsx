@@ -86,7 +86,7 @@ export function PlanEditor({
   };
 
   const derived = previewFundingModeParty(mode, context);
-  const singleParty = mode !== "shared";
+  const singleParty = mode !== "shared" && mode !== "partner";
   const sellerPicker = mode === "seller" && !context.ownerSellerId;
   // Partner ids already used by another row are filtered out of this row's picker; a row keeps its
   // own current selection so an older draft value is preserved (a now-invalid one shows an error).
@@ -104,7 +104,7 @@ export function PlanEditor({
         </Select>
       </Field>
 
-      {singleParty && derived && !sellerPicker && mode !== "partner" ? (
+      {singleParty && derived && !sellerPicker ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/30 p-2" data-testid={`${testId}-derived`}>
           <span className="break-all text-xs font-bold text-foreground">
             {partyLabel(derived.partyType, derived.partyId, sellerOptions, messages)}
@@ -123,18 +123,6 @@ export function PlanEditor({
             </Select>
           </Field>
         </div>
-      ) : null}
-
-      {singleParty && mode === "partner" && plan ? (
-        <Field id={`${testId}-partner`} label={messages.fundingPartnerPick}>
-          <Select value={plan.allocations[0]?.partyId ?? ""} data-testid={`${testId}-partner`}
-            onChange={(event) => updateRow(plan.allocations[0]!.id, { partyId: event.target.value || null })}>
-            <option value="">{messages.fundingPartnerPick}</option>
-            {previewSelectablePartners().map((item) => (
-              <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
-            ))}
-          </Select>
-        </Field>
       ) : null}
 
       {!singleParty && plan ? (
@@ -214,11 +202,11 @@ export function PlanEditor({
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" tone="secondary" className="min-h-9 px-2 text-[11px]"
             data-testid={`${testId}-add`} onClick={addPartner}>{messages.fundingAddPartner}</Button>
-          {!hasPlatformRow && roleAllowed("platform") ? (
+          {mode === "shared" && !hasPlatformRow && roleAllowed("platform") ? (
             <Button type="button" tone="ghost" className="min-h-9 px-2 text-[11px]"
               data-testid={`${testId}-add-platform`} onClick={addPlatform}>{messages.fundingAddPlatform}</Button>
           ) : null}
-          {!hasSellerRow && roleAllowed("seller") ? (
+          {mode === "shared" && !hasSellerRow && roleAllowed("seller") ? (
             <Button type="button" tone="ghost" className="min-h-9 px-2 text-[11px]"
               data-testid={`${testId}-add-seller`} onClick={addSeller}>{messages.fundingAddSeller}</Button>
           ) : null}
@@ -441,3 +429,4 @@ export function BenefitFundingTable({
     </div>
   );
 }
+

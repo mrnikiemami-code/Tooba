@@ -468,8 +468,10 @@ export function previewFunderCapacityCovers(
       if (!within(cap, row.amountMinor)) return false;
     }
     // A seller share with no attributable line cannot be proven within capacity.
-    if (sellerShares.length === 0) return false;
+    if (sellerShares.reduce((sum, row) => sum + row.amountMinor, 0) !== funding.sellerMinor) return false;
   }
+  if ((remaining.partner.size > 0 || partnerShares.length > 0)
+    && partnerShares.reduce((sum, row) => sum + row.amountMinor, 0) !== funding.partnerMinor) return false;
   for (const row of partnerShares) {
     if (!within(remaining.partner.get(row.partnerId), row.amountMinor)) return false;
   }
@@ -486,12 +488,15 @@ export function previewConsumeFunderRemaining(
   if (remaining.platform !== null) remaining.platform = Math.max(0, remaining.platform - funding.platformMinor);
   for (const row of sellerShares) {
     if (remaining.seller.has(row.sellerId)) {
-      remaining.seller.set(row.sellerId, Math.max(0, remaining.seller.get(row.sellerId)! - row.amountMinor));
+      const cap = remaining.seller.get(row.sellerId);
+      if (cap != null) remaining.seller.set(row.sellerId, Math.max(0, cap - row.amountMinor));
     } else if (remaining.sellerDefault !== null) {
       remaining.sellerUsed.set(row.sellerId, (remaining.sellerUsed.get(row.sellerId) ?? 0) + row.amountMinor);
     }
   }
   for (const row of partnerShares) {
-    if (remaining.partner.has(row.partnerId)) remaining.partner.set(row.partnerId, Math.max(0, remaining.partner.get(row.partnerId)! - row.amountMinor));
+    const cap = remaining.partner.get(row.partnerId);
+    if (cap != null) remaining.partner.set(row.partnerId, Math.max(0, cap - row.amountMinor));
   }
 }
+

@@ -107,13 +107,13 @@ function buildRows(campaign: PreviewCampaign, pm: PromotionPreviewMessages): Row
   return rows;
 }
 
-function tierRangeLabel(tier: PreviewTierRow, basis: "quantity" | "amount", m: PromotionLimitsFormMessages, fmt: Intl.NumberFormat, scale: number): string {
+function tierRangeLabel(tier: PreviewTierRow, basis: "quantity" | "amount", m: PromotionLimitsFormMessages, fmt: Intl.NumberFormat, scale: number, currencyLabel: string): string {
   if (basis === "quantity") {
     return promotionLimitsFormText(m.tierRange, { from: fmt.format(tier.minQuantity ?? 0), to: `${fmt.format(tier.maxQuantity ?? 0)} ${m.tierQuantityUnit}` });
   }
   const from = (tier.minSubtotalMinor ?? 0) / scale;
   const to = (tier.maxSubtotalMinor ?? 0) / scale;
-  return promotionLimitsFormText(m.tierRange, { from: fmt.format(from), to: fmt.format(to) });
+  return promotionLimitsFormText(m.tierRange, { from: fmt.format(from), to: fmt.format(to) + (currencyLabel ? ` ${currencyLabel}` : "") });
 }
 
 function RewardCapCell({
@@ -133,7 +133,8 @@ function RewardCapCell({
   const id = `limit-benefit-${reward.id}`;
   if (limitsKindUsesUnitCap(reward.kind)) {
     return <LimitsCountInput id={id} label={m.capColumn} value={limitsAuthoredUnitCap(reward)} testId={`${id}-cap`}
-      placeholder={m.noLimit} onChange={(value) => onPatchReward(reward.id, (current) => withUnitCap(current, value))} />;
+      placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
+      onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)} onChange={(value) => onPatchReward(reward.id, (current) => withUnitCap(current, value))} />;
   }
   if (limitsKindUsesGiftCap(reward.kind)) {
     if (!limitsGiftCapEditable(reward)) {
@@ -141,12 +142,14 @@ function RewardCapCell({
       return <p className="py-2 text-xs text-muted">{value === null ? m.benefitNoCap : `${fmt.format(value)} ${m.unitCount}`}</p>;
     }
     return <LimitsCountInput id={id} label={m.capColumn} value={limitsAuthoredGiftCap(reward)} testId={`${id}-cap`}
-      placeholder={m.noLimit} onChange={(value) => onPatchReward(reward.id, (current) => withGiftCap(current, value))} />;
+      placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
+      onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)} onChange={(value) => onPatchReward(reward.id, (current) => withGiftCap(current, value))} />;
   }
   if (limitsKindUsesPointsCap(reward.kind)) {
     const current = limits.benefitCaps[reward.id]?.amount ?? null;
     return <LimitsCountInput id={id} label={m.capColumn} value={current} testId={`${id}-cap`}
-      placeholder={m.noLimit} onChange={(value) => onLimits(previewSetBenefitCap(limits, reward.id, "points", value))} />;
+      placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
+      onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)} onChange={(value) => onLimits(previewSetBenefitCap(limits, reward.id, "points", value))} />;
   }
   if (limitsKindUsesMoneyCap(reward.kind)) {
     const existing = previewExistingMoneyCap(reward);
@@ -207,8 +210,8 @@ export function PreviewLimitsBenefits({
               );
             }
             const tierBasis = previewTierV2Basis(row.reward);
-            const title = `${promotionLimitsFormText(m.tierLabel, { n: fmt.format(row.tierIndex + 1) })} · ${tierRangeLabel(row.tier, tierBasis, m, fmt, scale)}`;
-            const fieldId = `limit-tier-${row.reward.id}-${row.tier.id}-${row.aggregate ? "agg" : "ben"}`;
+            const title = `${promotionLimitsFormText(m.tierLabel, { n: fmt.format(row.tierIndex + 1) })} · ${tierRangeLabel(row.tier, tierBasis, m, fmt, scale, currencyLabel)}`;
+            const fieldId = `limit-tier-${row.reward.id}-${row.tier.id}-${row.aggregate ? "agg" : row.benefitKey ?? "ben"}`;
             const invalidKey = `${row.reward.id}:${row.tier.id}:${row.aggregate ? "agg" : row.benefitKey ?? ""}`;
             const value = row.aggregate
               ? previewTierAggregateOf(limits, row.reward.id, row.tier.id)
@@ -238,3 +241,4 @@ export function PreviewLimitsBenefits({
     </div>
   );
 }
+
