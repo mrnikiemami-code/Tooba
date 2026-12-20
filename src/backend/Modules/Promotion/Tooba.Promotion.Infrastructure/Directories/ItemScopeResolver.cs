@@ -720,26 +720,43 @@ internal sealed class ItemScopeResolver(
         if (outcome.Status != "valid")
             return new PromotionItemScopeSellerRosterResult(outcome.Status, outcome.Issues, 0, request.Page, rosterPageSize, []);
 
-        // The seller base filter is exactly the one the resolver used for evaluation; reuse it so the
-        // roster and the benefit scope never diverge. Memory-kind outcomes (extreme dynamic selectors)
-        // are not enumerable here and are reported as an explicit incomplete scope, never a truncated list.
-        if (outcome.Kind != ScopeOutcomeKind.Filter || outcome.Filter is null)
-            return new PromotionItemScopeSellerRosterResult("invalid", ["scope-not-enumerable"], 0, request.Page, rosterPageSize, []);
-
         var term = (request.Search ?? "").Trim();
-        var restricted = string.IsNullOrEmpty(term)
-            ? null
-            : await SearchSellerIdsForRosterAsync(term, token);
-        var page = await offers.QueryDistinctSellerIdsPagedAsync(outcome.Filter, restricted, request.Page, rosterPageSize, token);
-        if (page.SellerIds.Count == 0)
-            return new PromotionItemScopeSellerRosterResult("valid", [], page.TotalCount, request.Page, rosterPageSize, []);
+        if (term.Length > 64) throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
+        var restricted = string.IsNullOrEmpty(term) ? null : await SearchSellerIdsForRosterAsync(term, token);
+        IReadOnlyList<Guid> sellerIds;
+        int total;
+        if (outcome.Kind == ScopeOutcomeKind.Filter && outcome.Filter is not null)
+        {
+            var page = await offers.QueryDistinctSellerIdsPagedAsync(outcome.Filter, restricted, request.Page, rosterPageSize, token);
+            sellerIds = page.SellerIds;
+            total = page.TotalCount;
+        }
+        else if (outcome.Rows is { } matched)
+        {
+            // Complex dynamic scopes already have the exact matched rows on the server.
+            var ids = matched.Select(x => x.SellerPartyId).Distinct();
+            if (restricted is not null)
+            {
+                var allowed = restricted.ToHashSet();
+                ids = ids.Where(allowed.Contains);
+            }
+            var sorted = ids.OrderBy(x => x).ToArray();
+            total = sorted.Length;
+            sellerIds = sorted.Skip((request.Page - 1) * rosterPageSize).Take(rosterPageSize).ToArray();
+        }
+        else
+        {
+            return new PromotionItemScopeSellerRosterResult("invalid", ["scope-not-enumerable"], 0, request.Page, rosterPageSize, []);
+        }
 
-        var names = await parties.GetDisplayNamesAsync(page.SellerIds, token);
-        var rows = page.SellerIds.Select(id => new PromotionItemScopeSellerRosterRow(
-            id,
-            string.IsNullOrWhiteSpace(names.GetValueOrDefault(id)) ? id.ToString() : names[id],
+        if (sellerIds.Count == 0)
+            return new PromotionItemScopeSellerRosterResult("valid", [], total, request.Page, rosterPageSize, []);
+        var names = await parties.GetDisplayNamesAsync(sellerIds, token);
+        if (sellerIds.Any(id => string.IsNullOrWhiteSpace(names.GetValueOrDefault(id))))
+            return new PromotionItemScopeSellerRosterResult("invalid", ["scope-seller-name-unavailable"], 0, request.Page, rosterPageSize, []);
+        var rows = sellerIds.Select(id => new PromotionItemScopeSellerRosterRow(id, names[id],
             [PromotionParticipationRoles.Selling])).ToArray();
-        return new PromotionItemScopeSellerRosterResult("valid", [], page.TotalCount, request.Page, rosterPageSize, rows);
+        return new PromotionItemScopeSellerRosterResult("valid", [], total, request.Page, rosterPageSize, rows);
     }
 
     private async Task<IReadOnlyCollection<Guid>> SearchSellerIdsForRosterAsync(string term, CancellationToken token)
@@ -747,6 +764,8 @@ internal sealed class ItemScopeResolver(
         // The party directory caps a name search; widen deterministically so a search beyond the first
         // page of the roster is still authoritative. Empty means genuinely no party name matched.
         var matches = await parties.SearchIdsByDisplayNameAsync(term, RosterSearchTake, token);
+        if (matches.Count >= RosterSearchTake)
+            throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
         return matches.Count == 0 ? [] : matches.Distinct().ToArray();
     }
 

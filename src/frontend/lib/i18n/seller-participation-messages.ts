@@ -1,6 +1,6 @@
-import type { Locale } from "./locale.ts";
+import type { RegistryLocaleDefinition } from "./registry-locale-model.ts";
 
-/** رشته‌های مرکزی صندوق درخواست‌های مشارکت فروشنده (fa/en). */
+/** رشته‌های مرکزی صندوق درخواست‌های مشارکت فروشنده (FA/EN/RU). */
 export type SellerParticipationMessages = {
   navLabel: string;
   title: string;
@@ -34,15 +34,22 @@ export type SellerParticipationMessages = {
   notOpenNotice: string;
   readOnlyNotice: string;
   letterHeading: string;
+  termsUnavailable: string;
+  statusPending: string;
+  roleSelling: string;
+  roleGiftSupplier: string;
+  previous: string;
+  next: string;
+  retry: string;
 };
 
 const fa: SellerParticipationMessages = {
   navLabel: "درخواست‌های مشارکت",
   title: "درخواست‌های مشارکت",
   subtitle: "کمپین‌هایی که برای مشارکت شما به این فروشگاه ارسال شده است.",
-  sourceLive: "دادهٔ زندهٔ Host",
+  sourceLive: "",
   sourceLoading: "در حال بارگذاری",
-  sourceError: "اتصال Host برقرار نیست",
+  sourceError: "دریافت اطلاعات ممکن نیست",
   requestCount: (n) => `${n} درخواست`,
   filterAll: "همه",
   filterPending: "در انتظار پاسخ",
@@ -69,15 +76,20 @@ const fa: SellerParticipationMessages = {
   notOpenNotice: "مهلت پاسخ این درخواست گذشته است یا دیگر قابل پاسخ نیست.",
   readOnlyNotice: "این درخواست فقط‌خواندنی است.",
   letterHeading: "نامهٔ درخواست مشارکت",
+  termsUnavailable: "شرایط مالی، مزایا و کالاهای مشمول هنوز ثبت نشده‌اند. تأیید مشارکت تا تکمیل این اطلاعات ممکن نیست.",
+  statusPending: "در انتظار پاسخ شما",
+  roleSelling: "فروشندهٔ کالا",
+  roleGiftSupplier: "تأمین‌کنندهٔ هدیه",
+  previous: "قبلی", next: "بعدی", retry: "تلاش مجدد",
 };
 
 const en: SellerParticipationMessages = {
   navLabel: "Participation requests",
   title: "Participation requests",
   subtitle: "Campaigns sent to this store for your participation.",
-  sourceLive: "Live Host data",
+  sourceLive: "",
   sourceLoading: "Loading",
-  sourceError: "Host connection unavailable",
+  sourceError: "Information unavailable",
   requestCount: (n) => `${n} requests`,
   filterAll: "All",
   filterPending: "Awaiting response",
@@ -104,10 +116,82 @@ const en: SellerParticipationMessages = {
   notOpenNotice: "The response deadline has passed or this request can no longer be answered.",
   readOnlyNotice: "This request is read-only.",
   letterHeading: "Participation request letter",
+  termsUnavailable: "Funding terms, benefits and applicable items have not been recorded. You cannot accept until they are complete.",
+  statusPending: "Awaiting your response",
+  roleSelling: "Selling seller",
+  roleGiftSupplier: "Gift supplier",
+  previous: "Previous", next: "Next", retry: "Retry",
 };
 
-const resources: Readonly<Record<Locale, SellerParticipationMessages>> = { fa, en };
+const ru: SellerParticipationMessages = {
+  navLabel: "Запросы на участие",
+  title: "Запросы на участие",
+  subtitle: "Кампании, к участию в которых приглашён ваш магазин.",
+  sourceLive: "",
+  sourceLoading: "Загрузка",
+  sourceError: "Информация недоступна",
+  requestCount: n => `${n} запросов`,
+  filterAll: "Все", filterPending: "Ожидают ответа", filterAccepted: "Принято",
+  filterDeclined: "Отклонено", filterExpired: "Срок истёк", filterSuperseded: "Заменено",
+  empty: "Нет запросов на участие",
+  emptyDetail: "После утверждения кампании запрос появится здесь.",
+  loadFailed: "Не удалось загрузить запросы.",
+  denied: "Доступ запрещён",
+  deniedDetail: "Запрос не найден или относится к другому продавцу.",
+  backToList: "К списку",
+  deadline: "Срок ответа", effectiveRange: "Период кампании", roles: "Роли",
+  status: "Статус", createdAt: "Отправлено", respondedAt: "Ответ",
+  accept: "Подтвердить участие", decline: "Отказаться", submitting: "Сохранение…",
+  respondFailed: "Не удалось сохранить ответ.",
+  notOpenNotice: "Срок ответа истёк или запрос больше недоступен для ответа.",
+  readOnlyNotice: "Запрос доступен только для чтения.",
+  letterHeading: "Письмо о приглашении к участию",
+  termsUnavailable: "Финансовые условия, льготы и товары ещё не указаны. Подтверждение участия недоступно до их заполнения.",
+  statusPending: "Ожидает вашего ответа", roleSelling: "Продавец товара", roleGiftSupplier: "Поставщик подарка",
+  previous: "Назад", next: "Далее", retry: "Повторить",
+};
 
-export function sellerParticipationMessagesFor(locale: Locale): SellerParticipationMessages {
-  return resources[locale] ?? fa;
+const resources: Readonly<Record<string, SellerParticipationMessages>> = { fa, en, ru };
+
+/** The registry's culture selects copy; unsupported resource languages use the standard fallback. */
+export function sellerParticipationMessagesFor(culture: string): SellerParticipationMessages {
+  try { return resources[new Intl.Locale(culture).language] ?? en; }
+  catch { return en; }
+}
+
+export function sellerParticipationStatusLabel(status: string, culture: string): string {
+  const m = sellerParticipationMessagesFor(culture);
+  switch (status) {
+    case "pending": return m.statusPending;
+    case "accepted": return m.filterAccepted;
+    case "declined": return m.filterDeclined;
+    case "expired": return m.filterExpired;
+    case "superseded": return m.filterSuperseded;
+    default: return "—";
+  }
+}
+
+export function sellerParticipationRoleLabel(role: string, culture: string): string {
+  const m = sellerParticipationMessagesFor(culture);
+  switch (role) {
+    case "selling": return m.roleSelling;
+    case "gift-supplier": return m.roleGiftSupplier;
+    default: return "—";
+  }
+}
+
+/** Absolute deadlines display the registry calendar AND local time/offset, not only a calendar day. */
+export function formatSellerParticipationDate(
+  value: string | null | undefined,
+  locale: Pick<RegistryLocaleDefinition, "culture" | "calendar">,
+  includeTime = false,
+): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale.culture, {
+    calendar: locale.calendar === "jalali" ? "persian" : "gregory",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    ...(includeTime ? { hour: "2-digit", minute: "2-digit", timeZoneName: "short" } as const : {}),
+  }).format(date);
 }

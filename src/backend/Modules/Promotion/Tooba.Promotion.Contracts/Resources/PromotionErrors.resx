@@ -57,4 +57,5 @@
   <data name="promotion.campaign.confirm_rejected" xml:space="preserve"><value>The campaign cannot be confirmed in its current state.</value></data>
   <data name="promotion.participation.request_missing" xml:space="preserve"><value>The participation request was not found.</value></data>
   <data name="promotion.participation.response_rejected" xml:space="preserve"><value>The participation response is no longer permitted.</value></data>
+  <data name="promotion.participation.terms_unavailable" xml:space="preserve"><value>The complete campaign terms are not available for acceptance.</value></data>
 </root>

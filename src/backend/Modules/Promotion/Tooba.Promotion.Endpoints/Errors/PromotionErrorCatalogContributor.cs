@@ -43,6 +43,7 @@ public sealed class PromotionErrorCatalogContributor : IErrorCatalogContributor
         D(PromotionErrorCodes.CampaignConfirmRejected, ErrorClassification.Business, 400, "Bad Request"),
         D(PromotionErrorCodes.ParticipationRequestMissing, ErrorClassification.NotFound, 404, "Not Found"),
         D(PromotionErrorCodes.ParticipationResponseRejected, ErrorClassification.Business, 400, "Bad Request"),
+        D(PromotionErrorCodes.ParticipationTermsUnavailable, ErrorClassification.Business, 400, "Bad Request"),
     ];
 
     private static ErrorDescriptor D(string c, ErrorClassification k, int s, string f) =>

@@ -72,6 +72,11 @@ public sealed class CommercialCampaign
         if (expectedRevision != Revision || Revision == long.MaxValue)
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         Revision++;
+        // A changed campaign revision cannot retain active seller consent.
+        Status = CampaignStatuses.Draft;
+        ConfirmedRevision = null;
+        ParticipationDeadline = null;
+        ParticipationFingerprint = null;
         UpdatedAt = now;
     }
 
@@ -111,6 +116,7 @@ public sealed class CommercialCampaign
     /// <summary>An identical confirmation is an idempotent replay and is never re-communicated.</summary>
     public bool IsConfirmationReplay(long expectedRevision, DateTimeOffset responseDeadline, string fingerprint) =>
         Status == CampaignStatuses.Confirmed
+        && Revision == expectedRevision
         && ConfirmedRevision == expectedRevision
         && ParticipationDeadline == responseDeadline
         && string.Equals(ParticipationFingerprint, fingerprint, StringComparison.Ordinal);
@@ -121,12 +127,13 @@ public sealed class CommercialCampaign
     /// </summary>
     public void BeginMaterialChange(long expectedRevision, DateTimeOffset now)
     {
-        if (expectedRevision != Revision || Revision == long.MaxValue)
-            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-        Revision++;
-        Status = CampaignStatuses.Draft;
-        UpdatedAt = now;
+        AdvanceRevision(expectedRevision, now);
     }
+
+    /// <summary>Only a current confirmed revision can authorize a response or execution.</summary>
+    public bool IsCurrentParticipation(long revision, string fingerprint) =>
+        Status == CampaignStatuses.Confirmed && Revision == revision && ConfirmedRevision == revision
+        && string.Equals(ParticipationFingerprint, fingerprint, StringComparison.Ordinal);
 
     /// <summary>The persisted owner and validity, not caller-supplied rule metadata, govern child creation.</summary>
     public PromotionDefinition CreateRuleDraft(Guid ruleId, string name, DateTimeOffset now) =>

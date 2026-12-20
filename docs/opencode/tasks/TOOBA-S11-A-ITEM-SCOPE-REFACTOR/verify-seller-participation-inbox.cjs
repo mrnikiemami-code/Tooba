@@ -79,10 +79,10 @@ async function main() {
     await page.waitForSelector('[data-testid="promotion-preview-participation"]', { timeout: 20000 });
     await page.waitForTimeout(1200);
     const eligible = await text(page, '[data-testid="participation-eligible-count"]');
-    // A fresh UNSAVED draft must NOT fabricate a confirmed-campaign count; the consequence stays
-    // explicitly incomplete. The authoritative live population is proven separately by the View
-    // Sellers modal below (real 502 total via the Host roster endpoint).
-    ok("admin: draft shows honest roster state (no fabricated confirmed count)", eligible.length > 0, eligible);
+    // The authoritative single-rule seller count is not the truncated client ID sample.
+    const countOf = value => Number(value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[^0-9]/g, ""));
+    ok("admin: eligible count equals real item-scope seller count (at least 500)", countOf(eligible) === countOf(itemsSellers) && countOf(eligible) >= 500, eligible);
     const viewBtn = page.locator('[data-testid="participation-view-sellers"]');
     ok("admin: View sellers action present", (await viewBtn.count()) > 0, "");
     if ((await viewBtn.count()) > 0) {
@@ -96,7 +96,7 @@ async function main() {
       // Data rows only — exclude the column-header row so the asserted cap is really 8 sellers/page.
       const dataRows = await page.locator('[data-testid="participation-seller-list"] [role="row"]')
         .evaluateAll(rows => rows.filter(r => !r.querySelector('[role="columnheader"]')).length);
-      ok("admin: roster total count shown", total.length > 0, total);
+      ok("admin: roster total equals visible eligible seller count", countOf(total) === countOf(eligible) && countOf(total) >= 500, total);
       ok("admin: readOnly roster has no confirm button", confirmBtn === 0, "confirmCount=" + confirmBtn);
       ok("admin: readOnly roster has no selected tab", selectedTab === 0, "selectedTab=" + selectedTab);
       ok("admin: readOnly roster exposes Close", closeBtn === 1, "closeCount=" + closeBtn);
@@ -134,6 +134,8 @@ async function main() {
     ok("seller A: letter opens for the recipient", letterHeading.length > 0, letterHeading);
     ok("seller A: accepted letter is read-only (no accept action)", acceptBtn === 0, "acceptButtons=" + acceptBtn);
     ok("seller A: read-only notice present", readonly.length > 0, readonly);
+    const deadline = await text(page, '[data-testid="seller-participation-response-deadline"]');
+    ok("seller A: letter shows response date and time", /[:：]/.test(deadline), deadline);
     await shot(page, "seller-a-letter-accepted");
     report.routes.sellerA = `${base}/fa/vendor-panel/participation/${SELLER_A_REQUEST}`;
     await ctx.close();
@@ -154,7 +156,7 @@ async function main() {
     const letterHeading = await text(page, "h1");
     const statusPill = await text(page, "main section");
     ok("seller B: letter opens for its own recipient", letterHeading.length > 0, letterHeading);
-    ok("seller B: declined status reflected", /ردشده/.test(statusPill), statusPill.slice(0, 120));
+    ok("seller B: declined status reflected", /رد[‌\s-]?شده/.test(statusPill), statusPill.slice(0, 120));
     await shot(page, "seller-b-letter-declined");
     report.routes.sellerB = `${base}/fa/vendor-panel/participation/${SELLER_B_REQUEST}`;
     await ctx.close();

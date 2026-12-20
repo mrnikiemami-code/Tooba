@@ -55,6 +55,7 @@ public static class PromotionErrorCodes
         CampaignConfirmRejected,
         ParticipationRequestMissing,
         ParticipationResponseRejected,
+        ParticipationTermsUnavailable,
 
         // Platform-side outbox translation fault.
         OutboxUnmappedEventType,
@@ -287,4 +288,7 @@ public static class PromotionErrorCodes
 
     /// <summary>The participation response is not permitted (late, not pending, expired or superseded).</summary>
     public const string ParticipationResponseRejected = "promotion.participation.response_rejected";
+
+    /// <summary>The authoritative economic terms of the participation letter have not been recorded.</summary>
+    public const string ParticipationTermsUnavailable = "promotion.participation.terms_unavailable";
 }

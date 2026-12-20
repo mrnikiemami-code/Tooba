@@ -1,4 +1,5 @@
 #pragma warning disable CS1591
+using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -7,6 +8,7 @@ using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Presentation;
 using Tooba.Promotion.Application.Composition;
 using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Endpoints.Admin;
 using Tooba.Promotion.Endpoints.Seller;
@@ -106,13 +108,13 @@ public static class ItemScopeEndpoints
             new PromotionItemScopeMatchedRequest(owner, body.Currency ?? string.Empty, body.Locale ?? "fa-IR", ToSpec(body.Scope), body.Search, body.Page), ct)));
     }
 
-    private static async Task<IResult> SellerRoster(ItemScopeRosterBody body, HttpContext http, IPromotionItemScopeResolver resolver,
+    private static async Task<IResult> SellerRoster(ItemScopeRosterBody body, HttpContext http, ISender sender,
         ApiResponseFactory api, CancellationToken ct)
     {
         var owner = await OwnerSellerAsync(http, ct);
         var page = body.Page <= 0 ? 1 : body.Page;
-        return api.From(await PromotionOperation.ExecuteAsync(() => resolver.QuerySellerRosterAsync(
-            new PromotionItemScopeSellerRosterRequest(owner, body.Currency ?? string.Empty, body.Locale ?? "fa-IR", ToSpec(body.Scope), body.Search, page), ct)));
+        return api.From(await sender.Send(new GetItemScopeSellerRosterQuery(
+            new PromotionItemScopeSellerRosterRequest(owner, body.Currency ?? string.Empty, body.Locale ?? "fa-IR", ToSpec(body.Scope), body.Search, page)), ct));
     }
 
     private static async Task<PromotionItemScopeSessionSnapshot> RequireEditingAsync(HttpContext http, Guid sessionId, long expectedRevision,

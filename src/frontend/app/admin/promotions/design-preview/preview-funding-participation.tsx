@@ -126,7 +126,10 @@ export function ParticipationBlock({
   void culture;
   const [showSellers, setShowSellers] = useState(false);
   const requestSent = Boolean(campaign.participation?.requestSentAt && campaign.participation.requestFingerprint && campaign.participation.requestFingerprint === fingerprint);
+  // candidateTotal is the authoritative scope count for the single-rule selling roster. Only IDs
+  // are sampled by the resolver; a truncated ID sample is not an unavailable roster.
   const eligibleCount = consequence.candidateTotal ?? consequence.candidates.length;
+  const rosterAvailable = Boolean(rosterQuery) || !consequence.candidatesPending;
   const scopeReady = !consequence.scopeFailed && !consequence.scopeUnconfigured && !consequence.scopeLoading;
   const totals = [
     consequence.accepted.length > 0 ? promotionPreviewText(messages.participationTotalsAccepted, { count: fmt.format(consequence.accepted.length) }) : null,
@@ -155,7 +158,7 @@ export function ParticipationBlock({
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold text-foreground tabular-nums" data-testid="participation-eligible-count">
-              {consequence.candidatesPending ? messages.participationRosterIncomplete : promotionPreviewText(messages.participationEligibleCount, { count: fmt.format(eligibleCount) })}
+              {!rosterAvailable ? messages.participationRosterIncomplete : promotionPreviewText(messages.participationEligibleCount, { count: fmt.format(eligibleCount) })}
             </p>
             <Button type="button" tone="secondary" className="min-h-8 px-2 text-xs" data-testid="participation-view-sellers" onClick={() => setShowSellers(true)}>
               {messages.participationViewSellers}

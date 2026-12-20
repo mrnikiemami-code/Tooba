@@ -177,13 +177,16 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   // Authoritative roster reader for the viewer: bound to the active rule's authored scope so the
   // read-only seller directory pages the exact distinct eligible population (never the 20-cap preview).
   const participationRosterQuery = useMemo(() => {
-    if (!draft) return undefined;
-    const rule = Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
+    if (!draft || !Array.isArray(draft.rules) || draft.rules.length !== 1) return undefined;
+    // The paged offer-based roster is authoritative only for its selling population. Do not
+    // substitute it for a campaign-wide union when a separate gift dependency exists.
+    if (resolvedParticipation?.consequence.candidates.some(candidate => candidate.roles.includes("gift-supplier"))) return undefined;
+    const rule = previewActiveRule(draft);
     const scope = rule?.itemScope;
     if (!scope) return undefined;
     return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, registry.locale.culture, sellerPreviewId);
     // Serialized scope identity owns the reader; the currency/locale/seller identity tighten the key.
-  }, [draft, scopeCurrency, registry.locale.culture, sellerPreviewId]);
+  }, [draft, resolvedParticipation, scopeCurrency, registry.locale.culture, sellerPreviewId]);
 
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {

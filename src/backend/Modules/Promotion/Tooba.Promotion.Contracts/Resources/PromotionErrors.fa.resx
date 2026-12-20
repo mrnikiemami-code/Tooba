@@ -57,4 +57,5 @@
   <data name="promotion.campaign.confirm_rejected" xml:space="preserve"><value>کمپین در وضعیت فعلی قابل تأیید نیست.</value></data>
   <data name="promotion.participation.request_missing" xml:space="preserve"><value>درخواست مشارکت یافت نشد.</value></data>
   <data name="promotion.participation.response_rejected" xml:space="preserve"><value>پاسخ به این درخواست دیگر مجاز نیست.</value></data>
+  <data name="promotion.participation.terms_unavailable" xml:space="preserve"><value>شرایط کامل کمپین برای تأیید مشارکت در دسترس نیست.</value></data>
 </root>

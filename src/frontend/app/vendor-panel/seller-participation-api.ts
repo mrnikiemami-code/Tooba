@@ -1,3 +1,4 @@
+import { sellerParticipationRoleLabel, sellerParticipationStatusLabel } from "../../lib/i18n/seller-participation-messages.ts";
 /**
  * کلاینت Host برای صندوق درخواست‌های مشارکت فروشنده.
  * هر خواندن/پاسخ فقط با SellerPartyId مجاز همین Actor است؛ Host مرز را حل می‌کند.
@@ -38,6 +39,7 @@ export interface SellerParticipationInboxPage {
 export interface SellerParticipationLetter extends SellerParticipationInboxRow {
   /** فقط برای گیرندهٔ تأییدشده و تا پیش از مهلت و در وضعیت pending صادق است. */
   canRespond: boolean;
+  canAccept: boolean;
 }
 
 function asRoles(value: unknown): string[] {
@@ -58,7 +60,7 @@ function mapRow(item: Record<string, unknown>): SellerParticipationInboxRow | nu
   return {
     requestId,
     campaignId: asString(readProp(item, "campaignId", "CampaignId")),
-    campaignName: asString(readProp(item, "campaignName", "CampaignName"), "کمپین"),
+    campaignName: asString(readProp(item, "campaignName", "CampaignName")),
     effectiveFrom: asString(readProp(item, "effectiveFrom", "EffectiveFrom")),
     effectiveTo: asNullableString(readProp(item, "effectiveTo", "EffectiveTo")),
     responseDeadline: asString(readProp(item, "responseDeadline", "ResponseDeadline")),
@@ -89,37 +91,15 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   const row = mapRow(item);
   if (!row) return null;
   const raw = readProp(item, "canRespond", "CanRespond");
-  return { ...row, canRespond: raw === true };
+  return { ...row, canRespond: raw === true, canAccept: raw === true && readProp(item, "canAccept", "CanAccept") === true };
 }
 
-/** برچسب فارسی وضعیت درخواست مشارکت. */
-export function formatParticipationStatus(status: string): string {
-  switch (status) {
-    case "pending":
-      return "در انتظار پاسخ شما";
-    case "accepted":
-      return "پذیرفته‌شده";
-    case "declined":
-      return "ردشده";
-    case "expired":
-      return "منقضی‌شده";
-    case "superseded":
-      return "جایگزین‌شده";
-    default:
-      return status || "—";
-  }
+/** Resource labels use the current registry culture at UI call sites. */
+export function formatParticipationStatus(status: string, culture = "fa-IR"): string {
+  return sellerParticipationStatusLabel(status, culture);
 }
-
-/** برچسب فارسی نقش مشارکت. */
-export function formatParticipationRole(role: string): string {
-  switch (role) {
-    case "selling":
-      return "فروشندهٔ کالا";
-    case "gift-supplier":
-      return "تأمین‌کنندهٔ هدیه";
-    default:
-      return role || "—";
-  }
+export function formatParticipationRole(role: string, culture = "fa-IR"): string {
+  return sellerParticipationRoleLabel(role, culture);
 }
 
 /** صندوق درخواست‌های مشارکت همین فروشنده. */

@@ -54,14 +54,14 @@ public sealed class CampaignParticipationRequest : IHasDomainEvents
         string campaignName, DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo, DateTimeOffset now)
     {
         if (requestId == Guid.Empty || campaignId == Guid.Empty || sellerPartyId == Guid.Empty
-            || campaignRevision < 1 || responseDeadline <= now
+            || campaignRevision < 1 || responseDeadline <= now || responseDeadline >= effectiveFrom
             || string.IsNullOrWhiteSpace(termsFingerprint) || termsFingerprint.Length > 128
             || string.IsNullOrWhiteSpace(campaignName) || campaignName.Length > 256
             || (effectiveTo is not null && effectiveTo <= effectiveFrom))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
         var roleList = roles.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim().ToLowerInvariant()).Distinct().OrderBy(r => r).ToArray();
-        if (roleList.Length == 0 || roleList.Length > 4)
+        if (roleList.Length == 0 || roleList.Any(role => role != PromotionParticipationRoles.Selling && role != PromotionParticipationRoles.GiftSupplier))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 
         var request = new CampaignParticipationRequest

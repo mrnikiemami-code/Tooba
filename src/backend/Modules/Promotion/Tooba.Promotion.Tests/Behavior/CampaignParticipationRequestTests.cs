@@ -29,7 +29,7 @@ public sealed class CampaignParticipationRequestTests
             deadline ?? Deadline,
             "fingerprint-abc",
             "کمپین نمونه",
-            Now,
+            Now.AddDays(3),
             effectiveTo,
             Now);
 
@@ -39,7 +39,7 @@ public sealed class CampaignParticipationRequestTests
         var campaignId = Guid.NewGuid();
         var sellerId = Guid.NewGuid();
         var request = CampaignParticipationRequest.Create(
-            Guid.NewGuid(), campaignId, 5, sellerId, ["Selling"], Deadline, "fp", "C", Now, Now.AddDays(1), Now);
+            Guid.NewGuid(), campaignId, 5, sellerId, ["Selling"], Deadline, "fp", "C", Now.AddDays(3), Now.AddDays(4), Now);
 
         Assert.Equal(campaignId, request.CampaignId);
         Assert.Equal(sellerId, request.SellerPartyId);
@@ -126,4 +126,31 @@ public sealed class CampaignParticipationRequestTests
         accepted.SupersedeIfOpen(Now.AddHours(2));
         Assert.Equal(CampaignParticipationStatuses.Accepted, accepted.Status);
     }
+    [Fact]
+    public void Request_must_have_deadline_before_campaign_start_and_known_role()
+    {
+        Assert.Throws<ContractOperationException>(() => NewRequest(deadline: Now.AddDays(3)));
+        Assert.Throws<ContractOperationException>(() => NewRequest(roles: ["partner"]));
+    }
+
+    [Fact]
+    public void Material_revision_change_clears_confirmation_and_old_response_authority()
+    {
+        var campaign = CommercialCampaign.CreateDraft(Guid.NewGuid(), null, "C", Now.AddDays(3), null, Now);
+        campaign.Confirm(1, Deadline, "revision-one", Now);
+        Assert.True(campaign.IsCurrentParticipation(1, "revision-one"));
+        Assert.False(campaign.IsCurrentParticipation(1, "other-terms"));
+        campaign.AdvanceRevision(1, Now.AddHours(1));
+        Assert.Equal(2L, campaign.Revision);
+        Assert.Equal(CampaignStatuses.Draft, campaign.Status);
+        Assert.Null(campaign.ConfirmedRevision);
+        Assert.Null(campaign.ParticipationDeadline);
+        Assert.Null(campaign.ParticipationFingerprint);
+        Assert.False(campaign.IsCurrentParticipation(1, "revision-one"));
+        Assert.False(campaign.IsConfirmationReplay(1, Deadline, "revision-one"));
+        campaign.Confirm(2, Deadline, "revision-two", Now.AddHours(1));
+        Assert.True(campaign.IsCurrentParticipation(2, "revision-two"));
+        Assert.False(campaign.IsCurrentParticipation(1, "revision-one"));
+    }
+
 }

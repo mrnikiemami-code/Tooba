@@ -13,7 +13,7 @@ public sealed record ConfirmPromotionCampaignRequest(
 public sealed record ConfirmPromotionCampaignReceipt(
     long ConfirmedRevision, DateTimeOffset ResponseDeadline, int RecipientCount, bool Replayed);
 
-/// <summary>Admin monitoring snapshot of one campaign's confirmed participation.</summary>
+/// <summary>Current confirmed revision totals; Superseded is a separate historical count and is not part of TotalRecipients.</summary>
 public sealed record CampaignParticipationSummary(
     Guid CampaignId, string Status, long? ConfirmedRevision, DateTimeOffset? ResponseDeadline,
     int TotalRecipients, int Pending, int Accepted, int Declined, int Expired, int Superseded);
@@ -28,11 +28,11 @@ public sealed record SellerParticipationInboxRow(
 public sealed record SellerParticipationInboxPage(
     IReadOnlyList<SellerParticipationInboxRow> Rows, int TotalCount, int Page, int PageSize);
 
-/// <summary>Full seller letter detail, including a paged recipient-independent item summary.</summary>
+/// <summary>Persisted participation letter metadata. Economic terms are not persisted by the current authoring schema; CanAccept fails closed.</summary>
 public sealed record SellerParticipationLetter(
     Guid RequestId, Guid CampaignId, string CampaignName, DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo, DateTimeOffset ResponseDeadline, string Status, IReadOnlyList<string> Roles,
-    DateTimeOffset CreatedAt, DateTimeOffset? RespondedAt, bool CanRespond);
+    DateTimeOffset CreatedAt, DateTimeOffset? RespondedAt, bool CanRespond, bool CanAccept = false);
 
 /// <summary>Owning-module port for the campaign confirmation lifecycle and durable seller letters.</summary>
 public interface ICampaignParticipationStore

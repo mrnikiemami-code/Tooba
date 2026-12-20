@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Handshake } from "lucide-react";
-import { EmptyState, ErrorState, faWorkspaceMessages } from "../../../design-system";
-import { formatJalaliDate } from "../../../design-system";
-import { useLocale } from "../../../lib/i18n/locale-context";
-import { sellerParticipationMessagesFor } from "../../../lib/i18n/seller-participation-messages";
+import { EmptyState, ErrorState } from "../../../design-system";
+import { useRegistryLocale, useLocalizedPath } from "../../../lib/i18n/locale-context";
+import { sellerParticipationMessagesFor, formatSellerParticipationDate } from "../../../lib/i18n/seller-participation-messages";
 import { readSellerPartyId, type HostReadSource } from "../seller-api";
 import {
   formatParticipationRole,
@@ -38,13 +37,13 @@ function statusPillClass(status: string): string {
  * پاسخ (تأیید/رد) در صفحهٔ نامه انجام می‌شود، نه از این فهرست.
  */
 export default function VendorParticipationInboxPage() {
-  const locale = useLocale();
-  const m = sellerParticipationMessagesFor(locale);
+  const { locale } = useRegistryLocale();
+  const localizePath = useLocalizedPath();
+  const m = sellerParticipationMessagesFor(locale.culture);
   const [sellerPartyId, setSellerPartyId] = useState<string>("");
   const [source, setSource] = useState<HostReadSource | "loading">("loading");
   const [page, setPage] = useState<SellerParticipationInboxPage | null>(null);
-  const [message, setMessage] = useState<string | undefined>(undefined);
-  const [denied, setDenied] = useState(false);
+    const [denied, setDenied] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [pageIndex, setPageIndex] = useState(1);
 
@@ -55,7 +54,6 @@ export default function VendorParticipationInboxPage() {
   useEffect(() => {
     if (!sellerPartyId) {
       setSource("error");
-      setMessage("seller.identity.missing");
       return;
     }
     let active = true;
@@ -64,7 +62,6 @@ export default function VendorParticipationInboxPage() {
       if (!active) return;
       setSource(result.source);
       setPage(result.page);
-      setMessage(result.message);
       setDenied(Boolean(result.denied));
     });
     return () => {
@@ -82,7 +79,6 @@ export default function VendorParticipationInboxPage() {
     void loadSellerParticipationInbox(sellerPartyId, { status: filter, page: pageIndex, pageSize: PAGE_SIZE }).then((result) => {
       setSource(result.source);
       setPage(result.page);
-      setMessage(result.message);
       setDenied(Boolean(result.denied));
     });
   }
@@ -90,7 +86,7 @@ export default function VendorParticipationInboxPage() {
   if (denied) {
     return (
       <main data-testid="seller-auth-denied">
-        <ErrorState title={m.denied} detail={m.deniedDetail} onRetry={retry} retryLabel={faWorkspaceMessages.retry} />
+        <ErrorState title={m.denied} detail={m.deniedDetail} onRetry={retry} retryLabel={m.retry} />
       </main>
     );
   }
@@ -123,11 +119,11 @@ export default function VendorParticipationInboxPage() {
 
       <section className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 md:px-5">
-          <p className="text-sm text-gray-500" data-testid="seller-participation-source">
-            {source === "host" ? m.sourceLive : source === "loading" ? m.sourceLoading : m.sourceError}
-          </p>
+          {source !== "host" ? <p className="text-sm text-gray-500" data-testid="seller-participation-source">
+            {source === "loading" ? m.sourceLoading : m.sourceError}
+          </p> : null}
           <span className="rounded-full bg-gray-100 px-3 py-1 text-xs tabular-nums text-gray-700">
-            {m.requestCount(total.toLocaleString("fa-IR"))}
+            {m.requestCount(total.toLocaleString(locale.culture))}
           </span>
         </div>
 
@@ -150,7 +146,7 @@ export default function VendorParticipationInboxPage() {
 
         <div className="p-2 md:p-4">
           {source === "error" ? (
-            <ErrorState title={m.loadFailed} detail={message} onRetry={retry} retryLabel={faWorkspaceMessages.retry} />
+            <ErrorState title={m.loadFailed} detail={m.loadFailed} onRetry={retry} retryLabel={m.retry} />
           ) : source === "loading" ? (
             <p className="p-6 text-center text-sm text-gray-500">{m.sourceLoading}…</p>
           ) : rows.length === 0 ? (
@@ -160,24 +156,24 @@ export default function VendorParticipationInboxPage() {
               {rows.map((row) => (
                 <li key={row.requestId}>
                   <Link
-                    href={`/vendor-panel/participation/${row.requestId}`}
+                    href={localizePath(`/vendor-panel/participation/${row.requestId}`)}
                     className="flex flex-wrap items-center justify-between gap-3 px-3 py-3 hover:bg-gray-50"
                     data-testid={`seller-participation-row-${row.requestId}`}
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-gray-900">{row.campaignName}</p>
                       <p className="mt-0.5 text-xs text-gray-500">
-                        {m.deadline}: <span className="tabular-nums">{formatJalaliDate(row.responseDeadline, locale)}</span>
+                        {m.deadline}: <span className="tabular-nums">{formatSellerParticipationDate(row.responseDeadline, locale, true)}</span>
                         {row.roles.length > 0 ? (
                           <>
                             {" · "}
-                            {row.roles.map(formatParticipationRole).join("، ")}
+                            {row.roles.map(role => formatParticipationRole(role, locale.culture)).join("، ")}
                           </>
                         ) : null}
                       </p>
                     </div>
                     <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${statusPillClass(row.status)}`}>
-                      {formatParticipationStatus(row.status)}
+                      {formatParticipationStatus(row.status, locale.culture)}
                     </span>
                   </Link>
                 </li>
@@ -194,10 +190,10 @@ export default function VendorParticipationInboxPage() {
               onClick={() => setPageIndex((p) => Math.max(1, p - 1))}
               className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 disabled:opacity-50"
             >
-              قبلی
+              {m.previous}
             </button>
             <span className="text-xs tabular-nums text-gray-500">
-              {pageIndex.toLocaleString("fa-IR")} / {pageCount.toLocaleString("fa-IR")}
+              {pageIndex.toLocaleString(locale.culture)} / {pageCount.toLocaleString(locale.culture)}
             </span>
             <button
               type="button"
@@ -205,7 +201,7 @@ export default function VendorParticipationInboxPage() {
               onClick={() => setPageIndex((p) => Math.min(pageCount, p + 1))}
               className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 disabled:opacity-50"
             >
-              بعدی
+              {m.next}
             </button>
           </div>
         ) : null}

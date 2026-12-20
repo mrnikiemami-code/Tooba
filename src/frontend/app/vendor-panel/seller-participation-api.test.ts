@@ -45,6 +45,9 @@ test("participation inbox drops rows without a request id", () => {
 test("participation letter derives canRespond strictly from server flag", () => {
   const open = mapSellerParticipationLetter({ requestId: "r1", status: "pending", canRespond: true });
   assert.equal(open?.canRespond, true);
+  assert.equal(open?.canAccept, false);
+  assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true })?.canAccept, true);
+  assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: false, canAccept: true })?.canAccept, false);
   const closed = mapSellerParticipationLetter({ requestId: "r1", status: "pending", canRespond: false });
   assert.equal(closed?.canRespond, false);
   const missing = mapSellerParticipationLetter({ requestId: "r1" });
@@ -54,6 +57,8 @@ test("participation letter derives canRespond strictly from server flag", () => 
 test("participation labels localize status and role", () => {
   assert.equal(formatParticipationStatus("pending"), "در انتظار پاسخ شما");
   assert.equal(formatParticipationStatus("accepted"), "پذیرفته‌شده");
+  assert.equal(formatParticipationStatus("accepted", "en-US"), "Accepted");
+  assert.equal(formatParticipationStatus("accepted", "ru-RU"), "Принято");
   assert.equal(formatParticipationRole("selling"), "فروشندهٔ کالا");
   assert.equal(formatParticipationRole("gift-supplier"), "تأمین‌کنندهٔ هدیه");
 });

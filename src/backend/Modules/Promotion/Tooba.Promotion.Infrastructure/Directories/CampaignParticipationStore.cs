@@ -28,11 +28,12 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         var fingerprint = request.TermsFingerprint?.Trim() ?? "";
         if (fingerprint.Length is 0 or > 128) Invalid();
 
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
-        CommercialCampaign campaign = null!;
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         try
         {
-            campaign = await RequireCampaignAsync(scope, tracked: true, token);
+            var campaign = await RequireCampaignAsync(scope, tracked: true, token);
+            if (campaign.SellerPartyId != scope.CallerSellerId || campaign.SellerPartyId.HasValue)
+                throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
 
             // Idempotent replay: an exact re-confirm of the confirmed revision contacts no one again.
             if (campaign.IsConfirmationReplay(request.ExpectedRevision, request.ResponseDeadline, fingerprint))
@@ -47,6 +48,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             // Resolve the exact distinct eligible seller population from the authored scope. This is the
             // only authoritative recipient set; the response deadline and terms are frozen into every letter.
             var sellerIds = await resolver.ListAllEligibleSellerIdsAsync(campaign.SellerPartyId, request.Currency, request.ScopeSpec, token);
+            if (sellerIds.Count == 0) throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
             var revision = campaign.ConfirmedRevision!.Value;
             var requests = new List<CampaignParticipationRequest>(sellerIds.Count);
             foreach (var sellerId in sellerIds.Distinct())
@@ -66,16 +68,30 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             // report the durable result as a replay rather than duplicating letters.
             db.ChangeTracker.Clear();
             await tx.RollbackAsync(token);
+            await tx.DisposeAsync();
             var committed = await RequireCampaignAsync(scope, tracked: false, token);
-            if (campaign.Status == CampaignStatuses.Confirmed && committed.ConfirmedRevision is { } committedRevision)
+            if (committed.IsConfirmationReplay(request.ExpectedRevision, request.ResponseDeadline, fingerprint)
+                && committed.ConfirmedRevision is { } committedRevision)
             {
                 var existing = await CountRecipientsAsync(committed.CampaignId, committedRevision, token);
                 return new ConfirmPromotionCampaignReceipt(committedRevision, committed.ParticipationDeadline!.Value, existing, true);
             }
             throw;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException
+            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } }
+            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
         {
+            db.ChangeTracker.Clear();
+            await tx.RollbackAsync(token);
+            await tx.DisposeAsync();
+            var committed = await RequireCampaignAsync(scope, tracked: false, token);
+            if (committed.IsConfirmationReplay(request.ExpectedRevision, request.ResponseDeadline, fingerprint)
+                && committed.ConfirmedRevision is { } committedRevision)
+            {
+                var existing = await CountRecipientsAsync(committed.CampaignId, committedRevision, token);
+                return new ConfirmPromotionCampaignReceipt(committedRevision, request.ResponseDeadline, existing, true);
+            }
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
         finally
@@ -87,27 +103,26 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
     public async Task<CampaignParticipationSummary> GetSummaryAsync(PromotionCampaignScope scope, CancellationToken token)
     {
         var campaign = await RequireCampaignAsync(scope, tracked: false, token);
+        if (campaign.SellerPartyId != scope.CallerSellerId)
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
         var now = clock.UtcNow;
-        var rows = await db.CampaignParticipationRequests.AsNoTracking()
-            .Where(x => x.CampaignId == campaign.CampaignId)
-            .Select(x => new { x.Status, x.ResponseDeadline })
-            .ToListAsync(token);
-        int pending = 0, accepted = 0, declined = 0, expired = 0, superseded = 0;
-        foreach (var row in rows)
-        {
-            switch (row.Status)
-            {
-                case CampaignParticipationStatuses.Accepted: accepted++; break;
-                case CampaignParticipationStatuses.Declined: declined++; break;
-                case CampaignParticipationStatuses.Superseded: superseded++; break;
-                case CampaignParticipationStatuses.Pending:
-                    if (now >= row.ResponseDeadline) expired++; else pending++;
-                    break;
-                default: expired++; break;
-            }
-        }
-        return new CampaignParticipationSummary(campaign.CampaignId, campaign.Status, campaign.ConfirmedRevision,
-            campaign.ParticipationDeadline, rows.Count, pending, accepted, declined, expired, superseded);
+        var current = campaign.Status == CampaignStatuses.Confirmed && campaign.Revision == campaign.ConfirmedRevision
+            ? campaign.ConfirmedRevision : null;
+        var currentRows = db.CampaignParticipationRequests.AsNoTracking()
+            .Where(x => x.CampaignId == campaign.CampaignId && current != null
+                && x.CampaignRevision == current && x.TermsFingerprint == campaign.ParticipationFingerprint);
+        var counts = await currentRows.GroupBy(row => row.Status == CampaignParticipationStatuses.Pending && row.ResponseDeadline <= now
+                ? CampaignParticipationStatuses.Expired : row.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() }).ToListAsync(token);
+        int Count(string status) => counts.FirstOrDefault(x => x.Status == status)?.Count ?? 0;
+        var superseded = await db.CampaignParticipationRequests.AsNoTracking()
+            .CountAsync(x => x.CampaignId == campaign.CampaignId && (current == null || x.CampaignRevision != current
+                || x.TermsFingerprint != campaign.ParticipationFingerprint), token);
+        return new CampaignParticipationSummary(campaign.CampaignId, campaign.Status, current,
+            current != null ? campaign.ParticipationDeadline : null, counts.Sum(x => x.Count),
+            Count(CampaignParticipationStatuses.Pending), Count(CampaignParticipationStatuses.Accepted),
+            Count(CampaignParticipationStatuses.Declined), Count(CampaignParticipationStatuses.Expired),
+            superseded + Count(CampaignParticipationStatuses.Superseded));
     }
 
     public async Task<SellerParticipationInboxPage> ListForSellerAsync(Guid sellerPartyId, string? statusFilter, int page,
@@ -116,41 +131,70 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         if (sellerPartyId == Guid.Empty || page is < 1 or > 100000 || pageSize is < 1 or > MaxPageSize) Invalid();
         var now = clock.UtcNow;
         var status = (statusFilter ?? "").Trim().ToLowerInvariant();
-        var query = db.CampaignParticipationRequests.AsNoTracking().Where(x => x.SellerPartyId == sellerPartyId);
+        var query = from request in db.CampaignParticipationRequests.AsNoTracking()
+                    join campaign in db.Set<CommercialCampaign>().AsNoTracking()
+                        on request.CampaignId equals campaign.CampaignId
+                    where request.SellerPartyId == sellerPartyId
+                    let current = campaign.Status == CampaignStatuses.Confirmed
+                        && campaign.Revision == request.CampaignRevision
+                        && campaign.ConfirmedRevision == request.CampaignRevision
+                        && campaign.ParticipationFingerprint == request.TermsFingerprint
+                    select new { Request = request, Current = current };
         query = status switch
         {
             "" => query,
-            CampaignParticipationStatuses.Pending => query.Where(x => x.Status == CampaignParticipationStatuses.Pending && x.ResponseDeadline > now),
-            CampaignParticipationStatuses.Accepted => query.Where(x => x.Status == CampaignParticipationStatuses.Accepted),
-            CampaignParticipationStatuses.Declined => query.Where(x => x.Status == CampaignParticipationStatuses.Declined),
-            CampaignParticipationStatuses.Superseded => query.Where(x => x.Status == CampaignParticipationStatuses.Superseded),
+            CampaignParticipationStatuses.Pending => query.Where(x => x.Current && x.Request.Status == CampaignParticipationStatuses.Pending && x.Request.ResponseDeadline > now),
+            CampaignParticipationStatuses.Accepted => query.Where(x => x.Request.Status == CampaignParticipationStatuses.Accepted),
+            CampaignParticipationStatuses.Declined => query.Where(x => x.Request.Status == CampaignParticipationStatuses.Declined),
+            CampaignParticipationStatuses.Superseded => query.Where(x => x.Request.Status == CampaignParticipationStatuses.Superseded
+                || (!x.Current && x.Request.Status == CampaignParticipationStatuses.Pending)),
             CampaignParticipationStatuses.Expired => query.Where(x =>
-                (x.Status == CampaignParticipationStatuses.Pending && x.ResponseDeadline <= now)
-                || x.Status == CampaignParticipationStatuses.Expired),
+                (x.Current && x.Request.Status == CampaignParticipationStatuses.Pending && x.Request.ResponseDeadline <= now)
+                || x.Request.Status == CampaignParticipationStatuses.Expired),
             _ => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation),
         };
         var total = await query.CountAsync(token);
-        var rows = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.RequestId)
+        var rows = await query.OrderByDescending(x => x.Request.CreatedAt).ThenBy(x => x.Request.RequestId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(token);
-        return new SellerParticipationInboxPage(rows.Select(r => ToRow(r, now)).ToArray(), total, page, pageSize);
+        return new SellerParticipationInboxPage(rows.Select(r => ToRow(r.Request, now, r.Current)).ToArray(), total, page, pageSize);
     }
 
     public async Task<SellerParticipationLetter> GetLetterAsync(Guid sellerPartyId, Guid requestId, CancellationToken token)
     {
         var request = await RequireOwnedRequestAsync(sellerPartyId, requestId, tracked: false, token);
-        return ToLetter(request, clock.UtcNow);
+        var campaign = await RequireCampaignAsync(new PromotionCampaignScope(request.CampaignId, null), tracked: false, token);
+        return ToLetter(request, clock.UtcNow, campaign.IsCurrentParticipation(request.CampaignRevision, request.TermsFingerprint));
     }
 
     public async Task<SellerParticipationLetter> RespondAsync(Guid sellerPartyId, Guid requestId, bool accept, CancellationToken token)
     {
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
-        var now = clock.UtcNow;
-        var request = await RequireOwnedRequestAsync(sellerPartyId, requestId, tracked: true, token);
-        if (accept) request.Accept(now); else request.Decline(now);
-        await db.SaveChangesAsync(token);
-        db.ChangeTracker.Clear();
-        return ToLetter(request, now);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+        try
+        {
+            var request = await RequireOwnedRequestAsync(sellerPartyId, requestId, tracked: true, token);
+            var campaign = await RequireCampaignAsync(new PromotionCampaignScope(request.CampaignId, null), tracked: false, token);
+            var now = clock.UtcNow;
+            if (!campaign.IsCurrentParticipation(request.CampaignRevision, request.TermsFingerprint))
+                throw new ContractOperationException(PromotionErrorCodes.ParticipationResponseRejected);
+            // The current persisted request has no immutable economic terms (benefits, eligible items,
+            // or seller funding obligations). A seller may decline, but consent to unknown terms is invalid.
+            if (accept) throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+            request.Decline(now);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return ToLetter(request, now, true);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+        {
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationResponseRejected);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationResponseRejected);
+        }
+        finally { db.ChangeTracker.Clear(); }
     }
 
     private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked, CancellationToken token)
@@ -180,13 +224,16 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
     private static string[] Roles(string csv) =>
         string.IsNullOrWhiteSpace(csv) ? [] : csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static SellerParticipationInboxRow ToRow(CampaignParticipationRequest r, DateTimeOffset now) =>
-        new(r.RequestId, r.CampaignId, r.CampaignName, r.EffectiveFrom, r.EffectiveTo, r.ResponseDeadline,
-            r.EffectiveStatus(now), Roles(r.Roles), r.CreatedAt, r.RespondedAt);
+    private static string Status(CampaignParticipationRequest r, DateTimeOffset now, bool current) =>
+        !current && r.Status == CampaignParticipationStatuses.Pending ? CampaignParticipationStatuses.Superseded : r.EffectiveStatus(now);
 
-    private static SellerParticipationLetter ToLetter(CampaignParticipationRequest r, DateTimeOffset now) =>
+    private static SellerParticipationInboxRow ToRow(CampaignParticipationRequest r, DateTimeOffset now, bool current) =>
         new(r.RequestId, r.CampaignId, r.CampaignName, r.EffectiveFrom, r.EffectiveTo, r.ResponseDeadline,
-            r.EffectiveStatus(now), Roles(r.Roles), r.CreatedAt, r.RespondedAt, r.IsOpen(now));
+            Status(r, now, current), Roles(r.Roles), r.CreatedAt, r.RespondedAt);
+
+    private static SellerParticipationLetter ToLetter(CampaignParticipationRequest r, DateTimeOffset now, bool current) =>
+        new(r.RequestId, r.CampaignId, r.CampaignName, r.EffectiveFrom, r.EffectiveTo, r.ResponseDeadline,
+            Status(r, now, current), Roles(r.Roles), r.CreatedAt, r.RespondedAt, current && r.IsOpen(now), CanAccept: false);
 
     private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
 }
