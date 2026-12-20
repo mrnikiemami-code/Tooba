@@ -1,0 +1,446 @@
+{
+  "buildId": "RjqZpWttZxKjP7Ssw6fwj",
+  "base": "http://127.0.0.1:3000",
+  "startedAt": "2026-12-20T12:00:40.421Z",
+  "checks": [
+    {
+      "id": "fa basic: validity dates set via Jalali inputs",
+      "pass": true,
+      "detail": {
+        "startVal": "1405/09/01",
+        "endVal": "1405/12/29"
+      }
+    },
+    {
+      "id": "fa basic: currency IRR selected",
+      "pass": true,
+      "detail": "ریال — IRR"
+    },
+    {
+      "id": "fa items: all-scope resolves (status/sellers read)",
+      "pass": true,
+      "detail": {
+        "status": "",
+        "sellers": "502"
+      }
+    },
+    {
+      "id": "fa rewards: tier editor accepted amount-basis tier",
+      "pass": true,
+      "detail": "no local error"
+    },
+    {
+      "id": "fa rewards: tiered benefit saved into the reward list",
+      "pass": true,
+      "detail": "benefit row present"
+    },
+    {
+      "id": "fa conditions: cart-lines condition eq 1 added",
+      "pass": true,
+      "detail": {
+        "added": true,
+        "value": "1"
+      }
+    },
+    {
+      "id": "fa funding: shared platform 50 / seller 50 valid at 100%",
+      "pass": true,
+      "detail": {
+        "ids": [
+          "fund-1-platform",
+          "fund-2-seller"
+        ],
+        "total": "جمع سهم ها: 100٪",
+        "issue": false
+      }
+    },
+    {
+      "id": "fa limits: blank limited budget shown as blank (not zero)",
+      "pass": true,
+      "detail": {
+        "freshBudgetLimited": true,
+        "freshBudgetVal": "",
+        "freshRemaining": "بودجهٔ باقی مانده در سناریوی فعلی: بودجهٔ محدود بدون مبلغ معتبر ذخیره نمی شود."
+      }
+    },
+    {
+      "id": "fa limits: blank limited budget blocks save with localized actionable text",
+      "pass": true,
+      "detail": "بودجهٔ محدود بدون مبلغ معتبر است."
+    },
+    {
+      "id": "fa limits: unlimited budget hides amount and clears banner",
+      "pass": true,
+      "detail": {
+        "unlimitedChecked": true,
+        "budgetInputGone": true
+      }
+    },
+    {
+      "id": "fa limits: malformed count shows field error + localized banner",
+      "pass": true,
+      "detail": {
+        "maxOrdersInvalid": "true",
+        "countError": "تعداد باید عدد صحیح نامنفی باشد.",
+        "bannerInvalid": "مقادیر نامعتبر محدودیت ها را اصلاح کنید."
+      }
+    },
+    {
+      "id": "fa simulator: invalid limits block live simulation (no actual money)",
+      "pass": true,
+      "detail": {
+        "invalidCard": true,
+        "invalidText": "مقادیر نامعتبر محدودیت ها را اصلاح کنید. تا زمانی که مقادیر نامعتبر محدودیت ها اصلاح نشوند شبیه سازی اجرا نمی شود.",
+        "actualCard": false
+      }
+    },
+    {
+      "id": "fa limits: invalid count persists after tab switch",
+      "pass": true,
+      "detail": {
+        "persistedVal": "abc",
+        "persistedBanner": true
+      }
+    },
+    {
+      "id": "fa limits: save blocked while count invalid",
+      "pass": true,
+      "detail": "مقادیر نامعتبر محدودیت ها را اصلاح کنید."
+    },
+    {
+      "id": "fa limits: review blocked while count invalid",
+      "pass": true,
+      "detail": "مقادیر نامعتبر محدودیت ها را اصلاح کنید."
+    },
+    {
+      "id": "fa limits: review switch did not drop invalid state",
+      "pass": true,
+      "detail": "abc"
+    },
+    {
+      "id": "fa limits: malformed order-money cap blocks with banner",
+      "pass": true,
+      "detail": {
+        "orderMoneyInvalid": "true"
+      }
+    },
+    {
+      "id": "fa limits: correcting order-money clears its field error; count error remains",
+      "pass": true,
+      "detail": {
+        "orderMoneyFixed": "false",
+        "bannerStillDueCount": true
+      }
+    },
+    {
+      "id": "fa limits: Persian digit count accepted and clears all banners",
+      "pass": true,
+      "detail": {
+        "maxOrdersFixed": null,
+        "maxOrdersNorm": "2"
+      }
+    },
+    {
+      "id": "fa limits: daily period shows the day-2 example in help",
+      "pass": true,
+      "detail": {
+        "periodBefore": false,
+        "periodShown": true,
+        "dayChecked": true,
+        "periodHelp": "مثلاً با سقف روزانه سفارش دوم در روز دوم دوباره مجاز است؛ دوره ها از تقویم خود کمپین و بر اساس اعتبار آن محاسبه می شوند."
+      }
+    },
+    {
+      "id": "fa simulator: period-bucketed limit fails closed with accepted seller (no fabricated period fact)",
+      "pass": true,
+      "detail": {
+        "accepted": "شامل شده: دیجی کالای نمونه",
+        "invalidCard": false,
+        "invalidText": "",
+        "actualCard": true,
+        "actualText": "پول شبیه سازی شده به تفکیک طرف کل مزیت اعمال شده: 0 IRR · فعال سازی مسدود است؛ سهم مؤثر محاسبه نمی شود. قابل محاسبه نیست",
+        "unavailable": true,
+        "unreconciled": false,
+        "partnerAlpha": "",
+        "partnerBeta": "",
+        "platformRow": false,
+        "sellerRow": false
+      }
+    },
+    {
+      "id": "fa limits: clearing max-uses removes period selector/help",
+      "pass": true,
+      "detail": {
+        "maxUsesVal": ""
+      }
+    },
+    {
+      "id": "fa limits: malformed tier cap blocks with banner",
+      "pass": true,
+      "detail": {
+        "tierCapCount": 1,
+        "tierCapInvalid": "true"
+      }
+    },
+    {
+      "id": "fa limits: tier cap 50,000 accepted and clears banner",
+      "pass": true,
+      "detail": {
+        "tierCapValid": "false",
+        "tierCapValue": "۵۰٬۰۰۰"
+      }
+    },
+    {
+      "id": "fa funder modal: real seller roster renders set-cap action",
+      "pass": true,
+      "detail": {
+        "setCapButtons": 8
+      }
+    },
+    {
+      "id": "fa funder modal: invalid seller exception persists as blocking banner after close",
+      "pass": true,
+      "detail": {
+        "excTestId": "limit-exception-01a22980-af8c-7000-898f-2de6244022d9",
+        "excInvalid": "true",
+        "modalClosed": true,
+        "bannerAfterClose": true
+      }
+    },
+    {
+      "id": "fa funder modal: reopening keeps raw invalid text visible for correction",
+      "pass": true,
+      "detail": {
+        "reopenedRaw": "abc"
+      }
+    },
+    {
+      "id": "fa funder modal: valid seller exception 100,000 clears blocking banner",
+      "pass": true,
+      "detail": {
+        "excFixed": "false",
+        "bannerAfterFix": false,
+        "value": null
+      }
+    },
+    {
+      "id": "fa funding: partner-only 60/40 valid, unique partners, exact 100%",
+      "pass": true,
+      "detail": {
+        "ids": [
+          "fund-3-partner",
+          "fund-4-partner"
+        ],
+        "total": "جمع سهم ها: 100٪",
+        "issueVisible": false,
+        "roles": [
+          "شریک تجاری",
+          "شریک تجاری"
+        ]
+      }
+    },
+    {
+      "id": "fa limits: funder section shows the two named partner funders 60/40 (no seller/platform rows)",
+      "pass": true,
+      "detail": {
+        "funderRows": 2,
+        "funderText": "تأمین کننده سقف تعهد در کل کمپین شریک آلفا ریال شریک بتا ریال"
+      }
+    },
+    {
+      "id": "fa simulator: live canonical money capped at 50,000 IRR (not the static 400,000 sample)",
+      "pass": true,
+      "detail": {
+        "accepted": "شامل شده: دیجی کالای نمونه",
+        "invalidCard": false,
+        "invalidText": "",
+        "actualCard": true,
+        "actualText": "پول شبیه سازی شده به تفکیک طرف کل مزیت اعمال شده: 50000 IRR شریک آلفا 60٪ · 30000 IRR شریک بتا 40٪ · 20000 IRR جمع دقیقاً برابر مبلغ مزیت است.",
+        "unavailable": false,
+        "unreconciled": false,
+        "partnerAlpha": "شریک آلفا 60٪ · 30000 IRR",
+        "partnerBeta": "شریک بتا 40٪ · 20000 IRR",
+        "platformRow": false,
+        "sellerRow": false
+      }
+    },
+    {
+      "id": "fa simulator: partner attribution 60/40 shows 30,000 and 20,000 with no platform/seller rows",
+      "pass": true,
+      "detail": {
+        "alpha": "شریک آلفا 60٪ · 30000 IRR",
+        "beta": "شریک بتا 40٪ · 20000 IRR",
+        "platformRow": false,
+        "sellerRow": false
+      }
+    },
+    {
+      "id": "fa save: valid draft saved to preview memory with notice",
+      "pass": true,
+      "detail": "پیش نویس فقط در حافظهٔ پیش نمایش ثبت شد."
+    },
+    {
+      "id": "fa reopen: limits values persisted (unlimited budget, max-orders 2, order-money 50000, tier cap 50000, no max-uses)",
+      "pass": true,
+      "detail": {
+        "editId": "promotion-preview-select-campaign-new-1",
+        "reopenedUnlimited": true,
+        "reopenedMaxOrders": "2",
+        "reopenedOrderMoney": "50000",
+        "reopenedTierCap": "50000",
+        "reopenedMaxUses": ""
+      }
+    },
+    {
+      "id": "fa reopen: partner-only 60/40 funding persisted",
+      "pass": true,
+      "detail": {
+        "reopenedMode": "partner",
+        "reopenedShares": [
+          {
+            "id": "fund-3-partner",
+            "party": "partner-alpha",
+            "share": "60"
+          },
+          {
+            "id": "fund-4-partner",
+            "party": "partner-beta",
+            "share": "40"
+          }
+        ]
+      }
+    },
+    {
+      "id": "en limits: English surface without Persian leakage",
+      "pass": true,
+      "detail": "Limits Design preview only; no real cap reservation or usage is recorded. Campaign budget Budget type Limited Unlimited Budget cap The budget measures total funded campaign cost (platform seller partners). Remaining budget in the current scenario: A limited budget needs a valid amount. General limit"
+    },
+    {
+      "id": "en limits: blank limited budget is not zero",
+      "pass": true,
+      "detail": "Remaining budget in the current scenario: A limited budget needs a valid amount."
+    },
+    {
+      "id": "en limits: malformed count shows localized English field error + banner",
+      "pass": true,
+      "detail": {
+        "enFieldError": "The count must be a non-negative whole number.",
+        "enBanner": "Correct the invalid limit values."
+      }
+    },
+    {
+      "id": "en limits: day-period help shows the day-2 example",
+      "pass": true,
+      "detail": "For example with a daily cap a second order is allowed again on day 2; periods use the campaign's own calendar within its validity."
+    },
+    {
+      "id": "en simulator: invalid limits card English, no raw issue codes, no actual money",
+      "pass": true,
+      "detail": {
+        "card": "Correct the invalid limit values. Simulation does not run until the invalid limit values are corrected.",
+        "moneyCards": 0
+      }
+    },
+    {
+      "id": "en layout: no horizontal overflow at 1280",
+      "pass": true,
+      "detail": {
+        "overflowPx": -17
+      }
+    },
+    {
+      "id": "fa mobile: four sections render with no horizontal overflow",
+      "pass": true,
+      "detail": {
+        "sections": {
+          "budget": true,
+          "general": true,
+          "benefit": true,
+          "funder": true
+        },
+        "doc": 0,
+        "limits": 0
+      }
+    },
+    {
+      "id": "fa mobile: invalid count error/banner visible without overflow",
+      "pass": true,
+      "detail": {
+        "doc": 0,
+        "limits": 0
+      }
+    },
+    {
+      "id": "fa mobile: simulator shows limits-invalid block without overflow",
+      "pass": true,
+      "detail": {
+        "doc": 0,
+        "limits": null,
+        "invalidCard": true,
+        "moneyCard": false
+      }
+    },
+    {
+      "id": "ru runtime limitation: /ru route redirects to fa (registry only fa-IR/en-US); recorded, no registry mutation",
+      "pass": true,
+      "detail": {
+        "finalUrl": "http://127.0.0.1:3000/fa/admin/promotions/design-preview"
+      }
+    },
+    {
+      "id": "network: no canonical write requests observed during the walkthrough",
+      "pass": true,
+      "detail": {
+        "nonGetCount": 5,
+        "mutationLike": []
+      }
+    },
+    {
+      "id": "network: only read-only POST query endpoints (if any) or GET requests",
+      "pass": true,
+      "detail": {
+        "unexpectedNonGet": [],
+        "distinct": [
+          "POST /v1/admin/promotion-item-scopes/resolve",
+          "POST /v1/admin/promotion-item-scopes/seller-roster"
+        ]
+      }
+    }
+  ],
+  "nonGetRequests": [
+    {
+      "page": "fa-1440",
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/promotion-item-scopes/resolve"
+    },
+    {
+      "page": "fa-1440",
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/promotion-item-scopes/seller-roster"
+    },
+    {
+      "page": "fa-1440",
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/promotion-item-scopes/seller-roster"
+    },
+    {
+      "page": "fa-1440",
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/promotion-item-scopes/seller-roster"
+    },
+    {
+      "page": "fa-1440",
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/v1/admin/promotion-item-scopes/resolve"
+    }
+  ],
+  "consoleErrors": [],
+  "finishedAt": "2026-12-20T12:01:11.717Z",
+  "summary": {
+    "total": 47,
+    "passed": 47,
+    "failed": 0,
+    "consoleErrors": 0
+  },
+  "pass": true
+}

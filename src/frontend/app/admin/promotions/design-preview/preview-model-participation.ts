@@ -188,6 +188,12 @@ export function previewParticipationScope(campaign: PreviewCampaign, edition: Pr
         const resolution = previewResolveItemScope(scope, { ctx });
         if (resolution.serverOwned) pending = true;
         for (const offer of resolution.matchedOffers) selling.add(offer.sellerPartyId);
+        if (scope.mode === "all") {
+          // An all-items scope authorizes every active line in the campaign currency (see
+          // previewItemScopeMatchesLine), which includes the classic preview catalog offers used by
+          // simulator scenarios; those fixture sellers are real candidates for this scope.
+          for (const seller of PREVIEW_SELLERS) selling.add(seller.id);
+        }
       }
     } else if (rule.rewards.some((reward) => reward.kind !== "shipping" && reward.kind !== "loyalty-points")) {
       const legacy = new Set<string>();

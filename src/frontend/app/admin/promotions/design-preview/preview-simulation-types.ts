@@ -53,6 +53,13 @@ export type PreviewFiredReward = {
   giftItems?: import("./preview-model-rewards.ts").PreviewGiftAward[];
   giftChoice?: import("./preview-model-rewards.ts").PreviewGiftChoiceOutcome;
   giftRepeatSets?: number;
+  /** Actual authorized monetary cost of awarded v2 gift items (kept separate from cash benefit/payable). */
+  giftCostMinor?: number;
+  giftFunding?: PreviewFundedAmounts;
+  giftSellerAttribution?: Array<{ lineId: string; sellerId: string; amountMinor: number }>;
+  giftSellerFundingReconciled?: boolean;
+  giftPartnerAttribution?: Array<{ partnerId: string; bps: number; amountMinor: number }>;
+  giftPartnerFundingReconciled?: boolean;
   funding: PreviewFundedAmounts;
   /** Per-partner share of the aggregate partner amount (largest-remainder, exact reconciliation). */
   partnerAttribution?: Array<{ partnerId: string; bps: number; amountMinor: number }>;
@@ -68,6 +75,8 @@ export type PreviewFiredReward = {
   evidence: string[];
 };
 
+export type PreviewCustomerPeriodFacts = Record<string, Partial<Record<"day" | "week" | "month", Record<string, number>>>>;
+
 export type PreviewSimulationInput = {
   campaigns: readonly PreviewCampaign[];
   cart: PreviewCartFixture;
@@ -76,6 +85,8 @@ export type PreviewSimulationInput = {
   unknownFields?: readonly PreviewFactField[];
   /** Preview context for participation admission; defaults to marketplace (platform) semantics. */
   edition?: PreviewEdition;
+  /** Actual period-keyed per-customer usage facts (campaign id → period → bucket → count). Missing = fail closed. */
+  customerPeriodFacts?: PreviewCustomerPeriodFacts;
 };
 
 export type PreviewSimulationResult = {

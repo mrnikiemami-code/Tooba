@@ -1,0 +1,80 @@
+{
+  "task": "TOOBA-S11-A-OWNER-LIMITS-FORM-CLOSURE",
+  "generatedAt": "2026-12-20",
+  "branch": "opencode/iso-agents-002",
+  "baseSha": "f57b11d6c",
+  "scope": "Limits, partner-only funding mode and the connected preview evaluator/participation; design preview only",
+  "build": {
+    "command": "npm run build (official Fast Build; prebuild runs test:promotion-i18n)",
+    "officialRunsThisTask": 1,
+    "exitCode": 0,
+    "buildId": "RjqZpWttZxKjP7Ssw6fwj",
+    "next": { "pid": 15828, "port": 3000, "servedBuildVerifiedInHtml": true, "restartedThisTask": true, "routeHttp": 200 },
+    "host": { "pid": 37540, "port": 5088, "untouchedThisTask": true, "healthHttp": 200 },
+    "supersedes": ["J8DruCb1C744dtIbYXGMF (prior closure build, superseded by final simulator/participation correction)"]
+  },
+  "gates": [
+    { "name": "typecheck", "command": "npx tsc --noEmit", "exitCode": 0, "result": "clean" },
+    {
+      "name": "focused promotion tests (single invocation)",
+      "command": "node --experimental-strip-types --test preview-limits-closure preview-limits-funding-closure preview-model-item-scope preview-model-gifts-unified-evaluation preview-model-gifts-unified preview-participation-review preview-model-i18n promotion-limits-form-messages promotion-economic-messages registry-locale-model",
+      "tests": 77, "pass": 77, "fail": 0,
+      "includes": ["6 ARCHITECT adversarial cases", "13 WITNESS cases", "partner-only 60/40 regression", "period/invalid state", "i18n parity"]
+    },
+    {
+      "name": "frontend test:architecture",
+      "command": "npm run test:architecture",
+      "tests": 11, "pass": 8, "fail": 3, "exitCode": 1,
+      "status": "PRE_EXISTING_RED_NOT_A_CANDIDATE_REGRESSION",
+      "failing": ["FE-FOLDER-001 actual 23 baseline 23", "FE-FOLDER-002 actual 9 baseline 9", "FE-SIZE actual 15 baseline 15"],
+      "inScopeViolationPaths": 0,
+      "guardOrBaselineEdits": false
+    },
+    {
+      "name": "Host ArchitectureBoundaryTests",
+      "result": "receipt reused: 8/8 passed, 0 failed (zero src/backend edits this task; Host untouched)"
+    },
+    {
+      "name": "single focused real-Chromium walkthrough",
+      "command": "node docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/verify-owner-limits-closure.cjs",
+      "total": 47, "pass": 47, "fail": 0, "consoleErrors": 0,
+      "evidence": "browser-evidence.json (browser-run.log kept local; *.log is gitignored)",
+      "highlights": [
+        "invalid counts, order-money cap, tier cap and seller exception persist/block save/review/simulation and clear only on correction",
+        "daily period receives real day-2 help and period-bucketed limit fails closed with accepted seller (no fabricated period fact)",
+        "partner-only 60/40 (partner-alpha 60%, partner-beta 40%) valid at exactly 100%; Limits funder rows show only the two named partners",
+        "simulator live canonical money capped at 50,000 IRR (not the 400,000 fixture); attribution partner-alpha 30,000 / partner-beta 20,000, no platform/seller rows",
+        "save draft -> reopen persists unlimited budget, max-orders 2, order-money 50,000, tier cap 50,000, no max-uses, partner-only 60/40",
+        "EN surface clean, 1280/390 no horizontal overflow, RU runtime limitation recorded (registry fa-IR/en-US only; /ru redirects to /fa)"
+      ],
+      "nonGetRequests": {
+        "count": 5,
+        "distinct": ["POST /v1/admin/promotion-item-scopes/resolve", "POST /v1/admin/promotion-item-scopes/seller-roster"],
+        "mutations": 0
+      }
+    }
+  ],
+  "finalSourceCorrection": [
+    "preview-model-participation.ts: all-items scope also derives classic preview catalog sellers as candidates (consistent with all-scope line authorization used by the evaluator)",
+    "preview-simulator.tsx: preview-only engine evaluates the draft as-if-active (never persisted/settled) and zero-amount payer rows are not rendered",
+    "design-preview-screen.tsx: simulator uses the non-resolved preview participation consequence and material fingerprint; Funding tab keeps the server-resolved negotiated participation unchanged"
+  ],
+  "graphify": {
+    "mode": "offline, GRAPHIFY_BACKEND=none, scoped incremental",
+    "update": "graphify update src/frontend/app/admin/promotions/design-preview --no-cluster -> 131 files, 1810 nodes, 7024 edges (local scoped graph)",
+    "cleanup": "scoped graphify-out subdirectory removed; no graph output committed"
+  },
+  "constraintsHonored": [
+    "No new branch/worktree/port/DB/migration/Docker/reseed; existing Host :5088, Next :3000, tooba_marketplace preserved",
+    "No backend/schema/Host change; PartyDevelopmentSeedGateway.cs pre-existing dirt untouched and excluded",
+    "No shared component, app shell, global CSS or approved other-tab change",
+    "No guard/test/baseline/discovery edit; no new guards",
+    "Design-preview makes no canonical writes; no real participation request, notification, settlement or production enforcement is claimed",
+    "One official Fast Build; one focused browser walkthrough; raw screenshots/logs not committed"
+  ],
+  "knownLimitations": [
+    "RU rendered language not reachable at runtime (active registry fa-IR/en-US only); RU catalog parity proven by tests only",
+    "Design-preview remains memory-only draft evaluation; live simulator shows the canonical preview engine outcome for the draft as-if-active and never persists or settles",
+    "FE-FOLDER-001/002 and FE-SIZE baseline reds (23/9/15) are pre-existing branch debt from foreign files; unchanged"
+  ]
+}

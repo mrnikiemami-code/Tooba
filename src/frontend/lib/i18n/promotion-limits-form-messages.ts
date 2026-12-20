@@ -41,8 +41,8 @@ const fa = {
   unitCount: "تعداد",
   unitPoints: "امتیاز",
   benefitCapPerOrder: "سقف مبلغ هر سفارش",
-  benefitCapUnits: "حداکثر تعداد واجد شرایط",
-  benefitCapBundles: "حداکثر بستهٔ کامل",
+  benefitCapUnits: "حداکثر تعداد خرید (قلم)",
+  benefitCapBundles: "حداکثر تعداد خرید (بستهٔ کامل)",
   benefitCapGiftUnits: "حداکثر هدیهٔ کامل",
   benefitCapPack: "حداکثر پک کامل",
   benefitCapPoints: "حداکثر امتیاز",
@@ -52,6 +52,7 @@ const fa = {
   tierBenefitCap: "سقف مبلغ مزیت پله",
   tierAggregate: "سقف جمعیِ پولی هر پله",
   tierNone: "این کمپین پلهٔ تعریف‌شده ندارد.",
+  funderParty: "تأمین‌کننده",
   funderPlatform: "پلتفرم",
   funderSellerDefault: "پیش‌فرض هر فروشنده",
   funderPartner: "شریک تأمین",
@@ -84,6 +85,36 @@ const fa = {
   tierRange: "{from} – {to}",
   tierQuantityUnit: "عدد",
   benefitReadonlyHint: "این مزیت سقف قابل‌ویرایش ندارد؛ مقدار نمایش‌داده‌شده از خود مزیت خوانده می‌شود.",
+  periodHelpExample: "مثلاً با سقف روزانه، سفارش دوم در روز دوم دوباره مجاز است؛ دوره‌ها از تقویم خود کمپین و بر اساس اعتبار آن محاسبه می‌شوند.",
+  sellerNameUnavailable: "نام فروشنده در دسترس نیست",
+  legacyGapTitle: "این فیلدهای قدیمی در فرم جدید قابل نمایش نیستند:",
+  legacyGapBudgetPeriod: "دورهٔ بودجهٔ قدیمی: {value}",
+  legacyGapSellerLimits: "سقف اختصاصی فروشندگان: {value} مورد",
+  legacyGapRewardQtyCap: "سقف تعداد هر مزیت: {value}",
+  legacyGapBehavior: "رفتار عبور از سقف: {value}",
+  legacyGapCustomerPeriod: "دورهٔ مشتری قدیمی: {value}",
+  legacyGapConfirm: "با آگاه‌بودن از حذف این فیلدها در فرم جدید تبدیل می‌کنم",
+  legacyGapConfirmButton: "تأیید و تبدیل",
+  limitsInvalidSimNote: "تا زمانی که مقادیر نامعتبر محدودیت‌ها اصلاح نشوند، شبیه‌سازی اجرا نمی‌شود.",
+  issueBudgetBlank: "بودجهٔ محدود بدون مبلغ معتبر است.",
+  issueBudgetInvalid: "مبلغ بودجه معتبر نیست.",
+  issueBudgetNegative: "مبلغ بودجه نمی‌تواند منفی باشد.",
+  issueBudgetPrecision: "مبلغ بودجه باید در واحد خرد صحیح باشد.",
+  issueOrdersInvalid: "سقف تعداد سفارش‌ها باید عدد صحیح نامنفی باشد.",
+  issueUsesInvalid: "سقف دفعات استفادهٔ هر مشتری باید عدد صحیح نامنفی باشد.",
+  issueOrderMoneyInvalid: "سقف مزایای پولی هر سفارش معتبر نیست.",
+  issueOrderMoneyNegative: "سقف مزایای پولی هر سفارش نمی‌تواند منفی باشد.",
+  issueOrderMoneyPrecision: "سقف مزایای پولی هر سفارش باید در واحد خرد صحیح باشد.",
+  issueBenefitInvalid: "سقف یکی از مزایا معتبر نیست.",
+  issueBenefitNegative: "سقف یکی از مزایا نمی‌تواند منفی باشد.",
+  issueBenefitPrecision: "سقف یکی از مزایا باید در واحد خرد صحیح باشد.",
+  issueTierInvalid: "سقف یکی از پله‌ها معتبر نیست.",
+  issueTierNegative: "سقف یکی از پله‌ها نمی‌تواند منفی باشد.",
+  issueTierPrecision: "سقف یکی از پله‌ها باید در واحد خرد صحیح باشد.",
+  issueFunderInvalid: "سقف تعهد یکی از تأمین‌کنندگان معتبر نیست.",
+  issueFunderNegative: "سقف تعهد یکی از تأمین‌کنندگان نمی‌تواند منفی باشد.",
+  issueFunderPrecision: "سقف تعهد یکی از تأمین‌کنندگان باید در واحد خرد صحیح باشد.",
+  issueGeneric: "مقدار محدودیت معتبر نیست.",
 } as const;
 
 export type PromotionLimitsFormMessages = { [K in keyof typeof fa]: string };
@@ -125,8 +156,8 @@ const en: PromotionLimitsFormMessages = {
   unitCount: "Count",
   unitPoints: "Points",
   benefitCapPerOrder: "Max amount per order",
-  benefitCapUnits: "Max qualifying units",
-  benefitCapBundles: "Max complete bundles",
+  benefitCapUnits: "Max purchase quantity (units)",
+  benefitCapBundles: "Max purchase quantity (complete bundles)",
   benefitCapGiftUnits: "Max whole gifts",
   benefitCapPack: "Max complete packs",
   benefitCapPoints: "Max points",
@@ -136,6 +167,7 @@ const en: PromotionLimitsFormMessages = {
   tierBenefitCap: "Benefit cap",
   tierAggregate: "Aggregate money cap per tier",
   tierNone: "This campaign has no defined tiers.",
+  funderParty: "Funder",
   funderPlatform: "Platform",
   funderSellerDefault: "Default per seller",
   funderPartner: "Funding partner",
@@ -168,6 +200,36 @@ const en: PromotionLimitsFormMessages = {
   tierRange: "{from} – {to}",
   tierQuantityUnit: "units",
   benefitReadonlyHint: "This benefit has no editable cap; the shown value is read from the benefit itself.",
+  periodHelpExample: "For example, with a daily cap a second order is allowed again on day 2; periods use the campaign's own calendar within its validity.",
+  sellerNameUnavailable: "Seller name unavailable",
+  legacyGapTitle: "These legacy fields cannot be shown in the new form:",
+  legacyGapBudgetPeriod: "Legacy budget period: {value}",
+  legacyGapSellerLimits: "Per-seller limits: {value} items",
+  legacyGapRewardQtyCap: "Per-benefit quantity cap: {value}",
+  legacyGapBehavior: "Over-cap behavior: {value}",
+  legacyGapCustomerPeriod: "Legacy customer period: {value}",
+  legacyGapConfirm: "I understand these fields are dropped in the new form and want to convert",
+  legacyGapConfirmButton: "Confirm and convert",
+  limitsInvalidSimNote: "Simulation does not run until the invalid limit values are corrected.",
+  issueBudgetBlank: "The limited budget has no valid amount.",
+  issueBudgetInvalid: "The budget amount is not valid.",
+  issueBudgetNegative: "The budget amount cannot be negative.",
+  issueBudgetPrecision: "The budget amount must be a whole number of minor units.",
+  issueOrdersInvalid: "The campaign order cap must be a non-negative whole number.",
+  issueUsesInvalid: "The per-customer usage cap must be a non-negative whole number.",
+  issueOrderMoneyInvalid: "The per-order money cap is not valid.",
+  issueOrderMoneyNegative: "The per-order money cap cannot be negative.",
+  issueOrderMoneyPrecision: "The per-order money cap must be a whole number of minor units.",
+  issueBenefitInvalid: "A benefit cap is not valid.",
+  issueBenefitNegative: "A benefit cap cannot be negative.",
+  issueBenefitPrecision: "A benefit cap must be a whole number of minor units.",
+  issueTierInvalid: "A tier cap is not valid.",
+  issueTierNegative: "A tier cap cannot be negative.",
+  issueTierPrecision: "A tier cap must be a whole number of minor units.",
+  issueFunderInvalid: "A funder commitment cap is not valid.",
+  issueFunderNegative: "A funder commitment cap cannot be negative.",
+  issueFunderPrecision: "A funder commitment cap must be a whole number of minor units.",
+  issueGeneric: "A limit value is not valid.",
 };
 
 const ru: PromotionLimitsFormMessages = {
@@ -207,8 +269,8 @@ const ru: PromotionLimitsFormMessages = {
   unitCount: "Количество",
   unitPoints: "Баллы",
   benefitCapPerOrder: "Максимум суммы за заказ",
-  benefitCapUnits: "Максимум подходящих единиц",
-  benefitCapBundles: "Максимум полных наборов",
+  benefitCapUnits: "Максимум количества покупки (единиц)",
+  benefitCapBundles: "Максимум количества покупки (полных наборов)",
   benefitCapGiftUnits: "Максимум целых подарков",
   benefitCapPack: "Максимум полных наборов",
   benefitCapPoints: "Максимум баллов",
@@ -218,6 +280,7 @@ const ru: PromotionLimitsFormMessages = {
   tierBenefitCap: "Лимит выгоды",
   tierAggregate: "Общий денежный предел уровня",
   tierNone: "В этой кампании нет заданных уровней.",
+  funderParty: "Плательщик",
   funderPlatform: "Платформа",
   funderSellerDefault: "По умолчанию для продавца",
   funderPartner: "Финансирующий партнёр",
@@ -250,6 +313,36 @@ const ru: PromotionLimitsFormMessages = {
   tierRange: "{from} – {to}",
   tierQuantityUnit: "шт.",
   benefitReadonlyHint: "У этой выгоды нет редактируемого лимита; показанное значение берётся из самой выгоды.",
+  periodHelpExample: "Например, при дневном лимите второй заказ снова разрешён на 2-й день; периоды считаются по календарю кампании в пределах её срока.",
+  sellerNameUnavailable: "Имя продавца недоступно",
+  legacyGapTitle: "Эти старые поля нельзя показать в новой форме:",
+  legacyGapBudgetPeriod: "Старый период бюджета: {value}",
+  legacyGapSellerLimits: "Лимиты отдельных продавцов: {value} шт.",
+  legacyGapRewardQtyCap: "Лимит количества выгоды: {value}",
+  legacyGapBehavior: "Поведение при превышении: {value}",
+  legacyGapCustomerPeriod: "Старый период клиента: {value}",
+  legacyGapConfirm: "Я понимаю, что эти поля будут удалены в новой форме, и хочу преобразовать",
+  legacyGapConfirmButton: "Подтвердить и преобразовать",
+  limitsInvalidSimNote: "Симуляция не запускается, пока некорректные значения ограничений не исправлены.",
+  issueBudgetBlank: "У ограниченного бюджета нет корректной суммы.",
+  issueBudgetInvalid: "Сумма бюджета некорректна.",
+  issueBudgetNegative: "Сумма бюджета не может быть отрицательной.",
+  issueBudgetPrecision: "Сумма бюджета должна быть целым числом минорных единиц.",
+  issueOrdersInvalid: "Лимит заказов кампании должен быть неотрицательным целым.",
+  issueUsesInvalid: "Лимит использований на клиента должен быть неотрицательным целым.",
+  issueOrderMoneyInvalid: "Денежный лимит заказа некорректен.",
+  issueOrderMoneyNegative: "Денежный лимит заказа не может быть отрицательным.",
+  issueOrderMoneyPrecision: "Денежный лимит заказа должен быть целым числом минорных единиц.",
+  issueBenefitInvalid: "Лимит одной из выгод некорректен.",
+  issueBenefitNegative: "Лимит выгоды не может быть отрицательным.",
+  issueBenefitPrecision: "Лимит выгоды должен быть целым числом минорных единиц.",
+  issueTierInvalid: "Лимит одного из уровней некорректен.",
+  issueTierNegative: "Лимит уровня не может быть отрицательным.",
+  issueTierPrecision: "Лимит уровня должен быть целым числом минорных единиц.",
+  issueFunderInvalid: "Лимит обязательства финансирующего некорректен.",
+  issueFunderNegative: "Лимит обязательства финансирующего не может быть отрицательным.",
+  issueFunderPrecision: "Лимит обязательства финансирующего должен быть целым числом минорных единиц.",
+  issueGeneric: "Значение ограничения некорректно.",
 };
 
 const resources: Readonly<Record<string, PromotionLimitsFormMessages>> = { fa, en, ru };
@@ -261,5 +354,43 @@ export function promotionLimitsFormMessagesFor(culture: string): PromotionLimits
 
 export function promotionLimitsFormText(template: string, values: Record<string, string | number>): string {
   return Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, String(value)), template);
+}
+
+const ISSUE_KEYS: Readonly<Record<string, keyof PromotionLimitsFormMessages>> = {
+  "budget-blank": "issueBudgetBlank",
+  "budget-invalid": "issueBudgetInvalid",
+  "budget-negative": "issueBudgetNegative",
+  "budget-precision": "issueBudgetPrecision",
+  "orders-invalid": "issueOrdersInvalid",
+  "uses-invalid": "issueUsesInvalid",
+  "order-money-invalid": "issueOrderMoneyInvalid",
+  "order-money-negative": "issueOrderMoneyNegative",
+  "order-money-precision": "issueOrderMoneyPrecision",
+  "benefit-invalid": "issueBenefitInvalid",
+  "benefit-negative": "issueBenefitNegative",
+  "benefit-precision": "issueBenefitPrecision",
+  "tier-invalid": "issueTierInvalid",
+  "tier-negative": "issueTierNegative",
+  "tier-precision": "issueTierPrecision",
+  "funder-invalid": "issueFunderInvalid",
+  "funder-negative": "issueFunderNegative",
+  "funder-precision": "issueFunderPrecision",
+};
+
+/** Localized actionable message for one limit issue code; never renders the raw code. */
+export function promotionLimitIssueText(m: PromotionLimitsFormMessages, code: string): string {
+  return m[ISSUE_KEYS[code] ?? "issueGeneric"];
+}
+
+/** Localized description for one material legacy field left out by conversion. */
+export function promotionLegacyGapText(m: PromotionLimitsFormMessages, gap: string): string {
+  const [kind, ...rest] = gap.split(":");
+  const value = rest.join(":");
+  if (kind === "budget-period") return promotionLimitsFormText(m.legacyGapBudgetPeriod, { value });
+  if (kind === "seller-limits") return promotionLimitsFormText(m.legacyGapSellerLimits, { value });
+  if (kind === "reward-qty-cap") return promotionLimitsFormText(m.legacyGapRewardQtyCap, { value });
+  if (kind === "behavior") return promotionLimitsFormText(m.legacyGapBehavior, { value });
+  if (kind === "customer-period") return promotionLimitsFormText(m.legacyGapCustomerPeriod, { value });
+  return gap;
 }
 

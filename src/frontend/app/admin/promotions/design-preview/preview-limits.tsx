@@ -8,16 +8,21 @@
  * contract row: every control writes the single resolved limit model that the simulator consumes.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Button, Field, Input } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
-import { promotionLimitsFormMessagesFor, type PromotionLimitsFormMessages } from "../../../../lib/i18n/promotion-limits-form-messages.ts";
+import {
+  promotionLegacyGapText,
+  promotionLimitsFormMessagesFor,
+  type PromotionLimitsFormMessages,
+} from "../../../../lib/i18n/promotion-limits-form-messages.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import {
   previewBudgetCapacity,
   previewDefaultLimitsV2,
   previewIsLimitsV2,
+  previewLegacyConversionGaps,
   previewResolveLimits,
   previewSeedLimitsV2FromLegacy,
   type PreviewCustomerPeriod,
@@ -57,12 +62,18 @@ export function PreviewLimits({
   const m = promotionLimitsFormMessagesFor(registry.locale.culture);
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
+  const [gapConfirmed, setGapConfirmed] = useState(false);
   const legacy = !previewIsLimitsV2(campaign.limitsV2);
   const limits = previewIsLimitsV2(campaign.limitsV2) ? campaign.limitsV2 : previewDefaultLimitsV2();
   const patch = (next: Partial<PreviewLimitsV2>) => onLimits({ ...limits, ...next });
   const resolved = previewResolveLimits(campaign);
 
   if (legacy) {
+    const gaps = previewLegacyConversionGaps(campaign);
+    const convert = () => {
+      if (gaps.length > 0 && !gapConfirmed) return;
+      onConvertLegacy(previewSeedLimitsV2FromLegacy(campaign));
+    };
     return (
       <section className="space-y-3" data-testid="promotion-preview-limits">
         <div>
@@ -72,8 +83,23 @@ export function PreviewLimits({
         <div className="rounded-lg border border-border p-3" data-testid="promotion-preview-limits-legacy">
           <p className="text-sm font-medium text-foreground">{m.legacyNotice}</p>
           <p className="mt-1 text-xs text-muted">{m.legacyHint}</p>
+          {gaps.length > 0 ? (
+            <div className="mt-2 space-y-1" data-testid="promotion-preview-limits-legacy-gaps">
+              <p className="text-xs font-medium text-foreground">{m.legacyGapTitle}</p>
+              <ul className="list-disc space-y-0.5 ps-4 text-xs text-muted">
+                {gaps.map((gap) => <li key={gap}>{promotionLegacyGapText(m, gap)}</li>)}
+              </ul>
+              <label className="mt-2 flex items-center gap-2 text-xs text-foreground">
+                <input type="checkbox" checked={gapConfirmed} data-testid="promotion-preview-limits-legacy-confirm"
+                  onChange={(event) => setGapConfirmed(event.target.checked)} />
+                {m.legacyGapConfirm}
+              </label>
+            </div>
+          ) : null}
           <Button type="button" tone="secondary" className="mt-2 min-h-9 px-3 text-xs" data-testid="promotion-preview-limits-convert"
-            onClick={() => onConvertLegacy(previewSeedLimitsV2FromLegacy(campaign))}>{m.legacyConvert}</Button>
+            disabled={gaps.length > 0 && !gapConfirmed} onClick={convert}>
+            {gaps.length > 0 ? m.legacyGapConfirmButton : m.legacyConvert}
+          </Button>
         </div>
       </section>
     );
@@ -128,6 +154,11 @@ export function PreviewLimits({
             onInvalidTextChange={(text) => onInvalidCapChange?.("max-uses", text)} onChange={(value) => patch({ maxUsesPerCustomer: value })} />
           {customerCapLimited ? <LimitsSegment name={periodId} label={m.perCustomerPeriod} value={limits.perCustomerPeriod} options={periodOptions}
             testId="promotion-preview-limits-customer-period" onChange={(period) => patch({ perCustomerPeriod: period })} /> : null}
+          {customerCapLimited && limits.perCustomerPeriod !== "campaign" ? (
+            <p className="text-[11px] leading-5 text-muted sm:col-span-2 lg:col-span-4" data-testid="promotion-preview-limits-period-help">
+              {m.periodHelpExample}
+            </p>
+          ) : null}
           <LimitMoneyInput id={orderMoneyId} label={m.maxOrderMoney} value={limits.maxMonetaryPerOrderMinor} testId="promotion-preview-limits-order-money"
             decimals={currencyDecimals} suffix={currencyLabel} placeholder={m.noLimit} invalidText={invalidCaps["order-money"] ?? null}
             onInvalidTextChange={(text) => onInvalidCapChange?.("order-money", text)} onChange={(amount) => patch({ maxMonetaryPerOrderMinor: amount })} />
@@ -160,7 +191,8 @@ export function PreviewLimits({
         <h3 id="limits-funder-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionFunder}</h3>
         <PreviewLimitsFunders campaign={campaign} edition={edition} culture={registry.locale.culture} direction={registry.locale.direction}
           limits={limits} currencyLabel={currencyLabel} decimals={currencyDecimals} eligibleCount={eligibleCount}
-          rosterQuery={rosterQuery} onLimits={onLimits} m={m} fmt={fmt} />
+          rosterQuery={rosterQuery} invalidCaps={invalidCaps} onInvalidCapChange={onInvalidCapChange}
+          onLimits={onLimits} m={m} fmt={fmt} />
       </section>
 
       {Object.keys(invalidCaps).length > 0 ? <p className="text-[11px] text-danger" data-testid="promotion-preview-limits-errors">{m.invalidLimits}</p> : null}

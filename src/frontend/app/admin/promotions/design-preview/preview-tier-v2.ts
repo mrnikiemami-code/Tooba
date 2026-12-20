@@ -11,7 +11,7 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import type { PreviewTierCapSet } from "./preview-limits-model.ts";
-import { previewTierBenefitKey } from "./preview-limits-model.ts";
+import { previewTierBenefitCapFor } from "./preview-limits-model.ts";
 
 export const PREVIEW_TIER_V2_VERSION = 2;
 export const PREVIEW_TIER_QUANTITY_MAX_DECIMALS = 6;
@@ -443,10 +443,18 @@ export function previewEvaluateTierV2(
   const matchedTierIds: string[] = [];
   const collect = (tier: PreviewTierRow, tierIndex: number) => {
     const components = previewTierV2Components(tier);
+    const set = tierCaps?.[tier.id];
     for (const gift of components.gifts) {
+      let qty = gift.giftQty ?? 0;
+      if (set) {
+        const cap = previewTierBenefitCapFor(set, tier.id, gift);
+        // Tier gift caps use the natural count unit; a zero cap grants no gift at all.
+        if (cap && cap.unit === "count" && cap.amount !== null && qty > cap.amount) qty = cap.amount;
+      }
+      if (!(qty > 0)) continue;
       gifts.push({
         offerId: gift.giftOfferId ?? "",
-        qty: gift.giftQty ?? 0,
+        qty,
         tierId: tier.id,
         tierIndex,
         productTitle: gift.giftMeta?.productTitle ?? "",
@@ -466,13 +474,11 @@ export function previewEvaluateTierV2(
     let percentage = tierPercentage;
     let fixed = tierFixed;
     if (components.percentage) {
-      const key = previewTierBenefitKey(tier.id, components.percentage);
-      const cap = set.benefitCaps[key];
+      const cap = previewTierBenefitCapFor(set, tier.id, components.percentage);
       if (cap && cap.unit === "money" && cap.amount !== null && percentage > cap.amount) percentage = cap.amount;
     }
     if (components.fixed) {
-      const key = previewTierBenefitKey(tier.id, components.fixed);
-      const cap = set.benefitCaps[key];
+      const cap = previewTierBenefitCapFor(set, tier.id, components.fixed);
       if (cap && cap.unit === "money" && cap.amount !== null && fixed > cap.amount) fixed = cap.amount;
     }
     if (set.aggregateMinor !== null && percentage + fixed > set.aggregateMinor) {

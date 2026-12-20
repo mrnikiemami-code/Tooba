@@ -19,9 +19,9 @@ import { previewParticipationConsequence } from "./preview-model-participation.t
 import type { PreviewFundingContext } from "./preview-funding-model.ts";
 import { previewCampaignFundingBlocker, previewFundingContextOf, previewRewardWithEffectiveFunding } from "./preview-funding-model.ts";
 import type { PreviewFunderRemaining } from "./preview-limits-model.ts";
-import { previewConsumeFunderRemaining, previewInitialFunderRemaining } from "./preview-limits-model.ts";
+import { previewCloneFunderRemaining, previewConsumeFunderRemaining, previewCustomerPeriodBucket, previewFunderCapacityCovers, previewInitialFunderRemaining } from "./preview-limits-model.ts";
 import { previewFunderMaxBenefit, previewSettledShares } from "./preview-simulation-funder.ts";
-import { previewSettleAward, previewSettlePoints, previewGiftBudgetGate } from "./preview-simulation-settle.ts";
+import { previewSettleAward, previewSettlePoints, previewGiftAwardCost, previewSettleGiftObligation, type PreviewGiftObligation } from "./preview-simulation-settle.ts";
 import type { PreviewFiredReward, PreviewRejection, PreviewSimulationInput, PreviewSimulationResult } from "./preview-simulation-types.ts";
 export * from "./preview-simulation-types.ts";
 
@@ -56,7 +56,7 @@ function previewInValidity(campaign: PreviewCampaign, nowIso: string): boolean {
  * (۳) BestOf داخل گروه؛ (۴) ترتیب priority desc و سپس id asc؛ (۵) اعمال با سقف/budget/floor.
  * هر تساوی حل‌نشده «fail closed» و بدون تخفیف ثبت می‌شود.
  */
-export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO, unknownFields = [], edition = "marketplace-platform" }: PreviewSimulationInput): PreviewSimulationResult {
+export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_NOW_ISO, unknownFields = [], edition = "marketplace-platform", customerPeriodFacts }: PreviewSimulationInput): PreviewSimulationResult {
   const facts = { ...previewCartFacts(cart, couponCode), unknownFields };
   const shippingBaseMinor = Number.isFinite(cart.shippingCostMinor) && cart.shippingCostMinor >= 0 ? cart.shippingCostMinor : 0;
   const cartSellerIds = [...new Set(cart.lines.map((line) => line.sellerPartyId))];
@@ -99,9 +99,26 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       rejected.push({ campaignId: campaign.id, reason: "total-limit", detail: null });
       continue;
     }
-    if (resolved.maxUsesPerCustomer !== null && resolved.usedByCustomer >= resolved.maxUsesPerCustomer) {
-      rejected.push({ campaignId: campaign.id, reason: "customer-limit", detail: null });
-      continue;
+    if (resolved.maxUsesPerCustomer !== null) {
+      if (resolved.customerPeriod === "campaign") {
+        if (resolved.usedByCustomer >= resolved.maxUsesPerCustomer) {
+          rejected.push({ campaignId: campaign.id, reason: "customer-limit", detail: null });
+          continue;
+        }
+      } else {
+        // Daily/weekly/monthly counts require actual period-keyed facts for the campaign-calendar
+        // bucket containing `nowIso`; a missing fact fails closed instead of inventing a zero.
+        const bucket = previewCustomerPeriodBucket(campaign, resolved.customerPeriod, nowIso);
+        const fact = bucket !== null ? customerPeriodFacts?.[campaign.id]?.[resolved.customerPeriod]?.[bucket] : undefined;
+        if (bucket === null || typeof fact !== "number" || !Number.isSafeInteger(fact) || fact < 0) {
+          rejected.push({ campaignId: campaign.id, reason: "conflict-fail-closed", detail: `customer-period-fact-unavailable:${resolved.customerPeriod}` });
+          continue;
+        }
+        if (fact >= resolved.maxUsesPerCustomer) {
+          rejected.push({ campaignId: campaign.id, reason: "customer-limit", detail: null });
+          continue;
+        }
+      }
     }
     if (campaign.claimPolicy === "code" && (unknownFields.includes("couponCode") || !campaign.couponCode?.trim() || campaign.couponCode.trim().toUpperCase() !== couponCode?.trim().toUpperCase())) {
       rejected.push({ campaignId: campaign.id, reason: "condition-not-met", detail: "coupon-required-or-unknown" });
@@ -241,16 +258,10 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   }
 
   const benefitOf = (candidate: PreviewCandidate): number => {
-    if (candidate.campaign.limitsV2) {
-      // Compare the actually grantable benefit, not the uncapped nominal offer.
-      // One stackable campaign cannot enter the best-of comparison recursively.
-      return previewSimulate({ campaigns: [{ ...candidate.campaign, stacking: "stackable" }],
-        cart, couponCode, nowIso, unknownFields, edition }).funding.benefitMinor;
-    }
-    const fundingContext = fundingContextOf(candidate.campaign);
-    return candidate.entries
-      .flatMap((entry) => entry.rule.rewards.map((reward) => previewComputeReward(previewRewardWithEffectiveFunding(reward, candidate.campaign, fundingContext).reward, entry.context)))
-      .reduce((sum, outcome) => sum + outcome.benefitMinor, 0);
+    // Compare the actually grantable (cap/budget/funder-aware) benefit for every candidate, legacy
+    // and v2 alike. One stackable campaign cannot re-enter the best-of comparison recursively.
+    return previewSimulate({ campaigns: [{ ...candidate.campaign, stacking: "stackable" }],
+      cart, couponCode, nowIso, unknownFields, edition, customerPeriodFacts }).funding.benefitMinor;
   };
   const hasVersionedCredit = (candidate: PreviewCandidate): boolean =>
     candidate.entries.some((entry) => entry.rule.rewards.some((reward) => previewCreditIsVersioned(reward)));
@@ -430,13 +441,44 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       }
       let benefit = outcome.benefitMinor;
       const notes = [...outcome.evidence];
-      // Versioned unified gifts grant a whole object/pack or nothing; a gift whose complete authorized
-      // funded cost cannot fit the remaining budget is withheld (zero cost, no misleading gift object).
-      const giftGate = previewGiftBudgetGate(reward, outcome, remainingBudget);
-      if (giftGate.status === "blocked") {
-        rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: `${reward.id}:gift-cost` });
+      // Versioned unified gifts grant a whole object/pack or nothing. The actual authorized gift cost
+      // is a real monetary obligation when a budget or provider cap exists: an unknown/partial
+      // valuation fails closed there, while the preview-only path (no monetary valuation required)
+      // keeps its pending semantic without inventing a free cost.
+      const valuationRequired = remainingBudget !== null || funderHasCaps(campaign.id);
+      const giftCost = previewGiftAwardCost({
+        reward, outcome, split: effective.split,
+        currency: campaign.currencyCode ?? PREVIEW_STORE_CURRENCY,
+        valuationRequired,
+      });
+      if (giftCost.status === "blocked") {
+        rejected.push({ campaignId: campaign.id, reason: "conflict-fail-closed", detail: `${reward.id}:${giftCost.reason}` });
         continue;
       }
+      let giftObligation: PreviewGiftObligation | null = null;
+      if (giftCost.status === "valued") {
+        if (remainingBudget !== null && giftCost.costMinor > remainingBudget) {
+          rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: `${reward.id}:gift-cost` });
+          continue;
+        }
+        const obligation = previewSettleGiftObligation({
+          costMinor: giftCost.costMinor, rows: giftCost.rows,
+          fundingSplit: effective.split!, partners: effective.partners,
+        });
+        if (!obligation) {
+          rejected.push({ campaignId: campaign.id, reason: "conflict-fail-closed", detail: `${reward.id}:gift-funding-attribution` });
+          continue;
+        }
+        if (funderHasCaps(campaign.id) && !previewFunderCapacityCovers(
+          funderRemaining.get(campaign.id)!, obligation.funding,
+          obligation.sellerSplit?.lines ?? [], obligation.partnerSplit?.rows ?? [],
+        )) {
+          rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:gift-funder-cap` });
+          continue;
+        }
+        giftObligation = obligation;
+      }
+      const giftCostMinor = giftObligation?.costMinor ?? 0;
       // Typed individual cap: an indivisible special-price/bundle grant cannot be trimmed into a
       // different offer, so it is granted whole or not at all.
       const perBenefit = benefitCapOf(campaign.id, reward);
@@ -464,12 +506,14 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: reward.id });
         break;
       }
-      if (remainingBudget !== null && benefit > remainingBudget) {
+      // The reward's gift cost is already reserved from the remaining budget; cash must fit the rest.
+      const budgetAvailable = remainingBudget === null ? null : remainingBudget - giftCostMinor;
+      if (budgetAvailable !== null && benefit > budgetAvailable) {
         if (isAtomicOutcome(reward.kind)) {
           rejected.push({ campaignId: campaign.id, reason: "budget-exhausted", detail: `${reward.id}:atomic` });
           continue;
         }
-        benefit = remainingBudget;
+        benefit = Math.max(0, budgetAvailable);
         notes.push("budget-partial");
       }
 
@@ -489,17 +533,26 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       let settled = settleOf(benefit);
       if (funderHasCaps(campaign.id)) {
         const remaining = funderRemaining.get(campaign.id)!;
-        const capped = previewFunderMaxBenefit(remaining, settled.benefit, settleOf);
-        if (!capped) {
-          rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:funder-cap` });
-          continue;
+        let remainingForCash = remaining;
+        if (giftObligation) {
+          // The gift obligation consumes provider capacity first; cash is capped against what remains.
+          remainingForCash = previewCloneFunderRemaining(remaining);
+          previewConsumeFunderRemaining(remainingForCash, giftObligation.funding,
+            giftObligation.sellerSplit?.lines ?? [], giftObligation.partnerSplit?.rows ?? []);
         }
-        if (isAtomicOutcome(reward.kind) && capped.benefit < settled.benefit) {
-          rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:funder-cap-atomic` });
-          continue;
+        if (settled.benefit > 0) {
+          const capped = previewFunderMaxBenefit(remainingForCash, settled.benefit, settleOf);
+          if (!capped) {
+            rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:funder-cap` });
+            continue;
+          }
+          if (isAtomicOutcome(reward.kind) && capped.benefit < settled.benefit) {
+            rejected.push({ campaignId: campaign.id, reason: "no-benefit", detail: `${reward.id}:funder-cap-atomic` });
+            continue;
+          }
+          if (capped.benefit < settled.benefit) notes.push("funder-cap-applied");
+          settled = capped;
         }
-        if (capped.benefit < settled.benefit) notes.push("funder-cap-applied");
-        settled = capped;
       }
       const { allocations, funding, sellerSplit, partnerSplit } = settled;
       benefit = settled.benefit;
@@ -522,13 +575,19 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
       if (remainingBudget !== null) {
         // A versioned gift's authorized funded cost is a real budget obligation even though it is
         // excluded from the cash-discount amount.
-        remainingBudget = Math.max(0, remainingBudget - benefit - giftGate.costMinor);
+        remainingBudget = Math.max(0, remainingBudget - benefit - giftCostMinor);
       }
       if (orderMonetaryRemaining !== null) orderMonetaryRemaining = Math.max(0, orderMonetaryRemaining - benefit);
       if (funderHasCaps(campaign.id)) {
-        // Consume exactly the settled shares so later awards see the reduced commitment.
+        // Consume exactly the settled shares so later awards see the reduced commitment; a gift's
+        // provider obligation is consumed once, before the cash shares of the same reward.
+        const remaining = funderRemaining.get(campaign.id)!;
+        if (giftObligation) {
+          previewConsumeFunderRemaining(remaining, giftObligation.funding,
+            giftObligation.sellerSplit?.lines ?? [], giftObligation.partnerSplit?.rows ?? []);
+        }
         const shares = previewSettledShares(settled);
-        previewConsumeFunderRemaining(funderRemaining.get(campaign.id)!, funding, shares.sellerShares, shares.partnerShares);
+        previewConsumeFunderRemaining(remaining, funding, shares.sellerShares, shares.partnerShares);
       }
       fired.push({
         campaignId: campaign.id,
@@ -546,6 +605,12 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
         ...(outcome.giftItems ? { giftItems: outcome.giftItems } : {}),
         ...(outcome.giftChoice ? { giftChoice: outcome.giftChoice } : {}),
         ...(outcome.giftRepeatSets !== undefined ? { giftRepeatSets: outcome.giftRepeatSets } : {}),
+        ...(giftObligation ? {
+          giftCostMinor: giftObligation.costMinor,
+          giftFunding: giftObligation.funding,
+          ...(giftObligation.sellerSplit ? { giftSellerAttribution: giftObligation.sellerSplit.lines, giftSellerFundingReconciled: giftObligation.sellerSplit.reconciled } : {}),
+          ...(giftObligation.partnerSplit ? { giftPartnerAttribution: giftObligation.partnerSplit.rows, giftPartnerFundingReconciled: giftObligation.partnerSplit.reconciled } : {}),
+        } : {}),
         evidence: notes,
       });
     }
@@ -708,31 +773,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   };
 }
 
-/** بررسی ناوردای مالی نتیجهٔ شبیه‌سازی؛ در تست و نشانگر UI استفاده می‌شود. */
-export function previewSimulationIsConsistent(result: PreviewSimulationResult): boolean {
-  const lineSum = result.lineResults.reduce((sum, line) => sum + line.discountMinor, 0);
-  if (lineSum !== result.order.lineDiscountMinor) return false;
-  if (result.order.payableMinor < 0) return false;
-  const fundingSum = result.funding.platformMinor + result.funding.sellerMinor + result.funding.partnerMinor;
-  if (fundingSum !== result.funding.benefitMinor) return false;
-  const firedBenefit = result.fired.reduce((sum, reward) => sum + reward.benefitMinor, 0);
-  if (firedBenefit !== result.funding.benefitMinor) return false;
-  if (result.order.shippingDiscountMinor < 0 || result.order.shippingDiscountMinor > result.order.shippingBaseMinor) return false;
-  if (result.order.payableMinor !== result.order.subtotalMinor - result.order.lineDiscountMinor + result.order.shippingBaseMinor - result.order.shippingDiscountMinor) return false;
-  if (result.fired.some((reward) => reward.payableBenefitMinor < 0 || reward.payableBenefitMinor > reward.benefitMinor)) return false;
-  // Per-partner attribution must reconcile exactly to the aggregate partner amount on every reward.
-  if (result.fired.some((reward) => {
-    if (!reward.partnerAttribution) return false;
-    const sum = reward.partnerAttribution.reduce((total, row) => total + row.amountMinor, 0);
-    return sum !== reward.funding.partnerMinor || reward.partnerFundingReconciled === false;
-  })) return false;
-  if (result.fired.some((reward) => reward.kind === "deferred-credit" && reward.payableBenefitMinor !== 0)) return false;
-  if (result.fired.some((reward) => reward.kind === "loyalty-points" && reward.evidence.includes("loyalty-pending-program")
-    && (reward.payableBenefitMinor !== 0 || reward.benefitMinor !== 0
-      || reward.funding.platformMinor !== 0 || reward.funding.sellerMinor !== 0 || reward.funding.partnerMinor !== 0
-      || reward.points === null || reward.points <= 0))) return false;
-  return result.lineResults.every((line) => line.discountMinor <= line.subtotalMinor);
-}
+export { previewSimulationIsConsistent } from "./preview-simulation-consistency.ts";
 
 /** مجموع benefit قابل‌پرداخت برای نمایش «تخفیف سفارش» در سبد. */
 export function previewPayableBenefit(result: PreviewSimulationResult): number {

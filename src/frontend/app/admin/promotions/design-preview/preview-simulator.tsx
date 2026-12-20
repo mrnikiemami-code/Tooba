@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { Badge, Button, Card, Checkbox, Field, Input, MessageBox, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
+import { promotionLimitsFormMessagesFor } from "../../../../lib/i18n/promotion-limits-form-messages.ts";
 import { promotionSimulatorMessagesFor, type PromotionSimulatorMessages } from "../../../../lib/i18n/promotion-simulator-messages.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
@@ -174,7 +175,7 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
 }
 
 export function PreviewSimulator({
-  currency, edition, comboEnabled, onComboChange, campaign, participation, activeScopeState, materialFingerprint, onSimulateResponse,
+  currency, edition, comboEnabled, onComboChange, campaign, participation, activeScopeState, materialFingerprint, onSimulateResponse, limitsInvalid = false,
 }: {
   currency: string;
   edition: PreviewEdition;
@@ -185,9 +186,11 @@ export function PreviewSimulator({
   activeScopeState?: ItemScopeResolutionState;
   materialFingerprint?: string;
   onSimulateResponse?: (sellerId: string, state: { response: PreviewSellerResponse; acceptedTermsFingerprint?: string }) => void;
+  limitsInvalid?: boolean;
 }) {
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
+  const lm = promotionLimitsFormMessagesFor(registry.locale.culture);
   const s = promotionSimulatorMessagesFor(registry.locale.culture);
   const [scenarioId, setScenarioId] = useState(PREVIEW_SCENARIOS[0]!.id);
   const [inputs, setInputs] = useState<Inputs>(() => freshInputs(PREVIEW_SCENARIOS[0]!));
@@ -225,7 +228,7 @@ export function PreviewSimulator({
   // real canonical outcome (after cap/floor), itemized per named partner via the reconciled
   // partnerAttribution — never the sample fixture total multiplied by current percentages.
   const liveSimulation = useMemo(() => {
-    if (!campaign) return null;
+    if (!campaign || limitsInvalid) return null;
     const lines = inputs.basket.map((line, index) => {
       const offer = PREVIEW_OFFERS.find((row) => row.id === line.offerId);
       return {
@@ -248,9 +251,11 @@ export function PreviewSimulator({
       market: inputs.market,
       salesChannel: inputs.channel,
     };
-    const simulated = previewSimulate({ campaigns: [campaign], cart, couponCode: inputs.coupon || null, edition });
+    // Drafts are never active yet, so the preview-only engine is asked "if this draft were active
+    // now". Nothing is persisted or settled; status is not part of the negotiated material terms.
+    const simulated = previewSimulate({ campaigns: [{ ...campaign, status: "active" }], cart, couponCode: inputs.coupon || null, edition });
     return { summary: previewSimulatedFundingByParty(simulated), firedCount: simulated.fired.length };
-  }, [campaign, edition, inputs]);
+  }, [campaign, edition, inputs, limitsInvalid]);
 
   const apply = (next: PreviewScenario) => { setScenarioId(next.id); setInputs(freshInputs(next)); };
   const edit = (patch: Partial<Inputs>) => setInputs((current) => ({ ...current, ...patch }));
@@ -450,6 +455,13 @@ export function PreviewSimulator({
             </Card>
           </div>
 
+          {campaign && limitsInvalid ? (
+            <Card className="!p-3" data-testid="promotion-preview-sim-limits-invalid">
+              <p className="text-[11px] font-bold text-danger">{lm.invalidLimits}</p>
+              <p className="mt-0.5 text-[11px] text-muted">{lm.limitsInvalidSimNote}</p>
+            </Card>
+          ) : null}
+
           {campaign && liveSimulation ? (
             <Card className="!p-3" data-testid="promotion-preview-sim-actual-money">
               <p className="text-[11px] font-bold text-foreground">{s.simMoneyTitle}</p>
@@ -468,7 +480,9 @@ export function PreviewSimulator({
                       amountMinor: partner.amountMinor,
                       partnerId: partner.partnerId,
                     })),
-                  ] as Array<{ key: string; label: string; amountMinor: number; partnerId?: string }>).map((row) => (
+                  ] as Array<{ key: string; label: string; amountMinor: number; partnerId?: string }>)
+                    .filter((row) => row.amountMinor > 0)
+                    .map((row) => (
                     <p key={row.key} className="flex items-center justify-between gap-2" data-testid={row.partnerId ? `sim-money-partner-${row.partnerId}` : `sim-money-${row.key}`}>
                       <span className="text-muted">{row.label}</span>
                       <span className="tabular-nums text-foreground">

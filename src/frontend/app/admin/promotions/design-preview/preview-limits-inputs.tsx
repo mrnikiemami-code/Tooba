@@ -97,14 +97,15 @@ export function LimitsSegment<T extends string>({ name, label, value, options, t
 }
 
 /** Human family label for a reward, reusing the accepted preview vocabulary. */
-export function limitsBenefitLabel(reward: PreviewReward, m: PromotionPreviewMessages, fmt: Intl.NumberFormat): string {
+export function limitsBenefitLabel(reward: PreviewReward, m: PromotionPreviewMessages, fmt: Intl.NumberFormat, currencyLabel = ""): string {
+  const money = (minor: number) => `${fmt.format(minor)}${currencyLabel ? ` ${currencyLabel}` : ""}`;
   switch (reward.kind) {
     case "line-percentage":
     case "cart-percentage":
       return `${m.familyPercentage} — ${fmt.format(reward.percentageBps / 100)}%`;
     case "line-fixed":
     case "cart-fixed":
-      return `${m.familyFixed} — ${fmt.format(reward.amountMinor)}`;
+      return `${m.familyFixed} — ${money(reward.amountMinor)}`;
     case "quantity-tier":
     case "spend-tier":
       return m.familyTiered;

@@ -63,7 +63,7 @@ import {
   previewGiftValuationRows, previewPruneFundingV2,
 } from "./preview-funding-model.ts";
 import { previewDefaultLimitsV2, previewPruneLimitsV2, previewResolvedLimitIssues } from "./preview-limits-model.ts";
-import { promotionLimitsFormMessagesFor } from "../../../../lib/i18n/promotion-limits-form-messages.ts";
+import { promotionLimitIssueText, promotionLimitsFormMessagesFor } from "../../../../lib/i18n/promotion-limits-form-messages.ts";
 import {
   previewQuantityConditionIssues, previewRepairQuantityCondition, previewSyncConditionQuantities,
 } from "./preview-quantity-condition.ts";
@@ -177,6 +177,14 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const fingerprint = previewMaterialTermsFingerprint(draft, scopeFingerprints);
     return { consequence, fingerprint };
   }, [draft, edition, scopeResolutions.byRuleId]);
+
+  // The simulator evaluates the draft through the preview-only engine, whose participation
+  // consequence and material fingerprint are the non-resolved preview model. The Funding tab keeps
+  // the authoritative server-resolved negotiated participation.
+  const simulatorParticipation = useMemo(() => {
+    if (!draft || !Array.isArray(draft.rules)) return undefined;
+    return { consequence: previewParticipationConsequence(draft, edition), fingerprint: previewMaterialTermsFingerprint(draft) };
+  }, [draft, edition]);
 
   // Authoritative roster reader for the viewer: bound to the active rule's authored scope so the
   // read-only seller directory pages the exact distinct eligible population (never the 20-cap preview).
@@ -459,9 +467,11 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       }
     }
     if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
-    if (Object.keys(limitsInvalid).length > 0) errors.push(promotionLimitsFormMessagesFor(registry.locale.culture).invalidLimits);
+    const limitsMessages = promotionLimitsFormMessagesFor(registry.locale.culture);
+    if (Object.keys(limitsInvalid).length > 0) errors.push(limitsMessages.invalidLimits);
     // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
-    for (const issue of previewResolvedLimitIssues(draft)) errors.push(`${promotionLimitsFormMessagesFor(registry.locale.culture).formTitle}: ${issue.code}`);
+    // Messages are localized and actionable; the raw issue code is never shown to the owner.
+    for (const issue of previewResolvedLimitIssues(draft)) errors.push(promotionLimitIssueText(limitsMessages, issue.code));
     errors.push(...fundingReviewErrors(draft));
     return [...new Set(errors)];
   };
@@ -500,6 +510,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     : "";
   const save = () => {
     if (!draft || mode !== "edit") return;
+    if (errors.length) { setNotice(errors.join(" • ")); return; }
     setCampaigns((rows) => (rows.some((row) => row.id === draft.id) ? rows.map((row) => (row.id === draft.id ? previewCloneCampaign({ ...draft, description }) : row)) : [...rows, previewCloneCampaign({ ...draft, description })]));
     setDraft(null);
     setScreen("campaigns");
@@ -739,12 +750,13 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 <PreviewSimulator
                   currency={draft.currencyCode || "IRR"}
                   edition={edition}
+                  limitsInvalid={Object.keys(limitsInvalid).length > 0 || previewResolvedLimitIssues(draft).length > 0}
                   comboEnabled={draft.combinableWithCampaigns === true}
                   onComboChange={(enabled) => patch({ combinableWithCampaigns: enabled })}
                   campaign={draft}
-                  participation={resolvedParticipation?.consequence}
+                  participation={simulatorParticipation?.consequence}
                   activeScopeState={activeRuleScopeState}
-                  materialFingerprint={resolvedParticipation?.fingerprint}
+                  materialFingerprint={simulatorParticipation?.fingerprint}
                   onSimulateResponse={(sellerId, state) => patch({ participation: { ...(draft.participation ?? {}), responses: { ...(draft.participation?.responses ?? {}), [sellerId]: state } } })}
                 />
               ) : null}

@@ -8,6 +8,7 @@
 import type { PreviewCampaign, PreviewLimits } from "./preview-model-campaign.ts";
 import type { PreviewFinalLimits } from "./preview-model-final-preview.ts";
 import type { PreviewReward, PreviewRewardKind } from "./preview-model-rewards.ts";
+import { previewTierBenefits } from "./preview-model-tiers.ts";
 
 export const PREVIEW_LIMITS_VERSION = 2;
 
@@ -121,12 +122,119 @@ export function previewExistingMoneyCap(reward: PreviewReward): number | null | 
   }
 }
 
-/** شناسهٔ پایدار و یکتای سود درون پله برای اتصال سقف؛ مستقل از ترتیب آرایه. */
+/** شناسهٔ پایدار و یکتای سود درون پله برای اتصال سقف؛ مستقل از مقدار و ترتیب آرایه. */
 export function previewTierBenefitKey(tierId: string, benefit: { kind: string; giftOfferId?: string | null; giftQty?: number | null; percentageBps?: number | null; amountMinor?: number | null }, disambiguate = 0): string {
   const base = benefit.kind === "gift-pack" || benefit.kind === "gift-choice"
     ? `${tierId}:${benefit.kind}:${benefit.giftOfferId ?? ""}`
-    : `${tierId}:${benefit.kind}:${benefit.percentageBps ?? ""}:${benefit.amountMinor ?? ""}`;
+    : `${tierId}:${benefit.kind}`;
   return disambiguate > 0 ? `${base}#${disambiguate}` : base;
+}
+
+/** کلید قدیمیِ مقدارمحور (پیش از کلید پایدار)؛ فقط برای مهاجرت یکتا و خواندن سازگار. */
+export function previewLegacyTierBenefitKey(tierId: string, benefit: { kind: string; giftOfferId?: string | null; percentageBps?: number | null; amountMinor?: number | null }): string {
+  return benefit.kind === "gift-pack" || benefit.kind === "gift-choice"
+    ? `${tierId}:${benefit.kind}:${benefit.giftOfferId ?? ""}`
+    : `${tierId}:${benefit.kind}:${benefit.percentageBps ?? ""}:${benefit.amountMinor ?? ""}`;
+}
+
+type TierComponentLike = { kind: string; percentageBps?: number | null; amountMinor?: number | null; giftOfferId?: string | null };
+
+/**
+ * Resolve a tier component cap by stable key, falling back to a legacy value-derived key only when
+ * that mapping is unambiguous (exactly one legacy key for this tier+kind and no conflicting stable
+ * entry). Ambiguous or conflicting legacy caps are never merged or guessed.
+ */
+export function previewTierBenefitCapFor(set: PreviewTierCapSet | undefined, tierId: string, component: TierComponentLike): PreviewBenefitCap | null {
+  if (!set) return null;
+  const stableKey = previewTierBenefitKey(tierId, component);
+  const direct = set.benefitCaps[stableKey];
+  if (direct) return direct;
+  if (component.kind !== "percentage" && component.kind !== "fixed") return null;
+  const exactLegacy = set.benefitCaps[previewLegacyTierBenefitKey(tierId, component)];
+  if (exactLegacy && set.benefitCaps[stableKey] === undefined) {
+    const aliases = Object.keys(set.benefitCaps).filter((key) => key.startsWith(`${tierId}:${component.kind}:`));
+    if (aliases.length === 1) return exactLegacy;
+  }
+  const aliases = Object.keys(set.benefitCaps).filter((key) => key.startsWith(`${tierId}:${component.kind}:`));
+  return aliases.length === 1 ? set.benefitCaps[aliases[0]!] ?? null : null;
+}
+
+/** True when `key` is the legacy value-derived shape for a percentage/fixed component of `tierId`. */
+function previewLegacyTierKeyKind(tierId: string, key: string): "percentage" | "fixed" | null {
+  if (key.startsWith(`${tierId}:percentage:`)) return "percentage";
+  if (key.startsWith(`${tierId}:fixed:`)) return "fixed";
+  return null;
+}
+
+/**
+ * Migrate legacy value-derived tier benefit caps to stable semantic keys only when unambiguous.
+ * - A legacy key for a tier/kind with exactly one component and no stable target is renamed.
+ * - A legacy key identical to an existing stable target is dropped only when unit+amount match
+ *   (lossless duplicate); conflicting legacy caps are left untouched (never silently merged).
+ * - Unknown/orphan legacy keys for absent components are preserved, never deleted.
+ */
+export function previewMigrateTierSet(
+  tierId: string,
+  set: PreviewTierCapSet,
+  components: ReadonlyArray<TierComponentLike>,
+): { set: PreviewTierCapSet; changed: boolean } {
+  const stableKeys = new Set(components.map((component) => previewTierBenefitKey(tierId, component)));
+  const kinds = new Set(components.filter((component) => component.kind === "percentage" || component.kind === "fixed").map((component) => component.kind));
+  const next: Record<string, PreviewBenefitCap> = {};
+  const legacyByKind = new Map<"percentage" | "fixed", string[]>();
+  for (const key of Object.keys(set.benefitCaps)) {
+    if (stableKeys.has(key)) continue;
+    const kind = previewLegacyTierKeyKind(tierId, key);
+    if (kind && kinds.has(kind)) legacyByKind.set(kind, [...(legacyByKind.get(kind) ?? []), key]);
+  }
+  let changed = false;
+  const dropped = new Set<string>();
+  for (const [kind, keys] of legacyByKind) {
+    const target = previewTierBenefitKey(tierId, { kind });
+    if (keys.length !== 1 || set.benefitCaps[target] !== undefined) continue;
+    const legacyKey = keys[0]!;
+    next[target] = set.benefitCaps[legacyKey]!;
+    dropped.add(legacyKey);
+    changed = true;
+  }
+  for (const [key, cap] of Object.entries(set.benefitCaps)) {
+    if (dropped.has(key)) continue;
+    const kind = previewLegacyTierKeyKind(tierId, key);
+    if (kind && kinds.has(kind)) {
+      const target = previewTierBenefitKey(tierId, { kind });
+      const existing = set.benefitCaps[target];
+      if (existing && existing.unit === cap.unit && existing.amount === cap.amount) {
+        changed = true;
+        continue; // exact duplicate of the stable cap: lossless drop
+      }
+    }
+    next[key] = cap;
+  }
+  return { set: changed ? { ...set, benefitCaps: next } : set, changed };
+}
+
+/** Apply unambiguous legacy-key migration to every tier cap set of the given rewards. */
+export function previewMigrateLimitsV2(limits: PreviewLimitsV2, rewards: readonly PreviewReward[]): PreviewLimitsV2 {
+  let changed = false;
+  const tierCaps: Record<string, Record<string, PreviewTierCapSet>> = {};
+  for (const [rewardId, tiers] of Object.entries(limits.tierCaps)) {
+    const reward = rewards.find((row) => row.id === rewardId);
+    const nextTiers: Record<string, PreviewTierCapSet> = {};
+    for (const [tierId, set] of Object.entries(tiers)) {
+      const tier = reward && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")
+        ? reward.tiers.find((row) => row.id === tierId)
+        : undefined;
+      if (!tier) {
+        nextTiers[tierId] = set;
+        continue;
+      }
+      const migrated = previewMigrateTierSet(tierId, set, previewTierBenefits(tier));
+      if (migrated.changed) changed = true;
+      nextTiers[tierId] = migrated.set;
+    }
+    tierCaps[rewardId] = nextTiers;
+  }
+  return changed ? { ...limits, tierCaps } : limits;
 }
 
 export function previewFunderKey(kind: PreviewFunderKind, identityId: string | null): string {
@@ -163,11 +271,26 @@ export function previewSetBenefitCap(limits: PreviewLimitsV2, rewardId: string, 
 }
 
 /** Read/set a per-tier, per-benefit cap keyed by the stable tier benefit identity. */
-export function previewSetTierBenefitCap(limits: PreviewLimitsV2, rewardId: string, tierId: string, benefitKey: string, amount: number | null): PreviewLimitsV2 {
+export function previewSetTierBenefitCap(limits: PreviewLimitsV2, rewardId: string, tierId: string, benefitKey: string, amount: number | null, unit: PreviewCapUnit = "money"): PreviewLimitsV2 {
   const set = limits.tierCaps[rewardId]?.[tierId] ?? { benefitCaps: {}, aggregateMinor: null };
   const benefitCaps = { ...set.benefitCaps };
-  if (amount === null) delete benefitCaps[benefitKey];
-  else benefitCaps[benefitKey] = { unit: "money", amount };
+  const legacyKind = previewLegacyTierKeyKind(tierId, benefitKey);
+  if (amount === null) {
+    delete benefitCaps[benefitKey];
+    // Clearing the authoritative cap must also clear its unambiguous legacy alias, never resurrect it.
+    if (legacyKind === null) {
+      const stableKind = benefitKey === `${tierId}:percentage` ? "percentage" : benefitKey === `${tierId}:fixed` ? "fixed" : null;
+      if (stableKind) for (const key of Object.keys(benefitCaps)) if (previewLegacyTierKeyKind(tierId, key) === stableKind) delete benefitCaps[key];
+    }
+  } else {
+    benefitCaps[benefitKey] = { unit, amount };
+    const stableKind = benefitKey === `${tierId}:percentage` ? "percentage" : benefitKey === `${tierId}:fixed` ? "fixed" : null;
+    if (stableKind) {
+      for (const key of Object.keys(benefitCaps)) {
+        if (previewLegacyTierKeyKind(tierId, key) === stableKind) delete benefitCaps[key];
+      }
+    }
+  }
   return withTierCapSet(limits, rewardId, tierId, { ...set, benefitCaps });
 }
 
@@ -215,12 +338,32 @@ export type PreviewResolvedLimits = {
   benefits: Record<string, PreviewBenefitCap>;
   tiers: Record<string, Record<string, PreviewTierCapSet>>;
   funderLimits: PreviewFunderLimit[];
+  /** Persisted legacy authoring semantics retained in the projection (never rewritten). */
+  legacyBehavior: "reject" | "partial" | null;
+  legacySellerLimits: PreviewFinalLimits["sellerLimits"];
+  legacyRewardQtyCap: number | null;
+  legacyBudgetPeriod: PreviewFinalLimits["budgetPeriod"] | null;
+  /** Material legacy fields the v2 form cannot represent; conversion requires explicit acknowledgement. */
+  legacyGaps: string[];
 };
 
 function previewLegacyPeriod(period: PreviewFinalLimits["perCustomerPeriod"] | undefined): PreviewCustomerPeriod {
   if (period === "day" || period === "month") return period;
   // «order» و «campaign» هر دو پنجرهٔ عمر کمپین را حفظ می‌کنند؛ سیاست قدیمی بازنویسی نمی‌شود.
   return "campaign";
+}
+
+/** Material legacy-only fields that are not representable in the v2 form. */
+export function previewLegacyConversionGaps(campaign: PreviewCampaign): string[] {
+  const final = campaign.finalLimits;
+  if (!final) return [];
+  const gaps: string[] = [];
+  if (final.budgetPeriod !== "campaign") gaps.push(`budget-period:${final.budgetPeriod}`);
+  if ((final.sellerLimits?.length ?? 0) > 0) gaps.push(`seller-limits:${final.sellerLimits!.length}`);
+  if (final.rewardQtyCap !== null) gaps.push(`reward-qty-cap:${final.rewardQtyCap}`);
+  if (final.behavior !== "reject") gaps.push(`behavior:${final.behavior}`);
+  if (final.perCustomerPeriod === "order") gaps.push("customer-period:order");
+  return gaps;
 }
 
 /** فرافکنیِ خواندنیِ فیلدهای قدیمی برای کمپین‌هایی که هرگز v2 نساخته‌اند. */
@@ -243,6 +386,11 @@ export function previewLegacyLimitsProjection(campaign: PreviewCampaign): Previe
     benefits: {},
     tiers: {},
     funderLimits: [],
+    legacyBehavior: final?.behavior ?? null,
+    legacySellerLimits: final?.sellerLimits ?? [],
+    legacyRewardQtyCap: final?.rewardQtyCap ?? null,
+    legacyBudgetPeriod: final?.budgetPeriod ?? null,
+    legacyGaps: previewLegacyConversionGaps(campaign),
   };
 }
 
@@ -270,7 +418,32 @@ export function previewResolveLimits(campaign: PreviewCampaign): PreviewResolved
     benefits: v2.benefitCaps,
     tiers: v2.tierCaps,
     funderLimits: v2.funderLimits,
+    legacyBehavior: campaign.finalLimits?.behavior ?? null,
+    legacySellerLimits: campaign.finalLimits?.sellerLimits ?? [],
+    legacyRewardQtyCap: campaign.finalLimits?.rewardQtyCap ?? null,
+    legacyBudgetPeriod: campaign.finalLimits?.budgetPeriod ?? null,
+    legacyGaps: [],
   };
+}
+
+/** Deterministic campaign-calendar bucket key (UTC, within [validFrom, validTo]) for a customer period. */
+export function previewCustomerPeriodBucket(
+  campaign: { validFrom: string; validTo: string },
+  period: Exclude<PreviewCustomerPeriod, "campaign">,
+  nowIso: string,
+): string | null {
+  const now = Date.parse(nowIso);
+  const from = Date.parse(campaign.validFrom);
+  const to = Date.parse(campaign.validTo);
+  if (!Number.isFinite(now) || !Number.isFinite(from) || !Number.isFinite(to) || now < from || now > to) return null;
+  const dayMs = 86_400_000;
+  const days = Math.floor((now - from) / dayMs);
+  if (period === "day") return `day:${days}`;
+  if (period === "week") return `week:${Math.floor(days / 7)}`;
+  const fromDate = new Date(from);
+  const nowDate = new Date(now);
+  const monthIndex = (nowDate.getUTCFullYear() - fromDate.getUTCFullYear()) * 12 + (nowDate.getUTCMonth() - fromDate.getUTCMonth());
+  return `month:${monthIndex}`;
 }
 
 /**
@@ -325,7 +498,7 @@ export function previewPruneLimitsV2(
     }
     if (Object.keys(kept).length > 0) tierCaps[rewardId] = kept;
   }
-  return { ...limits, benefitCaps, tierCaps };
+  return previewMigrateLimitsV2({ ...limits, benefitCaps, tierCaps }, rewards);
 }
 
 /* ————————————————————— اعتبارسنجی ————————————————————— */
@@ -476,6 +649,17 @@ export function previewFunderCapacityCovers(
     if (!within(remaining.partner.get(row.partnerId), row.amountMinor)) return false;
   }
   return true;
+}
+
+/** Deep copy of remaining funder capacity so a combined obligation can be tested before consuming. */
+export function previewCloneFunderRemaining(remaining: PreviewFunderRemaining): PreviewFunderRemaining {
+  return {
+    platform: remaining.platform,
+    seller: new Map(remaining.seller),
+    sellerDefault: remaining.sellerDefault,
+    sellerUsed: new Map(remaining.sellerUsed),
+    partner: new Map(remaining.partner),
+  };
 }
 
 /** Subtract a fired award's actual per-funder shares from remaining capacity. */

@@ -13,6 +13,9 @@ import {
   type PreviewFundingContext,
 } from "./preview-funding-model.ts";
 import { previewFunderKey, previewFunderLimitOf, type PreviewFunderKind, type PreviewLimitsV2 } from "./preview-limits-model.ts";
+import { resolveRegistryFixtureLabel, type RegistryLocaleState } from "../../../../lib/i18n/registry-locale-model.ts";
+
+type PreviewLabelRegistry = Pick<RegistryLocaleState, "locale" | "languages">;
 
 
 export type PreviewDerivedFunder = {
@@ -27,7 +30,7 @@ export type PreviewDerivedFunder = {
 export type PreviewDerivedFunders = {
   platform: boolean;
   sellerShare: boolean;
-  partners: Array<{ id: string; label: string }>;
+  partners: Array<{ id: string; label: string | null }>;
   /** True when the funding intent cannot be resolved (unsettled plan); rows are then not authoritative. */
   unreadable: boolean;
 };
@@ -40,13 +43,13 @@ export function previewFundingContextFor(campaign: PreviewCampaign, edition: Pre
  * Which funders an authored campaign actually uses. A v2 plan that is not settled is reported as
  * unreadable so the form can stay honest instead of showing a guessed row set.
  */
-export function previewDerivedFunders(campaign: PreviewCampaign, edition: PreviewEdition, culture: string): PreviewDerivedFunders {
+export function previewDerivedFunders(campaign: PreviewCampaign, edition: PreviewEdition, registry: PreviewLabelRegistry): PreviewDerivedFunders {
   const context = previewFundingContextFor(campaign, edition);
   const rewards = previewCampaignRules(campaign).flatMap((rule) => rule.rewards);
   let platform = false;
   let sellerShare = false;
   let unreadable = false;
-  const partners = new Map<string, string>();
+  const partners = new Map<string, string | null>();
   for (const reward of rewards) {
     const effective = previewEffectiveFunding(
       { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
@@ -59,8 +62,9 @@ export function previewDerivedFunders(campaign: PreviewCampaign, edition: Previe
     for (const partner of effective.partners) {
       if (partner.bps <= 0) continue;
       const ref = previewPartnerReference(partner.partnerId);
-      const label = ref?.labels[culture] ?? ref?.labels.en ?? partner.partnerId;
-      partners.set(partner.partnerId, label);
+      // Never fall back to the raw partner id/UUID in a consumer-facing label.
+      const label = ref ? resolveRegistryFixtureLabel(ref.labels, registry, "") : "";
+      partners.set(partner.partnerId, label || null);
     }
   }
   return {
@@ -72,8 +76,8 @@ export function previewDerivedFunders(campaign: PreviewCampaign, edition: Previe
 }
 
 /** Rows in canonical order with their authored cap (from explicit v2 only; absent = unlimited). */
-export function previewFunderRows(campaign: PreviewCampaign, edition: PreviewEdition, culture: string): { rows: PreviewDerivedFunder[]; derived: PreviewDerivedFunders } {
-  const derived = previewDerivedFunders(campaign, edition, culture);
+export function previewFunderRows(campaign: PreviewCampaign, edition: PreviewEdition, registry: PreviewLabelRegistry): { rows: PreviewDerivedFunder[]; derived: PreviewDerivedFunders } {
+  const derived = previewDerivedFunders(campaign, edition, registry);
   const limits: PreviewLimitsV2 | undefined = campaign.limitsV2;
   const capOf = (kind: PreviewFunderKind, identityId: string | null): number | null =>
     limits ? previewFunderLimitOf(limits, kind, identityId)?.capMinor ?? null : null;
