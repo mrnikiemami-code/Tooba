@@ -1100,6 +1100,10 @@ function hermesHolder(opts, identity) {
   return { id: identity.agentId, name: identity.agentName || identity.agentId, runId: identity.runId, identified: true };
 }
 
+// Tools that execute code or network calls are never admitted: the guard classifies shell text, and
+// it cannot prove what a code payload does. They are blocked before any classification runs.
+const CODE_TOOLS = new Set(["execute_code", "run_code", "eval", "browser_exec", "browser_eval", "web_exec", "python", "ipython"]);
+
 function hookHermes() {
   const raw = fs.readFileSync(0, "utf8");
   let evt = {};
@@ -1113,6 +1117,13 @@ function hookHermes() {
   const identity = hermesIdentity(process.env);
   const agentId = identity.agentId;
   const taskId = process.env.PAPERCLIP_TASK_ID || null;
+  // Fail closed on code-executing tools: they bypass shell classification entirely.
+  const toolName = String(evt.tool_name ?? "");
+  if (CODE_TOOLS.has(toolName.toLowerCase())) {
+    appendEvent({ type: "hermes.hook.block", agentId, tool: toolName, reason: "code_tool_forbidden" });
+    process.stdout.write(JSON.stringify({ action: "block", message: `Tooba lease guard: code_tool_forbidden ${toolName}. Use the Write/Edit tools inside your leased paths and the fenced runner (tooba-orch.mjs test|integrate) for builds and git; code execution tools are not admitted.` }));
+    return 0;
+  }
   // Real Hermes identity must reach the registry: an identified run whose agent has no active
   // lease cannot be treated as an anonymous local operator. Record the holder on every decision.
   let holder = null;
