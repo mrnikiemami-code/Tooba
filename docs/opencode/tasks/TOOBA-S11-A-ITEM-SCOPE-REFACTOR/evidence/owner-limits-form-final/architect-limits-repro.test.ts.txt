@@ -1,0 +1,189 @@
+// Archived reproduction, NOT part of regular test discovery.
+// To reproduce against candidate, materialize adjacent to preview-limits-witnesses.test.ts in a scratch copy and run Node --experimental-strip-types --test.
+// All six fail at 89b23fa; do not change the expected results to pass.
+/**
+ * OWNER-LIMITS-FORM-FINAL — §7 numerical witnesses at the resolver/simulation level (design preview only).
+ *
+ * Each block proves one economic promise of the single v2 limit model (model → resolver → simulator)
+ * with intentionally chosen numbers, so no gate is "PASS by prose". Preview only: no real counters,
+ * ledger, spend, letter or settlement is created.
+ */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  PREVIEW_FULL_PLATFORM_FUNDING,
+  previewEmptyLimits,
+  previewNewGroup,
+  previewSimulate,
+  previewSimulationIsConsistent,
+  type PreviewCampaign,
+  type PreviewCartFixture,
+  type PreviewCartLine,
+  type PreviewConditionNode,
+  type PreviewReward,
+} from "./preview-model.ts";
+import { previewCart, previewTemplateSeed } from "./preview-fixtures.ts";
+import { previewEmptySelectorGroup, type PreviewItemScope } from "./preview-model-item-scope.ts";
+import {
+  PREVIEW_LIMITS_VERSION,
+  previewBudgetCapacity,
+  previewDefaultLimitsV2,
+  previewConsumeFunderRemaining,
+  previewFunderCapacityCovers,
+  previewFunderKey,
+  previewInitialFunderRemaining,
+  previewIsLimitsV2,
+  previewRemoveFunderLimit,
+  previewResolveLimits,
+  previewSeedLimitsV2FromLegacy,
+  previewSetBenefitCap,
+  previewSetTierAggregate,
+  previewSetTierBenefitCap,
+  previewTierBenefitKey,
+  previewUpsertFunderLimit,
+  type PreviewFunderKind,
+  type PreviewLimitsV2,
+} from "./preview-limits-model.ts";
+import { PREVIEW_TIER_V2_VERSION, previewEvaluateTierV2 } from "./preview-tier-v2.ts";
+import {
+  previewEffectiveFunding,
+  previewFundingAllocation,
+  previewFundingContextOf,
+  type PreviewFundingAllocationV2,
+} from "./preview-funding-model.ts";
+import { previewSettleAward } from "./preview-simulation-settle.ts";
+import { previewFunderMaxBenefit, previewSettledShares } from "./preview-simulation-funder.ts";
+import type { PreviewTierRow } from "./preview-model-tiers.ts";
+
+/* ————————————————————— shared fixture helpers ————————————————————— */
+
+function trueCondition(id: string): PreviewConditionNode {
+  return previewNewGroup(`g-${id}`, "all", [
+    { kind: "predicate", id: `p-${id}`, field: "cartSubtotal", operator: "gte", value: { kind: "number", from: 0, to: null } },
+  ]);
+}
+
+const directScope = (...offerIds: string[]): PreviewItemScope => ({
+  mode: "direct",
+  direct: { offers: offerIds.map((id) => ({ id, label: id, source: "reference" as const })), products: [], variants: [], serverSelection: null },
+  dynamic: previewEmptySelectorGroup(),
+});
+
+/** Seller-owned, stackable, active campaign so funder/seller roles resolve without participation. */
+function campaignWith(
+  id: string,
+  rewards: PreviewReward[],
+  patch: Partial<PreviewCampaign> = {},
+  offers: string[] = ["offer-1"],
+): PreviewCampaign {
+  const base = previewTemplateSeed("P01", id)!;
+  const condition = trueCondition(id);
+  const rule = { id: `${id}-r1`, name: `${id}-r1`, condition, rewards, itemScope: directScope(...offers) };
+  return {
+    ...base,
+    id,
+    version: 1,
+    status: "active",
+    priority: 100,
+    stacking: "stackable",
+    exclusiveGroup: null,
+    currencyCode: "IRR",
+    validFrom: "2026-01-01T00:00:00Z",
+    validTo: "2027-01-01T00:00:00Z",
+    claimPolicy: "auto",
+    couponCode: null,
+    ownerSellerId: "seller-1",
+    scope: undefined,
+    qualifyingScope: undefined,
+    benefitScope: undefined,
+    targetCustomers: undefined,
+    limitsV2: previewDefaultLimitsV2(),
+    rules: [rule],
+    activeRuleId: rule.id,
+    condition,
+    rewards,
+    ...patch,
+  };
+}
+
+const line = (id: string, offerId: string, unitPriceMinor: number, quantity = 1, seller = "seller-1"): PreviewCartLine => ({
+  id, offerId, variantId: `variant-${id}`, categoryId: "cat-general", brandId: "brand-general",
+  sellerPartyId: seller, unitPriceMinor, quantity, titles: { "lang-en": id },
+});
+const cartOf = (lines: PreviewCartLine[], shippingCostMinor = 0): PreviewCartFixture => ({ ...previewCart("cart-single"), lines, shippingCostMinor });
+const run = (campaign: PreviewCampaign, cart: PreviewCartFixture) =>
+  previewSimulate({ campaigns: [campaign], cart, couponCode: null, edition: "single-store" });
+
+const pctReward = (id: string, percentageBps: number, capMinor: number | null = null): PreviewReward =>
+  ({ id, kind: "line-percentage", percentageBps, capMinor, target: { kind: "all" }, funding: { ...PREVIEW_FULL_PLATFORM_FUNDING } }) as PreviewReward;
+const fixedReward = (id: string, amountMinor: number): PreviewReward =>
+  ({ id, kind: "line-fixed", amountMinor, capMinor: null, target: { kind: "all" }, funding: { ...PREVIEW_FULL_PLATFORM_FUNDING } }) as PreviewReward;
+
+const tierRow = (id: string, from: number, to: number, percentageBps: number | null, fixed: number | null): PreviewTierRow => ({
+  id, minQuantity: from, maxQuantity: to, minSubtotalMinor: null, maxSubtotalMinor: null, includeMax: true, includeMin: true,
+  repeatEvery: null, repeatCap: null,
+  benefits: [
+    ...(percentageBps === null ? [] : [{ kind: "percentage" as const, percentageBps, amountMinor: null, giftOfferId: null, giftQty: null }]),
+    ...(fixed === null ? [] : [{ kind: "fixed" as const, percentageBps: null, amountMinor: fixed, giftOfferId: null, giftQty: null }]),
+  ],
+  percentageBps: null, fixedAmountMinor: null,
+});
+type TierReward = Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
+const tierReward = (id: string, tiers: PreviewTierRow[], mode: "all-units" | "marginal"): TierReward =>
+  ({ id, kind: "quantity-tier", funding: { ...PREVIEW_FULL_PLATFORM_FUNDING }, target: { kind: "all" }, tiers, mode, repeatEvery: null, repeatCap: null, design: { tierVersion: PREVIEW_TIER_V2_VERSION } }) as TierReward;
+
+type GiftReward = Extract<PreviewReward, { kind: "gift-line" }>;
+const giftReward = (id: string): GiftReward =>
+  ({
+    id, kind: "gift-line", giftMode: "different", triggerQty: 1, giftVariantId: "v1", giftQty: 1, giftUnitPriceMinor: 0,
+    inventoryPolicy: "reserve", target: { kind: "all" }, funding: { ...PREVIEW_FULL_PLATFORM_FUNDING },
+    design: {
+      giftVersion: 2, giftValuationVersion: 2,
+      giftValuations: [{ key: "offer:g1", amountMinor: 80_000, currency: "IRR" }],
+      giftItems: [{
+        kind: "offer", key: "offer:g1", offerId: "g1", productTitle: "Gift", variantLabel: "Default",
+        sellerId: "seller-1", sellerName: "Supplier", quantity: 1, capability: "gift-only", authorization: "authorized",
+      }],
+    },
+  }) as GiftReward;
+
+
+test("ARCHITECT: order cap is per campaign, not shared", () => {
+  const cart = cartOf([line("l1", "offer-1", 100_000)]);
+  const a = campaignWith("a", [pctReward("a-r", 2000)], { limitsV2: { ...previewDefaultLimitsV2(), maxMonetaryPerOrderMinor: 1000 } });
+  const b = campaignWith("b", [pctReward("b-r", 2000)], { limitsV2: { ...previewDefaultLimitsV2(), maxMonetaryPerOrderMinor: 5000 } });
+  const result = previewSimulate({ campaigns: [a,b], cart, couponCode:null, edition:"single-store" });
+  assert.deepEqual(result.fired.map(r => [r.campaignId,r.benefitMinor]), [["a",1000],["b",5000]]);
+});
+test("ARCHITECT: best-of ranks capped outcomes, not raw amount", () => {
+  const cart = cartOf([line("l1","offer-1",100_000)]);
+  const a=campaignWith("a",[pctReward("a-r",2000)],{stacking:"best-of", limitsV2:{...previewDefaultLimitsV2(),maxMonetaryPerOrderMinor:1000}});
+  const b=campaignWith("b",[pctReward("b-r",1500)],{stacking:"best-of",limitsV2:{...previewDefaultLimitsV2(),maxMonetaryPerOrderMinor:5000}});
+  const result=previewSimulate({campaigns:[a,b],cart,couponCode:null,edition:"single-store"});
+  assert.deepEqual(result.fired.map(r=>[r.campaignId,r.benefitMinor]),[["b",5000]]);
+});
+test("ARCHITECT: unknown gift valuation with monetary budget must fail closed",()=>{
+  const cart=cartOf([line("l1","offer-1",100_000)]);
+  const reward=giftReward("g"); reward.design={...reward.design,giftValuations:[]};
+  const result=run(campaignWith("c",[reward],{limitsV2:{...previewDefaultLimitsV2(),budget:{mode:"limited",capMinor:50_000}}}),cart);
+  assert.equal(result.fired.length,0);
+});
+test("ARCHITECT: known gift fits sufficient provider and budget caps",()=>{
+ const cart=cartOf([line("l1","offer-1",100_000)]);
+ const reward=giftReward("g");
+ const limits=previewUpsertFunderLimit({...previewDefaultLimitsV2(),budget:{mode:"limited",capMinor:80_000}},"platform",null,80_000);
+ const result=run(campaignWith("c",[reward],{limitsV2:limits}),cart);
+ assert.equal(result.fired.length,1);
+});
+test("ARCHITECT: tier key must survive editing value",()=>{
+ const a={kind:"fixed",percentageBps:null,amountMinor:120_000};
+ const b={...a,amountMinor:150_000};
+ assert.equal(previewTierBenefitKey("tier",a),previewTierBenefitKey("tier",b));
+});
+test("ARCHITECT: limited blank budget does not grant",()=>{
+ const cart=cartOf([line("l1","offer-1",100_000)]);
+ const result=run(campaignWith("c",[pctReward("r",1000)],{limitsV2:{...previewDefaultLimitsV2(),budget:{mode:"limited",capMinor:null}}}),cart);
+ assert.equal(result.fired.length,0);
+});
