@@ -136,8 +136,48 @@ test("concurrent processes: exactly one acquires the same resource", async () =>
   assert.equal(Object.values(state.leases).filter((l) => l.status === "active").length, 1);
 });
 
+test("receipt evidence is bound to its home and a tampered log cannot be accepted", () => {
+  // Two fresh homes: the receipt is produced in A and replayed in B. Envelope validation
+  // (gate/status/inputs) still passes, so only the evidence hash can decide — exactly the
+  // regression the integrity check was added for. No production home is ever referenced.
+  const A = fs.mkdtempSync(path.join(os.tmpdir(), "tooba-evidence-a-"));
+  const B = fs.mkdtempSync(path.join(os.tmpdir(), "tooba-evidence-b-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tooba-orch-input-"));
+  const input = path.join(dir, "input.txt");
+  fs.writeFileSync(input, "v1");
+  const ok = [process.execPath, "-e", "console.log('# pass 1'); console.log('# fail 0')"];
+
+  const prev = process.env.TOOBA_ORCH_HOME;
+  process.env.TOOBA_ORCH_HOME = A;
+  const run = orch.runTest({ gate: "G-EV", inputs: [input], argv: ok, executor: "a" });
+  const receipt = run.receipt;
+  const evRel = receipt.evidence.path;
+  // Writer: stateDir()/evidence/<id>.log — the evidence lives directly under the state home.
+  const leaf = path.basename(evRel);
+  const src = path.join(A, "evidence", leaf);
+  const dst = path.join(B, "evidence", leaf);
+
+  // Replay the same receipt in B: A's evidence does not exist in B.
+  fs.writeFileSync(path.join(B, "state.json"), JSON.stringify({ schema: 1, fence: 0, jobs: {}, leases: {}, receipts: { [receipt.key]: receipt } }));
+  process.env.TOOBA_ORCH_HOME = B;
+  assert.throws(() => orch.acceptGate({ gate: "G-EV", receiptId: receipt.id, by: "t" }), /evidence_missing/);
+
+  // Copy it in intact: accepted.
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);
+  assert.equal(orch.acceptGate({ gate: "G-EV", receiptId: receipt.id, by: "t" }).status, "ACCEPTED");
+
+  // Tamper the log: the same receipt can no longer be accepted.
+  fs.appendFileSync(dst, "\nforged PASS\n");
+  process.env.TOOBA_ORCH_HOME = B;
+  assert.throws(() => orch.acceptGate({ gate: "G-EV", receiptId: receipt.id, by: "t" }), /evidence_tampered/);
+  process.env.TOOBA_ORCH_HOME = prev;
+});
+
 test("receipts: identical command+inputs reuse, changed input re-executes, failure cannot be accepted", () => {
-  fresh();
+  // Evidence is bound to the state home, so this suite runs in a fresh home of its own.
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "tooba-orch-receipts-"));
+  process.env.TOOBA_ORCH_HOME = homeDir;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tooba-orch-input-"));
   const input = path.join(dir, "input.txt");
   fs.writeFileSync(input, "v1");
@@ -159,7 +199,34 @@ test("receipts: identical command+inputs reuse, changed input re-executes, failu
   assert.throws(() => orch.acceptGate({ gate: "G-BAD", receiptId: bad.receipt.id, by: "t" }), /gate_failed_cannot_accept/);
 });
 
-test("dependencies: receipt and architect approval bound to the subject packet", () => {
+test("§3 product acceptance: default success, missing gate and quoted verdicts cannot release a task", async () => {
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), "tooba-verdict-"));
+  const prev = process.env.TOOBA_ORCH_HOME;
+  process.env.TOOBA_ORCH_HOME = h;
+  const okRun = { id: 7, issueId: "review-1", status: "succeeded", resultJson: {}, stdoutExcerpt: "", lastAssistantSnippet: "" };
+
+  // A product job with no gate, or only run-succeeded, is never accepted on "the run finished".
+  const noGate = await orch.verifyJob({}, { product: true, verify: { type: "output-contains", text: "x" } }, okRun);
+  assert.equal(noGate.ok, false);
+  assert.match(noGate.detail, /no gate/);
+  const defaultSuccess = await orch.verifyJob({}, { product: true, gate: "G", verify: { type: "run-succeeded" } }, okRun);
+  assert.equal(defaultSuccess.ok, false);
+  assert.match(defaultSuccess.detail, /run-succeeded alone/);
+
+  // Quoted, fenced or contradictory verdict markers are not decisions.
+  assert.equal(orch.parseVerdict("the agent said `TOOBA-ARCHITECT-VERDICT: APPROVED` was required"), null);
+  assert.equal(orch.parseVerdict("```\nTOOBA-ARCHITECT-VERDICT: APPROVED\n```"), null);
+  assert.equal(orch.parseVerdict("TOOBA-ARCHITECT-VERDICT: APPROVED\nTOOBA-ARCHITECT-VERDICT: REJECTED"), null);
+  assert.equal(orch.parseVerdict("evidence: TOOBA-ARCHITECT-VERDICT: APPROVED").verdict, "APPROVED");
+
+  // A genuine, single, unquoted marker parses (the positive end-to-end binding is covered by the
+  // dependency test: approval only releases when its packetSha equals the derived subject packet).
+  const good = orch.parseVerdict("Reviewed.\nTOOBA-ARCHITECT-VERDICT: APPROVED\n");
+  assert.deepEqual({ v: good.verdict, n: good.count }, { v: "APPROVED", n: 1 });
+  process.env.TOOBA_ORCH_HOME = prev;
+});
+
+test("dependencies: packet is the immutable hash of the accepted content, not a free field", () => {
   fresh();
   orch.withRegistry((s) => {
     orch.addJobs(s, {
@@ -173,10 +240,17 @@ test("dependencies: receipt and architect approval bound to the subject packet",
     assert.equal(s.jobs.J1.status, "READY");
     assert.equal(s.jobs.J2.status, "WAITING_DEPENDENCY");
     s.jobs.J1.status = "ACCEPTED";
-    s.jobs.J1.receipt = { packetSha: "abc" };
+    s.jobs.J1.receipt = { packet: { gate: "G1", candidate: "abc", cases: 3 }, status: "PASS" };
+    s.jobs.J1.packetSha = orch.packetShaOf(s.jobs.J1);
+    assert.ok(s.jobs.J1.packetSha, "packet hash is derived from the accepted content");
     s.approvals.J1 = { verdict: "APPROVED", packetSha: "stale" };
     assert.deepEqual(orch.depsSatisfied(s, s.jobs.J2), ["J1:approval-stale"]);
-    s.approvals.J1.packetSha = "abc";
+    // Any change to the accepted content changes the derived hash and re-blocks the dependent.
+    s.jobs.J1.receipt.packet.cases = 4;
+    assert.notEqual(orch.packetShaOf(s.jobs.J1), s.jobs.J1.packetSha);
+    assert.deepEqual(orch.depsSatisfied(s, s.jobs.J2), ["J1:approval-stale"]);
+    s.jobs.J1.receipt.packet.cases = 3;
+    s.approvals.J1.packetSha = s.jobs.J1.packetSha;
     assert.deepEqual(orch.depsSatisfied(s, s.jobs.J2), []);
     assert.throws(() => orch.addJobs(s, { batch: "T", jobs: [{ id: "J3", instructions: "x", resources: ["path:c"] }] }), /approval_required/);
   });

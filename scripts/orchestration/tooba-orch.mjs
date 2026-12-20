@@ -8,6 +8,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { classifyShell, splitCommands } from "./tooba-orch.guards.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..", "..");
@@ -413,6 +414,15 @@ export function acceptGate({ gate, receiptId, by }) {
   if (!receipt) throw new OrchError("receipt_unknown", receiptId);
   if (!receipt.gates.includes(gate)) throw new OrchError("gate_mismatch", `${receiptId} was not produced for ${gate}`);
   if (receipt.status !== "PASS") throw new OrchError("gate_failed_cannot_accept", `${receiptId} status ${receipt.status} exit ${receipt.exitCode}`);
+  // Evidence integrity: the stored gate log must still hash to what the receipt recorded, so a
+  // receipt cannot outlive an edited/tampered log (no PASS from a rewritten evidence file).
+  if (receipt.evidence?.path && receipt.evidence?.sha256) {
+    // Evidence lives under the state home the run used; never resolve it against the repo root,
+    // or a home-scoped run would look for (and miss) a different file.
+    const evAbs = path.join(stateDir(), receipt.evidence.path.replace(/^\.tooba-orch[\\/]/, ""));
+    if (!fs.existsSync(evAbs)) throw new OrchError("evidence_missing", receipt.evidence.path);
+    if (sha256(fs.readFileSync(evAbs)) !== receipt.evidence.sha256) throw new OrchError("evidence_tampered", receipt.evidence.path);
+  }
   const current = hashInputs([...new Set(receipt.inputs.files.map((f) => f.p))]);
   if (current.digest !== receipt.inputs.digest) throw new OrchError("stale_receipt_inputs_changed", `${receiptId} inputs changed since execution`);
   withRegistry((s) => {
@@ -584,16 +594,27 @@ function allAgents(cfg) {
   return [...cfg.workers, { ...cfg.coordinator, role: "coordinator" }, { ...cfg.architect, role: "architect" }];
 }
 
+// A job's packet identity is the hash of what was actually accepted (its receipt packet plus the
+// receipt id/gates/counts), never a caller-supplied field. A downstream dependency may only be
+// released by an architect approval whose packetSha equals this derived value.
+export function packetShaOf(job) {
+  if (!job?.receipt) return null;
+  const r = job.receipt;
+  const body = { id: r.id ?? null, gates: r.gates ?? null, status: r.status ?? null, counts: r.counts ?? null, packet: r.packet ?? null };
+  return sha256(JSON.stringify(body));
+}
+
 export function depsSatisfied(state, job) {
   const missing = [];
   for (const dep of job.deps ?? []) {
     const other = state.jobs[dep.job];
     if (dep.require === "receipt") {
       if (!other || other.status !== "ACCEPTED" || !other.receipt) missing.push(`${dep.job}:receipt`);
+      else if (packetShaOf(other) !== other.packetSha) missing.push(`${dep.job}:receipt-packet-mismatch`);
     } else if (dep.require === "architect-approval") {
       const approval = state.approvals[dep.job];
       if (!approval || approval.verdict !== "APPROVED") missing.push(`${dep.job}:architect-approval`);
-      else if (!other?.receipt || approval.packetSha !== other.receipt.packetSha) missing.push(`${dep.job}:approval-stale`);
+      else if (!other?.receipt || !other.packetSha || approval.packetSha !== packetShaOf(other) || other.packetSha !== packetShaOf(other)) missing.push(`${dep.job}:approval-stale`);
     } else {
       missing.push(`${dep.job}:${dep.require}:unknown-requirement`);
     }
@@ -778,9 +799,16 @@ async function runText(cfg, run) {
   return parts.join("\n");
 }
 
-async function verifyJob(cfg, job, run) {
-  const v = job.verify ?? { type: "run-succeeded" };
+export async function verifyJob(cfg, job, run) {
   if (run.status !== "succeeded") return { ok: false, detail: `run ${run.id} ${run.status}` };
+  // Product acceptance may not be inferred from "the run finished". A product job must declare a
+  // real gate/anchor and a deterministic verify type; bare success is smoke-only, and any
+  // marker-based check ignores markers that appear inside quoted evidence blocks.
+  if (job.product === true) {
+    if (!job.gate) return { ok: false, detail: "product job has no gate/anchor" };
+    if (!job.verify || job.verify.type === "run-succeeded") return { ok: false, detail: "product job cannot be accepted on run-succeeded alone" };
+  }
+  const v = job.verify ?? { type: "run-succeeded" };
   if (v.type === "run-succeeded") return { ok: true, detail: "run succeeded" };
   if (v.type === "file-contains") {
     const abs = path.resolve(REPO_ROOT, v.path);
@@ -799,6 +827,23 @@ async function verifyJob(cfg, job, run) {
     return missing.length ? { ok: false, detail: `missing markers ${missing.join(",")}` } : { ok: true, detail: `markers present in run/comments`, artifactSha: sha256(text) };
   }
   return { ok: false, detail: `unknown verify type ${v.type}` };
+}
+
+// Strip fenced code blocks and inline code from free text before reading any verdict marker:
+// a quoted or pasted "TOOBA-ARCHITECT-VERDICT: APPROVED" inside evidence is not a decision.
+export function unquoted(text) {
+  return String(text ?? "")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/`[^`]*`/g, "")
+    .replace(/>.*$/gm, "");
+}
+
+export function parseVerdict(text) {
+  const body = unquoted(text);
+  const approved = /TOOBA-ARCHITECT-VERDICT:\s*APPROVED/.test(body);
+  const rejected = /TOOBA-ARCHITECT-VERDICT:\s*REJECTED/.test(body);
+  if (approved === rejected) return null; // neither, or contradictory
+  return { verdict: approved ? "APPROVED" : "REJECTED", count: (body.match(/TOOBA-ARCHITECT-VERDICT:\s*(APPROVED|REJECTED)/g) ?? []).length };
 }
 
 export async function reconcile({ log = console.log } = {}) {
@@ -831,11 +876,22 @@ export async function reconcile({ log = console.log } = {}) {
     let approval = null;
     if (v.ok && job.kind === "architect-review") {
       const text = `${await runText(cfg, run)}\n${JSON.stringify((await pc(cfg, "GET", `/issues/${job.issueId}/comments`)) ?? [])}`;
-      const verdict = /TOOBA-ARCHITECT-VERDICT:\s*APPROVED/.test(text) ? "APPROVED" : /TOOBA-ARCHITECT-VERDICT:\s*REJECTED/.test(text) ? "REJECTED" : null;
+      const parsed = parseVerdict(text);
       const subject = withRegistry((s) => s.jobs[job.subject], { readOnly: true });
-      approval = verdict
-        ? { subject: job.subject, verdict, by: job.assignee, issue: job.issueIdentifier, runId: run.id, packetSha: subject.receipt.packetSha, at: iso() }
-        : null;
+      const expected = subject?.receipt ? packetShaOf(subject) : null;
+      // An architect decision counts only when it is one unambiguous, unquoted verdict, issued by
+      // the review issue's own run, against the exact current candidate packet.
+      const authentic = !!(parsed && parsed.count === 1 && expected && subject.packetSha === expected && run.issueId === job.issueId);
+      if (authentic) {
+        approval = { subject: job.subject, verdict: parsed.verdict, by: job.assignee, issue: job.issueIdentifier, runId: run.id, packetSha: expected, at: iso() };
+      } else {
+        appendEvent({
+          type: "architect.verdict_rejected",
+          job: job.id,
+          subject: job.subject,
+          reason: !parsed ? "no_unambiguous_verdict" : parsed.count > 1 ? "ambiguous_verdict" : !expected ? "subject_packet_missing" : subject.packetSha !== expected ? "packet_mismatch" : "run_not_bound_to_review_issue",
+        });
+      }
     }
     withRegistry((s) => {
       const j = s.jobs[job.id];
@@ -941,12 +997,24 @@ export async function watch({ maxMinutes = 30, untilIdle = true, log = console.l
 
 // ---------- hooks (only active inside Paperclip runs) ----------
 
-export function guardDecision({ agentId, taskId, tool, input }) {
-  if (!agentId) return { allowed: true, skipped: "not a Paperclip run" };
+export function guardDecision({ agentId, taskId, tool, input, payload, strict = false }) {
+  // A Paperclip run always carries its agent id in the environment. If a runtime that does
+  // carry the id (Hermes) reports it absent, the guard has no identity to check against: fail
+  // closed instead of silently allowing an unguarded write.
+  if (!agentId) {
+    if (payload?.hook_event_name || process.env.PAPERCLIP_RUN_ID) return { allowed: false, reason: "unguarded_runtime" };
+    return { allowed: true, skipped: "not a Paperclip run" };
+  }
   return withRegistry(
     (s) => {
       const command = input?.command ?? input?.cmd;
-      if (typeof command === "string") return checkGitCommand(s, { agentId, command });
+      if (typeof command === "string") {
+        const readonly = /^\s*(\$env:)?TOOBA_READONLY\s*=/.test(command) || /\$env:TOOBA_READONLY\s*=/.test(command);
+        const shell = classifyShell({ command, strict });
+        if (!shell.allowed) return shell;
+        if (readonly) return { allowed: true, reason: "readonly_mode", skipped: "read-only agent" };
+        return checkGitCommand(s, { agentId, command });
+      }
       const files = [];
       for (const k of ["file_path", "filePath", "notebook_path", "path"]) if (typeof input?.[k] === "string") files.push(input[k]);
       const patch = input?.patchText ?? input?.patch;
@@ -972,6 +1040,28 @@ function hookClaude() {
   if (d.allowed) return 0;
   process.stderr.write(`Tooba lease guard: ${d.reason} ${d.target ?? ""}. Write only inside your leased paths (docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md).\n`);
   return 2;
+}
+
+// Hermes shell hook (`hooks.pre_tool_call`, fail_closed). Hermes passes the run env to the hook
+// process; a run it does not identify is refused rather than allowed.
+function hookHermes() {
+  const raw = fs.readFileSync(0, "utf8");
+  let evt = {};
+  try {
+    evt = JSON.parse(raw || "{}");
+  } catch {
+    appendEvent({ type: "guard.deny", runtime: "hermes", reason: "unparseable_hook_payload" });
+    process.stdout.write(JSON.stringify({ action: "block", message: "Tooba lease guard: unparseable hook payload" }));
+    return 0;
+  }
+  const agentId = process.env.PAPERCLIP_AGENT_ID || null;
+  const taskId = process.env.PAPERCLIP_TASK_ID || null;
+  const d = guardDecision({ agentId, taskId, tool: evt.tool_name, input: evt.tool_input ?? evt.args, payload: evt, strict: process.env.TOOBA_READONLY === "1" });
+  appendEvent({ type: d.allowed ? "guard.allow" : "guard.deny", runtime: "hermes", agentId, tool: evt.tool_name, reason: d.reason ?? d.skipped ?? null, target: d.target ?? d.detail ?? null });
+  if (d.allowed) return 0;
+  process.stdout.write(JSON.stringify({ action: "block", message: `Tooba lease guard: ${d.reason} ${d.target ?? d.detail ?? ""}. Writes go only to your leased paths via the Write/Edit tools; git, builds and tests go through the fenced runner (docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md).` }));
+  appendEvent({ type: "hermes.hook.block", tool: evt.tool_name, reason: d.reason });
+  return 0;
 }
 
 // ---------- CLI ----------
@@ -1110,12 +1200,75 @@ async function main(argv) {
     }
     case "hook":
       if (sub === "claude") return hookClaude();
+      if (sub === "hermes") return hookHermes();
       break;
+    case "cost": {
+      const rep = await import("./tooba-orch.report.mjs");
+      const data = await rep.collect();
+      const report = rep.buildReport(data);
+      if (sub === "json") return out(report), 0;
+      const md = rep.renderMarkdown(report);
+      const target = path.join(stateDir(), "runtime", "cost-report.md");
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, md);
+      fs.writeFileSync(path.join(stateDir(), "runtime", "cost-report.json"), JSON.stringify(report, null, 2));
+      process.stdout.write(md + "\n");
+      process.stderr.write(`written: ${target}\n`);
+      return 0;
+    }
+    case "supervise": {
+      const sup = await import("./tooba-orch.supervisor.mjs");
+      if (sub === "start") {
+        const r = await sup.start({ startedBy: process.env.USERNAME || "operator" });
+        out(r);
+        return r.started || r.reason === "already_running" ? 0 : 3;
+      }
+      if (sub === "stop") {
+        const r = await sup.stop();
+        out(r);
+        return r.stopped || r.reason === "already_stopped" || r.reason === "already_stopping" ? 0 : 3;
+      }
+      if (sub === "status") {
+        out(sup.statusSummary());
+        return 0;
+      }
+      if (sub === "__run") {
+        const ledger = await sup.runLoop();
+        out(ledger);
+        // A runtime that could not adopt the supervisor record was refused; otherwise the loop
+        // has ended after an operator stop or a crash, so release ownership durably. Durable
+        // queue/receipts/jobs live in state.json and survive; the lock must not outlive us.
+        if (!ledger?.refused) {
+          const fsx = await import("node:fs");
+          const px = await import("node:path");
+          const rt = sup.runtimeDir();
+          fsx.rmSync(px.join(rt, "supervisor.json"), { force: true });
+          fsx.rmSync(px.join(rt, "supervisor.lock"), { recursive: true, force: true });
+          const st = JSON.parse(fsx.existsSync(px.join(rt, "status.json")) ? fsx.readFileSync(px.join(rt, "status.json"), "utf8") : "{}");
+          if (st.state !== "STOPPED") {
+            fsx.writeFileSync(px.join(rt, "last-exit.json"), JSON.stringify({ at: new Date().toISOString(), state: st.state, pid: process.pid, cause: st.cause ?? null }, null, 2));
+            fsx.writeFileSync(px.join(rt, "status.json"), JSON.stringify({ ...st, state: st.state === "DRAINING" ? "DRAINING" : "BLOCKED", cause: st.state === "DRAINING" ? st.cause : `supervisor exited unexpectedly: ${st.cause ?? "unknown"}`, pid: null, updatedAt: new Date().toISOString() }, null, 2));
+          }
+        }
+        return 0;
+      }
+      if (sub === "probe") {
+        const pre = await sup.preflight(loadConfig(), { probe: true });
+        out(pre);
+        return pre.ok ? 0 : 3;
+      }
+      if (sub === "preflight") {
+        const pre = await sup.preflight(loadConfig(), { probe: false });
+        out(pre);
+        return pre.ok ? 0 : 3;
+      }
+      break;
+    }
     default:
       break;
   }
   process.stderr.write(
-    "usage: tooba-orch <lease acquire|renew|release|revoke|check-write> | test --gate G --inputs a,b -- cmd | accept --gate G --receipt R | integrate --lease L --token T --paths a,b [--dry-run] | lane --resources r1,r2 [--dry-run] | job add --file F --approval REF | dispatch | reconcile | watch | status | whoami | hook claude\n",
+    "usage: tooba-orch <lease acquire|renew|release|revoke|check-write> | test --gate G --inputs a,b -- cmd | accept --gate G --receipt R | integrate --lease L --token T --paths a,b [--dry-run] | lane --resources r1,r2 [--dry-run] | job add --file F --approval REF | dispatch | reconcile | watch | status | whoami | hook claude|hermes | supervise start|stop|status\n",
   );
   return 64;
 }
