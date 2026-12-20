@@ -62,6 +62,8 @@ import {
   previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf, previewGiftRowsBlocking,
   previewGiftValuationRows, previewPruneFundingV2,
 } from "./preview-funding-model.ts";
+import { previewDefaultLimitsV2, previewPruneLimitsV2, previewResolvedLimitIssues } from "./preview-limits-model.ts";
+import { promotionLimitsFormMessagesFor } from "../../../../lib/i18n/promotion-limits-form-messages.ts";
 import {
   previewQuantityConditionIssues, previewRepairQuantityCondition, previewSyncConditionQuantities,
 } from "./preview-quantity-condition.ts";
@@ -99,6 +101,8 @@ function blankCampaign(id: string, nameFa: string, nameEn: string, patternId: st
     ...row, currencyCode: "", validFrom: "", validTo: "",
     rules: [{ id: ruleId, name: "", condition, rewards: [], itemScope: previewEmptyItemScope() }],
     activeRuleId: ruleId,
+    // New authoring unit starts from the explicit empty v2 config (a limited budget must be filled).
+    limitsV2: previewDefaultLimitsV2(),
   };
 }
 
@@ -314,17 +318,21 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     let base: PreviewCampaign;
     let nextFunding: PreviewCampaign["benefitFunding"];
     let nextFundingV2: PreviewCampaign["benefitFundingV2"];
+    let nextLimitsV2: PreviewCampaign["limitsV2"];
     if (Array.isArray(copy.rules)) {
       const cloned = previewCampaignWithClonedRules(copy, nextId);
       base = cloned;
       nextFunding = cloned.benefitFunding;
       nextFundingV2 = cloned.benefitFundingV2;
+      nextLimitsV2 = cloned.limitsV2;
     } else {
       // Independent benefit identity: new IDs, funding overrides remapped; only usage/reservation resets.
       const { rewards: clonedRewards, idMap } = previewCloneBenefitsForCampaign(copy.rewards, nextId);
       base = { ...copy, condition: copy.condition, rewards: clonedRewards };
       nextFunding = previewRemapBenefitFunding(copy.benefitFunding, idMap);
       nextFundingV2 = previewPruneFundingV2(copy.benefitFundingV2, clonedRewards.map((reward) => reward.id), idMap);
+      // Caps follow the cloned benefit IDs; the copy never inherits a cap of the source identity.
+      nextLimitsV2 = previewPruneLimitsV2(copy.limitsV2, clonedRewards, idMap);
     }
     const next: PreviewCampaign = {
       ...base,
@@ -334,6 +342,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
       names: { ...copy.names, "lang-fa": `${previewTextFor(copy.names, "lang-fa")} (کپی)`, "lang-en": `${previewTextFor(copy.names, "lang-en")} (copy)` },
       benefitFunding: nextFunding,
       benefitFundingV2: nextFundingV2,
+      limitsV2: nextLimitsV2,
       participation: undefined,
       limits: { ...copy.limits, usedTotal: 0, usedByCustomer: 0, consumedMinor: 0 },
       finalLimits: copy.finalLimits ? { ...copy.finalLimits, reservedMinor: 0, consumedMinor: 0, releasedMinor: 0 } : undefined,
@@ -451,6 +460,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     }
     if (!Array.isArray(draft.rules)) errors.push(...previewConditionValidationMessages(draft.condition, edition === "single-store", m));
     if (Object.keys(limitsInvalid).length > 0) errors.push(pm.moneyInvalidInput);
+    // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
+    for (const issue of previewResolvedLimitIssues(draft)) errors.push(`${promotionLimitsFormMessagesFor(registry.locale.culture).formTitle}: ${issue.code}`);
     errors.push(...fundingReviewErrors(draft));
     return [...new Set(errors)];
   };
@@ -678,9 +689,14 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   messages={m}
                   onChange={setRewards}
                   onDelete={(rewardId) => mutate((current) => {
-                    const prune = (campaign: PreviewCampaign) => ({
-                      benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, previewRuleList(campaign).flatMap((rule) => rule.rewards.map((reward) => reward.id))),
-                    });
+                    const prune = (campaign: PreviewCampaign) => {
+                      const remaining = previewRuleList(campaign).flatMap((rule) => rule.rewards);
+                      return {
+                        benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, remaining.map((reward) => reward.id)),
+                        // A deleted benefit's caps/tier caps are removed, never inherited by another benefit.
+                        limitsV2: previewPruneLimitsV2(campaign.limitsV2, remaining),
+                      };
+                    };
                     if (Array.isArray(current.rules)) {
                       const rule = previewActiveRule(current);
                       if (!rule) return current;
@@ -708,9 +724,15 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
               ) : null}
 
               {screen === "limits" ? (
-                <PreviewLimits campaign={draft} currency={draft.currencyCode ?? ""} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} locale={locale} messages={m}
-                  invalidCaps={limitsInvalid} onInvalidCapChange={(rewardId, text) => setLimitsInvalid((previous) => { const next = { ...previous }; if (text === null) delete next[rewardId]; else next[rewardId] = text; return next; })}
-                  onLimits={(finalLimits) => patch({ finalLimits })} onClaim={patch} onRewards={setRewards} />
+                <PreviewLimits campaign={draft} edition={edition} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
+                  eligibleCount={resolvedParticipation?.consequence.candidateTotal ?? resolvedParticipation?.consequence.candidates.length ?? 0}
+                  rosterQuery={participationRosterQuery}
+                  invalidCaps={limitsInvalid} onInvalidCapChange={(key, text) => setLimitsInvalid((previous) => { const next = { ...previous }; if (text === null) delete next[key]; else next[key] = text; return next; })}
+                  onLimits={(limitsV2) => patch({ limitsV2 })}
+                  onPatchReward={patchReward}
+                  onClaim={(claimPolicy) => patch({ claimPolicy })}
+                  onCoupon={(couponCode) => patch({ couponCode: couponCode || null })}
+                  onConvertLegacy={(limitsV2) => { patch({ limitsV2 }); setLimitsInvalid({}); }} />
               ) : null}
 
               {screen === "simulator" ? (

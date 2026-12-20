@@ -254,7 +254,10 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         const scoped = context.scopeOfferIds ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId)) : context.lines;
         const eligibleSubtotal = scoped.reduce((sum, line) => sum + previewLineTotal(line), 0);
         const eligibleQuantity = scoped.reduce((sum, line) => sum + line.quantity, 0);
-        const outcome = previewEvaluateTierV2(reward, eligibleQuantity, eligibleSubtotal, eligibleQuantity);
+        const outcome = previewEvaluateTierV2(reward, eligibleQuantity, eligibleSubtotal, eligibleQuantity, {
+          giftContractAvailable: context.giftContractAvailable === true,
+          tierCaps: context.tierCaps?.[reward.id],
+        });
         benefitMinor = outcome.benefitMinor;
         gifts = outcome.gifts;
         allocations = previewAllocateOverLines(benefitMinor, scoped);
@@ -292,7 +295,10 @@ export function previewComputeReward(reward: PreviewReward, context: PreviewRewa
         const scoped = context.scopeOfferIds ? context.lines.filter((line) => context.scopeOfferIds!.has(line.offerId)) : context.lines;
         const eligibleSubtotal = scoped.reduce((sum, line) => sum + previewLineTotal(line), 0);
         const eligibleQuantity = scoped.reduce((sum, line) => sum + line.quantity, 0);
-        const outcome = previewEvaluateTierV2(reward, eligibleSubtotal, eligibleSubtotal, eligibleQuantity);
+        const outcome = previewEvaluateTierV2(reward, eligibleSubtotal, eligibleSubtotal, eligibleQuantity, {
+          giftContractAvailable: context.giftContractAvailable === true,
+          tierCaps: context.tierCaps?.[reward.id],
+        });
         benefitMinor = outcome.benefitMinor;
         gifts = outcome.gifts;
         allocations = previewAllocateOverLines(benefitMinor, scoped);

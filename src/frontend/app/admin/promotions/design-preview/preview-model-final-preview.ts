@@ -268,13 +268,17 @@ export type PreviewFinalLimits = {
   sellerLimits: Array<{ id: string; target: string; cap: number | null; period: string }>;
 };
 
+/**
+ * Empty legacy-shaped seed: no fake amounts, counters, as-of date or seller rows. New authoring uses
+ * the v2 model; this stays only as a compatibility default for legacy readers.
+ */
 export function previewDefaultFinalLimits(): PreviewFinalLimits {
   return {
-    budgetMode: "limited", budgetMinor: 10_000_000, budgetPeriod: "campaign",
-    reservedMinor: 1_200_000, consumedMinor: 3_400_000, releasedMinor: 0, asOf: "2026-12-10T12:00:00Z",
-    totalCap: 5_000, perCustomerCap: 2, perCustomerPeriod: "month",
-    benefitAmountCapMinor: 500_000, rewardQtyCap: 2, behavior: "reject",
-    sellerLimits: [{ id: "sl-1", target: "seller-1", cap: 3_000_000, period: "month" }],
+    budgetMode: "unlimited", budgetMinor: null, budgetPeriod: "campaign",
+    reservedMinor: 0, consumedMinor: 0, releasedMinor: 0, asOf: "",
+    totalCap: null, perCustomerCap: null, perCustomerPeriod: "campaign",
+    benefitAmountCapMinor: null, rewardQtyCap: null, behavior: "reject",
+    sellerLimits: [],
   };
 }
 

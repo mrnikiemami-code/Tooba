@@ -238,6 +238,24 @@ export function previewMaterialTermsFingerprint(campaign: PreviewCampaign, scope
     fundingPlanV2: campaign.fundingPlanV2 ?? null,
     benefitFundingV2: campaign.benefitFundingV2 ?? null,
     finalLimits: campaign.finalLimits ?? null,
+    // Material v2 caps: budget, general caps, per-benefit/tier caps and funder commitments must
+    // invalidate a previous seller acceptance. Funder rows are ordered by their stable key so the
+    // fingerprint never depends on authoring order.
+    limitsV2: campaign.limitsV2
+      ? {
+          version: campaign.limitsV2.version,
+          budget: campaign.limitsV2.budget,
+          maxOrders: campaign.limitsV2.maxOrders,
+          maxUsesPerCustomer: campaign.limitsV2.maxUsesPerCustomer,
+          perCustomerPeriod: campaign.limitsV2.perCustomerPeriod,
+          maxMonetaryPerOrderMinor: campaign.limitsV2.maxMonetaryPerOrderMinor,
+          benefitCaps: campaign.limitsV2.benefitCaps,
+          tierCaps: campaign.limitsV2.tierCaps,
+          funderLimits: [...campaign.limitsV2.funderLimits]
+            .sort((a, b) => a.key.localeCompare(b.key))
+            .map((row) => ({ key: row.key, capMinor: row.capMinor })),
+        }
+      : null,
     targetCustomers: campaign.targetCustomers ?? null,
     scopeFingerprints: scopeFingerprints ?? null,
   };

@@ -121,12 +121,20 @@ test("funding plans: four modes, exact 100%, shared split and invalid totals", (
   assert.equal(previewResolveFundingPlan(platform, { "r-1": override }, "r-1"), override);
 });
 
-test("limits: budget state, usage caps and exceeded examples", () => {
+test("limits: empty seed, budget state, usage caps and exceeded examples", () => {
   const limits = previewDefaultFinalLimits();
+  assert.equal(limits.budgetMode, "unlimited");
+  assert.equal(limits.budgetMinor, null);
+  assert.equal(limits.totalCap, null);
+  assert.equal(limits.perCustomerCap, null);
+  assert.equal(limits.sellerLimits.length, 0);
   assert.deepEqual(previewFinalLimitIssues(limits), []);
-  assert.equal(previewBudgetAvailable(limits), 10_000_000 - 1_200_000 - 3_400_000);
-  assert.ok(previewFinalLimitIssues({ ...limits, budgetMinor: null }).includes("budget-empty"));
-  assert.ok(previewFinalLimitIssues({ ...limits, budgetMinor: -1 }).includes("budget-negative"));
+  assert.equal(previewBudgetAvailable(limits), null);
+  const funded = { ...limits, budgetMode: "limited" as const, budgetMinor: 10_000_000, reservedMinor: 1_200_000, consumedMinor: 3_400_000 };
+  assert.equal(previewBudgetAvailable(funded), 10_000_000 - 1_200_000 - 3_400_000);
+  assert.ok(previewFinalLimitIssues({ ...limits, budgetMode: "limited", budgetMinor: null }).includes("budget-empty"));
+  assert.ok(previewFinalLimitIssues({ ...limits, budgetMode: "limited", budgetMinor: -1 }).includes("budget-negative"));
+  assert.ok(previewFinalLimitIssues({ ...limits, perCustomerCap: -2 }).includes("cap-invalid"));
   assert.ok(previewFinalLimitIssues({ ...limits, behavior: "partial" }).includes("behavior-pending"));
   assert.equal(PREVIEW_LIMIT_EXCESS_CASES.length, 5);
   assert.ok(PREVIEW_LIMIT_EXCESS_CASES.every((row) => row.outcome !== "partial" || row.outcome === "pending"));

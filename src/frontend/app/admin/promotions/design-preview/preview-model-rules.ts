@@ -11,6 +11,7 @@ import { previewEmptyItemScope, type PreviewItemScope } from "./preview-model-it
 import type { OwnerConditionType } from "./preview-owner-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { previewPruneFundingV2 } from "./preview-funding-model.ts";
+import { previewPruneLimitsV2 } from "./preview-limits-model.ts";
 
 export const PREVIEW_ITEM_CONDITION_TYPES: readonly OwnerConditionType[] = ["offer", "variant", "brand", "category", "seller"];
 export const PREVIEW_ITEM_FACT_FIELDS: readonly PreviewFactField[] = ["offerId", "variantId", "categoryId", "brandId", "sellerPartyId"];
@@ -114,7 +115,14 @@ export function previewDuplicateRule(campaign: PreviewCampaign, ruleId: string, 
   for (const [oldId, nextId] of Object.entries(idMap)) {
     if (campaign.benefitFundingV2?.[oldId]) benefitFundingV2[nextId] = structuredClone(campaign.benefitFundingV2[oldId]!);
   }
-  return { ...syncMirror(campaign, [...existing, copy], newRuleId), benefitFunding: funding, benefitFundingV2: Object.keys(benefitFundingV2).length ? benefitFundingV2 : undefined };
+  const next = syncMirror(campaign, [...existing, copy], newRuleId);
+  return {
+    ...next,
+    benefitFunding: funding,
+    benefitFundingV2: Object.keys(benefitFundingV2).length ? benefitFundingV2 : undefined,
+    // Cloned benefit caps follow their new benefit IDs; the copy keeps an independent cap set.
+    limitsV2: previewPruneLimitsV2(campaign.limitsV2, previewRuleList(next).flatMap((rule) => rule.rewards), idMap),
+  };
 }
 
 /** Delete a rule: only its own benefits and funding overrides are removed; mirror remains consistent. */
@@ -128,7 +136,14 @@ export function previewDeleteRule(campaign: PreviewCampaign, ruleId: string): Pr
   for (const reward of target.rewards) delete funding[reward.id];
   const nextActive = previewActiveRuleId(campaign) === ruleId ? (rules[0]?.id ?? "") : previewActiveRuleId(campaign);
   const next = syncMirror(campaign, rules, nextActive);
-  return { ...next, benefitFunding: funding, benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, previewRuleList(next).flatMap((rule) => rule.rewards.map((reward) => reward.id))) };
+  const remaining = previewRuleList(next).flatMap((rule) => rule.rewards);
+  return {
+    ...next,
+    benefitFunding: funding,
+    benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, remaining.map((reward) => reward.id)),
+    // Caps/tier caps on a deleted rule's benefits never leak to another benefit.
+    limitsV2: previewPruneLimitsV2(campaign.limitsV2, remaining),
+  };
 }
 
 /** Duplicate-campaign support: new RuleIds + benefit IDs for every rule; funding remapped by returned idMap. */
@@ -163,7 +178,16 @@ export function previewCampaignWithClonedRules(campaign: PreviewCampaign, newCam
   }
   const activeIndex = Math.max(0, (campaign.rules ?? []).findIndex((rule) => rule.id === previewActiveRuleId(campaign)));
   const activeId = rules[activeIndex]?.id ?? rules[0]?.id ?? "";
-  return { ...syncMirror(campaign, rules, activeId), benefitFunding: nextFunding, benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, rules.flatMap((rule) => rule.rewards.map((reward) => reward.id)), idMap), scope: campaign.scope ? structuredClone(campaign.scope) : previewEmptyScope() };
+  const next = syncMirror(campaign, rules, activeId);
+  const remaining = rules.flatMap((rule) => rule.rewards);
+  return {
+    ...next,
+    benefitFunding: nextFunding,
+    benefitFundingV2: previewPruneFundingV2(campaign.benefitFundingV2, remaining.map((reward) => reward.id), idMap),
+    // Independent copy: benefit/tier caps are remapped to the new benefit IDs.
+    limitsV2: previewPruneLimitsV2(campaign.limitsV2, remaining, idMap),
+    scope: campaign.scope ? structuredClone(campaign.scope) : previewEmptyScope(),
+  };
 }
 
 export function previewRuleDisplayName(rule: PreviewRule): string {

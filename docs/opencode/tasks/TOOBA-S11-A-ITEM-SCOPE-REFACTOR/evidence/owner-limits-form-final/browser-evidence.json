@@ -1,0 +1,1251 @@
+{
+  "task": "TOOBA-S11-A-OWNER-LIMITS-FORM-FINAL",
+  "buildId": "MLiPiqnODOEEGVKAujcDX",
+  "servingNext": {
+    "port": 3000,
+    "pid": 31600
+  },
+  "tool": "Playwright Chromium (headless), real browser against the serving production build",
+  "startedAt": "2026-12-20T09:26:43.192Z",
+  "finishedAt": "2026-12-20T09:28:34.830Z",
+  "base": "http://127.0.0.1:3000",
+  "totals": {
+    "total": 52,
+    "pass": 51,
+    "fail": 1,
+    "failed": [
+      {
+        "id": "L01-RU",
+        "name": "RU browser rendering reachable only if ru-RU is an active Language Registry language"
+      }
+    ]
+  },
+  "noteOnSoleFailure": "L01-RU / L05-RU / L11-RU browser rendering is NOT_REACHABLE_IN_RUNTIME: the active Language Registry (GET /v1/languages on :5088) exposes only fa-IR and en-US; /ru/admin/promotions/design-preview is rewritten/redirected to /fa by the app. RU central catalog parity is proven by promotion-limits-form-messages.test.ts (fa/en/ru). This is a runtime registry fact, not a limits-form defect; no registry/DB mutation was performed to force RU.",
+  "consoleErrors": [],
+  "network": {
+    "total": 81,
+    "nonGetCount": 10,
+    "readOnlyQueryRoutes": [
+      "POST /v1/admin/promotion-item-scopes/resolve",
+      "POST /v1/admin/promotion-item-scopes/seller-roster"
+    ],
+    "unexpectedNonGet": [],
+    "mutatingMethods": [],
+    "canonicalWrites": []
+  },
+  "ruRuntime": {
+    "activeRegistryLanguages": [
+      {
+        "code": "fa-IR",
+        "urlPrefix": "fa",
+        "isActive": true,
+        "culture": "fa-IR"
+      },
+      {
+        "code": "en-US",
+        "urlPrefix": "en",
+        "isActive": true,
+        "culture": "en-US"
+      }
+    ],
+    "ruRoute": {
+      "pathname": "/fa/admin/promotions/design-preview",
+      "lang": "fa-IR",
+      "dir": "rtl",
+      "hasCyrillic": false
+    },
+    "reachable": false
+  },
+  "checks": [
+    {
+      "id": "L01",
+      "name": "four sections usable fa 1440x900",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "within": true,
+        "ordered": true,
+        "overflowX": -17,
+        "headings": [
+          "بودجهٔ کمپین",
+          "محدودیت‌های عمومی",
+          "محدودیت مزایا",
+          "سقف تعهد تأمین‌کنندگان"
+        ],
+        "rects": [
+          {
+            "top": 396,
+            "bottom": 558,
+            "left": 56,
+            "right": 1111,
+            "width": 1055,
+            "height": 162
+          },
+          {
+            "top": 578,
+            "bottom": 787,
+            "left": 56,
+            "right": 1111,
+            "width": 1055,
+            "height": 209
+          },
+          {
+            "top": 807,
+            "bottom": 958,
+            "left": 56,
+            "right": 1111,
+            "width": 1055,
+            "height": 151
+          },
+          {
+            "top": 978,
+            "bottom": 1191,
+            "left": 56,
+            "right": 1111,
+            "width": 1055,
+            "height": 213
+          }
+        ]
+      }
+    },
+    {
+      "id": "L01",
+      "name": "four sections usable fa 1280x800",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "within": true,
+        "ordered": true,
+        "overflowX": -17,
+        "headings": [
+          "بودجهٔ کمپین",
+          "محدودیت‌های عمومی",
+          "محدودیت مزایا",
+          "سقف تعهد تأمین‌کنندگان"
+        ],
+        "rects": [
+          {
+            "top": 396,
+            "bottom": 558,
+            "left": 56,
+            "right": 951,
+            "width": 895,
+            "height": 162
+          },
+          {
+            "top": 578,
+            "bottom": 787,
+            "left": 56,
+            "right": 951,
+            "width": 895,
+            "height": 209
+          },
+          {
+            "top": 807,
+            "bottom": 958,
+            "left": 56,
+            "right": 951,
+            "width": 895,
+            "height": 151
+          },
+          {
+            "top": 978,
+            "bottom": 1191,
+            "left": 56,
+            "right": 951,
+            "width": 895,
+            "height": 213
+          }
+        ]
+      }
+    },
+    {
+      "id": "L01",
+      "name": "four sections usable fa 390x844",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "within": true,
+        "ordered": true,
+        "overflowX": -17,
+        "headings": [
+          "بودجهٔ کمپین",
+          "محدودیت‌های عمومی",
+          "محدودیت مزایا",
+          "سقف تعهد تأمین‌کنندگان"
+        ],
+        "rects": [
+          {
+            "top": 644,
+            "bottom": 903,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 259
+          },
+          {
+            "top": 923,
+            "bottom": 1364,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 441
+          },
+          {
+            "top": 1384,
+            "bottom": 1535,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 151
+          },
+          {
+            "top": 1555,
+            "bottom": 1940,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 385
+          }
+        ]
+      }
+    },
+    {
+      "id": "L01",
+      "name": "four sections usable en 1440x900",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "within": true,
+        "ordered": true,
+        "overflowX": -17,
+        "headings": [
+          "Campaign budget",
+          "General limits",
+          "Benefit limits",
+          "Funder commitment caps"
+        ],
+        "rects": [
+          {
+            "top": 396,
+            "bottom": 558,
+            "left": 312,
+            "right": 1367,
+            "width": 1055,
+            "height": 162
+          },
+          {
+            "top": 578,
+            "bottom": 787,
+            "left": 312,
+            "right": 1367,
+            "width": 1055,
+            "height": 209
+          },
+          {
+            "top": 807,
+            "bottom": 958,
+            "left": 312,
+            "right": 1367,
+            "width": 1055,
+            "height": 151
+          },
+          {
+            "top": 978,
+            "bottom": 1191,
+            "left": 312,
+            "right": 1367,
+            "width": 1055,
+            "height": 213
+          }
+        ]
+      }
+    },
+    {
+      "id": "L01",
+      "name": "four sections usable en 1280x800",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "within": true,
+        "ordered": true,
+        "overflowX": -17,
+        "headings": [
+          "Campaign budget",
+          "General limits",
+          "Benefit limits",
+          "Funder commitment caps"
+        ],
+        "rects": [
+          {
+            "top": 396,
+            "bottom": 558,
+            "left": 312,
+            "right": 1207,
+            "width": 895,
+            "height": 162
+          },
+          {
+            "top": 578,
+            "bottom": 787,
+            "left": 312,
+            "right": 1207,
+            "width": 895,
+            "height": 209
+          },
+          {
+            "top": 807,
+            "bottom": 958,
+            "left": 312,
+            "right": 1207,
+            "width": 895,
+            "height": 151
+          },
+          {
+            "top": 978,
+            "bottom": 1191,
+            "left": 312,
+            "right": 1207,
+            "width": 895,
+            "height": 213
+          }
+        ]
+      }
+    },
+    {
+      "id": "L01",
+      "name": "four sections usable en 390x844",
+      "pass": true,
+      "detail": {
+        "present": true,
+        "within": true,
+        "ordered": true,
+        "overflowX": -17,
+        "headings": [
+          "Campaign budget",
+          "General limits",
+          "Benefit limits",
+          "Funder commitment caps"
+        ],
+        "rects": [
+          {
+            "top": 644,
+            "bottom": 903,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 259
+          },
+          {
+            "top": 923,
+            "bottom": 1372,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 449
+          },
+          {
+            "top": 1392,
+            "bottom": 1543,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 151
+          },
+          {
+            "top": 1563,
+            "bottom": 1928,
+            "left": 32,
+            "right": 341,
+            "width": 309,
+            "height": 365
+          }
+        ]
+      }
+    },
+    {
+      "id": "L01-RU",
+      "name": "RU browser rendering reachable only if ru-RU is an active Language Registry language",
+      "pass": false,
+      "detail": {
+        "activeRegistryLanguages": [
+          {
+            "code": "fa-IR",
+            "urlPrefix": "fa",
+            "isActive": true,
+            "culture": "fa-IR"
+          },
+          {
+            "code": "en-US",
+            "urlPrefix": "en",
+            "isActive": true,
+            "culture": "en-US"
+          }
+        ],
+        "ruRoute": {
+          "pathname": "/fa/admin/promotions/design-preview",
+          "lang": "fa-IR",
+          "dir": "rtl",
+          "hasCyrillic": false
+        },
+        "reachable": false
+      }
+    },
+    {
+      "id": "L07",
+      "name": "items=all resolves real roster (502 sellers)",
+      "pass": true,
+      "detail": {
+        "sellersCount": "502"
+      }
+    },
+    {
+      "id": "L04",
+      "name": "percentage benefit authored",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "L04",
+      "name": "fixed benefit authored",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "L04",
+      "name": "loyalty benefit authored",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "L05",
+      "name": "tiered benefit (2 amount tiers, final/cumulative default final) authored",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "stillOpen": 0
+      }
+    },
+    {
+      "id": "L02",
+      "name": "budget limited 2,000,000 -> remaining 2,000,000",
+      "pass": true,
+      "detail": {
+        "budgetModeInitial": true,
+        "remaining2m": "Remaining budget in the current scenario: 2,000,000"
+      }
+    },
+    {
+      "id": "L02",
+      "name": "unlimited hides budget; switching back preserves 2,000,000",
+      "pass": true,
+      "detail": {
+        "unlimitedHidden": true,
+        "remainingUnlimited": "Remaining budget in the current scenario: No cost is modeled for this scenario.",
+        "budgetRestored": "2,000,000"
+      }
+    },
+    {
+      "id": "L02",
+      "name": "budget zero roundtrip -> remaining 0",
+      "pass": true,
+      "detail": {
+        "remainingZero": "Remaining budget in the current scenario: 0"
+      }
+    },
+    {
+      "id": "L02",
+      "name": "invalid budget text stays invalid, no NaN amount committed",
+      "pass": true,
+      "detail": {
+        "budgetInvalid": {
+          "value": "abc",
+          "invalid": "true"
+        },
+        "remainingAfterInvalid": "Remaining budget in the current scenario: 0"
+      }
+    },
+    {
+      "id": "L02",
+      "name": "budget restored to 2,000,000 after invalid",
+      "pass": true,
+      "detail": {
+        "remainingRestored": "Remaining budget in the current scenario: 2,000,000"
+      }
+    },
+    {
+      "id": "L03",
+      "name": "max-orders invalid text kept then restored to 5 on blur",
+      "pass": true,
+      "detail": {
+        "ordersRaw": "abc",
+        "ordersAfterBlur": "5"
+      }
+    },
+    {
+      "id": "L03",
+      "name": "four customer periods selectable",
+      "pass": true,
+      "detail": {
+        "campaign": true,
+        "day": true,
+        "week": true,
+        "month": true
+      }
+    },
+    {
+      "id": "L03",
+      "name": "claim code reveals uppercase coupon; auto hides it",
+      "pass": true,
+      "detail": {
+        "couponVisible": true,
+        "couponValue": "SAVE10",
+        "couponHiddenAfterAuto": true
+      }
+    },
+    {
+      "id": "L04",
+      "name": "four benefit rows each with independent cap input",
+      "pass": true,
+      "detail": {
+        "rewardIds": [
+          "benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c",
+          "benefit-554889a9-05e4-46eb-b6fc-baff401f7e6f",
+          "benefit-3d1980e1-72ff-43ce-93e3-24e9719743d3",
+          "benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc"
+        ],
+        "capCount": 4
+      }
+    },
+    {
+      "id": "L04",
+      "name": "independent cap edits: 300000 / 100000 / 50 pts / 300000",
+      "pass": true,
+      "detail": {
+        "readCaps": [
+          "300,000",
+          "100,000",
+          "50",
+          "300,000"
+        ]
+      }
+    },
+    {
+      "id": "L04",
+      "name": "invalid cap shows limits error and clears on fix",
+      "pass": true,
+      "detail": {
+        "errorsShown": 1,
+        "errorsCleared": 0
+      }
+    },
+    {
+      "id": "L05",
+      "name": "tier rows render with stable tier ids and tier cap inputs",
+      "pass": true,
+      "detail": {
+        "tierRowIds": [
+          "promotion-preview-limits-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-6fdbe936",
+          "promotion-preview-limits-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-3b4ab7a0",
+          "promotion-preview-limits-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-3b4ab7a0",
+          "promotion-preview-limits-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-3b4ab7a0"
+        ],
+        "tierCapInputs": [
+          {
+            "id": "limit-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-6fdbe936-ben",
+            "value": ""
+          },
+          {
+            "id": "limit-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-3b4ab7a0-ben",
+            "value": ""
+          },
+          {
+            "id": "limit-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-3b4ab7a0-ben",
+            "value": ""
+          },
+          {
+            "id": "limit-tier-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc-tier-3b4ab7a0-agg",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "L05",
+      "name": "tier benefit cap 100,000 and aggregate cap 250,000",
+      "pass": true,
+      "detail": {
+        "benOk": true,
+        "aggOk": true,
+        "benVal": "100,000",
+        "aggVal": "250,000"
+      }
+    },
+    {
+      "id": "L06",
+      "name": "shared plan with platform 20 / seller 30 / two partners 25+25 = 100%",
+      "pass": true,
+      "detail": {
+        "partyChosen": [
+          "partner-alpha",
+          "partner-gamma"
+        ],
+        "totalStatus": "Shares total: 100%.",
+        "totalIssue": "",
+        "rows": [
+          {
+            "base": "funding-campaign-row-fund-1-platform",
+            "shareId": "funding-campaign-row-fund-1-platform-share",
+            "role": "Platform",
+            "hasParty": false,
+            "partyOptions": []
+          },
+          {
+            "base": "funding-campaign-row-fund-2-seller",
+            "shareId": "funding-campaign-row-fund-2-seller-share",
+            "role": "Product seller",
+            "hasParty": false,
+            "partyOptions": []
+          },
+          {
+            "base": "funding-campaign-row-fund-3-partner",
+            "shareId": "funding-campaign-row-fund-3-partner-share",
+            "role": "Commercial partner",
+            "hasParty": true,
+            "partyOptions": [
+              "partner-alpha",
+              "partner-beta",
+              "partner-gamma",
+              "partner-delta",
+              "partner-epsilon"
+            ]
+          },
+          {
+            "base": "funding-campaign-row-fund-4-partner",
+            "shareId": "funding-campaign-row-fund-4-partner-share",
+            "role": "Commercial partner",
+            "hasParty": true,
+            "partyOptions": [
+              "partner-alpha",
+              "partner-beta",
+              "partner-gamma",
+              "partner-delta",
+              "partner-epsilon"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "L06",
+      "name": "per-benefit override authored (10/40/25/25 = 100%)",
+      "pass": true,
+      "detail": {
+        "editId": "funding-benefit-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-edit",
+        "editorTestId": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c",
+        "rows": [
+          {
+            "base": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-1-platform",
+            "shareId": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-1-platform-share",
+            "role": "Platform",
+            "hasParty": false,
+            "partyOptions": []
+          },
+          {
+            "base": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-2-seller",
+            "shareId": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-2-seller-share",
+            "role": "Product seller",
+            "hasParty": false,
+            "partyOptions": []
+          },
+          {
+            "base": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-3-partner",
+            "shareId": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-3-partner-share",
+            "role": "Commercial partner",
+            "hasParty": true,
+            "partyOptions": [
+              "partner-alpha",
+              "partner-beta",
+              "partner-delta",
+              "partner-epsilon"
+            ]
+          },
+          {
+            "base": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-4-partner",
+            "shareId": "funding-benefit-editor-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-row-fund-4-partner-share",
+            "role": "Commercial partner",
+            "hasParty": true,
+            "partyOptions": [
+              "partner-beta",
+              "partner-gamma",
+              "partner-delta",
+              "partner-epsilon"
+            ]
+          }
+        ],
+        "status": "Shares total: 100%.",
+        "issue": ""
+      }
+    },
+    {
+      "id": "L06",
+      "name": "funder rows derive platform + seller default + 2 unique partners; eligible 502",
+      "pass": true,
+      "detail": {
+        "funderRows": [
+          "platform",
+          "seller:*",
+          "partner:partner-alpha",
+          "partner:partner-gamma"
+        ],
+        "eligibleText": "502 · Seller",
+        "exceptionsBtn": 1
+      }
+    },
+    {
+      "id": "L07",
+      "name": "seller exceptions action visible with real roster",
+      "pass": true,
+      "detail": {
+        "exceptionsBtn": 1,
+        "eligibleText": "502 · Seller"
+      }
+    },
+    {
+      "id": "L06",
+      "name": "funder caps saved per row (500,000 / 100,000 / 60,000 / 40,000)",
+      "pass": true,
+      "detail": {
+        "funderCaps": [
+          {
+            "key": "platform",
+            "value": "500,000"
+          },
+          {
+            "key": "seller:*",
+            "value": "100,000"
+          },
+          {
+            "key": "partner:partner-alpha",
+            "value": "60,000"
+          },
+          {
+            "key": "partner:partner-gamma",
+            "value": "40,000"
+          }
+        ]
+      }
+    },
+    {
+      "id": "L07",
+      "name": "exceptions dialog: 8 rows real paging, total 502, page 2 differs, search filters, read-only, one exception roundtrip persists",
+      "pass": true,
+      "detail": {
+        "opened": true,
+        "rowsPage1": 8,
+        "page1Ids": [
+          "01a22980-af8c-7000-898f-2de6244022d9",
+          "01a22980-afe3-7000-8a21-d2c83ee0659b",
+          "01a290fc-06af-7000-a993-f05188fb8954"
+        ],
+        "firstRowId": "01a22980-af8c-7000-898f-2de6244022d9",
+        "totalCount": "502 Seller",
+        "page1FirstName": "فروشگاه آرمان",
+        "setCapClicked": true,
+        "exceptionInputId": "limit-exception-01a22980-af8c-7000-898f-2de6244022d9",
+        "exceptionInputValue": "60,000",
+        "pagerButtons": 7,
+        "page2Ids": [
+          "01a290fc-06f6-7000-9ebf-1355478f6336",
+          "01a290fc-06f6-7000-a009-5e5f72cd469b",
+          "01a290fc-06f6-7000-a723-b9bbfe820827"
+        ],
+        "rowsPage2": 8,
+        "page2FirstRowId": "01a290fc-06f6-7000-9ebf-1355478f6336",
+        "page2FirstName": "فروشگاه نمونه 011",
+        "searchNoRows": 0,
+        "rowsAfterSearchClear": 8,
+        "membershipControls": 0,
+        "headersInside": "Seller Committed cap across the campaign",
+        "dialogClosed": true,
+        "sellerRowStillHasExceptionsBtn": true,
+        "eligibleAfter": "502 · Seller",
+        "funderRowsAfter": 4,
+        "reopenSourcePresent": true,
+        "reopenExceptionValue": "60,000",
+        "closedAfterReopen": true
+      }
+    },
+    {
+      "id": "L09",
+      "name": "stale: false -> true after qty edit -> false on reselect -> false after tab browse",
+      "pass": true,
+      "detail": {
+        "staleBefore": false,
+        "staleAfterEdit": true,
+        "staleAfterReselect": false,
+        "staleAfterBrowse": false
+      }
+    },
+    {
+      "id": "L09",
+      "name": "live funding renders rows for all 4 funders, not blocked",
+      "pass": true,
+      "detail": {
+        "liveRows": [
+          "promotion-preview-sim-live-row-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c",
+          "promotion-preview-sim-live-row-benefit-554889a9-05e4-46eb-b6fc-baff401f7e6f",
+          "promotion-preview-sim-live-row-benefit-3d1980e1-72ff-43ce-93e3-24e9719743d3",
+          "promotion-preview-sim-live-row-benefit-bda36f0d-974e-4c01-9a34-caa81959c1cc"
+        ],
+        "liveBlocked0": 0,
+        "moneyUnavailable": 1
+      }
+    },
+    {
+      "id": "L08",
+      "name": "draft campaign live simulator honestly reports money unavailable (not-active draft, no execution)",
+      "pass": true,
+      "detail": {
+        "moneyUnavailable": 1
+      }
+    },
+    {
+      "id": "L09",
+      "name": "funding edit breaks live simulation and restore recovers",
+      "pass": true,
+      "detail": {
+        "blockedAfterBreak": 1,
+        "blockedAfterRestore": 0,
+        "liveRowsAfterRestore": 4
+      }
+    },
+    {
+      "id": "L09",
+      "name": "material fingerprint: accepted seller excluded on budget change and restored on revert",
+      "pass": true,
+      "detail": {
+        "candidateTestId": "sim-response-01a22980-af8c-7000-898f-2de6244022d9",
+        "sellerId": "01a22980-af8c-7000-898f-2de6244022d9",
+        "includedAfterAccept": "Included: 01a22980-af8c-7000-898f-2de6244022d9",
+        "includedAfterMaterialChange": "Included: —",
+        "issuesAfterMaterialChange": "A response deadline before campaign start is required. Derivation of affected sellers is pending server resolution. No seller has accepted; the campaign cannot activate.",
+        "dashOnly": true,
+        "includedAfterRevert": "Included: 01a22980-af8c-7000-898f-2de6244022d9"
+      }
+    },
+    {
+      "id": "L12",
+      "name": "all eight accepted tabs open on the edit workspace",
+      "pass": true,
+      "detail": {
+        "basic": true,
+        "items": true,
+        "conditions": true,
+        "customers": true,
+        "rewards": true,
+        "funding": true,
+        "limits": true,
+        "simulator": true
+      }
+    },
+    {
+      "id": "L11",
+      "name": "limits fields associated with labels/aria + radiogroups labelled",
+      "pass": true,
+      "detail": {
+        "a11y": [
+          {
+            "tid": "promotion-preview-limits-budget-input",
+            "id": "",
+            "hasLabelFor": false,
+            "labelText": null,
+            "ariaLabel": "Budget cap"
+          },
+          {
+            "tid": "promotion-preview-limits-max-orders",
+            "id": "limits-max-orders",
+            "hasLabelFor": true,
+            "labelText": "Max orders",
+            "ariaLabel": null
+          },
+          {
+            "tid": "promotion-preview-limits-max-uses",
+            "id": "limits-max-uses",
+            "hasLabelFor": true,
+            "labelText": "Max uses per customer",
+            "ariaLabel": null
+          },
+          {
+            "tid": "promotion-preview-limits-order-money",
+            "id": "",
+            "hasLabelFor": false,
+            "labelText": null,
+            "ariaLabel": "Max benefit amount per order"
+          }
+        ],
+        "groupLabels": [
+          "Budget type",
+          "Customer usage window",
+          "How it is used"
+        ]
+      }
+    },
+    {
+      "id": "L11",
+      "name": "EN page has no Persian leakage",
+      "pass": true,
+      "detail": {
+        "persianChars": 0,
+        "cyrillicChars": 0
+      }
+    },
+    {
+      "id": "L10",
+      "name": "save persists saved draft to preview list with preview-only notice",
+      "pass": true,
+      "detail": {
+        "notice": "The draft was saved in preview memory only.",
+        "rowId": "campaign-new-1"
+      }
+    },
+    {
+      "id": "L10",
+      "name": "save/reopen persists limits (budget, orders, claim auto, period, caps)",
+      "pass": true,
+      "detail": {
+        "notice": "The draft was saved in preview memory only.",
+        "rowInfo": {
+          "rowId": "campaign-new-1",
+          "text": "Limits Final WalkthroughAll sellersDraft—Not setCustomNo budget configured",
+          "testids": [
+            "promotion-preview-view-campaign-new-1",
+            "promotion-preview-select-campaign-new-1",
+            "app-grid-action-duplicate",
+            "app-grid-action-delete"
+          ]
+        },
+        "savedListed": true,
+        "saveNoticeOk": true,
+        "reopenBudget": "2,000,000",
+        "reopenMaxOrders": "5",
+        "reopenClaimAuto": true,
+        "reopenPeriodWeek": true,
+        "reopenCaps": [
+          "300,000",
+          "100,000",
+          "50",
+          "300,000"
+        ],
+        "cancelBudget": "2,000,000",
+        "invalid": {
+          "firstCapTid": "limit-benefit-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-cap",
+          "invalidNow": {
+            "value": "abc",
+            "invalid": "true"
+          },
+          "invalidOff": {
+            "value": "abc",
+            "invalid": "true"
+          },
+          "errorsOffTab": 1,
+          "reviewNotice": "The validity window is not valid. • This group is empty; it needs at least one condition or subgroup. • The entered amount is invalid; repair it before continui",
+          "stayedInWorkspace": true,
+          "basicVisible": true,
+          "fixedValue": "300,000",
+          "errorsAfterFix": 0
+        },
+        "origRowId": "campaign-new-1",
+        "dupClicked": true,
+        "copyNameValues": [
+          "Limits Final Walkthrough"
+        ],
+        "copyNotice": "Independent copy with a fresh identity; usage reset.",
+        "copyOpened": true,
+        "rowsAfterSave": [
+          "campaign-new-1",
+          "campaign-copy-2"
+        ],
+        "copyRow": {
+          "rowId": "campaign-copy-2",
+          "text": "Limits Final WalkthroughAll sellersDraft—Not setCustomNo budget configured"
+        },
+        "copyListed": true,
+        "delClicked": true,
+        "rowsAfterDelete": [
+          "campaign-new-1"
+        ],
+        "copyGone": true,
+        "origStillThere": true
+      }
+    },
+    {
+      "id": "L10",
+      "name": "cancel (Back) discards unsaved edit; reopened budget still 2,000,000",
+      "pass": true,
+      "detail": {
+        "cancelBudget": "2,000,000"
+      }
+    },
+    {
+      "id": "L10",
+      "name": "invalid off-tab: malformed cap persists across tabs, blocks review with notice, clears after fix",
+      "pass": true,
+      "detail": {
+        "firstCapTid": "limit-benefit-benefit-e4ad7e4b-16d1-4907-b499-be0dc5f5137c-cap",
+        "invalidNow": {
+          "value": "abc",
+          "invalid": "true"
+        },
+        "invalidOff": {
+          "value": "abc",
+          "invalid": "true"
+        },
+        "errorsOffTab": 1,
+        "reviewNotice": "The validity window is not valid. • This group is empty; it needs at least one condition or subgroup. • The entered amount is invalid; repair it before continui",
+        "stayedInWorkspace": true,
+        "basicVisible": true,
+        "fixedValue": "300,000",
+        "errorsAfterFix": 0
+      }
+    },
+    {
+      "id": "L10",
+      "name": "duplicate opens independent copy (notice + workspace) and saving adds a distinct campaign-copy row",
+      "pass": true,
+      "detail": {
+        "copyOpened": true,
+        "copyNameValues": [
+          "Limits Final Walkthrough"
+        ],
+        "copyNotice": "Independent copy with a fresh identity; usage reset.",
+        "copy": {
+          "rowId": "campaign-copy-2",
+          "text": "Limits Final WalkthroughAll sellersDraft—Not setCustomNo budget configured"
+        },
+        "orig": "campaign-new-1",
+        "rowsBefore": [
+          "campaign-new-1"
+        ],
+        "rowsAfterSave": [
+          "campaign-new-1",
+          "campaign-copy-2"
+        ]
+      }
+    },
+    {
+      "id": "L10",
+      "name": "delete copy (confirm accepted) removes copy row only; original draft remains",
+      "pass": true,
+      "detail": {
+        "delClicked": true,
+        "copyGone": true,
+        "origRowId": "campaign-new-1",
+        "origStillThere": true,
+        "rowsAfterDelete": [
+          "campaign-new-1"
+        ]
+      }
+    },
+    {
+      "id": "L10",
+      "name": "legacy conversion/cancel: legacy notice with explicit convert; Back cancels without converting; convert opens four v2 sections",
+      "pass": true,
+      "detail": {
+        "legacyShown": 1,
+        "convertVisible": true,
+        "legacyStillAfterCancel": 1,
+        "sectionsAfterConvert": 4,
+        "budgetAfterConvert": 1
+      }
+    },
+    {
+      "id": "L10",
+      "name": "no canonical write/mutation/notification request; only GET + read-only item-scope resolve/seller-roster query POSTs during full UI walkthrough",
+      "pass": true,
+      "detail": {
+        "total": 81,
+        "nonGetCount": 10,
+        "readOnlyQueryRoutes": [
+          "POST /v1/admin/promotion-item-scopes/resolve",
+          "POST /v1/admin/promotion-item-scopes/seller-roster"
+        ],
+        "unexpectedNonGet": [],
+        "mutatingMethods": [],
+        "canonicalWrites": []
+      }
+    },
+    {
+      "id": "L11",
+      "name": "no console errors on the main walkthrough",
+      "pass": true,
+      "detail": {
+        "count": 0,
+        "sample": []
+      }
+    },
+    {
+      "id": "L05",
+      "name": "tier representative fa: authored, limits shows tier rows/caps, locale text",
+      "pass": true,
+      "detail": {
+        "locale": "fa",
+        "author": {
+          "ok": true,
+          "stillOpen": 0
+        },
+        "tierRows": [
+          "promotion-preview-limits-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-6da90191",
+          "promotion-preview-limits-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-76241fb5",
+          "promotion-preview-limits-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-76241fb5",
+          "promotion-preview-limits-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-76241fb5"
+        ],
+        "tierCaps": [
+          "limit-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-6da90191-ben",
+          "limit-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-76241fb5-ben",
+          "limit-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-76241fb5-ben",
+          "limit-tier-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-benefit-99235fc6-ed51-418a-bd11-6c4968ccb589-tier-76241fb5-agg"
+        ],
+        "headings": [
+          "بودجهٔ کمپین",
+          "محدودیت های عمومی",
+          "محدودیت مزایا",
+          "سقف تعهد تأمین کنندگان"
+        ],
+        "persian": 1268,
+        "cyrillic": 0,
+        "localeOk": true
+      }
+    },
+    {
+      "id": "L11",
+      "name": "locale fa text check on limits+tiers",
+      "pass": true,
+      "detail": {
+        "locale": "fa",
+        "persian": 1268,
+        "cyrillic": 0
+      }
+    },
+    {
+      "id": "L05",
+      "name": "tier representative en: authored, limits shows tier rows/caps, locale text",
+      "pass": true,
+      "detail": {
+        "locale": "en",
+        "author": {
+          "ok": true,
+          "stillOpen": 0
+        },
+        "tierRows": [
+          "promotion-preview-limits-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-cc2e606c",
+          "promotion-preview-limits-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-26a9733b",
+          "promotion-preview-limits-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-26a9733b",
+          "promotion-preview-limits-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-26a9733b"
+        ],
+        "tierCaps": [
+          "limit-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-cc2e606c-ben",
+          "limit-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-26a9733b-ben",
+          "limit-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-26a9733b-ben",
+          "limit-tier-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-benefit-e5dec2e1-7815-4510-aa8d-1e2f9fbae1ce-tier-26a9733b-agg"
+        ],
+        "headings": [
+          "Campaign budget",
+          "General limits",
+          "Benefit limits",
+          "Funder commitment caps"
+        ],
+        "persian": 0,
+        "cyrillic": 0,
+        "localeOk": true
+      }
+    },
+    {
+      "id": "L11",
+      "name": "locale en text check on limits+tiers",
+      "pass": true,
+      "detail": {
+        "locale": "en",
+        "persian": 0,
+        "cyrillic": 0
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "l01-en-1280-limits.png",
+      "bytes": 103515,
+      "sha256": "fcc6c1cfdb73f4104fdadaa1da44ef863ea6fe7136278c989a0495ed14639071"
+    },
+    {
+      "file": "l01-en-1440-limits.png",
+      "bytes": 109069,
+      "sha256": "65d7d9d580a811c666afb142847a83c9a87e8a9a156a0d0d9ecce780983c9745"
+    },
+    {
+      "file": "l01-en-390-limits.png",
+      "bytes": 77295,
+      "sha256": "35bb664a7f85c3c8af70edf723d32b96641e1c0c41fdf645b86357a59eb57dfc"
+    },
+    {
+      "file": "l01-fa-1280-limits.png",
+      "bytes": 97797,
+      "sha256": "b78d0a34708c8884590e5adb228f69bfbd670794786aa6eae4b51bfbbdb8b341"
+    },
+    {
+      "file": "l01-fa-1440-limits.png",
+      "bytes": 103776,
+      "sha256": "7e9531106138e5cd05965bc8a6bbd4053d2faf5d11a62007ba449f2ae83a8f99"
+    },
+    {
+      "file": "l01-fa-390-limits.png",
+      "bytes": 73549,
+      "sha256": "f2c1f6a105860560d1c407a3511983cc994b91ee3b239df9326f6d66cef171fd"
+    },
+    {
+      "file": "l01-ru-runtime-redirect.png",
+      "bytes": 131650,
+      "sha256": "c095408c03024406fc495384c409a7d8b80589220cf1a061935778035a74718a"
+    },
+    {
+      "file": "l04-l05-limits-caps.png",
+      "bytes": 132666,
+      "sha256": "493897f082fa34f9bab3192d69dda1755be5fff6d0f389b9d78c90539c453df9"
+    },
+    {
+      "file": "l05-en-tiers.png",
+      "bytes": 120344,
+      "sha256": "1346549b2dc557c39f687b4576ad9aa06b4b33661bbd2baf13d212d995fb66eb"
+    },
+    {
+      "file": "l05-fa-tiers.png",
+      "bytes": 113444,
+      "sha256": "02e67739a8b3db90063a21c8970f77dbfc04ec0f16cf92fad4f8c6aba5d3f908"
+    },
+    {
+      "file": "l06-funding-shared-override.png",
+      "bytes": 167099,
+      "sha256": "db7c0aaf47f5ea1ce523cf6f3c864ac3bb3bd125bf9878e84675d20b86a9afe7"
+    },
+    {
+      "file": "l06-l07-funders.png",
+      "bytes": 144273,
+      "sha256": "ce8b6948d0238cd9de1846cc4d90fbac8344fb199097465602465379bd202f8c"
+    },
+    {
+      "file": "l07-seller-exceptions-dialog.png",
+      "bytes": 53238,
+      "sha256": "c477a180cc9678b2cd9bb7453a57bcda9466402f43e5a93ec273530279a46419"
+    },
+    {
+      "file": "l09-simulator.png",
+      "bytes": 232548,
+      "sha256": "16a8f72ed1e8785716b30e426eaf51b6cf855bebdf55c0dba90e4629c29c1f32"
+    },
+    {
+      "file": "l11-en-limits-a11y.png",
+      "bytes": 143483,
+      "sha256": "1d923c64970dafa0309c169f2aebefa60640f2b6ff228e3e38651ea539fa24ad"
+    }
+  ]
+}

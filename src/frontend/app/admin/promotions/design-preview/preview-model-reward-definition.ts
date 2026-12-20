@@ -339,5 +339,7 @@ export type PreviewRewardContext = {
   giftCurrentCandidates?: readonly PreviewGiftCandidate[];
   /** Final payable merchandise discounts per line after all payable rewards; required as the versioned credit net basis. */
   finalLineDiscountsMinor?: ReadonlyMap<string, number>;
+  /** Explicit v2 per-tier caps for the reward under evaluation (tier id → cap set); absent means uncapped. */
+  tierCaps?: Record<string, Record<string, import("./preview-limits-model.ts").PreviewTierCapSet>>;
 };
 

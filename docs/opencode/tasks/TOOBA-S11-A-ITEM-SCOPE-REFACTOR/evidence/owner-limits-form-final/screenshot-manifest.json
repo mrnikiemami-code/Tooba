@@ -1,0 +1,83 @@
+{
+  "task": "TOOBA-S11-A-OWNER-LIMITS-FORM-FINAL",
+  "note": "Raw PNGs are kept local for Git hygiene and are NOT committed. Hashes identify the exact screenshots produced by the single consolidated real-Chromium walkthrough on build MLiPiqnODOEEGVKAujcDX.",
+  "capturedAt": "2026-12-20T09:28:34.830Z",
+  "count": 15,
+  "screenshots": [
+    {
+      "file": "l01-en-1280-limits.png",
+      "bytes": 103515,
+      "sha256": "fcc6c1cfdb73f4104fdadaa1da44ef863ea6fe7136278c989a0495ed14639071"
+    },
+    {
+      "file": "l01-en-1440-limits.png",
+      "bytes": 109069,
+      "sha256": "65d7d9d580a811c666afb142847a83c9a87e8a9a156a0d0d9ecce780983c9745"
+    },
+    {
+      "file": "l01-en-390-limits.png",
+      "bytes": 77295,
+      "sha256": "35bb664a7f85c3c8af70edf723d32b96641e1c0c41fdf645b86357a59eb57dfc"
+    },
+    {
+      "file": "l01-fa-1280-limits.png",
+      "bytes": 97797,
+      "sha256": "b78d0a34708c8884590e5adb228f69bfbd670794786aa6eae4b51bfbbdb8b341"
+    },
+    {
+      "file": "l01-fa-1440-limits.png",
+      "bytes": 103776,
+      "sha256": "7e9531106138e5cd05965bc8a6bbd4053d2faf5d11a62007ba449f2ae83a8f99"
+    },
+    {
+      "file": "l01-fa-390-limits.png",
+      "bytes": 73549,
+      "sha256": "f2c1f6a105860560d1c407a3511983cc994b91ee3b239df9326f6d66cef171fd"
+    },
+    {
+      "file": "l01-ru-runtime-redirect.png",
+      "bytes": 131650,
+      "sha256": "c095408c03024406fc495384c409a7d8b80589220cf1a061935778035a74718a"
+    },
+    {
+      "file": "l04-l05-limits-caps.png",
+      "bytes": 132666,
+      "sha256": "493897f082fa34f9bab3192d69dda1755be5fff6d0f389b9d78c90539c453df9"
+    },
+    {
+      "file": "l05-en-tiers.png",
+      "bytes": 120344,
+      "sha256": "1346549b2dc557c39f687b4576ad9aa06b4b33661bbd2baf13d212d995fb66eb"
+    },
+    {
+      "file": "l05-fa-tiers.png",
+      "bytes": 113444,
+      "sha256": "02e67739a8b3db90063a21c8970f77dbfc04ec0f16cf92fad4f8c6aba5d3f908"
+    },
+    {
+      "file": "l06-funding-shared-override.png",
+      "bytes": 167099,
+      "sha256": "db7c0aaf47f5ea1ce523cf6f3c864ac3bb3bd125bf9878e84675d20b86a9afe7"
+    },
+    {
+      "file": "l06-l07-funders.png",
+      "bytes": 144273,
+      "sha256": "ce8b6948d0238cd9de1846cc4d90fbac8344fb199097465602465379bd202f8c"
+    },
+    {
+      "file": "l07-seller-exceptions-dialog.png",
+      "bytes": 53238,
+      "sha256": "c477a180cc9678b2cd9bb7453a57bcda9466402f43e5a93ec273530279a46419"
+    },
+    {
+      "file": "l09-simulator.png",
+      "bytes": 232548,
+      "sha256": "16a8f72ed1e8785716b30e426eaf51b6cf855bebdf55c0dba90e4629c29c1f32"
+    },
+    {
+      "file": "l11-en-limits-a11y.png",
+      "bytes": 143483,
+      "sha256": "1d923c64970dafa0309c169f2aebefa60640f2b6ff228e3e38651ea539fa24ad"
+    }
+  ]
+}

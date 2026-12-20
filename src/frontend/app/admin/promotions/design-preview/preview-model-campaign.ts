@@ -172,6 +172,8 @@ export type PreviewCampaign = {
   /** Monotonic per-campaign serial for stable funding row ids (never array position). */
   fundingRowSerial?: number;
   finalLimits?: import("./preview-model-final-preview.ts").PreviewFinalLimits;
+  /** Explicit v2 limits authored by the owner form; absent = legacy projection. */
+  limitsV2?: import("./preview-limits-model.ts").PreviewLimitsV2;
   claimPolicy: PreviewClaimPolicy;
   couponCode: string | null;
   /** اختیاری در پیش‌نمایش؛ نبودش یعنی دامنهٔ پیش‌فرض (همهٔ فروشندگان، بدون استثنا). */

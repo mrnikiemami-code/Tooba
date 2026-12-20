@@ -10,6 +10,8 @@ import { previewApplyRate } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import type { PreviewTierCapSet } from "./preview-limits-model.ts";
+import { previewTierBenefitKey } from "./preview-limits-model.ts";
 
 export const PREVIEW_TIER_V2_VERSION = 2;
 export const PREVIEW_TIER_QUANTITY_MAX_DECIMALS = 6;
@@ -416,7 +418,7 @@ export function previewEvaluateTierV2(
   eligibleValue: number,
   eligibleSubtotalMinor: number,
   eligibleQuantity: number,
-  options: { giftContractAvailable?: boolean } = {},
+  options: { giftContractAvailable?: boolean; tierCaps?: Record<string, PreviewTierCapSet> } = {},
 ): PreviewTierV2Evaluation {
   const evidence: string[] = [];
   if (!Number.isFinite(eligibleValue) || eligibleValue <= 0 || !Number.isFinite(eligibleSubtotalMinor) || eligibleSubtotalMinor <= 0) {
@@ -428,6 +430,7 @@ export function previewEvaluateTierV2(
   const basis = previewTierV2Basis(reward);
   const quantityPrecision = previewTierV2QuantityPrecision(reward);
   const mode = previewTierV2Mode(reward);
+  const tierCaps = options.tierCaps;
   const indexed = reward.tiers.map((tier, tierIndex) => ({ tier, tierIndex })).sort((a, b) => {
     const fa = previewTierV2Bounds(a.tier, basis).from ?? 0;
     const fb = previewTierV2Bounds(b.tier, basis).from ?? 0;
@@ -454,12 +457,41 @@ export function previewEvaluateTierV2(
       });
     }
   };
+  // Per-tier caps apply to a single matched tier's own money (never multiplied by repeats). An explicit
+  // per-benefit money cap trims that one component; the aggregate money cap then bounds the tier's total.
+  const capTierMoney = (tier: PreviewTierRow, tierPercentage: number, tierFixed: number): { percentage: number; fixed: number } => {
+    const set = tierCaps?.[tier.id];
+    if (!set) return { percentage: tierPercentage, fixed: tierFixed };
+    const components = previewTierV2Components(tier);
+    let percentage = tierPercentage;
+    let fixed = tierFixed;
+    if (components.percentage) {
+      const key = previewTierBenefitKey(tier.id, components.percentage);
+      const cap = set.benefitCaps[key];
+      if (cap && cap.unit === "money" && cap.amount !== null && percentage > cap.amount) percentage = cap.amount;
+    }
+    if (components.fixed) {
+      const key = previewTierBenefitKey(tier.id, components.fixed);
+      const cap = set.benefitCaps[key];
+      if (cap && cap.unit === "money" && cap.amount !== null && fixed > cap.amount) fixed = cap.amount;
+    }
+    if (set.aggregateMinor !== null && percentage + fixed > set.aggregateMinor) {
+      // Deterministic priority/order preserved: percentage first, then fixed consumes the remainder.
+      const total = Math.min(set.aggregateMinor, percentage + fixed);
+      percentage = Math.min(percentage, total);
+      fixed = Math.min(fixed, total - percentage);
+    }
+    return { percentage, fixed };
+  };
   if (mode === "final") {
     for (const { tier, tierIndex } of indexed) {
       if (!previewTierV2RangeContains(tier, basis, eligibleValue, quantityPrecision)) continue;
       const components = previewTierV2Components(tier);
-      if (components.percentage?.percentageBps != null) percentageTotal = previewApplyRate(eligibleSubtotalMinor, components.percentage.percentageBps);
-      fixedTotal = components.fixed?.amountMinor ?? 0;
+      let tierPercentage = components.percentage?.percentageBps != null ? previewApplyRate(eligibleSubtotalMinor, components.percentage.percentageBps) : 0;
+      let tierFixed = components.fixed?.amountMinor ?? 0;
+      ({ percentage: tierPercentage, fixed: tierFixed } = capTierMoney(tier, tierPercentage, tierFixed));
+      percentageTotal = tierPercentage;
+      fixedTotal = tierFixed;
       money = Math.min(eligibleSubtotalMinor, percentageTotal + fixedTotal);
       matchedTierIds.push(tier.id);
       collect(tier, tierIndex);
@@ -480,29 +512,38 @@ export function previewEvaluateTierV2(
         if (valueScaled < fromScaled) continue;
         matchedTierIds.push(tier.id);
         const components = previewTierV2Components(tier);
+        let tierPercentage = 0;
         if (components.percentage?.percentageBps != null) {
           // Covered quantity in actual quantum (10^-precision) units; +1 quantum keeps inclusive bounds.
           const coveredScaled = Math.max(0, Math.min(valueScaled, toScaled) - fromScaled + 1);
-          percentageTotal += coveredRateMinor(eligibleSubtotalMinor, coveredScaled, totalScaled, components.percentage.percentageBps);
+          tierPercentage = coveredRateMinor(eligibleSubtotalMinor, coveredScaled, totalScaled, components.percentage.percentageBps);
         }
-        fixedTotal += components.fixed?.amountMinor ?? 0;
+        let tierFixed = components.fixed?.amountMinor ?? 0;
+        ({ percentage: tierPercentage, fixed: tierFixed } = capTierMoney(tier, tierPercentage, tierFixed));
+        percentageTotal += tierPercentage;
+        fixedTotal += tierFixed;
         collect(tier, tierIndex);
         continue;
       }
       if (eligibleValue < from) continue;
       matchedTierIds.push(tier.id);
       const components = previewTierV2Components(tier);
+      let tierPercentage = 0;
       if (components.percentage?.percentageBps != null) {
         const coveredSpend = Math.max(0, Math.min(eligibleValue, to) - from + 1);
-        percentageTotal += previewApplyRate(coveredSpend, components.percentage.percentageBps);
+        tierPercentage = previewApplyRate(coveredSpend, components.percentage.percentageBps);
       }
-      fixedTotal += components.fixed?.amountMinor ?? 0;
+      let tierFixed = components.fixed?.amountMinor ?? 0;
+      ({ percentage: tierPercentage, fixed: tierFixed } = capTierMoney(tier, tierPercentage, tierFixed));
+      percentageTotal += tierPercentage;
+      fixedTotal += tierFixed;
       collect(tier, tierIndex);
     }
     money = Math.min(eligibleSubtotalMinor, percentageTotal + fixedTotal);
     if (matchedTierIds.length === 0) evidence.push("tier-v2:no-match");
     else evidence.push("tier-v2:cumulative", `tiers:${matchedTierIds.length}`);
   }
+  if (tierCaps && Object.keys(tierCaps).length > 0) evidence.push("tier-caps-applied");
   if (gifts.some((gift) => gift.authorization !== "authorized")) evidence.push("tier-v2-gift-pending");
   return { benefitMinor: Math.max(0, money), gifts, matchedTierIds, evidence };
 }

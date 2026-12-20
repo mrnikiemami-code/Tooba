@@ -1,0 +1,139 @@
+{
+  "task": "TOOBA-S11-A-OWNER-LIMITS-FORM-FINAL",
+  "generatedAt": "2026-12-20",
+  "verdict": "READY_FOR_ARCHITECT_REVIEW",
+  "gates": {
+    "L01": {
+      "status": "PASS",
+      "ruBrowser": "NOT_REACHABLE_IN_RUNTIME",
+      "summary": "Four approved sections render in order and are usable without clipping/overlap at 1440x900, 1280x800 and 390x844 (fa + en, real Chromium screenshots + DOM geometry). RU labels exist in the central catalog (fa/en/ru parity test); RU browser rendering is blocked by the active Language Registry (fa-IR/en-US only).",
+      "proof": [
+        "browser-evidence.json checks L01 x6 (present/within/ordered true, overflowX -17, FA headings بودجهٔ کمپین/محدودیت‌های عمومی/محدودیت مزایا/سقف تعهد تأمین‌کنندگان, EN headings Campaign budget/General limits/Benefit limits/Funder commitment caps)",
+        "screenshot-manifest.json l01-fa-1440/1280/390-limits.png, l01-en-1440/1280/390-limits.png, l01-ru-runtime-redirect.png",
+        "src/frontend/lib/i18n/promotion-limits-form-messages.test.ts: fa/en/ru maps same keys, four owner-approved sections in order for every locale"
+      ]
+    },
+    "L02": {
+      "status": "PASS",
+      "summary": "Budget limited/unlimited, explicit zero, invalid raw text retained and blocking, hidden-state preservation and roundtrip/cancel covered by model tests + live UI.",
+      "proof": [
+        "browser-evidence.json checks: budget limited 2,000,000 -> remaining 2,000,000; unlimited hides budget; switching back preserves 2,000,000; zero roundtrip -> remaining 0; invalid text stays invalid no NaN committed; restored after invalid",
+        "preview-limits-witnesses.test.ts: 20% of 2,000,000=400,000 -> own 300k -> order 250k -> budget 200k; zero budget -> no grant; resolver unlimited never coerces to zero; seed-from-legacy invents no caps",
+        "preview-model-final-preview.test.ts + preview-tier-v2.test.ts (design-preview suite 248/248): budget invalid/precision/overflow boundaries"
+      ]
+    },
+    "L03": {
+      "status": "PASS",
+      "summary": "All four general limits (max orders, per-customer usage, customer period, per-order monetary benefits sum) with boundaries, period facts, single order count, and the existing claim/coupon sub-row preserved.",
+      "proof": [
+        "browser-evidence.json checks: max-orders invalid kept then restored on blur; four customer periods selectable; claim code reveals uppercase coupon and auto hides it",
+        "preview-limits-witnesses.test.ts: usage counter N-1 vs N; no-grant order does not consume; periods distinct deterministic facts; validity boundary inclusive and timezone independent; per-order monetary cap bounds 120k+120k -> 200k",
+        "preview-model-rules/limits model tests (design-preview suite 248/248)"
+      ]
+    },
+    "L04": {
+      "status": "PASS",
+      "summary": "Every supported benefit family exposes its unit-appropriate cap with independent edits, honest typed legacy display and accepted family behavior unchanged.",
+      "proof": [
+        "browser-evidence.json checks: percentage, fixed, loyalty, tiered benefits authored; four benefit rows each with independent cap input; independent edits 300000 / 100000 / 50 pts / 300000; invalid cap shows limits error and clears on fix",
+        "design-preview suite (248/248) incl. preview-model-benefits, benefits-v2, gifts-unified, credit/loyalty/shipping financial, fixed-combination, quantity-condition (40/8), special price",
+        "preview-limits-witnesses.test.ts loyalty points base 20 cap 15 -> 15; cap 0 -> none; seller own remaining 100,000 caps maximal valid integer"
+      ]
+    },
+    "L05": {
+      "status": "PASS",
+      "ruBrowser": "NOT_REACHABLE_IN_RUNTIME",
+      "summary": "Quantity/spend tiers final vs cumulative, multi same-kind benefits, stable tier-benefit identity, per-tier aggregate money cap, clone/reorder/delete pruning proven in model; FA and EN browser representatives captured; RU parity in central catalog.",
+      "proof": [
+        "browser-evidence.json checks: 2 amount tiers final/cumulative authored; tier rows render with stable tier ids and tier cap inputs; tier benefit cap 100,000 and aggregate cap 250,000; tier representative fa; tier representative en",
+        "preview-limits-witnesses.test.ts: tier final 250k vs cumulative 350k (overall 300k), raw contribution vector [180k,450k]; tier caps stored by stable benefit key and pruned when emptied",
+        "screenshot-manifest.json l04-l05-limits-caps.png, l05-fa-tiers.png, l05-en-tiers.png"
+      ]
+    },
+    "L06": {
+      "status": "PASS",
+      "summary": "Funder rows derived from effective funding (platform, seller default, >=2 unique partners, no duplicates/orphans); per-benefit override plan; caps persisted per row with exact money formatting.",
+      "proof": [
+        "browser-evidence.json checks: shared plan platform 20 / seller 30 / partners 25+25 = 100%; per-benefit override authored 10/40/25/25 = 100%; funder rows derive platform + seller default + 2 unique partners, eligible 502; funder caps saved per row 500,000 / 100,000 / 60,000 / 40,000",
+        "preview-limits-witnesses.test.ts: seller default 100,000 independent per seller; A override 60,000 does not restrict B; named partner cap summed across benefits; funder-kind keys stable and identity-derived",
+        "preview-limits-funder-model.ts + preview-limits-funders.tsx"
+      ]
+    },
+    "L07": {
+      "status": "PASS",
+      "summary": "Authoritative Marketplace roster = 502 sellers queried live from Host read-only endpoint; exceptions dialog is the existing AppGridSelectionDialog consumer with 8-row real server paging, search, true total, read-only membership and one exception roundtrip; zero membership mutation.",
+      "proof": [
+        "browser-evidence.json checks: items=all resolves real roster (502 sellers); seller exceptions action visible with real roster; dialog 8 rows real paging, total 502, page 2 differs, search filters, read-only, one exception roundtrip persists (60,000); funder rows unchanged; eligible 502",
+        "network detail: POST /v1/admin/promotion-item-scopes/seller-roster and /resolve are the only non-GET requests (10 total); 0 PUT/PATCH/DELETE; 0 canonical writes/notifications",
+        "screenshot-manifest.json l07-seller-exceptions-dialog.png"
+      ]
+    },
+    "L08": {
+      "status": "PASS",
+      "summary": "Exact economic witnesses (monetary ladder, gift pack cost, provider split, seller cap rounding, points, deferred credit, special price, repeating) are proven by focused tests; live design-preview simulator reads the v2 resolver and honestly reports money-unavailable on an inactive draft instead of fabricating money.",
+      "proof": [
+        "preview-limits-witnesses.test.ts 16/16 pass (exact vectors from task §7)",
+        "design-preview suite 248/248 incl. credit/loyalty/gift/fixed/tier/special-price model tests",
+        "browser-evidence.json check L08: draft live simulator honestly reports sim-money-unavailable (not-active draft, no execution); L09 check: live funding renders rows for all 4 funders and reacts to edits"
+      ]
+    },
+    "L09": {
+      "status": "PASS",
+      "summary": "Simulator/fingerprint consume the single v2 resolver; stale legacy limits are not used as live defaults; material cap/funding edits change the fingerprint and selection, reverting restores it, and mere tab browsing does not change it.",
+      "proof": [
+        "browser-evidence.json checks: stale false -> true after qty edit -> false on reselect -> false after tab browse; live funding renders rows for all 4 funders, not blocked; funding edit breaks live simulation and restore recovers; material fingerprint: accepted seller excluded on budget change and restored on revert",
+        "preview-limits-witnesses.test.ts: resolver prefers v2 over stale legacy; unlimited never coerces to zero",
+        "preview-limits-model.ts + preview-model-final-preview.ts fingerprint"
+      ]
+    },
+    "L10": {
+      "status": "PASS",
+      "summary": "Save/reopen, duplicate, delete, cancel, invalid-off-tab blocking review, and legacy conversion/cancel all behave correctly in a real browser; the full walkthrough issues no canonical write, mutation or notification.",
+      "proof": [
+        "browser-evidence.json checks L10 x8 (save persists preview-only; reopen persists limits; Back cancels unsaved edit; invalid malformed cap persists across tabs, blocks review with notice, clears after fix; duplicate opens independent copy and saves distinct campaign-copy row; delete copy removes copy only; legacy notice + convert opens four v2 sections, Back cancels without converting)",
+        "network: total 81 requests, 71 GET, 10 POST to read-only /v1/admin/promotion-item-scopes/{resolve,seller-roster}, 0 PUT/PATCH/DELETE, 0 canonical writes/notifications"
+      ]
+    },
+    "L11": {
+      "status": "PASS",
+      "ruBrowser": "NOT_REACHABLE_IN_RUNTIME",
+      "summary": "Central fa/en/ru catalogs have identical key sets; FA/EN browser checks show labelled/aria-associated inputs, Persian digits/grouping, campaign currency suffix, no Persian leakage in EN, and zero console errors. RU browser rendering is unavailable in this runtime (registry active fa-IR/en-US only); RU catalog parity is proven by tests.",
+      "proof": [
+        "npm run test:promotion-i18n 14/14; npm run test:i18n 34/34",
+        "browser-evidence.json checks: limits fields associated with labels/aria + radiogroups labelled; EN page has no Persian leakage; locale fa/en text checks on limits+tiers; no console errors on the main walkthrough (consoleErrors [])",
+        "src/frontend/lib/i18n/promotion-limits-form-messages.test.ts"
+      ]
+    },
+    "L12": {
+      "status": "PASS",
+      "summary": "Existing design-preview regression suite unchanged and green (incl. 40/8, 50/8, 20/8, decimal, credit, loyalty, multi-partner); all eight accepted tabs open in the browser smoke.",
+      "proof": [
+        "design-preview *.test.ts suite 248/248 (28 files incl. preview-quantity-condition, preview-fixed-combination, preview-model-gifts-unified, preview-currency-model, preview-model-credit-financial, preview-model-loyalty-financial, preview-funding-model, preview-model-item-scope, preview-model-participation-review)",
+        "browser-evidence.json check: all eight accepted tabs open on the edit workspace"
+      ]
+    },
+    "L13": {
+      "status": "PASS",
+      "summary": "All eight AQ findings recorded with references; frontend guard baseline unchanged 23/9/15 (FE-BOUNDARY-001 pass, zero in-scope violation paths); all eight Host ArchitectureBoundaryTests pass; no guard/test/baseline edits.",
+      "proof": [
+        "npm run test:architecture: 11 tests, 8 pass, 3 known reds with actuals FE-FOLDER-001=23, FE-FOLDER-002=9, FE-SIZE=15 (same as baseline; violations list contains zero design-preview/promotion-limits paths)",
+        "dotnet test ArchitectureBoundaryTests --no-build: Passed 8, Failed 0, Skipped 0, Total 8",
+        "gates-receipts.json aq AQ01..AQ08"
+      ]
+    },
+    "L14": {
+      "status": "PASS",
+      "summary": "Runtime identity captured live: Next :3000 pid 31600 serving BUILD_ID MLiPiqnODOEEGVKAujcDX (built after last source edit), Host :5088 pid 37540 Marketplace edition / tooba_marketplace healthy; /fa and /en routes 200, /ru server 200 but browser rewrites to /fa per active registry; Git hygiene with only explicit in-scope files.",
+      "proof": [
+        "gates-receipts.json identity",
+        "curl /fa 200, /en 200, /health 200; GET /v1/languages active fa-IR/en-US",
+        "fast-forward push; remote SHA confirmed == local HEAD (recorded after push in ACCEPTANCE.md)"
+      ]
+    }
+  },
+  "ruCatalogParity": {
+    "fa_en_ru": "promotion-limits-form-messages.ts three maps equal keys, templates substitute named values, four approved sections in order per locale (tests in test:promotion-i18n)",
+    "runtimeReachable": false,
+    "reason": "DEV Language Registry (/v1/languages) has only fa-IR and en-US active; /ru route rewrites/redirects to /fa (browser observed pathname /fa/admin/promotions/design-preview, lang fa-IR, dir rtl, hasCyrillic false). No DB/registry mutation allowed."
+  }
+}

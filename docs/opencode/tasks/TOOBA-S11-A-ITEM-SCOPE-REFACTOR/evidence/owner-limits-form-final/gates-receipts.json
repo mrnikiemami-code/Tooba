@@ -1,0 +1,496 @@
+{
+  "task": "TOOBA-S11-A-OWNER-LIMITS-FORM-FINAL",
+  "generatedAt": "2026-12-20",
+  "branch": "opencode/iso-agents-002",
+  "repository": "mrnikiemami-code/Tooba",
+  "baseSha": "05a2e5fecd18200619fe32a234d91b5279667120",
+  "baseIsAncestor": true,
+  "taskCommitSha": "8d4fd28ab0df6d0d05012f9dbe9b09da804bab41",
+  "sourceIdentity": {
+    "method": "sha256 over sorted in-scope changed+added source file bytes (path\\n + bytes + \\n)",
+    "fileCount": 24,
+    "bytes": 403754,
+    "sha256": "1f5f0a4101ccbca27a68c8f72881be29776cadb5668b54650dcaa588bd5d738b",
+    "maxLoc": 758,
+    "newFilesLocSum": 2330,
+    "filesOver800Loc": []
+  },
+  "build": {
+    "command": "npm run build (official existing Fast Build; prebuild runs test:promotion-i18n)",
+    "officialRunsThisTask": 1,
+    "exitCode": 0,
+    "buildId": "MLiPiqnODOEEGVKAujcDX",
+    "buildIdMtime": "2026-12-20T11:30:23+03:30",
+    "compiledSuccessfully": true,
+    "staticPagesGenerated": "132/132",
+    "logReceipt": "C:/Users/User/AppData/Local/Temp/fb.log (kept local; *.log gitignored)",
+    "servedBy": "same Next :3000 (pid 31600, started 11:31:39 local, after BUILD_ID mtime); no second build, no repairs after build"
+  },
+  "runtime": {
+    "next": {
+      "pid": 31600,
+      "port": 3000,
+      "command": "next start",
+      "startedLocal": "2026-12-20 11:31:39",
+      "buildId": "MLiPiqnODOEEGVKAujcDX"
+    },
+    "host": {
+      "pid": 37540,
+      "wrapperPid": 39296,
+      "port": 5088,
+      "binary": ".tmp-dev-dual-edition/host/Tooba.Host.exe",
+      "contentRoot": "src/backend/Host/Tooba.Host",
+      "edition": "Marketplace",
+      "runId": "8c4c701ed93f4fb88a6b70599f5a6edb",
+      "hostSha": "00F7558D110C28E4E60A03156EF1EF4737DB572B770FA7DF8D013B190168E1D9",
+      "startedLocal": "2026-12-20 07:41:55",
+      "untouchedThisTask": true,
+      "health": "GET http://127.0.0.1:5088/health -> 200 {\"status\":\"ok\"}",
+      "logEvidence": ".tmp-dev-dual-edition/active.json edition=Marketplace; live stdout log references tooba_marketplace"
+    },
+    "database": "tooba_marketplace (Host run connection reference 'marketplace' in Marketplace edition run config)",
+    "languages": {
+      "endpoint": "GET http://127.0.0.1:5088/v1/languages",
+      "active": [
+        {
+          "code": "fa-IR",
+          "urlPrefix": "fa",
+          "direction": "rtl",
+          "isDefault": true
+        },
+        {
+          "code": "en-US",
+          "urlPrefix": "en",
+          "direction": "ltr",
+          "isDefault": false
+        }
+      ]
+    },
+    "routes": {
+      "/fa/admin/promotions/design-preview": 200,
+      "/en/admin/promotions/design-preview": 200,
+      "/ru/admin/promotions/design-preview": {
+        "http": 200,
+        "middlewareRewrite": "/admin/promotions/design-preview",
+        "browserOutcome": "redirected to /fa per active registry; RU not reachable at runtime"
+      }
+    },
+    "earlierEvidenceReused": {
+      "healthNext": "evidence/health-next-3000.json (pre-existing task evidence; live re-checked 200)",
+      "healthHost": "evidence/health-host-5088.json (pre-existing task evidence; live re-checked 200)"
+    }
+  },
+  "gates": [
+    {
+      "name": "typecheck",
+      "command": "npm run typecheck (tsc --noEmit)",
+      "exitCode": 0,
+      "result": "clean"
+    },
+    {
+      "name": "design-preview focused suite",
+      "command": "node --experimental-strip-types --test app/admin/promotions/design-preview/*.test.ts",
+      "files": 28,
+      "tests": 248,
+      "pass": 248,
+      "fail": 0
+    },
+    {
+      "name": "limits witnesses",
+      "command": "node --experimental-strip-types --test app/admin/promotions/design-preview/preview-limits-witnesses.test.ts",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0
+    },
+    {
+      "name": "test:promotion-i18n",
+      "command": "npm run test:promotion-i18n",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0
+    },
+    {
+      "name": "test:i18n",
+      "command": "npm run test:i18n",
+      "tests": 34,
+      "pass": 34,
+      "fail": 0
+    },
+    {
+      "name": "frontend test:architecture",
+      "command": "npm run test:architecture",
+      "tests": 11,
+      "pass": 8,
+      "fail": 3,
+      "exitCode": 1,
+      "status": "PRE_EXISTING_RED_NOT_A_CANDIDATE_REGRESSION",
+      "failing": [
+        "FE-FOLDER-001 (actual 23, baseline 23)",
+        "FE-FOLDER-002 (actual 9, baseline 9)",
+        "FE-SIZE (actual 15, baseline 15)"
+      ],
+      "inScopeViolationPaths": 0,
+      "passing": [
+        "FE-BOUNDARY: external code must not deep-import migrated feature internals",
+        "FE-BOUNDARY-001: no new shared→feature reverse imports beyond baseline",
+        "architecture guard files exist and package.json wires test:architecture",
+        "canonical discovery lists every on-disk frontend test file",
+        "package.json test scripts still invoke critical storefront suite",
+        "FE-SEO-001 characterization: home route remains async server entry with generateMetadata",
+        "FE-SEO-001 characterization: PDP and listing routes are not client-only entrypoints",
+        "FE-SEO-001 characterization: blog article page keeps server metadata capability"
+      ],
+      "guardEditsMade": false,
+      "baselineEditsMade": false
+    },
+    {
+      "name": "Host ArchitectureBoundaryTests",
+      "command": "dotnet test src/backend/Host/Tooba.Host.Tests/Tooba.Host.Tests.csproj --filter \"FullyQualifiedName~Tooba.Host.Tests.ArchitectureBoundaryTests\" --no-build",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "total": 8,
+      "tests": [
+        "Host_composes_modules_from_explicit_list",
+        "No_global_business_dbcontext_exists",
+        "Domain_does_not_reference_infrastructure_or_host",
+        "Application_does_not_reference_host",
+        "Module_infrastructure_does_not_reference_foreign_module_infrastructure_or_persistence",
+        "Non_host_projects_do_not_reference_foreign_module_infrastructure",
+        "Module_contracts_are_not_a_dumping_ground_or_persistence_leak",
+        "Building_blocks_do_not_depend_on_host_or_modules"
+      ],
+      "note": "Zero src/backend edits this task; ran against the verified current test binary (no Host rebuild/stop)."
+    },
+    {
+      "name": "single consolidated real-Chromium walkthrough",
+      "total": 52,
+      "pass": 51,
+      "fail": 1,
+      "failure": "L01-RU reachability probe only (see browser-evidence.json noteOnSoleFailure)",
+      "consoleErrors": 0,
+      "evidence": "browser-evidence.json"
+    }
+  ],
+  "noWriteTrace": {
+    "total": 81,
+    "nonGetCount": 10,
+    "readOnlyQueryRoutes": [
+      "POST /v1/admin/promotion-item-scopes/resolve",
+      "POST /v1/admin/promotion-item-scopes/seller-roster"
+    ],
+    "unexpectedNonGet": [],
+    "mutatingMethods": [],
+    "canonicalWrites": []
+  },
+  "graphify": {
+    "mode": "offline, GRAPHIFY_BACKEND=none, root graph local",
+    "orientationQueries": [
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify query \"promotion design-preview limits finalLimits budget caps tier benefits funding simulator\"",
+        "result": "graphify-out/graph.json (63752 nodes), BFS depth=2, 2595 nodes found, truncated to ~2000-token budget"
+      },
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify query \"design-preview limits form, simulation budget cap, reward capMinor, tier benefits\"",
+        "result": "63752 nodes, BFS depth=2, 2466 nodes found, truncated"
+      },
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify query \"design preview limits form budget general caps benefit tier caps funder commitments resolver\"",
+        "result": "63752 nodes, BFS depth=2, truncated"
+      },
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify query \"frontend source size guard thresholdNewFileLoc physicalLoc new oversized file\"",
+        "result": "63752 nodes, BFS depth=2, 276 nodes found, truncated"
+      },
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify query \"MoneyInput invalid text behavior in design system primitives\"",
+        "result": "63752 nodes, BFS depth=2, 2329 nodes found, truncated"
+      }
+    ],
+    "incrementalUpdate": [
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify update src/frontend/app/admin/promotions/design-preview --no-cluster",
+        "exitCode": 0,
+        "result": "128 files AST-extracted, Rebuilt (no clustering): 1752 nodes, 6776 edges (local scoped graph)"
+      },
+      {
+        "command": "GRAPHIFY_BACKEND=none graphify update src/frontend/lib/i18n --no-cluster",
+        "exitCode": 0,
+        "result": "49 files AST-extracted, Rebuilt (no clustering): 238 nodes, 472 edges (local scoped graph)"
+      }
+    ],
+    "note": "graphify-out/ is gitignored; generated local subdirectory graph output was removed after the update; no graph output committed. No cloud extraction used."
+  },
+  "aq": {
+    "AQ01": {
+      "meaning": "central multilingual architecture: registry culture + canonical resources, no feature-local language authority",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "New central catalog src/frontend/lib/i18n/promotion-limits-form-messages.ts holds fa/en/ru maps with identical key sets; resolved by registry culture (promotionLimitsFormMessagesFor), templates substitute named values",
+        "promotion-limits-form-messages.test.ts proves key parity, culture selection, ordered four approved sections per locale",
+        "No feature-local dictionary introduced; form consumes the central catalog through culture"
+      ],
+      "references": [
+        "src/frontend/lib/i18n/promotion-limits-form-messages.ts",
+        "src/frontend/lib/i18n/promotion-limits-form-messages.test.ts",
+        "npm run test:promotion-i18n 14/14"
+      ]
+    },
+    "AQ02": {
+      "meaning": "clean backend layering",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "Zero src/backend edits this task (the pre-existing dirty PartyDevelopmentSeedGateway.cs was not touched or committed)",
+        "Host ArchitectureBoundaryTests --no-build: 8/8 pass on current artifacts"
+      ],
+      "references": [
+        "gates Host ArchitectureBoundaryTests",
+        "git diff --name-only HEAD (no src/backend paths except pre-existing dirty file, excluded)"
+      ]
+    },
+    "AQ03": {
+      "meaning": "clean frontend layering / public import boundaries",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "All changes confined to app/admin/promotions/design-preview/* and lib/i18n/promotion-limits-form-messages*",
+        "FE-BOUNDARY-001 passes; new files import design-system through its public index and design-system/data-grid/types type-only",
+        "No new private cross-feature imports"
+      ],
+      "references": [
+        "npm run test:architecture FE-BOUNDARY-001 pass",
+        "preview-limits-funders.tsx:12-13, preview-limits-inputs.tsx:6"
+      ]
+    },
+    "AQ04": {
+      "meaning": "CQRS: actual endpoint -> owning handler contract; no invented write/authority",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "No backend endpoint, command or contract added; read-only item-scope resolve/seller-roster queries reused",
+        "Design-preview state is memory-only; full browser walkthrough produced 0 PUT/PATCH/DELETE and 0 canonical promotion/participation/notification writes",
+        "No settlement/loyalty/wallet/consent/valuation contract invented"
+      ],
+      "references": [
+        "browser-evidence.json network",
+        "noWriteTrace in gates-receipts.json"
+      ]
+    },
+    "AQ05": {
+      "meaning": "component reuse; no shared money/message/grid/pager/global-CSS contract edits",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "Zero modifications under src/frontend/design-system (MoneyInput, MessageBox, AppGridSelectionDialog, AppDataGrid, pager, DatePicker unchanged vs HEAD)",
+        "Seller exceptions reuse AppGridSelectionDialog + AppDataGrid pager/search and MoneyInput through public design-system imports",
+        "No global CSS or app-shell change"
+      ],
+      "references": [
+        "git diff --name-only HEAD -- src/frontend/design-system -> empty",
+        "preview-limits-funders.tsx:12"
+      ]
+    },
+    "AQ06": {
+      "meaning": "physical folder ownership",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "All 24 in-scope source files live under app/admin/promotions/design-preview/ (22) or lib/i18n/ (2)",
+        "FE-FOLDER-001=23 and FE-FOLDER-002=9 unchanged; violation sets contain zero design-preview/promotion-limits paths"
+      ],
+      "references": [
+        "npm run test:architecture",
+        "changedFiles in gates-receipts.json"
+      ]
+    },
+    "AQ07": {
+      "meaning": "responsibility/size: no new oversized files; shrink-only baseline untouched",
+      "result": "LOCALLY_EXECUTED_PASS_REQUIRES_ARCHITECT_AUDIT",
+      "findings": [
+        "All 24 in-scope files < 800 LOC (max 758: design-preview-screen.tsx; largest new file preview-limits-model.ts 497)",
+        "FE-SIZE=15 entries identical to baseline, zero in-scope paths",
+        "No guard/threshold/baseline/script edit"
+      ],
+      "references": [
+        "sourceIdentity in gates-receipts.json",
+        "npm run test:architecture FE-SIZE"
+      ]
+    },
+    "AQ08": {
+      "meaning": "module/Host separation: canonical Host architecture suite, all eight original tests",
+      "result": "LOCALLY_EXECUTED_PASS",
+      "findings": [
+        "dotnet test --filter FullyQualifiedName~Tooba.Host.Tests.ArchitectureBoundaryTests --no-build: Failed 0, Passed 8, Skipped 0, Total 8"
+      ],
+      "references": [
+        "gates Host ArchitectureBoundaryTests"
+      ]
+    }
+  },
+  "changedFiles": [
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/design-preview-screen.tsx",
+      "status": "modified",
+      "loc": 758,
+      "bytes": 45545
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits.tsx",
+      "status": "modified",
+      "loc": 171,
+      "bytes": 10664
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-campaign.ts",
+      "status": "modified",
+      "loc": 370,
+      "bytes": 16892
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-final-preview.test.ts",
+      "status": "modified",
+      "loc": 194,
+      "bytes": 13856
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-final-preview.ts",
+      "status": "modified",
+      "loc": 347,
+      "bytes": 19138
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-participation.ts",
+      "status": "modified",
+      "loc": 447,
+      "bytes": 25169
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-reward-definition.ts",
+      "status": "modified",
+      "loc": 346,
+      "bytes": 17796
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-rewards.ts",
+      "status": "modified",
+      "loc": 718,
+      "bytes": 37845
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-rules.ts",
+      "status": "modified",
+      "loc": 226,
+      "bytes": 11356
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-model-simulation.ts",
+      "status": "modified",
+      "loc": 730,
+      "bytes": 42617
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-tier-v2.ts",
+      "status": "modified",
+      "loc": 550,
+      "bytes": 29029
+    },
+    {
+      "path": "src/frontend/package.json",
+      "status": "modified",
+      "loc": 105,
+      "bytes": 13525
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits-benefits.tsx",
+      "status": "added",
+      "loc": 241,
+      "bytes": 12856
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits-funder-model.ts",
+      "status": "added",
+      "loc": 93,
+      "bytes": 4220
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits-funders.tsx",
+      "status": "added",
+      "loc": 160,
+      "bytes": 8769
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits-inputs.tsx",
+      "status": "added",
+      "loc": 203,
+      "bytes": 9588
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits-model.ts",
+      "status": "added",
+      "loc": 498,
+      "bytes": 25038
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-limits-witnesses.test.ts",
+      "status": "added",
+      "loc": 495,
+      "bytes": 28123
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-simulation-funder.ts",
+      "status": "added",
+      "loc": 67,
+      "bytes": 2872
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-simulation-party.ts",
+      "status": "added",
+      "loc": 62,
+      "bytes": 2647
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-simulation-settle.ts",
+      "status": "added",
+      "loc": 117,
+      "bytes": 5890
+    },
+    {
+      "path": "src/frontend/app/admin/promotions/design-preview/preview-simulation-types.ts",
+      "status": "added",
+      "loc": 98,
+      "bytes": 3813
+    },
+    {
+      "path": "src/frontend/lib/i18n/promotion-limits-form-messages.test.ts",
+      "status": "added",
+      "loc": 37,
+      "bytes": 1641
+    },
+    {
+      "path": "src/frontend/lib/i18n/promotion-limits-form-messages.ts",
+      "status": "added",
+      "loc": 259,
+      "bytes": 14865
+    }
+  ],
+  "diffStat": {
+    "trackedModifiedFiles": 12,
+    "addedFiles": 12,
+    "trackedInsertions": 850,
+    "trackedDeletions": 501
+  },
+  "constraintsHonored": [
+    "No new branch/worktree/port/DB/migration/Docker/reseed; existing Marketplace DEV :5088/:3000/tooba_marketplace preserved",
+    "No SingleStore edition switch and no Host restart; Host untouched (pid 37540 since 07:41:55 before task edits)",
+    "No backend/schema/Host change; excluded pre-existing dirty PartyDevelopmentSeedGateway.cs",
+    "No shared component (MoneyInput/MessageBox/AppGridSelectionDialog/DatePicker/AppGrid/data grid pager), app shell or global CSS edit",
+    "No silent change to gift, credit, loyalty, quantity precision, item scope, customer selector, claim/coupon, funding or seller participation rules; existing accepted tests unchanged and green",
+    "No guard/test/baseline/discovery edits; no new guards",
+    "One official Fast Build; one consolidated real-Chromium walkthrough; no prior receipt reused for changed inputs",
+    "No canonical business writes, real letters/participation requests or notifications from the design-preview",
+    "No Paperclip activation/model/budget/adapter change; no other agent woken",
+    "Raw screenshots/logs kept local (gitignored); graph output not committed"
+  ],
+  "knownLimitations": [
+    "RU browser rendering: NOT_REACHABLE_IN_RUNTIME (active Language Registry fa-IR/en-US only; /ru rewrites to /fa). RU catalog parity proven by tests; full RU visual parity in browser not claimed for this runtime.",
+    "L08 live simulator on an editable draft honestly shows sim-money-unavailable (draft is never active); exact money vectors are proven by focused tests (16/16 witnesses) and the simulator exposes the v2 resolver basis.",
+    "Design-preview remains draft-only: no production usage enforcement, settlement or seller dispatch is claimed. Real backend cap reservations, redemption, partner/valuation master, seller letter delivery and schema-1 economic execution remain separate contracts.",
+    "FE-FOLDER-001/002 and FE-SIZE baseline reds (23/9/15) are pre-existing branch debt; unchanged."
+  ]
+}
