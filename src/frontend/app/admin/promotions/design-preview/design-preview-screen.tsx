@@ -649,7 +649,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   description={description}
                   locale={locale}
                   messages={m}
-                  errors={errors}
                   onPatch={patch}
                   onDescriptionChange={setDescription}
                   ownerContext={ownerContext}

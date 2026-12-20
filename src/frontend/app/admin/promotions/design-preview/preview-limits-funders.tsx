@@ -140,6 +140,11 @@ export function PreviewLimitsFunders({
                   <td className="py-2 pe-2 align-middle">
                     <span className="text-foreground">{label(row.kind, row.partnerLabel)}</span>
                     {row.kind === "seller" ? <p className="text-[11px] text-muted">{m.funderDefaultHint}</p> : null}
+                    {row.kind === "seller" ? (
+                      <Button type="button" tone="secondary" className="min-h-8 shrink-0 px-2 text-[11px]"
+                        data-testid="promotion-preview-limits-seller-exceptions"
+                        disabled={!rosterQuery} onClick={() => setShowExceptions(true)}>{m.funderExceptions}</Button>
+                    ) : null}
                   </td>
                   <td className="py-2 align-middle">
                     <div className="flex items-center gap-2">
@@ -147,11 +152,7 @@ export function PreviewLimitsFunders({
                         ariaLabel={`${label(row.kind, row.partnerLabel)} · ${m.funderCap}`} placeholder={m.noLimit} suffix={currencyLabel || undefined}
                         invalidText={invalidCaps[key] ?? null} onInvalidTextChange={(text) => changeInvalid(key, text)}
                         onChange={(value, valid) => { if (valid) onLimits(previewUpsertFunderLimit(limits, row.kind, row.identityId, value)); }} />
-                      {row.kind === "seller" ? (
-                        <Button type="button" tone="secondary" className="min-h-8 shrink-0 px-2 text-[11px]"
-                          data-testid="promotion-preview-limits-seller-exceptions"
-                          onClick={() => setShowExceptions(true)}>{m.funderViewSellers}</Button>
-                      ) : null}
+
                     </div>
                   </td>
                 </tr>

@@ -15,7 +15,7 @@ import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { OWNER_CONDITIONS, OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_PAGE_SIZE, ownerMeta, ownerConditionLabel, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
 
-const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller"]);
+const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller", "market"]);
 
 export function OwnerConditionSelect({value,locale,allowQuantityCondition=false,onChange}:{value:OwnerConditionType|"";locale:Locale;allowQuantityCondition?:boolean;onChange:(value:OwnerConditionType)=>void}) {
 

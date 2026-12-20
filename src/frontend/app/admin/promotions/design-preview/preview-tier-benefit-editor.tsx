@@ -85,30 +85,21 @@ function QuantityBoundInput({
   onChange: (value: number | null) => void;
   messages: ReturnType<typeof promotionPreviewMessagesFor>;
 }) {
-  const [raw, setRaw] = useState<string | null>(null);
-  const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 6 }), [culture]);
-  const display = value === null ? "" : fmtQty.format(value);
   const unsupportedValue = value !== null && previewTierQuantityToScaled(value, precision) === null;
-  const effectiveInvalid = invalidText ?? (unsupportedValue ? messages.tierV2QuantityBoundsError : null);
+  const effectiveInvalid = invalidText !== null || unsupportedValue;
   return (
     <Field id={id} label={label}>
-      <Input type="text" inputMode={decimalAllowed ? "decimal" : "numeric"} dir="ltr" className="!text-center tabular-nums" data-testid={testId}
-        aria-invalid={effectiveInvalid ? true : undefined}
-        value={raw ?? display} placeholder={messages.dash}
-        onChange={(event) => {
-          const text = event.target.value;
-          setRaw(text);
-          const parsed = previewParseTierQuantityInput(text, precision);
-          if (parsed.kind === "empty") { onInvalidTextChange(null); onChange(null); return; }
-          if (parsed.kind === "valid") { onInvalidTextChange(null); onChange(parsed.value); return; }
-          onInvalidTextChange(messages.tierV2QuantityBoundsError);
-        }}
-        onBlur={() => {
-          if (raw === null) return;
-          const parsed = previewParseTierQuantityInput(raw, precision);
-          if (parsed.kind === "valid" || parsed.kind === "empty") setRaw(null);
+      <MoneyInput value={value} culture={culture} decimalPlaces={decimalAllowed ? precision : 0}
+        testId={testId} ariaLabel={label} placeholder={messages.dash} className="!text-center tabular-nums"
+        invalidText={invalidText} onInvalidTextChange={onInvalidTextChange}
+        onChange={(next, valid, canonical) => {
+          if (!valid) return;
+          const parsed = previewParseTierQuantityInput(canonical, precision);
+          if (parsed.kind === "empty") { onInvalidTextChange(null); onChange(null); }
+          else if (parsed.kind === "valid") { onInvalidTextChange(null); onChange(next); }
+          else onInvalidTextChange(canonical);
         }} />
-      {effectiveInvalid ? <p role="alert" className="mt-1 text-[11px] text-danger" data-testid={`${testId}-invalid`}>{effectiveInvalid}</p> : null}
+      {effectiveInvalid ? <p role="alert" className="mt-1 text-[11px] text-danger" data-testid={`${testId}-invalid`}>{messages.tierV2QuantityBoundsError}</p> : null}
     </Field>
   );
 }
@@ -126,7 +117,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
-  const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 6 }), [culture]);
+  const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: true, maximumFractionDigits: 6 }), [culture]);
   const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
   const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(), []);
   const v2 = previewTierIsV2(reward);
@@ -285,7 +276,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
     const overlaps = tiers.some((other) => other.id !== current.id && previewTierV2Overlaps(current, other, basis, validationPrecision));
     const invalidKey = Object.keys(invalidFields).find((key) => key.includes(current.id));
     if (issues.length > 0 || overlaps || invalidKey) {
-      const message = invalidKey ? (invalidFields[invalidKey] ?? m.moneyInvalidInput) : overlaps && !issues.includes("tier-v2-overlap") ? m.tierV2BoundsError : tierIssueMessage(issues);
+      const message = invalidKey ? (basis === "quantity" && /tier-(from|to)-/.test(invalidKey) ? m.tierV2QuantityBoundsError : m.moneyInvalidInput) : overlaps && !issues.includes("tier-v2-overlap") ? m.tierV2BoundsError : tierIssueMessage(issues);
       setLocalError(message);
       return;
     }

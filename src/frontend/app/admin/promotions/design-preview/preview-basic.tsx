@@ -58,14 +58,13 @@ function OwnerOwnerField({campaign, locale, messages, onPatch, previewMessages}:
   };
   return <div className="min-w-0 space-y-1">
     <span className="block text-sm font-medium">{messages.ownerLabel}</span>
-    <div className="flex min-w-0 flex-wrap items-start gap-2">
-      <div className="min-w-0 flex-1">
-        <OwnerReferencePicker kind="seller" single label={messages.ownerLabel} locale={locale} value={ownerRefs} onChange={onChange} triggerTone="secondary" triggerTestId="promotion-preview-owner" />
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="min-w-0">
+        <OwnerReferencePicker kind="seller" single label={messages.ownerLabel} locale={locale} value={ownerRefs} onChange={onChange} triggerLabel={ownerId ? resolved[ownerId] ?? previewMessages.fundingPayerSeller : previewMessages.fundingPayerSeller} triggerTone={ownerId ? "primary" : "secondary"} triggerTestId="promotion-preview-owner" />
       </div>
-      {ownerId ? <Button type="button" tone="ghost" onClick={()=>onPatch({ ownerSellerId: null })} data-testid="promotion-preview-owner-platform">{previewMessages.basicPlatformOwner}</Button> : null}
+      <Button type="button" tone={ownerId ? "secondary" : "primary"} aria-pressed={!ownerId} onClick={()=>{if(ownerId)onPatch({ ownerSellerId: null });}} data-testid="promotion-preview-owner-platform">{previewMessages.fundingPayerPlatform}</Button>
     </div>
     <p className="text-xs text-muted">{previewMessages.basicOwnerHint}</p>
-    <p className="text-xs text-muted">{ownerId?previewMessages.basicSellerOwner:previewMessages.basicPlatformOwner}</p>
   </div>;
 }
 
@@ -87,8 +86,8 @@ function FixedOwnerField({kind, sellerId, locale, messages, previewMessages}:{
   </div>;
 }
 
-export function PreviewBasic({campaign, description, locale, messages, errors, onPatch, onDescriptionChange, ownerContext, currencies, currencyStatus, onRetryCurrencies}:{
- campaign:PreviewCampaign; description:string; locale:PreviewLocale; messages:PreviewMessages; errors:readonly string[];
+export function PreviewBasic({campaign, description, locale, messages, onPatch, onDescriptionChange, ownerContext, currencies, currencyStatus, onRetryCurrencies}:{
+ campaign:PreviewCampaign; description:string; locale:PreviewLocale; messages:PreviewMessages;
  onPatch:(patch:Partial<PreviewCampaign>)=>void; onDescriptionChange:(value:string)=>void;
  ownerContext:PreviewOwnerContext; currencies:readonly AdminOfferCurrencyOption[]; currencyStatus:"loading"|"ready"|"unavailable"; onRetryCurrencies:()=>void;
 }) {
@@ -154,10 +153,9 @@ export function PreviewBasic({campaign, description, locale, messages, errors, o
             {previewMessagesForRegistry.combinable}
           </label>
           <p className="text-xs text-muted">{previewMessagesForRegistry.combinableHint}</p>
-          <p className="text-xs text-warning">{previewMessagesForRegistry.combinablePending}</p>
+          {campaign.combinableWithCampaigns ? <p className="text-xs text-warning">{previewMessagesForRegistry.combinablePending}</p> : null}
         </div>
       </div>
-      {errors.length>0?<ul className="mt-3 space-y-1" role="alert">{errors.map(error=><li key={error} className="text-xs text-danger">{error}</li>)}</ul>:null}
     </Card>
   </section>;
 }

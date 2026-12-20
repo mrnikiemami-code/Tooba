@@ -13,7 +13,7 @@ import { AppGridSelectionDialog } from "../../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
-import { PREVIEW_SET_PRICE_BUNDLES, previewBundleSupported, previewBundleApplicableNormal } from "./preview-model-set-price.ts";
+import { PREVIEW_SET_PRICE_BUNDLES, previewBundleSupported } from "./preview-model-set-price.ts";
 import { scopedHasOrdinarySelection } from "./preview-scoped-price-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../../lib/i18n/messages.ts";
@@ -32,7 +32,7 @@ import type { OwnerRef } from "./preview-owner-conditions.ts";
 import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 
 type SelectionKind = "offer" | "product" | "variant";
-type BundlePickerRow = { id: string; label: string; currentMinor: number };
+type BundlePickerRow = { id: string; label: string };
 type Central = ReturnType<typeof promotionPreviewMessagesFor>;
 type RefMessages = ReturnType<typeof promotionReferenceMessagesFor>;
 
@@ -194,14 +194,12 @@ function BundleSelectionDialog({ selected, currency, sellerId, locale, onClose, 
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const refM = promotionReferenceMessagesFor(registry.locale.culture);
-  const fmt = useMemo(() => new Intl.NumberFormat(registry.locale.culture), [registry.locale.culture]);
   const rows = useMemo<BundlePickerRow[]>(() => PREVIEW_SET_PRICE_BUNDLES.filter(bundle => previewBundleSupported(bundle) && bundle.currency === currency && (!sellerId || bundle.sellerPartyId === sellerId)).map(bundle => ({
-    id: bundle.id, label: resolveRegistryFixtureLabel(bundle.labels, registry, pm.spBundle), currentMinor: previewBundleApplicableNormal(bundle) ?? 0,
+    id: bundle.id, label: resolveRegistryFixtureLabel(bundle.labels, registry, pm.itemsBundleName),
   })), [currency, sellerId, registry, pm]);
   const columns = useMemo<GridColumnDef<BundlePickerRow>[]>(() => [
-    { id: "label", header: pm.spBundle, accessor: row => row.label, width: 360, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-    { id: "price", header: pm.spCurrent, accessor: row => fmt.format(row.currentMinor) + " " + currency, width: 170, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-  ], [pm, fmt, currency]);
+    { id: "label", header: pm.itemsBundleName, accessor: row => row.label, width: 560, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+  ], [pm]);
   const queryAdapter = useMemo(() => async (query: GridServerQuery) => {
     const term = (query.search ?? "").trim().toLocaleLowerCase();
     const filtered = rows.filter(row => row.label.toLocaleLowerCase().includes(term));

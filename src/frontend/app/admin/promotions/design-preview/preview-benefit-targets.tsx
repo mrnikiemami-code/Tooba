@@ -175,7 +175,7 @@ export function PreviewFixedValueFields({ reward, onChange, combination }: { rew
     : unavailable?.reason === "scope" || unavailable?.reason === "zero" ? m.fixedCombinationSelectItems
     : unavailable?.pending ? m.quantityScopePending
     : m.fixedCombinationNoProducts;
-  const unavailableIsError = mode === "combination" || unavailable?.reason === "too-many" || unavailable?.reason === "ambiguous";
+  const unavailableIsError = mode === "combination";
   const switchMode = (next: PreviewFixedMode) => {
     const quantities = next === "combination" && available
       ? previewSyncCombinationRows(design?.combinationQuantities, available.products)
@@ -231,7 +231,7 @@ export function PreviewFixedValueFields({ reward, onChange, combination }: { rew
     <div className="space-y-3" data-testid="promotion-preview-fixed-basis">
       <FixedRadioGroup<PreviewFixedMode> name={`${reward.id}-mode`} label={m.fixedModeLabel} testId="fixed-mode-radios"
         options={modeOptions} value={mode} onChange={switchMode} />
-      {unavailable ? (
+      {unavailable && mode === "combination" ? (
         <p role={unavailableIsError && !unavailable.pending ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${unavailableIsError && !unavailable.pending ? "border-danger/40 bg-danger/5 text-danger font-medium" : "border-border bg-secondary/30 text-muted"}`} data-testid={mode === "combination" ? "fixed-combination-blocked" : "fixed-combination-unavailable"}>
           {unavailableText}
         </p>

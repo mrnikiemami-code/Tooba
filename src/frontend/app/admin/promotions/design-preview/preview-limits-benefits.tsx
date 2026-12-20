@@ -258,9 +258,9 @@ export function PreviewLimitsBenefits({
   }
   const scale = 10 ** decimals;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-lg border border-border p-2">
       <table className="w-full min-w-0 table-fixed border-collapse text-sm" data-testid="promotion-preview-limits-benefits">
-        <colgroup><col className="w-auto" /><col className="w-28" /><col className="w-56" /></colgroup>
+        <colgroup><col className="w-auto" /><col className="w-24" /><col className="w-64" /></colgroup>
         <thead>
           <tr className="border-b border-border text-xs text-muted">
             <th className="py-1.5 text-start font-medium">{m.benefitColumn}</th>
@@ -268,11 +268,12 @@ export function PreviewLimitsBenefits({
             <th className="py-1.5 text-start font-medium">{m.capColumn}</th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row) => {
+        {rows.filter((row) => row.kind === "reward").map((parent) => (
+          <tbody key={parent.key} className="border-t-2 border-border" data-testid={`limit-benefit-group-${parent.reward.id}`}>
+          {rows.filter((row) => row.reward.id === parent.reward.id).map((row) => {
             if (row.kind === "reward") {
               return (
-                <tr key={row.key} className="border-b border-border/60 align-top" data-testid={`promotion-preview-limits-row-${row.reward.id}`}>
+                <tr key={row.key} className={`border-b border-border/60 align-top ${isTiered(row.reward) ? "bg-secondary/40 font-semibold" : ""}`} data-testid={`promotion-preview-limits-row-${row.reward.id}`}>
                   <td className="py-2 pe-2 align-middle text-foreground">{limitsBenefitLabel(row.reward, pm, fmt, currencyLabel)}</td>
                   <td className="py-2 pe-2 align-middle text-xs text-muted">{unitLabelOf(row.reward.kind, m)}</td>
                   <td className="py-2 align-middle">
@@ -295,7 +296,7 @@ export function PreviewLimitsBenefits({
                 : null;
             return (
               <tr key={row.key} className="border-b border-border/40 bg-secondary/20 align-top" data-testid={`promotion-preview-limits-tier-${row.reward.id}-${row.tier.id}`}>
-                <td className="py-2 pe-2 ps-5 align-middle text-xs text-foreground">
+                <td className="border-s-2 border-primary/40 py-2 pe-2 ps-5 align-middle text-xs text-foreground">
                   {title}{row.benefitLabel ? <span className="text-muted"> · {row.benefitLabel}</span> : null}
                 </td>
                 <td className="py-2 pe-2 align-middle text-xs text-muted">
@@ -327,7 +328,8 @@ export function PreviewLimitsBenefits({
               </tr>
             );
           })}
-        </tbody>
+          </tbody>
+        ))}
       </table>
     </div>
   );

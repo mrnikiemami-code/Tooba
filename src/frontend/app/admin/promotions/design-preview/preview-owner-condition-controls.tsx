@@ -1,10 +1,9 @@
 "use client";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
-import { previewLanguage } from "./preview-model-language.ts";
 import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import dayjs from "dayjs";
 import { AppConditionOperator, Field, Input } from "../../../../design-system";
-import { fromPersianDigits, toPersianDigits } from "../../../../lib/persian-digits";
+import { formatMoneyWhole, localizeDigits, moneyLocaleDigits, toAsciiNumberDigits } from "../../../../lib/i18n/money-input.ts";
 import { JalaliDatePicker } from "../../../../design-system/app-data-grid/jalali-date-picker";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerOperator, OwnerRef } from "./preview-owner-conditions.ts";
@@ -15,11 +14,14 @@ export function OwnerOperatorSelect({value, options, locale, onChange, disabled}
   return <AppConditionOperator label={promotionPreviewOwnerText(locale, "operator")} value={value} disabled={disabled}
     options={options.map(op=>({value:op,label:promotionPreviewOwnerText(locale, operatorLabelsKeys[op])}))} onChange={onChange}/>;
 }
-export function OwnerDecimalInput({label,value,locale,onChange,whole=false}: {label:string;value:string;locale:Locale;onChange:(value:string)=>void;whole?:boolean}) {
-  const fa=previewLanguage(locale) === "fa";
+export function OwnerDecimalInput({label,value,onChange,whole=false}: {label:string;value:string;locale:Locale;onChange:(value:string)=>void;whole?:boolean}) {
+  const {culture}=useRegistryLocale().locale;
+  const {group,decimal}=moneyLocaleDigits(culture);
+  const [integer="",fraction]=value.split(".");
+  const display=formatMoneyWhole(integer,culture)+(fraction===undefined?"":decimal+localizeDigits(fraction,culture));
   return <label className="grid min-w-0 gap-1 text-sm"><span>{label}</span>
-    <Input inputMode={whole?"numeric":"decimal"} dir="ltr" value={fa?toPersianDigits(value).replace(".", "٫"):value} onChange={event=>{
-      const next=fromPersianDigits(event.target.value).replace(/٫/g,".");
+    <Input inputMode={whole?"numeric":"decimal"} dir="ltr" value={display} onChange={event=>{
+      const next=toAsciiNumberDigits(event.target.value).split(group).join("").replace(decimal,".").replace(/٫/g,".");
       if((whole?/^\d*$/:/^\d*(?:\.\d*)?$/).test(next)) onChange(next);
     }}/>
   </label>;

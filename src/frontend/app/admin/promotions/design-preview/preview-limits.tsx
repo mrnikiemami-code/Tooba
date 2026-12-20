@@ -119,7 +119,7 @@ export function PreviewLimits({
       </div>
 
       {/* 1. بودجهٔ کمپین */}
-      <section className="space-y-3" data-testid="promotion-preview-limits-budget-section" aria-labelledby="limits-budget-heading">
+      <section className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid="promotion-preview-limits-budget-section" aria-labelledby="limits-budget-heading">
         <h3 id="limits-budget-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionBudget}</h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-end">
           <LimitsSegment name="limits-budget-mode" label={m.budgetMode} value={limits.budget.mode}
@@ -143,7 +143,7 @@ export function PreviewLimits({
       </section>
 
       {/* 2. محدودیت‌های عمومی */}
-      <section className="space-y-3" data-testid="promotion-preview-limits-general-section" aria-labelledby="limits-general-heading">
+      <section className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid="promotion-preview-limits-general-section" aria-labelledby="limits-general-heading">
         <h3 id="limits-general-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionGeneral}</h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <LimitsCountInput id="limits-max-orders" label={m.maxOrders} value={limits.maxOrders} testId="promotion-preview-limits-max-orders"
@@ -179,7 +179,7 @@ export function PreviewLimits({
       </section>
 
       {/* 3. محدودیت مزایا */}
-      <section className="space-y-3" data-testid="promotion-preview-limits-benefit-section" aria-labelledby="limits-benefit-heading">
+      <section className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid="promotion-preview-limits-benefit-section" aria-labelledby="limits-benefit-heading">
         <h3 id="limits-benefit-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionBenefit}</h3>
         <PreviewLimitsBenefits campaign={campaign} limits={limits} currencyLabel={currencyLabel} decimals={currencyDecimals}
           invalidCaps={invalidCaps} onInvalidCapChange={(key, text) => onInvalidCapChange?.(key, text)}
@@ -187,7 +187,7 @@ export function PreviewLimits({
       </section>
 
       {/* 4. سقف تعهد تأمین‌کنندگان */}
-      <section className="space-y-3" data-testid="promotion-preview-limits-funder-section" aria-labelledby="limits-funder-heading">
+      <section className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid="promotion-preview-limits-funder-section" aria-labelledby="limits-funder-heading">
         <h3 id="limits-funder-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionFunder}</h3>
         <PreviewLimitsFunders campaign={campaign} edition={edition} culture={registry.locale.culture} direction={registry.locale.direction}
           limits={limits} currencyLabel={currencyLabel} decimals={currencyDecimals} eligibleCount={eligibleCount}
