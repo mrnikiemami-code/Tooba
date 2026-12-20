@@ -752,7 +752,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   limitsInvalid={Object.keys(limitsInvalid).length > 0 || previewResolvedLimitIssues(draft).length > 0}
                   campaign={draft}
                   participation={simulatorParticipation?.consequence}
-                  activeScopeState={activeRuleScopeState}
+                  onNavigateLimits={() => setScreen("limits")}
                   materialFingerprint={simulatorParticipation?.fingerprint}
                   onSimulateResponse={(sellerId, state) => patch({ participation: { ...(draft.participation ?? {}), responses: { ...(draft.participation?.responses ?? {}), [sellerId]: state } } })}
                 />

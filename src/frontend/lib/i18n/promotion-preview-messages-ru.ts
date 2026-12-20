@@ -663,7 +663,7 @@ export const ru: PromotionPreviewMessages = {
   giftRepeatCapLabel: "Лимит повторов (необязательно)",
   giftRepeatNote: "При повторе количество каждого выбранного подарка умножается на число завершённых интервалов подходящих покупок.",
   giftChoiceFixedNote: "Покупатель выбирает один доступный подарок.",
-  giftModalTitleOffer: "Выбор подарочных товаров",
+  giftModalTitleOffer: "Выбрать предложения подарков",
   giftModalTitleBundle: "Выбор подарочных наборов",
   giftModalDescription: "Товары и наборы равнозначны; до 20 различных позиций, список кандидатов по 20 на страницу.",
   giftModalPendingOffer: "Допущенные предложения подарков пока недоступны.",

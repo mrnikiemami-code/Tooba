@@ -1,1 +1,27 @@
-{"base":"0af0870e7cb56b2fb70f06817c0c7a29314f1047","branch":"opencode/iso-agents-002","scope":"design-preview","requirements":["R01","R02","R03","R04","R05"],"acceptance":"NOT_RUN","automaticNextImplementationTask":"NONE"}
+{
+  "base": "0af0870e7cb56b2fb70f06817c0c7a29314f1047",
+  "branch": "opencode/iso-agents-002",
+  "scope": "design-preview",
+  "requirements": [
+    "R01",
+    "R02",
+    "R03",
+    "R04",
+    "R05"
+  ],
+  "acceptance": "NOT_RUN",
+  "automaticNextImplementationTask": "NONE",
+  "status": "SOURCE_CHECKS_PASSED_RUNTIME_NOT_RUN",
+  "focusedTests": {
+    "passed": 44,
+    "failed": 0
+  },
+  "shortGiftCheck": "PASS",
+  "architectureGuard": "NOT_RUN",
+  "typecheck": "NOT_RUN",
+  "build": "NOT_RUN",
+  "browserUat": "NOT_RUN",
+  "livePartnerDirectory": "MISSING_CONTRACT",
+  "liveGiftOfferDirectory": "MISSING_CONTRACT",
+  "simulation": "DESIGN_SAMPLE_INPUTS"
+}

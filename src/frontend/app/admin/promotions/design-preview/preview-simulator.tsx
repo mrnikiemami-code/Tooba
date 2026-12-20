@@ -6,7 +6,8 @@
  */
 
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, Field, Input, MessageBox, MoneyInput, Select } from "../../../../design-system";
+import { Trash2 } from "lucide-react";
+import { Badge, Button, Card, Field, Input, MessageBox, MoneyInput, SearchableSelect } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionLimitsFormMessagesFor } from "../../../../lib/i18n/promotion-limits-form-messages.ts";
@@ -17,10 +18,10 @@ import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-mes
 import { resolveRegistryFixtureLabel } from "../../../../lib/i18n/registry-locale-model.ts";
 import { previewParticipationConsequence, type PreviewParticipationConsequence, type PreviewParticipationIssueCode, type PreviewSellerResponse } from "./preview-model-participation.ts";
 import { partnerLabel as fundingPartnerLabel } from "./preview-funding-labels.ts";
-import { previewIsLegacyRuleModel } from "./preview-model-rules.ts";
-import { useSellerDisplayNames, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
+import { PreviewSimulatorBasketPicker } from "./preview-simulator-basket-picker.tsx";
 import {
-  PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioById, previewScenarioInputs,
+  PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioInputs,
   type PreviewScenario, type ScenarioBasketLine, type ScenarioKey,
 } from "./preview-model-scenarios.ts";
 import { PREVIEW_OFFERS, PREVIEW_SELLERS, PREVIEW_FIELD_OPTIONS } from "./preview-fixtures-catalog.ts";
@@ -50,7 +51,7 @@ function benefitFamilyKey(kind: string, giftMode?: string): ScenarioKey {
     case "shipping": return "familyShipping";
     case "deferred-credit": return "familyCashback";
     case "loyalty-points": return "familyLoyalty";
-    default: return "familyPercentage";
+    default: return "simUnknownValue";
   }
 }
 
@@ -62,14 +63,13 @@ const SIM_PARTICIPATION_ISSUES = {
   "participation-no-accepted-sellers": "participationIssueNoAccepted",
 } as const satisfies Record<PreviewParticipationIssueCode, keyof ReturnType<typeof promotionPreviewMessagesFor>>;
 
-function PreviewSimParticipationCard({ campaign, edition, participation, activeScopeState, materialFingerprint, onSimulateResponse }: { campaign: PreviewCampaign; edition: PreviewEdition; participation?: PreviewParticipationConsequence; activeScopeState?: ItemScopeResolutionState; materialFingerprint?: string; onSimulateResponse?: (sellerId: string, state: { response: PreviewSellerResponse; acceptedTermsFingerprint?: string }) => void }) {
+function PreviewSimParticipationCard({ campaign, edition, participation, materialFingerprint, onSimulateResponse }: { campaign: PreviewCampaign; edition: PreviewEdition; participation?: PreviewParticipationConsequence; materialFingerprint?: string; onSimulateResponse?: (sellerId: string, state: { response: PreviewSellerResponse; acceptedTermsFingerprint?: string }) => void }) {
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const s = promotionSimulatorMessagesFor(registry.locale.culture);
   const fmt = new Intl.NumberFormat(registry.locale.culture);
   const [simulate, setSimulate] = useState<string | null>(null);
   const consequence = participation ?? previewParticipationConsequence(campaign, edition);
-  const legacy = previewIsLegacyRuleModel(campaign);
   const sellerNames = useSellerDisplayNames(consequence.candidates.slice(0, 8).map(candidate => candidate.sellerId), registry.locale.culture);
   const nameOf = (sellerId: string) => {
     const candidate = consequence.candidates.find(row => row.sellerId === sellerId);
@@ -78,7 +78,6 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
   const included = consequence.accepted;
   const excluded = consequence.excluded;
   const countText = (value: number) => fmt.format(value);
-  const scopeReady = activeScopeState?.status === "ready" && activeScopeState.result.status === "valid";
   const simulateCandidate = simulate ? consequence.candidates.find(row => row.sellerId === simulate) ?? null : null;
   const setResponse = (sellerId: string, response: PreviewSellerResponse) => {
     if (!onSimulateResponse) return;
@@ -87,9 +86,11 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
       : { response });
     setSimulate(null);
   };
+  if (consequence.mode !== "platform" || consequence.candidates.length === 0 || !onSimulateResponse) return null;
   return (
-    <Card className="!p-3">
-      <div data-testid="promotion-preview-sim-participation">
+    <details className="rounded-ds border border-border bg-surface px-3 py-2">
+      <summary className="cursor-pointer text-sm font-medium">{s.simResponseTitle}</summary>
+      <div className="mt-3" data-testid="promotion-preview-sim-participation">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">{pm.simParticipationTitle}</p>
           <Badge tone={consequence.mode === "platform" ? "info" : "neutral"}>
@@ -111,25 +112,6 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
         ) : (
           <p className="mt-1 text-xs text-muted">{consequence.mode === "seller-owned" ? pm.participationSellerOwnedStatus : pm.participationStoreStatus}</p>
         )}
-        <div className="mt-2 border-t border-border pt-2">
-          <p className="text-sm font-semibold text-foreground">{pm.simScopeTitle}</p>
-          {legacy ? (
-            <p className="mt-1 text-xs text-warning">{pm.simScopeLegacyNote}</p>
-          ) : (
-            <div className="mt-1 space-y-0.5 text-xs" data-testid="sim-scope-status">
-              <p className="text-muted">
-                {pm.simScopeItemsTitle}: <span className="font-bold text-foreground">
-                  {activeScopeState?.status === "loading" || !activeScopeState ? pm.itemsLoading : scopeReady ? pm.itemsStatusValid : pm.scopeUnavailable}
-                </span>
-                {scopeReady ? " · " + promotionPreviewText(pm.simScopeCounts, {
-                  products: countText(activeScopeState!.result.productCount),
-                  offers: countText(activeScopeState!.result.offerCount),
-                  sellers: countText(activeScopeState!.result.sellerCount),
-                }) : ""}
-              </p>
-            </div>
-          )}
-        </div>
         {/* Scenario-only seller response simulation — never in the business form, never on the
             seller's behalf in the real workflow. Changes local preview sample data only. */}
         {consequence.mode === "platform" && onSimulateResponse && consequence.candidates.length > 0 ? (
@@ -164,31 +146,30 @@ function PreviewSimParticipationCard({ campaign, edition, participation, activeS
           ) : null}
         />
       </div>
-    </Card>
+    </details>
   );
 }
 
 export function PreviewSimulator({
-  currency, edition, campaign, participation, activeScopeState, materialFingerprint, onSimulateResponse, limitsInvalid = false,
+  currency, edition, campaign, participation, materialFingerprint, onSimulateResponse, limitsInvalid = false, onNavigateLimits,
 }: {
   currency: string;
   edition: PreviewEdition;
   campaign?: PreviewCampaign;
   participation?: PreviewParticipationConsequence;
-  activeScopeState?: ItemScopeResolutionState;
   materialFingerprint?: string;
   onSimulateResponse?: (sellerId: string, state: { response: PreviewSellerResponse; acceptedTermsFingerprint?: string }) => void;
   limitsInvalid?: boolean;
+  onNavigateLimits?: () => void;
 }) {
   const registry = useRegistryLocale();
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);
   const lm = promotionLimitsFormMessagesFor(culture);
   const s = promotionSimulatorMessagesFor(culture);
-  const [scenarioId, setScenarioId] = useState(PREVIEW_SCENARIOS[0]!.id);
-  const [inputs, setInputs] = useState<Inputs>(() => freshInputs(PREVIEW_SCENARIOS[0]!));
+  const [inputs, setInputs] = useState<Inputs>(() => ({ ...freshInputs(PREVIEW_SCENARIOS[0]!), basket: [] }));
   const [invalidInputs, setInvalidInputs] = useState<Record<string, string>>({});
-  const scenario = previewScenarioById(scenarioId)!;
+  const [pickingItems, setPickingItems] = useState(false);
   const fmt = useMemo(() => new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }), [culture]);
   const currencyLabel = resolveRegistryFixtureLabel(PREVIEW_FIELD_OPTIONS.currency?.find(row => row.id === PREVIEW_STORE_CURRENCY)?.labels ?? {}, registry, currency);
   const fmtMoney = (amount: number) => `${fmt.format(amount)} ${currencyLabel}`;
@@ -202,7 +183,7 @@ export function PreviewSimulator({
     [campaign, inputs, edition, limitsInvalid]);
   const evaluated = Object.keys(invalidInputs).length === 0 && simulation?.status === "evaluated" ? simulation : null;
   const blockedCopy: Record<PreviewSimulatorBlocker, string> = {
-    "invalid-limits": `${lm.invalidLimits} — ${lm.limitsInvalidSimNote}`, currency: s.simCurrencyUnavailable, "customer-target": s.simCustomerUnavailable,
+    "invalid-limits": lm.invalidLimits, currency: s.simCurrencyUnavailable, "customer-target": s.simCustomerUnavailable,
     "item-selection": s.simItemsUnavailable, shipping: s.simShippingUnavailable, basket: s.simBasketUnavailable,
   };
   const blockedMessage = Object.keys(invalidInputs).length > 0 ? m.moneyInvalidInput
@@ -221,13 +202,17 @@ export function PreviewSimulator({
   const changeInvalid = (key: string, value: string | null) => setInvalidInputs(previous => {
     const next = { ...previous }; if (value === null) delete next[key]; else next[key] = value; return next;
   });
-  const apply = (next: PreviewScenario) => { setScenarioId(next.id); setInputs(freshInputs(next)); setInvalidInputs({}); };
   const edit = (patch: Partial<Inputs>) => setInputs(current => ({ ...current, ...patch }));
   const editLine = (index: number, patch: Partial<ScenarioBasketLine>) =>
     setInputs(current => ({ ...current, basket: current.basket.map((line, itemIndex) => itemIndex === index ? { ...line, ...patch } : line) }));
-  const addLine = (offerId: string) => {
-    const offer = PREVIEW_OFFERS.find(item => item.id === offerId);
-    if (offer) edit({ basket: [...inputs.basket, { offerId, variantId: "variant-1", sellerId: offer.sellerPartyId, quantity: 1, unit: "piece", unitPriceMinor: offer.unitPriceMinor }] });
+  const addLines = (offerIds: readonly string[]) => {
+    setInputs(current => {
+      const existing = new Set(current.basket.map(line => line.offerId));
+      const additions: ScenarioBasketLine[] = PREVIEW_OFFERS.filter(offer => offerIds.includes(offer.id) && !existing.has(offer.id))
+        .map(offer => ({ offerId: offer.id, variantId: "variant-1", sellerId: offer.sellerPartyId, quantity: 1, unit: "piece", unitPriceMinor: offer.unitPriceMinor }));
+      return { ...current, basket: [...current.basket, ...additions] };
+    });
+    setPickingItems(false);
   };
   const removeLine = (index: number) => {
     edit({ basket: inputs.basket.filter((_, itemIndex) => itemIndex !== index) });
@@ -251,7 +236,7 @@ export function PreviewSimulator({
     <section className="min-w-0 space-y-4" data-testid="promotion-preview-simulator">
       <header>
         <h2 className="text-lg font-bold text-foreground">{s.title}</h2>
-        <p className="mt-1 text-sm text-muted">{s.sampleNote}</p>
+        <p className="mt-1 text-sm text-muted">{s.sampleNote} {s.simBasketSourceNote}</p>
       </header>
 
       <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -259,17 +244,15 @@ export function PreviewSimulator({
           <Card className="!p-4" data-testid="promotion-preview-sim-basket">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold">{s.basket}</h3>
-              <div className="min-w-0 sm:w-64">
-                <Field id="sim-add-offer" label={s.addLine}>
-                  <Select value="" onChange={event => { if (event.target.value) addLine(event.target.value); }}>
-                    <option value="">{m.add}</option>
-                    {PREVIEW_OFFERS.filter(offer => !inputs.basket.some(line => line.offerId === offer.id)).map(offer => (
-                      <option key={offer.id} value={offer.id}>{resolveRegistryFixtureLabel(offer.labels, registry, s.simUnknownValue)}</option>
-                    ))}
-                  </Select>
-                </Field>
+              <div className="flex gap-2">
+                {inputs.basket.length > 0 ? <Button type="button" tone="ghost" onClick={() => {
+                  edit({ basket: [] });
+                  setInvalidInputs(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith("line-"))));
+                }}>{s.simClearBasket}</Button> : null}
+                <Button type="button" tone="secondary" data-testid="sim-add-offer" onClick={() => setPickingItems(true)}>{s.addLine}</Button>
               </div>
             </div>
+            {pickingItems ? <PreviewSimulatorBasketPicker selectedIds={inputs.basket.map(line => line.offerId)} onClose={() => setPickingItems(false)} onConfirm={addLines} /> : null}
             <div className="divide-y divide-border rounded-lg border border-border">
               {inputs.basket.map((line, index) => {
                 const offer = PREVIEW_OFFERS.find(row => row.id === line.offerId);
@@ -285,16 +268,17 @@ export function PreviewSimulator({
                       onInvalidTextChange={value => changeInvalid(key, value)}
                       onChange={(value, valid, canonical) => { if (valid && value !== null && value > 0) editLine(index, { quantity: value }); else if (valid) changeInvalid(key, canonical || " "); }} />
                   </Field>
-                  <Button type="button" tone="ghost" className="text-danger" onClick={() => removeLine(index)}>{s.removeLine}</Button>
+                  <Button type="button" tone="ghost" className="!h-11 !min-h-11 !w-9 !p-0 text-muted hover:!text-danger" aria-label={s.removeLine} title={s.removeLine} onClick={() => removeLine(index)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                 </div>;
               })}
               {inputs.basket.length === 0 ? <p className="p-4 text-sm text-muted">{s.simBasketUnavailable}</p> : null}
             </div>
             <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
               <Field id="sim-ship-method" label={s.simShippingMethod}>
-                <Select value={inputs.shipping.method} onChange={event => edit({ shipping: { ...inputs.shipping, method: event.target.value } })}>
-                  {(PREVIEW_FIELD_OPTIONS.shippingMethod ?? []).map(row => <option key={row.id} value={row.id}>{labelOf("shippingMethod", row.id)}</option>)}
-                </Select>
+                <SearchableSelect value={inputs.shipping.method} label={s.simShippingMethod} placeholder={s.simUnknownValue}
+                  options={(PREVIEW_FIELD_OPTIONS.shippingMethod ?? []).map(row => ({ value: row.id, label: labelOf("shippingMethod", row.id) }))}
+                  searchLabel={s.simSearch} emptyLabel={s.simEmpty} fitViewport
+                  onChange={value => edit({ shipping: { ...inputs.shipping, method: value } })} />
               </Field>
               <Field id="sim-ship-cost" label={s.shippingBase}>
                 <MoneyInput value={inputs.shipping.costMinor} culture={culture} decimalPlaces={0} suffix={currencyLabel}
@@ -310,42 +294,38 @@ export function PreviewSimulator({
             <h3 className="mb-3 text-base font-semibold">{s.customer}</h3>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <Field id="sim-customer" label={s.customerPick}>
-                <Select value={inputs.customerId} data-testid="promotion-preview-sim-customer-select" onChange={event => edit({ customerId: event.target.value, unknownFacts: inputs.unknownFacts.filter(field => !["firstPurchase", "membershipTier", "lifetimeOrderCount", "lifetimeSpend"].includes(field)) })}>
-                  {PREVIEW_SCENARIO_CUSTOMERS.map(row => <option key={row.id} value={row.id}>{resolveRegistryFixtureLabel(row.labels, registry, s.simUnknownValue)}</option>)}
-                </Select>
+                <SearchableSelect value={inputs.customerId} label={s.customerPick} placeholder={s.simUnknownValue}
+                  options={PREVIEW_SCENARIO_CUSTOMERS.map(row => ({ value: row.id, label: resolveRegistryFixtureLabel(row.labels, registry, s.simUnknownValue) }))}
+                  searchLabel={s.simSearch} emptyLabel={s.simEmpty} fitViewport testId="promotion-preview-sim-customer-select"
+                  onChange={value => edit({ customerId: value, unknownFacts: inputs.unknownFacts.filter(field => !["firstPurchase", "membershipTier", "lifetimeOrderCount", "lifetimeSpend"].includes(field)) })} />
               </Field>
               <Field id="sim-payment" label={previewFactLabel("paymentMethod", culture)}>
-                <Select value={inputs.paymentMethod} onChange={event => edit({ paymentMethod: event.target.value, unknownFacts: inputs.unknownFacts.filter(field => field !== "paymentMethod") })}>
-                  <option value="">{s.simUnknownValue}</option>
-                  {(PREVIEW_FIELD_OPTIONS.paymentMethod ?? []).map(row => <option key={row.id} value={row.id}>{labelOf("paymentMethod", row.id)}</option>)}
-                </Select>
+                <SearchableSelect value={inputs.paymentMethod} label={previewFactLabel("paymentMethod", culture)} placeholder={s.simUnknownValue}
+                  options={[{ value: "", label: s.simUnknownValue }, ...(PREVIEW_FIELD_OPTIONS.paymentMethod ?? []).map(row => ({ value: row.id, label: labelOf("paymentMethod", row.id) }))]}
+                  searchLabel={s.simSearch} emptyLabel={s.simEmpty} fitViewport
+                  onChange={value => edit({ paymentMethod: value, unknownFacts: inputs.unknownFacts.filter(field => field !== "paymentMethod") })} />
               </Field>
               <Field id="sim-market" label={previewFactLabel("market", culture)}>
-                <Select value={market} onChange={event => edit({ market: event.target.value })}>
-                  <option value="IR">{labelOf("market", "iran")}</option><option value="AE">{labelOf("market", "uae")}</option>
-                </Select>
+                <SearchableSelect value={market} label={previewFactLabel("market", culture)} placeholder={s.simUnknownValue}
+                  options={[{ value: "IR", label: labelOf("market", "iran") }, { value: "AE", label: labelOf("market", "uae") }]}
+                  searchLabel={s.simSearch} emptyLabel={s.simEmpty} fitViewport
+                  onChange={value => edit({ market: value })} />
               </Field>
               <Field id="sim-channel" label={previewFactLabel("salesChannel", culture)}>
-                <Select value={inputs.channel} onChange={event => edit({ channel: event.target.value })}>
-                  {(PREVIEW_FIELD_OPTIONS.salesChannel ?? []).map(row => <option key={row.id} value={row.id}>{labelOf("salesChannel", row.id)}</option>)}
-                </Select>
+                <SearchableSelect value={inputs.channel} label={previewFactLabel("salesChannel", culture)} placeholder={s.simUnknownValue}
+                  options={(PREVIEW_FIELD_OPTIONS.salesChannel ?? []).map(row => ({ value: row.id, label: labelOf("salesChannel", row.id) }))}
+                  searchLabel={s.simSearch} emptyLabel={s.simEmpty} fitViewport
+                  onChange={value => edit({ channel: value })} />
               </Field>
               {campaign?.claimPolicy === "code" ? <Field id="sim-coupon" label={previewFactLabel("couponCode", culture)}>
                 <Input value={inputs.coupon} dir="ltr" data-testid="promotion-preview-sim-coupon" onChange={event => edit({ coupon: event.target.value.toUpperCase(), unknownFacts: inputs.unknownFacts.filter(field => field !== "couponCode") })} />
               </Field> : null}
             </div>
           </Card>
-          <Card className="!p-3" data-testid="promotion-preview-sim-scenario">
-            <Field id="sim-scenario" label={s.scenario} hint={s.scenarioHint}>
-              <Select value={scenarioId} data-testid="promotion-preview-sim-scenario-select" onChange={event => apply(previewScenarioById(event.target.value) ?? scenario)}>
-                {PREVIEW_SCENARIOS.map(row => <option key={row.id} value={row.id}>{text(row.titleKey)}</option>)}
-              </Select>
-            </Field>
-            <Button type="button" tone="secondary" className="mt-2" onClick={() => apply(scenario)}>{s.applyScenario}</Button>
-          </Card>
+
         </div>
 
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3 xl:self-start">
           <Card className="!p-4" data-testid="promotion-preview-sim-financial">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <h3 className="text-base font-semibold">{s.simResultTitle}</h3>
@@ -354,6 +334,7 @@ export function PreviewSimulator({
               </Badge>
             </div>
             {blockedMessage ? <p className="mt-3 text-sm text-warning" data-testid={limitsInvalid ? "promotion-preview-sim-limits-invalid" : "promotion-preview-sim-unavailable"}>{blockedMessage}</p> : null}
+            {limitsInvalid && onNavigateLimits ? <Button type="button" tone="secondary" className="mt-3" onClick={onNavigateLimits}>{s.simFixLimits}</Button> : null}
             {rejectionMessage ? <p className="mt-3 text-sm text-muted">{rejectionMessage}</p> : null}
             {result && !uncertain ? <>
               <dl className="space-y-2 py-3 text-sm">
@@ -367,7 +348,7 @@ export function PreviewSimulator({
                 <strong className="text-lg tabular-nums text-primary" data-testid="promotion-preview-sim-payable">{payable === null ? m.dash : fmtMoney(payable)}</strong>
               </div>
               <p className="mt-2 text-xs text-muted" data-testid="promotion-preview-sim-tax">{s.taxNotCalculated}</p>
-            </> : <p className="mt-3 text-sm text-muted">{s.simNoResult}</p>}
+            </> : !blockedMessage && !rejectionMessage ? <p className="mt-3 text-sm text-muted">{s.simNoResult}</p> : null}
             {evaluated ? <p className="mt-2 text-xs text-muted">{s.simTestDate}: {new Intl.DateTimeFormat(culture, { dateStyle: "medium" }).format(new Date(evaluated.nowIso))}</p> : null}
           </Card>
 
@@ -379,6 +360,15 @@ export function PreviewSimulator({
                 return <div key={row.rewardId} className="space-y-1 py-2 text-sm">
                   <div className="flex justify-between gap-2"><span>{text(benefitFamilyKey(row.kind))}</span><strong className="tabular-nums">{row.points !== null ? `${fmt.format(row.points)} ${s.pointsDeferred}` : row.benefitMinor > 0 ? fmtMoney(row.benefitMinor) : m.dash}</strong></div>
                   {giftCount > 0 ? <p className="text-xs text-muted">{s.giftSelection}: {fmt.format(giftCount)}</p> : null}
+                  {(row.giftItems ?? []).map(gift => <p key={gift.key} className="text-xs text-muted">{gift.productTitle} × {fmt.format(gift.quantity)}</p>)}
+                  {row.giftCostMinor !== undefined && row.giftFunding ? <div className="rounded-lg bg-secondary/30 p-2 text-xs">
+                    <p className="flex justify-between gap-2 font-semibold"><span>{s.simGiftCost}</span><span>{fmtMoney(row.giftCostMinor)}</span></p>
+                    {row.giftSellerFundingReconciled === false || row.giftPartnerFundingReconciled === false ? <p className="text-warning">{s.simMoneyUnreconciled}</p> : [
+                      { label: m.fundingPayerPlatform, amount: row.giftFunding.platformMinor },
+                      { label: m.fundingPayerSeller, amount: row.giftFunding.sellerMinor },
+                      ...(row.giftPartnerAttribution ?? []).map(partner => ({ label: fundingPartnerLabel(partner.partnerId, registry, m), amount: partner.amountMinor })),
+                    ].filter(part => part.amount > 0).map((part, index) => <p key={index} className="flex justify-between gap-2"><span>{part.label}</span><span>{fmtMoney(part.amount)}</span></p>)}
+                  </div> : giftCount > 0 ? <p className="text-xs text-warning">{m.fundingGiftUnvalued}</p> : null}
                   {row.giftChoice?.status === "pending" ? <p className="text-xs text-warning">{s.simGiftPending}</p> : null}
                   {row.kind === "deferred-credit" ? <p className="text-xs text-muted">{s.cashbackDeferred}</p> : null}
                 </div>;
@@ -386,7 +376,7 @@ export function PreviewSimulator({
             </div>
           </Card> : null}
 
-          {summary && result ? <Card className="!p-4" data-testid="promotion-preview-sim-actual-money">
+          {summary && result && summary.benefitMinor > 0 ? <Card className="!p-4" data-testid="promotion-preview-sim-actual-money">
             <h3 className="font-semibold">{s.simMoneyTitle}</h3>
             {hasBenefits && summary.reconciled ? <>
               <p className="my-2 flex justify-between gap-2 text-sm"><span>{s.simMoneyBenefit}</span><strong className="tabular-nums">{fmtMoney(summary.benefitMinor)}</strong></p>
@@ -404,7 +394,7 @@ export function PreviewSimulator({
         </div>
       </div>
 
-      {campaign ? <PreviewSimParticipationCard campaign={campaign} edition={edition} participation={participation} activeScopeState={activeScopeState} materialFingerprint={materialFingerprint} onSimulateResponse={onSimulateResponse} /> : null}
+      {campaign ? <PreviewSimParticipationCard campaign={campaign} edition={edition} participation={participation} materialFingerprint={materialFingerprint} onSimulateResponse={onSimulateResponse} /> : null}
     </section>
   );
 }

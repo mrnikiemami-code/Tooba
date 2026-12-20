@@ -123,7 +123,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
   const realAdapter = useMemo(() => createGiftSelectionAdapter(), []);
   const items = reward.design?.giftItems ?? [];
-  const [sampleMode, setSampleMode] = useState(() => realAdapter.contractStatus.status === "blocked" && items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL));
+  const sampleMode = realAdapter.contractStatus.status === "blocked" && items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL);
   const sampleAdapter = useMemo(() => createGiftDesignSampleAdapter(culture), [culture]);
   const adapter = sampleMode ? sampleAdapter : realAdapter;
   const [page, setPage] = useState(1);
@@ -237,7 +237,6 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
       <p className="text-xs text-muted">{m.giftValuationPerGiftHint}</p>
       <div className="flex flex-wrap items-center justify-between gap-2" data-testid="gift-pending-note">
         <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : ((source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer) + " " + m.giftPendingInventoryNote)}</p>
-        {items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL) ? <Button type="button" tone="ghost" className="min-h-8 px-2 text-xs" data-testid="gift-sample-toggle" onClick={() => { if (sampleMode) updateItems([]); setSampleMode(!sampleMode); setModalError(null); }}>{sampleMode ? m.giftDesignRealList : m.giftDesignSampleList}</Button> : null}
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border" data-testid="gift-selected-table-wrap">

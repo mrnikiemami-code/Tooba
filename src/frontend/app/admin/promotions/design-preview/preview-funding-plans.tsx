@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Badge, Button, Dialog, Field, Input, MessageBox, SearchableSelect, Select } from "../../../../design-system";
+import { localizeDigits, moneyLocaleDigits, toAsciiNumberDigits } from "../../../../lib/i18n/money-input.ts";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
@@ -178,9 +179,9 @@ export function PlanEditor({
                       <Input type="text" inputMode="decimal" dir="ltr" className="!h-11 !min-h-11 !w-full !text-center tabular-nums"
                         aria-label={messages.fundingShareField} aria-invalid={Boolean(issue) || undefined}
                         data-testid={`${testId}-row-${row.id}-share`}
-                        value={row.shareRaw ?? (row.shareBps === null ? "" : String(row.shareBps / 100))}
+                        value={localizeDigits(row.shareRaw ?? (row.shareBps === null ? "" : String(row.shareBps / 100)), culture).replace(".", moneyLocaleDigits(culture).decimal)}
                         onChange={(event) => {
-                          const raw = event.target.value;
+                          const raw = toAsciiNumberDigits(event.target.value).replace(moneyLocaleDigits(culture).decimal, ".");
                           const parsed = previewParseShareBps(raw);
                           updateRow(row.id, { shareRaw: raw, shareBps: parsed.bps });
                         }} />
@@ -381,7 +382,7 @@ export function BenefitFundingTable({
         const close = () => { setEditing(null); setEditorPlan(null); };
         return (
           <Dialog open onClose={close} title={`${messages.fundingEditAction} — ${benefitTitle(reward, messages, culture)}`} size="lg">
-            <div className="space-y-3" data-testid={`funding-benefit-editor-${editing}`}>
+            <div className="space-y-3">
               <PlanEditor
                 plan={editorPlan}
                 mode={editorPlan.mode}

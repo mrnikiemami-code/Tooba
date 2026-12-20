@@ -662,7 +662,7 @@ export const fa = {
   giftRepeatCapLabel: "سقف تکرار (اختیاری)",
   giftRepeatNote: "در حالت تکرارشونده، تعداد همهٔ هدیه‌های انتخاب‌شده بر اساس فاصله‌های خرید کامل واجد شرایط ضرب می‌شود.",
   giftChoiceFixedNote: "مشتری فقط یک هدیه از گزینه‌های موجود انتخاب می‌کند.",
-  giftModalTitleOffer: "انتخاب کالاهای هدیه",
+  giftModalTitleOffer: "انتخاب پیشنهاد کالای هدیه",
   giftModalTitleBundle: "انتخاب بسته‌های هدیه",
   giftModalDescription: "کالا و بسته معادل‌اند؛ حداکثر ۲۰ مورد متمایز و صفحه‌بندی ۲۰تایی فهرست کاندیدا.",
   giftModalPendingOffer: "پیشنهادهای مجاز هدیه هنوز در دسترس نیستند.",

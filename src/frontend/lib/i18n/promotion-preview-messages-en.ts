@@ -663,7 +663,7 @@ export const en: PromotionPreviewMessages = {
   giftRepeatCapLabel: "Repeat cap (optional)",
   giftRepeatNote: "When repeating, every selected gift quantity is multiplied by the number of completed eligible purchase intervals.",
   giftChoiceFixedNote: "The customer chooses one available gift.",
-  giftModalTitleOffer: "Select gift products",
+  giftModalTitleOffer: "Select gift offers",
   giftModalTitleBundle: "Select gift bundles",
   giftModalDescription: "Products and bundles are equivalent; up to 20 distinct items, candidate list paged at 20 per page.",
   giftModalPendingOffer: "Authorized gift offers are not available yet.",
