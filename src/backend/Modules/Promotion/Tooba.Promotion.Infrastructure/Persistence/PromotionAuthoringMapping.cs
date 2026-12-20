@@ -19,13 +19,47 @@ internal static class PromotionAuthoringMapping
                 t.HasCheckConstraint("ck_commercial_campaigns_window", "effective_to IS NULL OR effective_to > effective_from");
                 t.HasCheckConstraint("ck_commercial_campaigns_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                 t.HasCheckConstraint("ck_commercial_campaigns_market", "market IS NULL OR (char_length(market) BETWEEN 1 AND 16 AND market = btrim(market))");
+                t.HasCheckConstraint("ck_commercial_campaigns_status", "status IN ('draft','confirmed')");
+                t.HasCheckConstraint("ck_commercial_campaigns_confirm",
+                    "(status = 'draft' AND confirmed_revision IS NULL AND participation_deadline IS NULL AND participation_fingerprint IS NULL) OR (status = 'confirmed' AND confirmed_revision IS NOT NULL AND confirmed_revision <= revision AND participation_deadline IS NOT NULL AND participation_deadline < effective_from AND participation_fingerprint IS NOT NULL)");
             });
             b.HasKey(x => x.CampaignId).HasName("pk_commercial_campaigns");
             b.Property(x => x.CampaignId).ValueGeneratedNever();
             b.Property(x => x.Name).HasMaxLength(256).IsRequired();
             b.Property(x => x.Market).HasMaxLength(16);
             b.Property(x => x.Revision).IsConcurrencyToken();
+            b.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            b.Property(x => x.ParticipationFingerprint).HasMaxLength(128);
             b.HasIndex(x => new { x.SellerPartyId, x.CampaignId }).HasDatabaseName("ix_commercial_campaigns_owner");
+        });
+
+        modelBuilder.Entity<CampaignParticipationRequest>(b =>
+        {
+            b.ToTable("campaign_participation_requests", t =>
+            {
+                t.HasCheckConstraint("ck_campaign_participation_requests_revision", "campaign_revision >= 1");
+                t.HasCheckConstraint("ck_campaign_participation_requests_seller",
+                    "seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_campaign_participation_requests_status",
+                    "status IN ('pending','accepted','declined','expired','superseded')");
+                t.HasCheckConstraint("ck_campaign_participation_requests_response",
+                    "(status = 'pending' AND responded_at IS NULL) OR (status <> 'pending' AND responded_at IS NOT NULL)");
+            });
+            b.HasKey(x => x.RequestId).HasName("pk_campaign_participation_requests");
+            b.Property(x => x.RequestId).ValueGeneratedNever();
+            b.Property(x => x.Roles).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            b.Property(x => x.TermsFingerprint).HasMaxLength(128).IsRequired();
+            b.Property(x => x.CampaignName).HasMaxLength(256).IsRequired();
+            b.Ignore(x => x.DomainEvents);
+            // One request per campaign/revision/seller: replays and restarts never duplicate a letter.
+            b.HasIndex(x => new { x.CampaignId, x.CampaignRevision, x.SellerPartyId })
+                .IsUnique().HasDatabaseName("ux_campaign_participation_requests_recipient");
+            // Seller inbox scan: newest first within the owning seller.
+            b.HasIndex(x => new { x.SellerPartyId, x.CreatedAt })
+                .HasDatabaseName("ix_campaign_participation_requests_seller");
+            b.HasOne<CommercialCampaign>().WithMany().HasForeignKey(x => x.CampaignId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_campaign_participation_requests_campaigns");
         });
 
         modelBuilder.Entity<PromotionVersion>(b =>

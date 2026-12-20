@@ -52,6 +52,22 @@ public sealed class WorkspaceDemoMarketplaceSeed(
     /// <summary>(TB-136) Stock quantity seeded for the companion offer.</summary>
     public const decimal SellerACompanionStock = 6m;
 
+    /// <summary>
+    /// Owner-authorized DEV seller-directory size: the real, distinct population the promotion
+    /// seller roster must page/serve at scale. Each seller is a genuine Organization with the
+    /// <c>seller</c> capability, an Active offer cloned onto a live variant and an eligible Base price.
+    /// </summary>
+    public const int DevelopmentSellerDirectorySize = 500;
+
+    /// <summary>Deterministic seller-SKU prefix of a directory seller (idempotent on replay).</summary>
+    public const string DevelopmentSellerSkuPrefix = "DEVDIR-";
+
+    /// <summary>Localized display-name prefix of a directory seller (unique per index).</summary>
+    public const string DevelopmentSellerDisplayNamePrefix = "فروشگاه نمونه";
+
+    /// <summary>Eligible Base price seeded for every directory seller, in IRR minor units.</summary>
+    public const decimal DevelopmentSellerDirectoryPrice = 990_000m;
+
     /// <summary>Legacy display name of the first seller that the copy refresh rewrites.</summary>
     public const string LegacySellerADisplayName = "فروشنده الف";
 
@@ -259,6 +275,56 @@ public sealed class WorkspaceDemoMarketplaceSeed(
 
         await EnsureLocationAsync(LocationTehranCode, LocationTehranName, cancellationToken);
         await IncreaseStockAsync(offer, LocationTehranCode, SellerACompanionStock, cancellationToken);
+    }
+
+    /// <summary>
+    /// Owner-authorized DEV seller directory: idempotently provisions <see cref="DevelopmentSellerDirectorySize"/>
+    /// real seller Organizations, each with the <c>seller</c> capability, one Active offer cloned onto an existing
+    /// live variant, and an eligible Base price. This is the exact distinct population the promotion seller
+    /// roster pages and the participation inbox dispatches to; every seller is a genuine Party/Offer/Pricing row
+    /// created through the owning modules' Development gateways — never a fixture or a fabricated identity.
+    /// Idempotent by stable display name and seller SKU, so a replayed bootstrap never duplicates sellers or offers.
+    /// </summary>
+    public async Task EnsureDevelopmentSellerDirectoryAsync(CancellationToken cancellationToken = default)
+    {
+        var displayNames = new string[DevelopmentSellerDirectorySize];
+        var skus = new string[DevelopmentSellerDirectorySize];
+        for (var i = 0; i < DevelopmentSellerDirectorySize; i++)
+        {
+            var ordinal = i + 1;
+            displayNames[i] = DevelopmentSellerDisplayNamePrefix + " " + ordinal.ToString("000", System.Globalization.CultureInfo.InvariantCulture);
+            skus[i] = DevelopmentSellerSkuPrefix + ordinal.ToString("0000", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var sellerPartyIds = await parties.EnsureDevelopmentSellerDirectoryAsync(displayNames, cancellationToken);
+        if (sellerPartyIds.Count != DevelopmentSellerDirectorySize)
+        {
+            throw new InvalidOperationException("seller-directory.party-count-mismatch");
+        }
+
+        var start = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+        for (var i = 0; i < DevelopmentSellerDirectorySize; i++)
+        {
+            var offerId = await offers.EnsureActiveCloneFromAnyActiveAsync(skus[i], sellerPartyIds[i], cancellationToken);
+            if (offerId is null)
+            {
+                throw new InvalidOperationException("seller-directory.no-live-variant-template");
+            }
+
+            var price = await prices.EnsureDevelopmentBasePriceAsync(
+                new SetDevelopmentBasePrice(
+                    offerId.Value,
+                    PriceMarket,
+                    SalesChannel.Marketplace,
+                    DevelopmentSellerDirectoryPrice,
+                    PriceCurrency,
+                    start),
+                cancellationToken);
+            if (price.IsFailure)
+            {
+                throw new InvalidOperationException(price.FirstError.Code);
+            }
+        }
     }
 
     /// <summary>

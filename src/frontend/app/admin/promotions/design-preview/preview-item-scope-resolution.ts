@@ -6,11 +6,12 @@ import type { PreviewCampaign, PreviewRule } from "./preview-model.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { SelectorGroup, SelectorNode } from "./preview-owner-conditions.ts";
 import {
-  ItemScopeRequestError, isItemScopeGuid, resolveItemScope,
+  ItemScopeRequestError, isItemScopeGuid, queryItemScopeSellerRoster, resolveItemScope,
   type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload,
 } from "../../../../features/admin-promotions/index.ts";
 import { resolvePreviewSelectionScope } from "../../../../features/admin-promotions/index.ts";
 import { loadPromotionReferencePage } from "../../../../features/admin-promotions/index.ts";
+import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 
 export type ItemScopeResolutionState =
   | { status: "unconfigured" }
@@ -66,6 +67,35 @@ export function itemScopeSpecFor(scope: PreviewItemScope | undefined | null): It
 
 export function itemScopeSpecForRule(rule: Pick<PreviewRule, "itemScope">): ItemScopeSpecPayload {
   return itemScopeSpecFor(rule.itemScope);
+}
+
+/**
+ * Builds the authoritative, server-paged seller roster reader for the authored scope. The owning
+ * module resolves the exact distinct eligible population and owns the total; search is a server-side
+ * name predicate so it reaches sellers beyond the first page. Returns undefined when there is no
+ * enumerable live scope (no external consent, or a fixture identity that cannot authorize a read) —
+ * the viewer then falls back to an explicit incomplete-scope error rather than a truncated list.
+ */
+export function buildParticipationRosterQuery(
+  spec: ItemScopeSpecPayload,
+  currency: string,
+  locale: string,
+  sellerPreviewId?: string | null,
+): ParticipationRosterQuery | undefined {
+  if (spec.mode === "none") return undefined;
+  return async ({ search, page, pageSize }) => {
+    void pageSize; // the owning module fixes the roster page size (8 rows)
+    const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+    if (!scope) throw new ItemScopeRequestError(0, "scope-unavailable");
+    const result = await queryItemScopeSellerRoster(scope, {
+      currency, locale, scope: spec, search: search || undefined, page,
+    });
+    if (result.status !== "valid") throw new ItemScopeRequestError(0, result.status);
+    return {
+      rows: result.rows.map((row) => ({ sellerId: row.sellerId, displayName: row.displayName, roles: row.roles })),
+      total: result.totalCount,
+    };
+  };
 }
 
 export function useCampaignItemScopeResolutions(

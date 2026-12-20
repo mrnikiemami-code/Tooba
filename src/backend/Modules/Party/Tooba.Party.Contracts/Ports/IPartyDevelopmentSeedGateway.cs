@@ -31,6 +31,16 @@ public interface IPartyDevelopmentSeedGateway
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Idempotently provisions a developer seller directory: for each display name, ensures an
+    /// Organization exists AND carries the <c>seller</c> capability, then returns the ids in input order.
+    /// Existing organizations are reused (never duplicated); a missing capability is granted. One bounded
+    /// batch save. Used only by the DEV marketplace seller-directory seed.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> EnsureDevelopmentSellerDirectoryAsync(
+        IReadOnlyList<string> displayNames,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Renames development organizations whose current display name matches a given source value.
     /// No-ops for names that are not present.
     /// </summary>

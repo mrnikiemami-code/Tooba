@@ -49,6 +49,14 @@ public sealed class PromotionOutboxRegistration : IOutboxModuleRegistration
                 Metadata = metadata with { EventType = PromotionExpiredIntegrationEvent.EventTypeName, Version = 1 },
                 PromotionId = expired.PromotionId,
             },
+            CampaignParticipationRequestedDomainEvent requested => new CampaignParticipationRequestedIntegrationEvent
+            {
+                Metadata = metadata with { EventType = CampaignParticipationRequestedIntegrationEvent.EventTypeName, Version = 1 },
+                RequestId = requested.RequestId,
+                CampaignId = requested.CampaignId,
+                CampaignRevision = requested.CampaignRevision,
+                SellerPartyId = requested.SellerPartyId,
+            },
             _ => null,
         };
     }
@@ -76,6 +84,11 @@ public sealed class PromotionOutboxRegistration : IOutboxModuleRegistration
             return PromotionExpiredIntegrationEvent.EventTypeName;
         }
 
+        if (integrationEventType == typeof(CampaignParticipationRequestedIntegrationEvent))
+        {
+            return CampaignParticipationRequestedIntegrationEvent.EventTypeName;
+        }
+
         throw new ContractOperationException(PromotionErrorCodes.OutboxUnmappedEventType);
     }
 
@@ -87,6 +100,7 @@ public sealed class PromotionOutboxRegistration : IOutboxModuleRegistration
             PromotionActivatedIntegrationEvent.EventTypeName => typeof(PromotionActivatedIntegrationEvent),
             PromotionChangedIntegrationEvent.EventTypeName => typeof(PromotionChangedIntegrationEvent),
             PromotionExpiredIntegrationEvent.EventTypeName => typeof(PromotionExpiredIntegrationEvent),
+            CampaignParticipationRequestedIntegrationEvent.EventTypeName => typeof(CampaignParticipationRequestedIntegrationEvent),
             _ => null,
         };
 }

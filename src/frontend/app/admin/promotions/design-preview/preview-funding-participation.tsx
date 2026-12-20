@@ -18,6 +18,12 @@ import type { Messages, CandidateStatus } from "./preview-funding-labels.ts";
 type Registry = ReturnType<typeof useRegistryLocale>;
 type SellerViewRow = { id: string; name: string; role: string; status: CandidateStatus | null };
 
+/** Authoritative paged roster read for an enumerable live platform scope, supplied by the screen. */
+export type ParticipationRosterQuery = (params: { search: string; page: number; pageSize: number }) => Promise<{
+  rows: readonly { sellerId: string; displayName: string; roles: readonly string[] }[];
+  total: number;
+}>;
+
 function statusOf(consequence: PreviewParticipationConsequence, sellerId: string): CandidateStatus {
   if (consequence.termsChanged.includes(sellerId)) return "changed";
   if (consequence.accepted.includes(sellerId)) return "accepted";
@@ -26,16 +32,22 @@ function statusOf(consequence: PreviewParticipationConsequence, sellerId: string
   return "pending";
 }
 
+function roleLabel(role: string, messages: Messages): string {
+  const key = ROLE_KEYS[role as keyof typeof ROLE_KEYS];
+  return key ? messages[key] : role;
+}
+
 /**
- * The existing item-scope resolve response supplies at most REFERENCE_PAGE_SIZE live seller IDs.
- * This viewer deliberately does not represent a truncated response as the complete population.
- * The owning paged participation reader is required for larger live scopes (handoff task).
- * Complete bounded snapshots and isolated sample rows can use the shared read-only selector now.
+ * Read-only seller viewer over the exact distinct eligible population.
+ * With an authoritative paged roster reader the viewer shows the full set with a real total and
+ * server-side search beyond the first page. Without one, a truncated bounded snapshot is reported
+ * as an actionable error rather than silently presented as the complete population.
  */
-function ParticipationSellerDialog({ candidates, consequence, requestSent, onClose, messages, registry, fmt }: {
+function ParticipationSellerDialog({ candidates, consequence, requestSent, rosterQuery, onClose, messages, registry, fmt }: {
   candidates: readonly PreviewParticipationCandidate[];
   consequence: PreviewParticipationConsequence;
   requestSent: boolean;
+  rosterQuery?: ParticipationRosterQuery;
   onClose: () => void;
   messages: Messages;
   registry: Registry;
@@ -50,6 +62,18 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, onClo
     ...(requestSent ? [{ id: "status", header: messages.participationColStatus, accessor: (row: SellerViewRow) => row.status ? messages[STATUS_KEYS[row.status]] : "", cell: (row: SellerViewRow) => row.status ? <Badge tone={statusTone(row.status)}>{messages[STATUS_KEYS[row.status]]}</Badge> : null, width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false }] : []),
   ], [messages, requestSent]);
   const queryAdapter = useCallback(async (query: GridServerQuery) => {
+    // Authoritative path: the owning module pages the exact distinct population and owns the total;
+    // search is a server-side name predicate so it reaches sellers beyond the first page.
+    if (rosterQuery) {
+      const page = await rosterQuery({ search: (query.search ?? "").trim(), page: query.page, pageSize: query.pageSize });
+      const rows: SellerViewRow[] = page.rows.map(row => ({
+        id: row.sellerId,
+        name: row.displayName?.trim() || messages.participationNameUnavailable,
+        role: row.roles.map(role => roleLabel(role, messages)).join(" · "),
+        status: requestSent ? statusOf(consequence, row.sellerId) : null,
+      }));
+      return { rows, total: page.total };
+    }
     // A missing complete server roster is an actionable error, not a list of the first 20.
     const realIds = candidates.map(row => row.sellerId).filter(isItemScopeGuid);
     if (consequence.candidatesPending || (consequence.candidateTotal ?? candidates.length) > candidates.length || realIds.length > REFERENCE_PAGE_SIZE) {
@@ -68,7 +92,7 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, onClo
     })).filter(row => !term || [row.name, row.role, row.status ? messages[STATUS_KEYS[row.status]] : ""].some(value => value.toLocaleLowerCase(culture).includes(term)));
     const start = Math.max(0, query.page - 1) * query.pageSize;
     return { rows: rows.slice(start, start + query.pageSize), total: rows.length };
-  }, [candidates, consequence, culture, languageId, messages, registry, requestSent]);
+  }, [candidates, consequence, culture, languageId, messages, registry, requestSent, rosterQuery]);
   return <AppGridSelectionDialog<SellerViewRow>
     open onClose={onClose} onConfirm={() => undefined}
     title={messages.participationViewSellers}
@@ -83,12 +107,13 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, onClo
 }
 
 export function ParticipationBlock({
-  campaign, consequence, deadlineIssues, fingerprint, messages, culture, registry, jalali, fmt, onDeadline, onRetryScope, onNavigateItems,
+  campaign, consequence, deadlineIssues, fingerprint, rosterQuery, messages, culture, registry, jalali, fmt, onDeadline, onRetryScope, onNavigateItems,
 }: {
   campaign: PreviewCampaign;
   consequence: PreviewParticipationConsequence;
   deadlineIssues: PreviewParticipationIssueCode[];
   fingerprint: string;
+  rosterQuery?: ParticipationRosterQuery;
   messages: Messages;
   culture: string;
   registry: Registry;
@@ -152,7 +177,7 @@ export function ParticipationBlock({
               {!consequence.candidatesPending && consequence.pending.length === 0 && consequence.accepted.length === 0 ? <p className="text-xs text-danger">{messages.participationIssueNoAccepted}</p> : null}
             </div>
           )}
-          {showSellers ? <ParticipationSellerDialog candidates={consequence.candidates} consequence={consequence} requestSent={requestSent && !consequence.candidatesPending} onClose={() => setShowSellers(false)} messages={messages} registry={registry} fmt={fmt} /> : null}
+          {showSellers ? <ParticipationSellerDialog candidates={consequence.candidates} consequence={consequence} requestSent={requestSent && !consequence.candidatesPending} rosterQuery={rosterQuery} onClose={() => setShowSellers(false)} messages={messages} registry={registry} fmt={fmt} /> : null}
         </>
       )}
     </div>

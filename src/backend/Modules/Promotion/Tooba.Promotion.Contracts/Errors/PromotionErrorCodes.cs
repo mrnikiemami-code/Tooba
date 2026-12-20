@@ -51,6 +51,11 @@ public static class PromotionErrorCodes
         CampaignReorder,
         CampaignPrice,
 
+        // Commercial campaign confirmation + seller participation outcomes.
+        CampaignConfirmRejected,
+        ParticipationRequestMissing,
+        ParticipationResponseRejected,
+
         // Platform-side outbox translation fault.
         OutboxUnmappedEventType,
 
@@ -273,4 +278,13 @@ public static class PromotionErrorCodes
 
     /// <summary>The trusted store market context is unavailable for offer eligibility.</summary>
     public const string BenefitSelectionMarketUnavailable = "promotion.benefit_selection.market_unavailable";
+
+    /// <summary>The commercial campaign cannot be confirmed in its current state (draft/revision/deadline/scope).</summary>
+    public const string CampaignConfirmRejected = "promotion.campaign.confirm_rejected";
+
+    /// <summary>The participation request was not found, or not owned by the authenticated seller.</summary>
+    public const string ParticipationRequestMissing = "promotion.participation.request_missing";
+
+    /// <summary>The participation response is not permitted (late, not pending, expired or superseded).</summary>
+    public const string ParticipationResponseRejected = "promotion.participation.response_rejected";
 }

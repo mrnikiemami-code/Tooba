@@ -29,6 +29,7 @@ public static class ItemScopeEndpoints
     {
         group.MapPost("/resolve", Resolve);
         group.MapPost("/matched", Matched);
+        group.MapPost("/seller-roster", SellerRoster);
         group.MapPost("/selections/edit-sessions", Begin);
         var sessions = group.MapGroup("/selections/edit-sessions/{sessionId:guid}");
         sessions.MapGet("", GetSession);
@@ -61,7 +62,7 @@ public static class ItemScopeEndpoints
         return requested;
     }
 
-    private static PromotionItemScopeSpec ToSpec(ItemScopeSpecBody? body)
+    internal static PromotionItemScopeSpec ToSpec(ItemScopeSpecBody? body)
     {
         if (body is null) return new PromotionItemScopeSpec("none", null, null);
         PromotionItemScopeDirect? direct = null;
@@ -103,6 +104,15 @@ public static class ItemScopeEndpoints
         var owner = await OwnerSellerAsync(http, ct);
         return api.From(await PromotionOperation.ExecuteAsync(() => resolver.QueryMatchedAsync(
             new PromotionItemScopeMatchedRequest(owner, body.Currency ?? string.Empty, body.Locale ?? "fa-IR", ToSpec(body.Scope), body.Search, body.Page), ct)));
+    }
+
+    private static async Task<IResult> SellerRoster(ItemScopeRosterBody body, HttpContext http, IPromotionItemScopeResolver resolver,
+        ApiResponseFactory api, CancellationToken ct)
+    {
+        var owner = await OwnerSellerAsync(http, ct);
+        var page = body.Page <= 0 ? 1 : body.Page;
+        return api.From(await PromotionOperation.ExecuteAsync(() => resolver.QuerySellerRosterAsync(
+            new PromotionItemScopeSellerRosterRequest(owner, body.Currency ?? string.Empty, body.Locale ?? "fa-IR", ToSpec(body.Scope), body.Search, page), ct)));
     }
 
     private static async Task<PromotionItemScopeSessionSnapshot> RequireEditingAsync(HttpContext http, Guid sessionId, long expectedRevision,
@@ -272,6 +282,7 @@ public sealed record ItemScopeSelectorBody(string? Kind, string? Operator, strin
 public sealed record ItemScopeSpecBody(string? Mode, ItemScopeDirectBody? Direct, ItemScopeSelectorBody? Dynamic);
 public sealed record ItemScopeResolveBody(string? Currency, string? Locale, ItemScopeSpecBody? Scope, decimal? StrictlyAbovePrice);
 public sealed record ItemScopeMatchedBody(string? Currency, string? Locale, ItemScopeSpecBody? Scope, string? Search, int Page);
+public sealed record ItemScopeRosterBody(string? Currency, string? Locale, ItemScopeSpecBody? Scope, string? Search, int Page);
 public sealed record ItemScopeQueryBody(int Page, int PageSize, string[]? SearchTerms);
 public sealed record ItemScopeBeginBody(Guid RequestId, Guid? SelectionSetId, long? ExpectedSetRevision, string? Kind, string? Currency);
 public sealed record ItemScopeEnvelopeBody(long ExpectedRevision, ItemScopeQueryBody Query);

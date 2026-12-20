@@ -63,6 +63,58 @@ public sealed class PartyDevelopmentSeedGateway(
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> EnsureDevelopmentSellerDirectoryAsync(
+        IReadOnlyList<string> displayNames,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(displayNames);
+        if (displayNames.Count == 0)
+        {
+            return [];
+        }
+
+        var distinct = displayNames.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+        var now = clock.UtcNow;
+        var existing = await db.Parties
+            .Where(p => p.Kind == PartyKind.Organization && distinct.Contains(p.DisplayName))
+            .ToDictionaryAsync(p => p.DisplayName, p => p, StringComparer.Ordinal);
+
+        var resolved = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        var added = false;
+        foreach (var name in distinct)
+        {
+            BusinessParty party;
+            if (existing.TryGetValue(name, out var found))
+            {
+                party = found;
+            }
+            else
+            {
+                party = BusinessParty.CreateOrganization(name, null, now);
+                db.Parties.Add(party);
+                existing[name] = party;
+                added = true;
+            }
+
+            if (!party.Capabilities.Any(c => c.CapabilityCode == PartyCapabilityCodes.Seller))
+            {
+                party.GrantCapability(PartyCapabilityCodes.Seller, now);
+                added = true;
+            }
+
+            resolved[name] = party.PartyId;
+        }
+
+        if (added)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        // Preserve the caller's input order (including any bounded duplicates).
+        return displayNames.Select(name => resolved[name.Trim()]).ToArray();
+    }
+
+    /// <inheritdoc />
     public async Task EnsureDevelopmentOrganizationDisplayNamesAsync(
         IReadOnlyCollection<DevelopmentOrganizationRename> renames,
         CancellationToken cancellationToken)

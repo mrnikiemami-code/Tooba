@@ -82,6 +82,10 @@ internal static class MarketplaceDevelopmentBootstrap
         // THIS assigned Tenant=NULL Marketplace scope, so real seller organizations and buyable offers exist
         // before seller contexts are reconciled. Inert by default; the module keeps all data authority.
         await EnsureSellableFixturesAsync(provider, environment, CancellationToken.None);
+        // Owner-authorized DEV seller directory: after the live sellable fixture exists (its Active offers are
+        // the clone template), idempotently provision the real at-scale seller population through the Catalog-owned
+        // seam. Guarded by the same real Development + explicit opt-in; the module keeps all data authority.
+        await EnsureSellerDirectoryAsync(provider, environment, CancellationToken.None);
         var sellerDevContexts = provider.GetRequiredService<Tooba.AccessControl.Application.Development.Seller.ISellerDevContextStore>();
         await sellerDevContexts.EnsureAsync(CancellationToken.None);
         await MarketplaceSellerDevBootstrap.EnsureAsync(provider, CancellationToken.None);
@@ -248,5 +252,44 @@ internal static class MarketplaceDevelopmentBootstrap
         }
 
         await seed.SeedNewProductAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Owner-authorized DEV seller directory: asks the Catalog-owned seam to idempotently provision the
+    /// real at-scale seller population. Guarded by real Development + explicit opt-in; the module keeps all
+    /// persistence authority. Runs every startup so a partial/interrupted provisioning converges, and is
+    /// idempotent by stable display name and seller SKU.
+    /// </summary>
+    private static async Task EnsureSellerDirectoryAsync(
+        IServiceProvider provider,
+        IHostEnvironment environment,
+        CancellationToken cancellationToken)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return;
+        }
+
+        var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<MarketplaceSellableSeedOptions>>().Value;
+        var seed = provider.GetRequiredService<Tooba.Catalog.Application.Development.IWorkspaceDemoSeed>();
+        await EnsureSellerDirectoryAsync(environment, options, seed, cancellationToken);
+    }
+
+    /// <summary>
+    /// Seam body with explicit inputs so the guard shape is provable without a database: it provisions the
+    /// seller directory ONLY on real Development + explicit opt-in.
+    /// </summary>
+    internal static async Task EnsureSellerDirectoryAsync(
+        IHostEnvironment environment,
+        MarketplaceSellableSeedOptions options,
+        Tooba.Catalog.Application.Development.IWorkspaceDemoSeed seed,
+        CancellationToken cancellationToken)
+    {
+        if (!environment.IsDevelopment() || !options.Enabled)
+        {
+            return;
+        }
+
+        await seed.EnsureSellerDirectoryAsync(cancellationToken);
     }
 }

@@ -64,6 +64,11 @@ public sealed class PromotionDbContext : DbContext
     /// </summary>
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    /// <summary>
+    /// درخواست‌های مشارکت فروشندگان برای نسخهٔ تأییدشدهٔ کمپین.
+    /// </summary>
+    public DbSet<CampaignParticipationRequest> CampaignParticipationRequests => Set<CampaignParticipationRequest>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

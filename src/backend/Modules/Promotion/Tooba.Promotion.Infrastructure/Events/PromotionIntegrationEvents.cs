@@ -7,6 +7,31 @@ using Tooba.Promotion.Domain.Merchandising;
 namespace Tooba.Promotion.Infrastructure.Events;
 
 /// <summary>
+/// One formal seller participation request was durably created for a confirmed campaign revision.
+/// </summary>
+public sealed class CampaignParticipationRequestedIntegrationEvent : IIntegrationEvent
+{
+    /// <summary>
+    /// Stable event name.
+    /// </summary>
+    public const string EventTypeName = "promotion.participation.requested.v1";
+
+    /// <inheritdoc />
+    [System.Text.Json.Serialization.JsonIgnore]
+    /// <summary>Promotion public member.</summary>
+    public EventMetadata Metadata { get; set; } = EventMetadataFactory.ForDomain(EventTypeName);
+
+    /// <summary>Durable request/letter identity.</summary>
+    public Guid RequestId { get; set; }
+    /// <summary>Owning campaign.</summary>
+    public Guid CampaignId { get; set; }
+    /// <summary>Exact confirmed campaign revision.</summary>
+    public long CampaignRevision { get; set; }
+    /// <summary>Recipient seller Party.</summary>
+    public Guid SellerPartyId { get; set; }
+}
+
+/// <summary>
 /// ایجاد پروموشن.
 /// </summary>
 public sealed class PromotionCreatedIntegrationEvent : IIntegrationEvent

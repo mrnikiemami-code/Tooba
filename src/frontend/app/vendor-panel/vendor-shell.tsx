@@ -12,6 +12,7 @@ import {
   BarChart3,
   Bell,
   ChevronLeft,
+  Handshake,
   Images,
   LayoutDashboard,
   LogOut,
@@ -70,6 +71,7 @@ const menuItems: NavItem[] = [
   { id: "wallet", label: "کیف پول", icon: Wallet, href: "/vendor-panel/wallet", live: true, viewPermission: "settlement.view" },
   { id: "tickets", label: "تیکت‌ها", icon: Ticket, href: "/vendor-panel/tickets", live: true, viewPermission: "support.view" },
   { id: "notifications", label: "اطلاعیه‌ها", icon: Bell, href: "/vendor-panel/notifications", live: true },
+  { id: "participation", label: "درخواست‌های مشارکت", icon: Handshake, href: "/vendor-panel/participation", live: true },
   { id: "stories", label: "استوری‌ها", icon: Images, href: "/vendor-panel/stories", live: true, viewPermission: "story.view" },
   { id: "fulfillments", label: "ارسال", icon: Truck, href: "/vendor-panel/fulfillments", live: true, viewPermission: "fulfillment.view" },
   { id: "returns", label: "مرجوعی", icon: RotateCcw, href: "/vendor-panel/returns", live: true, viewPermission: "return.view" },
@@ -384,7 +386,7 @@ function NavLink({
   const registry = useRegistryLocale();
   const locale = useLocale();
   const localizePath = useLocalizedPath();
-  const english: Record<string, string> = { dashboard: "Dashboard", products: "Products", orders: "Orders", analytics: "Analytics", coupons: "Discounts", reviews: "Reviews", wallet: "Wallet", tickets: "Tickets", notifications: "Notifications", stories: "Stories", fulfillments: "Shipping", returns: "Returns", "access-control": "Access control", settings: "Settings" };
+  const english: Record<string, string> = { dashboard: "Dashboard", products: "Products", orders: "Orders", analytics: "Analytics", coupons: "Discounts", reviews: "Reviews", wallet: "Wallet", tickets: "Tickets", notifications: "Notifications", participation: "Participation", stories: "Stories", fulfillments: "Shipping", returns: "Returns", "access-control": "Access control", settings: "Settings" };
   return (
     <Link
       href={localizePath(item.href)}

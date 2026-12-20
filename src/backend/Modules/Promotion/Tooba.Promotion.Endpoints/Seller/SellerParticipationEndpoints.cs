@@ -1,0 +1,53 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Tooba.BuildingBlocks.Presentation;
+using Tooba.Promotion.Application.Composition;
+using Tooba.Promotion.Application.Promotions.Ports;
+
+namespace Tooba.Promotion.Endpoints.Seller;
+
+/// <summary>
+/// The authenticated seller's own participation inbox. Every read and write is scoped to the seller Party
+/// resolved from authorization, never a route/body identity, so a seller can never see or answer another's letter.
+/// </summary>
+public static class SellerParticipationEndpoints
+{
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/v1/seller/promotion-participation-requests");
+        group.MapGet("", List);
+        group.MapGet("/{requestId:guid}", Get);
+        group.MapPost("/{requestId:guid}/accept", Accept);
+        group.MapPost("/{requestId:guid}/decline", Decline);
+    }
+
+    private static async Task<IResult> List(string? status, int? page, int? pageSize, IPromotionSellerAuthorizer authorizer,
+        ICampaignParticipationStore store, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        return api.From(await PromotionOperation.ExecuteAsync(() => store.ListForSellerAsync(
+            sellerId, status, page ?? 1, pageSize ?? 20, token)));
+    }
+
+    private static async Task<IResult> Get(Guid requestId, IPromotionSellerAuthorizer authorizer,
+        ICampaignParticipationStore store, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        return api.From(await PromotionOperation.ExecuteAsync(() => store.GetLetterAsync(sellerId, requestId, token)));
+    }
+
+    private static async Task<IResult> Accept(Guid requestId, IPromotionSellerAuthorizer authorizer,
+        ICampaignParticipationStore store, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        return api.From(await PromotionOperation.ExecuteAsync(() => store.RespondAsync(sellerId, requestId, true, token)));
+    }
+
+    private static async Task<IResult> Decline(Guid requestId, IPromotionSellerAuthorizer authorizer,
+        ICampaignParticipationStore store, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var sellerId = await authorizer.RequireSellerPartyIdAsync(context, token);
+        return api.From(await PromotionOperation.ExecuteAsync(() => store.RespondAsync(sellerId, requestId, false, token)));
+    }
+}

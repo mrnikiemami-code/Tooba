@@ -47,7 +47,7 @@ import {
 } from "./preview-model-rules.ts";
 import { previewEmptyItemScope } from "./preview-model-item-scope.ts";
 import { previewCampaignWithClonedRules } from "./preview-model-rules.ts";
-import { useCampaignItemScopeResolutions } from "./preview-item-scope-resolution.ts";
+import { useCampaignItemScopeResolutions, buildParticipationRosterQuery, itemScopeSpecForRule } from "./preview-item-scope-resolution.ts";
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
 import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from "./preview-tier-v2.ts";
 import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
@@ -173,6 +173,18 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
     const fingerprint = previewMaterialTermsFingerprint(draft, scopeFingerprints);
     return { consequence, fingerprint };
   }, [draft, edition, scopeResolutions.byRuleId]);
+
+  // Authoritative roster reader for the viewer: bound to the active rule's authored scope so the
+  // read-only seller directory pages the exact distinct eligible population (never the 20-cap preview).
+  const participationRosterQuery = useMemo(() => {
+    if (!draft) return undefined;
+    const rule = Array.isArray(draft.rules) ? previewActiveRule(draft) : null;
+    const scope = rule?.itemScope;
+    if (!scope) return undefined;
+    return buildParticipationRosterQuery(itemScopeSpecForRule({ itemScope: scope }), scopeCurrency, registry.locale.culture, sellerPreviewId);
+    // Serialized scope identity owns the reader; the currency/locale/seller identity tighten the key.
+  }, [draft, scopeCurrency, registry.locale.culture, sellerPreviewId]);
+
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     const copy = previewCloneCampaign(row);
@@ -687,6 +699,7 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                 <PreviewFunding campaign={draft} edition={edition} currency={draft.currencyCode || "IRR"} onPatch={patch} onRewardChange={patchReward}
                   currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
                   participation={resolvedParticipation?.consequence} materialFingerprint={resolvedParticipation?.fingerprint}
+                  rosterQuery={participationRosterQuery}
                   onRetryScope={() => setScopeRetryToken((token) => token + 1)}
                   onNavigateItems={() => setScreen("items")} />
               ) : null}

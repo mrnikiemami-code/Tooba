@@ -127,4 +127,31 @@ public sealed partial class OfferStore : IOfferItemScopeQueryGateway
         if (scope.Empty) return [];
         return await scope.Query.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).Take(Math.Max(1, take)).ToListAsync(token);
     }
+
+    public async Task<IReadOnlyList<Guid>> ListAllDistinctSellerIdsAsync(OfferItemScopeFilter filter, CancellationToken token)
+    {
+        var scope = BuildScopeQuery(filter);
+        if (scope.Empty) return [];
+        return await scope.Query.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).ToListAsync(token);
+    }
+
+    public async Task<OfferSellerRosterPage> QueryDistinctSellerIdsPagedAsync(OfferItemScopeFilter filter,
+        IReadOnlyCollection<Guid>? restrictToSellerIds, int page, int pageSize, CancellationToken token)
+    {
+        if (page < 1 || page > 100000 || pageSize < 1 || pageSize > 20) throw new ArgumentOutOfRangeException(nameof(pageSize));
+        var scope = BuildScopeQuery(filter);
+        if (scope.Empty) return new OfferSellerRosterPage([], 0);
+        var distinct = scope.Query.Select(x => x.SellerPartyId).Distinct();
+        if (restrictToSellerIds is { } restrict)
+        {
+            // An explicit empty restriction is an authoritative "no matches", never "unrestricted".
+            if (restrict.Count == 0) return new OfferSellerRosterPage([], 0);
+            var ids = restrict.Distinct().ToArray();
+            distinct = distinct.Where(x => ids.Contains(x));
+        }
+        var total = await distinct.CountAsync(token);
+        if (total == 0) return new OfferSellerRosterPage([], 0);
+        var rows = await distinct.OrderBy(x => x).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(token);
+        return new OfferSellerRosterPage(rows, total);
+    }
 }

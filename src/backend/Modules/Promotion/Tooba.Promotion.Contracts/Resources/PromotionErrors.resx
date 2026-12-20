@@ -54,4 +54,7 @@
   <data name="promotion.benefit_selection.session_missing" xml:space="preserve"><value>The selection session was not found.</value></data>
   <data name="promotion.benefit_selection.empty" xml:space="preserve"><value>Select at least one eligible offer.</value></data>
   <data name="promotion.benefit_selection.market_unavailable" xml:space="preserve"><value>The store market scope is unavailable.</value></data>
+  <data name="promotion.campaign.confirm_rejected" xml:space="preserve"><value>The campaign cannot be confirmed in its current state.</value></data>
+  <data name="promotion.participation.request_missing" xml:space="preserve"><value>The participation request was not found.</value></data>
+  <data name="promotion.participation.response_rejected" xml:space="preserve"><value>The participation response is no longer permitted.</value></data>
 </root>

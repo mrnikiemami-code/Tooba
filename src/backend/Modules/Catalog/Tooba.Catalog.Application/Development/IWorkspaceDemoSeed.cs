@@ -27,4 +27,11 @@ public interface IWorkspaceDemoSeed
     /// Never runs outside Development.
     /// </summary>
     Task EnsureAdminR3PreviewAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Owner-authorized DEV seller directory: idempotently provisions the real, at-scale population of
+    /// seller Organizations each with an Active offer and eligible Base price, so the promotion seller
+    /// roster and participation inbox operate on genuine distinct sellers. Never runs outside Development.
+    /// </summary>
+    Task EnsureSellerDirectoryAsync(CancellationToken cancellationToken = default);
 }

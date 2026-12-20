@@ -60,11 +60,27 @@ public sealed record PromotionItemScopeEligibilityRequest(
 public sealed record PromotionItemScopeSelectionCandidatePage(IReadOnlyList<Guid> Ids, int TotalCount, string Fingerprint);
 public sealed record PromotionItemScopeSelectionMatching(int MatchingCount, string Fingerprint);
 
+/// <summary>Bounded authoritative seller roster request for the campaign item scope (admin read-only view).</summary>
+public sealed record PromotionItemScopeSellerRosterRequest(
+    Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope,
+    string? Search, int Page);
+
+/// <summary>One authoritative roster row: real Party identity, localized display name and participating roles.</summary>
+public sealed record PromotionItemScopeSellerRosterRow(Guid SellerId, string DisplayName, IReadOnlyList<string> Roles);
+
+/// <summary>A bounded page of the exact distinct eligible seller population, with an authoritative total.</summary>
+public sealed record PromotionItemScopeSellerRosterResult(
+    string Status, IReadOnlyList<string> IssueCodes, int TotalCount, int Page, int PageSize,
+    IReadOnlyList<PromotionItemScopeSellerRosterRow> Rows);
+
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver
 {
     Task<PromotionItemScopeResult> ResolveAsync(PromotionItemScopeResolveRequest request, CancellationToken token);
     Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token);
+    Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(PromotionItemScopeSellerRosterRequest request, CancellationToken token);
+    /// <summary>Complete exact distinct eligible seller set for the authored scope (confirmation recipient snapshot).</summary>
+    Task<IReadOnlyList<Guid>> ListAllEligibleSellerIdsAsync(Guid? ownerSellerId, string currency, PromotionItemScopeSpec scope, CancellationToken token);
     Task<PromotionItemScopeResult> ResolvePriceEligibilityAsync(PromotionItemScopeEligibilityRequest request, CancellationToken token);
     Task<PromotionItemScopeSelectionCandidatePage> QuerySelectionCandidatesAsync(
         Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, int page, int pageSize, string locale, CancellationToken token);

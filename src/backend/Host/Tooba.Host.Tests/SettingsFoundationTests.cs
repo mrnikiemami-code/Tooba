@@ -306,6 +306,11 @@ public sealed class SettingsFoundationTests
             string? legalName,
             CancellationToken cancellationToken) => Task.FromResult(partyId);
 
+        public Task<IReadOnlyList<Guid>> EnsureDevelopmentSellerDirectoryAsync(
+            IReadOnlyList<string> displayNames,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>(displayNames.Select(_ => partyId).ToArray());
+
         public Task EnsureDevelopmentOrganizationDisplayNamesAsync(
             IReadOnlyCollection<Tooba.Party.Contracts.Ports.DevelopmentOrganizationRename> renames,
             CancellationToken cancellationToken) => Task.CompletedTask;

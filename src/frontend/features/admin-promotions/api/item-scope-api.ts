@@ -74,6 +74,17 @@ export type ItemScopeMatchedResult = {
   rows: ItemScopeMatchedRow[];
 };
 
+/** Authoritative roster row: real Party seller identity, localized display name and participating roles. */
+export type ItemScopeSellerRosterRow = { sellerId: string; displayName: string; roles: string[] };
+export type ItemScopeSellerRosterResult = {
+  status: string;
+  issueCodes: string[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  rows: ItemScopeSellerRosterRow[];
+};
+
 export type ItemScopeSelectionQuery = { page: number; pageSize: number; searchTerms: string[] };
 export type ItemScopeSelectionSession = {
   sessionId: string;
@@ -205,6 +216,28 @@ export async function resolveItemScope(
   return readResolve(await readJson(response));
 }
 
+function readRoster(value: unknown): ItemScopeSellerRosterResult {
+  const data = record(value);
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  if (rows.length > 20) throw new ItemScopeRequestError(0, "admin.invalid-response");
+  return {
+    status: String(data.status ?? "invalid"),
+    issueCodes: Array.isArray(data.issueCodes) ? data.issueCodes.map(String) : [],
+    totalCount: int(data.totalCount ?? 0),
+    page: int(data.page ?? 1),
+    pageSize: int(data.pageSize ?? 20),
+    rows: rows.map(raw => {
+      const row = record(raw);
+      if (!isItemScopeGuid(row.sellerId)) throw new ItemScopeRequestError(0, "admin.invalid-response");
+      return {
+        sellerId: String(row.sellerId),
+        displayName: String(row.displayName ?? ""),
+        roles: Array.isArray(row.roles) ? row.roles.map(String) : [],
+      };
+    }),
+  };
+}
+
 export async function queryItemScopeMatched(
   scope: BenefitOfferSelectionScope,
   payload: { currency: string; locale: string; scope: ItemScopeSpecPayload; search?: string; page: number },
@@ -216,6 +249,20 @@ export async function queryItemScopeMatched(
     body: JSON.stringify(payload), signal: options.signal,
   });
   return readMatched(await readJson(response));
+}
+
+/** Authoritative bounded roster of the exact distinct eligible sellers for the authored scope (admin read-only). */
+export async function queryItemScopeSellerRoster(
+  scope: BenefitOfferSelectionScope,
+  payload: { currency: string; locale: string; scope: ItemScopeSpecPayload; search?: string; page: number },
+  options: { signal?: AbortSignal; request?: RequestFn } = {},
+): Promise<ItemScopeSellerRosterResult> {
+  const request = options.request ?? defaultRequest;
+  const response = await request(itemScopeBase(scope) + "/seller-roster", {
+    method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(payload), signal: options.signal,
+  });
+  return readRoster(await readJson(response));
 }
 
 /** Maps the shared grid query onto the bounded server selection predicate; unsupported filters fail closed. */

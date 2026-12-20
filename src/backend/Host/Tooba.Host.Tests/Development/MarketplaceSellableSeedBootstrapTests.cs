@@ -74,6 +74,40 @@ public sealed class MarketplaceSellableSeedBootstrapTests
     }
 
     [Fact]
+    public async Task Enabled_Development_provisions_the_seller_directory()
+    {
+        var seed = new RecordingSeed(liveFixtureExists: true);
+        await MarketplaceDevelopmentBootstrap.EnsureSellerDirectoryAsync(
+            new EnvironmentStub("Development"),
+            new MarketplaceSellableSeedOptions { Enabled = true },
+            seed,
+            CancellationToken.None);
+
+        Assert.Equal(1, seed.DirectoryCalls);
+    }
+
+    [Fact]
+    public async Task Disabled_or_non_development_never_provisions_the_seller_directory()
+    {
+        foreach (var (environmentName, enabled) in new[]
+                 {
+                     ("Development", false),
+                     ("Production", true),
+                     ("Staging", true),
+                 })
+        {
+            var seed = new RecordingSeed(liveFixtureExists: false);
+            await MarketplaceDevelopmentBootstrap.EnsureSellerDirectoryAsync(
+                new EnvironmentStub(environmentName),
+                new MarketplaceSellableSeedOptions { Enabled = enabled },
+                seed,
+                CancellationToken.None);
+
+            Assert.Equal(0, seed.DirectoryCalls);
+        }
+    }
+
+    [Fact]
     public void Host_bootstrap_delegates_the_seed_instead_of_owning_business_data()
     {
         var text = File.ReadAllText(Path.Combine(
@@ -111,6 +145,7 @@ public sealed class MarketplaceSellableSeedBootstrapTests
     {
         public int LiveChecks { get; private set; }
         public int SeedCalls { get; private set; }
+        public int DirectoryCalls { get; private set; }
 
         public Task<bool> IsLiveProductSeededAsync(CancellationToken cancellationToken = default)
         {
@@ -127,5 +162,11 @@ public sealed class MarketplaceSellableSeedBootstrapTests
         public Task RefreshExistingCopyAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task EnsureAdminR3PreviewAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task EnsureSellerDirectoryAsync(CancellationToken cancellationToken = default)
+        {
+            DirectoryCalls++;
+            return Task.CompletedTask;
+        }
     }
 }

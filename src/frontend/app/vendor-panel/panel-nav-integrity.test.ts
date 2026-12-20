@@ -12,6 +12,7 @@ const LIVE_HREFS = [
   "/vendor-panel/products",
   "/vendor-panel/orders",
   "/vendor-panel/notifications",
+  "/vendor-panel/participation",
   "/vendor-panel/stories",
   "/vendor-panel/coupons",
   "/vendor-panel/customer-audience",

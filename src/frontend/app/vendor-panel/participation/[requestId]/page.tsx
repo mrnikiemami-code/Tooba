@@ -1,0 +1,185 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Button, ErrorState, faWorkspaceMessages } from "../../../../design-system";
+import { formatJalaliDate } from "../../../../design-system";
+import { useLocale } from "../../../../lib/i18n/locale-context";
+import { sellerParticipationMessagesFor } from "../../../../lib/i18n/seller-participation-messages";
+import { readSellerPartyId, type HostReadSource } from "../../seller-api";
+import {
+  formatParticipationRole,
+  formatParticipationStatus,
+  loadSellerParticipationLetter,
+  respondSellerParticipation,
+  type SellerParticipationLetter,
+} from "../../seller-participation-api";
+
+/**
+ * نامهٔ درخواست مشارکت برای گیرندهٔ احرازشده. تأیید/رد فقط تا پیش از مهلت و در وضعیت pending،
+ * فقط برای همین فروشنده ممکن است؛ در غیر این صورت فقط‌خواندنی است.
+ */
+export default function VendorParticipationLetterPage() {
+  const params = useParams<{ requestId: string }>();
+  const requestId = params.requestId;
+  const locale = useLocale();
+  const m = sellerParticipationMessagesFor(locale);
+  const [sellerPartyId, setSellerPartyId] = useState<string>("");
+  const [source, setSource] = useState<HostReadSource | "loading">("loading");
+  const [letter, setLetter] = useState<SellerParticipationLetter | null>(null);
+  const [message, setMessage] = useState<string | undefined>(undefined);
+  const [denied, setDenied] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [respondError, setRespondError] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    setSellerPartyId(readSellerPartyId(window.location.search) ?? "");
+  }, []);
+
+  useEffect(() => {
+    if (!sellerPartyId || !requestId) {
+      setSource("error");
+      setMessage("seller.identity.missing");
+      return;
+    }
+    let active = true;
+    setSource("loading");
+    void loadSellerParticipationLetter(sellerPartyId, requestId).then((result) => {
+      if (!active) return;
+      setSource(result.source);
+      setLetter(result.letter);
+      setMessage(result.message);
+      setDenied(Boolean(result.denied));
+    });
+    return () => {
+      active = false;
+    };
+  }, [sellerPartyId, requestId]);
+
+  function retry() {
+    if (!sellerPartyId || !requestId) return;
+    setSource("loading");
+    void loadSellerParticipationLetter(sellerPartyId, requestId).then((result) => {
+      setSource(result.source);
+      setLetter(result.letter);
+      setMessage(result.message);
+      setDenied(Boolean(result.denied));
+    });
+  }
+
+  async function respond(accept: boolean) {
+    if (!sellerPartyId || !requestId || submitting) return;
+    setSubmitting(true);
+    setRespondError(undefined);
+    const result = await respondSellerParticipation(sellerPartyId, requestId, accept);
+    setSubmitting(false);
+    if (!result.ok) {
+      setRespondError(result.errorCode === "seller.authorization.denied" ? m.denied : m.respondFailed);
+      return;
+    }
+    if (result.letter) {
+      setLetter(result.letter);
+      setSource("host");
+    } else {
+      retry();
+    }
+  }
+
+  if (denied) {
+    return (
+      <main data-testid="seller-auth-denied">
+        <ErrorState title={m.denied} detail={m.deniedDetail} onRetry={retry} retryLabel={faWorkspaceMessages.retry} />
+        <Link className="mt-4 inline-flex text-primary underline" href="/vendor-panel/participation">
+          {m.backToList}
+        </Link>
+      </main>
+    );
+  }
+
+  const statusPill = letter ? (
+    <span className="inline-flex rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700">
+      {formatParticipationStatus(letter.status)}
+    </span>
+  ) : null;
+
+  return (
+    <main className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">{m.title} / {m.letterHeading}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{letter?.campaignName ?? "…"}</h1>
+        </div>
+        <Link className="text-sm text-primary underline-offset-4 hover:underline" href="/vendor-panel/participation">
+          {m.backToList}
+        </Link>
+      </div>
+
+      {source === "error" ? (
+        <ErrorState title={m.loadFailed} detail={message} onRetry={retry} retryLabel={faWorkspaceMessages.retry} />
+      ) : source === "loading" || !letter ? (
+        <p className="text-muted">{m.sourceLoading}…</p>
+      ) : (
+        <section className="max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-4">
+            <h2 className="text-base font-semibold">{m.letterHeading}</h2>
+            {statusPill}
+          </div>
+
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted">{m.effectiveRange}</dt>
+              <dd className="mt-1 font-medium tabular-nums">
+                {formatJalaliDate(letter.effectiveFrom, locale)} — {formatJalaliDate(letter.effectiveTo, locale)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">{m.deadline}</dt>
+              <dd className="mt-1 font-medium tabular-nums">{formatJalaliDate(letter.responseDeadline, locale)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">{m.roles}</dt>
+              <dd className="mt-1 font-medium">
+                {letter.roles.length > 0 ? letter.roles.map(formatParticipationRole).join("، ") : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">{m.createdAt}</dt>
+              <dd className="mt-1 font-medium tabular-nums">{formatJalaliDate(letter.createdAt, locale)}</dd>
+            </div>
+            {letter.respondedAt ? (
+              <div>
+                <dt className="text-muted">{m.respondedAt}</dt>
+                <dd className="mt-1 font-medium tabular-nums">{formatJalaliDate(letter.respondedAt, locale)}</dd>
+              </div>
+            ) : null}
+          </dl>
+
+          <div className="mt-6 border-t border-gray-100 pt-4">
+            {letter.canRespond ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" tone="primary" disabled={submitting} onClick={() => void respond(true)}>
+                  {submitting ? m.submitting : m.accept}
+                </Button>
+                <Button
+                  type="button"
+                  tone="secondary"
+                  disabled={submitting}
+                  onClick={() => void respond(false)}
+                  data-testid="seller-participation-decline"
+                >
+                  {m.decline}
+                </Button>
+                {respondError ? <p className="text-sm text-danger">{respondError}</p> : null}
+              </div>
+            ) : (
+              <p className="text-sm text-muted" data-testid="seller-participation-readonly">
+                {letter.status === "pending" ? m.notOpenNotice : m.readOnlyNotice}
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

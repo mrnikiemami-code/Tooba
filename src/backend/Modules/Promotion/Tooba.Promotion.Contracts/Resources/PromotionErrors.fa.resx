@@ -54,4 +54,7 @@
   <data name="promotion.benefit_selection.session_missing" xml:space="preserve"><value>نشست انتخاب پیدا نشد.</value></data>
   <data name="promotion.benefit_selection.empty" xml:space="preserve"><value>حداقل یک کالای واجد شرایط انتخاب کنید.</value></data>
   <data name="promotion.benefit_selection.market_unavailable" xml:space="preserve"><value>بازار فروشگاه در دسترس نیست.</value></data>
+  <data name="promotion.campaign.confirm_rejected" xml:space="preserve"><value>کمپین در وضعیت فعلی قابل تأیید نیست.</value></data>
+  <data name="promotion.participation.request_missing" xml:space="preserve"><value>درخواست مشارکت یافت نشد.</value></data>
+  <data name="promotion.participation.response_rejected" xml:space="preserve"><value>پاسخ به این درخواست دیگر مجاز نیست.</value></data>
 </root>

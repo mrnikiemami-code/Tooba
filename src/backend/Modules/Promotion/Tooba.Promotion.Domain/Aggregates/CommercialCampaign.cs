@@ -26,6 +26,14 @@ public sealed class CommercialCampaign
     public DateTimeOffset CreatedAt { get; private set; }
 /// <summary>Promotion domain public member.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
+/// <summary>Lifecycle: draft | confirmed. A confirmed campaign freezes the recipient snapshot for its revision.</summary>
+    public string Status { get; private set; } = CampaignStatuses.Draft;
+/// <summary>The exact revision that has been confirmed and communicated to sellers.</summary>
+    public long? ConfirmedRevision { get; private set; }
+/// <summary>Absolute seller response deadline (server clock, UTC) for the confirmed revision.</summary>
+    public DateTimeOffset? ParticipationDeadline { get; private set; }
+/// <summary>Material-terms fingerprint of the confirmed participation snapshot.</summary>
+    public string? ParticipationFingerprint { get; private set; }
 
 /// <summary>Promotion domain public member.</summary>
     public static CommercialCampaign CreateDraft(Guid id, Guid? owner, string name,
@@ -76,7 +84,60 @@ public sealed class CommercialCampaign
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
     }
 
+    /// <summary>
+    /// Confirms the campaign at its current revision and initiates collection. The deadline must be strictly
+    /// future and strictly before the effective start, on the server clock. Confirmation alone yields
+    /// participation; there is no separate send step and drafts never notify.
+    /// </summary>
+    public void Confirm(long expectedRevision, DateTimeOffset responseDeadline, string fingerprint, DateTimeOffset now)
+    {
+        if (expectedRevision != Revision || Revision == long.MaxValue)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        if (string.IsNullOrWhiteSpace(fingerprint) || fingerprint.Length > 128)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (responseDeadline <= now || responseDeadline >= EffectiveFrom)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
+        // Re-confirming an already-confirmed revision is only valid as an exact replay; any differing
+        // deadline or terms at the same revision is rejected so recipients are never re-contacted twice.
+        if (Status == CampaignStatuses.Confirmed && !IsConfirmationReplay(expectedRevision, responseDeadline, fingerprint))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
+        Status = CampaignStatuses.Confirmed;
+        ConfirmedRevision = Revision;
+        ParticipationDeadline = responseDeadline;
+        ParticipationFingerprint = fingerprint;
+        UpdatedAt = now;
+    }
+
+    /// <summary>An identical confirmation is an idempotent replay and is never re-communicated.</summary>
+    public bool IsConfirmationReplay(long expectedRevision, DateTimeOffset responseDeadline, string fingerprint) =>
+        Status == CampaignStatuses.Confirmed
+        && ConfirmedRevision == expectedRevision
+        && ParticipationDeadline == responseDeadline
+        && string.Equals(ParticipationFingerprint, fingerprint, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Opens a materially changed revision for re-authoring. Advancing the revision invalidates prior
+    /// consent; the campaign returns to draft and must be re-confirmed to collect fresh responses.
+    /// </summary>
+    public void BeginMaterialChange(long expectedRevision, DateTimeOffset now)
+    {
+        if (expectedRevision != Revision || Revision == long.MaxValue)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        Revision++;
+        Status = CampaignStatuses.Draft;
+        UpdatedAt = now;
+    }
+
     /// <summary>The persisted owner and validity, not caller-supplied rule metadata, govern child creation.</summary>
     public PromotionDefinition CreateRuleDraft(Guid ruleId, string name, DateTimeOffset now) =>
         PromotionDefinition.CreateCampaignRuleDraft(ruleId, name, this, now);
+}
+
+/// <summary>Commercial campaign lifecycle states.</summary>
+public static class CampaignStatuses
+{
+    /// <summary>Authoring in progress; no seller has been contacted.</summary>
+    public const string Draft = "draft";
+    /// <summary>Confirmed; sellers were sent participation requests for the confirmed revision.</summary>
+    public const string Confirmed = "confirmed";
 }

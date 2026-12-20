@@ -8,6 +8,7 @@ using Tooba.Party.Contracts.Ports;
 using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
 using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -25,6 +26,8 @@ internal sealed class ItemScopeResolver(
 {
     private const int MatchedPageSize = 20;
     private const int SellerListTake = 20;
+    private const int RosterPageSize = 8;
+    private const int RosterSearchTake = 2000;
 
     private sealed record ScopeContext(string Market, string Channel, string Currency, DateTimeOffset Now);
 
@@ -703,6 +706,65 @@ internal sealed class ItemScopeResolver(
         var pageRows = memoryRows.Skip((page - 1) * MatchedPageSize).Take(MatchedPageSize).ToArray();
         var enriched = await EnrichRowsAsync(pageRows, ctx, locale, token);
         return new PromotionItemScopeMatchedResult("valid", [], outcome.Fingerprint, total, page, MatchedPageSize, enriched);
+    }
+
+    public async Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(
+        PromotionItemScopeSellerRosterRequest request, CancellationToken token)
+    {
+        const int rosterPageSize = RosterPageSize;
+        if (request.Page is < 1 or > 100000)
+            throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
+        var ctx = Context(request.Currency);
+        var locale = string.IsNullOrWhiteSpace(request.Locale) ? "fa-IR" : request.Locale.Trim();
+        var outcome = await BuildOutcomeAsync(request.OwnerSellerId, ctx, request.Scope, locale, token);
+        if (outcome.Status != "valid")
+            return new PromotionItemScopeSellerRosterResult(outcome.Status, outcome.Issues, 0, request.Page, rosterPageSize, []);
+
+        // The seller base filter is exactly the one the resolver used for evaluation; reuse it so the
+        // roster and the benefit scope never diverge. Memory-kind outcomes (extreme dynamic selectors)
+        // are not enumerable here and are reported as an explicit incomplete scope, never a truncated list.
+        if (outcome.Kind != ScopeOutcomeKind.Filter || outcome.Filter is null)
+            return new PromotionItemScopeSellerRosterResult("invalid", ["scope-not-enumerable"], 0, request.Page, rosterPageSize, []);
+
+        var term = (request.Search ?? "").Trim();
+        var restricted = string.IsNullOrEmpty(term)
+            ? null
+            : await SearchSellerIdsForRosterAsync(term, token);
+        var page = await offers.QueryDistinctSellerIdsPagedAsync(outcome.Filter, restricted, request.Page, rosterPageSize, token);
+        if (page.SellerIds.Count == 0)
+            return new PromotionItemScopeSellerRosterResult("valid", [], page.TotalCount, request.Page, rosterPageSize, []);
+
+        var names = await parties.GetDisplayNamesAsync(page.SellerIds, token);
+        var rows = page.SellerIds.Select(id => new PromotionItemScopeSellerRosterRow(
+            id,
+            string.IsNullOrWhiteSpace(names.GetValueOrDefault(id)) ? id.ToString() : names[id],
+            [PromotionParticipationRoles.Selling])).ToArray();
+        return new PromotionItemScopeSellerRosterResult("valid", [], page.TotalCount, request.Page, rosterPageSize, rows);
+    }
+
+    private async Task<IReadOnlyCollection<Guid>> SearchSellerIdsForRosterAsync(string term, CancellationToken token)
+    {
+        // The party directory caps a name search; widen deterministically so a search beyond the first
+        // page of the roster is still authoritative. Empty means genuinely no party name matched.
+        var matches = await parties.SearchIdsByDisplayNameAsync(term, RosterSearchTake, token);
+        return matches.Count == 0 ? [] : matches.Distinct().ToArray();
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListAllEligibleSellerIdsAsync(
+        Guid? ownerSellerId, string currency, PromotionItemScopeSpec scope, CancellationToken token)
+    {
+        var ctx = Context(currency);
+        var outcome = await BuildOutcomeAsync(ownerSellerId, ctx, scope, "fa-IR", token);
+        if (outcome.Status != "valid")
+            throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
+        // The recipient snapshot must be the exact distinct population the resolver evaluated, never the
+        // legacy 20-capped SellerIds. Filter-kind outcomes enumerate the authoritative base filter; the
+        // rare memory-kind fallback derives the full set from the already-materialized matched rows.
+        if (outcome.Kind == ScopeOutcomeKind.Filter && outcome.Filter is not null)
+            return await offers.ListAllDistinctSellerIdsAsync(outcome.Filter, token);
+        if (outcome.Rows is { } rows)
+            return rows.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).ToArray();
+        return [];
     }
 
     private sealed record CandidateScope(

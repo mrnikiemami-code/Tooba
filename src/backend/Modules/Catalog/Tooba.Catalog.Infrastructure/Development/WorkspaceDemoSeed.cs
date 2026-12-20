@@ -68,4 +68,15 @@ public sealed class WorkspaceDemoSeed(
 
         await productSeed.EnsureAdminR3PreviewAsync(cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task EnsureSellerDirectoryAsync(CancellationToken cancellationToken = default)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return;
+        }
+
+        await marketplaceSeed.EnsureDevelopmentSellerDirectoryAsync(cancellationToken);
+    }
 }

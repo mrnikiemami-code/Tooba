@@ -636,11 +636,99 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("campaign_customer_target_trees", "promotion");
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignParticipationRequest", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<string>("CampaignName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("campaign_name");
+
+                    b.Property<long>("CampaignRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("campaign_revision");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateTimeOffset?>("EffectiveTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<DateTimeOffset>("ResponseDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("response_deadline");
+
+                    b.Property<string>("Roles")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("roles");
+
+                    b.Property<Guid>("SellerPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_party_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TermsFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("terms_fingerprint");
+
+                    b.HasKey("RequestId")
+                        .HasName("pk_campaign_participation_requests");
+
+                    b.HasIndex("SellerPartyId", "CreatedAt")
+                        .HasDatabaseName("ix_campaign_participation_requests_seller");
+
+                    b.HasIndex("CampaignId", "CampaignRevision", "SellerPartyId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_campaign_participation_requests_recipient");
+
+                    b.ToTable("campaign_participation_requests", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_campaign_participation_requests_response", "(status = 'pending' AND responded_at IS NULL) OR (status <> 'pending' AND responded_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_campaign_participation_requests_revision", "campaign_revision >= 1");
+
+                            t.HasCheckConstraint("ck_campaign_participation_requests_seller", "seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_campaign_participation_requests_status", "status IN ('pending','accepted','declined','expired','superseded')");
+                        });
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", b =>
                 {
                     b.Property<Guid>("CampaignId")
                         .HasColumnType("uuid")
                         .HasColumnName("campaign_id");
+
+                    b.Property<long?>("ConfirmedRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("confirmed_revision");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -665,6 +753,15 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("ParticipationDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("participation_deadline");
+
+                    b.Property<string>("ParticipationFingerprint")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("participation_fingerprint");
+
                     b.Property<long>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -673,6 +770,12 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SellerPartyId")
                         .HasColumnType("uuid")
                         .HasColumnName("seller_party_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -686,11 +789,15 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 
                     b.ToTable("commercial_campaigns", "promotion", t =>
                         {
+                            t.HasCheckConstraint("ck_commercial_campaigns_confirm", "(status = 'draft' AND confirmed_revision IS NULL AND participation_deadline IS NULL AND participation_fingerprint IS NULL) OR (status = 'confirmed' AND confirmed_revision IS NOT NULL AND confirmed_revision <= revision AND participation_deadline IS NOT NULL AND participation_deadline < effective_from AND participation_fingerprint IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_commercial_campaigns_market", "market IS NULL OR (char_length(market) BETWEEN 1 AND 16 AND market = btrim(market))");
 
                             t.HasCheckConstraint("ck_commercial_campaigns_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_commercial_campaigns_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_commercial_campaigns_status", "status IN ('draft','confirmed')");
 
                             t.HasCheckConstraint("ck_commercial_campaigns_window", "effective_to IS NULL OR effective_to > effective_from");
                         });
@@ -1514,6 +1621,16 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_campaign_customer_target_tree_campaign");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignParticipationRequest", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_participation_requests_campaigns");
                 });
 
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>

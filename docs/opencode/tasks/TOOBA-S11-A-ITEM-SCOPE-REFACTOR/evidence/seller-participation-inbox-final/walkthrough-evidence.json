@@ -1,0 +1,129 @@
+{
+  "buildId": "2i4tePSZ4KRI-xjHUZuKl",
+  "base": "http://127.0.0.1:3000",
+  "startedAt": "2026-12-20T01:24:08.623Z",
+  "routes": {
+    "admin": "http://127.0.0.1:3000/fa/admin/promotions/design-preview",
+    "sellerA": "http://127.0.0.1:3000/fa/vendor-panel/participation/01a290ff-2820-7000-8b35-792c68e85087",
+    "sellerB": "http://127.0.0.1:3000/fa/vendor-panel/participation/01a290ff-2823-7000-a9c0-7484c5688bbe"
+  },
+  "checks": [
+    {
+      "id": "admin: Items(all) resolves a real seller population",
+      "pass": true,
+      "detail": "۵۰۲"
+    },
+    {
+      "id": "admin: draft shows honest roster state (no fabricated confirmed count)",
+      "pass": true,
+      "detail": "فهرست کامل فروشندگان در دسترس نیست. دوباره تلاش کنید."
+    },
+    {
+      "id": "admin: View sellers action present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "admin: roster total count shown",
+      "pass": true,
+      "detail": "۵۰۲ مورد"
+    },
+    {
+      "id": "admin: readOnly roster has no confirm button",
+      "pass": true,
+      "detail": "confirmCount=0"
+    },
+    {
+      "id": "admin: readOnly roster has no selected tab",
+      "pass": true,
+      "detail": "selectedTab=0"
+    },
+    {
+      "id": "admin: readOnly roster exposes Close",
+      "pass": true,
+      "detail": "closeCount=1"
+    },
+    {
+      "id": "admin: roster renders 8 data rows/page",
+      "pass": true,
+      "detail": "dataRows=8"
+    },
+    {
+      "id": "seller A: inbox shows owned request row",
+      "pass": true,
+      "detail": "کمپین مشارکت آزمایشی مهلت پاسخ: 1405/10/03 · فروشندهٔ کالا پذیرفته شده"
+    },
+    {
+      "id": "seller A: row shows accepted status",
+      "pass": true,
+      "detail": "کمپین مشارکت آزمایشی مهلت پاسخ: 1405/10/03 · فروشندهٔ کالا پذیرفته شده"
+    },
+    {
+      "id": "seller A: letter opens for the recipient",
+      "pass": true,
+      "detail": "کمپین مشارکت آزمایشی"
+    },
+    {
+      "id": "seller A: accepted letter is read-only (no accept action)",
+      "pass": true,
+      "detail": "acceptButtons=0"
+    },
+    {
+      "id": "seller A: read-only notice present",
+      "pass": true,
+      "detail": "این درخواست فقط خواندنی است."
+    },
+    {
+      "id": "seller B: letter opens for its own recipient",
+      "pass": true,
+      "detail": "کمپین مشارکت آزمایشی"
+    },
+    {
+      "id": "seller B: declined status reflected",
+      "pass": true,
+      "detail": "نامهٔ درخواست مشارکت ردشده بازهٔ اجرا 1405/10/04 — 1405/10/15 مهلت پاسخ 1405/10/03 نقش ها فروشندهٔ کالا تاریخ ارسال 1405"
+    },
+    {
+      "id": "isolation: cross-seller letter is denied/absent",
+      "pass": true,
+      "detail": "denied=true; heading=false"
+    }
+  ],
+  "consoleErrors": [],
+  "passed": 16,
+  "failed": 0,
+  "finishedAt": "2026-12-20T01:24:19.416Z",
+  "task": "OWNER-SELLER-PARTICIPATION-INBOX-FINAL",
+  "worktree": "opencode/iso-agents-002",
+  "edition": "Marketplace (tooba_marketplace)",
+  "ownerRuntimeUrl": "http://localhost:3000",
+  "hostHealthUrl": "http://127.0.0.1:5088/health",
+  "adminRoute": "http://127.0.0.1:3000/fa/admin/promotions/design-preview",
+  "sellerARoute": "http://127.0.0.1:3000/fa/vendor-panel/participation/01a290ff-2820-7000-8b35-792c68e85087",
+  "sellerBRoute": "http://127.0.0.1:3000/fa/vendor-panel/participation/01a290ff-2823-7000-a9c0-7484c5688bbe",
+  "principals": {
+    "admin": "01a22980-a6ef-7000-9f35-a7ad86d995d2",
+    "sellerA": {
+      "party": "01a22980-af8c-7000-898f-2de6244022d9",
+      "name": "فروشگاه آرمان"
+    },
+    "sellerB": {
+      "party": "01a22980-afe3-7000-8a21-d2c83ee0659b",
+      "name": "دیجی‌استایل نمونه"
+    }
+  },
+  "campaign": "25ea07bb-a305-4238-b8fd-685751cf0319",
+  "rosterTotal": 502,
+  "sellers": [
+    {
+      "requestId": "01a290ff-2820-7000-8b35-792c68e85087",
+      "seller": "فروشگاه آرمان",
+      "status": "accepted"
+    },
+    {
+      "requestId": "01a290ff-2823-7000-a9c0-7484c5688bbe",
+      "seller": "دیجی‌استایل نمونه",
+      "status": "declined"
+    }
+  ]
+}

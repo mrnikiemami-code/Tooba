@@ -28,7 +28,7 @@ export { CommercialCampaignAdminReview } from "./components/commercial-campaign-
 export { createCommercialCampaignApi, type CommercialCampaignDraft, type CommercialCampaignPage, type CommercialCampaignCreate } from "./api/commercial-campaign-api.ts";
 
 /** Typed selection ports for promotion authoring clients. */
-export { ItemScopeRequestError, createItemScopeSelectionApi, queryItemScopeMatched, isItemScopeGuid, resolveItemScope, type ItemScopeProduct, type ItemScopeMatchedResult, type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload } from "./api/item-scope-api.ts";
+export { ItemScopeRequestError, createItemScopeSelectionApi, queryItemScopeMatched, queryItemScopeSellerRoster, isItemScopeGuid, resolveItemScope, type ItemScopeProduct, type ItemScopeMatchedResult, type ItemScopeSellerRosterRow, type ItemScopeSellerRosterResult, type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload } from "./api/item-scope-api.ts";
 export { createItemScopeSelectionAdapter, type ItemScopeSelectionCommit } from "./api/item-scope-adapter.ts";
 export { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "./api/benefit-offer-selection-api.ts";
 export { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "./api/benefit-offer-selection-adapter.ts";

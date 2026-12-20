@@ -17,6 +17,7 @@ public static class PromotionEndpointModule
     public static IEndpointRouteBuilder MapPromotionEndpoints(this IEndpointRouteBuilder app)
     {
         PromotionSellerEndpoints.Map(app);
+        SellerParticipationEndpoints.Map(app);
         PromotionAdminEndpoints.Map(app);
         MerchandisingCampaignAdminEndpoints.Map(app);
         PromotionAuthoringEndpoints.Map(app);
