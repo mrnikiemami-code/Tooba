@@ -107,7 +107,7 @@ function ParticipationSellerDialog({ candidates, consequence, requestSent, roste
 }
 
 export function ParticipationBlock({
-  campaign, consequence, deadlineIssues, fingerprint, rosterQuery, messages, culture, registry, jalali, fmt, onDeadline, onRetryScope, onNavigateItems,
+  campaign, consequence, deadlineIssues, fingerprint, rosterQuery, messages, culture, registry, jalali, fmt, onDeadline, onRetryScope, onNavigateItems, partnerOnly = false,
 }: {
   campaign: PreviewCampaign;
   consequence: PreviewParticipationConsequence;
@@ -122,6 +122,7 @@ export function ParticipationBlock({
   onDeadline: (iso: string) => void;
   onRetryScope?: () => void;
   onNavigateItems?: () => void;
+  partnerOnly?: boolean;
 }) {
   void culture;
   const [showSellers, setShowSellers] = useState(false);
@@ -164,7 +165,7 @@ export function ParticipationBlock({
               {messages.participationViewSellers}
             </Button>
           </div>
-          <p className="text-xs text-muted">{messages.participationConsentSentence}</p>
+          <p className="text-xs text-muted">{partnerOnly ? messages.participationPartnerConsent : messages.participationConsentSentence}</p>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-end">
             <DeadlineField value={campaign.participation?.responseDeadline ?? ""} jalali={jalali} messages={messages} onChange={onDeadline} />
             {deadlineIssues.length > 0 && (campaign.participation?.responseDeadline ?? "").trim() ? (

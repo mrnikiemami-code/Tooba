@@ -523,7 +523,7 @@ export function previewAttributeSellerMinor(
 /* ————————————————————— gift valuation granularity ————————————————————— */
 
 /** Versioned preview-only per-gift economic values; never a database migration, never retail price. */
-export type PreviewGiftValueEntry = { key: string; amountMinor: number; currency: string };
+export type PreviewGiftValueEntry = { key: string; amountMinor: number; currency: string; authority?: "marketplace" | "supplier" };
 
 export function previewGiftValuationVersionOf(design: PreviewRewardDesign | undefined): 2 | null {
   return design?.giftValuationVersion === 2 ? 2 : null;
@@ -579,9 +579,11 @@ export function previewGiftValuationRows(
   const marketplaceAuthority = platformShare > 0;
   return rows.map((row) => {
     const supplierKnown = row.supplierId !== null && row.supplierId.trim() !== "";
-    const ambiguous = !supplierKnown && !marketplaceAuthority;
-    const authority: PreviewGiftValuationAuthority = marketplaceAuthority ? "marketplace" : ambiguous ? "ambiguous" : "supplier";
-    const stored = previewGiftValueOf(design, row.key);
+    const ambiguous = split === null || (!supplierKnown && !marketplaceAuthority);
+    const authority: PreviewGiftValuationAuthority = ambiguous ? "ambiguous" : marketplaceAuthority ? "marketplace" : "supplier";
+    const entry = design?.giftValuations?.find(value => value.key === row.key);
+    const stored = entry && entry.currency === options.currency && (!entry.authority || entry.authority === authority)
+      ? previewGiftValueOf(design, row.key) : null;
     const legacyScalar = previewGiftValuationVersionOf(design) === null && suppliers.length === 1 ? design?.giftValuationMinor ?? null : null;
     const amountMinor = stored ?? (typeof legacyScalar === "number" && Number.isSafeInteger(legacyScalar) && legacyScalar > 0 ? legacyScalar : null);
     let status: PreviewGiftValuationStatus;

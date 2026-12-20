@@ -64,7 +64,7 @@ export type PreviewRewardDesign = {
   giftValuationMinor?: number | null;
   /** Versioned per-distinct-gift economic values; absent keeps the scalar legacy value read-only. */
   giftValuationVersion?: 2;
-  giftValuations?: Array<{ key: string; amountMinor: number; currency: string }>;
+  giftValuations?: Array<{ key: string; amountMinor: number; currency: string; authority?: "marketplace" | "supplier" }>;
   /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
   specialPriceQtyCap?: number | null;
   giftBundleId?: string;

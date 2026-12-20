@@ -11,7 +11,7 @@ export interface SearchableSelectOption {
 }
 
 /** Local searchable selection for an already authorized bounded option list. */
-export function SearchableSelect({ options, value, onChange, label, placeholder, searchLabel, emptyLabel, disabled, testId, fitViewport = false, onSearchChange, onLoadMore, loadMoreLabel, loading, loadingLabel }: {
+export function SearchableSelect({ options, value, onChange, label, placeholder, searchLabel, emptyLabel, disabled, testId, fitViewport = false, onSearchChange, onLoadMore, loadMoreLabel, loading, loadingLabel, selectedLabel }: {
   options: SearchableSelectOption[];
   value: string;
   onChange: (value: string) => void;
@@ -27,6 +27,8 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
   loadMoreLabel?: string;
   loading?: boolean;
   loadingLabel?: string;
+  /** Keep the selected display name even when the current server page/search excludes it. */
+  selectedLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -35,6 +37,13 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
+  const requestedLength = useRef<number | null>(null);
+  const loadAtEnd = (element: HTMLDivElement) => {
+    if (!onLoadMore || loading || requestedLength.current === options.length) return;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight > 32) return;
+    requestedLength.current = options.length;
+    onLoadMore();
+  };
   const filtered = onSearchChange ? options : options.filter(row => (row.searchText ?? row.label).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selected = options.find(row => row.value === value);
   const current = Math.min(active, Math.max(0, filtered.length - 1));
@@ -50,7 +59,7 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
     const maxHeight = Math.max(0, Math.min(310, flip ? above : below));
     setPlacement(previous => previous?.above === flip && previous.maxHeight === maxHeight ? previous : { above: flip, maxHeight });
   }
-  function show() { measurePlacement(); setOpen(true); }
+  function show() { requestedLength.current = null; measurePlacement(); setOpen(true); }
   function choose(next: string) { onChange(next); close(true); }
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
@@ -74,7 +83,7 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
         className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 text-start text-sm disabled:opacity-50"
         data-testid={testId} onClick={() => open ? close() : show()}
         onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); show(); } }}>
-        <span className="min-w-0 break-words">{selected?.label ?? placeholder}</span>
+        <span className="min-w-0 break-words">{selected?.label ?? selectedLabel ?? placeholder}</span>
         <ChevronDown size={16} className="shrink-0" aria-hidden />
       </button>
       {open && !disabled ? (
@@ -98,9 +107,9 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
             <input ref={input} type="search" role="combobox" aria-expanded="true" aria-controls={id}
               aria-activedescendant={filtered[current] ? id + "-" + current : undefined} aria-label={searchLabel} placeholder={searchLabel}
               className="min-h-11 w-full rounded-ds border border-border bg-surface ps-9 pe-2 text-sm"
-              value={query} maxLength={onSearchChange ? 200 : undefined} onChange={event => { setQuery(event.target.value); onSearchChange?.(event.target.value); setActive(0); }} data-testid={testId ? testId + "-search" : undefined} />
+              value={query} maxLength={onSearchChange ? 200 : undefined} onChange={event => { requestedLength.current = null; setQuery(event.target.value); onSearchChange?.(event.target.value); setActive(0); }} data-testid={testId ? testId + "-search" : undefined} />
           </div>
-          <div id={id} role="listbox" aria-label={label} className={cn("max-h-60 overflow-y-auto", fitViewport && "min-h-0 flex-1")}>
+          <div id={id} role="listbox" aria-label={label} className={cn("max-h-60 overflow-y-auto overscroll-contain", fitViewport && "min-h-0 flex-1")} onScroll={event => loadAtEnd(event.currentTarget)} onWheel={event => { if (event.deltaY > 0) loadAtEnd(event.currentTarget); }}>
             {filtered.map((row, i) => <button type="button" role="option" aria-selected={row.value === value} id={id + "-" + i} key={row.value}
               data-testid={testId ? testId + "-option" : undefined} data-value={row.value}
               className={cn("block w-full min-h-11 rounded-ds px-3 py-2 text-start text-sm break-words", i === current && "bg-secondary", row.value === value && "font-semibold")}
@@ -114,3 +123,4 @@ export function SearchableSelect({ options, value, onChange, label, placeholder,
     </div>
   );
 }
+

@@ -147,7 +147,7 @@ export function PreviewFunding({
       ) : null}
 
       {/* ——— 4) Seller participation ——— */}
-      <ParticipationBlock
+      {currentMode !== "partner" || (consequence.candidateTotal ?? consequence.candidates.length) > 0 || consequence.scopeFailed || consequence.scopeLoading || consequence.scopeUnconfigured ? <ParticipationBlock
         campaign={campaign}
         consequence={consequence}
         deadlineIssues={deadlineIssues}
@@ -161,7 +161,8 @@ export function PreviewFunding({
         onDeadline={setDeadline}
         onRetryScope={onRetryScope}
         onNavigateItems={onNavigateItems}
-      />
+        partnerOnly={currentMode === "partner"}
+      /> : null}
     </section>
   );
 }

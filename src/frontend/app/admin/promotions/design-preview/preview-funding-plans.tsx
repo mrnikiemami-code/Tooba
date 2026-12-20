@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Field, Input, MessageBox, Select } from "../../../../design-system";
+import { Trash2 } from "lucide-react";
+import { Badge, Button, Dialog, Field, Input, MessageBox, SearchableSelect, Select } from "../../../../design-system";
 import { useRegistryLocale } from "../../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewText } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
@@ -104,6 +105,8 @@ export function PlanEditor({
         </Select>
       </Field>
 
+      {plan?.allocations.some(row => row.partyType === "partner") ? <p className="text-xs text-muted">{messages.fundingPartnerSampleNote}</p> : null}
+
       {singleParty && derived && !sellerPicker ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/30 p-2" data-testid={`${testId}-derived`}>
           <span className="break-all text-xs font-bold text-foreground">
@@ -126,8 +129,9 @@ export function PlanEditor({
       ) : null}
 
       {!singleParty && plan ? (
-        <div className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-collapse text-[11px]">
+        <div className="min-w-0">
+          <table className="w-full table-fixed border-collapse text-xs">
+            <colgroup><col className="w-[20%]" /><col className="w-[36%]" /><col className="w-[36%]" /><col className="w-[8%]" /></colgroup>
             <thead>
               <tr className="text-muted">
                 <th className="px-1.5 py-1 text-start font-bold">{messages.fundingColPayer}</th>
@@ -145,21 +149,21 @@ export function PlanEditor({
                     <td className="px-1.5 py-1.5">
                       {/* Party type is a plain readable payer label, never an editable redundant
                           dropdown or provider/identity vocabulary. */}
-                      <span className="whitespace-nowrap font-bold text-foreground" data-testid={`${testId}-row-${row.id}-role`}>
+                      <span className="break-words font-bold text-foreground" data-testid={`${testId}-row-${row.id}-role`}>
                         {messages[PARTY_LABEL_KEYS[row.partyType]]}
                       </span>
                     </td>
                     <td className="px-1.5 py-1.5">
                       {row.partyType === "partner" ? (
-                        <Select value={row.partyId ?? ""} aria-label={messages.fundingColName} data-testid={`${testId}-row-${row.id}-party`}
-                          onChange={(event) => updateRow(row.id, { partyId: event.target.value || null })}>
-                          <option value="">{messages.fundingPartnerPick}</option>
-                          {previewSelectablePartners()
-                            .filter((item) => item.id === row.partyId || !usedByOthers.has(item.id))
-                            .map((item) => (
-                              <option key={item.id} value={item.id}>{partnerLabel(item.id, registry, messages)}</option>
-                            ))}
-                        </Select>
+                        <SearchableSelect value={row.partyId ?? ""} label={messages.fundingColName}
+                          placeholder={messages.fundingPartnerPick} searchLabel={messages.fundingPartnerSearch}
+                          emptyLabel={messages.fundingPartnerEmpty} fitViewport
+                          testId={`${testId}-row-${row.id}-party`}
+                          options={previewSelectablePartners()
+                            .filter(item => item.id === row.partyId || !usedByOthers.has(item.id))
+                            .map(item => ({ value: item.id, label: partnerLabel(item.id, registry, messages) }))}
+                          selectedLabel={row.partyId ? partnerLabel(row.partyId, registry, messages) : undefined}
+                          onChange={id => updateRow(row.id, { partyId: id || null })} />
                       ) : row.partyType === "seller" ? (
                         <span className="break-words text-foreground">
                           {context.ownerSellerId ? partyLabel("seller", context.ownerSellerId, sellerOptions, messages) : messages.fundingSellerDerived}
@@ -171,7 +175,7 @@ export function PlanEditor({
                       )}
                     </td>
                     <td className="px-1.5 py-1.5">
-                      <Input type="text" inputMode="decimal" dir="ltr" className="!min-h-9 !text-center tabular-nums"
+                      <Input type="text" inputMode="decimal" dir="ltr" className="!h-11 !min-h-11 !w-full !text-center tabular-nums"
                         aria-label={messages.fundingShareField} aria-invalid={Boolean(issue) || undefined}
                         data-testid={`${testId}-row-${row.id}-share`}
                         value={row.shareRaw ?? (row.shareBps === null ? "" : String(row.shareBps / 100))}
@@ -187,8 +191,9 @@ export function PlanEditor({
                       ) : null}
                     </td>
                     <td className="px-1.5 py-1.5 text-end">
-                      <Button type="button" tone="ghost" className="px-1.5 text-[11px] text-danger"
-                        data-testid={`${testId}-row-${row.id}-remove`} onClick={() => removeRow(row.id)}>{messages.remove}</Button>
+                      <Button type="button" tone="ghost" className="!h-11 !min-h-11 !w-9 !p-0 text-muted hover:!text-danger"
+                        aria-label={messages.remove} title={messages.remove}
+                        data-testid={`${testId}-row-${row.id}-remove`} onClick={() => removeRow(row.id)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                     </td>
                   </tr>
                 );
@@ -285,6 +290,7 @@ export function BenefitFundingTable({
   const [editing, setEditing] = useState<string | null>(null);
   const [resetId, setResetId] = useState<string | null>(null);
   const [editorSerial, setEditorSerial] = useState(serial);
+  const [editorPlan, setEditorPlan] = useState<PreviewFundingPlanV2 | null>(null);
   const registry = useRegistryLocale();
   const culture = registry.locale.culture;
 
@@ -343,7 +349,13 @@ export function BenefitFundingTable({
                     <td className="px-1.5 py-1.5">
                       <span className="flex flex-wrap gap-1">
                         <Button type="button" tone="secondary" className="min-h-8 px-2 text-[11px]"
-                          data-testid={`funding-benefit-${reward.id}-edit`} onClick={() => setEditing(editing === reward.id ? null : reward.id)}>
+                          data-testid={`funding-benefit-${reward.id}-edit`} onClick={() => {
+                            const initial = overrides[reward.id] ?? campaignPlan;
+                            const draft = initial ? structuredClone(initial) : previewNewFundingPlanV2(campaignMode, context, serial);
+                            setEditorSerial(initial ? serial : serial + draft.allocations.length);
+                            setEditorPlan(draft);
+                            setEditing(reward.id);
+                          }}>
                           {messages.fundingEditAction}
                         </Button>
                         {isOverride ? (
@@ -362,43 +374,45 @@ export function BenefitFundingTable({
         </div>
       ) : null}
 
-      {editing ? (() => {
-        const reward = benefits.find((item) => item.id === editing);
+      {editing && editorPlan ? (() => {
+        const reward = benefits.find(item => item.id === editing);
         if (!reward) return null;
-        const existing = overrides[editing];
-        const plan = existing ?? (campaignPlan
-          ? { ...structuredClone(campaignPlan), allocations: structuredClone(campaignPlan.allocations) }
-          : null);
-        const mode = plan?.mode ?? campaignMode;
-        const validation = plan ? previewValidateFundingPlan(plan, context) : null;
+        const validation = previewValidateFundingPlan(editorPlan, context);
+        const close = () => { setEditing(null); setEditorPlan(null); };
         return (
-          <div data-testid={`funding-benefit-editor-${editing}`}>
-            <PlanEditor
-              plan={plan ?? null}
-              mode={mode}
-              modeSource={existing ? "override" : "derived"}
-              context={context}
-              allowedModes={previewFundingAllowedModes(context)}
-              messages={messages}
-              culture={culture}
-              sellerOptions={sellerOptions}
-              serial={editorSerial}
-              testId={`funding-benefit-editor-${editing}`}
-              validation={validation}
-              percentText={percentText}
-              compact
-              onCreate={(mode, preserve) => {
-                const next = previewNewFundingPlanV2(mode, context, editorSerial, preserve);
-                setEditorSerial(editorSerial + next.allocations.length);
-                setOverride(editing, next);
-              }}
-              onChange={(next) => setOverride(editing, next)}
-              onSerial={(next) => setEditorSerial(next)}
-            />
-            {!existing ? (
-              <p className="mt-1 text-[11px] text-muted">{messages.fundingOverride}</p>
-            ) : null}
-          </div>
+          <Dialog open onClose={close} title={`${messages.fundingEditAction} — ${benefitTitle(reward, messages, culture)}`} size="lg">
+            <div className="space-y-3" data-testid={`funding-benefit-editor-${editing}`}>
+              <PlanEditor
+                plan={editorPlan}
+                mode={editorPlan.mode}
+                modeSource="override"
+                context={context}
+                allowedModes={previewFundingAllowedModes(context)}
+                messages={messages}
+                culture={culture}
+                sellerOptions={sellerOptions}
+                serial={editorSerial}
+                testId={`funding-benefit-editor-${editing}`}
+                validation={validation}
+                percentText={percentText}
+                compact
+                onCreate={(mode, preserve) => {
+                  const next = previewNewFundingPlanV2(mode, context, editorSerial, preserve);
+                  setEditorSerial(editorSerial + next.allocations.length);
+                  setEditorPlan(next);
+                }}
+                onChange={setEditorPlan}
+                onSerial={setEditorSerial}
+              />
+              <div className="flex justify-end gap-2 border-t border-border pt-3">
+                <Button type="button" tone="secondary" onClick={close}>{messages.fundingResetCancel}</Button>
+                <Button type="button" disabled={!validation.ok} data-testid="funding-benefit-editor-save" onClick={() => {
+                  onPatch({ benefitFundingV2: { ...overrides, [editing]: editorPlan }, fundingRowSerial: Math.max(serial, editorSerial) });
+                  close();
+                }}>{messages.fundingSaveAction}</Button>
+              </div>
+            </div>
+          </Dialog>
         );
       })() : null}
 
@@ -418,7 +432,7 @@ export function BenefitFundingTable({
               setResetId(null);
               if (id) {
                 setOverride(id, undefined);
-                setEditing((current) => (current === id ? null : current));
+                if (editing === id) { setEditing(null); setEditorPlan(null); }
               }
             }}>
               {messages.fundingResetConfirmAction}
