@@ -1,1 +1,26 @@
-{"base":"32d61cc6950a56f12035f39c10e69784c822c1f1","branch":"opencode/iso-agents-002","scope":"promotion-design-preview","requirements":["R01","R02","R03","R04","R05","R06"],"guardRequired":"npm run test:architecture","runtime":"existing localhost:3000 and Host :5088 only","acceptance":"NOT_RUN","automaticNextImplementationTask":"NONE"}
+{
+  "base": "32d61cc6950a56f12035f39c10e69784c822c1f1",
+  "branch": "opencode/iso-agents-002",
+  "scope": "promotion-design-preview",
+  "requirements": [
+    "R01",
+    "R02",
+    "R03",
+    "R04",
+    "R05",
+    "R06"
+  ],
+  "guardRequired": "npm run test:architecture",
+  "runtime": "existing localhost:3000 and Host :5088 only",
+  "acceptance": "NOT_RUN",
+  "automaticNextImplementationTask": "NONE",
+  "modelChecks": {
+    "passed": 290,
+    "failed": 0
+  },
+  "architectureGuard": "NOT_RUN",
+  "typecheck": "NOT_RUN",
+  "fastBuild": "NOT_RUN",
+  "browserUat": "NOT_RUN",
+  "status": "SOURCE_CHECKS_PASSED_RUNTIME_NOT_RUN"
+}

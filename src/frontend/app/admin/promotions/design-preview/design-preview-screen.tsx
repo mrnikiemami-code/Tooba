@@ -750,8 +750,6 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
                   currency={draft.currencyCode || "IRR"}
                   edition={edition}
                   limitsInvalid={Object.keys(limitsInvalid).length > 0 || previewResolvedLimitIssues(draft).length > 0}
-                  comboEnabled={draft.combinableWithCampaigns === true}
-                  onComboChange={(enabled) => patch({ combinableWithCampaigns: enabled })}
                   campaign={draft}
                   participation={simulatorParticipation?.consequence}
                   activeScopeState={activeRuleScopeState}

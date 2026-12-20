@@ -172,7 +172,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
     const tierCaps = campaign.limitsV2?.tierCaps;
     const legacyContext = { ...contextFor(benefitLines), ...(tierCaps ? { tierCaps } : {}) };
     const entries: Array<{ rule: PreviewRule; context: PreviewRewardContext }> = [];
-    const scopeCtx = { market: "IR", currency: PREVIEW_STORE_CURRENCY, authorizedSellerId: campaign.ownerSellerId ?? null };
+    const scopeCtx = { market: cart.market === "iran" ? "IR" : cart.market === "uae" ? "AE" : cart.market, currency: PREVIEW_STORE_CURRENCY, authorizedSellerId: campaign.ownerSellerId ?? null };
     for (const rule of rules) {
       const ruleScope = rule.itemScope;
       if (scopedModel && ruleScope && previewRuleItemBearing(rule.rewards)) {
