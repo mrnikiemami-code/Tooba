@@ -76,6 +76,7 @@ public sealed class PartyDevelopmentSeedGateway(
         var distinct = displayNames.Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         var now = clock.UtcNow;
         var existing = await db.Parties
+            .Include(p => p.Capabilities)
             .Where(p => p.Kind == PartyKind.Organization && distinct.Contains(p.DisplayName))
             .ToDictionaryAsync(p => p.DisplayName, p => p, StringComparer.Ordinal);
 

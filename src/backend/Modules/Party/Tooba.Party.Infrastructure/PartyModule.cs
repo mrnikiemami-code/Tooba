@@ -49,6 +49,7 @@ public sealed class PartyModule : IToobaModule
         services.AddScoped<IAdminSellersGridPort, AdminSellersGridAdapter>();
         services.AddScoped<Tooba.Party.Application.Admin.Sellers.Queries.ISellerReferenceReader, SellerReferenceReader>();
         services.AddScoped<ISellerReferenceLookup, SellerReferenceLookup>();
+        services.AddScoped<ICommercialPartnerRegistry, PartnerRegistryStore>();
         services.AddScoped<IIntegrationEventHandler<PartyMembershipEstablishedIntegrationEvent>, PartyMembershipProjectionHandler>();
         services.AddModuleSchemaMigrator<PartyDbContext>("Party", ModuleSchemaMigrationOrder.Party);
         services.AddDbContext<PartyDbContext>((sp, options) =>

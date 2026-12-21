@@ -48,6 +48,7 @@ public sealed class SettlementModule : IToobaModule
         services.AddScoped<Contracts.History.ISettlementHistoryReader, SettlementHistoryReader>();
         services.AddScoped<Contracts.Operations.ISettlementOrderAccrualPort, SettlementOrderAccrualAdapter>();
         services.AddScoped<Contracts.Operations.ISettlementAdminOrderDetailReader, SettlementAdminOrderDetailReader>();
+        services.AddScoped<Contracts.Operations.ISettlementPartnerFundingScope, PartnerFundingScopeGate>();
         services.AddScoped<IAdminPayoutGridQuery, AdminPayoutGridQueryEngine>();
         services.AddScoped<ISettlementOrderReader, SettlementOrderBridge>();
         services.AddScoped<ISettlementPaymentReader, SettlementPaymentBridge>();
