@@ -55,7 +55,11 @@
       "architect"
     ],
     "writeEnforcement": "guardDecision architect_read_only (agent-id keyed) + claude PreToolUse hook",
-    "enforcementImplementedIn": "scripts/orchestration/tooba-orch.mjs"
+    "enforcementImplementedIn": "scripts/orchestration/tooba-orch.mjs",
+    "skills": [
+      "tooba-architecture-gates",
+      "tooba-architecture-certify"
+    ]
   },
   "workers": [
     {
@@ -77,12 +81,9 @@
       ],
       "skills": [
         "tooba-backend-feature",
-        "tooba-cqrs-ddd",
-        "tooba-reuse-first",
-        "tooba-architecture-review",
-        "search-first",
-        "dotnet-patterns",
-        "csharp-testing"
+        "tooba-architecture-analyze",
+        "tooba-architecture-structure",
+        "tooba-architecture-gates"
       ],
       "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json",
       "lifecycle": "ready",
@@ -107,12 +108,9 @@
       ],
       "skills": [
         "tooba-backend-feature",
-        "tooba-cqrs-ddd",
-        "tooba-reuse-first",
-        "tooba-architecture-review",
-        "search-first",
-        "dotnet-patterns",
-        "csharp-testing"
+        "tooba-architecture-analyze",
+        "tooba-architecture-structure",
+        "tooba-architecture-gates"
       ],
       "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json",
       "lifecycle": "ready",
@@ -138,10 +136,8 @@
       ],
       "skills": [
         "tooba-frontend-feature",
-        "tooba-form-design",
-        "tooba-multilingual",
-        "tooba-reuse-first",
-        "frontend-patterns"
+        "tooba-architecture-structure",
+        "tooba-architecture-gates"
       ],
       "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
       "lifecycle": "paused",
@@ -166,10 +162,8 @@
       ],
       "skills": [
         "tooba-backend-feature",
-        "tooba-cqrs-ddd",
-        "tooba-architecture-review",
-        "tooba-acceptance",
-        "csharp-testing"
+        "tooba-architecture-analyze",
+        "tooba-architecture-gates"
       ],
       "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
       "lifecycle": "paused",
@@ -194,10 +188,7 @@
       ],
       "skills": [
         "tooba-frontend-feature",
-        "tooba-form-design",
-        "tooba-multilingual",
-        "tooba-acceptance",
-        "frontend-patterns"
+        "tooba-architecture-gates"
       ],
       "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
       "lifecycle": "paused",
@@ -222,10 +213,9 @@
       ],
       "skills": [
         "tooba-backend-feature",
-        "tooba-cqrs-ddd",
-        "tooba-parallel-planning",
-        "tooba-acceptance",
-        "verification-loop"
+        "tooba-architecture-analyze",
+        "tooba-architecture-gates",
+        "tooba-architecture-structure"
       ],
       "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
       "lifecycle": "paused",

@@ -28,6 +28,7 @@ they survive any Cursor reinstall, cache clear, or machine change.
 | `tooba-architecture-structure` | physical/folder structure, .slnx grouping, path↔namespace exactness | `.cursor/skills/tooba-architecture-structure/SKILL.md` |
 | `tooba-architecture-complete` | complete/harden a destination module after migration | `.cursor/skills/tooba-architecture-complete/SKILL.md` |
 | `tooba-architecture-certify` | certify a module against ARCH-COMPLETE-002 after migration | `.cursor/skills/tooba-architecture-certify/SKILL.md` |
+| `tooba-architecture-gates` | AQ-01..AQ-08 architecture quality gates, what evidence each gate needs, why a gate is a blocker | `.cursor/skills/tooba-architecture-gates/SKILL.md` |
 
 ## Skill selection without chat context
 

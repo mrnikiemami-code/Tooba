@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { classifyShell, splitCommands } from "./tooba-orch.guards.mjs";
+import { contextFor, renderContext } from "./tooba-context.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, "..", "..");
@@ -913,7 +914,22 @@ async function workerAvailability(cfg, state, worker, job) {
   return { ok: true, agent };
 }
 
-function envelope(cfg, job, lease, packet) {
+// Dependency briefing for the paths a job leases, produced from the local Graphify graph.
+// Deliberately a subprocess: graphify owns its graph format, and re-implementing traversal here
+// would drift from the tool that builds it. Offline by construction (GRAPHIFY_BACKEND=none).
+function buildGraphBrief({ paths, budget, repoRoot }) {
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "tooba-graph-brief.mjs"), `--paths=${paths.join(",")}`, `--budget=${budget}`, "--json"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: { ...process.env, GRAPHIFY_BACKEND: "none" },
+    timeout: 180000,
+  });
+  if (r.status !== 0) throw new OrchError("graph_brief_failed", (r.stderr || r.stdout || "graphify failed").slice(0, 200));
+  return JSON.parse(r.stdout);
+}
+
+function envelope(cfg, job, lease, packet, ctx, graphBrief) {
+  const graphExcerpt = graphBrief ? graphBrief.briefings.map((b) => ({ path: b.path, header: b.header, nodes: (b.nodes ?? []).slice(0, 6) })) : null;
   const lines = [
     `Tooba Paperclip job ${job.id} (batch ${job.batch}). Normative policy: ${cfg.policy} (read it first). Task authority: ${job.approval}.`,
     `Lease ${lease.id} token ${lease.token}; exclusive resources: ${lease.resources.join(" ; ")}; expires ${lease.expiresAt}.`,
@@ -921,8 +937,29 @@ function envelope(cfg, job, lease, packet) {
     "Do not release, renew or revoke this lease yourself; the coordinator releases it after verifying your result.",
     "Do not touch other issues, other dirty files, ports :3000/:5088, proxy, models or budgets. Do not create subtasks or reassign.",
   ];
-  if (job.skills?.length) lines.push(`Required ECC skill(s): ${job.skills.join(", ")}.`);
+  if (job.skills?.length) {
+    // A skill name alone is a promise; a path is an instruction. Emit the file each skill resolves
+    // to, and mark any that the repository registry does not contain instead of letting the worker
+    // silently discover there was nothing to load.
+    const lines2 = job.skills.map((name) => {
+      const file = path.join(cfg.repoRoot ?? process.cwd(), ".cursor", "skills", name, "SKILL.md");
+      return fs.existsSync(file)
+        ? `- ${name}: read ${path.relative(cfg.repoRoot ?? process.cwd(), file)}`
+        : `- ${name}: NOT PRESENT in the repository registry (report this, do not invent its contents)`;
+    });
+    lines.push("Required skill(s):", ...lines2);
+  }
   if (job.graph) lines.push(`Required local Graphify orientation (offline, GRAPHIFY_BACKEND=none): ${job.graph}`);
+  // A dependency briefing is produced from the graph for the paths this job actually leases, so the
+  // worker does not spend tokens rediscovering its own surroundings.
+  if (job.graphBrief) {
+    lines.push("", `Dependency briefing (graph ${graphBrief?.trust ?? "unknown"}, offline):`, "```json", JSON.stringify(graphExcerpt, null, 1).slice(0, 6000), "```");
+  }
+  // The shared brief is written once per batch by the architect and sliced per job. A worker must
+  // not re-derive what a sibling already established, so the slice is placed before the task text.
+  if (ctx) {
+    lines.push("", "Scope of work — do NOT re-analyse the whole repository, this slice is authoritative:", renderContext(ctx));
+  }
   lines.push("", job.instructions.trim());
   if (packet) lines.push("", "Compact review packet (JSON):", "```json", JSON.stringify(packet, null, 1), "```");
   return lines.join("\n");
@@ -978,11 +1015,36 @@ export async function dispatch({ only, log = console.log } = {}) {
       packet = subject?.receipt?.packet ?? null;
       if (!packet) throw new OrchError("packet_missing", `no receipt packet for ${job.subject}`);
     }
+    // Context is mandatory for workers: a job without its slice would force the worker to derive
+    // the brief itself, which is exactly the duplicated analysis this layer exists to prevent.
+    // Architect and review jobs are scoped by audience rather than by job slice.
+    const audience = job.kind === "architect-review" ? "review" : "worker";
+    const ctx = contextFor(job.batch, { audience, jobId: job.id });
+    if (!ctx && audience === "worker") {
+      withRegistry((s) => release(s, { leaseId: lease.id, token: lease.token, reason: "missing shared context" }));
+      appendEvent({ type: "dispatch.context_missing", job: job.id, batch: job.batch });
+      decisions.push({ job: job.id, dispatched: false, reason: "context_missing", batch: job.batch });
+      continue;
+    }
+    // Dependency briefing for the leased paths. Cheap (offline graph traversal), and it removes the
+    // most common duplicated work: each worker re-reading the tree to learn its own surroundings.
+    let graphBrief = null;
+    if (cfg.graphBriefing?.enabled !== false && Array.isArray(job.resources)) {
+      const leasedPaths = job.resources.filter((r) => typeof r === "string" && r.startsWith("path:")).map((r) => r.slice(5));
+      if (leasedPaths.length) {
+        try {
+          graphBrief = buildGraphBrief({ paths: leasedPaths, budget: cfg.graphBriefing?.budget ?? 250, repoRoot: cfg.repoRoot ?? process.cwd() });
+        } catch (e) {
+          appendEvent({ type: "dispatch.graph_brief_failed", job: job.id, error: e.message });
+          graphBrief = null;
+        }
+      }
+    }
     try {
       const parentId = await ensureBatchParent(cfg, job.batch);
       const issue = await pc(cfg, "POST", `/companies/${cfg.paperclip.companyId}/issues`, {
         title: `[${job.batch}] ${job.id} ${job.title}`.slice(0, 240),
-        description: envelope(cfg, job, lease, packet),
+        description: envelope(cfg, job, lease, packet, ctx, graphBrief),
         projectId: cfg.paperclip.projectId,
         parentId,
         assigneeAgentId: chosen.agentId,
@@ -997,6 +1059,9 @@ export async function dispatch({ only, log = console.log } = {}) {
         j.assigneeKey = chosen.key;
         j.leaseId = lease.id;
         j.dispatchedAt = iso();
+        // Record the brief digest this job was dispatched against, so a later edit to the shared
+        // context is detectable rather than silently grading a worker against text it never saw.
+        j.contextDigest = ctx?.digest ?? null;
         s.leases[lease.id].task = issue.id;
         s.counters.dispatches += 1;
         setStatus(j, "RUNNING", null);

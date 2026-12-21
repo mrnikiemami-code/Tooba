@@ -1,0 +1,56 @@
+{
+  "batch": "persist-s12-pilot",
+  "owner": "architect",
+  "glossary": {
+    "lease": "Exclusive write scope granted by the coordinator; the only paths you may write.",
+    "packet": "The acceptance artefact; a receipt without a packet proves nothing."
+  },
+  "constraints": [
+    "Write only inside the leased paths.",
+    "Do not run the full test suite; run only the tests that cover your change.",
+    "Do not re-analyse the repository; your slice and the dependency briefing are authoritative."
+  ],
+  "conventions": [
+    "CQRS: a command handler never queries the write model to answer a read.",
+    "Localization goes through the existing i18n mechanism; never a parallel one.",
+    "Layout uses logical properties so RTL works without a mirrored stylesheet."
+  ],
+  "architecture": {
+    "promotion": {
+      "module": "src/backend/Modules/Promotion",
+      "style": "CQRS, separate read model fed by an explicit projection",
+      "owns": ["campaign persistence", "conditions", "benefits"]
+    },
+    "party": {
+      "module": "src/backend/Modules/Party",
+      "note": "Business partner reference data. Read-only for workers."
+    },
+    "frontendWiring": {
+      "module": "src/frontend/app/admin/promotions",
+      "note": "Must bind to real backend contracts; no fixture-only screens."
+    }
+  },
+  "integration": [
+    "Party contracts land before campaign persistence consumes them.",
+    "Frontend wiring consumes the real endpoint, not a mock."
+  ],
+  "acceptance": [
+    "All eight AQ gates PASS or NOT_APPLICABLE with a reason.",
+    "A single final build after integration; no repeated full-suite runs."
+  ],
+  "graph": "graphify query \"<your leased path>\" with GRAPHIFY_BACKEND=none",
+  "slices": {
+    "S12-A-CAMPAIGN": {
+      "summary": "Campaign persistence: storage for campaigns, conditions, benefits and limits. Promotion module only.",
+      "sections": ["architecture.promotion"]
+    },
+    "S12-B-PARTNER": {
+      "summary": "Business partner reference and standalone gift/package contracts. Party module only.",
+      "sections": ["architecture.party"]
+    },
+    "S12-C-WIRING": {
+      "summary": "Frontend wiring to real backend contracts and real Catalog references.",
+      "sections": ["architecture.frontendWiring"]
+    }
+  }
+}
