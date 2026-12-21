@@ -96,7 +96,7 @@ public sealed class PartyDbContext : DbContext
             entity.Property(x => x.DeactivatedAt);
             entity.HasIndex(x => new { x.PartyId, x.CapabilityCode })
                 .IsUnique()
-                .HasFilter("deactivated_at IS NULL");
+                .HasFilter("capability_code <> 'partner' OR deactivated_at IS NULL");
             entity.HasIndex(x => x.PartnerCode)
                 .IsUnique()
                 .HasDatabaseName("ux_party_capabilities_active_partner_code")

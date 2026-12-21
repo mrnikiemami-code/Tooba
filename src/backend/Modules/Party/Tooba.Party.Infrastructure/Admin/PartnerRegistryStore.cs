@@ -140,13 +140,15 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
 
         var existing = party.Capabilities
             .Where(c => c.CapabilityCode == PartyCapabilityCodes.Partner)
-            .OrderByDescending(c => c.CreatedAt)
+            .OrderByDescending(c => c.DeactivatedAt == null)
+            .ThenByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
             .FirstOrDefault();
         if (existing is not null && existing.DeactivatedAt is null)
         {
             if (string.IsNullOrWhiteSpace(existing.PartnerCode))
             {
-                existing.PartnerCode = BusinessParty.PartnerCodeFor(party.PartyId);
+                existing.PartnerCode = party.ResolvePartnerCode();
                 party.UpdatedAt = clock.UtcNow;
                 AppendHistory(party.PartyId, existing, "code_assigned", clock.UtcNow);
                 await db.SaveChangesAsync(cancellationToken);

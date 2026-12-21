@@ -120,13 +120,15 @@ public sealed class BusinessParty : IHasDomainEvents
 
         ArgumentException.ThrowIfNullOrWhiteSpace(capabilityCode);
         var normalized = capabilityCode.Trim().ToLowerInvariant();
+        // Reactivation creates a new capability row, not a new commercial partner identity.
+        var partnerCode = normalized == PartyCapabilityCodes.Partner ? ResolvePartnerCode() : null;
         var granted = new PartyCapability
         {
             Id = UuidV7.New(),
             PartyId = PartyId,
             CapabilityCode = normalized,
             CreatedAt = now,
-            PartnerCode = normalized == PartyCapabilityCodes.Partner ? PartnerCodeFor(PartyId) : null,
+            PartnerCode = partnerCode,
         };
         Capabilities.Add(granted);
         UpdatedAt = now;
@@ -138,6 +140,17 @@ public sealed class BusinessParty : IHasDomainEvents
     /// </summary>
     public static string PartnerCodeFor(Guid partyId) =>
         "PTR-" + partyId.ToString("N").ToUpperInvariant();
+
+    /// <summary>Preserves an existing commercial partner code across capability history.</summary>
+    public string ResolvePartnerCode() =>
+        Capabilities.Where(c => c.CapabilityCode == PartyCapabilityCodes.Partner
+                && !string.IsNullOrWhiteSpace(c.PartnerCode))
+            .OrderByDescending(c => c.DeactivatedAt == null)
+            .ThenByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
+            .Select(c => c.PartnerCode)
+            .FirstOrDefault() ?? PartnerCodeFor(PartyId);
+
 
     /// <summary>
     /// قابلیت تجاری را بدون حذف ردیف لغو می‌کند تا تاریخچه حفظ شود.

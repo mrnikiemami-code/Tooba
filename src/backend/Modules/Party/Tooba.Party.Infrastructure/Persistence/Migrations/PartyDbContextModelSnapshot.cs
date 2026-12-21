@@ -166,7 +166,7 @@ namespace Tooba.Party.Infrastructure.Persistence.Migrations
                     b.HasIndex("PartyId", "CapabilityCode")
                         .IsUnique()
                         .HasDatabaseName("ix_party_capabilities_party_id_capability_code")
-                        .HasFilter("deactivated_at IS NULL");
+                        .HasFilter("capability_code <> 'partner' OR deactivated_at IS NULL");
 
                     b.ToTable("party_capabilities", "party");
                 });

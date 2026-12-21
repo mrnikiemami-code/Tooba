@@ -153,7 +153,11 @@ public sealed class OfferReadModelComposer(
             price?.PriceId,
             prices,
             fulfillment?.ShippingMode ?? OfferShippingSelectionMode.Automatic,
-            fulfillment?.ShippingMethodIds ?? []);
+            fulfillment?.ShippingMethodIds ?? [])
+        {
+            SaleCapable = offer.SaleCapable,
+            GiftCapable = offer.GiftCapable,
+        };
     }
 
     /// <summary>Creates the canonical seller-scoped not-found failure.</summary>

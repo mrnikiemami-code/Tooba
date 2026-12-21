@@ -90,7 +90,14 @@ public sealed record SellerOfferDetailPage(
     Guid? PriceId = null,
     IReadOnlyList<OfferPriceView>? Prices = null,
     OfferShippingSelectionMode FulfillmentShippingMode = OfferShippingSelectionMode.Automatic,
-    IReadOnlyList<Guid>? FulfillmentShippingMethodIds = null);
+    IReadOnlyList<Guid>? FulfillmentShippingMethodIds = null)
+{
+    /// <summary>Whether the same Offer identity is enabled for sale.</summary>
+    public bool SaleCapable { get; init; } = true;
+
+    /// <summary>Whether the same Offer identity is enabled as a gift.</summary>
+    public bool GiftCapable { get; init; }
+}
 
 /// <summary>One current base authored price for this offer and currency.</summary>
 public sealed record OfferPriceView(

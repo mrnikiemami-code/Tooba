@@ -99,6 +99,21 @@ public sealed class OfferHandlerTests
         Assert.True(giftOnly.IsSuccess);
         Assert.False(store.Items.Single().SaleCapable);
         Assert.True(store.Items.Single().GiftCapable);
+        Assert.Equal(OfferId, giftOnly.Value.OfferId);
+        Assert.False(giftOnly.Value.SaleCapable);
+        Assert.True(giftOnly.Value.GiftCapable);
+        var reloaded = await sender.Send(new GetOfferQuery(OfferId, SellerId));
+        Assert.True(reloaded.IsSuccess);
+        Assert.False(reloaded.Value.SaleCapable);
+        Assert.True(reloaded.Value.GiftCapable);
+
+        var dual = await sender.Send(new SetOfferCapabilityCommand(OfferId, SellerId, true, true));
+        Assert.True(dual.IsSuccess);
+        Assert.Equal(OfferId, dual.Value.OfferId);
+        var dualReloaded = await sender.Send(new GetOfferQuery(OfferId, SellerId));
+        Assert.True(dualReloaded.IsSuccess);
+        Assert.True(dualReloaded.Value.SaleCapable);
+        Assert.True(dualReloaded.Value.GiftCapable);
 
         var both = await sender.Send(new SetOfferCapabilityCommand(OfferId, SellerId, false, false));
         Assert.True(both.IsFailure);
