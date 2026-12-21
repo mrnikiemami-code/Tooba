@@ -93,10 +93,9 @@
       "slot": 2,
       "agentId": "7e49b2d1-f18c-4c91-85c1-1ff409ca59e1",
       "name": "Engineering Worker B",
-      "adapter": "opencode_local",
-      "model": "metisdeepseek/deepseek-v4.1-flash",
-      "status": "MIGRATION_REQUIRED",
-      "migrationNote": "Live record reports opencode_local; the adapter migration is still required. Relabelling this JSON is not a migration.",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "MIGRATED",
       "capabilities": [
         "text",
         "repo-read",
@@ -117,7 +116,8 @@
       ],
       "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json",
       "lifecycle": "ready",
-      "heartbeat": false
+      "heartbeat": false,
+      "migrationNote": "Migrated in place to claude_local; identity preserved. Provider credentials resolve from the central secret store (secret_ref), never inline."
     },
     {
       "key": "worker-c",

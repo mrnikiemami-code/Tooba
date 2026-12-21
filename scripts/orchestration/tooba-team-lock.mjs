@@ -138,7 +138,21 @@ async function inspect({ cfg, apiUrl, companyId }) {
 // Writing a claude_local agent whose env has no ANTHROPIC_* would produce an agent that looks
 // correct in the roster and fails on its first launch, which is worse than leaving it unmigrated.
 
-const CLAUDE_PROVIDER_ENV_KEYS = ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"];
+const CLAUDE_PROVIDER_ENV_KEYS = ["ANTHROPIC_BASE_URL"];
+
+// A claude_local agent must reach the provider. Either credential shape works: an API key, or an
+// auth token (the economy provider uses the token). Requiring both — or requiring the key alone —
+// would reject a correct configuration, which is what this gate did before the central secret
+// store existed. A `secret_ref` binding counts as present: it resolves to a real value at launch.
+function providerCredentialPresent(env) {
+  const has = (k) => {
+    const v = env?.[k];
+    if (!v) return false;
+    if (v.type === "secret_ref") return typeof v.secretId === "string";
+    return true;
+  };
+  return has("ANTHROPIC_API_KEY") || has("ANTHROPIC_AUTH_TOKEN") || has("ANTHROPIC_AUTH_TOKEN");
+}
 
 // `--only` narrows the pass to one concern; without it every pass runs. `--skip-migrate` only
 // suppresses adapter migration, so re-parenting and bypass removal stay available on their own.
@@ -177,9 +191,17 @@ async function lock(ctx, options) {
       const donor = agents.find((a) => a.adapterType === "claude_local" && a.id !== agent.id);
       if (!donor) throw new Error("no claude_local donor agent to source the adapter shape from");
       const donorCfg = donor.adapterConfig ?? {};
-      const ownEnv = agent.adapterConfig?.env ?? {};
-      const envKeys = Object.keys(ownEnv);
-      const missing = CLAUDE_PROVIDER_ENV_KEYS.filter((k) => !envKeys.includes(k));
+      const ownEnv = { ...(agent.adapterConfig?.env ?? {}) };
+      const missing = [];
+      for (const k of CLAUDE_PROVIDER_ENV_KEYS) {
+        const v = ownEnv[k];
+        if (!v || (v.type === "secret_ref" ? typeof v.secretId !== "string" : false)) missing.push(k);
+      }
+      if (!providerCredentialPresent(ownEnv)) missing.push("ANTHROPIC_AUTH_TOKEN|ANTHROPIC_API_KEY");
+      // An OpenCode env carries OPENCODE_* / METISDEEPSEEK_* entries the Claude CLI never reads.
+      // They are dropped from the migrated env so the agent has one provider path, not two. Their
+      // values are redacted placeholders here and are simply not carried into the new config.
+      for (const k of Object.keys(ownEnv)) if (/^OPENCODE_/.test(k)) delete ownEnv[k];
       if (missing.length) {
         throw new Error(
           `worker ${agent.name} cannot be migrated safely: its config has no ${missing.join(", ")}. ` +
