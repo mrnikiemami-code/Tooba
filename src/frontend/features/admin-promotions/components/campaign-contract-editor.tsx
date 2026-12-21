@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Field, Input, Select } from "../../../design-system";
+import { Button, Field, Input, MoneyInput, Select } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
-import { partnerReferenceMessagesFor, type PartnerReferenceMessages } from "../../../lib/i18n/partner-reference-messages.ts";
+import { contractOptionLabel, partnerReferenceMessagesFor, type PartnerReferenceMessages } from "../../../lib/i18n/partner-reference-messages.ts";
 import { CampaignCustomerApiError, type CampaignCustomerOwner, type CampaignCustomerTreeScope } from "../api/campaign-customer-selection-api.ts";
 import {
   createCampaignContractApi, type CampaignContractBenefitInput, type CampaignContractDocument,
@@ -64,6 +64,7 @@ export function CampaignContractEditor(props: CampaignContractEditorProps) {
 function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit }: CampaignContractEditorProps) {
   const { locale } = useRegistryLocale();
   const copy = partnerReferenceMessagesFor(locale.culture);
+  const optionLabel = (token: string | null) => contractOptionLabel(locale.culture, token);
   const ownerKey = commercialCampaignCollectionPath(owner);
   const api = useMemo(() => createCampaignContractApi(owner, request), [ownerKey, request]);
   const [snapshot, setSnapshot] = useState<CampaignContractSnapshot | null>(null);
@@ -77,6 +78,8 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
   const [notice, setNotice] = useState<string | null>(null);
   const locked = useRef(false);
   const generation = useRef(0);
+  const baselineDraft = useRef<string | null>(null);
+  const dirty = draft !== null && JSON.stringify(draft) !== baselineDraft.current;
 
   const run = async (action: (active: () => boolean) => Promise<void>) => {
     if (locked.current) return;
@@ -92,7 +95,9 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
   };
   const apply = (next: CampaignContractSnapshot) => {
     setSnapshot(next);
-    setDraft(createContractDraftFromSnapshot(next));
+    const loaded = createContractDraftFromSnapshot(next);
+    baselineDraft.current = JSON.stringify(loaded);
+    setDraft(loaded);
   };
   const load = () => run(async active => {
     const next = await api.read(campaignId);
@@ -246,12 +251,16 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         effectiveTo: draft.effectiveTo ?? null, market, document,
       });
       if (!active()) return;
-      apply(next);
+      const reloaded = await api.read(campaignId);
+      if (!active()) return;
+      if (reloaded.campaignRevision !== next.campaignRevision || reloaded.revisionId !== next.revisionId
+          || reloaded.termsFingerprint !== next.termsFingerprint) throw new Error(copy.contractConflict);
+      apply(reloaded);
       setNotice(copy.contractSaved);
     });
   };
   const transition = (nextStatus: CampaignContractLifecycle) => {
-    if (!snapshot || !snapshot.revisionId || busy) return;
+    if (!snapshot || !snapshot.revisionId || busy || dirty) return;
     const revisionId = snapshot.revisionId;
     const expectedRevision = snapshot.campaignRevision;
     void run(async active => {
@@ -280,8 +289,8 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
   if (tab === "audience") {
     const scope: CampaignCustomerTreeScope = { campaignId, owner };
     return <section className="space-y-3" dir={locale.direction} lang={locale.culture} data-testid="campaign-contract-editor">
-      <Button type="button" tone="secondary" onClick={() => setTab("document")}>{copy.contractDocumentTab}</Button>
-      <CampaignCustomerTreeEditor scope={scope} authorityKey={authorityKey} request={request} onExit={() => setTab("document")} />
+      <Button type="button" tone="secondary" onClick={() => { setTab("document"); void load(); }}>{copy.contractDocumentTab}</Button>
+      <CampaignCustomerTreeEditor scope={scope} authorityKey={authorityKey} request={request} onExit={() => { setTab("document"); void load(); }} />
     </section>;
   }
 
@@ -304,7 +313,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" tone="secondary" disabled={busy} onClick={() => setTab("audience")} data-testid="campaign-contract-audience">{copy.contractCustomerTab}</Button>
+        <Button type="button" tone="secondary" disabled={busy || dirty} onClick={() => setTab("audience")} data-testid="campaign-contract-audience">{copy.contractCustomerTab}</Button>
         {onExit && <Button type="button" tone="secondary" disabled={busy} onClick={onExit}>{copy.contractExit}</Button>}
       </div>
     </header>
@@ -341,14 +350,20 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
               const replacement = newContractBenefit(event.target.value as "percentage_off" | "fixed_amount_off");
               updateBenefit(index, { ...replacement, benefitId: benefit.benefitId });
             }}>
-              <option value="percentage_off">percentage_off</option>
-              <option value="fixed_amount_off">fixed_amount_off</option>
+              <option value="percentage_off">{optionLabel("percentage_off")}</option>
+              <option value="fixed_amount_off">{optionLabel("fixed_amount_off")}</option>
             </Select>
           </Field>
           {benefit.family === "percentage_off"
             ? <Field id={"benefit-bps-" + index} label={copy.contractPercentageBps}>
-              <Input type="number" min={0} max={10000} step={1} dir="ltr" disabled={busy} value={benefit.percentageBps ?? 0}
-                onChange={event => updateBenefit(index, { percentageBps: Number(event.target.value) })} />
+              <fieldset disabled={busy}>
+                <MoneyInput value={benefit.percentageBps == null ? null : benefit.percentageBps / 100}
+                  culture={locale.culture} decimalPlaces={2} suffix="%" testId={"benefit-bps-" + index}
+                  onInvalidTextChange={text => { if (text !== null) updateBenefit(index, { percentageBps: null }); }}
+                  onChange={(value, valid) => updateBenefit(index, {
+                    percentageBps: valid && value !== null ? Math.round(value * 100) : null,
+                  })} />
+              </fieldset>
             </Field>
             : <>
               <Field id={"benefit-amount-" + index} label={copy.contractAmountMinor}>
@@ -358,24 +373,24 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
               <Field id={"benefit-fixed-mode-" + index} label={copy.contractFixedMode}>
                 <Select value={benefit.fixedMode ?? "total"} disabled={busy} onChange={event => {
                   const fixedMode = event.target.value;
-                  updateBenefit(index, { fixedMode, receiptMode: fixedMode === "repeating_combination" ? "repeating" : "once" });
+                  updateBenefit(index, { fixedMode, receiptMode: "once" });
                 }}>
-                  {contractFixedModes.map(mode => <option key={mode} value={mode}>{mode}</option>)}
+                  {contractFixedModes.filter(mode => mode !== "repeating_combination").map(mode => <option key={mode} value={mode}>{optionLabel(mode)}</option>)}
                 </Select>
               </Field>
             </>}
         </> : <p className="text-xs text-muted sm:col-span-3">
-          {benefit.form} / {benefit.family ?? ""} — {copy.contractBenefitReadOnly}
+          {optionLabel(benefit.form)} / {optionLabel(benefit.family)} — {copy.contractBenefitReadOnly}
         </p>}
         <div className="flex items-end">
-          <Button type="button" tone="secondary" disabled={busy} onClick={() => removeBenefit(benefit.benefitId)}>{copy.contractBenefitRemove}</Button>
+          <Button type="button" tone="secondary" disabled={busy || !isEditableSingleBenefit(benefit)} onClick={() => removeBenefit(benefit.benefitId)}>{copy.contractBenefitRemove}</Button>
         </div>
       </div>)}
       <div className="flex flex-wrap items-end gap-2">
         <Field id="contract-new-benefit-family" label={copy.contractBenefitFamily}>
           <Select value={newFamily} disabled={busy} onChange={event => setNewFamily(event.target.value as "percentage_off" | "fixed_amount_off")}>
-            <option value="percentage_off">percentage_off</option>
-            <option value="fixed_amount_off">fixed_amount_off</option>
+            <option value="percentage_off">{optionLabel("percentage_off")}</option>
+            <option value="fixed_amount_off">{optionLabel("fixed_amount_off")}</option>
           </Select>
         </Field>
         <Button type="button" tone="secondary" disabled={busy} onClick={() => addBenefit(newFamily)} data-testid="campaign-contract-benefit-add">{copy.contractBenefitAdd}</Button>
@@ -395,7 +410,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
             <div className="flex flex-wrap items-end gap-2">
               <Field id={"plan-mode-" + plan.planId} label={copy.contractPlanMode}>
                 <Select value={plan.mode} disabled={busy} onChange={event => changePlanMode(plan.planId, event.target.value)}>
-                  {contractPlanModes.map(mode => <option key={mode} value={mode}>{mode}</option>)}
+                  {contractPlanModes.map(mode => <option key={mode} value={mode}>{optionLabel(mode)}</option>)}
                 </Select>
               </Field>
               {plan.planScope === "benefit_override" && <Button type="button" tone="secondary" disabled={busy}
@@ -409,7 +424,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
                 <Select value={allocation.partyType} disabled={busy || plan.mode !== "shared"} onChange={event =>
                   updateAllocation(plan.planId, allocation.allocationId, { partyType: event.target.value, partyId: null })}>
                   {(plan.mode === "shared" ? contractPartyTypes : [allocation.partyType]).map(type =>
-                    <option key={type} value={type}>{type}</option>)}
+                    <option key={type} value={type}>{optionLabel(type)}</option>)}
                 </Select>
               </Field>
               {allocation.partyType === "partner"
@@ -419,15 +434,19 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
                     testId={"plan-partner-" + allocation.allocationId}
                     onChange={partyId => updateAllocation(plan.planId, allocation.allocationId, { partyId })} />
                 </div>
-                : <p className="self-end text-xs text-muted">{allocation.partyType}</p>}
+                : <p className="self-end text-xs text-muted">{optionLabel(allocation.partyType)}</p>}
               {plan.mode === "shared"
                 ? <Field id={"alloc-share-" + allocation.allocationId} label={copy.contractAllocationShareBps}>
-                  <Input type="number" min={1} max={10000} step={1} dir="ltr" disabled={busy} value={allocation.shareBps ?? ""}
-                    onChange={event => updateAllocation(plan.planId, allocation.allocationId, {
-                      shareBps: parseNullableInt(event.target.value),
-                    })} />
+                  <fieldset disabled={busy}>
+                    <MoneyInput value={allocation.shareBps == null ? null : allocation.shareBps / 100}
+                      culture={locale.culture} decimalPlaces={2} suffix="%" testId={"alloc-share-" + allocation.allocationId}
+                      onInvalidTextChange={text => { if (text !== null) updateAllocation(plan.planId, allocation.allocationId, { shareBps: null }); }}
+                      onChange={(value, valid) => updateAllocation(plan.planId, allocation.allocationId, {
+                        shareBps: valid && value !== null ? Math.round(value * 100) : null,
+                      })} />
+                  </fieldset>
                 </Field>
-                : <p className="self-end text-xs text-muted">{copy.contractAllocationShareBps}: {allocation.shareBps ?? 10000}</p>}
+                : <p className="self-end text-xs text-muted">{copy.contractAllocationShareBps}: {new Intl.NumberFormat(locale.culture, { style: "percent", maximumFractionDigits: 2 }).format((allocation.shareBps ?? 10000) / 10000)}</p>}
               {plan.mode === "shared" && <div className="flex items-end">
                 <Button type="button" tone="secondary" disabled={busy}
                   onClick={() => removeAllocation(plan.planId, allocation.allocationId)}>{copy.contractAllocationRemove}</Button>
@@ -443,7 +462,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
           <Select value={overridePick} disabled={busy || remainingOverrides.length === 0} onChange={event => setOverridePick(event.target.value)}>
             <option value="">—</option>
             {remainingOverrides.map(({ benefit, index }) =>
-              <option key={benefit.benefitId} value={benefit.benefitId}>{"#" + (index + 1) + " " + (benefit.family ?? benefit.form)}</option>)}
+              <option key={benefit.benefitId} value={benefit.benefitId}>{"#" + (index + 1) + " " + optionLabel(benefit.family ?? benefit.form)}</option>)}
           </Select>
         </Field>
         <Button type="button" tone="secondary" disabled={busy || !overridePick}
@@ -459,7 +478,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
             const budgetMode = event.target.value;
             updateLimits({ budgetMode, budgetCapMinor: budgetMode === "unlimited" ? null : (limits.budgetCapMinor ?? 0) });
           }}>
-            {contractBudgetModes.map(mode => <option key={mode} value={mode}>{mode}</option>)}
+            {contractBudgetModes.map(mode => <option key={mode} value={mode}>{optionLabel(mode)}</option>)}
           </Select>
         </Field>
         <Field id="limits-budget-cap" label={copy.contractBudgetCapMinor}>
@@ -478,7 +497,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         <Field id="limits-period" label={copy.contractPerCustomerPeriod}>
           <Select value={limits.perCustomerPeriod || "campaign"} disabled={busy}
             onChange={event => updateLimits({ perCustomerPeriod: event.target.value })}>
-            {contractPeriods.map(period => <option key={period} value={period}>{period}</option>)}
+            {contractPeriods.map(period => <option key={period} value={period}>{optionLabel(period)}</option>)}
           </Select>
         </Field>
         <Field id="limits-max-monetary" label={copy.contractMaxMonetaryPerOrderMinor}>
@@ -490,7 +509,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
             const claimPolicy = event.target.value;
             updateLimits({ claimPolicy, couponCode: claimPolicy === "auto" ? null : (limits.couponCode ?? "") });
           }}>
-            {contractClaimPolicies.map(policy => <option key={policy} value={policy}>{policy}</option>)}
+            {contractClaimPolicies.map(policy => <option key={policy} value={policy}>{optionLabel(policy)}</option>)}
           </Select>
         </Field>
         <Field id="limits-coupon" label={copy.contractCouponCode}>
@@ -503,7 +522,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         <Field id={"funder-kind-" + limit.limitId} label={copy.contractFunderKind}>
           <Select value={limit.funderKind} disabled={busy}
             onChange={event => updateFunderLimit(limit.limitId, { funderKind: event.target.value, partyId: null })}>
-            {contractFunderKinds.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+            {contractFunderKinds.map(kind => <option key={kind} value={kind}>{optionLabel(kind)}</option>)}
           </Select>
         </Field>
         {limit.funderKind === "partner"
@@ -513,7 +532,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
               testId={"funder-partner-" + limit.limitId}
               onChange={partyId => updateFunderLimit(limit.limitId, { partyId })} />
           </div>
-          : <p className="self-end text-xs text-muted">{limit.funderKind}</p>}
+          : <p className="self-end text-xs text-muted">{optionLabel(limit.funderKind)}</p>}
         <Field id={"funder-cap-" + limit.limitId} label={copy.contractFunderCapMinor}>
           <Input type="number" min={0} step={1} dir="ltr" disabled={busy} value={limit.capMinor ?? ""}
             onChange={event => updateFunderLimit(limit.limitId, { capMinor: parseNullableInt(event.target.value) })} />
@@ -526,6 +545,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
       <Button type="button" tone="secondary" disabled={busy} onClick={addFunderLimit}>{copy.contractFunderAdd}</Button>
     </section>}
 
+    {dirty && <p role="status" className="text-sm text-muted">{copy.contractUnsaved}</p>}
     {!valid && <p role="alert" className="text-sm text-danger">{copy.contractValidationError}</p>}
     {errorBlock}
     <div className="flex flex-wrap gap-2">
@@ -556,7 +576,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         </Field>
         <div className="flex flex-wrap gap-2">
           {nextCampaignContractStatuses(snapshot.lifecycle).map(next =>
-            <Button key={next} type="button" tone="secondary" disabled={busy} onClick={() => transition(next)}
+            <Button key={next} type="button" tone="secondary" disabled={busy || dirty || (next === "published" && snapshot.publishBlockers.length > 0) || (next === "active" && snapshot.activationBlockers.length > 0)} onClick={() => transition(next)}
               data-testid={"campaign-contract-transition-" + next}>{transitionText(copy, next)}</Button>)}
         </div>
       </section>}

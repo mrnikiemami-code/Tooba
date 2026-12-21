@@ -30,9 +30,11 @@ const fa = {
   contractBenefitRemove: "حذف مزیت",
   contractBenefitForm: "شکل مزیت",
   contractBenefitFamily: "خانوادهٔ مزیت",
-  contractPercentageBps: "درصد (بی‌پوینت)",
+  contractPercentageBps: "درصد",
   contractAmountMinor: "مبلغ (واحد خرد)",
   contractFixedMode: "حالت مبلغ ثابت",
+  contractUnknownOption: "نامشخص",
+  contractUnsaved: "ابتدا تغییرات را ذخیره کنید.",
   contractBenefitReadOnly: "این مزیت در این فرم قابل ویرایش نیست و بدون تغییر حفظ می‌شود.",
   contractFundingTitle: "طرح‌های تأمین مالی",
   contractPlanDefault: "پیش‌فرض کمپین",
@@ -42,7 +44,7 @@ const fa = {
   contractPlanMode: "حالت تأمین",
   contractAllocationPartyType: "نوع طرف",
   contractAllocationPartner: "شریک",
-  contractAllocationShareBps: "سهم (بی‌پوینت)",
+  contractAllocationShareBps: "سهم",
   contractAllocationAdd: "افزودن تخصیص",
   contractAllocationRemove: "حذف تخصیص",
   contractPlanIssue: "تخصیص‌های این طرح با قواعد سرور سازگار نیست.",
@@ -120,9 +122,11 @@ const en: PartnerReferenceMessages = {
   contractBenefitRemove: "Remove benefit",
   contractBenefitForm: "Benefit form",
   contractBenefitFamily: "Benefit family",
-  contractPercentageBps: "Percentage (basis points)",
+  contractPercentageBps: "Percentage",
   contractAmountMinor: "Amount (minor units)",
   contractFixedMode: "Fixed amount mode",
+  contractUnknownOption: "Unknown",
+  contractUnsaved: "Save the changes first.",
   contractBenefitReadOnly: "This benefit is not editable in this form and is preserved unchanged.",
   contractFundingTitle: "Funding plans",
   contractPlanDefault: "Campaign default",
@@ -132,7 +136,7 @@ const en: PartnerReferenceMessages = {
   contractPlanMode: "Funding mode",
   contractAllocationPartyType: "Party type",
   contractAllocationPartner: "Partner",
-  contractAllocationShareBps: "Share (basis points)",
+  contractAllocationShareBps: "Share",
   contractAllocationAdd: "Add allocation",
   contractAllocationRemove: "Remove allocation",
   contractPlanIssue: "These allocations do not satisfy the server rules.",
@@ -208,9 +212,11 @@ const ru: PartnerReferenceMessages = {
   contractBenefitRemove: "Удалить выгоду",
   contractBenefitForm: "Форма выгоды",
   contractBenefitFamily: "Семейство выгоды",
-  contractPercentageBps: "Процент (базисные пункты)",
+  contractPercentageBps: "Процент",
   contractAmountMinor: "Сумма (минорные единицы)",
   contractFixedMode: "Режим фиксированной суммы",
+  contractUnknownOption: "Неизвестно",
+  contractUnsaved: "Сначала сохраните изменения.",
   contractBenefitReadOnly: "Эта выгода не редактируется в данной форме и сохраняется без изменений.",
   contractFundingTitle: "Планы финансирования",
   contractPlanDefault: "По умолчанию для кампании",
@@ -220,7 +226,7 @@ const ru: PartnerReferenceMessages = {
   contractPlanMode: "Режим финансирования",
   contractAllocationPartyType: "Тип стороны",
   contractAllocationPartner: "Партнёр",
-  contractAllocationShareBps: "Доля (базисные пункты)",
+  contractAllocationShareBps: "Доля",
   contractAllocationAdd: "Добавить распределение",
   contractAllocationRemove: "Удалить распределение",
   contractPlanIssue: "Распределения не соответствуют серверным правилам.",
@@ -275,4 +281,17 @@ const resources: Readonly<Record<string, PartnerReferenceMessages>> = { fa, en, 
 export function partnerReferenceMessagesFor(culture: string): PartnerReferenceMessages {
   const locale = new Intl.Locale(culture);
   return resources[locale.baseName] ?? resources[locale.language] ?? en;
+}
+
+const contractOptions: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  fa: { percentage_off: "تخفیف درصدی", fixed_amount_off: "تخفیف مبلغی", single: "مستقل", tiered: "پلکانی", set_price: "قیمت ویژه", gift_product: "کالای هدیه", gift_choice: "هدیه انتخابی", gift_bundle: "بسته هدیه", shipping_discount: "تخفیف ارسال", cashback: "بازگشت وجه", loyalty_points: "امتیاز وفاداری", total: "روی مجموع", per_unit: "به ازای هر واحد", repeating_combination: "ترکیب تکرارشونده", platform: "پلتفرم", seller: "فروشنده", partner: "شریک تجاری", shared: "مشترک", limited: "محدود", unlimited: "نامحدود", campaign: "کل کمپین", day: "روزانه", week: "هفتگی", month: "ماهانه", auto: "خودکار", code: "با کد" },
+  en: { percentage_off: "Percentage discount", fixed_amount_off: "Fixed amount discount", single: "Single", tiered: "Tiered", set_price: "Special price", gift_product: "Gift item", gift_choice: "Choice gift", gift_bundle: "Gift bundle", shipping_discount: "Shipping discount", cashback: "Cashback", loyalty_points: "Loyalty points", total: "On total", per_unit: "Per unit", repeating_combination: "Repeating combination", platform: "Platform", seller: "Seller", partner: "Commercial partner", shared: "Shared", limited: "Limited", unlimited: "Unlimited", campaign: "Entire campaign", day: "Daily", week: "Weekly", month: "Monthly", auto: "Automatic", code: "With code" },
+  ru: { percentage_off: "Процентная скидка", fixed_amount_off: "Фиксированная скидка", single: "Одиночная", tiered: "Ступенчатая", set_price: "Специальная цена", gift_product: "Подарок", gift_choice: "Подарок на выбор", gift_bundle: "Подарочный набор", shipping_discount: "Скидка на доставку", cashback: "Кешбэк", loyalty_points: "Баллы лояльности", total: "На итог", per_unit: "На единицу", repeating_combination: "Повторяющаяся комбинация", platform: "Платформа", seller: "Продавец", partner: "Коммерческий партнёр", shared: "Совместно", limited: "Ограничено", unlimited: "Без ограничений", campaign: "Вся кампания", day: "Ежедневно", week: "Еженедельно", month: "Ежемесячно", auto: "Автоматически", code: "По коду" },
+};
+
+/** Wire tokens remain internal; use the same registry culture and fallback as other contract copy. */
+export function contractOptionLabel(culture: string, token: string | null): string {
+  const locale = new Intl.Locale(culture);
+  const entries = contractOptions[locale.baseName] ?? contractOptions[locale.language] ?? contractOptions.en;
+  return (token && entries?.[token]) || partnerReferenceMessagesFor(culture).contractUnknownOption;
 }

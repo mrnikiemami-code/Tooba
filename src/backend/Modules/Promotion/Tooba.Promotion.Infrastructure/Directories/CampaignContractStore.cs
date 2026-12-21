@@ -2,7 +2,9 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Tooba.BuildingBlocks;
+using Tooba.BuildingBlocks.Security;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
@@ -19,7 +21,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
-    IOfferBundleLookup bundles) : ICampaignContractStore
+    IOfferBundleLookup bundles, ICurrentEdition? edition = null) : ICampaignContractStore
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -60,7 +62,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
         try
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
             var campaign = await RequireCampaignAsync(scope, true, token);
             if (campaign.Revision != expectedRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
@@ -72,6 +74,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 .OrderByDescending(x => x.RevisionNumber)
                 .FirstOrDefaultAsync(token);
             var references = await ResolveReferencesAsync(normalized, campaign.SellerPartyId, token);
+            // The immutable predecessor retains every physical row. The successor must own new
+            // keys, including all internal references, rather than replaying the old primary keys.
+            if (latest is not { IsDraft: true })
+                normalized = CampaignContractRevisionIdentity.Clone(normalized, ids.NewId);
             var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
             var now = Canonical(clock.UtcNow);
 
@@ -193,7 +199,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             revision.UpdateDraft(name ?? "", effectiveMarket, normalized.Currency, from, to,
                 normalized.ParticipationDeadline, fingerprint, now);
 
-            campaign.AdvanceRevision(expectedRevision, now);
+            campaign.UpdateContractDraft(expectedRevision, name ?? "", from, to, now);
             if (latest is not null && !latest.IsDraft)
             {
                 if (latest.Lifecycle is CampaignContractLifecycles.Confirmed or CampaignContractLifecycles.Published
@@ -239,7 +245,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 benefitCapRows.ToArray(), tierCapRows.ToArray(), funderLimitRows.ToArray());
             return ToSnapshot(campaign, revision, snapshotDocument);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException
+            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation } }
+            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
         {
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
@@ -262,7 +270,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
         try
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
             var campaign = await RequireCampaignAsync(scope, true, token);
             if (campaign.Revision != expectedRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
@@ -280,7 +288,16 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             if (!CampaignContractLifecycles.IsAllowedTransition(revision.Lifecycle, nextStatus)) Invalid();
 
             var now = Canonical(clock.UtcNow);
-            var document = await ReadDocumentAsync(revision, token);
+            var advancingTerms = nextStatus is CampaignContractLifecycles.Confirmed
+                or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active;
+            var document = await ReadDocumentAsync(revision, token, verifyFingerprint: advancingTerms);
+            // Contract confirmation freezes terms, but does not manufacture seller consent.
+            // The existing participation workflow cannot yet accept these contract terms; keep its
+            // owner gate closed instead of treating an empty/stale request set as authorization.
+            if (RequiresSellerParticipation(campaign)
+                && (nextStatus is CampaignContractLifecycles.Published or CampaignContractLifecycles.Active))
+                throw new ContractOperationException(nextStatus == CampaignContractLifecycles.Published
+                    ? PromotionErrorCodes.CampaignPublish : PromotionErrorCodes.ActivateRejected);
             if (nextStatus is CampaignContractLifecycles.Published or CampaignContractLifecycles.Active)
             {
                 var failure = nextStatus == CampaignContractLifecycles.Published
@@ -290,6 +307,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 {
                     var eligible = await ResolveEligiblePartnersAsync(PartnerIdsOf(document), token);
                     CampaignContractRules.ValidateDocument(document, revision.SellerPartyId, eligible);
+                    CampaignContractRules.RequireUnapprovedGiftValuations(document);
                     await ValidateExternalFactsAsync(document, token);
                 }
                 catch (ContractOperationException)
@@ -307,17 +325,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     || (revision.EffectiveTo is { } effectiveTo && now >= effectiveTo)
                     || (revision.ParticipationDeadline is { } deadline && now < deadline))
                     throw new ContractOperationException(PromotionErrorCodes.ActivateRejected);
-                var hasRequests = await db.CampaignParticipationRequests.AsNoTracking()
-                    .AnyAsync(x => x.CampaignId == campaign.CampaignId
-                        && x.CampaignRevision == campaign.Revision, token);
-                if (hasRequests)
-                {
-                    var hasAccepted = await db.CampaignParticipationRequests.AsNoTracking()
-                        .AnyAsync(x => x.CampaignId == campaign.CampaignId
-                            && x.CampaignRevision == campaign.Revision
-                            && x.Status == CampaignParticipationStatuses.Accepted, token);
-                    if (!hasAccepted) throw new ContractOperationException(PromotionErrorCodes.ActivateRejected);
-                }
+
             }
             if (nextStatus == CampaignContractLifecycles.Expired
                 && (revision.EffectiveTo is not { } endAt || now < endAt))
@@ -334,7 +342,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document),
                 transition.TransitionId);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException
+            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation } }
+            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
         {
             throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
@@ -350,6 +360,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         EnsureGlobalIdentifiers(document);
         var eligible = await ResolveEligiblePartnersAsync(PartnerIdsOf(document), token);
         CampaignContractRules.ValidateDocument(document, campaignSellerPartyId, eligible);
+        CampaignContractRules.RequireUnapprovedGiftValuations(document);
 
         var giftOfferIds = new HashSet<Guid>();
         var bundleKeys = new HashSet<BundleRevisionKey>();
@@ -376,8 +387,13 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         {
             var resolved = await offers.FindOffersBatchAsync(allOfferIds, token)
                 ?? new Dictionary<Guid, OfferReference>();
+            var capabilities = await giftEligibility.GetOfferGiftEligibilityBatchAsync(allOfferIds, token)
+                ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
             foreach (var offerId in targetOfferIds)
-                if (!resolved.ContainsKey(offerId)) Invalid();
+                if (!resolved.TryGetValue(offerId, out var target) || target is null
+                    || target.Status != OfferStatus.Active
+                    || !capabilities.TryGetValue(offerId, out var sale) || !sale.Exists || !sale.SaleCapable)
+                    Invalid();
             foreach (var offerId in giftOfferIds)
             {
                 if (!resolved.TryGetValue(offerId, out var offer) || offer.SellerPartyId == Guid.Empty)
@@ -386,11 +402,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             }
             if (giftOfferIds.Count > 0)
             {
-                var facts = await giftEligibility.GetOfferGiftEligibilityBatchAsync(giftOfferIds.ToArray(), token)
-                    ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
                 foreach (var offerId in giftOfferIds)
                 {
-                    if (!facts.TryGetValue(offerId, out var fact) || !fact.Exists || !fact.GiftCapable
+                    if (!capabilities.TryGetValue(offerId, out var fact) || !fact.Exists || !fact.GiftCapable
                         || !fact.EligibleForGift)
                         Invalid();
                 }
@@ -433,16 +447,36 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var giftOfferIds = new HashSet<Guid>();
         var bundleKeys = new HashSet<BundleRevisionKey>();
         var requiredGiftQuantity = new Dictionary<Guid, decimal>();
+        var requiredBundleQuantity = new Dictionary<BundleRevisionKey, decimal>();
         foreach (var b in document.Benefits ?? [])
         {
             foreach (var g in b.GiftItems ?? [])
-                CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity);
+                CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity, requiredBundleQuantity);
             foreach (var t in b.Tiers ?? [])
                 foreach (var g in t.Gifts ?? [])
-                    CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity);
+                    CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity, requiredBundleQuantity);
             if (b.Family == "set_price" && b.SetPriceVariant == "bundle" && b.BundleId is { } bundleId
                 && b.BundleRevision is { } bundleRevision)
                 bundleKeys.Add(new BundleRevisionKey(bundleId, bundleRevision));
+        }
+        foreach (var key in bundleKeys)
+        {
+            var definitions = await bundles.FindBundlesBatchAsync([key], token)
+                ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
+            if (!definitions.TryGetValue(key, out var definition) || definition is null || !definition.IsPublishable)
+                Invalid();
+            var availability = await bundles.GetBundleAvailabilityAsync(key.BundleId, key.BundleRevision, token);
+            if (availability is null || !availability.Exists || !availability.Available
+                || availability.MaximumCompleteBundleUnits < requiredBundleQuantity.GetValueOrDefault(key, 1m)) Invalid();
+            if (requiredBundleQuantity.TryGetValue(key, out var units))
+            {
+                foreach (var component in definition.Components)
+                {
+                    giftOfferIds.Add(component.OfferId);
+                    requiredGiftQuantity[component.OfferId] = requiredGiftQuantity.GetValueOrDefault(component.OfferId)
+                        + units * component.Quantity;
+                }
+            }
         }
         if (giftOfferIds.Count > 0)
         {
@@ -459,15 +493,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     || availability.AvailableQuantity < requiredGiftQuantity.GetValueOrDefault(offerId))
                     Invalid();
             }
-        }
-        foreach (var key in bundleKeys)
-        {
-            var definitions = await bundles.FindBundlesBatchAsync([key], token)
-                ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
-            if (!definitions.TryGetValue(key, out var definition) || definition is null || !definition.IsPublishable)
-                Invalid();
-            var availability = await bundles.GetBundleAvailabilityAsync(key.BundleId, key.BundleRevision, token);
-            if (availability is null || !availability.Exists || !availability.Available) Invalid();
         }
     }
 
@@ -488,7 +513,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     }
 
     private async Task<CampaignContractDocument> ReadDocumentAsync(CampaignContractRevision revision,
-        CancellationToken token)
+        CancellationToken token, bool verifyFingerprint = false)
     {
         var revisionId = revision.RevisionId;
         var benefits = await db.Set<CampaignBenefit>().AsNoTracking().Where(x => x.RevisionId == revisionId)
@@ -526,6 +551,15 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             .OrderBy(x => x.TierId).ThenBy(x => x.CapId).ToArrayAsync(token);
         var funderLimits = await db.Set<CampaignFunderLimit>().AsNoTracking()
             .Where(x => x.RevisionId == revisionId).OrderBy(x => x.LimitId).ToArrayAsync(token);
+        if (verifyFingerprint)
+        {
+            var scopeMaterial = await BuildScopeMaterialAsync(revision.CampaignId, token);
+            var current = CampaignContractFingerprint.Compute(scopeMaterial, revision, benefits, giftItems,
+                targetItems, comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations,
+                valuations, limits, benefitCaps, tierCaps, funderLimits);
+            if (!string.Equals(current, revision.TermsFingerprint, StringComparison.Ordinal))
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
         return BuildDocument(revision.Currency, revision.ParticipationDeadline, benefits, giftItems, targetItems,
             comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations, valuations, limits,
             benefitCaps, tierCaps, funderLimits);
@@ -857,7 +891,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         return new CampaignContractDocument(currency, participationDeadline, benefitRows, planRows, limitsInput);
     }
 
-    private static CampaignContractSnapshot ToSnapshot(CommercialCampaign campaign,
+
+    // A null seller is also used by SingleStore. Unknown edition is intentionally fail-closed.
+    private bool RequiresSellerParticipation(CommercialCampaign campaign) =>
+        campaign.SellerPartyId is null && edition?.Current?.Edition != ToobaEdition.SingleStore;
+
+    private CampaignContractSnapshot ToSnapshot(CommercialCampaign campaign,
         CampaignContractRevision? revision, CampaignContractDocument? document)
     {
         if (revision is null)
@@ -867,18 +906,21 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 CampaignContractLifecycles.Draft, campaign.Market, null, null, null, null, null, null, null,
                 null, null, null, null, Array.Empty<string>(), Array.Empty<string>());
         }
-        var publish = document is null
-            ? Array.Empty<string>()
-            : CampaignContractRules.PublishBlockers(document).ToArray();
-        var activation = document is null
-            ? Array.Empty<string>()
-            : CampaignContractRules.ActivationBlockers(document).ToArray();
+        var publish = new SortedSet<string>(document is null
+            ? Array.Empty<string>() : CampaignContractRules.PublishBlockers(document), StringComparer.Ordinal);
+        var activation = new SortedSet<string>(document is null
+            ? Array.Empty<string>() : CampaignContractRules.ActivationBlockers(document), StringComparer.Ordinal);
+        if (RequiresSellerParticipation(campaign))
+        {
+            publish.Add("GATE-PARTICIPATION-LIFECYCLE-EDGES");
+            activation.Add("GATE-PARTICIPATION-LIFECYCLE-EDGES");
+        }
         return new CampaignContractSnapshot(campaign.CampaignId, campaign.SellerPartyId, revision.Name,
             revision.EffectiveFrom, revision.EffectiveTo, campaign.Revision, revision.RevisionId,
             revision.RevisionNumber, revision.ContractVersion, revision.Lifecycle, revision.Market,
             revision.Currency, revision.ParticipationDeadline, revision.TermsFingerprint, revision.CreatedAt,
             revision.ConfirmedAt, revision.PublishedAt, revision.ActivatedAt, revision.EndedAt,
-            revision.WithdrawnAt, revision.SupersededAt, document, publish, activation);
+            revision.WithdrawnAt, revision.SupersededAt, document, publish.ToArray(), activation.ToArray());
     }
 
     private static void CollectGiftRow(GiftRowInput row, HashSet<Guid> offerIds,
@@ -891,12 +933,18 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     }
 
     private static void CollectGiftRow(GiftRowInput row, HashSet<Guid> offerIds,
-        HashSet<BundleRevisionKey> bundleKeys, Dictionary<Guid, decimal> quantities)
+        HashSet<BundleRevisionKey> bundleKeys, Dictionary<Guid, decimal> quantities,
+        Dictionary<BundleRevisionKey, decimal> bundleQuantities)
     {
         CollectGiftRow(row, offerIds, bundleKeys);
         if (row.RowKind == "offer" && row.OfferId is { } offerId)
             quantities[offerId] = quantities.TryGetValue(offerId, out var current)
                 ? current + row.Quantity : row.Quantity;
+        else if (row.RowKind == "bundle" && row.BundleId is { } bundleId && row.BundleRevision is { } revision)
+        {
+            var key = new BundleRevisionKey(bundleId, revision);
+            bundleQuantities[key] = bundleQuantities.GetValueOrDefault(key) + row.Quantity;
+        }
     }
 
     private static HashSet<Guid> PartnerIdsOf(CampaignContractDocument document)

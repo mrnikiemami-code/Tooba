@@ -139,21 +139,21 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
         }
 
         var existing = party.Capabilities.FirstOrDefault(c => c.CapabilityCode == PartyCapabilityCodes.Partner);
+        // An already revoked capability retains its timestamp until an append-only reactivation history exists.
+        if (existing?.DeactivatedAt is not null) return null;
         if (existing is null)
         {
             existing = party.GrantCapability(PartyCapabilityCodes.Partner, clock.UtcNow);
             await db.SaveChangesAsync(cancellationToken);
         }
-        else if (existing.DeactivatedAt is not null || string.IsNullOrWhiteSpace(existing.PartnerCode))
+        else if (string.IsNullOrWhiteSpace(existing.PartnerCode))
         {
-            existing.DeactivatedAt = null;
-            existing.PartnerCode ??= BusinessParty.PartnerCodeFor(party.PartyId);
+            existing.PartnerCode = BusinessParty.PartnerCodeFor(party.PartyId);
             party.UpdatedAt = clock.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return Map(party.PartyId, party.DisplayName, party.Kind, party.Status,
-            existing.DeactivatedAt is null ? existing.PartnerCode : null);
+        return await FindEligibleAsync(party.PartyId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -189,7 +189,9 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             p.Kind == PartyKind.Organization
             && p.Status == PartyStatus.Active
             && p.Capabilities.Any(c => c.CapabilityCode == PartyCapabilityCodes.Partner
-                && c.DeactivatedAt == null));
+                && c.DeactivatedAt == null && c.PartnerCode != null && c.PartnerCode != ""
+                && !db.Capabilities.Any(other => other.PartyId != p.PartyId
+                    && other.CapabilityCode == PartyCapabilityCodes.Partner && other.PartnerCode == c.PartnerCode)));
 
     private static CommercialPartnerReference Map(
         Guid partyId,
@@ -202,6 +204,6 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             displayName,
             kind.ToString(),
             status.ToString(),
-            kind == PartyKind.Organization && status == PartyStatus.Active,
+            kind == PartyKind.Organization && status == PartyStatus.Active && !string.IsNullOrWhiteSpace(code),
             code);
 }

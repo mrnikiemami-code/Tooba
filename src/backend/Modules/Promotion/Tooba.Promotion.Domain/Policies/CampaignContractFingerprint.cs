@@ -39,19 +39,12 @@ public static class CampaignContractFingerprint
 
         var orderedBenefits = benefits.OrderBy(x => x.BenefitOrder).ToArray();
         var benefitKey = orderedBenefits.Select((x, i) => (x.BenefitId, i)).ToDictionary(x => x.BenefitId, x => x.i);
-        var orderedTiers = tiers.OrderBy(x => x.TierOrder).ToArray();
+        var orderedTiers = tiers.OrderBy(x => benefitKey[x.BenefitId]).ThenBy(x => x.TierOrder).ToArray();
         var tierKey = orderedTiers.Select((x, i) => (x.TierId, i)).ToDictionary(x => x.TierId, x => x.i);
-        var orderedComponents = tierComponents.OrderBy(x => x.ComponentOrder).ToArray();
+        var orderedComponents = tierComponents.OrderBy(x => tierKey[x.TierId]).ThenBy(x => x.ComponentOrder).ToArray();
         var componentKey = orderedComponents.Select((x, i) => (x.ComponentId, i)).ToDictionary(x => x.ComponentId, x => x.i);
-        var orderedTierGifts = tierGifts.OrderBy(x => x.GiftOrder).ToArray();
+        var orderedTierGifts = tierGifts.OrderBy(x => tierKey[x.TierId]).ThenBy(x => x.GiftOrder).ToArray();
         var tierGiftKey = orderedTierGifts.Select((x, i) => (x.TierGiftId, i)).ToDictionary(x => x.TierGiftId, x => x.i);
-        var tierGiftOrdinal = new Dictionary<Guid, int>();
-        foreach (var tier in orderedTiers)
-        {
-            var ordinal = 0;
-            foreach (var row in tierGifts.Where(x => x.TierId == tier.TierId).OrderBy(x => x.GiftOrder))
-                tierGiftOrdinal[row.TierGiftId] = ordinal++;
-        }
 
         foreach (var benefit in orderedBenefits)
         {
@@ -84,12 +77,12 @@ public static class CampaignContractFingerprint
                     x.AgreementRef ?? "-", x.ApprovedAt?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "-",
                     x.ApprovedByPartyId?.ToString("D") ?? "-",
                     x.GiftItemId is { } gi ? "i" + benefitGiftOrdinal.GetValueOrDefault(gi, -1)
-                        : "t" + (x.TierGiftId is { } tg ? tierGiftOrdinal.GetValueOrDefault(tg, -1) : -1))));
+                        : "t" + (x.TierGiftId is { } tg ? tierGiftKey.GetValueOrDefault(tg, -1) : -1))));
         }
 
         foreach (var tier in orderedTiers)
         {
-            b.Append("t|").Append(Fields(tier.Basis, tier.TierOrder, tier.QuantityFrom, tier.QuantityTo,
+            b.Append("t|").Append(Fields(benefitKey[tier.BenefitId], tier.Basis, tier.TierOrder, tier.QuantityFrom, tier.QuantityTo,
                 tier.SpendFromMinor, tier.SpendToMinor)).Append('\n');
             var tid = tier.TierId;
             AppendSorted(b, "c", tierComponents.Where(x => x.TierId == tid)
