@@ -171,6 +171,7 @@ public sealed class PromotionDbContext : DbContext
         });
 
         PromotionAuthoringMapping.Map(modelBuilder);
+        CampaignContractMapping.Map(modelBuilder);
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }
 }

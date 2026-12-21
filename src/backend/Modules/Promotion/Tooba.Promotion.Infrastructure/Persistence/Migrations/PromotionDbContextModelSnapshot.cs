@@ -365,6 +365,904 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", b =>
+                {
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<long?>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<int>("BenefitOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("benefit_order");
+
+                    b.Property<string>("BundleCompositionMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("bundle_composition_mode");
+
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bundle_id");
+
+                    b.Property<long?>("BundlePriceMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_price_minor");
+
+                    b.Property<long?>("BundleRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_revision");
+
+                    b.Property<int?>("ChooseCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("choose_count");
+
+                    b.Property<int?>("ChooseNCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("choose_n_count");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("CreditAmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("credit_amount_minor");
+
+                    b.Property<int?>("CreditExpiryDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("credit_expiry_days");
+
+                    b.Property<string>("CreditExpiryKind")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("credit_expiry_kind");
+
+                    b.Property<string>("CreditKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("credit_kind");
+
+                    b.Property<int?>("CreditPercentageBps")
+                        .HasColumnType("integer")
+                        .HasColumnName("credit_percentage_bps");
+
+                    b.Property<short?>("CreditVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("credit_version");
+
+                    b.Property<string>("Family")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("family");
+
+                    b.Property<string>("FixedMode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("fixed_mode");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("form");
+
+                    b.Property<string>("LoyaltyAwardMode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("loyalty_award_mode");
+
+                    b.Property<int?>("LoyaltyFixedPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("loyalty_fixed_points");
+
+                    b.Property<long?>("LoyaltyIncrementMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("loyalty_increment_minor");
+
+                    b.Property<int?>("LoyaltyPointsPerIncrement")
+                        .HasColumnType("integer")
+                        .HasColumnName("loyalty_points_per_increment");
+
+                    b.Property<short?>("LoyaltyVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("loyalty_version");
+
+                    b.Property<int?>("PercentageBps")
+                        .HasColumnType("integer")
+                        .HasColumnName("percentage_bps");
+
+                    b.Property<short?>("QuantityPrecision")
+                        .HasColumnType("smallint")
+                        .HasColumnName("quantity_precision");
+
+                    b.Property<string>("ReceiptMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("receipt_mode");
+
+                    b.Property<int?>("RepeatCap")
+                        .HasColumnType("integer")
+                        .HasColumnName("repeat_cap");
+
+                    b.Property<decimal?>("RepeatStep")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("repeat_step");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("SetPriceVariant")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("set_price_variant");
+
+                    b.Property<long?>("ShippingAmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shipping_amount_minor");
+
+                    b.Property<string>("ShippingDiscountKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("shipping_discount_kind");
+
+                    b.Property<string>("ShippingMethodScope")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("shipping_method_scope");
+
+                    b.Property<int?>("ShippingPercentageBps")
+                        .HasColumnType("integer")
+                        .HasColumnName("shipping_percentage_bps");
+
+                    b.Property<string>("TierBasis")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tier_basis");
+
+                    b.Property<string>("TierMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tier_mode");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("BenefitId")
+                        .HasName("pk_campaign_benefits");
+
+                    b.HasIndex("BenefitId", "TierBasis")
+                        .IsUnique()
+                        .HasDatabaseName("ux_campaign_benefits_tier_basis");
+
+                    b.HasIndex("RevisionId", "BenefitId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_campaign_benefits_revision_benefit");
+
+                    b.HasIndex("RevisionId", "BenefitOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campaign_benefits_revision");
+
+                    b.ToTable("campaign_benefits", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_cb_amount_minor", "amount_minor IS NULL OR amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_cb_bundle_id", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_cb_bundle_mode", "bundle_composition_mode IS NULL OR bundle_composition_mode IN ('fixed_all_of','choose_n')");
+
+                            t.HasCheckConstraint("ck_cb_bundle_price", "bundle_price_minor IS NULL OR bundle_price_minor > 0");
+
+                            t.HasCheckConstraint("ck_cb_bundle_revision", "bundle_revision IS NULL OR bundle_revision >= 1");
+
+                            t.HasCheckConstraint("ck_cb_choose_count", "choose_count IS NULL OR choose_count >= 1");
+
+                            t.HasCheckConstraint("ck_cb_choose_n_count", "choose_n_count IS NULL OR choose_n_count >= 1");
+
+                            t.HasCheckConstraint("ck_cb_choose_n_presence", "(bundle_composition_mode = 'choose_n') = (choose_n_count IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_cb_credit_amount", "credit_amount_minor IS NULL OR credit_amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_cb_credit_days", "credit_expiry_days IS NULL OR credit_expiry_days >= 1");
+
+                            t.HasCheckConstraint("ck_cb_credit_expiry", "credit_expiry_kind IS NULL OR credit_expiry_kind IN ('never','days')");
+
+                            t.HasCheckConstraint("ck_cb_credit_kind", "credit_kind IS NULL OR credit_kind IN ('percentage','fixed')");
+
+                            t.HasCheckConstraint("ck_cb_credit_pct", "credit_percentage_bps IS NULL OR credit_percentage_bps BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("ck_cb_credit_version", "credit_version IS NULL OR credit_version = 2");
+
+                            t.HasCheckConstraint("ck_cb_family", "(form = 'single' AND family IN ('percentage_off','fixed_amount_off','set_price','gift_product','gift_bundle','gift_choice','shipping_discount','cashback','loyalty_points')) OR (form = 'tiered' AND family IS NULL)");
+
+                            t.HasCheckConstraint("ck_cb_family_required", "(form = 'single' AND family = 'percentage_off' AND receipt_mode IS NOT NULL AND percentage_bps IS NOT NULL) OR (form = 'single' AND family = 'fixed_amount_off' AND receipt_mode IS NOT NULL AND amount_minor IS NOT NULL AND fixed_mode IS NOT NULL) OR (form = 'single' AND family = 'set_price' AND receipt_mode IS NOT NULL AND set_price_variant IS NOT NULL AND ((set_price_variant = 'unit' AND bundle_id IS NULL AND bundle_revision IS NULL AND bundle_composition_mode IS NULL AND bundle_price_minor IS NULL) OR (set_price_variant = 'bundle' AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_composition_mode IS NOT NULL AND bundle_price_minor IS NOT NULL))) OR (form = 'single' AND family IN ('gift_product','gift_bundle') AND receipt_mode IS NOT NULL AND choose_count IS NULL) OR (form = 'single' AND family = 'gift_choice' AND receipt_mode IS NOT NULL AND choose_count = 1) OR (form = 'single' AND family = 'shipping_discount' AND receipt_mode IS NOT NULL AND shipping_discount_kind IS NOT NULL AND shipping_method_scope IS NOT NULL AND ((shipping_discount_kind = 'free' AND shipping_percentage_bps IS NULL AND shipping_amount_minor IS NULL) OR (shipping_discount_kind = 'percentage' AND shipping_percentage_bps IS NOT NULL AND shipping_amount_minor IS NULL) OR (shipping_discount_kind = 'fixed' AND shipping_percentage_bps IS NULL AND shipping_amount_minor IS NOT NULL))) OR (form = 'single' AND family = 'cashback' AND receipt_mode IS NOT NULL AND credit_version = 2 AND credit_kind IS NOT NULL AND credit_expiry_kind IS NOT NULL AND ((credit_kind = 'percentage' AND credit_percentage_bps IS NOT NULL AND credit_amount_minor IS NULL) OR (credit_kind = 'fixed' AND credit_percentage_bps IS NULL AND credit_amount_minor IS NOT NULL)) AND ((credit_expiry_kind = 'never' AND credit_expiry_days IS NULL) OR (credit_expiry_kind = 'days' AND credit_expiry_days IS NOT NULL))) OR (form = 'single' AND family = 'loyalty_points' AND receipt_mode IS NOT NULL AND loyalty_version = 2 AND loyalty_award_mode IS NOT NULL AND ((loyalty_award_mode = 'fixed' AND loyalty_fixed_points IS NOT NULL AND loyalty_increment_minor IS NULL AND loyalty_points_per_increment IS NULL) OR (loyalty_award_mode = 'per_spend_increment' AND loyalty_fixed_points IS NULL AND loyalty_increment_minor IS NOT NULL AND loyalty_points_per_increment IS NOT NULL))) OR (form = 'tiered' AND family IS NULL AND tier_basis IS NOT NULL AND tier_mode IS NOT NULL AND percentage_bps IS NULL AND amount_minor IS NULL AND fixed_mode IS NULL AND set_price_variant IS NULL AND bundle_id IS NULL AND bundle_revision IS NULL AND bundle_composition_mode IS NULL AND choose_n_count IS NULL AND bundle_price_minor IS NULL AND choose_count IS NULL AND shipping_discount_kind IS NULL AND shipping_method_scope IS NULL AND shipping_percentage_bps IS NULL AND shipping_amount_minor IS NULL AND credit_version IS NULL AND credit_kind IS NULL AND credit_percentage_bps IS NULL AND credit_amount_minor IS NULL AND credit_expiry_kind IS NULL AND credit_expiry_days IS NULL AND loyalty_version IS NULL AND loyalty_award_mode IS NULL AND loyalty_fixed_points IS NULL AND loyalty_increment_minor IS NULL AND loyalty_points_per_increment IS NULL)");
+
+                            t.HasCheckConstraint("ck_cb_fixed_mode", "fixed_mode IS NULL OR fixed_mode IN ('total','per_unit','repeating_combination')");
+
+                            t.HasCheckConstraint("ck_cb_form", "form IN ('single','tiered')");
+
+                            t.HasCheckConstraint("ck_cb_loyalty_increment", "loyalty_increment_minor IS NULL OR loyalty_increment_minor > 0");
+
+                            t.HasCheckConstraint("ck_cb_loyalty_mode", "loyalty_award_mode IS NULL OR loyalty_award_mode IN ('fixed','per_spend_increment')");
+
+                            t.HasCheckConstraint("ck_cb_loyalty_per", "loyalty_points_per_increment IS NULL OR loyalty_points_per_increment >= 1");
+
+                            t.HasCheckConstraint("ck_cb_loyalty_points", "loyalty_fixed_points IS NULL OR loyalty_fixed_points >= 1");
+
+                            t.HasCheckConstraint("ck_cb_loyalty_version", "loyalty_version IS NULL OR loyalty_version = 2");
+
+                            t.HasCheckConstraint("ck_cb_order", "benefit_order >= 0");
+
+                            t.HasCheckConstraint("ck_cb_percentage_bps", "percentage_bps IS NULL OR percentage_bps BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("ck_cb_quantity_precision", "(form = 'tiered' AND tier_basis = 'quantity' AND quantity_precision IS NOT NULL AND quantity_precision BETWEEN 0 AND 9) OR (form = 'tiered' AND (tier_basis IS DISTINCT FROM 'quantity') AND quantity_precision IS NULL) OR (form = 'single' AND quantity_precision IS NULL)");
+
+                            t.HasCheckConstraint("ck_cb_receipt_consistency", "(form = 'single' AND (family IN ('percentage_off','gift_choice','shipping_discount','cashback','loyalty_points') OR (family = 'set_price' AND set_price_variant = 'unit') OR (family = 'fixed_amount_off' AND fixed_mode IN ('total','per_unit'))) AND receipt_mode = 'once' AND repeat_step IS NULL AND repeat_cap IS NULL) OR (form = 'single' AND family = 'set_price' AND set_price_variant = 'bundle' AND receipt_mode IN ('once','repeating') AND repeat_step IS NULL AND (receipt_mode = 'repeating' OR repeat_cap IS NULL)) OR (form = 'single' AND family IN ('gift_product','gift_bundle') AND ((receipt_mode = 'once' AND repeat_step IS NULL AND repeat_cap IS NULL) OR (receipt_mode = 'repeating' AND repeat_step IS NOT NULL))) OR (form = 'single' AND family = 'fixed_amount_off' AND fixed_mode = 'repeating_combination' AND receipt_mode = 'repeating' AND repeat_step IS NULL) OR (form = 'tiered' AND receipt_mode IS NULL AND repeat_step IS NULL AND repeat_cap IS NULL)");
+
+                            t.HasCheckConstraint("ck_cb_receipt_mode", "receipt_mode IS NULL OR receipt_mode IN ('once','repeating')");
+
+                            t.HasCheckConstraint("ck_cb_repeat_cap", "repeat_cap IS NULL OR repeat_cap >= 1");
+
+                            t.HasCheckConstraint("ck_cb_repeat_step", "repeat_step IS NULL OR repeat_step > 0");
+
+                            t.HasCheckConstraint("ck_cb_set_price_variant", "set_price_variant IS NULL OR set_price_variant IN ('unit','bundle')");
+
+                            t.HasCheckConstraint("ck_cb_shipping_amount", "shipping_amount_minor IS NULL OR shipping_amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_cb_shipping_kind", "shipping_discount_kind IS NULL OR shipping_discount_kind IN ('free','percentage','fixed')");
+
+                            t.HasCheckConstraint("ck_cb_shipping_pct", "shipping_percentage_bps IS NULL OR shipping_percentage_bps BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("ck_cb_shipping_scope", "shipping_method_scope IS NULL OR shipping_method_scope IN ('all_authorized','selected')");
+
+                            t.HasCheckConstraint("ck_cb_tier_basis", "(form = 'tiered' AND tier_basis IN ('quantity','spend')) OR (form = 'single' AND tier_basis IS NULL)");
+
+                            t.HasCheckConstraint("ck_cb_tier_mode", "(form = 'tiered' AND tier_mode IN ('final','cumulative')) OR (form = 'single' AND tier_mode IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitCap", b =>
+                {
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("unit");
+
+                    b.Property<long?>("CapAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cap_amount");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.HasKey("BenefitId", "Unit")
+                        .HasName("pk_campaign_benefit_caps");
+
+                    b.HasIndex("RevisionId")
+                        .HasDatabaseName("ix_benefit_caps_revision");
+
+                    b.HasIndex("RevisionId", "BenefitId", "Unit")
+                        .IsUnique()
+                        .HasDatabaseName("ux_benefit_caps_revision_benefit");
+
+                    b.ToTable("campaign_benefit_caps", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_benefit_caps_amount", "cap_amount IS NULL OR cap_amount >= 0");
+
+                            t.HasCheckConstraint("ck_benefit_caps_unit", "unit IN ('money','count','points')");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitCombinationItem", b =>
+                {
+                    b.Property<Guid>("CombinationItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("combination_item_id");
+
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<int>("ItemOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("item_order");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("RequiredQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("required_quantity");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.HasKey("CombinationItemId")
+                        .HasName("pk_campaign_benefit_combination_items");
+
+                    b.HasIndex("BenefitId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_combo_items_benefit_product");
+
+                    b.HasIndex("RevisionId", "BenefitId", "ItemOrder")
+                        .HasDatabaseName("ix_combo_items_benefit");
+
+                    b.ToTable("campaign_benefit_combination_items", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_combo_items_order", "item_order >= 0");
+
+                            t.HasCheckConstraint("ck_combo_items_product", "product_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_combo_items_quantity", "required_quantity >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitGiftItem", b =>
+                {
+                    b.Property<Guid>("GiftItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gift_item_id");
+
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bundle_id");
+
+                    b.Property<long?>("BundleRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_revision");
+
+                    b.Property<Guid?>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("RowKind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("row_kind");
+
+                    b.Property<int>("RowOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("row_order");
+
+                    b.Property<Guid?>("SupplierPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_party_id");
+
+                    b.HasKey("GiftItemId")
+                        .HasName("pk_campaign_benefit_gift_items");
+
+                    b.HasIndex("BenefitId", "OfferId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_items_offer")
+                        .HasFilter("row_kind = 'offer'");
+
+                    b.HasIndex("BenefitId", "BundleId", "BundleRevision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_items_bundle")
+                        .HasFilter("row_kind = 'bundle'");
+
+                    b.HasIndex("RevisionId", "BenefitId", "RowOrder")
+                        .HasDatabaseName("ix_gift_items_benefit");
+
+                    b.ToTable("campaign_benefit_gift_items", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_gift_items_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_gift_items_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+
+                            t.HasCheckConstraint("ck_gift_items_kind", "row_kind IN ('offer','bundle')");
+
+                            t.HasCheckConstraint("ck_gift_items_offer", "offer_id IS NULL OR offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_gift_items_order", "row_order >= 0");
+
+                            t.HasCheckConstraint("ck_gift_items_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_gift_items_supplier", "supplier_party_id IS NULL OR supplier_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitSetPriceTarget", b =>
+                {
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<long>("SpecialPriceMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("special_price_minor");
+
+                    b.Property<int>("TargetOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_order");
+
+                    b.HasKey("TargetId")
+                        .HasName("pk_campaign_benefit_set_price_targets");
+
+                    b.HasIndex("BenefitId", "OfferId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_sp_targets_benefit_offer");
+
+                    b.HasIndex("RevisionId", "BenefitId", "TargetOrder")
+                        .HasDatabaseName("ix_sp_targets_benefit");
+
+                    b.ToTable("campaign_benefit_set_price_targets", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_sp_targets_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_sp_targets_offer", "offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_sp_targets_order", "target_order >= 0");
+
+                            t.HasCheckConstraint("ck_sp_targets_price", "special_price_minor > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitShippingMethod", b =>
+                {
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<string>("MethodCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("method_code");
+
+                    b.Property<int>("MethodOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("method_order");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.HasKey("BenefitId", "MethodCode")
+                        .HasName("pk_campaign_benefit_shipping_methods");
+
+                    b.HasIndex("RevisionId", "BenefitId", "MethodOrder")
+                        .HasDatabaseName("ix_shipping_methods_benefit");
+
+                    b.ToTable("campaign_benefit_shipping_methods", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_shipping_methods_code", "char_length(method_code) BETWEEN 1 AND 64 AND method_code = btrim(method_code)");
+
+                            t.HasCheckConstraint("ck_shipping_methods_order", "method_order >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTier", b =>
+                {
+                    b.Property<Guid>("TierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_id");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("basis");
+
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<decimal?>("QuantityFrom")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity_from");
+
+                    b.Property<decimal?>("QuantityTo")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity_to");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<long?>("SpendFromMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("spend_from_minor");
+
+                    b.Property<long?>("SpendToMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("spend_to_minor");
+
+                    b.Property<int>("TierOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("tier_order");
+
+                    b.HasKey("TierId")
+                        .HasName("pk_campaign_benefit_tiers");
+
+                    b.HasIndex("BenefitId", "TierOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_benefit_tiers_benefit_order");
+
+                    b.HasIndex("RevisionId", "BenefitId", "TierOrder")
+                        .HasDatabaseName("ix_benefit_tiers_benefit");
+
+                    b.ToTable("campaign_benefit_tiers", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_tiers_basis", "basis IN ('quantity','spend')");
+
+                            t.HasCheckConstraint("ck_tiers_bounds", "(basis = 'quantity' AND quantity_from IS NOT NULL AND quantity_to IS NOT NULL AND quantity_from > 0 AND quantity_to >= quantity_from AND spend_from_minor IS NULL AND spend_to_minor IS NULL) OR (basis = 'spend' AND spend_from_minor IS NOT NULL AND spend_to_minor IS NOT NULL AND spend_from_minor > 0 AND spend_to_minor >= spend_from_minor AND quantity_from IS NULL AND quantity_to IS NULL)");
+
+                            t.HasCheckConstraint("ck_tiers_order", "tier_order >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierComponent", b =>
+                {
+                    b.Property<Guid>("ComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("component_id");
+
+                    b.Property<long?>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<string>("ComponentKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("component_kind");
+
+                    b.Property<int>("ComponentOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("component_order");
+
+                    b.Property<int?>("PercentageBps")
+                        .HasColumnType("integer")
+                        .HasColumnName("percentage_bps");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<Guid>("TierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_id");
+
+                    b.HasKey("ComponentId")
+                        .HasName("pk_campaign_benefit_tier_components");
+
+                    b.HasIndex("TierId", "ComponentKind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tier_components_tier_kind");
+
+                    b.HasIndex("RevisionId", "TierId", "ComponentOrder")
+                        .HasDatabaseName("ix_tier_components_tier");
+
+                    b.ToTable("campaign_benefit_tier_components", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_tier_components_amount", "amount_minor IS NULL OR amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_tier_components_kind", "component_kind IN ('percentage','fixed')");
+
+                            t.HasCheckConstraint("ck_tier_components_order", "component_order >= 0");
+
+                            t.HasCheckConstraint("ck_tier_components_percentage", "percentage_bps IS NULL OR percentage_bps BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("ck_tier_components_shape", "(component_kind = 'percentage' AND percentage_bps IS NOT NULL AND amount_minor IS NULL) OR (component_kind = 'fixed' AND percentage_bps IS NULL AND amount_minor IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierGift", b =>
+                {
+                    b.Property<Guid>("TierGiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_gift_id");
+
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bundle_id");
+
+                    b.Property<long?>("BundleRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_revision");
+
+                    b.Property<int>("GiftOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("gift_order");
+
+                    b.Property<Guid?>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("RowKind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("row_kind");
+
+                    b.Property<Guid>("TierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_id");
+
+                    b.HasKey("TierGiftId")
+                        .HasName("pk_campaign_benefit_tier_gifts");
+
+                    b.HasIndex("TierId", "OfferId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tier_gifts_offer")
+                        .HasFilter("row_kind = 'offer'");
+
+                    b.HasIndex("RevisionId", "TierId", "GiftOrder")
+                        .HasDatabaseName("ix_tier_gifts_tier");
+
+                    b.HasIndex("TierId", "BundleId", "BundleRevision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tier_gifts_bundle")
+                        .HasFilter("row_kind = 'bundle'");
+
+                    b.ToTable("campaign_benefit_tier_gifts", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_tier_gifts_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_tier_gifts_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+
+                            t.HasCheckConstraint("ck_tier_gifts_kind", "row_kind IN ('offer','bundle')");
+
+                            t.HasCheckConstraint("ck_tier_gifts_offer", "offer_id IS NULL OR offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_tier_gifts_order", "gift_order >= 0");
+
+                            t.HasCheckConstraint("ck_tier_gifts_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<short>("ContractVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("contract_version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateTimeOffset?>("EffectiveTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_to");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("Lifecycle")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("lifecycle");
+
+                    b.Property<string>("Market")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("market");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("ParticipationDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("participation_deadline");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<long>("RevisionNumber")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision_number");
+
+                    b.Property<Guid?>("SellerPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_party_id");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<string>("TermsFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("terms_fingerprint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("withdrawn_at");
+
+                    b.HasKey("RevisionId")
+                        .HasName("pk_campaign_contract_revisions");
+
+                    b.HasIndex("CampaignId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_campaign_contract_revisions_draft")
+                        .HasFilter("lifecycle = 'draft'");
+
+                    b.HasIndex("CampaignId", "Lifecycle")
+                        .HasDatabaseName("ix_campaign_contract_revisions_campaign");
+
+                    b.HasIndex("CampaignId", "RevisionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_campaign_contract_revisions_number");
+
+                    b.HasIndex("Lifecycle", "EffectiveFrom")
+                        .HasDatabaseName("ix_campaign_contract_revisions_lifecycle");
+
+                    b.ToTable("campaign_contract_revisions", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_ccr_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_ccr_deadline", "participation_deadline IS NULL OR participation_deadline < effective_from");
+
+                            t.HasCheckConstraint("ck_ccr_fingerprint", "terms_fingerprint ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_ccr_lifecycle", "lifecycle IN ('draft','confirmed','published','active','expired','withdrawn','superseded')");
+
+                            t.HasCheckConstraint("ck_ccr_market", "market IS NULL OR (char_length(market) BETWEEN 1 AND 16 AND market = btrim(market))");
+
+                            t.HasCheckConstraint("ck_ccr_name", "char_length(btrim(name)) BETWEEN 1 AND 256");
+
+                            t.HasCheckConstraint("ck_ccr_number", "revision_number >= 1");
+
+                            t.HasCheckConstraint("ck_ccr_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_ccr_timestamps", "updated_at >= created_at");
+
+                            t.HasCheckConstraint("ck_ccr_version", "contract_version = 1");
+
+                            t.HasCheckConstraint("ck_ccr_window", "effective_to IS NULL OR effective_to > effective_from");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignContractTransition", b =>
+                {
+                    b.Property<Guid>("TransitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transition_id");
+
+                    b.Property<Guid?>("ActorPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_party_id");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("from_status");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("TermsFingerprint")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("terms_fingerprint");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("to_status");
+
+                    b.HasKey("TransitionId")
+                        .HasName("pk_campaign_contract_transitions");
+
+                    b.HasIndex("RevisionId", "OccurredAt")
+                        .HasDatabaseName("ix_contract_transitions_revision");
+
+                    b.ToTable("campaign_contract_transitions", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_contract_transitions_actor", "actor_party_id IS NULL OR actor_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_contract_transitions_fp", "terms_fingerprint IS NULL OR terms_fingerprint ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_contract_transitions_from", "from_status IS NULL OR from_status IN ('draft','confirmed','published','active','expired','withdrawn','superseded')");
+
+                            t.HasCheckConstraint("ck_contract_transitions_to", "to_status IN ('draft','confirmed','published','active','expired','withdrawn','superseded')");
+                        });
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditMember", b =>
                 {
                     b.Property<Guid>("SessionId")
@@ -636,6 +1534,377 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                     b.ToTable("campaign_customer_target_trees", "promotion");
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignFunderLimit", b =>
+                {
+                    b.Property<Guid>("LimitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("limit_id");
+
+                    b.Property<long?>("CapMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cap_minor");
+
+                    b.Property<string>("FunderKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("funder_kind");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.HasKey("LimitId")
+                        .HasName("pk_campaign_funder_limits");
+
+                    b.HasIndex("RevisionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_funder_limits_seller_default")
+                        .HasFilter("funder_kind = 'seller' AND party_id IS NULL");
+
+                    b.HasIndex("RevisionId", "FunderKind")
+                        .HasDatabaseName("ix_funder_limits_revision");
+
+                    b.HasIndex("RevisionId", "PartyId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_funder_limits_partner")
+                        .HasFilter("funder_kind = 'partner'");
+
+                    b.ToTable("campaign_funder_limits", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_funder_limits_cap", "cap_minor IS NULL OR cap_minor >= 0");
+
+                            t.HasCheckConstraint("ck_funder_limits_kind", "funder_kind IN ('platform','seller','partner')");
+
+                            t.HasCheckConstraint("ck_funder_limits_party", "party_id IS NULL OR party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_funder_limits_shape", "(funder_kind = 'platform' AND party_id IS NULL) OR (funder_kind = 'seller') OR (funder_kind = 'partner' AND party_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignFundingAllocation", b =>
+                {
+                    b.Property<Guid>("AllocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("allocation_id");
+
+                    b.Property<int>("AllocationOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("allocation_order");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PartyType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("party_type");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<int?>("ShareBps")
+                        .HasColumnType("integer")
+                        .HasColumnName("share_bps");
+
+                    b.HasKey("AllocationId")
+                        .HasName("pk_campaign_funding_allocations");
+
+                    b.HasIndex("PlanId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_funding_alloc_seller")
+                        .HasFilter("party_type = 'seller'");
+
+                    b.HasIndex("PlanId", "PartyId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_funding_alloc_partner")
+                        .HasFilter("party_type = 'partner' AND party_id IS NOT NULL");
+
+                    b.HasIndex("RevisionId", "PlanId", "AllocationOrder")
+                        .HasDatabaseName("ix_funding_alloc_plan");
+
+                    b.ToTable("campaign_funding_allocations", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_funding_alloc_order", "allocation_order >= 0");
+
+                            t.HasCheckConstraint("ck_funding_alloc_party", "party_id IS NULL OR party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_funding_alloc_party_type", "party_type IN ('platform','seller','partner')");
+
+                            t.HasCheckConstraint("ck_funding_alloc_share", "share_bps IS NULL OR share_bps BETWEEN 0 AND 10000");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignFundingPlan", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<Guid?>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("PlanScope")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("plan_scope");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PlanId")
+                        .HasName("pk_campaign_funding_plans");
+
+                    b.HasIndex("BenefitId")
+                        .HasDatabaseName("ix_campaign_funding_plans_benefit_id");
+
+                    b.HasIndex("RevisionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_funding_plans_revision")
+                        .HasFilter("plan_scope = 'campaign_default'");
+
+                    b.HasIndex("RevisionId", "BenefitId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_funding_plans_override")
+                        .HasFilter("plan_scope = 'benefit_override'");
+
+                    b.ToTable("campaign_funding_plans", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_funding_plans_mode", "mode IN ('platform','seller','partner','shared')");
+
+                            t.HasCheckConstraint("ck_funding_plans_scope", "plan_scope IN ('campaign_default','benefit_override')");
+
+                            t.HasCheckConstraint("ck_funding_plans_target", "(plan_scope = 'campaign_default' AND benefit_id IS NULL) OR (plan_scope = 'benefit_override' AND benefit_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftValuation", b =>
+                {
+                    b.Property<Guid>("ValuationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("valuation_id");
+
+                    b.Property<string>("AgreementRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("agreement_ref");
+
+                    b.Property<long?>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedByPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_party_id");
+
+                    b.Property<string>("Authority")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("authority");
+
+                    b.Property<Guid?>("AuthorityPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("authority_party_id");
+
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid?>("GiftItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gift_item_id");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TierGiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_gift_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("ValidityDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("validity_days");
+
+                    b.Property<string>("ValuationBasis")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("valuation_basis");
+
+                    b.HasKey("ValuationId")
+                        .HasName("pk_campaign_gift_valuations");
+
+                    b.HasIndex("BenefitId")
+                        .HasDatabaseName("ix_campaign_gift_valuations_benefit_id");
+
+                    b.HasIndex("GiftItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_val_gift_item")
+                        .HasFilter("gift_item_id IS NOT NULL");
+
+                    b.HasIndex("TierGiftId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_val_tier_gift")
+                        .HasFilter("tier_gift_id IS NOT NULL");
+
+                    b.HasIndex("RevisionId", "BenefitId")
+                        .HasDatabaseName("ix_gift_val_revision");
+
+                    b.ToTable("campaign_gift_valuations", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_gift_val_amount", "amount_minor IS NULL OR amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_gift_val_authority", "authority IS NULL OR authority IN ('marketplace','supplier')");
+
+                            t.HasCheckConstraint("ck_gift_val_basis", "valuation_basis IS NULL OR valuation_basis IN ('per_unit','per_package')");
+
+                            t.HasCheckConstraint("ck_gift_val_currency", "currency IS NULL OR currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_gift_val_party_refs", "(authority_party_id IS NULL OR authority_party_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (approved_by_party_id IS NULL OR approved_by_party_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_gift_val_status", "status IN ('pending_supplier','valued','blocked')");
+
+                            t.HasCheckConstraint("ck_gift_val_target", "(gift_item_id IS NOT NULL AND tier_gift_id IS NULL) OR (gift_item_id IS NULL AND tier_gift_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_gift_val_validity", "validity_days IS NULL OR validity_days >= 1");
+
+                            t.HasCheckConstraint("ck_gift_val_valued", "(status = 'valued' AND authority IS NOT NULL AND valuation_basis IS NOT NULL AND amount_minor IS NOT NULL AND currency IS NOT NULL AND approved_at IS NOT NULL) OR (status <> 'valued' AND amount_minor IS NULL AND currency IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignLimits", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<long?>("BudgetCapMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("budget_cap_minor");
+
+                    b.Property<string>("BudgetMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("budget_mode");
+
+                    b.Property<string>("ClaimPolicy")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("claim_policy");
+
+                    b.Property<string>("CouponCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("coupon_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<short>("LimitsVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("limits_version");
+
+                    b.Property<int?>("MaxCampaignOrders")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_campaign_orders");
+
+                    b.Property<long?>("MaxMonetaryPerOrderMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("max_monetary_per_order_minor");
+
+                    b.Property<int?>("MaxUsesPerCustomer")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_uses_per_customer");
+
+                    b.Property<string>("PerCustomerPeriod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("per_customer_period");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("RevisionId")
+                        .HasName("pk_campaign_limits");
+
+                    b.ToTable("campaign_limits", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_limits_budget_cap", "(budget_mode = 'limited' AND (budget_cap_minor IS NULL OR budget_cap_minor >= 0)) OR (budget_mode = 'unlimited' AND budget_cap_minor IS NULL)");
+
+                            t.HasCheckConstraint("ck_limits_budget_mode", "budget_mode IN ('limited','unlimited')");
+
+                            t.HasCheckConstraint("ck_limits_claim", "claim_policy IN ('auto','code')");
+
+                            t.HasCheckConstraint("ck_limits_coupon", "(claim_policy = 'auto' AND coupon_code IS NULL) OR (claim_policy = 'code' AND coupon_code IS NOT NULL AND coupon_code = upper(coupon_code) AND coupon_code !~ '\\s' AND char_length(coupon_code) BETWEEN 1 AND 64)");
+
+                            t.HasCheckConstraint("ck_limits_money", "max_monetary_per_order_minor IS NULL OR max_monetary_per_order_minor >= 0");
+
+                            t.HasCheckConstraint("ck_limits_orders", "max_campaign_orders IS NULL OR max_campaign_orders >= 0");
+
+                            t.HasCheckConstraint("ck_limits_period", "per_customer_period IN ('campaign','day','week','month')");
+
+                            t.HasCheckConstraint("ck_limits_uses", "max_uses_per_customer IS NULL OR max_uses_per_customer >= 0");
+
+                            t.HasCheckConstraint("ck_limits_version", "limits_version = 2");
+                        });
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignParticipationRequest", b =>
                 {
                     b.Property<Guid>("RequestId")
@@ -717,6 +1986,83 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_campaign_participation_requests_seller", "seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_campaign_participation_requests_status", "status IN ('pending','accepted','declined','expired','superseded')");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignTierCap", b =>
+                {
+                    b.Property<Guid>("CapId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cap_id");
+
+                    b.Property<long?>("CapAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cap_amount");
+
+                    b.Property<Guid?>("ComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("component_id");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("target_kind");
+
+                    b.Property<Guid?>("TierGiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_gift_id");
+
+                    b.Property<Guid>("TierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("unit");
+
+                    b.HasKey("CapId")
+                        .HasName("pk_campaign_tier_caps");
+
+                    b.HasIndex("ComponentId")
+                        .HasDatabaseName("ix_campaign_tier_caps_component_id");
+
+                    b.HasIndex("TierGiftId")
+                        .HasDatabaseName("ix_campaign_tier_caps_tier_gift_id");
+
+                    b.HasIndex("TierId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tier_caps_aggregate")
+                        .HasFilter("target_kind = 'aggregate'");
+
+                    b.HasIndex("RevisionId", "TierId")
+                        .HasDatabaseName("ix_tier_caps_revision");
+
+                    b.HasIndex("TierId", "ComponentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tier_caps_component")
+                        .HasFilter("target_kind = 'component'");
+
+                    b.HasIndex("TierId", "TierGiftId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tier_caps_gift")
+                        .HasFilter("target_kind = 'gift_row'");
+
+                    b.ToTable("campaign_tier_caps", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_tier_caps_amount", "cap_amount IS NULL OR cap_amount >= 0");
+
+                            t.HasCheckConstraint("ck_tier_caps_kind", "target_kind IN ('component','gift_row','aggregate')");
+
+                            t.HasCheckConstraint("ck_tier_caps_target", "(target_kind = 'component' AND component_id IS NOT NULL AND tier_gift_id IS NULL AND unit = 'money') OR (target_kind = 'gift_row' AND tier_gift_id IS NOT NULL AND component_id IS NULL AND unit = 'count') OR (target_kind = 'aggregate' AND component_id IS NULL AND tier_gift_id IS NULL AND unit = 'money')");
+
+                            t.HasCheckConstraint("ck_tier_caps_unit", "unit IN ('money','count','points')");
                         });
                 });
 
@@ -1563,6 +2909,172 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_benefit_offer_selection_session_members_sessions");
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cb_revisions");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitCap", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_benefit_caps_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_benefit_caps_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitCombinationItem", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_combo_items_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_combo_items_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitGiftItem", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_items_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_items_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitSetPriceTarget", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sp_targets_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sp_targets_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitShippingMethod", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shipping_methods_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shipping_methods_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTier", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tiers_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tiers_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierComponent", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tier_components_revision");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTier", null)
+                        .WithMany()
+                        .HasForeignKey("TierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tier_components_tier");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierGift", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tier_gifts_revision");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTier", null)
+                        .WithMany()
+                        .HasForeignKey("TierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tier_gifts_tier");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ccr_campaigns");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignContractTransition", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_contract_transitions_revision");
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditMember", b =>
                 {
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignCustomerEditSession", null)
@@ -1623,6 +3135,88 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_campaign_customer_target_tree_campaign");
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignFunderLimit", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_funder_limits_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignFundingAllocation", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignFundingPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_funding_alloc_plan");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_funding_alloc_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignFundingPlan", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_funding_plans_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_funding_plans_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftValuation", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_val_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitGiftItem", null)
+                        .WithMany()
+                        .HasForeignKey("GiftItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_gift_val_gift_item");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_val_revision");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierGift", null)
+                        .WithMany()
+                        .HasForeignKey("TierGiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_gift_val_tier_gift");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignLimits", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_limits_revision");
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignParticipationRequest", b =>
                 {
                     b.HasOne("Tooba.Promotion.Domain.Aggregates.CommercialCampaign", null)
@@ -1631,6 +3225,35 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_campaign_participation_requests_campaigns");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignTierCap", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierComponent", null)
+                        .WithMany()
+                        .HasForeignKey("ComponentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tier_caps_component");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tier_caps_revision");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierGift", null)
+                        .WithMany()
+                        .HasForeignKey("TierGiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tier_caps_gift");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTier", null)
+                        .WithMany()
+                        .HasForeignKey("TierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tier_caps_tier");
                 });
 
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.PromotionConditionMember", b =>
