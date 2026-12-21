@@ -80,6 +80,15 @@ public sealed class CommercialCampaign
         UpdatedAt = now;
     }
 
+    /// <summary>Advances the concurrency revision without discarding confirmed participation state.</summary>
+    public void BumpRevision(long expectedRevision, DateTimeOffset now)
+    {
+        if (expectedRevision != Revision || Revision == long.MaxValue)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        Revision++;
+        UpdatedAt = now;
+    }
+
     /// <summary>Creation retry is bound to the original owner and immutable creation payload.</summary>
     public void RequireCreationReplay(Guid? owner, string name, DateTimeOffset from, DateTimeOffset? to)
     {

@@ -1,0 +1,946 @@
+using System.Data;
+using System.Globalization;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Tooba.BuildingBlocks;
+using Tooba.Offer.Contracts.Dtos;
+using Tooba.Offer.Contracts.Ports;
+using Tooba.Party.Contracts.Ports;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Persistence;
+
+namespace Tooba.Promotion.Infrastructure.Directories;
+
+/// <summary>Durable S11 contract revision store: frozen document persistence, lifecycle and scope digest.</summary>
+internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
+    IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
+    IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
+    IOfferBundleLookup bundles) : ICampaignContractStore
+{
+    private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    private sealed record ResolvedReferences(
+        IReadOnlySet<Guid> EligiblePartnerIds,
+        IReadOnlyDictionary<Guid, Guid> OfferSuppliers,
+        IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference> Bundles);
+
+    /// <summary>Promotion infrastructure public member.</summary>
+    public async Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token)
+    {
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty) Invalid();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        var campaign = await RequireCampaignAsync(scope, false, token);
+        var revision = await db.Set<CampaignContractRevision>().AsNoTracking()
+            .Where(x => x.CampaignId == campaign.CampaignId)
+            .OrderByDescending(x => x.RevisionNumber)
+            .FirstOrDefaultAsync(token);
+        var document = revision is null ? null : await ReadDocumentAsync(revision, token);
+        await tx.CommitAsync(token);
+        return ToSnapshot(campaign, revision, document);
+    }
+
+    /// <summary>Promotion infrastructure public member.</summary>
+    public async Task<CampaignContractSnapshot> SaveDraftAsync(PromotionCampaignScope scope, long expectedRevision,
+        string name, DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo, string? market,
+        CampaignContractDocument document, CancellationToken token)
+    {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges()) Invalid();
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty || document is null) Invalid();
+
+        var normalized = NormalizeDocument(document);
+        var from = Canonical(effectiveFrom);
+        DateTimeOffset? to = effectiveTo is { } endValue ? Canonical(endValue) : null;
+        var marketValue = market?.Trim();
+        if (marketValue is { Length: 0 }) Invalid();
+
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            var campaign = await RequireCampaignAsync(scope, true, token);
+            if (campaign.Revision != expectedRevision)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            if (!campaign.BindMarket(marketValue ?? campaign.Market)) Invalid();
+            var effectiveMarket = campaign.Market;
+
+            var latest = await db.Set<CampaignContractRevision>()
+                .Where(x => x.CampaignId == campaign.CampaignId)
+                .OrderByDescending(x => x.RevisionNumber)
+                .FirstOrDefaultAsync(token);
+            var references = await ResolveReferencesAsync(normalized, campaign.SellerPartyId, token);
+            var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
+            var now = Canonical(clock.UtcNow);
+
+            var targetRevisionId = latest switch
+            {
+                null => ids.NewId(),
+                { IsDraft: true } => latest.RevisionId,
+                _ => ids.NewId(),
+            };
+            var targetNumber = latest switch
+            {
+                null => 1L,
+                { IsDraft: true } => latest.RevisionNumber,
+                _ => latest.RevisionNumber + 1,
+            };
+            CampaignContractRevision revision;
+            if (latest is { IsDraft: true })
+            {
+                revision = latest;
+                revision.UpdateDraft(name ?? "", effectiveMarket, normalized.Currency, from, to,
+                    normalized.ParticipationDeadline, ZeroFingerprint, now);
+            }
+            else
+            {
+                revision = CampaignContractRevision.CreateDraft(targetRevisionId, campaign.CampaignId, targetNumber,
+                    name ?? "", campaign.SellerPartyId, effectiveMarket, normalized.Currency, from, to,
+                    normalized.ParticipationDeadline, ZeroFingerprint, now);
+            }
+
+            var benefitRows = new List<CampaignBenefit>();
+            var giftRows = new List<CampaignBenefitGiftItem>();
+            var targetRows = new List<CampaignBenefitSetPriceTarget>();
+            var comboRows = new List<CampaignBenefitCombinationItem>();
+            var shippingRows = new List<CampaignBenefitShippingMethod>();
+            var tierRows = new List<CampaignBenefitTier>();
+            var tierComponentRows = new List<CampaignBenefitTierComponent>();
+            var tierGiftRows = new List<CampaignBenefitTierGift>();
+            var valuationRows = new List<CampaignGiftValuation>();
+            var benefitCapRows = new List<CampaignBenefitCap>();
+            var tierCapRows = new List<CampaignTierCap>();
+            var planRows = new List<CampaignFundingPlan>();
+            var allocationRows = new List<CampaignFundingAllocation>();
+            var funderLimitRows = new List<CampaignFunderLimit>();
+
+            var benefitOrder = 0;
+            foreach (var b in normalized.Benefits)
+            {
+                var benefit = CampaignBenefit.Create(targetRevisionId, benefitOrder++, b, now);
+                benefitRows.Add(benefit);
+                var giftOrder = 0;
+                foreach (var g in b.GiftItems)
+                {
+                    Guid? supplier = null;
+                    if (g.RowKind == "offer" && g.OfferId is { } offerId
+                        && references.OfferSuppliers.TryGetValue(offerId, out var offerSeller))
+                        supplier = offerSeller;
+                    else if (g.RowKind == "bundle" && g.BundleId is { } bundleId
+                        && g.BundleRevision is { } bundleRevision
+                        && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision),
+                            out var bundleDefinition))
+                        supplier = bundleDefinition.SellerPartyId;
+                    if (supplier is null) Invalid();
+                    giftRows.Add(CampaignBenefitGiftItem.Create(targetRevisionId, benefit.BenefitId, giftOrder++, g,
+                        supplier));
+                }
+                var targetOrder = 0;
+                foreach (var t in b.SetPriceTargets)
+                    targetRows.Add(CampaignBenefitSetPriceTarget.Create(targetRevisionId, benefit.BenefitId,
+                        targetOrder++, t));
+                var comboOrder = 0;
+                foreach (var c in b.CombinationItems)
+                    comboRows.Add(CampaignBenefitCombinationItem.Create(targetRevisionId, benefit.BenefitId,
+                        comboOrder++, c));
+                var methodOrder = 0;
+                foreach (var method in b.ShippingMethods)
+                    shippingRows.Add(CampaignBenefitShippingMethod.Create(targetRevisionId, benefit.BenefitId,
+                        methodOrder++, method));
+                var tierOrder = 0;
+                foreach (var t in b.Tiers)
+                {
+                    var tier = CampaignBenefitTier.Create(targetRevisionId, benefit.BenefitId, tierOrder++, t);
+                    tierRows.Add(tier);
+                    var componentOrder = 0;
+                    foreach (var c in t.Components)
+                        tierComponentRows.Add(CampaignBenefitTierComponent.Create(targetRevisionId, tier.TierId,
+                            componentOrder++, c));
+                    var tierGiftOrder = 0;
+                    foreach (var g in t.Gifts)
+                        tierGiftRows.Add(CampaignBenefitTierGift.Create(targetRevisionId, tier.TierId,
+                            tierGiftOrder++, g));
+                    foreach (var cap in t.Caps)
+                        tierCapRows.Add(CampaignTierCap.Create(targetRevisionId, tier.TierId, cap));
+                }
+                foreach (var cap in b.Caps)
+                    benefitCapRows.Add(CampaignBenefitCap.Create(targetRevisionId, cap));
+                foreach (var v in b.GiftValuations)
+                    valuationRows.Add(CampaignGiftValuation.Create(targetRevisionId, v, now));
+            }
+            foreach (var p in normalized.FundingPlans)
+            {
+                var plan = CampaignFundingPlan.Create(targetRevisionId, p, now);
+                planRows.Add(plan);
+                var allocationOrder = 0;
+                foreach (var a in p.Allocations)
+                    allocationRows.Add(CampaignFundingAllocation.Create(targetRevisionId, plan.PlanId,
+                        allocationOrder++, a));
+            }
+            CampaignLimits? limitsRow = null;
+            if (normalized.Limits is { } limitsInput)
+            {
+                limitsRow = CampaignLimits.Create(targetRevisionId, limitsInput, now);
+                foreach (var f in limitsInput.FunderLimits)
+                    funderLimitRows.Add(CampaignFunderLimit.Create(targetRevisionId, f));
+            }
+
+            var fingerprint = CampaignContractFingerprint.Compute(scopeMaterial, revision, benefitRows, giftRows,
+                targetRows, comboRows, shippingRows, tierRows, tierComponentRows, tierGiftRows, planRows,
+                allocationRows, valuationRows, limitsRow, benefitCapRows, tierCapRows, funderLimitRows);
+            revision.UpdateDraft(name ?? "", effectiveMarket, normalized.Currency, from, to,
+                normalized.ParticipationDeadline, fingerprint, now);
+
+            campaign.AdvanceRevision(expectedRevision, now);
+            if (latest is not null && !latest.IsDraft)
+            {
+                if (latest.Lifecycle is CampaignContractLifecycles.Confirmed or CampaignContractLifecycles.Published
+                    or CampaignContractLifecycles.Active)
+                {
+                    var fromStatus = latest.Lifecycle;
+                    latest.TransitionTo(CampaignContractLifecycles.Superseded, now);
+                    db.Set<CampaignContractTransition>().Add(CampaignContractTransition.Create(ids.NewId(),
+                        latest.RevisionId, fromStatus, CampaignContractLifecycles.Superseded, null,
+                        "superseded_by_revision_" + targetNumber.ToString(CultureInfo.InvariantCulture), now,
+                        latest.TermsFingerprint));
+                }
+            }
+            if (latest is not { IsDraft: true })
+                db.Set<CampaignContractRevision>().Add(revision);
+            await db.SaveChangesAsync(token);
+
+            if (latest is { IsDraft: true })
+                await DeleteRevisionChildrenAsync(targetRevisionId, token);
+
+            db.Set<CampaignBenefit>().AddRange(benefitRows);
+            db.Set<CampaignBenefitGiftItem>().AddRange(giftRows);
+            db.Set<CampaignBenefitSetPriceTarget>().AddRange(targetRows);
+            db.Set<CampaignBenefitCombinationItem>().AddRange(comboRows);
+            db.Set<CampaignBenefitShippingMethod>().AddRange(shippingRows);
+            db.Set<CampaignBenefitTier>().AddRange(tierRows);
+            db.Set<CampaignBenefitTierComponent>().AddRange(tierComponentRows);
+            db.Set<CampaignBenefitTierGift>().AddRange(tierGiftRows);
+            db.Set<CampaignGiftValuation>().AddRange(valuationRows);
+            db.Set<CampaignBenefitCap>().AddRange(benefitCapRows);
+            db.Set<CampaignTierCap>().AddRange(tierCapRows);
+            db.Set<CampaignFundingPlan>().AddRange(planRows);
+            db.Set<CampaignFundingAllocation>().AddRange(allocationRows);
+            db.Set<CampaignFunderLimit>().AddRange(funderLimitRows);
+            if (limitsRow is not null) db.Set<CampaignLimits>().Add(limitsRow);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+
+            var snapshotDocument = BuildDocument(revision.Currency, revision.ParticipationDeadline,
+                benefitRows.ToArray(), giftRows.ToArray(), targetRows.ToArray(), comboRows.ToArray(),
+                shippingRows.ToArray(), tierRows.ToArray(), tierComponentRows.ToArray(), tierGiftRows.ToArray(),
+                planRows.ToArray(), allocationRows.ToArray(), valuationRows.ToArray(), limitsRow,
+                benefitCapRows.ToArray(), tierCapRows.ToArray(), funderLimitRows.ToArray());
+            return ToSnapshot(campaign, revision, snapshotDocument);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    /// <summary>Promotion infrastructure public member.</summary>
+    public async Task<CampaignContractTransitionResult> TransitionAsync(PromotionCampaignScope scope,
+        long expectedRevision, Guid revisionId, string nextStatus, string? reason, Guid? actorPartyId,
+        CancellationToken token)
+    {
+        await guard.EnsureCanMutateAsync(token);
+        if (db.ChangeTracker.HasChanges()) Invalid();
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty || revisionId == Guid.Empty
+            || string.IsNullOrWhiteSpace(nextStatus) || !CampaignContractLifecycles.All.Contains(nextStatus))
+            Invalid();
+
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+            var campaign = await RequireCampaignAsync(scope, true, token);
+            if (campaign.Revision != expectedRevision)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            var revision = await db.Set<CampaignContractRevision>()
+                .SingleOrDefaultAsync(x => x.RevisionId == revisionId && x.CampaignId == campaign.CampaignId,
+                    token)
+                ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+            var latestId = await db.Set<CampaignContractRevision>().AsNoTracking()
+                .Where(x => x.CampaignId == campaign.CampaignId)
+                .OrderByDescending(x => x.RevisionNumber)
+                .Select(x => (Guid?)x.RevisionId)
+                .FirstOrDefaultAsync(token);
+            if (latestId != revision.RevisionId) Invalid();
+            if (revision.Lifecycle == nextStatus) Invalid();
+            if (!CampaignContractLifecycles.IsAllowedTransition(revision.Lifecycle, nextStatus)) Invalid();
+
+            var now = Canonical(clock.UtcNow);
+            var document = await ReadDocumentAsync(revision, token);
+            if (nextStatus is CampaignContractLifecycles.Published or CampaignContractLifecycles.Active)
+            {
+                var failure = nextStatus == CampaignContractLifecycles.Published
+                    ? PromotionErrorCodes.CampaignPublish
+                    : PromotionErrorCodes.ActivateRejected;
+                try
+                {
+                    var eligible = await ResolveEligiblePartnersAsync(PartnerIdsOf(document), token);
+                    CampaignContractRules.ValidateDocument(document, revision.SellerPartyId, eligible);
+                    await ValidateExternalFactsAsync(document, token);
+                }
+                catch (ContractOperationException)
+                {
+                    throw new ContractOperationException(failure);
+                }
+                var blockers = nextStatus == CampaignContractLifecycles.Published
+                    ? CampaignContractRules.PublishBlockers(document)
+                    : CampaignContractRules.ActivationBlockers(document);
+                if (blockers.Count > 0) throw new ContractOperationException(failure);
+            }
+            if (nextStatus == CampaignContractLifecycles.Active)
+            {
+                if (now < revision.EffectiveFrom
+                    || (revision.EffectiveTo is { } effectiveTo && now >= effectiveTo)
+                    || (revision.ParticipationDeadline is { } deadline && now < deadline))
+                    throw new ContractOperationException(PromotionErrorCodes.ActivateRejected);
+                var hasRequests = await db.CampaignParticipationRequests.AsNoTracking()
+                    .AnyAsync(x => x.CampaignId == campaign.CampaignId
+                        && x.CampaignRevision == campaign.Revision, token);
+                if (hasRequests)
+                {
+                    var hasAccepted = await db.CampaignParticipationRequests.AsNoTracking()
+                        .AnyAsync(x => x.CampaignId == campaign.CampaignId
+                            && x.CampaignRevision == campaign.Revision
+                            && x.Status == CampaignParticipationStatuses.Accepted, token);
+                    if (!hasAccepted) throw new ContractOperationException(PromotionErrorCodes.ActivateRejected);
+                }
+            }
+            if (nextStatus == CampaignContractLifecycles.Expired
+                && (revision.EffectiveTo is not { } endAt || now < endAt))
+                Invalid();
+
+            var fromStatus = revision.Lifecycle;
+            campaign.BumpRevision(expectedRevision, now);
+            revision.TransitionTo(nextStatus, now);
+            var transition = CampaignContractTransition.Create(ids.NewId(), revision.RevisionId, fromStatus,
+                nextStatus, actorPartyId, reason, now, revision.TermsFingerprint);
+            db.Set<CampaignContractTransition>().Add(transition);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document),
+                transition.TransitionId);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private async Task<ResolvedReferences> ResolveReferencesAsync(CampaignContractDocument document,
+        Guid? campaignSellerPartyId, CancellationToken token)
+    {
+        EnsureGlobalIdentifiers(document);
+        var eligible = await ResolveEligiblePartnersAsync(PartnerIdsOf(document), token);
+        CampaignContractRules.ValidateDocument(document, campaignSellerPartyId, eligible);
+
+        var giftOfferIds = new HashSet<Guid>();
+        var bundleKeys = new HashSet<BundleRevisionKey>();
+        foreach (var b in document.Benefits)
+        {
+            foreach (var g in b.GiftItems) CollectGiftRow(g, giftOfferIds, bundleKeys);
+            foreach (var t in b.Tiers)
+                foreach (var g in t.Gifts) CollectGiftRow(g, giftOfferIds, bundleKeys);
+            if (b.Family == "set_price" && b.SetPriceVariant == "bundle" && b.BundleId is { } setBundleId
+                && b.BundleRevision is { } setBundleRevision)
+                bundleKeys.Add(new BundleRevisionKey(setBundleId, setBundleRevision));
+            foreach (var target in b.SetPriceTargets)
+            {
+                if (!string.Equals((target.Currency ?? "").Trim().ToUpperInvariant(), document.Currency,
+                        StringComparison.Ordinal))
+                    Invalid();
+            }
+        }
+
+        var targetOfferIds = document.Benefits.SelectMany(b => b.SetPriceTargets).Select(t => t.OfferId).ToHashSet();
+        var allOfferIds = giftOfferIds.Concat(targetOfferIds).Distinct().ToArray();
+        var offerSuppliers = new Dictionary<Guid, Guid>();
+        if (allOfferIds.Length > 0)
+        {
+            var resolved = await offers.FindOffersBatchAsync(allOfferIds, token)
+                ?? new Dictionary<Guid, OfferReference>();
+            foreach (var offerId in targetOfferIds)
+                if (!resolved.ContainsKey(offerId)) Invalid();
+            foreach (var offerId in giftOfferIds)
+            {
+                if (!resolved.TryGetValue(offerId, out var offer) || offer.SellerPartyId == Guid.Empty)
+                    Invalid();
+                offerSuppliers[offerId] = offer.SellerPartyId;
+            }
+            if (giftOfferIds.Count > 0)
+            {
+                var facts = await giftEligibility.GetOfferGiftEligibilityBatchAsync(giftOfferIds.ToArray(), token)
+                    ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
+                foreach (var offerId in giftOfferIds)
+                {
+                    if (!facts.TryGetValue(offerId, out var fact) || !fact.Exists || !fact.GiftCapable
+                        || !fact.EligibleForGift)
+                        Invalid();
+                }
+            }
+        }
+
+        var resolvedBundles = new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
+        if (bundleKeys.Count > 0)
+        {
+            var definitions = await bundles.FindBundlesBatchAsync(bundleKeys.ToArray(), token)
+                ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
+            foreach (var key in bundleKeys)
+            {
+                if (!definitions.TryGetValue(key, out var definition) || definition is null
+                    || definition.SellerPartyId == Guid.Empty
+                    || !string.Equals((definition.Currency ?? "").Trim().ToUpperInvariant(), document.Currency,
+                        StringComparison.Ordinal))
+                    Invalid();
+                resolvedBundles[key] = definition;
+            }
+            foreach (var b in document.Benefits)
+            {
+                if (b.Family == "set_price" && b.SetPriceVariant == "bundle" && b.BundleId is { } bundleId
+                    && b.BundleRevision is { } bundleRevision
+                    && resolvedBundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision),
+                        out var definition))
+                {
+                    var expectedMode = definition.CompositionMode == BundleCompositionMode.FixedAllOf
+                        ? "fixed_all_of" : "choose_n";
+                    if (!string.Equals(b.BundleCompositionMode, expectedMode, StringComparison.Ordinal)) Invalid();
+                }
+            }
+        }
+
+        return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles);
+    }
+
+    private async Task ValidateExternalFactsAsync(CampaignContractDocument document, CancellationToken token)
+    {
+        var giftOfferIds = new HashSet<Guid>();
+        var bundleKeys = new HashSet<BundleRevisionKey>();
+        var requiredGiftQuantity = new Dictionary<Guid, decimal>();
+        foreach (var b in document.Benefits ?? [])
+        {
+            foreach (var g in b.GiftItems ?? [])
+                CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity);
+            foreach (var t in b.Tiers ?? [])
+                foreach (var g in t.Gifts ?? [])
+                    CollectGiftRow(g, giftOfferIds, bundleKeys, requiredGiftQuantity);
+            if (b.Family == "set_price" && b.SetPriceVariant == "bundle" && b.BundleId is { } bundleId
+                && b.BundleRevision is { } bundleRevision)
+                bundleKeys.Add(new BundleRevisionKey(bundleId, bundleRevision));
+        }
+        if (giftOfferIds.Count > 0)
+        {
+            var facts = await giftEligibility.GetOfferGiftEligibilityBatchAsync(giftOfferIds.ToArray(), token)
+                ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
+            foreach (var offerId in giftOfferIds)
+            {
+                if (!facts.TryGetValue(offerId, out var fact) || !fact.Exists || !fact.GiftCapable
+                    || !fact.EligibleForGift)
+                    Invalid();
+                var availability = await giftEligibility.GetOfferGiftAvailabilityAsync(offerId, token);
+                if (availability is null || !availability.Exists || !availability.GiftCapable
+                    || !availability.Available
+                    || availability.AvailableQuantity < requiredGiftQuantity.GetValueOrDefault(offerId))
+                    Invalid();
+            }
+        }
+        foreach (var key in bundleKeys)
+        {
+            var definitions = await bundles.FindBundlesBatchAsync([key], token)
+                ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
+            if (!definitions.TryGetValue(key, out var definition) || definition is null || !definition.IsPublishable)
+                Invalid();
+            var availability = await bundles.GetBundleAvailabilityAsync(key.BundleId, key.BundleRevision, token);
+            if (availability is null || !availability.Exists || !availability.Available) Invalid();
+        }
+    }
+
+    private async Task<IReadOnlySet<Guid>> ResolveEligiblePartnersAsync(IReadOnlyCollection<Guid> partnerIds,
+        CancellationToken token)
+    {
+        var eligible = new HashSet<Guid>();
+        if (partnerIds.Count == 0) return eligible;
+        var resolved = await partners.ResolveEligibleAsync(partnerIds, token)
+            ?? new Dictionary<Guid, CommercialPartnerReference>();
+        foreach (var partnerId in partnerIds)
+        {
+            if (resolved.TryGetValue(partnerId, out var reference) && reference.PartyId == partnerId
+                && reference.IsEligible)
+                eligible.Add(partnerId);
+        }
+        return eligible;
+    }
+
+    private async Task<CampaignContractDocument> ReadDocumentAsync(CampaignContractRevision revision,
+        CancellationToken token)
+    {
+        var revisionId = revision.RevisionId;
+        var benefits = await db.Set<CampaignBenefit>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.BenefitOrder).ToArrayAsync(token);
+        var giftItems = await db.Set<CampaignBenefitGiftItem>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.BenefitId).ThenBy(x => x.RowOrder).ToArrayAsync(token);
+        var targetItems = await db.Set<CampaignBenefitSetPriceTarget>().AsNoTracking()
+            .Where(x => x.RevisionId == revisionId).OrderBy(x => x.BenefitId).ThenBy(x => x.TargetOrder)
+            .ToArrayAsync(token);
+        var comboItems = await db.Set<CampaignBenefitCombinationItem>().AsNoTracking()
+            .Where(x => x.RevisionId == revisionId).OrderBy(x => x.BenefitId).ThenBy(x => x.ItemOrder)
+            .ToArrayAsync(token);
+        var shippingMethods = await db.Set<CampaignBenefitShippingMethod>().AsNoTracking()
+            .Where(x => x.RevisionId == revisionId).OrderBy(x => x.BenefitId).ThenBy(x => x.MethodOrder)
+            .ToArrayAsync(token);
+        var tiers = await db.Set<CampaignBenefitTier>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.BenefitId).ThenBy(x => x.TierOrder).ToArrayAsync(token);
+        var tierComponents = await db.Set<CampaignBenefitTierComponent>().AsNoTracking()
+            .Where(x => x.RevisionId == revisionId).OrderBy(x => x.TierId).ThenBy(x => x.ComponentOrder)
+            .ToArrayAsync(token);
+        var tierGifts = await db.Set<CampaignBenefitTierGift>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.TierId).ThenBy(x => x.GiftOrder).ToArrayAsync(token);
+        var plans = await db.Set<CampaignFundingPlan>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.PlanId).ToArrayAsync(token);
+        var allocations = await db.Set<CampaignFundingAllocation>().AsNoTracking()
+            .Where(x => x.RevisionId == revisionId).OrderBy(x => x.PlanId).ThenBy(x => x.AllocationOrder)
+            .ToArrayAsync(token);
+        var valuations = await db.Set<CampaignGiftValuation>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.BenefitId).ThenBy(x => x.ValuationId).ToArrayAsync(token);
+        var limits = await db.Set<CampaignLimits>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.RevisionId == revisionId, token);
+        var benefitCaps = await db.Set<CampaignBenefitCap>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.BenefitId).ThenBy(x => x.Unit).ToArrayAsync(token);
+        var tierCaps = await db.Set<CampaignTierCap>().AsNoTracking().Where(x => x.RevisionId == revisionId)
+            .OrderBy(x => x.TierId).ThenBy(x => x.CapId).ToArrayAsync(token);
+        var funderLimits = await db.Set<CampaignFunderLimit>().AsNoTracking()
+            .Where(x => x.RevisionId == revisionId).OrderBy(x => x.LimitId).ToArrayAsync(token);
+        return BuildDocument(revision.Currency, revision.ParticipationDeadline, benefits, giftItems, targetItems,
+            comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations, valuations, limits,
+            benefitCaps, tierCaps, funderLimits);
+    }
+
+    private async Task DeleteRevisionChildrenAsync(Guid revisionId, CancellationToken token)
+    {
+        await DeleteRowsAsync(db.Set<CampaignGiftValuation>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignTierCap>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitTierComponent>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitTierGift>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitTier>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitCap>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitGiftItem>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitSetPriceTarget>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitCombinationItem>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefitShippingMethod>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignFundingAllocation>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignFundingPlan>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignFunderLimit>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignLimits>().Where(x => x.RevisionId == revisionId), token);
+        await DeleteRowsAsync(db.Set<CampaignBenefit>().Where(x => x.RevisionId == revisionId), token);
+    }
+
+    private async Task DeleteRowsAsync<TEntity>(IQueryable<TEntity> query, CancellationToken token)
+        where TEntity : class
+    {
+        var rows = await query.ToListAsync(token);
+        if (rows.Count == 0) return;
+        db.Set<TEntity>().RemoveRange(rows);
+        await db.SaveChangesAsync(token);
+    }
+
+    private async Task<string> BuildScopeMaterialAsync(Guid campaignId, CancellationToken token)
+    {
+        var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token);
+        var customerSets = await db.Set<CampaignCustomerSelectionSet>().AsNoTracking()
+            .Where(x => x.CampaignId == campaignId)
+            .OrderBy(x => x.Side).ThenBy(x => x.CriterionId).ThenBy(x => x.SelectionSetId)
+            .ToArrayAsync(token);
+        var rules = await db.Promotions.AsNoTracking()
+            .Where(x => x.CampaignId == campaignId && x.RuleSchemaVersion == 1)
+            .OrderBy(x => x.PromotionId).ToArrayAsync(token);
+        var ruleIds = rules.Select(x => x.PromotionId).ToArray();
+        var versions = await db.Set<PromotionVersion>().AsNoTracking()
+            .Where(x => ruleIds.Contains(x.PromotionId))
+            .OrderBy(x => x.PromotionId).ThenBy(x => x.VersionNumber).ThenBy(x => x.PromotionVersionId)
+            .ToArrayAsync(token);
+        var versionIds = versions.Select(x => x.PromotionVersionId).ToArray();
+        var nodes = await db.Set<PromotionConditionNode>().AsNoTracking()
+            .Where(x => versionIds.Contains(x.PromotionVersionId))
+            .OrderBy(x => x.PromotionVersionId).ThenBy(x => x.Depth).ThenBy(x => x.SortOrder).ThenBy(x => x.NodeId)
+            .ToArrayAsync(token);
+        var conditionSets = await db.Set<PromotionConditionSelectionSet>().AsNoTracking()
+            .Where(x => versionIds.Contains(x.PromotionVersionId))
+            .OrderBy(x => x.PromotionVersionId).ThenBy(x => x.NodeId).ThenBy(x => x.SelectionSetId)
+            .ToArrayAsync(token);
+
+        var b = new StringBuilder();
+        b.Append("tree|").Append(tree?.DefinitionJson ?? "-").Append('\n');
+        foreach (var s in customerSets)
+            b.Append("cs|").Append(s.Side).Append('|').Append(Id(s.CriterionId)).Append('|')
+                .Append(Id(s.SelectionSetId)).Append('|').Append(Long(s.Revision)).Append('|')
+                .Append(Int(s.MemberCount)).Append('\n');
+        foreach (var r in rules)
+            b.Append("rule|").Append(Id(r.PromotionId)).Append('|').Append(r.Name).Append('|')
+                .Append(r.Status).Append('|').Append(Short(r.RuleSchemaVersion)).Append('|')
+                .Append(Int(r.Priority)).Append('|').Append(Ticks(r.EffectiveFrom)).Append('|')
+                .Append(Ticks(r.EffectiveTo)).Append('|').Append(r.StackingPolicy).Append('|')
+                .Append(r.DiscountKind).Append('|').Append(Dec(r.PercentageRate)).Append('|')
+                .Append(Dec(r.FixedAmount)).Append('|').Append(r.FixedAmountCurrency ?? "-").Append('|')
+                .Append(r.CouponCode ?? "-").Append('|').Append(Id(r.OfferId)).Append('|')
+                .Append(Id(r.CatalogVariantId)).Append('|').Append(Id(r.CategoryId)).Append('|')
+                .Append(Id(r.SellerPartyId)).Append('|').Append(r.Market ?? "-").Append('|')
+                .Append(r.SalesChannel ?? "-").Append('|').Append(r.Currency ?? "-").Append('|')
+                .Append(Id(r.CustomerPartyId)).Append('|').Append(Id(r.OrganizationPartyId)).Append('|')
+                .Append(Int(r.MinimumQuantity)).Append('|').Append(Dec(r.MinimumSubtotal)).Append('\n');
+        foreach (var v in versions)
+            b.Append("rv|").Append(Id(v.PromotionVersionId)).Append('|').Append(Id(v.PromotionId)).Append('|')
+                .Append(Int(v.VersionNumber)).Append('|').Append(v.State).Append('|').Append(Long(v.Revision))
+                .Append('\n');
+        foreach (var n in nodes)
+            b.Append("rn|").Append(Id(n.NodeId)).Append('|').Append(Id(n.PromotionVersionId)).Append('|')
+                .Append(Id(n.ParentNodeId)).Append('|').Append(Short(n.ParentDepth)).Append('|')
+                .Append(Short(n.Depth)).Append('|').Append(Int(n.SortOrder)).Append('|').Append(n.NodeKind)
+                .Append('|').Append(n.GroupOperator ?? "-").Append('|').Append(n.PredicateFamily ?? "-")
+                .Append('|').Append(n.PredicateFact ?? "-").Append('|').Append(n.ComparisonOperator ?? "-")
+                .Append('|').Append(n.IncludeDescendants ? "1" : "0").Append('|').Append(Int(n.MemberCount))
+                .Append('|').Append(Id(n.ScopeSellerId)).Append('|').Append(Dec(n.ValueAmount)).Append('|')
+                .Append(Dec(n.ValueAmountUpper)).Append('|').Append(n.ValueCurrency ?? "-").Append('|')
+                .Append(n.ValueUnit ?? "-").Append('|').Append(n.HistoryWindow ?? "-").Append('|')
+                .Append(Int(n.ValueWindowDays)).Append('|').Append(Date(n.ValueDateFrom)).Append('|')
+                .Append(Date(n.ValueDateTo)).Append('|').Append(Time(n.ValueTimeFrom)).Append('|')
+                .Append(Time(n.ValueTimeTo)).Append('|')
+                .Append(n.ReferenceCodes is null
+                    ? "-"
+                    : string.Join(",", n.ReferenceCodes.OrderBy(x => x, StringComparer.Ordinal)))
+                .Append('|').Append(n.ReferenceKind ?? "-").Append('|')
+                .Append(n.PaymentMethodIds is null
+                    ? "-"
+                    : string.Join(",", n.PaymentMethodIds.Select(x => x.ToString("D"))
+                        .OrderBy(x => x, StringComparer.Ordinal)))
+                .Append('\n');
+        foreach (var s in conditionSets)
+            b.Append("rs|").Append(Id(s.SelectionSetId)).Append('|').Append(Id(s.PromotionVersionId)).Append('|')
+                .Append(Id(s.NodeId)).Append('|').Append(s.ReferenceKind).Append('|').Append(Int(s.MemberCount))
+                .Append('|').Append(Long(s.Revision)).Append('\n');
+        return b.ToString();
+    }
+
+    private static void EnsureGlobalIdentifiers(CampaignContractDocument document)
+    {
+        var seen = new HashSet<Guid>();
+        void Take(Guid id)
+        {
+            if (id == Guid.Empty || !seen.Add(id)) Invalid();
+        }
+        foreach (var b in document.Benefits)
+        {
+            Take(b.BenefitId);
+            foreach (var g in b.GiftItems) Take(g.RowId);
+            foreach (var t in b.SetPriceTargets) Take(t.TargetId);
+            foreach (var c in b.CombinationItems) Take(c.CombinationItemId);
+            foreach (var tier in b.Tiers)
+            {
+                Take(tier.TierId);
+                foreach (var c in tier.Components) Take(c.ComponentId);
+                foreach (var g in tier.Gifts) Take(g.RowId);
+                foreach (var cap in tier.Caps) Take(cap.CapId);
+            }
+            foreach (var v in b.GiftValuations) Take(v.ValuationId);
+        }
+        foreach (var p in document.FundingPlans)
+        {
+            Take(p.PlanId);
+            foreach (var a in p.Allocations) Take(a.AllocationId);
+        }
+        if (document.Limits is { } limits)
+            foreach (var f in limits.FunderLimits) Take(f.LimitId);
+    }
+
+    private static CampaignContractDocument NormalizeDocument(CampaignContractDocument document)
+    {
+        var currency = (document.Currency ?? "").Trim().ToUpperInvariant();
+        var deadline = document.ParticipationDeadline is { } d ? Canonical(d) : (DateTimeOffset?)null;
+        var benefits = new List<BenefitInput>();
+        foreach (var raw in document.Benefits ?? [])
+        {
+            if (raw is null) Invalid();
+            var gifts = new List<GiftRowInput>();
+            foreach (var g in raw.GiftItems ?? [])
+            {
+                if (g is null) Invalid();
+                gifts.Add(g);
+            }
+            var targets = new List<SetPriceTargetInput>();
+            foreach (var t in raw.SetPriceTargets ?? [])
+            {
+                if (t is null) Invalid();
+                targets.Add(t with { Currency = (t.Currency ?? "").Trim().ToUpperInvariant() });
+            }
+            var combos = new List<CombinationItemInput>();
+            foreach (var c in raw.CombinationItems ?? [])
+            {
+                if (c is null) Invalid();
+                combos.Add(c);
+            }
+            var shipping = new List<string>();
+            foreach (var s in raw.ShippingMethods ?? [])
+                shipping.Add(s is null ? "" : s.Trim());
+            var tiers = new List<TierInput>();
+            foreach (var tier in raw.Tiers ?? [])
+            {
+                if (tier is null) Invalid();
+                var components = new List<TierComponentInput>();
+                foreach (var c in tier.Components ?? [])
+                {
+                    if (c is null) Invalid();
+                    components.Add(c);
+                }
+                var tierGifts = new List<GiftRowInput>();
+                foreach (var g in tier.Gifts ?? [])
+                {
+                    if (g is null) Invalid();
+                    tierGifts.Add(g);
+                }
+                var tierCaps = new List<TierCapInput>();
+                foreach (var cap in tier.Caps ?? [])
+                {
+                    if (cap is null) Invalid();
+                    tierCaps.Add(cap);
+                }
+                tiers.Add(tier with { Components = components, Gifts = tierGifts, Caps = tierCaps });
+            }
+            var caps = new List<BenefitCapInput>();
+            foreach (var c in raw.Caps ?? [])
+            {
+                if (c is null) Invalid();
+                caps.Add(c);
+            }
+            var valuations = new List<GiftValuationInput>();
+            foreach (var v in raw.GiftValuations ?? [])
+            {
+                if (v is null) Invalid();
+                valuations.Add(v with
+                {
+                    Currency = v.Currency is null ? null : v.Currency.Trim().ToUpperInvariant(),
+                    ApprovedAt = v.ApprovedAt is { } approvedAt ? Canonical(approvedAt) : null,
+                });
+            }
+            benefits.Add(raw with
+            {
+                GiftItems = gifts, SetPriceTargets = targets, CombinationItems = combos,
+                ShippingMethods = shipping, Tiers = tiers, Caps = caps, GiftValuations = valuations,
+            });
+        }
+        var plans = new List<FundingPlanInput>();
+        foreach (var p in document.FundingPlans ?? [])
+        {
+            if (p is null) Invalid();
+            var allocations = new List<FundingAllocationInput>();
+            foreach (var a in p.Allocations ?? [])
+            {
+                if (a is null) Invalid();
+                allocations.Add(a);
+            }
+            plans.Add(p with { Allocations = allocations });
+        }
+        LimitsInput? limits = null;
+        if (document.Limits is { } rawLimits)
+        {
+            var funders = new List<FunderLimitInput>();
+            foreach (var f in rawLimits.FunderLimits ?? [])
+            {
+                if (f is null) Invalid();
+                funders.Add(f);
+            }
+            limits = rawLimits with { FunderLimits = funders };
+        }
+        return document with
+        {
+            Currency = currency, ParticipationDeadline = deadline, Benefits = benefits,
+            FundingPlans = plans, Limits = limits,
+        };
+    }
+
+    private static CampaignContractDocument BuildDocument(string currency,
+        DateTimeOffset? participationDeadline, CampaignBenefit[] benefits, CampaignBenefitGiftItem[] giftItems,
+        CampaignBenefitSetPriceTarget[] targetItems, CampaignBenefitCombinationItem[] comboItems,
+        CampaignBenefitShippingMethod[] shippingMethods, CampaignBenefitTier[] tiers,
+        CampaignBenefitTierComponent[] tierComponents, CampaignBenefitTierGift[] tierGifts,
+        CampaignFundingPlan[] plans, CampaignFundingAllocation[] allocations,
+        CampaignGiftValuation[] valuations, CampaignLimits? limits, CampaignBenefitCap[] benefitCaps,
+        CampaignTierCap[] tierCaps, CampaignFunderLimit[] funderLimits)
+    {
+        var benefitRows = new List<BenefitInput>();
+        foreach (var b in benefits)
+        {
+            var bGifts = giftItems.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.RowOrder)
+                .Select(x => new GiftRowInput(x.GiftItemId, x.RowKind, x.OfferId, x.BundleId, x.BundleRevision,
+                    x.Quantity)).ToArray();
+            var bTargets = targetItems.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.TargetOrder)
+                .Select(x => new SetPriceTargetInput(x.TargetId, x.OfferId, x.SpecialPriceMinor, x.Currency))
+                .ToArray();
+            var bCombos = comboItems.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.ItemOrder)
+                .Select(x => new CombinationItemInput(x.CombinationItemId, x.ProductId, x.RequiredQuantity))
+                .ToArray();
+            var bShipping = shippingMethods.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.MethodOrder)
+                .Select(x => x.MethodCode).ToArray();
+            var bTiers = new List<TierInput>();
+            foreach (var tier in tiers.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.TierOrder))
+            {
+                var tComponents = tierComponents.Where(x => x.TierId == tier.TierId)
+                    .OrderBy(x => x.ComponentOrder)
+                    .Select(x => new TierComponentInput(x.ComponentId, x.ComponentKind, x.PercentageBps,
+                        x.AmountMinor)).ToArray();
+                var tGifts = tierGifts.Where(x => x.TierId == tier.TierId).OrderBy(x => x.GiftOrder)
+                    .Select(x => new GiftRowInput(x.TierGiftId, x.RowKind, x.OfferId, x.BundleId,
+                        x.BundleRevision, x.Quantity)).ToArray();
+                var tCaps = tierCaps.Where(x => x.TierId == tier.TierId)
+                    .OrderBy(x => x.TargetKind, StringComparer.Ordinal).ThenBy(x => x.CapId.ToString("D"),
+                        StringComparer.Ordinal)
+                    .Select(x => new TierCapInput(x.CapId, x.TargetKind, x.ComponentId, x.TierGiftId, x.Unit,
+                        x.CapAmount)).ToArray();
+                bTiers.Add(new TierInput(tier.TierId, tier.Basis, tier.QuantityFrom, tier.QuantityTo,
+                    tier.SpendFromMinor, tier.SpendToMinor, tComponents, tGifts, tCaps));
+            }
+            var bCaps = benefitCaps.Where(x => x.BenefitId == b.BenefitId)
+                .OrderBy(x => x.Unit, StringComparer.Ordinal)
+                .Select(x => new BenefitCapInput(x.BenefitId, x.Unit, x.CapAmount)).ToArray();
+            var bValuations = valuations.Where(x => x.BenefitId == b.BenefitId)
+                .OrderBy(x => x.ValuationId.ToString("D"), StringComparer.Ordinal)
+                .Select(x => new GiftValuationInput(x.ValuationId, x.BenefitId, x.GiftItemId, x.TierGiftId,
+                    x.Status, x.Authority, x.AuthorityPartyId, x.ValuationBasis, x.AmountMinor, x.Currency,
+                    x.ValidityDays, x.AgreementRef, x.ApprovedAt, x.ApprovedByPartyId)).ToArray();
+            benefitRows.Add(new BenefitInput(b.BenefitId, b.Form, b.Family, b.TierBasis, b.TierMode,
+                b.QuantityPrecision, b.ReceiptMode, b.RepeatStep, b.RepeatCap, b.PercentageBps, b.AmountMinor,
+                b.FixedMode, b.SetPriceVariant, b.BundleId, b.BundleRevision, b.BundleCompositionMode,
+                b.ChooseNCount, b.BundlePriceMinor, b.ChooseCount, b.ShippingDiscountKind,
+                b.ShippingMethodScope, b.ShippingPercentageBps, b.ShippingAmountMinor, b.CreditVersion,
+                b.CreditKind, b.CreditPercentageBps, b.CreditAmountMinor, b.CreditExpiryKind,
+                b.CreditExpiryDays, b.LoyaltyVersion, b.LoyaltyAwardMode, b.LoyaltyFixedPoints,
+                b.LoyaltyIncrementMinor, b.LoyaltyPointsPerIncrement, bGifts, bTargets, bCombos, bShipping,
+                bTiers, bCaps, bValuations));
+        }
+        var planRows = new List<FundingPlanInput>();
+        foreach (var plan in plans.OrderBy(x => x.PlanScope == "campaign_default" ? 0 : 1)
+                     .ThenBy(x => x.PlanId.ToString("D"), StringComparer.Ordinal))
+        {
+            var planAllocations = allocations.Where(x => x.PlanId == plan.PlanId)
+                .OrderBy(x => x.AllocationOrder)
+                .Select(x => new FundingAllocationInput(x.AllocationId, x.PartyType, x.PartyId, x.ShareBps))
+                .ToArray();
+            planRows.Add(new FundingPlanInput(plan.PlanId, plan.PlanScope, plan.BenefitId, plan.Mode,
+                planAllocations));
+        }
+        LimitsInput? limitsInput = null;
+        if (limits is not null)
+        {
+            var funderRows = funderLimits
+                .OrderBy(x => x.FunderKind, StringComparer.Ordinal)
+                .ThenBy(x => x.LimitId.ToString("D"), StringComparer.Ordinal)
+                .Select(x => new FunderLimitInput(x.LimitId, x.FunderKind, x.PartyId, x.CapMinor)).ToArray();
+            limitsInput = new LimitsInput(limits.BudgetMode, limits.BudgetCapMinor, limits.MaxCampaignOrders,
+                limits.MaxUsesPerCustomer, limits.PerCustomerPeriod, limits.MaxMonetaryPerOrderMinor,
+                limits.ClaimPolicy, limits.CouponCode, funderRows);
+        }
+        return new CampaignContractDocument(currency, participationDeadline, benefitRows, planRows, limitsInput);
+    }
+
+    private static CampaignContractSnapshot ToSnapshot(CommercialCampaign campaign,
+        CampaignContractRevision? revision, CampaignContractDocument? document)
+    {
+        if (revision is null)
+        {
+            return new CampaignContractSnapshot(campaign.CampaignId, campaign.SellerPartyId, campaign.Name,
+                campaign.EffectiveFrom, campaign.EffectiveTo, campaign.Revision, null, 0, 0,
+                CampaignContractLifecycles.Draft, campaign.Market, null, null, null, null, null, null, null,
+                null, null, null, null, Array.Empty<string>(), Array.Empty<string>());
+        }
+        var publish = document is null
+            ? Array.Empty<string>()
+            : CampaignContractRules.PublishBlockers(document).ToArray();
+        var activation = document is null
+            ? Array.Empty<string>()
+            : CampaignContractRules.ActivationBlockers(document).ToArray();
+        return new CampaignContractSnapshot(campaign.CampaignId, campaign.SellerPartyId, revision.Name,
+            revision.EffectiveFrom, revision.EffectiveTo, campaign.Revision, revision.RevisionId,
+            revision.RevisionNumber, revision.ContractVersion, revision.Lifecycle, revision.Market,
+            revision.Currency, revision.ParticipationDeadline, revision.TermsFingerprint, revision.CreatedAt,
+            revision.ConfirmedAt, revision.PublishedAt, revision.ActivatedAt, revision.EndedAt,
+            revision.WithdrawnAt, revision.SupersededAt, document, publish, activation);
+    }
+
+    private static void CollectGiftRow(GiftRowInput row, HashSet<Guid> offerIds,
+        HashSet<BundleRevisionKey> bundleKeys)
+    {
+        if (row.RowKind == "offer" && row.OfferId is { } offerId) offerIds.Add(offerId);
+        else if (row.RowKind == "bundle" && row.BundleId is { } bundleId
+            && row.BundleRevision is { } bundleRevision)
+            bundleKeys.Add(new BundleRevisionKey(bundleId, bundleRevision));
+    }
+
+    private static void CollectGiftRow(GiftRowInput row, HashSet<Guid> offerIds,
+        HashSet<BundleRevisionKey> bundleKeys, Dictionary<Guid, decimal> quantities)
+    {
+        CollectGiftRow(row, offerIds, bundleKeys);
+        if (row.RowKind == "offer" && row.OfferId is { } offerId)
+            quantities[offerId] = quantities.TryGetValue(offerId, out var current)
+                ? current + row.Quantity : row.Quantity;
+    }
+
+    private static HashSet<Guid> PartnerIdsOf(CampaignContractDocument document)
+    {
+        var ids = new HashSet<Guid>();
+        foreach (var plan in document.FundingPlans ?? [])
+        {
+            if (plan is null) continue;
+            foreach (var allocation in plan.Allocations ?? [])
+                if (allocation is { PartyType: "partner", PartyId: { } partyId }) ids.Add(partyId);
+        }
+        if (document.Limits is { FunderLimits: { } funders })
+            foreach (var funder in funders)
+                if (funder is { FunderKind: "partner", PartyId: { } partyId }) ids.Add(partyId);
+        return ids;
+    }
+
+    private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked,
+        CancellationToken token)
+    {
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty) Invalid();
+        IQueryable<CommercialCampaign> query = db.Set<CommercialCampaign>();
+        if (!tracked) query = query.AsNoTracking();
+        return await query.SingleOrDefaultAsync(x => x.CampaignId == scope.CampaignId
+            && (scope.CallerSellerId == null || x.SellerPartyId == scope.CallerSellerId), token)
+            ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+    }
+
+    private static DateTimeOffset Canonical(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return new DateTimeOffset(utc.Ticks - utc.Ticks % 10, TimeSpan.Zero);
+    }
+
+    private static string Id(Guid? value) => value?.ToString("D") ?? "-";
+    private static string Int(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "-";
+    private static string Short(short? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "-";
+    private static string Long(long? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "-";
+    private static string Dec(decimal? value) => value?.ToString("0.############################",
+        CultureInfo.InvariantCulture) ?? "-";
+    private static string Ticks(DateTimeOffset? value) =>
+        value?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "-";
+    private static string Date(DateOnly? value) => value?.ToString("O", CultureInfo.InvariantCulture) ?? "-";
+    private static string Time(TimeOnly? value) => value?.ToString("O", CultureInfo.InvariantCulture) ?? "-";
+
+    private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+}

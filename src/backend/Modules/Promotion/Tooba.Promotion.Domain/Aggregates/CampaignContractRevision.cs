@@ -1,3 +1,7 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Policies;
+
 namespace Tooba.Promotion.Domain.Aggregates;
 
 /// <summary>
@@ -50,6 +54,74 @@ public sealed class CampaignContractRevision
     public DateTimeOffset CreatedAt { get; private set; }
     /// <summary>Last update instant.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Whether this revision is still mutable by authoring commands.</summary>
+    public bool IsDraft => Lifecycle == CampaignContractLifecycles.Draft;
+
+    /// <summary>Creates a new draft revision with canonical material header values.</summary>
+    public static CampaignContractRevision CreateDraft(Guid revisionId, Guid campaignId, long revisionNumber,
+        string name, Guid? sellerPartyId, string? market, string currency, DateTimeOffset effectiveFrom,
+        DateTimeOffset? effectiveTo, DateTimeOffset? participationDeadline, string termsFingerprint,
+        DateTimeOffset now)
+    {
+        var trimmed = (name ?? "").Trim();
+        var ccy = (currency ?? "").Trim().ToUpperInvariant();
+        if (revisionId == Guid.Empty || campaignId == Guid.Empty || revisionNumber < 1 || sellerPartyId == Guid.Empty
+            || trimmed.Length is 0 or > 256
+            || (market is not null && (market.Length is 0 or > 16 || market != market.Trim()))
+            || ccy.Length != 3 || ccy.Any(c => c is < 'A' or > 'Z')
+            || (effectiveTo is not null && effectiveTo <= effectiveFrom)
+            || (participationDeadline is not null && participationDeadline >= effectiveFrom)
+            || !IsFingerprint(termsFingerprint))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return new CampaignContractRevision
+        {
+            RevisionId = revisionId, CampaignId = campaignId, RevisionNumber = revisionNumber, ContractVersion = 1,
+            Lifecycle = CampaignContractLifecycles.Draft, Name = trimmed, SellerPartyId = sellerPartyId,
+            Market = market, Currency = ccy, EffectiveFrom = effectiveFrom, EffectiveTo = effectiveTo,
+            ParticipationDeadline = participationDeadline, TermsFingerprint = termsFingerprint,
+            CreatedAt = now, UpdatedAt = now,
+        };
+    }
+
+    /// <summary>Rewrites material fields while the revision is still draft.</summary>
+    public void UpdateDraft(string name, string? market, string currency, DateTimeOffset effectiveFrom,
+        DateTimeOffset? effectiveTo, DateTimeOffset? participationDeadline, string termsFingerprint,
+        DateTimeOffset now)
+    {
+        var trimmed = (name ?? "").Trim();
+        var ccy = (currency ?? "").Trim().ToUpperInvariant();
+        if (Lifecycle != CampaignContractLifecycles.Draft || trimmed.Length is 0 or > 256
+            || ccy.Length != 3 || ccy.Any(c => c is < 'A' or > 'Z')
+            || (market is not null && (market.Length is 0 or > 16 || market != market.Trim()))
+            || (effectiveTo is not null && effectiveTo <= effectiveFrom)
+            || (participationDeadline is not null && participationDeadline >= effectiveFrom)
+            || !IsFingerprint(termsFingerprint))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        Name = trimmed; Market = market; Currency = ccy; EffectiveFrom = effectiveFrom; EffectiveTo = effectiveTo;
+        ParticipationDeadline = participationDeadline; TermsFingerprint = termsFingerprint; UpdatedAt = now;
+    }
+
+    /// <summary>Applies one frozen lifecycle transition and stamps the matching instant.</summary>
+    public void TransitionTo(string next, DateTimeOffset now)
+    {
+        if (!CampaignContractLifecycles.IsAllowedTransition(Lifecycle, next))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        Lifecycle = next;
+        switch (next)
+        {
+            case CampaignContractLifecycles.Confirmed: ConfirmedAt = now; break;
+            case CampaignContractLifecycles.Published: PublishedAt = now; break;
+            case CampaignContractLifecycles.Active: ActivatedAt = now; break;
+            case CampaignContractLifecycles.Expired: EndedAt = now; break;
+            case CampaignContractLifecycles.Withdrawn: WithdrawnAt = now; break;
+            case CampaignContractLifecycles.Superseded: SupersededAt = now; break;
+        }
+        UpdatedAt = now;
+    }
+
+    internal static bool IsFingerprint(string? value) =>
+        value is { Length: 64 } && value.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 }
 
 /// <summary>Append-only lifecycle transition audit row persisted in promotion.campaign_contract_transitions.</summary>
@@ -73,4 +145,25 @@ public sealed class CampaignContractTransition
     public DateTimeOffset OccurredAt { get; private set; }
     /// <summary>Material-terms fingerprint at transition time.</summary>
     public string? TermsFingerprint { get; private set; }
+
+    /// <summary>Creates one append-only transition audit row.</summary>
+    public static CampaignContractTransition Create(Guid transitionId, Guid revisionId, string? fromStatus,
+        string toStatus, Guid? actorPartyId, string? reason, DateTimeOffset occurredAt, string? termsFingerprint)
+    {
+        if (transitionId == Guid.Empty || revisionId == Guid.Empty
+            || (fromStatus is not null && !CampaignContractLifecycles.All.Contains(fromStatus))
+            || !CampaignContractLifecycles.All.Contains(toStatus)
+            || actorPartyId == Guid.Empty
+            || (termsFingerprint is not null && !CampaignContractRevision.IsFingerprint(termsFingerprint)))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        var trimmedReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (trimmedReason is { Length: > 256 })
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return new CampaignContractTransition
+        {
+            TransitionId = transitionId, RevisionId = revisionId, FromStatus = fromStatus, ToStatus = toStatus,
+            ActorPartyId = actorPartyId, Reason = trimmedReason, OccurredAt = occurredAt,
+            TermsFingerprint = termsFingerprint,
+        };
+    }
 }

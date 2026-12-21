@@ -56,6 +56,7 @@ public static class PromotionErrorCodes
         ParticipationRequestMissing,
         ParticipationResponseRejected,
         ParticipationTermsUnavailable,
+        ContractTransitionRejected,
 
         // Platform-side outbox translation fault.
         OutboxUnmappedEventType,
@@ -291,4 +292,7 @@ public static class PromotionErrorCodes
 
     /// <summary>The authoritative economic terms of the participation letter have not been recorded.</summary>
     public const string ParticipationTermsUnavailable = "promotion.participation.terms_unavailable";
+
+    /// <summary>The contract lifecycle transition is not allowed or its owner gates are still closed.</summary>
+    public const string ContractTransitionRejected = "promotion.contract.transition_rejected";
 }

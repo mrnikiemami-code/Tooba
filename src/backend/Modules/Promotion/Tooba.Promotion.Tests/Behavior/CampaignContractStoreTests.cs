@@ -1,0 +1,328 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Tooba.BuildingBlocks;
+using Tooba.Offer.Contracts.Dtos;
+using Tooba.Offer.Contracts.Ports;
+using Tooba.Party.Contracts.Ports;
+using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Infrastructure.Directories;
+using Tooba.Promotion.Infrastructure.Persistence;
+using Xunit;
+
+namespace Tooba.Promotion.Tests.Behavior;
+
+/// <summary>
+/// Durable S11 contract store behavior against the real Promotion EF model: draft save/reload,
+/// in-place draft rewrite, revision conflict, lifecycle transitions, supersession and the
+/// frozen publish/activation gates with authoritative partner/offer facts.
+/// </summary>
+public sealed class CampaignContractStoreTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Seller = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995701");
+    private static readonly Guid Partner = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995702");
+    private static readonly Guid OtherParty = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995703");
+    private static readonly Guid Offer = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995704");
+    private static readonly Guid OfferSeller = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995705");
+
+    [Fact]
+    public async Task Draft_save_roundtrip_rewrites_in_place_and_reloads_authoritatively()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var store = Store(db, new Facts());
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+
+        var first = await store.SaveDraftAsync(scope, 1, "S11 Campaign", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        Assert.Equal(1, first.RevisionNumber);
+        Assert.NotNull(first.RevisionId);
+        Assert.Equal("draft", first.Lifecycle);
+        Assert.Equal("IRR", first.Currency);
+        Assert.Equal("S11 Campaign", first.Name);
+        Assert.Matches("^[0-9a-f]{64}$", first.TermsFingerprint);
+        Assert.Equal(1000, first.Document!.Benefits.Single().PercentageBps);
+        Assert.Equal("platform", first.Document.FundingPlans.Single().Mode);
+        Assert.Equal("limited", first.Document.Limits!.BudgetMode);
+        Assert.Empty(first.PublishBlockers);
+        Assert.Empty(first.ActivationBlockers);
+        Assert.Equal(2, first.CampaignRevision);
+
+        var firstRevisionId = first.RevisionId!.Value;
+        var reloaded = await store.GetAsync(scope, default);
+        Assert.Equal(firstRevisionId, reloaded.RevisionId);
+        Assert.Equal(1000, reloaded.Document!.Benefits.Single().PercentageBps);
+        Assert.Equal(first.TermsFingerprint, reloaded.TermsFingerprint);
+
+        var rewritten = await store.SaveDraftAsync(scope, 2, "S11 Campaign v2", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1500)), default);
+        Assert.Equal(firstRevisionId, rewritten.RevisionId);
+        Assert.Equal(1, rewritten.RevisionNumber);
+        Assert.Equal("S11 Campaign v2", rewritten.Name);
+        Assert.Equal(1500, rewritten.Document!.Benefits.Single().PercentageBps);
+        Assert.Single(await db.Set<CampaignBenefit>().AsNoTracking().ToListAsync());
+        Assert.Single(await db.Set<CampaignFundingPlan>().AsNoTracking().ToListAsync());
+
+        var stale = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(scope, 1,
+            "Stale", Now.AddMinutes(-1), null, "IR", Document(PercentageBenefit(Guid.NewGuid(), 2000)), default));
+        Assert.Equal(PromotionErrorCodes.AuthoringRevisionConflict, stale.Code);
+
+        var foreign = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.GetAsync(new PromotionCampaignScope(campaignId, Guid.NewGuid()), default));
+        Assert.Equal(PromotionErrorCodes.Missing, foreign.Code);
+    }
+
+    [Fact]
+    public async Task Lifecycle_transitions_freeze_revision_and_new_save_supersedes_it()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var store = Store(db, new Facts());
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Lifecycle", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        var revisionId = draft.RevisionId!.Value;
+        var confirmed = await store.TransitionAsync(scope, 2, revisionId, "confirmed", "ok", null, default);
+        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
+        Assert.NotNull(confirmed.Snapshot.ConfirmedAt);
+        Assert.Equal(3, confirmed.Snapshot.CampaignRevision);
+        var published = await store.TransitionAsync(scope, 3, revisionId, "published", null, null, default);
+        Assert.Equal("published", published.Snapshot.Lifecycle);
+        Assert.NotNull(published.Snapshot.PublishedAt);
+        var active = await store.TransitionAsync(scope, 4, revisionId, "active", null, null, default);
+        Assert.Equal("active", active.Snapshot.Lifecycle);
+        Assert.NotNull(active.Snapshot.ActivatedAt);
+        Assert.Equal(5, active.Snapshot.CampaignRevision);
+
+        var next = await store.SaveDraftAsync(scope, 5, "Lifecycle v2", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 2000)), default);
+        Assert.NotEqual(revisionId, next.RevisionId);
+        Assert.Equal(2, next.RevisionNumber);
+        Assert.Equal("draft", next.Lifecycle);
+        Assert.Equal(2000, next.Document!.Benefits.Single().PercentageBps);
+
+        var previous = await db.Set<CampaignContractRevision>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == revisionId);
+        Assert.Equal("superseded", previous.Lifecycle);
+        Assert.NotNull(previous.SupersededAt);
+        var transition = await db.Set<CampaignContractTransition>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == revisionId && x.ToStatus == "superseded");
+        Assert.Equal("active", transition.FromStatus);
+        Assert.Equal("superseded_by_revision_2", transition.Reason);
+        Assert.Equal(previous.TermsFingerprint, transition.TermsFingerprint);
+    }
+
+    [Fact]
+    public async Task Eligible_partner_funding_saves_but_publish_stays_gated_and_ineligible_partner_is_rejected()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Partners[Partner] = new CommercialPartnerReference(Partner, "Partner A", "organization", "active", true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Partner", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000), SharedPartnerPlan(Partner, 6000)), default);
+        Assert.Contains("GATE-PARTNER-MASTER-REGISTRY", draft.PublishBlockers);
+        await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var blocked = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 3, draft.RevisionId!.Value, "published", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignPublish, blocked.Code);
+        var stillConfirmed = await db.Set<CampaignContractRevision>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == draft.RevisionId);
+        Assert.Equal("confirmed", stillConfirmed.Lifecycle);
+
+        var ineligibleCampaign = Guid.NewGuid();
+        await Seed(db, ineligibleCampaign);
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(
+            new PromotionCampaignScope(ineligibleCampaign, Seller), 1, "Ineligible", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000), SharedPartnerPlan(OtherParty, 6000)), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+    }
+
+    [Fact]
+    public async Task Gift_offer_uses_authoritative_supplier_and_activation_stays_gated()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+
+        var giftRowId = Guid.NewGuid();
+        var draft = await store.SaveDraftAsync(scope, 1, "Gift", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(Guid.NewGuid(), giftRowId, Offer, 1m)), default);
+        Assert.Contains("GATE-GIFT-SUPPLY-VALUATION-CONTRACT", draft.ActivationBlockers);
+        Assert.DoesNotContain("GATE-GIFT-SUPPLY-VALUATION-CONTRACT", draft.PublishBlockers);
+        var storedGift = await db.Set<CampaignBenefitGiftItem>().AsNoTracking().SingleAsync();
+        Assert.Equal(OfferSeller, storedGift.SupplierPartyId);
+        Assert.Equal(Offer, storedGift.OfferId);
+
+        await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var published = await store.TransitionAsync(scope, 3, draft.RevisionId!.Value, "published", null, null,
+            default);
+        Assert.Equal("published", published.Snapshot.Lifecycle);
+        var gated = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 4, draft.RevisionId!.Value, "active", null, null, default));
+        Assert.Equal(PromotionErrorCodes.ActivateRejected, gated.Code);
+        var stillPublished = await db.Set<CampaignContractRevision>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == draft.RevisionId);
+        Assert.Equal("published", stillPublished.Lifecycle);
+
+        var ineligibleCampaign = Guid.NewGuid();
+        await Seed(db, ineligibleCampaign);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, true, false, false, "GIFT_NOT_CAPABLE");
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(
+            new PromotionCampaignScope(ineligibleCampaign, Seller), 1, "Gift blocked", Now.AddMinutes(-1), null,
+            "IR", Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+    }
+
+    private static async Task Seed(PromotionDbContext db, Guid campaignId)
+    {
+        db.Add(CommercialCampaign.CreateDraft(campaignId, Seller, "S11 Campaign", Now.AddMinutes(-1), null, Now, "IR"));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+    }
+
+    private static CampaignContractStore Store(PromotionDbContext db, Facts facts) =>
+        new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
+            facts.OfferGateway, facts.BundleLookup);
+
+    private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
+        new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
+            "campaign", 500_000, "auto", null, []));
+
+    private static BenefitInput PercentageBenefit(Guid benefitId, int bps) =>
+        new(benefitId, "single", "percentage_off", null, null, null, "once", null, null, bps, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, [], [], [], [], [], [], []);
+
+    private static BenefitInput GiftBenefit(Guid benefitId, Guid giftRowId, Guid offerId, decimal quantity) =>
+        new(benefitId, "single", "gift_product", null, null, null, "once", null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null,
+            [new GiftRowInput(giftRowId, "offer", offerId, null, null, quantity)],
+            [], [], [], [], [], []);
+
+    private static FundingPlanInput PlatformPlan() =>
+        new(Guid.NewGuid(), "campaign_default", null, "platform",
+            [new FundingAllocationInput(Guid.NewGuid(), "platform", null, null)]);
+
+    private static FundingPlanInput SharedPartnerPlan(Guid partnerId, int partnerBps) =>
+        new(Guid.NewGuid(), "campaign_default", null, "shared",
+        [
+            new FundingAllocationInput(Guid.NewGuid(), "platform", null, 10000 - partnerBps),
+            new FundingAllocationInput(Guid.NewGuid(), "partner", partnerId, partnerBps),
+        ]);
+
+    private static OfferReference OfferReference(Guid offerId, Guid sellerPartyId) =>
+        new(offerId, Guid.NewGuid(), sellerPartyId, SalesChannel.Marketplace, OfferStatus.Active, "SKU-1");
+
+    private static DbContextOptions<PromotionDbContext> Db() =>
+        new DbContextOptionsBuilder<PromotionDbContext>().UseInMemoryDatabase("contract-" + Guid.NewGuid().ToString("N"))
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+
+    private sealed class FixedClock : IClock
+    {
+        public DateTimeOffset UtcNow => Now;
+    }
+
+    private sealed class SeqIds : IIdGenerator
+    {
+        public Guid NewId() => Guid.NewGuid();
+    }
+
+    private sealed class AllowGuard : IPromotionUseCaseGuard
+    {
+        public Task EnsureCanMutateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
+        IOfferBundleLookup
+    {
+        public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
+        public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
+        public Dictionary<Guid, OfferGiftAvailabilityFact> GiftAvailability { get; } = [];
+        public Dictionary<Guid, OfferReference> Offers { get; } = [];
+
+        public ICommercialPartnerRegistry PartnersRegistry => this;
+        public IOfferGiftEligibilityLookup GiftLookup => this;
+        public IOfferLookupGateway OfferGateway => this;
+        public IOfferBundleLookup BundleLookup => this;
+
+        public Task<CommercialPartnerReference?> FindEligibleAsync(Guid partyId, CancellationToken cancellationToken) =>
+            Task.FromResult(Partners.TryGetValue(partyId, out var found) && found.IsEligible ? found : null);
+
+        public Task<IReadOnlyDictionary<Guid, CommercialPartnerReference>> ResolveEligibleAsync(
+            IReadOnlyCollection<Guid> partyIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, CommercialPartnerReference>>(
+                partyIds.Where(Partners.ContainsKey).Distinct().ToDictionary(id => id, id => Partners[id]));
+
+        public Task<CommercialPartnerPage> SearchEligibleAsync(PartnerRegistrySearch search,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new CommercialPartnerPage([], search.Page, search.PageSize, 0));
+
+        public Task<CommercialPartnerReference?> RegisterAsync(Guid partyId, CancellationToken cancellationToken) =>
+            Task.FromResult<CommercialPartnerReference?>(null);
+
+        public Task<bool> DeactivateAsync(Guid partyId, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<OfferGiftEligibilityFact> GetOfferGiftEligibilityAsync(Guid offerId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(GiftFacts.TryGetValue(offerId, out var fact)
+                ? fact
+                : new OfferGiftEligibilityFact(offerId, false, false, false, false, "UNKNOWN"));
+
+        public Task<IReadOnlyDictionary<Guid, OfferGiftEligibilityFact>> GetOfferGiftEligibilityBatchAsync(
+            IReadOnlyCollection<Guid> offerIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, OfferGiftEligibilityFact>>(offerIds.Distinct()
+                .ToDictionary(id => id, id => GiftFacts.TryGetValue(id, out var fact)
+                    ? fact
+                    : new OfferGiftEligibilityFact(id, false, false, false, false, "UNKNOWN")));
+
+        public Task<OfferGiftAvailabilityFact> GetOfferGiftAvailabilityAsync(Guid offerId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(GiftAvailability.TryGetValue(offerId, out var fact)
+                ? fact
+                : new OfferGiftAvailabilityFact(offerId, false, false, false, 0m, "UNKNOWN"));
+
+        public Task<OfferReference?> FindOfferAsync(Guid offerId, CancellationToken cancellationToken) =>
+            Task.FromResult(Offers.TryGetValue(offerId, out var offer) ? offer : null);
+
+        public Task<IReadOnlyDictionary<Guid, OfferReference>> FindOffersBatchAsync(
+            IReadOnlyCollection<Guid> offerIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, OfferReference>>(offerIds.Distinct()
+                .Where(Offers.ContainsKey).ToDictionary(id => id, id => Offers[id]));
+
+        public Task<IReadOnlyDictionary<Guid, int>> CountOffersByCatalogVariantIdsAsync(
+            IReadOnlyCollection<Guid> catalogVariantIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, int>>(catalogVariantIds.Distinct()
+                .ToDictionary(id => id, _ => 0));
+
+        public Task<BundleDefinitionReference?> FindBundleAsync(Guid bundleId, long bundleRevision,
+            CancellationToken cancellationToken) => Task.FromResult<BundleDefinitionReference?>(null);
+
+        public Task<IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference>> FindBundlesBatchAsync(
+            IReadOnlyCollection<BundleRevisionKey> keys, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference>>(
+                new Dictionary<BundleRevisionKey, BundleDefinitionReference>());
+
+        public Task<BundleAvailabilityFact?> GetBundleAvailabilityAsync(Guid bundleId, long bundleRevision,
+            CancellationToken cancellationToken) => Task.FromResult<BundleAvailabilityFact?>(null);
+    }
+}

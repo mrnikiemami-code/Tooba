@@ -1,3 +1,8 @@
+using Tooba.BuildingBlocks;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.Policies;
+using Tooba.Promotion.Domain.ValueObjects;
+
 namespace Tooba.Promotion.Domain.Aggregates;
 
 /// <summary>
@@ -31,6 +36,37 @@ public sealed class CampaignLimits
     public DateTimeOffset CreatedAt { get; private set; }
     /// <summary>Last update instant.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Creates the limits version 2 row satisfying every frozen check constraint.</summary>
+    public static CampaignLimits Create(Guid revisionId, LimitsInput input, DateTimeOffset now)
+    {
+        if (revisionId == Guid.Empty || input is null) throw Invalid();
+        if (input.BudgetMode is not ("limited" or "unlimited")) throw Invalid();
+        if (input.BudgetMode == "unlimited" ? input.BudgetCapMinor is not null : input.BudgetCapMinor is < 0)
+            throw Invalid();
+        if (input.MaxCampaignOrders is < 0 || input.MaxUsesPerCustomer is < 0
+            || input.MaxMonetaryPerOrderMinor is < 0)
+            throw Invalid();
+        var period = string.IsNullOrEmpty(input.PerCustomerPeriod) ? "campaign" : input.PerCustomerPeriod;
+        if (period is not ("campaign" or "day" or "week" or "month")) throw Invalid();
+        var claim = string.IsNullOrEmpty(input.ClaimPolicy) ? "auto" : input.ClaimPolicy;
+        if (claim is not ("auto" or "code")) throw Invalid();
+        var coupon = CampaignContractRules.NormalizeCouponCode(input.CouponCode);
+        if (claim == "auto" && coupon is not null) throw Invalid();
+        if (claim == "code" && (coupon is null || coupon.Length > 64 || coupon.Any(char.IsWhiteSpace)))
+            throw Invalid();
+        return new CampaignLimits
+        {
+            RevisionId = revisionId, LimitsVersion = 2, BudgetMode = input.BudgetMode,
+            BudgetCapMinor = input.BudgetCapMinor, MaxCampaignOrders = input.MaxCampaignOrders,
+            MaxUsesPerCustomer = input.MaxUsesPerCustomer, PerCustomerPeriod = period,
+            MaxMonetaryPerOrderMinor = input.MaxMonetaryPerOrderMinor, ClaimPolicy = claim, CouponCode = coupon,
+            CreatedAt = now, UpdatedAt = now,
+        };
+    }
+
+    private static ContractOperationException Invalid() =>
+        new(PromotionErrorCodes.CampaignValidation);
 }
 
 /// <summary>Single-source per-benefit cap row keyed by unit (money | count | points).</summary>
@@ -45,6 +81,18 @@ public sealed class CampaignBenefitCap
     public string Unit { get; private set; } = "";
     /// <summary>Cap amount; null means unlimited, 0 means zero capacity.</summary>
     public long? CapAmount { get; private set; }
+
+    /// <summary>Creates one per-benefit cap row.</summary>
+    public static CampaignBenefitCap Create(Guid revisionId, BenefitCapInput input)
+    {
+        if (revisionId == Guid.Empty || input.BenefitId == Guid.Empty
+            || input.Unit is not ("money" or "count" or "points") || input.CapAmount is < 0)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return new CampaignBenefitCap
+        {
+            RevisionId = revisionId, BenefitId = input.BenefitId, Unit = input.Unit, CapAmount = input.CapAmount,
+        };
+    }
 }
 
 /// <summary>Per-tier component, gift-row or aggregate monetary cap row.</summary>
@@ -67,6 +115,28 @@ public sealed class CampaignTierCap
     public string Unit { get; private set; } = "";
     /// <summary>Cap amount; null means unlimited, 0 means zero capacity.</summary>
     public long? CapAmount { get; private set; }
+
+    /// <summary>Creates one per-tier cap row with the frozen target/unit shape.</summary>
+    public static CampaignTierCap Create(Guid revisionId, Guid tierId, TierCapInput input)
+    {
+        if (revisionId == Guid.Empty || tierId == Guid.Empty || input.CapId == Guid.Empty
+            || input.CapAmount is < 0 || input.ComponentId == Guid.Empty || input.TierGiftId == Guid.Empty)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        var component = input.TargetKind == "component" && input.ComponentId is not null
+            && input.TierGiftId is null && input.Unit == "money";
+        var giftRow = input.TargetKind == "gift_row" && input.TierGiftId is not null
+            && input.ComponentId is null && input.Unit == "count";
+        var aggregate = input.TargetKind == "aggregate" && input.ComponentId is null
+            && input.TierGiftId is null && input.Unit == "money";
+        if (!component && !giftRow && !aggregate)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return new CampaignTierCap
+        {
+            CapId = input.CapId, RevisionId = revisionId, TierId = tierId, TargetKind = input.TargetKind,
+            ComponentId = input.ComponentId, TierGiftId = input.TierGiftId, Unit = input.Unit,
+            CapAmount = input.CapAmount,
+        };
+    }
 }
 
 /// <summary>Funder commitment cap row for platform, seller default/exception or partner.</summary>
@@ -83,4 +153,21 @@ public sealed class CampaignFunderLimit
     public Guid? PartyId { get; private set; }
     /// <summary>Maximum funded amount across the campaign in minor units.</summary>
     public long? CapMinor { get; private set; }
+
+    /// <summary>Creates one funder commitment cap row.</summary>
+    public static CampaignFunderLimit Create(Guid revisionId, FunderLimitInput input)
+    {
+        if (revisionId == Guid.Empty || input.LimitId == Guid.Empty || input.PartyId == Guid.Empty
+            || input.FunderKind is not ("platform" or "seller" or "partner") || input.CapMinor is < 0)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (input.FunderKind == "platform" && input.PartyId is not null)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (input.FunderKind == "partner" && input.PartyId is null)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        return new CampaignFunderLimit
+        {
+            LimitId = input.LimitId, RevisionId = revisionId, FunderKind = input.FunderKind,
+            PartyId = input.PartyId, CapMinor = input.CapMinor,
+        };
+    }
 }

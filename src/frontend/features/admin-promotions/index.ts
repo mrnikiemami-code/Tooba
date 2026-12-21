@@ -26,6 +26,7 @@ export { CampaignCustomerTreeReview } from "./components/campaign-customer-tree-
 export { CommercialCampaignWorkspace, type CommercialCampaignWorkspaceProps } from "./components/commercial-campaign-workspace.tsx";
 export { CommercialCampaignAdminReview } from "./components/commercial-campaign-admin-review.tsx";
 export { createCommercialCampaignApi, type CommercialCampaignDraft, type CommercialCampaignPage, type CommercialCampaignCreate } from "./api/commercial-campaign-api.ts";
+export { createCampaignContractApi, campaignContractLifecycles, type CampaignContractLifecycle, type CampaignContractSnapshot, type CampaignContractDocument, type CampaignContractBenefitInput, type CampaignContractFundingPlanInput, type CampaignContractLimitsInput, type CampaignContractSaveInput, type CampaignContractTransitionInput, type CampaignContractTransitionResult } from "./api/campaign-contract-api.ts";
 
 /** Typed selection ports for promotion authoring clients. */
 export { ItemScopeRequestError, createItemScopeSelectionApi, queryItemScopeMatched, queryItemScopeSellerRoster, isItemScopeGuid, resolveItemScope, type ItemScopeProduct, type ItemScopeMatchedResult, type ItemScopeSellerRosterRow, type ItemScopeSellerRosterResult, type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload } from "./api/item-scope-api.ts";
