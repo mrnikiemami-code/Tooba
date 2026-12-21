@@ -41,7 +41,8 @@
     ],
     "writeEnforcement": "tooba-orch-integrate (fenced integration lane only)",
     "supersedes": "the hermes coordinator role; Hermes stays paused and out of the execution path, not deleted",
-    "makesModelCalls": false
+    "makesModelCalls": false,
+    "probe": "validated as deterministic (no agentId, no model calls) by supervise probe; never polled as an agent"
   },
   "architect": {
     "key": "architect",
@@ -53,7 +54,8 @@
     "capabilities": [
       "architect"
     ],
-    "writeEnforcement": "read-only-review"
+    "writeEnforcement": "guardDecision architect_read_only (agent-id keyed) + claude PreToolUse hook",
+    "enforcementImplementedIn": "scripts/orchestration/tooba-orch.mjs"
   },
   "workers": [
     {
@@ -277,7 +279,7 @@
     ]
   },
   "guards": {
-    "eightArchitectureGates": "AQ-01..08 per docs/opencode/ARCHITECT-QUALITY-GATE.md",
+    "eightArchitectureGates": "AQ-01..08 per docs/opencode/ARCHITECT-QUALITY-GATE.md, enforced at acceptance by architectureGateReceipt() (tooba-orch.mjs) and docs/opencode/test-infra/architect-review-gate.cjs",
     "runtimeLeastPrivilege": {
       "failClosedOnMissingIdentity": true,
       "failClosedOnUnknownOrForeignHolder": true,

@@ -178,3 +178,25 @@ test("an unpinned grant is not defeated by a missing session id", () => {
   const d = mod.ownerDecision({ evt: write("src/backend/Modules/Promotion/Ok.cs") });
   assert.equal(d.allowed, true);
 });
+
+// The architect found this at c972bf1: the session check only ran when the event supplied a
+// session id, so a payload with no session_id bypassed a pinned grant entirely. Absence is not
+// consent — a pinned grant must require the session id, not merely compare it when present.
+test("a pinned grant refuses an event that carries no session id", () => {
+  writeGrant({ sessionId: "aaaaaaaa-1111-2222-3333-444444444444" });
+  const evt = write("src/backend/Modules/Promotion/Ok.cs"); // deliberately no session_id
+  const d = mod.ownerDecision({ evt });
+  assert.equal(d.allowed, false, "a missing session id must not satisfy a pinned grant");
+  assert.equal(d.reason, "owner_grant_session_required");
+});
+
+// The architect also found that a managed runtime missing its agent id must never fall through to
+// the owner path, including when only PAPERCLIP_RUN_ID is present.
+test("a managed runtime with a run id and no agent id never becomes the owner", () => {
+  writeGrant({ sessionId: "aaaaaaaa-1111-2222-3333-444444444444" });
+  const r = runHook(
+    { ...write("src/backend/Modules/Promotion/Ok.cs"), session_id: "aaaaaaaa-1111-2222-3333-444444444444" },
+    { PAPERCLIP_RUN_ID: "run-abc", PAPERCLIP_AGENT_ID: "" },
+  );
+  assert.equal(r.status, 2, "a run that lost its agent identity must fail closed, not become the owner");
+});

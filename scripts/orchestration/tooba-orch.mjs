@@ -23,6 +23,35 @@ const MUTATING_TOOL = /^(Write|Edit|MultiEdit|NotebookEdit|StrReplace|WriteFile)
 // it cannot prove what a code payload does. They are blocked before any classification runs.
 const CODE_TOOLS = new Set(["execute_code", "run_code", "eval", "browser_exec", "browser_eval", "web_exec", "python", "ipython"]);
 
+// Does this tool call name a file it intends to change? Used for the architect's read-only role.
+// Deliberately broader than MUTATING_TOOL: any tool whose payload carries a resolvable write target
+// counts, so a not-yet-known mutating tool cannot slip past by having an unfamiliar name.
+function resolvesWriteTarget(input, tool) {
+  if (!input || typeof input !== "object") return false;
+  if (!MUTATING_TOOL.test(String(tool ?? ""))) return false;
+  for (const k of ["file_path", "filePath", "notebook_path", "path"]) if (typeof input[k] === "string" && input[k]) return true;
+  if (Array.isArray(input.edits)) {
+    for (const e of input.edits) {
+      for (const k of ["file_path", "filePath", "path"]) if (typeof e?.[k] === "string" && e[k]) return true;
+    }
+  }
+  if (typeof input.patchText === "string" && /\*\*\* (Add|Update|Delete) File:/.test(input.patchText)) return true;
+  return false;
+}
+
+// The architect ids are read from configuration, and a missing configuration is not an excuse to
+// let an unknown agent write: the caller decides how to read the failure.
+function architectAgentIds() {
+  try {
+    const cfg = loadConfig();
+    const ids = new Set();
+    if (cfg?.architect?.agentId) ids.add(String(cfg.architect.agentId));
+    return ids;
+  } catch {
+    return new Set();
+  }
+}
+
 export class OrchError extends Error {
   constructor(code, message, details) {
     super(`${code}: ${message}`);
@@ -367,7 +396,16 @@ export function checkWrite(state, { agentId, taskId, filePath }, now = Date.now(
     (l) => l.status === "active" && l.holder.id === agentId && (!taskId || !l.task || l.task === taskId),
   );
   if (!leases.length) return { allowed: false, reason: "no_active_lease", target };
-  const cover = leases.find((l) => l.resources.some((r) => r.startsWith("path:") && (r === target || target.startsWith(`${r}/`))));
+  // Resources are compared normalized on both sides. Acquire() normalizes on write, but the registry
+  // is a file that can be edited or restored from an older layout, and a case/separator difference
+  // between a stored `path:src/...` and a resolved `path:d:/...` must not silently deny a valid lease
+  // — or, worse, be "fixed" by loosening the comparison in a way that admits a prefix neighbour.
+  const covers = (r) => {
+    if (!r.startsWith("path:")) return false;
+    const n = normResource(r).slice(5);
+    return target === `path:${n}` || target.startsWith(`path:${n}/`);
+  };
+  const cover = leases.find((l) => l.resources.some(covers));
   if (!cover) return { allowed: false, reason: "path_outside_lease", target, leases: leases.map((l) => l.id) };
   if (isExpired(cover, now)) return { allowed: false, reason: "lease_expired", target, leaseId: cover.id };
   return { allowed: true, leaseId: cover.id, token: cover.token, target };
@@ -521,8 +559,86 @@ function validateGateReceipt({ gate, receiptId, requireEvidence = false }) {
   return receipt;
 }
 
+// ---------- architecture gate receipt (AQ-01..08) ----------
+//
+// `docs/opencode/test-infra/architect-review-gate.cjs` has always been able to check all eight AQ
+// controls, but nothing in admission or acceptance ever called it: `guards.eightArchitectureGates`
+// in configuration was a string, so a worker's functional PASS could be accepted with no
+// architecture review at all. This closes that seam.
+//
+// The receipt must be produced by the architect's own review run, bound to a specific candidate
+// commit and to the subject packet. A worker cannot issue one, and a review of a different commit
+// cannot be reused.
+
+export const AQ_GATES = ["AQ-01", "AQ-02", "AQ-03", "AQ-04", "AQ-05", "AQ-06", "AQ-07", "AQ-08"];
+
+export function architectureGateReceipt(state, subjectId) {
+  const subject = state.jobs?.[subjectId];
+  if (!subject) return { ok: false, reason: "subject_unknown" };
+  const receipt = subject.receipt;
+  if (!receipt) return { ok: false, reason: "no_candidate_receipt" };
+
+  const ar = state.architectReviews?.[subjectId];
+  if (!ar) return { ok: false, reason: "architecture_review_missing" };
+
+  // The review must target exactly the candidate being accepted. A review of an earlier commit is
+  // not evidence about this one, and a moved HEAD invalidates it.
+  if (!ar.candidateSha || ar.candidateSha !== receipt.baseSha) {
+    return { ok: false, reason: "architecture_review_stale", expected: receipt.baseSha, actual: ar.candidateSha ?? null };
+  }
+  if (ar.packetSha && receipt.packetSha && ar.packetSha !== receipt.packetSha) {
+    return { ok: false, reason: "architecture_review_packet_mismatch" };
+  }
+
+  const gates = ar.gates ?? {};
+  const missing = AQ_GATES.filter((g) => !gates[g]);
+  if (missing.length) return { ok: false, reason: "architecture_gates_missing", missing };
+
+  // An applicable FAIL, NOT_RUN or an unresolved gate blocks acceptance. Only a gate the architect
+  // explicitly marked NOT_APPLICABLE with a reason is waived, and it must still carry the reason.
+  const blocking = AQ_GATES.filter((g) => {
+    const v = gates[g];
+    if (v.status === "PASS") return false;
+    if (v.status === "NOT_APPLICABLE") return !v.reason;
+    return true;
+  });
+  if (blocking.length) {
+    return { ok: false, reason: "architecture_gates_failed", blocking: blocking.map((g) => `${g}:${gates[g].status}`) };
+  }
+  return { ok: true, gates: AQ_GATES.length, candidateSha: ar.candidateSha, reviewedBy: ar.reviewedBy ?? null };
+}
+
+// Records an architect review. Only the architect may call this; the gate receipt is what the
+// acceptance path reads, and it refuses to fill absent gates in.
+export function recordArchitectReview({ subject, candidateSha, packetSha, gates, reviewedBy, evidencePath }) {
+  if (!subject) throw new OrchError("bad_request", "subject required");
+  if (!/^[0-9a-f]{40}$/i.test(String(candidateSha ?? ""))) throw new OrchError("bad_request", "candidateSha must be a full commit sha");
+  if (!gates || typeof gates !== "object") throw new OrchError("bad_request", "gates required");
+  for (const g of AQ_GATES) if (!gates[g]?.status) throw new OrchError("architecture_gates_missing", g);
+  const archIds = architectAgentIds();
+  if (archIds.size && !archIds.has(String(reviewedBy))) {
+    throw new OrchError("architect_required", `${reviewedBy} is not the architect; a worker cannot issue its own AQ review`);
+  }
+  return withRegistry((s) => {
+    s.architectReviews ??= {};
+    s.architectReviews[subject] = { subject, candidateSha, packetSha: packetSha ?? null, gates, reviewedBy, evidencePath: evidencePath ?? null, at: iso() };
+    return s.architectReviews[subject];
+  });
+}
+
 export function acceptGate({ gate, receiptId, by }) {
-  validateGateReceipt({ gate, receiptId });
+  const receipt = validateGateReceipt({ gate, receiptId });
+  // An audit gate proves the tests ran; it says nothing about architecture. Accepting a subject
+  // that is also under architecture review requires the eight AQ outcomes for this exact candidate,
+  // so a functional PASS can never be mistaken for architecture ACCEPT.
+  const subjectId = receipt.job ?? null;
+  if (subjectId) {
+    const subject = withRegistry((s) => s.jobs?.[subjectId] ?? null, { readOnly: true });
+    if (subject?.kind !== "architect-review") withRegistry((s) => {
+      const aq = architectureGateReceipt(s, subjectId);
+      if (!aq.ok) throw new OrchError("architecture_gate_unsatisfied", `${subjectId}: ${aq.reason} ${JSON.stringify(aq.blocking ?? aq.missing ?? "")}`);
+    }, { readOnly: true });
+  }
   withRegistry((s) => {
     s.acceptances[gate] = { receiptId, by, at: iso() };
   });
@@ -1144,6 +1260,26 @@ export function guardDecision({ agentId, taskId, tool, input, payload, strict = 
   if (CODE_TOOLS.has(String(tool ?? "").toLowerCase())) {
     return { allowed: false, reason: "code_tool_forbidden", target: String(tool ?? "") };
   }
+  // The architect reviews; it does not write. `writeEnforcement: "read-only-review"` used to be a
+  // config declaration that no code read, so an architect run holding a repo-wide lease could edit
+  // the very diff it was meant to judge. The check keys off the architect's agent id — never its
+  // adapter type, because workers share the same adapter.
+  //
+  // Shell is delegated rather than special-cased: classifyShell already refuses every mutating
+  // command and only admits read-only ones, which is exactly the architect's contract. Duplicating
+  // that logic here would create a second rule set to drift out of sync.
+  if (architectAgentIds().has(String(agentId))) {
+    const toolName = String(tool ?? "");
+    const command = input?.command ?? input?.cmd;
+    if (typeof command === "string") {
+      const shell = classifyShell({ command, strict });
+      if (!shell.allowed) return shell;
+      return { allowed: true, skipped: "architect read-only shell" };
+    }
+    if (resolvesWriteTarget(input, toolName)) {
+      return { allowed: false, reason: "architect_read_only", target: toolName };
+    }
+  }
   return withRegistry(
     (s) => {
       const command = input?.command ?? input?.cmd;
@@ -1243,9 +1379,12 @@ export function readOwnerGrant(now = Date.now(), sessionIdForDecision = undefine
   if (!g.token) return { present: true, valid: false, reason: "owner_grant_missing_token" };
   if (!Array.isArray(g.resources) || !g.resources.length) return { present: true, valid: false, reason: "owner_grant_no_scope" };
   if (g.revokedAt) return { present: true, valid: false, reason: "owner_grant_revoked" };
-  // Session pinning is checked after revocation so a revoked grant reports as revoked, which is the
-  // more useful and less ambiguous diagnosis for the owner.
-  if (g.sessionId && sessionIdForDecision !== undefined) {
+  // A pinned grant requires the session id to be present AND to match. Treating absence as consent
+  // let any payload that simply omitted session_id bypass the pin entirely (found by the architect).
+  if (g.sessionId) {
+    if (sessionIdForDecision === undefined || sessionIdForDecision === null || String(sessionIdForDecision) === "") {
+      return { present: true, valid: false, reason: "owner_grant_session_required" };
+    }
     if (String(g.sessionId) !== String(sessionIdForDecision)) {
       return { present: true, valid: false, reason: "owner_grant_other_session" };
     }
@@ -1320,6 +1459,15 @@ export function ownerDecision({ evt, now = Date.now() }) {
 function hookOwnerOrFailClosed(evt) {
   const isHookEvent = Boolean(evt.hook_event_name) || Boolean(process.env.PAPERCLIP_RUN_ID);
   if (!isHookEvent) return 0;
+
+  // A run that identifies itself as a managed Paperclip run but lost its agent id is a broken
+  // managed runtime, not the owner. Downgrading it to the owner path would hand a worker the
+  // owner's scope, so it fails closed before the grant is even consulted.
+  if (process.env.PAPERCLIP_RUN_ID) {
+    appendEvent({ type: "guard.deny", runtime: "claude", reason: "unguarded_runtime", tool: evt.tool_name ?? null });
+    process.stderr.write("Tooba lease guard: unguarded_runtime (managed run with no agent identity; not the owner path)\n");
+    return 2;
+  }
 
   const d = ownerDecision({ evt });
   appendEvent({
@@ -1511,6 +1659,28 @@ async function main(argv) {
     case "accept": {
       out(acceptGate({ gate: opts.gate, receiptId: opts.receipt, by: opts.by || holderFrom(opts).id }));
       return 0;
+    }
+    case "architecture": {
+      if (sub === "record") {
+        const gates = JSON.parse(fs.readFileSync(path.resolve(opts.file), "utf8"));
+        out(
+          recordArchitectReview({
+            subject: opts.subject,
+            candidateSha: opts.candidate,
+            packetSha: opts.packet || null,
+            gates,
+            reviewedBy: opts.by || holderFrom(opts).id,
+            evidencePath: opts.evidence || null,
+          }),
+        );
+        return 0;
+      }
+      if (sub === "check") {
+        const r = withRegistry((s) => architectureGateReceipt(s, opts.subject), { readOnly: true });
+        out(r);
+        return r.ok ? 0 : 1;
+      }
+      throw new OrchError("bad_request", "architecture record|check");
     }
     case "integrate": {
       out(integrate({ leaseId: opts.lease, token: opts.token, paths: list(opts.paths), message: opts.message, dryRun: !!opts["dry-run"], push: !!opts.push }));

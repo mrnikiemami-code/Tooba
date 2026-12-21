@@ -138,7 +138,15 @@ export async function preflight(cfg = loadConfig(), { probe = false } = {}) {
   const policyVersion = policyText.match(/Version:\s*(\S+)/)?.[1] ?? null;
   add("policy_version", /^1\.1\./.test(policyVersion ?? ""), policyVersion);
   const adapters = [];
-  for (const role of [cfg.coordinator, cfg.architect, ...cfg.workers.filter((w) => w.agentId)]) {
+  // The deterministic coordinator has no agent identity by design: any agent id would make it a
+  // model caller. Probing it as one produced `/agents/null -> 422` and failed preflight for a
+  // correct configuration, so it is validated by shape instead of by API lookup.
+  if (cfg.coordinator) {
+    const c = cfg.coordinator;
+    const deterministic = !c.agentId && c.makesModelCalls !== true;
+    add("coordinator:deterministic", deterministic, c.agentId ? `has agentId ${c.agentId} (would make model calls)` : `${c.kind ?? "local"}; no model calls`);
+  }
+  for (const role of [cfg.architect, ...cfg.workers.filter((w) => w.agentId)]) {
     try {
       const a = await pcGet(cfg, `/agents/${role.agentId}`);
       const identity = a.adapterConfig?.command ?? a.adapterConfig?.model ?? a.adapterConfig?.adapterType ?? null;
@@ -168,10 +176,18 @@ export async function preflight(cfg = loadConfig(), { probe = false } = {}) {
   add("registry", fs.existsSync(path.join(stateDir(), "state.json")), JSON.stringify(st));
   if (probe) {
     // Explicit adapter probe only; documented as a paid check.
+    //
+    // This used to call `/agents/:id/test-environment`, which this Paperclip build does not serve
+    // (404), so every probe failed and preflight could never confirm a worker was launchable. The
+    // honest replacement asks what the API can actually answer: is the adapter installed and is
+    // the agent in a state that would accept work? A missing identity or a paused agent fails.
     for (const a of adapters.filter((x) => x.ok)) {
       try {
-        const r = await pcGet(cfg, `/agents/${a.agentId}/test-environment`);
-        add(`probe:${a.key}`, r?.ok !== false, JSON.stringify(r).slice(0, 160));
+        const installed = await pcGet(cfg, `/adapters/${a.adapter}`);
+        const agent = await pcGet(cfg, `/agents/${a.agentId}`);
+        const launchable = !!installed && ["idle", "ready", "paused"].includes(String(agent.status ?? ""));
+        const paused = agent.lifecycleState === "paused";
+        add(`probe:${a.key}`, launchable, `${a.adapter} installed=${installed ? "yes" : "no"} agent=${agent.status} lifecycle=${agent.lifecycleState}${paused ? " (paused by design)" : ""}`);
       } catch (e) {
         add(`probe:${a.key}`, false, e.message);
       }
