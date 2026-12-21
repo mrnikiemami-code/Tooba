@@ -16,6 +16,11 @@ const CONFIG_PATH = path.join(HERE, "tooba-orch.config.json");
 const GIT = process.env.TOOBA_ORCH_GIT || "git";
 const TERMINAL_JOB = new Set(["ACCEPTED", "BLOCKED"]);
 const GIT_MUTATION = /\bgit(?:\.exe)?(?:\s+-[^\s]+(?:\s+[^\s-][^\s]*)?)*\s+(add|commit|push|stash|reset|clean|checkout|switch|restore|rebase|merge|cherry-pick|revert|am|apply|rm|mv|tag|update-index|update-ref|worktree|branch\s+-[dDmMfc])\b/;
+// Tools that change files. A payload that mutates but whose target cannot be resolved is denied.
+const MUTATING_TOOL = /^(Write|Edit|MultiEdit|NotebookEdit|StrReplace|WriteFile)$/;
+// Tools that execute code or network calls are never admitted: the guard classifies shell text, and
+// it cannot prove what a code payload does. They are blocked before any classification runs.
+const CODE_TOOLS = new Set(["execute_code", "run_code", "eval", "browser_exec", "browser_eval", "web_exec", "python", "ipython"]);
 
 export class OrchError extends Error {
   constructor(code, message, details) {
@@ -28,8 +33,92 @@ export class OrchError extends Error {
 export const iso = (ms = Date.now()) => new Date(ms).toISOString();
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
+const LEGACY_CONFIG_PATH = path.join(HERE, "tooba-orch.config.json");
+const CANDIDATE_CONFIG_PATH = path.join(HERE, "tooba-orch.six-worker.config.json");
+
+// Explicit, validated runtime-configuration selection. The legacy file stays usable while the
+// candidate runtime is prepared; selecting a mode never silently falls back to the other one.
+export function configPath() {
+  const selected = process.env.TOOBA_ORCH_CONFIG;
+  if (!selected) return LEGACY_CONFIG_PATH;
+  const resolved = path.resolve(selected);
+  if (!fs.existsSync(resolved)) throw new OrchError("config_missing", `TOOBA_ORCH_CONFIG=${selected} does not exist`);
+  return resolved;
+}
+
 export function loadConfig() {
-  return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
+  const raw = JSON.parse(fs.readFileSync(configPath(), "utf8"));
+  return validateConfig(raw);
+}
+
+// A configuration is only usable when every field the runtime actually consumes is present and
+// internally consistent. Declared-but-inert strings are rejected rather than accepted as policy.
+export function validateConfig(cfg) {
+  const fail = (msg) => {
+    throw new OrchError("config_invalid", msg);
+  };
+
+  if (!cfg || typeof cfg !== "object") fail("configuration is not an object");
+  if (!cfg.paperclip || typeof cfg.paperclip !== "object") {
+    fail("missing paperclip connection object (apiUrl/companyId/projectId); a declaration without it cannot dispatch");
+  }
+  for (const k of ["apiUrl", "companyId", "projectId"]) {
+    if (!cfg.paperclip[k] || typeof cfg.paperclip[k] !== "string") fail(`paperclip.${k} is required`);
+  }
+  if (!cfg.branch) fail("branch is required");
+  if (!Array.isArray(cfg.workers) || cfg.workers.length === 0) fail("at least one worker is required");
+  if (!cfg.architect) fail("architect is required");
+  if (!cfg.defaults) fail("defaults is required");
+
+  const roles = [
+    { ...cfg.architect, role: "architect" },
+    ...cfg.workers.map((w) => ({ ...w, role: "worker" })),
+  ];
+  if (cfg.coordinator) roles.push({ ...cfg.coordinator, role: "coordinator" });
+
+  const seenKeys = new Set();
+  const seenAgents = new Set();
+  for (const r of roles) {
+    if (!r.key) fail(`role entry without key: ${JSON.stringify(r).slice(0, 80)}`);
+    if (seenKeys.has(r.key)) fail(`duplicate role key ${r.key}`);
+    seenKeys.add(r.key);
+
+    // The coordinator is a deterministic local service: it must NOT have an agent identity,
+    // because any agent identity would make it a model caller. The legacy config still names
+    // Hermes as coordinator; that is a known pre-migration state and is reported, not rejected,
+    // so the legacy runtime stays usable until the candidate is activated.
+    if (r.role === "coordinator") {
+      if (r.agentId) {
+        cfg.__coordinatorIsLegacyAgent = true;
+        cfg.__coordinatorWarning = `coordinator ${r.key} still has agent ${r.agentId}; this is the pre-migration state and the candidate config replaces it`;
+      }
+      continue;
+    }
+
+    if (!r.agentId || typeof r.agentId !== "string") {
+      // Only a worker slot may legitimately lack an identity, and only when it declared that state.
+      if (r.role !== "worker") fail(`${r.role} ${r.key} has no agentId`);
+      continue;
+    }
+    if (seenAgents.has(r.agentId)) fail(`agentId ${r.agentId} assigned to more than one slot`);
+    seenAgents.add(r.agentId);
+  }
+
+  // A slot may be declared before its agent record exists. That is honest only when the entry says
+  // so explicitly, and such a slot is never a dispatch candidate (see allAgents/eligiblePool).
+  const declareableStatus = /^(SLOT_TO_CREATE|EXISTING|MIGRATION_REQUIRED|OPTIONAL_UNAVAILABLE)/;
+  for (const w of cfg.workers) {
+    if (!w.agentId) {
+      const declared = w.status && declareableStatus.test(String(w.status));
+      // Legacy configs describe an unavailable optional worker by `availability` alone.
+      const legacyOptional = w.optional === true && !!w.availability;
+      if (!declared && !legacyOptional) {
+        fail(`worker ${w.key} has no agentId and does not declare a recognised status`);
+      }
+    }
+  }
+
+  return cfg;
 }
 
 export function stateDir() {
@@ -598,8 +687,20 @@ async function pc(cfg, method, p, body) {
 
 // ---------- READY queue / DAG dispatcher ----------
 
-function allAgents(cfg) {
-  return [...cfg.workers, { ...cfg.coordinator, role: "coordinator" }, { ...cfg.architect, role: "architect" }];
+// Dispatch pool. A deterministic coordinator has no agent identity and no model, so it is never a
+// dispatch candidate. Review/plan jobs go only to the architect; product jobs only to workers that
+// actually have an agent identity.
+export function allAgents(cfg) {
+  const pool = cfg.workers.filter((w) => w.agentId).map((w) => ({ ...w, role: "worker" }));
+  if (cfg.architect?.agentId) pool.push({ ...cfg.architect, role: "architect" });
+  return pool;
+}
+
+// Which pool may take this job. Role is decided by job kind, never by arrival order, so a product
+// slice can never be handed to the architect and a review can never be handed to a worker.
+export function eligiblePool(cfg, job) {
+  const wantsArchitect = job.kind === "architect-review";
+  return allAgents(cfg).filter((w) => (wantsArchitect ? w.role === "architect" : w.role === "worker"));
 }
 
 // A job's packet identity is the hash of what was actually accepted (its receipt packet plus the
@@ -624,7 +725,11 @@ export function depsSatisfied(state, job) {
   for (const dep of job.deps ?? []) {
     const other = state.jobs[dep.job];
     if (dep.require === "receipt") {
+      // A receipt that binds no packet proves no deliverable exists. Accepting it would let a
+      // contract-only "receipt" release downstream product work, which is exactly the failure mode
+      // the dependency rule exists to prevent.
       if (!other || other.status !== "ACCEPTED" || !other.receipt) missing.push(`${dep.job}:receipt`);
+      else if (!other.receipt.packet) missing.push(`${dep.job}:receipt-without-packet`);
       else if (packetShaOf(other) !== other.packetSha) missing.push(`${dep.job}:receipt-packet-mismatch`);
     } else if (dep.require === "architect-approval") {
       const approval = state.approvals[dep.job];
@@ -714,10 +819,10 @@ export async function dispatch({ only, log = console.log } = {}) {
       .filter((j) => j.status === "READY" && (!only || j.id === only))
       .sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9));
   });
-  const pool = allAgents(cfg);
+  const pool = eligiblePool(cfg, { kind: null });
   const decisions = [];
   for (const job of plan) {
-    const candidates = pool.filter((w) => !job.assignTo || w.key === job.assignTo);
+    const candidates = eligiblePool(cfg, job).filter((w) => !job.assignTo || w.key === job.assignTo);
     const skips = [];
     let chosen = null;
     const fresh = withRegistry((s) => s, { readOnly: true });
@@ -1033,6 +1138,11 @@ export function guardDecision({ agentId, taskId, tool, input, payload, strict = 
     if (payload?.hook_event_name || process.env.PAPERCLIP_RUN_ID) return { allowed: false, reason: "unguarded_runtime" };
     return { allowed: true, skipped: "not a Paperclip run" };
   }
+  // Code-executing tools bypass shell classification entirely, so they are refused here rather
+  // than in one adapter's hook only. Every runtime goes through guardDecision.
+  if (CODE_TOOLS.has(String(tool ?? "").toLowerCase())) {
+    return { allowed: false, reason: "code_tool_forbidden", target: String(tool ?? "") };
+  }
   return withRegistry(
     (s) => {
       const command = input?.command ?? input?.cmd;
@@ -1045,9 +1155,21 @@ export function guardDecision({ agentId, taskId, tool, input, payload, strict = 
       }
       const files = [];
       for (const k of ["file_path", "filePath", "notebook_path", "path"]) if (typeof input?.[k] === "string") files.push(input[k]);
+      // MultiEdit carries an array of edits, each with its own target. Reading only the scalar path
+      // keys let a batched edit reach a file outside the lease with no path ever being checked.
+      if (Array.isArray(input?.edits)) {
+        for (const e of input.edits) {
+          for (const k of ["file_path", "filePath", "path"]) if (typeof e?.[k] === "string") files.push(e[k]);
+        }
+      }
       const patch = input?.patchText ?? input?.patch;
       if (typeof patch === "string") for (const m of patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)) files.push(m[1].trim());
-      if (!files.length) return { allowed: true, skipped: `no path in ${tool}` };
+      // A mutating tool with no resolvable target is refused, not waved through: an empty path list
+      // is exactly what an unrecognised payload shape produces.
+      if (!files.length) {
+        if (MUTATING_TOOL.test(String(tool ?? ""))) return { allowed: false, reason: "unresolved_write_target", target: String(tool ?? "") };
+        return { allowed: true, skipped: `no path in ${tool}` };
+      }
       for (const f of files) {
         const d = checkWrite(s, { agentId, taskId, filePath: f });
         if (!d.allowed) return d;
@@ -1060,11 +1182,28 @@ export function guardDecision({ agentId, taskId, tool, input, payload, strict = 
 
 function hookClaude() {
   const agentId = process.env.PAPERCLIP_AGENT_ID;
-  if (!agentId) return 0;
   const raw = fs.readFileSync(0, "utf8");
-  const evt = JSON.parse(raw || "{}");
-  const d = guardDecision({ agentId, taskId: process.env.PAPERCLIP_TASK_ID, tool: evt.tool_name, input: evt.tool_input });
-  appendEvent({ type: d.allowed ? "guard.allow" : "guard.deny", runtime: "claude", agentId, tool: evt.tool_name, reason: d.reason ?? null, target: d.target ?? null });
+  let evt = {};
+  try {
+    evt = JSON.parse(raw || "{}");
+  } catch {
+    // A payload we cannot parse is a payload we cannot vet.
+    process.stderr.write("Tooba lease guard: unparseable_hook_payload\n");
+    return 2;
+  }
+  if (!agentId) {
+    // A Paperclip CLI run always carries its agent id. An event that arrives without one has lost
+    // its identity, so admitting it would be an unguarded write. Fail closed when the event is a
+    // real hook event or a run id is present; a bare local invocation with neither is not a run.
+    if (evt.hook_event_name || process.env.PAPERCLIP_RUN_ID) {
+      appendEvent({ type: "guard.deny", runtime: "claude", reason: "unguarded_runtime", tool: evt.tool_name ?? null });
+      process.stderr.write("Tooba lease guard: unguarded_runtime (no agent identity in this run)\n");
+      return 2;
+    }
+    return 0;
+  }
+  const d = guardDecision({ agentId, taskId: process.env.PAPERCLIP_TASK_ID, tool: evt.tool_name, input: evt.tool_input, payload: evt });
+  appendEvent({ type: d.allowed ? "guard.allow" : "guard.deny", runtime: "claude", agentId, tool: evt.tool_name, reason: d.reason ?? d.skipped ?? null, target: d.target ?? null });
   if (d.allowed) return 0;
   process.stderr.write(`Tooba lease guard: ${d.reason} ${d.target ?? ""}. Write only inside your leased paths (docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md).\n`);
   return 2;
@@ -1099,10 +1238,6 @@ function hermesHolder(opts, identity) {
   }
   return { id: identity.agentId, name: identity.agentName || identity.agentId, runId: identity.runId, identified: true };
 }
-
-// Tools that execute code or network calls are never admitted: the guard classifies shell text, and
-// it cannot prove what a code payload does. They are blocked before any classification runs.
-const CODE_TOOLS = new Set(["execute_code", "run_code", "eval", "browser_exec", "browser_eval", "web_exec", "python", "ipython"]);
 
 function hookHermes() {
   const raw = fs.readFileSync(0, "utf8");

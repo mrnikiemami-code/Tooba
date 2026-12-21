@@ -1,321 +1,142 @@
 ---
 name: dotnet-patterns
-description: C#と.NET言語固有のパターン、規約、依存性注入、async/await、およびロバストで保守可能な.NETアプリケーション構築のためのベストプラクティス。
+description: Idiomatic .NET 8 / C# patterns for Tooba Backend Development - DI registration, async/await, CQRS handlers, EF Core repositories, validation, error results, option binding, and known anti-patterns. Use when writing or reviewing C# in this repository.
 origin: ECC
+license: MIT
+provenance: affaan-m/ECC @ 58749dcbb288910eafe63fe521fe4180beb05596 (SKILL.md only)
+adapted_for: Tooba (.NET 8, CQRS + DDD, Postgres, module boundaries)
 ---
 
-# .NET Development Patterns
+# .NET Patterns (Tooba)
 
-Idiomatic C# and .NET patterns for building robust, performant, and maintainable applications.
+Idiomatic C# and .NET 8 patterns for this repository. Tooba rules always win over generic advice:
+no new external database, no Testcontainers in module tests, existing CQRS/error/localization
+conventions stay authoritative.
 
 ## When to Activate
 
-- Writing new C# code
-- Reviewing C# code
-- Refactoring existing .NET applications
-- Designing service architectures with ASP.NET Core
+- Writing or reviewing C# inside `src/backend`
+- Adding a command, query, handler, endpoint, or EF mapping
+- Refactoring a module and unsure where a concern belongs
 
-## Core Principles
+## 1. Composition Root, Not Service Locator
 
-### 1. Prefer Immutability
-
-Use records and init-only properties for data models. Mutability should be an explicit, justified choice.
+Register in the module's `Add<Module>Module` extension; never resolve from `IServiceProvider`
+inside domain or application code.
 
 ```csharp
-// Good: Immutable value object
-public sealed record Money(decimal Amount, string Currency);
-
-// Good: Immutable DTO with init setters
-public sealed class CreateOrderRequest
+public static IServiceCollection AddOfferModule(this IServiceCollection services)
 {
-    public required string CustomerId { get; init; }
-    public required IReadOnlyList<OrderItem> Items { get; init; }
-}
-
-// Bad: Mutable model with public setters
-public class Order
-{
-    public string CustomerId { get; set; }
-    public List<OrderItem> Items { get; set; }
+    services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(OfferModule).Assembly));
+    services.AddScoped<IOfferRepository, OfferRepository>();
+    return services;
 }
 ```
 
-### 2. Explicit Over Implicit
+## 2. CQRS Golden Path
 
-Be clear about nullability, access modifiers, and intent.
+`Endpoint -> ISender.Send -> Handler -> Ports -> Infrastructure`. Endpoints are thin: translate
+HTTP into a command/query, translate the result into a response. No business logic in endpoints.
 
 ```csharp
-// Good: Explicit access modifiers and nullability
-public sealed class UserService
+public sealed class CreateOfferHandler(
+    IOfferRepository repository,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : IRequestHandler<CreateOfferCommand, Result<OfferDto>>
 {
-    private readonly IUserRepository _repository;
-    private readonly ILogger<UserService> _logger;
-
-    public UserService(IUserRepository repository, ILogger<UserService> logger)
+    public async Task<Result<OfferDto>> Handle(CreateOfferCommand request, CancellationToken cancellationToken)
     {
-        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
+        var created = Offer.Create(request.Name, request.Channel, clock.GetUtcNow());
+        if (created.IsFailure) return created.Error;
 
-    public async Task<User?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
-    {
-        return await _repository.FindByIdAsync(id, cancellationToken);
+        await repository.AddAsync(created.Value, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return OfferDto.From(created.Value);
     }
 }
 ```
 
-### 3. Depend on Abstractions
+## 3. Explicit Results, Not Exceptions for Expected Failure
 
-Use interfaces for service boundaries. Register via DI container.
+Throwing is for bugs and infrastructure faults. Expected domain outcomes travel as a typed result
+carrying a known error key so the surface can localize it.
 
 ```csharp
-// Good: Interface-based dependency
-public interface IOrderRepository
-{
-    Task<Order?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
-    Task<IReadOnlyList<Order>> FindByCustomerAsync(string customerId, CancellationToken cancellationToken);
-    Task AddAsync(Order order, CancellationToken cancellationToken);
-}
-
-// Registration
-builder.Services.AddScoped<IOrderRepository, SqlOrderRepository>();
+var result = await sender.Send(command, cancellationToken);
+return result.Match(
+    ok => TypedResults.Created($"/api/offers/{ok.Id}", ok),
+    error => error.ToProblem());
 ```
 
-## Async/Await Patterns
+## 4. Nullability and Constructor Guarding
 
-### Proper Async Usage
+Enable nullable reference types. Guard required dependencies once, at construction.
 
 ```csharp
-// Good: Async all the way, with CancellationToken
-public async Task<OrderSummary> GetOrderSummaryAsync(
-    Guid orderId,
-    CancellationToken cancellationToken)
+public sealed class PricingService
 {
-    var order = await _repository.FindByIdAsync(orderId, cancellationToken)
-        ?? throw new NotFoundException($"Order {orderId} not found");
+    private readonly IPricingRepository _repository;
 
-    var customer = await _customerService.GetAsync(order.CustomerId, cancellationToken);
-
-    return new OrderSummary(order, customer);
-}
-
-// Bad: Blocking on async
-public OrderSummary GetOrderSummary(Guid orderId)
-{
-    var order = _repository.FindByIdAsync(orderId, CancellationToken.None).Result; // Deadlock risk
-    return new OrderSummary(order);
+    public PricingService(IPricingRepository repository)
+        => _repository = repository ?? throw new ArgumentNullException(nameof(repository));
 }
 ```
 
-### Parallel Async Operations
+## 5. Async All the Way
+
+Never block on async. One `CancellationToken` threaded from the endpoint to EF Core.
 
 ```csharp
-// Good: Concurrent independent operations
-public async Task<DashboardData> LoadDashboardAsync(CancellationToken cancellationToken)
+public async Task<Offer?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+    await _db.Offers.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+```
+
+## 6. EF Core in the Infrastructure Layer Only
+
+- Map entities with `IEntityTypeConfiguration<T>` and register each mapping from the module DbContext.
+- Keep the model snapshot, the migration, and the designer in sync; a raw-SQL migration without a
+  designer file makes `has-pending-model-changes` lie.
+- Immutability that the contract requires belongs in the database as triggers, not only in C#.
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    var ordersTask = _orderService.GetRecentAsync(cancellationToken);
-    var metricsTask = _metricsService.GetCurrentAsync(cancellationToken);
-    var alertsTask = _alertService.GetActiveAsync(cancellationToken);
-
-    await Task.WhenAll(ordersTask, metricsTask, alertsTask);
-
-    return new DashboardData(
-        Orders: await ordersTask,
-        Metrics: await metricsTask,
-        Alerts: await alertsTask);
+    OfferMapping.Map(modelBuilder);
+    OutboxMessageMapping.Map(modelBuilder, Schema);
 }
 ```
 
-## Options Pattern
-
-Bind configuration sections to strongly-typed objects.
+## 7. Options Pattern for Configuration
 
 ```csharp
-public sealed class SmtpOptions
+public sealed class PricingOptions
 {
-    public const string SectionName = "Smtp";
-
-    public required string Host { get; init; }
-    public required int Port { get; init; }
-    public required string Username { get; init; }
-    public bool UseSsl { get; init; } = true;
+    public const string SectionName = "Pricing";
+    public required string Currency { get; init; }
 }
 
-// Registration
-builder.Services.Configure<SmtpOptions>(
-    builder.Configuration.GetSection(SmtpOptions.SectionName));
-
-// Usage via injection
-public class EmailService(IOptions<SmtpOptions> options)
-{
-    private readonly SmtpOptions _smtp = options.Value;
-}
+builder.Services.Configure<PricingOptions>(builder.Configuration.GetSection(PricingOptions.SectionName));
 ```
 
-## Result Pattern
+## 8. Module Boundaries
 
-Return explicit success/failure instead of throwing for expected failures.
+A module references another module's **Contracts** assembly, never its Domain or Infrastructure.
+Cross-module reads go through a contract port resolved from DI.
 
-```csharp
-public sealed record Result<T>
-{
-    public bool IsSuccess { get; }
-    public T? Value { get; }
-    public string? Error { get; }
+## Anti-Patterns
 
-    private Result(T value) { IsSuccess = true; Value = value; }
-    private Result(string error) { IsSuccess = false; Error = error; }
-
-    public static Result<T> Success(T value) => new(value);
-    public static Result<T> Failure(string error) => new(error);
-}
-
-// Usage
-public async Task<Result<Order>> PlaceOrderAsync(CreateOrderRequest request)
-{
-    if (request.Items.Count == 0)
-        return Result<Order>.Failure("Order must contain at least one item");
-
-    var order = Order.Create(request);
-    await _repository.AddAsync(order, CancellationToken.None);
-    return Result<Order>.Success(order);
-}
-```
-
-## Repository Pattern with EF Core
-
-```csharp
-public sealed class SqlOrderRepository : IOrderRepository
-{
-    private readonly AppDbContext _db;
-
-    public SqlOrderRepository(AppDbContext db) => _db = db;
-
-    public async Task<Order?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
-    {
-        return await _db.Orders
-            .Include(o => o.Items)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<Order>> FindByCustomerAsync(
-        string customerId,
-        CancellationToken cancellationToken)
-    {
-        return await _db.Orders
-            .Where(o => o.CustomerId == customerId)
-            .OrderByDescending(o => o.CreatedAt)
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task AddAsync(Order order, CancellationToken cancellationToken)
-    {
-        _db.Orders.Add(order);
-        await _db.SaveChangesAsync(cancellationToken);
-    }
-}
-```
-
-## Middleware and Pipeline
-
-```csharp
-// Custom middleware
-public sealed class RequestTimingMiddleware
-{
-    private readonly RequestDelegate _next;
-    private readonly ILogger<RequestTimingMiddleware> _logger;
-
-    public RequestTimingMiddleware(RequestDelegate next, ILogger<RequestTimingMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
-
-    public async Task InvokeAsync(HttpContext context)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        try
-        {
-            await _next(context);
-        }
-        finally
-        {
-            stopwatch.Stop();
-            _logger.LogInformation(
-                "Request {Method} {Path} completed in {ElapsedMs}ms with status {StatusCode}",
-                context.Request.Method,
-                context.Request.Path,
-                stopwatch.ElapsedMilliseconds,
-                context.Response.StatusCode);
-        }
-    }
-}
-```
-
-## Minimal API Patterns
-
-```csharp
-// Organized with route groups
-var orders = app.MapGroup("/api/orders")
-    .RequireAuthorization()
-    .WithTags("Orders");
-
-orders.MapGet("/{id:guid}", async (
-    Guid id,
-    IOrderRepository repository,
-    CancellationToken cancellationToken) =>
-{
-    var order = await repository.FindByIdAsync(id, cancellationToken);
-    return order is not null
-        ? TypedResults.Ok(order)
-        : TypedResults.NotFound();
-});
-
-orders.MapPost("/", async (
-    CreateOrderRequest request,
-    IOrderService service,
-    CancellationToken cancellationToken) =>
-{
-    var result = await service.PlaceOrderAsync(request, cancellationToken);
-    return result.IsSuccess
-        ? TypedResults.Created($"/api/orders/{result.Value!.Id}", result.Value)
-        : TypedResults.BadRequest(result.Error);
-});
-```
-
-## Guard Clauses
-
-```csharp
-// Good: Early returns with clear validation
-public async Task<ProcessResult> ProcessPaymentAsync(
-    PaymentRequest request,
-    CancellationToken cancellationToken)
-{
-    ArgumentNullException.ThrowIfNull(request);
-
-    if (request.Amount <= 0)
-        throw new ArgumentOutOfRangeException(nameof(request.Amount), "Amount must be positive");
-
-    if (string.IsNullOrWhiteSpace(request.Currency))
-        throw new ArgumentException("Currency is required", nameof(request.Currency));
-
-    // Happy path continues here without nesting
-    var gateway = _gatewayFactory.Create(request.Currency);
-    return await gateway.ChargeAsync(request, cancellationToken);
-}
-```
-
-## Anti-Patterns to Avoid
-
-| Anti-Pattern | Fix |
+| Anti-pattern | Fix |
 |---|---|
-| `async void` methods | Return `Task` (except event handlers) |
-| `.Result` or `.Wait()` | Use `await` |
-| `catch (Exception) { }` | Handle or rethrow with context |
-| `new Service()` in constructors | Use constructor injection |
-| `public` fields | Use properties with appropriate accessors |
-| `dynamic` in business logic | Use generics or explicit types |
-| Mutable `static` state | Use DI scoping or `ConcurrentDictionary` |
-| `string.Format` in loops | Use `StringBuilder` or interpolated string handlers |
+| `async void` | return `Task` |
+| `.Result` / `.Wait()` | `await` |
+| `catch (Exception) { }` | handle or rethrow with context |
+| `new Service()` inside a handler | constructor injection |
+| `dynamic` in business logic | generics or explicit types |
+| Mutable `static` state | DI lifetime or `ConcurrentDictionary` |
+| Business logic in an endpoint | move to the handler |
+| A second database or Testcontainers in module tests | use the existing test infrastructure |
+
+## Testing
+
+Follow `csharp-testing`. Tooba convention is plain xUnit asserts; do not introduce a new assertion
+or mocking library just for style.

@@ -24,13 +24,12 @@ Nothing here is installed "because it appeared in a marketplace".
 | Skill | Source path at pinned revision | Installed | Purpose in this project |
 | --- | --- | --- | --- |
 | `search-first` | `.kiro/skills/search-first` | yes | Search local canonical code before writing anything new. |
-| `dotnet-patterns` | `docs/ja-JP/skills/dotnet-patterns` | yes | C#/.NET 8 type, DI and async practice. |
-| `csharp-testing` | `docs/ja-JP/skills/csharp-testing` | yes | Focused test design and filtering. |
-| `frontend-patterns` | `.agents/skills/frontend-patterns` | yes | React 19 / Next.js 15 state and composition. |
+| `dotnet-patterns` | `docs/ja-JP/skills/dotnet-patterns` → locally rewritten | yes | C#/.NET 8 type, DI and async practice, rewritten for Tooba's CQRS and module boundaries. |
+| `csharp-testing` | `docs/ja-JP/skills/csharp-testing` → locally rewritten | yes | Focused xUnit test design and filtering, rewritten for Tooba's plain-assert convention. || `frontend-patterns` | `.agents/skills/frontend-patterns` | yes | React 19 / Next.js 15 state and composition. |
 | `security-review` | `.agents/skills/security-review` | yes | Security boundaries on reviewed diffs. |
 | `verification-loop` | `.agents/skills/verification-loop` | yes | Verification adapted to receipt dedup, never a full suite per worker. |
 
-Note: `dotnet-patterns` and `csharp-testing` are served from ECC's Japanese documentation tree. The body is English-language technical guidance; this is recorded here rather than guessed at. If it proves unsuitable, the local Tooba skills already cover the same ground and the entry can be dropped.
+Note: `dotnet-patterns` and `csharp-testing` were originally served from ECC's Japanese documentation tree. Both have since been **rewritten in English and adapted to Tooba's real stack** — plain xUnit `Assert`, no FluentAssertions/NSubstitute/Testcontainers in module tests, scoped test runs, and architecture baseline comparison by failure ID rather than total count. Provenance is retained in each file's frontmatter (`origin: ECC`, MIT, pinned revision `58749dcb…`). Zero Japanese characters remain in `.claude/skills/`.
 
 ## Existing, reused unchanged
 
