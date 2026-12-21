@@ -158,11 +158,61 @@ namespace Tooba.Party.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_party_capabilities");
 
+                    b.HasIndex("PartnerCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_party_capabilities_active_partner_code")
+                        .HasFilter("capability_code = 'partner' AND deactivated_at IS NULL AND partner_code IS NOT NULL");
+
                     b.HasIndex("PartyId", "CapabilityCode")
                         .IsUnique()
-                        .HasDatabaseName("ix_party_capabilities_party_id_capability_code");
+                        .HasDatabaseName("ix_party_capabilities_party_id_capability_code")
+                        .HasFilter("deactivated_at IS NULL");
 
                     b.ToTable("party_capabilities", "party");
+                });
+
+            modelBuilder.Entity("Tooba.Party.Domain.Aggregates.PartyCapabilityHistory", b =>
+                {
+                    b.Property<Guid>("HistoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("history_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("CapabilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("capability_id");
+
+                    b.Property<string>("CapabilityCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("capability_code");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("PartnerCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("partner_code");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.HasKey("HistoryId")
+                        .HasName("pk_partner_capability_history");
+
+                    b.HasIndex("PartyId", "OccurredAt")
+                        .HasDatabaseName("ix_partner_capability_history_party_id_occurred_at");
+
+                    b.ToTable("partner_capability_history", "party");
                 });
 
             modelBuilder.Entity("Tooba.Party.Domain.Aggregates.PartyMembership", b =>

@@ -138,19 +138,34 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             return null;
         }
 
-        var existing = party.Capabilities.FirstOrDefault(c => c.CapabilityCode == PartyCapabilityCodes.Partner);
-        // An already revoked capability retains its timestamp until an append-only reactivation history exists.
-        if (existing?.DeactivatedAt is not null) return null;
-        if (existing is null)
+        var existing = party.Capabilities
+            .Where(c => c.CapabilityCode == PartyCapabilityCodes.Partner)
+            .OrderByDescending(c => c.CreatedAt)
+            .FirstOrDefault();
+        if (existing is not null && existing.DeactivatedAt is null)
         {
-            existing = party.GrantCapability(PartyCapabilityCodes.Partner, clock.UtcNow);
+            if (string.IsNullOrWhiteSpace(existing.PartnerCode))
+            {
+                existing.PartnerCode = BusinessParty.PartnerCodeFor(party.PartyId);
+                party.UpdatedAt = clock.UtcNow;
+                AppendHistory(party.PartyId, existing, "code_assigned", clock.UtcNow);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return await FindEligibleAsync(party.PartyId, cancellationToken);
+        }
+
+        var now = clock.UtcNow;
+        var granted = party.GrantCapability(PartyCapabilityCodes.Partner, now);
+        AppendHistory(party.PartyId, granted, existing is null ? "granted" : "reactivated", now);
+        try
+        {
             await db.SaveChangesAsync(cancellationToken);
         }
-        else if (string.IsNullOrWhiteSpace(existing.PartnerCode))
+        catch (DbUpdateException)
         {
-            existing.PartnerCode = BusinessParty.PartnerCodeFor(party.PartyId);
-            party.UpdatedAt = clock.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return await FindEligibleAsync(party.PartyId, cancellationToken);
         }
 
         return await FindEligibleAsync(party.PartyId, cancellationToken);
@@ -179,10 +194,24 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             return false;
         }
 
-        party.RevokeCapability(capability, clock.UtcNow);
+        var now = clock.UtcNow;
+        party.RevokeCapability(capability, now);
+        AppendHistory(party.PartyId, capability, "revoked", now);
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    private void AppendHistory(Guid partyId, PartyCapability capability, string action, DateTimeOffset now) =>
+        db.CapabilityHistory.Add(new PartyCapabilityHistory
+        {
+            HistoryId = UuidV7.New(),
+            PartyId = partyId,
+            CapabilityId = capability.Id,
+            CapabilityCode = capability.CapabilityCode,
+            PartnerCode = capability.PartnerCode,
+            Action = action,
+            OccurredAt = now,
+        });
 
     private IQueryable<BusinessParty> EligibleQuery() =>
         db.Parties.AsNoTracking().Where(p =>

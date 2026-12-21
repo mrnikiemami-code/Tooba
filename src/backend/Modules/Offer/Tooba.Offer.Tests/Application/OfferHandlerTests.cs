@@ -13,6 +13,7 @@ using Tooba.Inventory.Contracts.Orders;
 using Tooba.Inventory.Contracts.Seller;
 using Tooba.Offer.Application.Offers.Commands.ActivateOffer;
 using Tooba.Offer.Application.Offers.Commands.CreateOffer;
+using Tooba.Offer.Application.Offers.Commands.SetOfferCapability;
 using Tooba.Offer.Application.Offers.Commands.UpdateOffer;
 using Tooba.Offer.Application.Offers.Ports;
 using Tooba.Offer.Application.Offers.Queries.GetOffer;
@@ -82,6 +83,30 @@ public sealed class OfferHandlerTests
         var list = await sender.Send(new ListSellerOffersQuery(SellerId));
         Assert.True(list.IsSuccess);
         Assert.Single(list.Value);
+    }
+
+    [Fact]
+    public async Task Capability_command_sets_gift_only_and_rejects_empty_capability_or_non_owner()
+    {
+        var sender = BuildSender(
+            new FakeCatalog(new CatalogVariantLookupResult(VariantId, Guid.NewGuid())),
+            new FakeParty(new PartyLookupResult(SellerId, "Organization")),
+            out var store);
+        var created = await sender.Send(new CreateOfferCommand(VariantId, SellerId, ContractChannel.Marketplace, "SKU"));
+        Assert.True(created.IsSuccess);
+
+        var giftOnly = await sender.Send(new SetOfferCapabilityCommand(OfferId, SellerId, false, true));
+        Assert.True(giftOnly.IsSuccess);
+        Assert.False(store.Items.Single().SaleCapable);
+        Assert.True(store.Items.Single().GiftCapable);
+
+        var both = await sender.Send(new SetOfferCapabilityCommand(OfferId, SellerId, false, false));
+        Assert.True(both.IsFailure);
+        Assert.Equal(OfferErrorCodes.StatusUnsupported, both.FirstError.Code);
+
+        var foreign = await sender.Send(new SetOfferCapabilityCommand(OfferId, Guid.NewGuid(), true, true));
+        Assert.True(foreign.IsFailure);
+        Assert.Equal(OfferErrorCodes.NotFound, foreign.FirstError.Code);
     }
 
     [Fact]

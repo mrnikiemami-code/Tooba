@@ -9,6 +9,7 @@ using Tooba.BuildingBlocks.Localization;
 using Tooba.StoreContext.Contracts.Current;
 using Tooba.Offer.Application.Offers.Commands.CreateOffer;
 using Tooba.Offer.Application.Offers.Commands.DeleteOffer;
+using Tooba.Offer.Application.Offers.Commands.SetOfferCapability;
 using Tooba.Offer.Application.Offers.Commands.SetOfferInventory;
 using Tooba.Offer.Application.Offers.Commands.SetOfferAllocation;
 using Tooba.Offer.Application.Offers.Commands.SetOfferPrice;
@@ -53,6 +54,7 @@ public static class OfferSellerEndpoints
         group.MapPatch("/offers/{offerId:guid}", PatchOfferAsync);
         group.MapMethods("/offers/{offerId:guid}/price", ["POST", "PUT"], WriteOfferPriceAsync);
         group.MapMethods("/offers/{offerId:guid}/inventory", ["POST", "PUT"], WriteOfferInventoryAsync);
+        group.MapMethods("/offers/{offerId:guid}/capability", ["POST", "PUT"], WriteOfferCapabilityAsync);
         group.MapMethods("/offers/{offerId:guid}/allocation", ["POST", "PUT"], WriteOfferAllocationAsync);
         group.MapMethods("/offers/{offerId:guid}/offered-quantity", ["POST", "PUT"], WriteOfferAllocationAsync);
         group.MapPost("/offers/{offerId:guid}/delete", DeleteOfferAsync);
@@ -228,6 +230,21 @@ public static class OfferSellerEndpoints
             return api.FromFailure(new SemanticError(OfferErrorCodes.PriceAmountRequired));
         var result = await sender.Send(new SetOfferPriceCommand(
             offerId, sellerId, body.Amount ?? 0m, body.Currency, body.Market, body.ExpectedVersion, actorUserId, body.OperationId ?? Guid.Empty, Retire: body.Retire), token);
+        return api.From(result);
+    }
+
+    private static async Task<IResult> WriteOfferCapabilityAsync(
+        Guid offerId,
+        SellerOfferCapabilityWriteRequest body,
+        ISender sender,
+        IOfferSellerAuthorizer authorizer,
+        ApiResponseFactory api,
+        HttpContext context,
+        CancellationToken token)
+    {
+        var (actorUserId, sellerId) = await authorizer.RequireEditAsync(context, token);
+        var result = await sender.Send(new SetOfferCapabilityCommand(
+            offerId, sellerId, body.SaleCapable, body.GiftCapable, actorUserId), token);
         return api.From(result);
     }
 

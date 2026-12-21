@@ -3,7 +3,6 @@ using Tooba.Catalog.Endpoints.Admin.Attributes.Definitions;
 using Tooba.Catalog.Endpoints.Admin.Attributes.ProductValues;
 using Tooba.Catalog.Endpoints.Admin.Attributes.Schema;
 using Tooba.Catalog.Endpoints.Admin.Brands;
-using Tooba.Catalog.Endpoints.Admin.Bundles;
 using Tooba.Catalog.Endpoints.Admin.CatalogDemo;
 using Tooba.Catalog.Endpoints.Admin.StoreLandingPages;
 using Tooba.Catalog.Endpoints.Admin.StoreMenus;
@@ -73,7 +72,7 @@ public static class CatalogEndpointModule
         app.MapCatalogDemoDevEndpoints();
         app.MapCatalogOfferPickerAdminEndpoints();
         app.MapCatalogSellerEndpoints();
-        app.MapCatalogBundleAdminEndpoints();
+        app.MapCatalogBundleSellerEndpoints();
         return app;
     }
 

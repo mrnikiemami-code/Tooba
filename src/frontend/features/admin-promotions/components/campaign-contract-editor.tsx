@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Field, Input, MoneyInput, Select } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
-import { contractOptionLabel, partnerReferenceMessagesFor, type PartnerReferenceMessages } from "../../../lib/i18n/partner-reference-messages.ts";
+import { contractBlockerLabel, contractOptionLabel, partnerReferenceMessagesFor, type PartnerReferenceMessages } from "../../../lib/i18n/partner-reference-messages.ts";
 import { CampaignCustomerApiError, type CampaignCustomerOwner, type CampaignCustomerTreeScope } from "../api/campaign-customer-selection-api.ts";
 import {
   createCampaignContractApi, type CampaignContractBenefitInput, type CampaignContractDocument,
@@ -65,6 +65,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
   const { locale } = useRegistryLocale();
   const copy = partnerReferenceMessagesFor(locale.culture);
   const optionLabel = (token: string | null) => contractOptionLabel(locale.culture, token);
+  const blockerLabel = (code: string) => contractBlockerLabel(locale.culture, code);
   const ownerKey = commercialCampaignCollectionPath(owner);
   const api = useMemo(() => createCampaignContractApi(owner, request), [ownerKey, request]);
   const [snapshot, setSnapshot] = useState<CampaignContractSnapshot | null>(null);
@@ -558,13 +559,13 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
       <div className="space-y-1">
         <p className="font-medium">{copy.contractPublishBlockers}</p>
         {snapshot.publishBlockers.length > 0
-          ? <ul className="list-disc space-y-1 ps-4">{snapshot.publishBlockers.map(code => <li key={code} dir="ltr" className="break-all">{code}</li>)}</ul>
+          ? <ul className="list-disc space-y-1 ps-4">{snapshot.publishBlockers.map(code => <li key={code} data-blocker-code={code}>{blockerLabel(code)}</li>)}</ul>
           : <p className="text-muted">{copy.contractNoBlockers}</p>}
       </div>
       <div className="space-y-1">
         <p className="font-medium">{copy.contractActivationBlockers}</p>
         {snapshot.activationBlockers.length > 0
-          ? <ul className="list-disc space-y-1 ps-4">{snapshot.activationBlockers.map(code => <li key={code} dir="ltr" className="break-all">{code}</li>)}</ul>
+          ? <ul className="list-disc space-y-1 ps-4">{snapshot.activationBlockers.map(code => <li key={code} data-blocker-code={code}>{blockerLabel(code)}</li>)}</ul>
           : <p className="text-muted">{copy.contractNoBlockers}</p>}
       </div>
     </div>

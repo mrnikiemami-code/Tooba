@@ -295,3 +295,46 @@ export function contractOptionLabel(culture: string, token: string | null): stri
   const entries = contractOptions[locale.baseName] ?? contractOptions[locale.language] ?? contractOptions.en;
   return (token && entries?.[token]) || partnerReferenceMessagesFor(culture).contractUnknownOption;
 }
+
+const contractBlockers: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  fa: {
+    "GATE-CHOOSE-N": "انتخاب N گزینه هنوز فعال نشده است.",
+    "GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD": "آستانهٔ قیمت ویژهٔ غیرمتعارف هنوز فعال نشده است.",
+    "GATE-BUNDLE-CATALOG-CONTRACT": "ترکیب بستهٔ کاتالوگ هنوز برای انتشار فعال نشده است.",
+    "GATE-CREDIT-REDEMPTION-RELEASE": "استفاده از اعتبار خرید هنوز فعال نشده است.",
+    "GATE-LOYALTY-PROGRAM-FUNDING": "تأمین مالی برنامهٔ وفاداری هنوز فعال نشده است.",
+    "GATE-SHIPPING-QUOTE-SCOPE": "دامنهٔ محاسبهٔ هزینهٔ ارسال هنوز تأیید نشده است.",
+    "GATE-COUPON-CODE-POLICY": "سیاست کد کوپن هنوز فعال نشده است.",
+    "GATE-PARTNER-MASTER-REGISTRY": "تأمین مالی توسط شریک تجاری هنوز فعال نشده است.",
+    "GATE-GIFT-SUPPLY-VALUATION-CONTRACT": "قرارداد تأمین و ارزش‌گذاری هدیه هنوز فعال نشده است.",
+  },
+  en: {
+    "GATE-CHOOSE-N": "Choose-N bundle selection is not yet enabled.",
+    "GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD": "Non-conventional special-price threshold is not yet enabled.",
+    "GATE-BUNDLE-CATALOG-CONTRACT": "Catalog bundle composition is not yet enabled for publishing.",
+    "GATE-CREDIT-REDEMPTION-RELEASE": "Credit redemption is not yet released.",
+    "GATE-LOYALTY-PROGRAM-FUNDING": "Loyalty program funding is not yet enabled.",
+    "GATE-SHIPPING-QUOTE-SCOPE": "Shipping quote scope is not yet confirmed.",
+    "GATE-COUPON-CODE-POLICY": "Coupon code policy is not yet enabled.",
+    "GATE-PARTNER-MASTER-REGISTRY": "Commercial partner funding is not yet enabled.",
+    "GATE-GIFT-SUPPLY-VALUATION-CONTRACT": "Gift supply and valuation contract is not yet enabled.",
+  },
+  ru: {
+    "GATE-CHOOSE-N": "Выбор N вариантов пока недоступен.",
+    "GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD": "Нестандартный порог специальной цены пока недоступен.",
+    "GATE-BUNDLE-CATALOG-CONTRACT": "Состав каталогового набора пока недоступен для публикации.",
+    "GATE-CREDIT-REDEMPTION-RELEASE": "Использование кредита пока не разрешено.",
+    "GATE-LOYALTY-PROGRAM-FUNDING": "Финансирование программы лояльности пока недоступно.",
+    "GATE-SHIPPING-QUOTE-SCOPE": "Область расчёта доставки пока не подтверждена.",
+    "GATE-COUPON-CODE-POLICY": "Политика купонов пока недоступна.",
+    "GATE-PARTNER-MASTER-REGISTRY": "Финансирование через коммерческого партнёра пока недоступно.",
+    "GATE-GIFT-SUPPLY-VALUATION-CONTRACT": "Договор поставки и оценки подарков пока не активен.",
+  },
+};
+
+/** Localized blocker text for server gate codes; unknown future codes fall back to the code. */
+export function contractBlockerLabel(culture: string, code: string): string {
+  const locale = new Intl.Locale(culture);
+  const entries = contractBlockers[locale.baseName] ?? contractBlockers[locale.language] ?? contractBlockers.en;
+  return entries?.[code] ?? code;
+}

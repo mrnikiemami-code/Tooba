@@ -42,6 +42,9 @@ internal static class OfferHistorySummaries
         + $";returnDays={offer.CustomReturnWindowDays?.ToString(CultureInfo.InvariantCulture) ?? "null"}"
         + $";min={Decimal(offer.MinimumOrderQuantity)};max={Decimal(offer.MaximumOrderQuantity)}";
 
+    public static string Capability(SellerOffer offer) =>
+        $"sale={offer.SaleCapable};gift={offer.GiftCapable}";
+
     public static string Price(decimal amount, string currency) =>
         $"amount={Decimal(amount)};currency={currency}";
 

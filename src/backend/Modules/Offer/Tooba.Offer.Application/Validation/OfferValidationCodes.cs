@@ -74,4 +74,22 @@ public static class OfferValidationCodes
 
     /// <summary>History page size must be between one and one hundred.</summary>
     public const string HistoryPageSizeRange = "offer.validation.history_page_size_range";
+
+    /// <summary>Offer reference lookup ids must be one to twenty non-empty identifiers.</summary>
+    public const string ReferenceIdsShape = "offer.validation.reference_ids_shape";
+
+    /// <summary>Offer reference lookup locale must be a short non-empty culture token.</summary>
+    public const string ReferenceLocaleShape = "offer.validation.reference_locale_shape";
+
+    /// <summary>Market reference page must be within the supported range.</summary>
+    public const string MarketReferencePageRange = "offer.validation.market_reference_page_range";
+
+    /// <summary>Market reference page size must be between one and twenty.</summary>
+    public const string MarketReferencePageSizeRange = "offer.validation.market_reference_page_size_range";
+
+    /// <summary>Market reference search term must not exceed the supported length.</summary>
+    public const string MarketReferenceSearchShape = "offer.validation.market_reference_search_shape";
+
+    /// <summary>Market reference include codes must be one to twenty short non-blank codes.</summary>
+    public const string MarketReferenceCodesShape = "offer.validation.market_reference_codes_shape";
 }

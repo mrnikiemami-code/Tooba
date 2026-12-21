@@ -37,6 +37,11 @@ public sealed class PartyDbContext : DbContext
     public DbSet<PartyCapability> Capabilities => Set<PartyCapability>();
 
     /// <summary>
+    /// تاریخچهٔ فقط‌افزودنی قابلیت‌های تجاری.
+    /// </summary>
+    public DbSet<PartyCapabilityHistory> CapabilityHistory => Set<PartyCapabilityHistory>();
+
+    /// <summary>
     /// پیوند UserId مبهم به Party.
     /// </summary>
     public DbSet<UserPartyLink> UserLinks => Set<UserPartyLink>();
@@ -89,7 +94,24 @@ public sealed class PartyDbContext : DbContext
             entity.Property(x => x.CapabilityCode).HasMaxLength(64).IsRequired();
             entity.Property(x => x.PartnerCode).HasMaxLength(64);
             entity.Property(x => x.DeactivatedAt);
-            entity.HasIndex(x => new { x.PartyId, x.CapabilityCode }).IsUnique();
+            entity.HasIndex(x => new { x.PartyId, x.CapabilityCode })
+                .IsUnique()
+                .HasFilter("deactivated_at IS NULL");
+            entity.HasIndex(x => x.PartnerCode)
+                .IsUnique()
+                .HasDatabaseName("ux_party_capabilities_active_partner_code")
+                .HasFilter("capability_code = 'partner' AND deactivated_at IS NULL AND partner_code IS NOT NULL");
+        });
+
+        modelBuilder.Entity<PartyCapabilityHistory>(entity =>
+        {
+            entity.ToTable("partner_capability_history");
+            entity.HasKey(x => x.HistoryId);
+            entity.Property(x => x.HistoryId).ValueGeneratedNever();
+            entity.Property(x => x.CapabilityCode).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PartnerCode).HasMaxLength(64);
+            entity.Property(x => x.Action).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.PartyId, x.OccurredAt });
         });
 
         modelBuilder.Entity<UserPartyLink>(entity =>

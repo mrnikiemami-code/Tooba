@@ -133,6 +133,13 @@ public sealed record SellerOfferPatchRequest(
     string? ExpectedVersion = null);
 
 /// <summary>
+/// فرمان تعیین مستقل قابلیت فروش و هدیه برای Offer متعلق به فروشندهٔ احرازشده.
+/// </summary>
+public sealed record SellerOfferCapabilityWriteRequest(
+    bool SaleCapable,
+    bool GiftCapable);
+
+/// <summary>
 /// فرمان ایجاد Offer روی گونهٔ Catalog؛ Party فروشنده فقط از زمینهٔ احراز می‌آید نه از بدنه.
 /// </summary>
 public sealed record SellerOfferCreateRequest(
