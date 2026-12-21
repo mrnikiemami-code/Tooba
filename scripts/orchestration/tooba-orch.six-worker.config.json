@@ -1,0 +1,199 @@
+{
+  "version": "2.0.0-preparation",
+  "status": "PREPARED_NOT_ACTIVE",
+  "activationRequires": "S11 handoff verified by the owner; see docs/opencode/tasks/TOOBA-PAPERCLIP-SIX-WORKER-OPTIMIZED-DELIVERY/TASK.md §0.2 (prepare only while another task is live).",
+  "policy": "docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md",
+  "branch": "opencode/iso-agents-002",
+  "protectedBranches": ["main", "master"],
+
+  "modelRouting": {
+    "note": "Model is pinned by role/agent identity in the role entry, never by adapter type. This file records the intent; the effective assignment lives in the single team-config source.",
+    "chiefArchitect": {
+      "role": "architect",
+      "requireModel": "gpt-6.2-sol",
+      "onUnavailable": "pause",
+      "rationale": "Fail closed. A silent downgrade to the economy model is forbidden."
+    },
+    "workers": {
+      "requireModel": "deepseek-v4.1-flash",
+      "family": "economy",
+      "rationale": "Workers never inherit Sol. An idle slot makes zero model calls."
+    }
+  },
+
+  "coordinator": {
+    "key": "coordinator",
+    "kind": "deterministic-local-service",
+    "agentId": null,
+    "adapter": null,
+    "capabilities": ["coordinator", "integration", "lease-registry", "git-lane", "build-lane", "cost-counters"],
+    "writeEnforcement": "tooba-orch-integrate (fenced integration lane only)",
+    "supersedes": "the hermes coordinator role; Hermes remains paused and out of the execution path, not deleted",
+    "makesModelCalls": false
+  },
+
+  "architect": {
+    "key": "architect",
+    "agentId": "f2bd1f05-36eb-4cad-8e07-008af4827fb1",
+    "name": "Chief Architect",
+    "adapter": "claude_local",
+    "model": "gpt-6.2-sol",
+    "capabilities": ["architect"],
+    "writeEnforcement": "read-only-review",
+    "scope": "Plan verdict before coding, independent source verdict after integration. No routine polling and no idle wakeups."
+  },
+
+  "workers": [
+    {
+      "key": "worker-a",
+      "slot": 1,
+      "agentId": "d305f81f-3684-4cb3-a013-916df4fba848",
+      "name": "Engineering Worker A",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "EXISTING",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
+      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-reuse-first", "tooba-architecture-review", "search-first", "dotnet-patterns", "csharp-testing"],
+      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json (path-scoped allow, deny on scripts/.claude/git push)"
+    },
+    {
+      "key": "worker-b",
+      "slot": 2,
+      "agentId": "7e49b2d1-f18c-4c91-85c1-1ff409ca59e1",
+      "name": "Engineering Worker B",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "EXISTING",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
+      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-reuse-first", "tooba-architecture-review", "search-first", "dotnet-patterns", "csharp-testing"],
+      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json"
+    },
+    {
+      "key": "worker-c",
+      "slot": 3,
+      "agentId": null,
+      "name": "Engineering Worker C",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
+      "skills": ["tooba-frontend-feature", "tooba-form-design", "tooba-multilingual", "tooba-reuse-first", "tooba-cqrs-ddd", "frontend-patterns"],
+      "writeEnforcement": "claude-pretooluse-hook (same as A/B)"
+    },
+    {
+      "key": "worker-d",
+      "slot": 4,
+      "agentId": null,
+      "name": "Engineering Worker D",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
+      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-architecture-review", "tooba-acceptance", "csharp-testing"],
+      "writeEnforcement": "claude-pretooluse-hook (same as A/B)"
+    },
+    {
+      "key": "worker-e",
+      "slot": 5,
+      "agentId": null,
+      "name": "Engineering Worker E",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
+      "skills": ["tooba-frontend-feature", "tooba-form-design", "tooba-multilingual", "tooba-acceptance", "frontend-patterns"],
+      "writeEnforcement": "claude-pretooluse-hook (same as A/B)"
+    },
+    {
+      "key": "worker-f",
+      "slot": 6,
+      "agentId": null,
+      "name": "Engineering Worker F",
+      "adapter": "claude_local",
+      "model": "deepseek-v4.1-flash",
+      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
+      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
+      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-parallel-planning", "tooba-acceptance", "verification-loop"],
+      "writeEnforcement": "claude-pretooluse-hook (same as A/B)"
+    }
+  ],
+
+  "scheduling": {
+    "maxConcurrentWriters": 6,
+    "capacityNotTarget": "Six slots are capacity, never a requirement to spend six ways. A task with fewer safe disjoint slices uses fewer workers.",
+    "leasePolicy": {
+      "forbidRepoWideLease": "res:repo is never granted to a product-writing slice.",
+      "forbidDuplicatePrefixes": "Two workers never share a mutable path prefix for the same job batch.",
+      "docsOnlyLeaseCannotWriteProduct": true,
+      "renewOnlyForLiveProgressingHolder": true,
+      "noAutomaticRegrant": true
+    },
+    "dependencyPolicy": {
+      "waitOnlyForConsumedReceipt": true,
+      "contractWithoutConsumerIsNotComplete": true,
+      "sharedSurfaceRule": "A shared API, registry, lockfile or schema is contract-frozen with one owner, or the slice is serialized."
+    },
+    "progressPolicy": {
+      "judgeBy": ["scoped diff including untracked", "executed gate with exit code", "meaningful artifacts", "last tool and last meaningful change", "lease age"],
+      "neverJudgeBy": ["log volume", "read or grep counts", "repeated denied paths"],
+      "checkpointMinutes": 7,
+      "onNoProgress": "Stop only the affected job safely, preserve artifacts, fix the real scope or contract blocker, reissue one narrower slice. One diagnosed retry on changed conditions, never an identical retry loop.",
+      "idleCost": "An idle worker or an idle architect makes zero periodic model calls."
+    }
+  },
+
+  "costControl": {
+    "measurementMode": "preserve existing owner setting; never silently enable budget caps",
+    "pricingUnknownIsNeverZero": true,
+    "reportPerRole": ["architect", "each worker", "coordinator"],
+    "reportFields": ["input tokens", "output tokens", "cache read", "cache write", "reported provider and upstream model", "measured wall time", "active model time", "estimated priced cost", "unknown markers"],
+    "prohibitions": [
+      "No paid skill or subscription",
+      "No new SaaS or API provider",
+      "No provider quota or billing change",
+      "No artificial model calls to warm a cache",
+      "No duplicate probe calls for model verification"
+    ]
+  },
+
+  "guards": {
+    "eightArchitectureGates": "AQ-01..08 per docs/opencode/ARCHITECT-QUALITY-GATE.md, enforced by project Skills plus the independent architect review",
+    "runtimeLeastPrivilege": {
+      "failClosedOnMissingIdentity": true,
+      "failClosedOnUnknownOrForeignHolder": true,
+      "pathlessMutatingTool": "denied, never implicitly permitted",
+      "codeExecutionTools": "denied (execute_code, run_code, eval, browser_exec, browser_eval, web_exec, python, ipython)",
+      "canonicalPathValidation": "resolve and reject traversal and links escaping the lease",
+      "protectedPaths": ["scripts/orchestration/**", ".claude/**", ".tooba-orch/**", "full Info/exclude equivalent"],
+      "selfModification": "a worker cannot alter its own policy, hook, lease or accepted evidence"
+    },
+    "gitProtection": [
+      "Only the coordinator commits and pushes through the fenced lane",
+      "Workers never run git push",
+      "Protected branches main and master are never a delivery target",
+      "Preserve unrelated dirty and untracked files; never reset, clean or stash another owner's work"
+    ]
+  },
+
+  "graphifyStandard": {
+    "rule": "Always run graphify from the repository root so its output directory stays at the root graphify-out/, which the existing .gitignore rule /graphify-out/ already covers.",
+    "forbidden": "Never run graphify with a project path inside src/ (e.g. 'graphify update src/backend/Modules'), because that creates a nested graphify-out/ that the anchored gitignore rule cannot match.",
+    "refreshPolicy": "One serialized incremental refresh after source changes. Freshness is bound to actual source and manifest, never to a stale graph.",
+    "backend": "GRAPHIFY_BACKEND=none (code-only, local, offline)"
+  },
+
+  "eccStandard": {
+    "source": "https://github.com/affaan-m/ECC",
+    "license": "MIT",
+    "adoptedRevision": "58749dcbb288910eafe63fe521fe4180beb05596",
+    "adoptionMode": "SKILL.md files only; no bundled script or hook is fetched or executed",
+    "skills": ["search-first", "dotnet-patterns", "csharp-testing", "frontend-patterns", "security-review", "verification-loop"],
+    "note": "ECC and Graphify are complementary. Neither removes the other."
+  },
+
+  "defaults": {
+    "leaseTtlSec": 1800,
+    "jobEstimateCents": 5,
+    "safetyReconcileSec": 20
+  }
+}
