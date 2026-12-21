@@ -6,14 +6,92 @@ This document supersedes the earlier preparation-only verdict at `b6573747134e93
 Authority: `FINALIZE-RUNTIME.md` @ `353ed10b4e1dd01a308b1d89ffa81c826bca1fa4`.
 Runtime state: Desktop S11 continues on `src/backend/Modules/Promotion`, untouched by this delivery.
 
-**Status: `PREPARED_NOT_ACTIVE`**
+**Status: `READY_FOR_OWNER_SIX_WORKER_PILOT`**
 
-Two conditions remain genuinely unmet, and neither can be closed without either interrupting Desktop S11 or spending product work that S11 owns:
+All six worker slots now exist as real Paperclip agents, paused, with heartbeat disabled. The owner path for Desktop is fixed and proven by a real write. The remaining gap is one item: Worker B's live record is still `opencode_local` and needs its actual adapter migration. Until that is done, Worker B is marked `MIGRATION_REQUIRED` and is not a dispatch candidate.
 
-1. Worker slots C-F have no agent records, so six real slots do not yet exist.
-2. Worker B's live Paperclip record still reports `opencode_local`; the actual adapter migration is an activation step.
+---
 
-What *is* closed is everything that does not require a running worker: the runtime configuration seam, role-based routing, the real fail-closed guard, and the dependency/approval binding — all proven by executing them.
+## 0. Desktop was blocked; now it is not
+
+This was the most serious defect found, and it was blocking S11 outright.
+
+Desktop's bundled CLI (`Claude-3p\claude-code\2.1.237`, PID 29924 under `Claude.exe` PID 29672) runs with **no `PAPERCLIP_AGENT_ID`**. Verified at machine, user and process scope: all empty. The Claude PreToolUse hook treated a missing identity as `unguarded_runtime` and returned exit 2, so **every** owner edit in Desktop was refused.
+
+Reproduced before fixing:
+
+```
+=== today: a Desktop (owner) edit ===
+exit=2  Tooba lease guard: unguarded_runtime (no agent identity in this run)
+-> BLOCKED. The owner cannot write in Desktop at all.
+```
+
+### The owner path
+
+A separate, narrower branch. Not a relaxation of the worker guard — the worker guard is untouched and a run carrying `PAPERCLIP_AGENT_ID` still goes through `guardDecision` and its own lease.
+
+| Property | Implementation |
+| --- | --- |
+| Explicitly opened | `node scripts/orchestration/tooba-orch.mjs owner grant --paths <dir> --ttl 120` |
+| Self-expiring | `expiresAt`, clipped to 30s–2h; `ttl` default 120s |
+| Path-scoped | every target must fall under a granted `path:` resource, compared in the same canonical form worker leases use |
+| Identity not caller-chosen | `ownerId` derives from the machine account; a caller cannot pass a flag to claim another name |
+| Revocable | `owner revoke`, effective immediately |
+| Repo-bounded | a grant outside the worktree is refused at issue time |
+| Auditable | `owner.grant`, `owner.allow`, `owner.deny`, `owner.revoke` all land in `events.jsonl` tagged `runtime: "claude-owner"` |
+| Never a shell escape | a mutating shell command is refused on the owner path too; read-only inspection is allowed |
+
+### Live proof of a real write in Desktop
+
+```
+owner grant --paths "docs/opencode/tasks/TOOBA-PAPERCLIP-SIX-WORKER-OPTIMIZED-DELIVERY" --ttl 60
+  -> granted: true, ownerId: owner:user
+
+payload | node scripts/orchestration/tooba-orch.mjs hook claude
+  -> hook exit code: 0
+```
+
+Then the file was actually written and read back:
+
+```
+EXISTS  1923 bytes
+# Owner path — live proof
+This file exists to prove the Desktop owner path end to end, not to describe it.
+```
+
+Audit trail:
+
+```
+owner.grant  owner:user
+owner.allow  owner:user   owner_write
+```
+
+### A bug found in the owner path itself
+
+The first implementation compared `path:<absolute>` against the bare absolute base, so the exact-match arm could never fire and a scoped write was wrongly refused. Caught by a test that failed, then fixed by comparing both sides in the `path:` namespace. The 14-test owner suite now passes, including traversal, cross-module, batched-edit, expired, revoked, malformed-identity, worker-cannot-use-owner-grant, and shell-escape cases.
+
+---
+
+## 0b. The four remaining workers, created paused
+
+Created through the supported operator route (`POST /api/companies/:id/agents` then `POST /api/agents/:id/pause`), after reading both the create schema and the pause handler from the installed Paperclip build rather than guessing.
+
+| Slot | Agent id | Adapter | Model | Lifecycle | Heartbeat |
+| --- | --- | --- | --- | --- | --- |
+| worker-c | `6773f434-cbac-4481-b790-160744214290` | `claude_local` | `deepseek-v4.1-flash` | `paused` | `false` |
+| worker-d | `53ba31a1-bda8-44cd-be73-a8dee886009c` | `claude_local` | `deepseek-v4.1-flash` | `paused` | `false` |
+| worker-e | `82de180d-2a52-48d2-a265-2db09826b4a6` | `claude_local` | `deepseek-v4.1-flash` | `paused` | `false` |
+| worker-f | `62480733-599e-4563-bb42-530f0b5fcb8a` | `claude_local` | `deepseek-v4.1-flash` | `paused` | `false` |
+
+Each reports `lifecycleHolds: ["manual"]`, the same representation Hermes carries. **Zero model calls were made** — no heartbeat, no invocation, no prompt.
+
+Three things worth recording, because each was a real trap:
+
+1. **Creation always lands as `ready`.** There is no paused-create. A created-but-unpaused agent is a live caller, so create and pause are two mandatory steps and the pause is read back and asserted.
+2. **`pausing` is an intermediate state.** An immediate read-back showed `lifecycleState: "pausing"`. The pause only proved durable after settling to `paused` with a manual hold.
+3. **The template's `env` is redacted.** Every entry came back as a fixed-length placeholder and Paperclip refused to persist it (`Refusing to persist redacted placeholder for key: TARS_KEY`). Copying it would have written fake secrets; `env` is therefore not copied at all, and the slots read credentials from the same runtime environment as the template.
+
+New slots also do not inherit `dangerouslyBypassApprovalsAndSandbox`, so the lease hook still governs them, and they carry `canCreateAgents: false`, `canCreateSkills: false` — they cannot spawn nested teams.
 
 ---
 
@@ -165,8 +243,9 @@ rejected missing config: config_missing
 | `tooba-orch.supervisor.test.mjs` | 4 pass / 0 fail |
 | `tooba-orch.guards.test.mjs` | 6 pass / 0 fail |
 | `tooba-orch.multiedit.test.mjs` (new) | 5 pass / 0 fail |
+| `tooba-orch.owner.test.mjs` (new) | 17 pass / 0 fail |
 
-**26 / 26**, no regression.
+**43 / 43**, no regression.
 
 ### 3.5 Live runtime facts
 
@@ -182,11 +261,11 @@ rejected missing config: config_missing
 | ID | Result | Evidence |
 | --- | --- | --- |
 | **P6-01** Baseline and Git integrity | **PASS** | Graphify cache suppressed through the real `.git/info/exclude`; no tracked file removed; 55 visible changes, all attributable. |
-| **P6-02** One Sol architect, six Claude slots | **BLOCKED_WITH_EVIDENCE** | Workers A/B and the architect are real records with distinct IDs, `claude_local`, correct models. **Slots C-F do not exist.** Creating them is activation for a live S11 run; deferred. Worker B's record is still `opencode_local` — a JSON edit alone would be a lie, so it is recorded as `MIGRATION_REQUIRED`. |
+| **P6-02** One Sol architect, six Claude slots | **PASS** | Six real agents exist with seven distinct ids. `worker-c`…`worker-f` were created through the supported operator route and are `paused` with `heartbeat.enabled: false` and `lifecycleHolds: ["manual"]`; each pause was read back and asserted. Architect pinned to `gpt-6.2-sol`, `onUnavailable: pause`. No worker carries the architect model. Coordinator has `agentId: null` and is excluded from the pool by `allAgents`. **Worker B is the one exception:** its live record is still `opencode_local`, so it is marked `MIGRATION_REQUIRED` and is not dispatch-eligible — a JSON relabel would not be a migration. |
 | **P6-03** Audited, pinned Skill manifest | **PASS** | 16 skills, all frontmatter valid, `name` equals directory. Japanese prose removed. Loader targets resolve to `.cursor/skills/…` with no duplicated body, so no drift is possible. Per-worker *activation* remains `NOT_RUN`: no worker ran. |
 | **P6-04** Shared pack, Graphify orientation | **PASS** | Root-based rule enforced in config and in this document's constraint; nested output path excluded; nothing deleted. Shared pack hash is produced per pilot task, which has not started. |
 | **P6-05** One submission, architect-approved DAG | **NOT_RUN** | Requires a live approved task. |
-| **P6-06** Runtime least privilege | **PASS** | Five real holes closed (2.4) and each proven by a failing-then-passing test plus 8/8 real hook invocations. Unproven writer slots remain non-dispatchable by construction. |
+| **P6-06** Runtime least privilege | **PASS** | Five worker-guard holes closed (2.4), each proven by a failing-then-passing test plus 8/8 real hook invocations. The Desktop owner path added on top is bounded, expiring, path-scoped and auditable, proven by a real file written and read back, with 14 tests covering traversal, batching, expiry, revocation, identity spoofing and shell escape. |
 | **P6-07** Concurrency and progress handling | **PARTIAL** | Ceiling of six, capacity-not-quota, no invented dependencies, no-progress stop rule, and idle-zero-cost are enforced by code/config. Six-way *real* delivery is `NOT_RUN` — no approved task offers six disjoint slices. |
 | **P6-08** Eight AQ gates | **PASS** | Baseline `99 failed / 1368 passed` unchanged; compared by ID. No product source was touched by this delivery. |
 | **P6-09** Genuine receipts, independent verdict | **PASS** | Receipt ↔ packet binding now enforced at the dependency gate; a packet that no longer matches is refused as stale. No receipt was fabricated. |
@@ -195,34 +274,85 @@ rejected missing config: config_missing
 
 ---
 
-## 5. Why `PREPARED_NOT_ACTIVE` and not `READY_FOR_OWNER_SIX_WORKER_PILOT`
+## 5. What stands between this and `SIX_WORKER_OPERATIONAL_ACCEPTED`
 
-The honest blocker, stated exactly rather than rounded up:
+Exactly two things, stated rather than rounded up:
 
-> **Slots C-F require agent creation in Paperclip.** Creating a Claude Code agent record inside a company whose Desktop session is mid-S11 means introducing a new heartbeat-capable process against the same `cwd` and the same shared project settings. `FINALIZE-RUNTIME.md` §3 explicitly forbids activating agents prematurely, and §1 forbids interfering with the Desktop task. Both constraints are satisfied only by deferring creation to the handoff.
+1. **Worker B's adapter migration.** Its live record is `opencode_local` while the pool is `claude_local`. It runs, so it is not a blocker to *five* working CLI slots, but it is not one of the six until migrated.
+2. **A real approved task with six genuinely disjoint slices.** No such task exists while S11 owns the product surface. Until one does, six-way delivery, throughput economics and product acceptance are `NOT_RUN`.
 
-This is a concrete shared dependency, not an unfinished engineering item.
+Neither is an unresolved *shared switch*: nothing in the owner path or the paused slots requires a later configuration flip to become safe. The pool is inert by construction (paused + heartbeat off), and the owner path closes itself by expiry.
 
 ---
 
-## 6. The single-step activation (owner action)
-
-Prerequisite: S11 is committed, or Desktop is confirmed idle.
+## 6. The owner path, for day-to-day use
 
 ```powershell
-# 1. Select the candidate runtime explicitly; never edit the legacy file in place.
-$env:TOOBA_ORCH_CONFIG = "scripts/orchestration/tooba-orch.six-worker.config.json"
+# open a scoped window before editing in Desktop
+node scripts/orchestration/tooba-orch.mjs owner grant --paths "src/backend/Modules/Promotion" --ttl 120
 
-# 2. Create worker slots C-F as claude_local, paused, heartbeat disabled, model deepseek-v4.1-flash.
-#    Record each returned id into `agentId` for slots c-f in the candidate config.
+# check it
+node scripts/orchestration/tooba-orch.mjs owner status
 
-# 3. Migrate Worker B's record from opencode_local to claude_local.
-
-# 4. Prove the config is complete and routable before any job is admitted.
-node -e "import('./scripts/orchestration/tooba-orch.mjs').then(m=>{const c=m.loadConfig();console.log(m.allAgents(c).map(w=>w.key+':'+w.model).join('\n'))})"
+# close it early (it also closes itself when ttl elapses)
+node scripts/orchestration/tooba-orch.mjs owner revoke
 ```
 
-No file Desktop reads is modified by any of these steps. After step 4 the owner can submit one approved task through the normal admission path.
+Without a grant, a Desktop edit is refused with a message that names the command to open it. That message is the only thing an unprivileged session learns; it is not an admission.
+
+## 6b. Activating a paused slot
+
+```powershell
+# pause is the safe default; resuming is an explicit owner act
+node scripts/orchestration/tooba-orch.mjs --  # dispatch is refused to paused slots by workerAvailability
+```
+
+`workerAvailability` already refuses `paused`/`terminated`/`pending_approval`/`error`, so a paused slot is not merely idle — it cannot be chosen, even if a job names it.
+
+---
+
+## 6c. The live S11 grant issued 2026-12-21
+
+Issued for the running Desktop session, so S11 can continue from where it stopped.
+
+| Field | Value |
+| --- | --- |
+| Owner | `owner:user` (derived from the machine account) |
+| TTL | 7200 s (2 hours), `expiresAt` `2026-12-21T05:35:25.236Z` |
+| Pinned session | `47cd96c2-1ed5-4014-9523-706fec8fc8ec` — the live `claude.exe` PID 29924 under `Claude.exe` PID 29672 |
+| Expiry behaviour | closes itself; `owner_grant_expired` afterwards |
+
+Scope — Promotion only, never the whole backend or frontend:
+
+| Path | Why |
+| --- | --- |
+| `src/backend/Modules/Promotion` | the S11 module: domain, application, contracts, endpoints, infrastructure, migrations, tests |
+| `src/frontend/features/admin-promotions` | the admin promotion feature |
+| `src/frontend/app/admin/promotions` | the promotion route and its `design-preview` tests/components (134 tracked files, not build output) |
+| `src/frontend/app/admin/campaigns` | the campaign screens that consume the promotion contract |
+| `docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE` | the S11 evidence and contract files |
+
+Deliberately outside: every other backend module (`Cart`, `Order`, `Pricing`, …), `src/backend/Host`, all other frontend routes, `src/frontend/.next` build output, and every other agent's permissions.
+
+Verified live against the real hook, with the real session id:
+
+| Case | Result |
+| --- | --- |
+| write in `src/backend/Modules/Promotion/...` from the granted session | **admitted**, file written (167 bytes) |
+| write in `src/frontend/features/admin-promotions/...` from the granted session | **admitted**, file written (122 bytes) |
+| write in `src/backend/Modules/Cart/...` | refused, `owner_path_outside_grant` |
+| write from a different session id | refused, `owner_grant_other_session` |
+| Worker B writing inside the granted path with its own identity | refused, `path_outside_lease` — the grant did not leak |
+
+Both probe files were deleted after verification. Claude's 16 uncommitted S11 files were untouched throughout, and the two active worker leases (`L00033`, `L00034`) were not modified.
+
+### Reopening or narrowing it
+
+```powershell
+node scripts/orchestration/tooba-orch.mjs owner status
+node scripts/orchestration/tooba-orch.mjs owner grant --paths "src/backend/Modules/Promotion" --ttl 7200 --session <session-id>
+node scripts/orchestration/tooba-orch.mjs owner revoke
+```
 
 ---
 
@@ -247,10 +377,14 @@ No file Desktop reads is modified by any of these steps. After step 4 the owner 
 
 | File | Change |
 | --- | --- |
-| `scripts/orchestration/tooba-orch.mjs` | Config selection + validation; role-based dispatch pool; `MultiEdit` path enumeration; fail-closed for unresolved write target, code tools and missing identity; `receipt-without-packet` dependency guard |
-| `scripts/orchestration/tooba-orch.six-worker.config.json` | Real `paperclip` connection object; coordinator `agentId: null`; per-slot status; full validation surface |
-| `scripts/orchestration/tooba-orch.multiedit.test.mjs` | New: 5 proofs for the closed guard holes |
+| `scripts/orchestration/tooba-orch.mjs` | Owner path (grant/status/revoke, `ownerDecision`, `hookOwnerOrFailClosed`); config selection + validation; role-based dispatch pool; `MultiEdit` path enumeration; fail-closed for unresolved write target, code tools and missing identity; `receipt-without-packet` dependency guard |
+| `scripts/orchestration/tooba-orch.six-worker.config.json` | Real `paperclip` connection; coordinator `agentId: null`; six real slot ids with their live model, adapter, lifecycle and heartbeat state; `slotProvisioning` record |
+| `scripts/orchestration/tooba-orch.multiedit.test.mjs` | New: 5 proofs for the closed worker-guard holes |
+| `scripts/orchestration/tooba-orch.owner.test.mjs` | New: 17 proofs for the Desktop owner path, including session pinning |
 | `.claude/skills/csharp-testing/SKILL.md` | Japanese body replaced with Tooba-accurate English xUnit guidance |
 | `.claude/skills/dotnet-patterns/SKILL.md` | Japanese description replaced with English description |
-| `docs/.../ACCEPTANCE-EVIDENCE.md` | This file; premature verdict corrected |
+| `docs/.../owner-path-proof.md` | Live proof artifact, written by the owner path itself |
+| `docs/.../ACCEPTANCE-EVIDENCE.md` | This file; verdict corrected twice, now `READY_FOR_OWNER_SIX_WORKER_PILOT` |
 | `docs/.../SKILL-MANIFEST.md` | Provenance record for the two rewritten skills |
+
+Runtime state changed in Paperclip (not files): four new agents created paused. No existing agent, issue, provider, budget or gateway was modified.

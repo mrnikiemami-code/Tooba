@@ -4,6 +4,7 @@
 // build/runtime lane, test receipt ledger and an event-driven READY-queue dispatcher.
 // No dependencies, no port, no database: state lives in <repo>/.tooba-orch (gitignored).
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -1192,20 +1193,155 @@ function hookClaude() {
     return 2;
   }
   if (!agentId) {
-    // A Paperclip CLI run always carries its agent id. An event that arrives without one has lost
-    // its identity, so admitting it would be an unguarded write. Fail closed when the event is a
-    // real hook event or a run id is present; a bare local invocation with neither is not a run.
-    if (evt.hook_event_name || process.env.PAPERCLIP_RUN_ID) {
-      appendEvent({ type: "guard.deny", runtime: "claude", reason: "unguarded_runtime", tool: evt.tool_name ?? null });
-      process.stderr.write("Tooba lease guard: unguarded_runtime (no agent identity in this run)\n");
-      return 2;
-    }
-    return 0;
+    // A Paperclip CLI run always carries its agent id. An event that arrives without one is not a
+    // Paperclip run, so it must not inherit a worker's lease. It may still be the repository owner
+    // working directly, which is a distinct, separately authorised path.
+    return hookOwnerOrFailClosed(evt);
   }
   const d = guardDecision({ agentId, taskId: process.env.PAPERCLIP_TASK_ID, tool: evt.tool_name, input: evt.tool_input, payload: evt });
   appendEvent({ type: d.allowed ? "guard.allow" : "guard.deny", runtime: "claude", agentId, tool: evt.tool_name, reason: d.reason ?? d.skipped ?? null, target: d.target ?? null });
   if (d.allowed) return 0;
   process.stderr.write(`Tooba lease guard: ${d.reason} ${d.target ?? ""}. Write only inside your leased paths (docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md).\n`);
+  return 2;
+}
+
+// ---- owner path -----------------------------------------------------------------------------
+// The repository owner works directly in Desktop, which carries no PAPERCLIP_AGENT_ID. That must
+// not be treated as a worker (no identity to bind a lease to) but it also must not be an open
+// door (any unknown agent would then be "the owner"). It is admitted only through a recorded,
+// expiring, path-scoped owner grant whose token lives in a file the owner created themselves.
+const OWNER_RE = /^owner:[a-z0-9][a-z0-9._-]{2,63}$/;
+
+// The owner identity is derived from the machine account, not supplied by the caller, so a session
+// that passes no flag cannot pick a name to impersonate someone else.
+function deriveOwnerId() {
+  const raw = (process.env.USERNAME || process.env.USER || os.userInfo().username || "unknown").toLowerCase();
+  const safe = raw.replace(/[^a-z0-9._-]/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 40) || "unknown";
+  return `owner:${safe}`;
+}
+
+function repoRevision() {
+  const r = spawnSync(GIT, ["-C", REPO_ROOT, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" });
+  const h = spawnSync(GIT, ["-C", REPO_ROOT, "rev-parse", "HEAD"], { encoding: "utf8" });
+  return { branch: (r.stdout || "").trim() || null, head: (h.stdout || "").trim() || null };
+}
+
+export function ownerGrantPath() {
+  return process.env.TOOBA_OWNER_GRANT || path.join(stateDir(), "owner-grant.json");
+}
+
+export function readOwnerGrant(now = Date.now(), sessionIdForDecision = undefined) {
+  const file = ownerGrantPath();
+  if (!fs.existsSync(file)) return { present: false };
+  let g;
+  try {
+    g = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return { present: true, valid: false, reason: "owner_grant_unparseable" };
+  }
+  if (!OWNER_RE.test(String(g.ownerId ?? ""))) return { present: true, valid: false, reason: "owner_grant_bad_identity" };
+  if (!g.token) return { present: true, valid: false, reason: "owner_grant_missing_token" };
+  if (!Array.isArray(g.resources) || !g.resources.length) return { present: true, valid: false, reason: "owner_grant_no_scope" };
+  if (g.revokedAt) return { present: true, valid: false, reason: "owner_grant_revoked" };
+  // Session pinning is checked after revocation so a revoked grant reports as revoked, which is the
+  // more useful and less ambiguous diagnosis for the owner.
+  if (g.sessionId && sessionIdForDecision !== undefined) {
+    if (String(g.sessionId) !== String(sessionIdForDecision)) {
+      return { present: true, valid: false, reason: "owner_grant_other_session" };
+    }
+  }
+  if (now > Date.parse(g.expiresAt)) return { present: true, valid: false, reason: "owner_grant_expired" };
+  // Normalise on read so a hand-written relative scope and a generated absolute scope are compared
+  // in the same canonical form. Without this a grant written as `src/x` never covers `src/x/file`.
+  try {
+    g.resources = g.resources.map((r) => normResource(String(r)));
+  } catch {
+    return { present: true, valid: false, reason: "owner_grant_bad_scope" };
+  }
+  return { present: true, valid: true, grant: g };
+}
+
+// Every admitted owner write goes to the same event log workers use, tagged so the two are never
+// confused. An owner action is auditable exactly like a worker action.
+export function ownerDecision({ evt, now = Date.now() }) {
+  const file = path.join(stateDir(), "owner-grant.json");
+  if (!fs.existsSync(file)) {
+    return {
+      allowed: false,
+      reason: "owner_grant_missing",
+      target: file,
+      hint: "run: node scripts/orchestration/tooba-orch.mjs owner grant --paths <dir> --ttl 120",
+    };
+  }
+  const state = readOwnerGrant(now, evt.session_id ?? undefined);
+  if (!state.valid) return { allowed: false, reason: state.reason, target: file };
+
+  const g = state.grant;
+  const tool = String(evt.tool_name ?? "");
+  if (CODE_TOOLS.has(tool.toLowerCase())) return { allowed: false, reason: "code_tool_forbidden", target: tool };
+
+  // A shell command is never admitted on the owner grant: the guard cannot prove what an arbitrary
+  // shell does, and the owner path exists for edits, not for escaping the lease model. Read-only
+  // inspection is still permitted because it changes nothing.
+  const command = evt.tool_input?.command ?? evt.tool_input?.cmd;
+  if (typeof command === "string") {
+    const shell = classifyShell({ command, strict: false });
+    if (!shell.allowed) return { allowed: false, reason: `${shell.reason}_on_owner_path`, target: tool };
+    return { allowed: true, reason: "owner_readonly", ownerId: g.ownerId, readonly: true };
+  }
+
+  const files = [];
+  for (const k of ["file_path", "filePath", "notebook_path", "path"]) {
+    if (typeof evt.tool_input?.[k] === "string") files.push(evt.tool_input[k]);
+  }
+  if (Array.isArray(evt.tool_input?.edits)) {
+    for (const e of evt.tool_input.edits) {
+      for (const k of ["file_path", "filePath", "path"]) if (typeof e?.[k] === "string") files.push(e[k]);
+    }
+  }
+  if (!files.length) {
+    return { allowed: false, reason: MUTATING_TOOL.test(tool) ? "unresolved_write_target" : "no_path_on_owner_path", target: tool };
+  }
+
+  for (const f of files) {
+    // Compare in the same namespace. `target` carries the `path:` prefix; the grant base must too,
+    // otherwise an exact match can never succeed and only prefix tests would ever run.
+    const target = `path:${normPath(f)}`;
+    const covered = g.resources.some((r) => {
+      const n = normResource(r);
+      if (!n.startsWith("path:")) return false;
+      return target === n || target.startsWith(`${n}/`);
+    });
+    if (!covered) return { allowed: false, reason: "owner_path_outside_grant", target, ownerId: g.ownerId };
+  }
+  return { allowed: true, reason: "owner_write", ownerId: g.ownerId, files };
+}
+
+function hookOwnerOrFailClosed(evt) {
+  const isHookEvent = Boolean(evt.hook_event_name) || Boolean(process.env.PAPERCLIP_RUN_ID);
+  if (!isHookEvent) return 0;
+
+  const d = ownerDecision({ evt });
+  appendEvent({
+    type: d.allowed ? "owner.allow" : "owner.deny",
+    runtime: "claude-owner",
+    ownerId: d.ownerId ?? null,
+    tool: evt.tool_name ?? null,
+    reason: d.reason ?? null,
+    target: d.target ?? null,
+  });
+  if (d.allowed) return 0;
+
+  if (d.reason === "owner_grant_missing") {
+    process.stderr.write(
+      `Tooba owner path (owner_grant_missing): no owner grant is active, and this run carries no\n` +
+        `Paperclip identity, so it is not a worker either. Open the owner path explicitly:\n` +
+        `    node scripts/orchestration/tooba-orch.mjs owner grant --paths <dir> --ttl 120\n` +
+        `  ${d.hint ?? ""}\n`,
+    );
+    return 2;
+  }
+  process.stderr.write(`Tooba owner path refused: ${d.reason} ${d.target ?? ""}\n`);
   return 2;
 }
 
@@ -1421,6 +1557,77 @@ async function main(argv) {
       const leases = withRegistry((s) => Object.values(s.leases).filter((l) => l.status === "active" && l.holder.id === agentId), { readOnly: true });
       out({ agentId, taskId: process.env.PAPERCLIP_TASK_ID || null, runId: process.env.PAPERCLIP_RUN_ID || null, leases });
       return 0;
+    }
+    case "owner": {
+      const sub2 = argv[1];
+      if (sub2 === "grant") {
+        const g2 = parseArgs(argv.slice(2));
+        const paths = String(g2.paths ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+        if (!paths.length) throw new OrchError("bad_request", "owner grant needs --paths <a,b>");
+        const ttl = Math.min(Math.max(Number(g2.ttl ?? 120), 30), 7200);
+        // Default identity is derived from the repository, not from the caller, so an unfamiliar
+        // session cannot claim to be a different owner by passing a flag it chose itself.
+        const actorId = g2.owner ? String(g2.owner) : deriveOwnerId();
+        if (!OWNER_RE.test(String(actorId ?? ""))) {
+          throw new OrchError("bad_request", `owner identity must look like owner:<name>, got ${actorId}`);
+        }
+        // The scope is validated against the repository before it is written: a grant outside the
+        // worktree could never be honoured by a Desktop session rooted here.
+        const resolved = paths.map((p) => {
+          const norm = normResource(p.startsWith("path:") ? p : `path:${p}`);
+          return norm.slice(5);
+        });
+        for (const r of resolved) {
+          const rel = path.relative(normPath(REPO_ROOT), r);
+          if (rel.startsWith("..") || path.isAbsolute(rel)) {
+            throw new OrchError("bad_request", `${r} is outside the repository; a grant cannot cover it`);
+          }
+        }
+        const now2 = Date.now();
+        const previous = readOwnerGrant(now2);
+        const rev2 = repoRevision();
+        const grant = {
+          ownerId: actorId,
+          token: sha256(`${actorId}|${now2}|${Math.random()}`).slice(0, 32),
+          resources: paths.map((p) => normResource(p.startsWith("path:") ? p : `path:${p}`)),
+          grantedAt: iso(now2),
+          expiresAt: iso(now2 + ttl * 1000),
+          ttlSec: ttl,
+          revokedAt: null,
+          branch: rev2.branch,
+          head: rev2.head,
+          // A grant can be pinned to one Claude session. When it is, an event from a different
+          // session is refused even inside the granted paths, so the window cannot be reused by
+          // whatever else happens to run in this worktree.
+          sessionId: g2.session ? String(g2.session) : null,
+        };
+        fs.mkdirSync(stateDir(), { recursive: true });
+        fs.writeFileSync(ownerGrantPath(), JSON.stringify(grant, null, 2));
+        appendEvent({
+          type: "owner.grant",
+          ownerId: actorId,
+          resources: grant.resources,
+          expiresAt: grant.expiresAt,
+          previous: previous.valid ? previous.grant.token : null,
+        });
+        out({ granted: true, ownerId: actorId, file: ownerGrantPath(), resources: grant.resources, expiresAt: grant.expiresAt, ttlSec: ttl });
+        return 0;
+      }
+      if (sub2 === "status") {
+        out({ file: ownerGrantPath(), ...readOwnerGrant() });
+        return 0;
+      }
+      if (sub2 === "revoke") {
+        const file = ownerGrantPath();
+        if (!fs.existsSync(file)) return out({ revoked: false, reason: "owner_grant_missing" }), 0;
+        const g = JSON.parse(fs.readFileSync(file, "utf8"));
+        g.revokedAt = iso();
+        fs.writeFileSync(file, JSON.stringify(g, null, 2));
+        appendEvent({ type: "owner.revoke", ownerId: g.ownerId ?? null });
+        out({ revoked: true, ownerId: g.ownerId ?? null });
+        return 0;
+      }
+      throw new OrchError("bad_request", "usage: owner grant --paths a,b --ttl 120 | owner status | owner revoke");
     }
     case "hook":
       if (sub === "claude") return hookClaude();

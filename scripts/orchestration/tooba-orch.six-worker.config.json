@@ -4,15 +4,16 @@
   "activationRequires": "Owner-safe handoff: select this file with TOOBA_ORCH_CONFIG, create agent records for worker slots C-F (paused, heartbeat disabled), and confirm Desktop S11 is not relying on the shared CLI settings source being changed.",
   "policy": "docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md",
   "branch": "opencode/iso-agents-002",
-  "protectedBranches": ["main", "master"],
-
+  "protectedBranches": [
+    "main",
+    "master"
+  ],
   "paperclip": {
     "apiUrl": "http://127.0.0.1:3100/api",
     "companyId": "0b24f9ef-2302-4d53-bc05-df7dbdfd6480",
     "projectId": "e629d64c-05ad-4269-961d-40cb3a754c71",
     "projectWorkspaceId": "a9ab4735-f705-413b-a4a9-a9c882955d09"
   },
-
   "modelRouting": {
     "pinnedBy": "role identity in the role entry, never by adapter type",
     "chiefArchitect": {
@@ -26,17 +27,22 @@
       "rationale": "Workers never inherit Sol. An idle slot makes zero model calls."
     }
   },
-
   "coordinator": {
     "key": "coordinator",
     "agentId": null,
     "kind": "deterministic-local-service",
-    "capabilities": ["coordinator", "integration", "lease-registry", "git-lane", "build-lane", "cost-counters"],
+    "capabilities": [
+      "coordinator",
+      "integration",
+      "lease-registry",
+      "git-lane",
+      "build-lane",
+      "cost-counters"
+    ],
     "writeEnforcement": "tooba-orch-integrate (fenced integration lane only)",
     "supersedes": "the hermes coordinator role; Hermes stays paused and out of the execution path, not deleted",
     "makesModelCalls": false
   },
-
   "architect": {
     "key": "architect",
     "agentId": "f2bd1f05-36eb-4cad-8e07-008af4827fb1",
@@ -44,10 +50,11 @@
     "adapter": "claude_local",
     "model": "gpt-6.2-sol",
     "status": "EXISTING",
-    "capabilities": ["architect"],
+    "capabilities": [
+      "architect"
+    ],
     "writeEnforcement": "read-only-review"
   },
-
   "workers": [
     {
       "key": "worker-a",
@@ -57,73 +64,172 @@
       "adapter": "claude_local",
       "model": "deepseek-v4.1-flash",
       "status": "EXISTING",
-      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
-      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-reuse-first", "tooba-architecture-review", "search-first", "dotnet-patterns", "csharp-testing"],
-      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json"
+      "capabilities": [
+        "text",
+        "repo-read",
+        "repo-write-scratch",
+        "graphify",
+        "ecc",
+        "tests",
+        "claude-hook"
+      ],
+      "skills": [
+        "tooba-backend-feature",
+        "tooba-cqrs-ddd",
+        "tooba-reuse-first",
+        "tooba-architecture-review",
+        "search-first",
+        "dotnet-patterns",
+        "csharp-testing"
+      ],
+      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json",
+      "lifecycle": "ready",
+      "heartbeat": false
     },
     {
       "key": "worker-b",
       "slot": 2,
       "agentId": "7e49b2d1-f18c-4c91-85c1-1ff409ca59e1",
       "name": "Engineering Worker B",
-      "adapter": "claude_local",
-      "model": "deepseek-v4.1-flash",
+      "adapter": "opencode_local",
+      "model": "metisdeepseek/deepseek-v4.1-flash",
       "status": "MIGRATION_REQUIRED",
-      "migrationNote": "Record still reports opencode_local in Paperclip. The adapter must actually be changed to claude_local; relabelling this JSON alone is not a migration.",
-      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
-      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-reuse-first", "tooba-architecture-review", "search-first", "dotnet-patterns", "csharp-testing"],
-      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json"
+      "migrationNote": "Live record reports opencode_local; the adapter migration is still required. Relabelling this JSON is not a migration.",
+      "capabilities": [
+        "text",
+        "repo-read",
+        "repo-write-scratch",
+        "graphify",
+        "ecc",
+        "tests",
+        "claude-hook"
+      ],
+      "skills": [
+        "tooba-backend-feature",
+        "tooba-cqrs-ddd",
+        "tooba-reuse-first",
+        "tooba-architecture-review",
+        "search-first",
+        "dotnet-patterns",
+        "csharp-testing"
+      ],
+      "writeEnforcement": "claude-pretooluse-hook:.claude/settings.json + .claude/settings.local.json",
+      "lifecycle": "ready",
+      "heartbeat": false
     },
     {
       "key": "worker-c",
       "slot": 3,
-      "agentId": null,
+      "agentId": "6773f434-cbac-4481-b790-160744214290",
       "name": "Engineering Worker C",
       "adapter": "claude_local",
       "model": "deepseek-v4.1-flash",
-      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
-      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
-      "skills": ["tooba-frontend-feature", "tooba-form-design", "tooba-multilingual", "tooba-reuse-first", "frontend-patterns"],
-      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)"
+      "status": "EXISTING",
+      "capabilities": [
+        "text",
+        "repo-read",
+        "repo-write-scratch",
+        "graphify",
+        "ecc",
+        "tests",
+        "claude-hook"
+      ],
+      "skills": [
+        "tooba-frontend-feature",
+        "tooba-form-design",
+        "tooba-multilingual",
+        "tooba-reuse-first",
+        "frontend-patterns"
+      ],
+      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
+      "lifecycle": "paused",
+      "heartbeat": false
     },
     {
       "key": "worker-d",
       "slot": 4,
-      "agentId": null,
+      "agentId": "53ba31a1-bda8-44cd-be73-a8dee886009c",
       "name": "Engineering Worker D",
       "adapter": "claude_local",
       "model": "deepseek-v4.1-flash",
-      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
-      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
-      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-architecture-review", "tooba-acceptance", "csharp-testing"],
-      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)"
+      "status": "EXISTING",
+      "capabilities": [
+        "text",
+        "repo-read",
+        "repo-write-scratch",
+        "graphify",
+        "ecc",
+        "tests",
+        "claude-hook"
+      ],
+      "skills": [
+        "tooba-backend-feature",
+        "tooba-cqrs-ddd",
+        "tooba-architecture-review",
+        "tooba-acceptance",
+        "csharp-testing"
+      ],
+      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
+      "lifecycle": "paused",
+      "heartbeat": false
     },
     {
       "key": "worker-e",
       "slot": 5,
-      "agentId": null,
+      "agentId": "82de180d-2a52-48d2-a265-2db09826b4a6",
       "name": "Engineering Worker E",
       "adapter": "claude_local",
       "model": "deepseek-v4.1-flash",
-      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
-      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
-      "skills": ["tooba-frontend-feature", "tooba-form-design", "tooba-multilingual", "tooba-acceptance", "frontend-patterns"],
-      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)"
+      "status": "EXISTING",
+      "capabilities": [
+        "text",
+        "repo-read",
+        "repo-write-scratch",
+        "graphify",
+        "ecc",
+        "tests",
+        "claude-hook"
+      ],
+      "skills": [
+        "tooba-frontend-feature",
+        "tooba-form-design",
+        "tooba-multilingual",
+        "tooba-acceptance",
+        "frontend-patterns"
+      ],
+      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
+      "lifecycle": "paused",
+      "heartbeat": false
     },
     {
       "key": "worker-f",
       "slot": 6,
-      "agentId": null,
+      "agentId": "62480733-599e-4563-bb42-530f0b5fcb8a",
       "name": "Engineering Worker F",
       "adapter": "claude_local",
       "model": "deepseek-v4.1-flash",
-      "status": "SLOT_TO_CREATE_AT_ACTIVATION",
-      "capabilities": ["text", "repo-read", "repo-write-scratch", "graphify", "ecc", "tests", "claude-hook"],
-      "skills": ["tooba-backend-feature", "tooba-cqrs-ddd", "tooba-parallel-planning", "tooba-acceptance", "verification-loop"],
-      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)"
+      "status": "EXISTING",
+      "capabilities": [
+        "text",
+        "repo-read",
+        "repo-write-scratch",
+        "graphify",
+        "ecc",
+        "tests",
+        "claude-hook"
+      ],
+      "skills": [
+        "tooba-backend-feature",
+        "tooba-cqrs-ddd",
+        "tooba-parallel-planning",
+        "tooba-acceptance",
+        "verification-loop"
+      ],
+      "writeEnforcement": "claude-pretooluse-hook (isolated settings source)",
+      "lifecycle": "paused",
+      "heartbeat": false
     }
   ],
-
   "scheduling": {
     "maxConcurrentWriters": 6,
     "capacityNotTarget": "Six slots are capacity, never a requirement to spend six ways.",
@@ -139,18 +245,30 @@
       "contractWithoutConsumerIsNotComplete": true
     },
     "progressPolicy": {
-      "judgeBy": ["scoped tracked and untracked diff", "executed gate with exit code", "meaningful artifacts", "lease age"],
-      "neverJudgeBy": ["log volume", "read or grep counts", "repeated denied paths"],
+      "judgeBy": [
+        "scoped tracked and untracked diff",
+        "executed gate with exit code",
+        "meaningful artifacts",
+        "lease age"
+      ],
+      "neverJudgeBy": [
+        "log volume",
+        "read or grep counts",
+        "repeated denied paths"
+      ],
       "checkpointMinutes": 7,
       "onNoProgress": "Stop only the affected job safely, preserve artifacts, fix the real blocker, reissue one narrower slice.",
       "idleCost": "An idle worker or architect makes zero periodic model calls."
     }
   },
-
   "costControl": {
     "measurementMode": "preserve existing owner setting; never silently enable budget caps",
     "pricingUnknownIsNeverZero": true,
-    "reportPerRole": ["architect", "each worker", "coordinator"],
+    "reportPerRole": [
+      "architect",
+      "each worker",
+      "coordinator"
+    ],
     "prohibitions": [
       "No paid skill or subscription",
       "No new SaaS or API provider",
@@ -158,7 +276,6 @@
       "No artificial model calls to warm a cache"
     ]
   },
-
   "guards": {
     "eightArchitectureGates": "AQ-01..08 per docs/opencode/ARCHITECT-QUALITY-GATE.md",
     "runtimeLeastPrivilege": {
@@ -174,24 +291,39 @@
       "Preserve unrelated dirty and untracked files"
     ]
   },
-
   "graphifyStandard": {
     "rule": "Always run graphify from the repository root so output lands in the root graphify-out/, which the .gitignore rule /graphify-out/ covers.",
     "forbidden": "Never run graphify with a project path inside src/, which creates a nested graphify-out/ the anchored rule cannot match.",
     "backend": "GRAPHIFY_BACKEND=none"
   },
-
   "eccStandard": {
     "source": "https://github.com/affaan-m/ECC",
     "license": "MIT",
     "adoptedRevision": "58749dcbb288910eafe63fe521fe4180beb05596",
     "adoptionMode": "SKILL.md only; no bundled script or hook fetched or executed",
-    "skills": ["search-first", "dotnet-patterns", "csharp-testing", "frontend-patterns", "security-review", "verification-loop"]
+    "skills": [
+      "search-first",
+      "dotnet-patterns",
+      "csharp-testing",
+      "frontend-patterns",
+      "security-review",
+      "verification-loop"
+    ]
   },
-
   "defaults": {
     "leaseTtlSec": 1800,
     "jobEstimateCents": 5,
     "safetyReconcileSec": 20
+  },
+  "slotProvisioning": {
+    "created": [
+      "worker-c",
+      "worker-d",
+      "worker-e",
+      "worker-f"
+    ],
+    "createdAt": "2026-12-21T03:31:49.452Z",
+    "state": "created directly paused with heartbeat disabled; lifecycleHolds=[manual]; zero model calls made",
+    "note": "Creation lands as ready, so each slot was paused immediately and the pause was read back and asserted before being recorded here."
   }
 }
