@@ -1784,7 +1784,26 @@ async function main(argv) {
         return 0;
       }
       if (sub2 === "status") {
-        out({ file: ownerGrantPath(), ...readOwnerGrant() });
+        // `readOwnerGrant` without a session id reports a pinned grant as `session_required`, which
+        // is correct for a decision but actively misleading as a status read: an operator checking
+        // the grant sees "invalid" while Desktop is being admitted normally. Status therefore
+        // reports validity apart from the pin and states the pin separately.
+        const file = ownerGrantPath();
+        if (!fs.existsSync(file)) return out({ file, present: false }), 0;
+        const g = JSON.parse(fs.readFileSync(file, "utf8"));
+        const ttlExpired = Date.now() > Date.parse(g.expiresAt);
+        out({
+          file,
+          present: true,
+          valid: !g.revokedAt && !ttlExpired,
+          reason: g.revokedAt ? "owner_grant_revoked" : ttlExpired ? "owner_grant_expired" : "owner_grant_valid",
+          ownerId: g.ownerId ?? null,
+          resources: (g.resources ?? []).map((r) => normResource(String(r))),
+          grantedAt: g.grantedAt ?? null,
+          expiresAt: g.expiresAt ?? null,
+          ttlSec: g.ttlSec ?? null,
+          sessionPinned: !!g.sessionId,
+        });
         return 0;
       }
       if (sub2 === "revoke") {
