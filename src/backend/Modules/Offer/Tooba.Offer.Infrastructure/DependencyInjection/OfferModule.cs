@@ -61,6 +61,7 @@ public sealed class OfferModule : IToobaModule
         services.AddScoped<OfferReadModelComposer>();
         services.AddScoped<IOfferSellerProductIdLookup, OfferSellerProductIdLookup>();
         services.AddScoped<IOfferLookupGateway>(sp => (OfferStore)sp.GetRequiredService<IOfferStore>());
+        services.AddScoped<IOfferGiftEligibilityLookup, Tooba.Offer.Infrastructure.Adapters.OfferGiftEligibilityLookup>();
         services.AddScoped<IOfferQueryGateway>(sp => (OfferStore)sp.GetRequiredService<IOfferStore>());
         services.AddScoped<IOfferItemScopeQueryGateway>(sp => (OfferStore)sp.GetRequiredService<IOfferStore>());
         services.AddScoped<IOfferListQueryPort>(sp => (OfferStore)sp.GetRequiredService<IOfferStore>());

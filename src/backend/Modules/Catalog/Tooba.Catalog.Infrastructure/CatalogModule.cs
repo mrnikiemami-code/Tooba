@@ -10,6 +10,7 @@ using Tooba.Catalog.Application;
 using Tooba.Catalog.Application.Attributes.Definitions.Ports;
 using Tooba.Catalog.Application.Attributes.ProductValues.Ports;
 using Tooba.Catalog.Application.Attributes.Schema.Ports;
+using Tooba.Catalog.Application.Bundles.Ports;
 using Tooba.Catalog.Application.Categories.Ports;
 using Tooba.Catalog.Application.Facets.Ports;
 using Tooba.Catalog.Application.MegaMenu.Ports;
@@ -120,6 +121,8 @@ public sealed class CatalogModule : IToobaModule
         services.AddScoped<IMegaMenuDirectory, MegaMenuDirectory>();
         services.AddScoped<IFacetDirectory, FacetDirectory>();
         services.AddScoped<ICategoryDirectory, CategoryDirectory>();
+        services.AddScoped<IBundleDirectory, BundleDirectory>();
+        services.AddScoped<Tooba.Offer.Contracts.Ports.IOfferBundleLookup, CatalogBundleLookupAdapter>();
         services.AddScoped<IAttributeDefinitionDirectory, AttributeDefinitionDirectory>();
         services.AddScoped<ICategoryAttributeSchemaDirectory, CategoryAttributeSchemaDirectory>();
         services.AddScoped<IProductAttributeDirectory, ProductAttributeDirectory>();

@@ -242,7 +242,7 @@ public static class OfferAdminEndpoints
             body.MinimumOrderQuantity,
             body.MaximumOrderQuantity,
             RequestId: body.RequestId,
-            ActorUserId: actorUserId, AdminSurface: true), token);
+            ActorUserId: actorUserId, AdminSurface: true, GiftOnly: body.GiftOnly), token);
         if (result.IsFailure) return api.From(result);
         return api.Created($"/v1/admin/offers/{result.Value.OfferId}", result);
     }

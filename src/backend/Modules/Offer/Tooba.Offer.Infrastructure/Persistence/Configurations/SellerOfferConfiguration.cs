@@ -33,6 +33,8 @@ public sealed class SellerOfferConfiguration : IEntityTypeConfiguration<SellerOf
         entity.Property(x => x.ShippingSelectionMode).HasConversion<string>().HasMaxLength(16);
         // TB-287: durable immutable creation-intent fingerprint; nullable so legacy rows stay unbackfilled.
         entity.Property(x => x.CreationIntentFingerprint).HasMaxLength(64);
+        entity.Property(x => x.SaleCapable).HasDefaultValue(true);
+        entity.Property(x => x.GiftCapable).HasDefaultValue(false);
         entity.UseXminAsConcurrencyToken();
         entity.Ignore(x => x.DomainEvents);
         entity.HasIndex(x => new { x.SellerPartyId, x.CatalogVariantId, x.Channel })

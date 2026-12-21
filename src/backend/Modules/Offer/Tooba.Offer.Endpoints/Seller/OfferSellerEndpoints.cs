@@ -150,7 +150,7 @@ public static class OfferSellerEndpoints
         var channel = OfferChannelRequestResolver.ResolveRequired(body.Channel, storeCommerce.Current?.SalesChannel);
         var result = await sender.Send(new CreateOfferCommand(
             body.CatalogVariantId, sellerId, channel, body.SellerSku,
-            body.Status, body.ReturnPolicyChoice, body.CustomReturnWindowDays, body.MinimumOrderQuantity, body.MaximumOrderQuantity, RequestId: body.RequestId, ActorUserId: actorUserId), token);
+            body.Status, body.ReturnPolicyChoice, body.CustomReturnWindowDays, body.MinimumOrderQuantity, body.MaximumOrderQuantity, RequestId: body.RequestId, ActorUserId: actorUserId, GiftOnly: body.GiftOnly), token);
         if (result.IsFailure)
             return api.From(result);
         return api.Created($"/v1/seller/offers/{result.Value.OfferId}", result);

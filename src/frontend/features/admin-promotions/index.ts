@@ -27,6 +27,12 @@ export { CommercialCampaignWorkspace, type CommercialCampaignWorkspaceProps } fr
 export { CommercialCampaignAdminReview } from "./components/commercial-campaign-admin-review.tsx";
 export { createCommercialCampaignApi, type CommercialCampaignDraft, type CommercialCampaignPage, type CommercialCampaignCreate } from "./api/commercial-campaign-api.ts";
 export { createCampaignContractApi, campaignContractLifecycles, type CampaignContractLifecycle, type CampaignContractSnapshot, type CampaignContractDocument, type CampaignContractBenefitInput, type CampaignContractFundingPlanInput, type CampaignContractLimitsInput, type CampaignContractSaveInput, type CampaignContractTransitionInput, type CampaignContractTransitionResult } from "./api/campaign-contract-api.ts";
+export { CampaignContractEditor, type CampaignContractEditorProps } from "./components/campaign-contract-editor.tsx";
+export { CampaignContractWorkspace, type CampaignContractWorkspaceProps } from "./components/campaign-contract-workspace.tsx";
+export { CampaignContractAdminScreen } from "./components/campaign-contract-admin-screen.tsx";
+export { PartnerSearchSelect, type PartnerSearchSelectProps } from "./components/partner-search-select.tsx";
+export { createPartnerReferenceApi, partnerReferenceLabel, PARTNER_REFERENCE_PAGE_SIZE, type PartnerReferenceRow, type PartnerReferencePage } from "./api/partner-reference-api.ts";
+export { contractBudgetModes, contractClaimPolicies, contractFixedModes, contractFunderKinds, contractPartyTypes, contractPeriods, contractPlanModes, createContractDraftFromSnapshot, defaultContractAllocations, defaultContractDocument, defaultContractLimits, isEditableSingleBenefit, newContractBenefit, nextCampaignContractStatuses, normalizeContractDocumentForSave, validateContractDraftInput, type ContractDraft } from "./api/contract-draft.ts";
 
 /** Typed selection ports for promotion authoring clients. */
 export { ItemScopeRequestError, createItemScopeSelectionApi, queryItemScopeMatched, queryItemScopeSellerRoster, isItemScopeGuid, resolveItemScope, type ItemScopeProduct, type ItemScopeMatchedResult, type ItemScopeSellerRosterRow, type ItemScopeSellerRosterResult, type ItemScopeResolveResult, type ItemScopeSelectorPayload, type ItemScopeSpecPayload } from "./api/item-scope-api.ts";

@@ -9,8 +9,9 @@ namespace Tooba.Party.Infrastructure.Admin;
 
 /// <summary>
 /// Party-owned commercial partner registry backed by the existing <c>party.parties</c> and
-/// <c>party.party_capabilities</c> tables. Eligibility is an active organization Party holding
-/// the <see cref="PartyCapabilityCodes.Partner"/> capability; no Promotion persistence is touched.
+/// <c>party.party_capabilities</c> tables. Eligibility is an active organization Party holding an
+/// active <see cref="PartyCapabilityCodes.Partner"/> capability; no Promotion persistence is touched.
+/// Revoked capabilities remain persisted with <see cref="PartyCapability.DeactivatedAt"/> as history.
 /// </summary>
 public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICommercialPartnerRegistry
 {
@@ -30,9 +31,19 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
 
         var row = await EligibleQuery()
             .Where(p => p.PartyId == partyId)
-            .Select(p => new { p.PartyId, p.DisplayName, p.Kind, p.Status })
+            .Select(p => new
+            {
+                p.PartyId,
+                p.DisplayName,
+                p.Kind,
+                p.Status,
+                Code = p.Capabilities
+                    .Where(c => c.CapabilityCode == PartyCapabilityCodes.Partner && c.DeactivatedAt == null)
+                    .Select(c => c.PartnerCode)
+                    .FirstOrDefault(),
+            })
             .SingleOrDefaultAsync(cancellationToken);
-        return row is null ? null : Map(row.PartyId, row.DisplayName, row.Kind, row.Status);
+        return row is null ? null : Map(row.PartyId, row.DisplayName, row.Kind, row.Status, row.Code);
     }
 
     /// <inheritdoc />
@@ -53,11 +64,21 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
 
         var rows = await EligibleQuery()
             .Where(p => ids.Contains(p.PartyId))
-            .Select(p => new { p.PartyId, p.DisplayName, p.Kind, p.Status })
+            .Select(p => new
+            {
+                p.PartyId,
+                p.DisplayName,
+                p.Kind,
+                p.Status,
+                Code = p.Capabilities
+                    .Where(c => c.CapabilityCode == PartyCapabilityCodes.Partner && c.DeactivatedAt == null)
+                    .Select(c => c.PartnerCode)
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
         return rows.ToDictionary(
             row => row.PartyId,
-            row => Map(row.PartyId, row.DisplayName, row.Kind, row.Status));
+            row => Map(row.PartyId, row.DisplayName, row.Kind, row.Status, row.Code));
     }
 
     /// <inheritdoc />
@@ -72,7 +93,11 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
         if (!string.IsNullOrWhiteSpace(search.Term))
         {
             var term = search.Term.Trim().ToLowerInvariant();
-            query = query.Where(p => p.DisplayName.ToLower().Contains(term));
+            query = query.Where(p => p.DisplayName.ToLower().Contains(term)
+                || p.Capabilities.Any(c => c.CapabilityCode == PartyCapabilityCodes.Partner
+                    && c.DeactivatedAt == null
+                    && c.PartnerCode != null
+                    && c.PartnerCode.ToLower().Contains(term)));
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -81,9 +106,19 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             .ThenBy(p => p.PartyId)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(p => new { p.PartyId, p.DisplayName, p.Kind, p.Status })
+            .Select(p => new
+            {
+                p.PartyId,
+                p.DisplayName,
+                p.Kind,
+                p.Status,
+                Code = p.Capabilities
+                    .Where(c => c.CapabilityCode == PartyCapabilityCodes.Partner && c.DeactivatedAt == null)
+                    .Select(c => c.PartnerCode)
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
-        var items = rows.Select(row => Map(row.PartyId, row.DisplayName, row.Kind, row.Status)).ToList();
+        var items = rows.Select(row => Map(row.PartyId, row.DisplayName, row.Kind, row.Status, row.Code)).ToList();
         return new CommercialPartnerPage(items, page, pageSize, total);
     }
 
@@ -103,13 +138,22 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             return null;
         }
 
-        if (!party.Capabilities.Any(c => c.CapabilityCode == PartyCapabilityCodes.Partner))
+        var existing = party.Capabilities.FirstOrDefault(c => c.CapabilityCode == PartyCapabilityCodes.Partner);
+        if (existing is null)
         {
-            party.GrantCapability(PartyCapabilityCodes.Partner, clock.UtcNow);
+            existing = party.GrantCapability(PartyCapabilityCodes.Partner, clock.UtcNow);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else if (existing.DeactivatedAt is not null || string.IsNullOrWhiteSpace(existing.PartnerCode))
+        {
+            existing.DeactivatedAt = null;
+            existing.PartnerCode ??= BusinessParty.PartnerCodeFor(party.PartyId);
+            party.UpdatedAt = clock.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return Map(party.PartyId, party.DisplayName, party.Kind, party.Status);
+        return Map(party.PartyId, party.DisplayName, party.Kind, party.Status,
+            existing.DeactivatedAt is null ? existing.PartnerCode : null);
     }
 
     /// <inheritdoc />
@@ -128,14 +172,14 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
             return false;
         }
 
-        var capability = party.Capabilities.FirstOrDefault(c => c.CapabilityCode == PartyCapabilityCodes.Partner);
+        var capability = party.Capabilities.FirstOrDefault(c => c.CapabilityCode == PartyCapabilityCodes.Partner
+            && c.DeactivatedAt == null);
         if (capability is null)
         {
             return false;
         }
 
-        db.Capabilities.Remove(capability);
-        party.UpdatedAt = clock.UtcNow;
+        party.RevokeCapability(capability, clock.UtcNow);
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
@@ -144,17 +188,20 @@ public sealed class PartnerRegistryStore(PartyDbContext db, IClock clock) : ICom
         db.Parties.AsNoTracking().Where(p =>
             p.Kind == PartyKind.Organization
             && p.Status == PartyStatus.Active
-            && p.Capabilities.Any(c => c.CapabilityCode == PartyCapabilityCodes.Partner));
+            && p.Capabilities.Any(c => c.CapabilityCode == PartyCapabilityCodes.Partner
+                && c.DeactivatedAt == null));
 
     private static CommercialPartnerReference Map(
         Guid partyId,
         string displayName,
         PartyKind kind,
-        PartyStatus status) =>
+        PartyStatus status,
+        string? code) =>
         new(
             partyId,
             displayName,
             kind.ToString(),
             status.ToString(),
-            kind == PartyKind.Organization && status == PartyStatus.Active);
+            kind == PartyKind.Organization && status == PartyStatus.Active,
+            code);
 }

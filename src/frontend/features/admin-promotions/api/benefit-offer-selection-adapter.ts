@@ -5,12 +5,19 @@ import type {
   AppGridServerSelectionCommit,
   AppGridServerSelectionSnapshot,
 } from "../../../design-system/app-grid-selection/server-selection.ts";
-import type { OwnerRef } from "../../../app/admin/promotions/design-preview/preview-owner-conditions.ts";
 import {
   BenefitOfferSelectionApiError, toBenefitOfferSelectionQuery, toBenefitOfferSelectionQueryFromFilter,
   type BenefitOfferSelectionApi, type BenefitOfferSelectionSession,
 } from "./benefit-offer-selection-api.ts";
 
+/** Row shape resolved from a real offer reference; operational feature code never imports the isolated design preview. */
+export type BenefitOfferSelectionRow = {
+  id: string;
+  label: string;
+  source: "reference" | "sample" | "unavailable";
+  price?: { amount: number | null; currency: string; sellerId: string };
+  offer?: { productTitle?: string; variantLabel?: string; sellerLabel?: string };
+};
 type Pending = { signature: string; operationId: string };
 export type BenefitOfferSelectionCommit = AppGridServerSelectionCommit & { setRevision: number };
 
@@ -23,7 +30,7 @@ const conflict = (): never => { throw new BenefitOfferSelectionApiError(409, "pr
 export function createBenefitOfferSelectionAdapter(
   api: BenefitOfferSelectionApi,
   params: { selectionSetId?: string | null; expectedSetRevision?: number | null; currency: string; specialPriceMinor: number },
-  resolveRows: (ids: readonly string[]) => Promise<OwnerRef[]>,
+  resolveRows: (ids: readonly string[]) => Promise<BenefitOfferSelectionRow[]>,
   newId: () => string = () => crypto.randomUUID(),
 ) {
   let active: BenefitOfferSelectionSession | undefined;
@@ -84,7 +91,7 @@ export function createBenefitOfferSelectionAdapter(
     return { rows, total: page.totalCount };
   }
 
-  const adapter: AppGridServerSelectionAdapter<OwnerRef> = {
+  const adapter: AppGridServerSelectionAdapter<BenefitOfferSelectionRow> = {
     selectedSortSupported: false,
     begin: () => write(async () => {
       if (active?.state === "editing" || confirming || cancelling) return conflict();

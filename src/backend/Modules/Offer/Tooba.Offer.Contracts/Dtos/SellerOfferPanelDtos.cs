@@ -144,7 +144,8 @@ public sealed record SellerOfferCreateRequest(
     decimal? MinimumOrderQuantity = null,
     decimal? MaximumOrderQuantity = null,
     string? RequestId = null,
-    string? Channel = null);
+    string? Channel = null,
+    bool GiftOnly = false);
 
 /// <summary>
 /// Admin creates a Draft Offer for an explicitly selected seller. The seller id is data input,
@@ -160,7 +161,8 @@ public sealed record AdminOfferCreateRequest(
     decimal? MinimumOrderQuantity = null,
     decimal? MaximumOrderQuantity = null,
     string? RequestId = null,
-    string? Channel = null);
+    string? Channel = null,
+    bool GiftOnly = false);
 
 /// <summary>
 /// فرمان نوشتن مبلغ بدون مالیات روی Offer متعلق به همان فروشنده از طریق Pricing.

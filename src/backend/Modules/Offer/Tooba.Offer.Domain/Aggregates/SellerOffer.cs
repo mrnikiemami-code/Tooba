@@ -107,8 +107,36 @@ public sealed class SellerOffer : IHasDomainEvents
     /// </remarks>
     public string? CreationIntentFingerprint { get; private set; }
 
+    /// <summary>Recorded sale capability of this Offer identity (independent of gift capability).</summary>
+    public bool SaleCapable { get; private set; } = true;
+
+    /// <summary>Recorded gift capability of this Offer identity (independent of sale capability).</summary>
+    public bool GiftCapable { get; private set; }
+
     /// <inheritdoc />
     public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.Events;
+
+    /// <summary>
+    /// Updates the independent sale/gift capability facts of this Offer identity. A gift-only
+    /// Offer keeps <paramref name="saleCapable"/> false and requires no sale price.
+    /// </summary>
+    public Result SetGiftCapability(bool saleCapable, bool giftCapable, DateTimeOffset now)
+    {
+        if (Status == OfferStatus.Archived)
+        {
+            return Result.Failure(new SemanticError(OfferErrorCodes.ArchivedCannotActivate));
+        }
+
+        if (!saleCapable && !giftCapable)
+        {
+            return Result.Failure(new SemanticError(OfferErrorCodes.StatusUnsupported));
+        }
+
+        SaleCapable = saleCapable;
+        GiftCapable = giftCapable;
+        UpdatedAt = now;
+        return Result.Success();
+    }
 
     /// <summary>Updates the seller-owned SKU.</summary>
     public void UpdateSellerSku(string? sellerSku, DateTimeOffset now)

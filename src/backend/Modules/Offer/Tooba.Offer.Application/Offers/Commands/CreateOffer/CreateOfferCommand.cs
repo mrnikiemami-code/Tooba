@@ -33,7 +33,8 @@ public sealed record CreateOfferCommand(
     decimal? MaximumOrderQuantity = null,
     string? RequestId = null,
     Guid? ActorUserId = null,
-    bool AdminSurface = false) : IRequest<Result<SellerOfferDetailPage>>;
+    bool AdminSurface = false,
+    bool GiftOnly = false) : IRequest<Result<SellerOfferDetailPage>>;
 
 internal sealed class CreateOfferHandler(
     IOfferStore store,
@@ -88,6 +89,12 @@ internal sealed class CreateOfferHandler(
             return Result.Failure<SellerOfferDetailPage>(new SemanticError(OfferErrorCodes.DuplicateSellerSku));
 
         var offer = SellerOffer.Create(requestedId ?? ids.NewId(), request.CatalogVariantId, request.SellerPartyId, channel, sku, clock.UtcNow);
+        if (request.GiftOnly)
+        {
+            var capability = offer.SetGiftCapability(false, true, clock.UtcNow);
+            if (capability.IsFailure)
+                return Result.Failure<SellerOfferDetailPage>(capability.Errors);
+        }
         if (intentFingerprint is not null)
         {
             // Persisted atomically with the Offer insert so the original intent survives later edits.

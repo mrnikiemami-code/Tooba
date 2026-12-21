@@ -28,4 +28,14 @@ public sealed class PartyCapability
     /// زمان اعطای قابلیت.
     /// </summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// کد پایدار شریک تجاری؛ فقط برای قابلیت partner.
+    /// </summary>
+    public string? PartnerCode { get; set; }
+
+    /// <summary>
+    /// زمان لغو قابلیت؛ ردیف برای حفظ تاریخچه باقی می‌ماند.
+    /// </summary>
+    public DateTimeOffset? DeactivatedAt { get; set; }
 }

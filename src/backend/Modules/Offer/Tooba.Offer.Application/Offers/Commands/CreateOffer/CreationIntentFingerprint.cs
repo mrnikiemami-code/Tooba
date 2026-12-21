@@ -54,6 +54,7 @@ internal static class CreationIntentFingerprint
             .Append('|').Append(DecimalField(request.MinimumOrderQuantity))
             .Append('|').Append(DecimalField(request.MaximumOrderQuantity))
             .Append('|').Append(TextField(requestId.Trim()))
+            .Append(request.GiftOnly ? "|gift=1" : "")
             .ToString();
 
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));

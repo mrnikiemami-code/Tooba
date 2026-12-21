@@ -94,7 +94,7 @@ function PreviewSimParticipationCard({ campaign, edition, participation, materia
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">{pm.simParticipationTitle}</p>
           <Badge tone={consequence.mode === "platform" ? "info" : "neutral"}>
-            {consequence.mode === "implicit-store" ? pm.participationModeImplicit : consequence.mode === "seller-owned" ? pm.participationModeSellerOwned : pm.participationModePlatform}
+            {pm.participationModePlatform}
           </Badge>
         </div>
         {consequence.mode === "platform" ? (
@@ -114,7 +114,7 @@ function PreviewSimParticipationCard({ campaign, edition, participation, materia
         )}
         {/* Scenario-only seller response simulation — never in the business form, never on the
             seller's behalf in the real workflow. Changes local preview sample data only. */}
-        {consequence.mode === "platform" && onSimulateResponse && consequence.candidates.length > 0 ? (
+        {consequence.mode === "platform" && consequence.candidates.length > 0 ? (
           <div className="mt-2 border-t border-border pt-2" data-testid="sim-response-controls">
             <p className="text-sm font-semibold text-foreground">{s.simResponseTitle}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">

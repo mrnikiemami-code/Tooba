@@ -119,16 +119,39 @@ public sealed class BusinessParty : IHasDomainEvents
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(capabilityCode);
+        var normalized = capabilityCode.Trim().ToLowerInvariant();
         var granted = new PartyCapability
         {
             Id = UuidV7.New(),
             PartyId = PartyId,
-            CapabilityCode = capabilityCode.Trim().ToLowerInvariant(),
+            CapabilityCode = normalized,
             CreatedAt = now,
+            PartnerCode = normalized == PartyCapabilityCodes.Partner ? PartnerCodeFor(PartyId) : null,
         };
         Capabilities.Add(granted);
         UpdatedAt = now;
         return granted;
+    }
+
+    /// <summary>
+    /// کد پایدار شریک تجاری را از هویت Party مشتق می‌کند.
+    /// </summary>
+    public static string PartnerCodeFor(Guid partyId) =>
+        "PTR-" + partyId.ToString("N")[..12].ToUpperInvariant();
+
+    /// <summary>
+    /// قابلیت تجاری را بدون حذف ردیف لغو می‌کند تا تاریخچه حفظ شود.
+    /// </summary>
+    public void RevokeCapability(PartyCapability capability, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(capability);
+        if (!Capabilities.Contains(capability))
+        {
+            throw new SemanticException(new SemanticError(PartyErrorCodes.OperationRejected));
+        }
+
+        capability.DeactivatedAt ??= now;
+        UpdatedAt = now;
     }
 
     /// <summary>

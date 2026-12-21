@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Tooba.Party.Endpoints.Admin.Partners;
 using Tooba.Party.Endpoints.Admin.Sellers;
 using Tooba.Party.Endpoints.Seller;
 
@@ -26,6 +27,7 @@ public static class PartyEndpointModule
         var seller = app.MapGroup("/v1/seller/settings");
         PartySellerSettingsEndpoints.Map(seller);
         PartyAdminSellersEndpoints.Map(app);
+        PartyAdminPartnersEndpoints.Map(app);
         return app;
     }
 }

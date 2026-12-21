@@ -45,21 +45,24 @@ public interface ICommercialPartnerRegistry
 }
 
 /// <summary>
-/// Bounded commercial partner search request. <see cref="Term"/> matches display name only.
+/// Bounded commercial partner search request. <see cref="Term"/> matches the partner code or
+/// display name.
 /// </summary>
 public sealed record PartnerRegistrySearch(string? Term, int Page, int PageSize);
 
 /// <summary>
 /// Stable commercial partner identity and eligibility fact. <see cref="PartyStatus"/> is the
 /// owning Party lifecycle status; <see cref="IsEligible"/> is true only when the Party is an
-/// active organization holding the <c>partner</c> capability.
+/// active organization holding the <c>partner</c> capability; <see cref="Code"/> is the stable
+/// partner code recorded on the active capability.
 /// </summary>
 public sealed record CommercialPartnerReference(
     Guid PartyId,
     string DisplayName,
     string PartyKind,
     string PartyStatus,
-    bool IsEligible);
+    bool IsEligible,
+    string? Code = null);
 
 /// <summary>Stable-ordered page of eligible commercial partners with exact total count.</summary>
 public sealed record CommercialPartnerPage(
