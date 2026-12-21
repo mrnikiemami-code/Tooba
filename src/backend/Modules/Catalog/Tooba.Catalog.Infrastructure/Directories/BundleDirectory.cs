@@ -1,7 +1,9 @@
+using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
 using Tooba.Catalog.Application;
@@ -76,6 +78,7 @@ public sealed class BundleDirectory : IBundleDirectory
             if (component.OfferId == Guid.Empty
                 || component.SellerPartyId == Guid.Empty
                 || component.Quantity <= 0m
+                || decimal.Round(component.Quantity, 6) != component.Quantity
                 || !seenOffers.Add(component.OfferId))
             {
                 return Invalid<BundleRevisionView>();
@@ -96,46 +99,60 @@ public sealed class BundleDirectory : IBundleDirectory
             }
         }
 
-        var existing = await _db.Database.SqlQuery<BundleRevisionRow>($"""
+        if (!model.Components.Any(c => c.SellerPartyId == model.SellerPartyId))
+            return Invalid<BundleRevisionView>();
+
+        var fingerprint = BundleCompositionFingerprint.Compute(model, token, currency);
+        if (!string.IsNullOrWhiteSpace(model.CompositionFingerprint)
+            && !string.Equals(model.CompositionFingerprint.Trim(), fingerprint, StringComparison.Ordinal))
+            return Invalid<BundleRevisionView>();
+
+        try
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var existing = await _db.Database.SqlQuery<BundleRevisionRow>($"""
             SELECT r.bundle_id AS "BundleId", r.bundle_revision AS "BundleRevision",
                    r.composition_mode AS "CompositionMode", r.seller_party_id AS "SellerPartyId",
                    r.currency AS "Currency", r.composition_fingerprint AS "CompositionFingerprint"
             FROM catalog.bundle_revisions r
-            WHERE r.bundle_id = {model.BundleId} AND r.bundle_revision = {model.BundleRevision}
+            WHERE r.bundle_id = {model.BundleId}
             """).ToListAsync(cancellationToken);
-        if (existing.Count > 0)
-        {
-            return Result.Failure<BundleRevisionView>(
-                new SemanticError(CatalogErrorCodes.CategoryConcurrencyConflict));
-        }
+            var latest = existing.OrderByDescending(x => x.BundleRevision).FirstOrDefault();
+            if ((latest is null && model.BundleRevision != 1)
+                || (latest is not null && (latest.BundleRevision == long.MaxValue
+                    || model.BundleRevision != latest.BundleRevision + 1
+                    || latest.SellerPartyId != model.SellerPartyId
+                    || !string.Equals(latest.Currency, currency, StringComparison.Ordinal))))
+                return Result.Failure<BundleRevisionView>(
+                    new SemanticError(CatalogErrorCodes.CategoryConcurrencyConflict));
 
-        var fingerprint = string.IsNullOrWhiteSpace(model.CompositionFingerprint)
-            ? ComputeFingerprint(model, token, currency)
-            : model.CompositionFingerprint.Trim();
-        var now = DateTimeOffset.UtcNow;
-
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        await _db.Database.ExecuteSqlAsync($"""
-            INSERT INTO catalog.bundle_revisions
-                (bundle_id, bundle_revision, composition_mode, seller_party_id, currency, composition_fingerprint, created_at)
-            VALUES
-                ({model.BundleId}, {model.BundleRevision}, {token}, {model.SellerPartyId}, {currency}, {fingerprint}, {now})
-            """, cancellationToken);
-        for (var index = 0; index < model.Components.Count; index++)
-        {
-            var component = model.Components[index];
-            var componentId = ComponentId(model.BundleId, model.BundleRevision, component.OfferId);
+            var now = DateTimeOffset.UtcNow;
             await _db.Database.ExecuteSqlAsync($"""
-                INSERT INTO catalog.bundle_components
-                    (component_id, bundle_id, bundle_revision, offer_id, quantity, seller_party_id, sort_order)
+                INSERT INTO catalog.bundle_revisions
+                    (bundle_id, bundle_revision, composition_mode, seller_party_id, currency, composition_fingerprint, created_at)
                 VALUES
-                    ({componentId}, {model.BundleId}, {model.BundleRevision}, {component.OfferId}, {component.Quantity}, {component.SellerPartyId}, {index})
+                    ({model.BundleId}, {model.BundleRevision}, {token}, {model.SellerPartyId}, {currency}, {fingerprint}, {now})
                 """, cancellationToken);
-        }
+            for (var index = 0; index < model.Components.Count; index++)
+            {
+                var component = model.Components[index];
+                var componentId = ComponentId(model.BundleId, model.BundleRevision, component.OfferId);
+                await _db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO catalog.bundle_components
+                        (component_id, bundle_id, bundle_revision, offer_id, quantity, seller_party_id, sort_order)
+                    VALUES
+                        ({componentId}, {model.BundleId}, {model.BundleRevision}, {component.OfferId}, {component.Quantity}, {component.SellerPartyId}, {index})
+                    """, cancellationToken);
+            }
 
-        await transaction.CommitAsync(cancellationToken);
-        return Result.Success(ToView(model.BundleId, model.BundleRevision, token, model.SellerPartyId, currency,
-            fingerprint, model.Components));
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success(ToView(model.BundleId, model.BundleRevision, token, model.SellerPartyId, currency,
+                fingerprint, model.Components));
+        }
+        catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure)
+        {
+            return Result.Failure<BundleRevisionView>(new SemanticError(CatalogErrorCodes.CategoryConcurrencyConflict));
+        }
     }
 
     /// <inheritdoc />
@@ -173,23 +190,6 @@ public sealed class BundleDirectory : IBundleDirectory
         CatalogBundleLookupAdapter.ChooseNToken => CatalogBundleLookupAdapter.ChooseNToken,
         _ => null,
     };
-
-    private static string ComputeFingerprint(BundleRevisionWriteModel model, string token, string currency)
-    {
-        var components = model.Components
-            .OrderBy(c => c.OfferId)
-            .Select(c => $"{c.OfferId:N}:{c.Quantity.ToString("0.######", CultureInfo.InvariantCulture)}:{c.SellerPartyId:N}");
-        var canonical = new StringBuilder()
-            .Append("bundle-v1")
-            .Append('|').Append(model.BundleId.ToString("N"))
-            .Append('|').Append(model.BundleRevision.ToString(CultureInfo.InvariantCulture))
-            .Append('|').Append(token)
-            .Append('|').Append(model.SellerPartyId.ToString("N"))
-            .Append('|').Append(currency)
-            .Append('|').AppendJoin('|', components)
-            .ToString();
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
-    }
 
     private static Guid ComponentId(Guid bundleId, long bundleRevision, Guid offerId)
     {

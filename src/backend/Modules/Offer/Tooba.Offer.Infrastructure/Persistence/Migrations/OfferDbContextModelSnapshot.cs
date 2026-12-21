@@ -77,6 +77,18 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Default")
                         .HasColumnName("return_policy_choice");
 
+                    b.Property<bool>("GiftCapable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("gift_capable");
+
+                    b.Property<bool>("SaleCapable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("sale_capable");
+
                     b.Property<Guid>("SellerPartyId")
                         .HasColumnType("uuid")
                         .HasColumnName("seller_party_id");

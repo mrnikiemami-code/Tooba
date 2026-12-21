@@ -167,8 +167,6 @@ public static class CampaignContractRules
         if (benefits.Count == 0 || benefits.Any(b => b is null)) Invalid();
         if (benefits.Select(b => b.BenefitId).Distinct().Count() != benefits.Count) Invalid();
         var benefitIds = benefits.Select(b => b.BenefitId).ToHashSet();
-        var giftItemIds = new HashSet<Guid>();
-        var tierGiftIds = new HashSet<Guid>();
         foreach (var b in benefits)
         {
             var gifts = b.GiftItems ?? [];
@@ -196,7 +194,6 @@ public static class CampaignContractRules
                 }
                 else Invalid();
                 if (g.Quantity <= 0) Invalid();
-                giftItemIds.Add(g.RowId);
             }
             if (gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                     != gifts.Count(g => g.RowKind == "offer")
@@ -313,7 +310,6 @@ public static class CampaignContractRules
                         }
                         else Invalid();
                         if (g.Quantity <= 0) Invalid();
-                        tierGiftIds.Add(g.RowId);
                     }
                     if (tier.Gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                             != tier.Gifts.Count(g => g.RowKind == "offer")
@@ -386,12 +382,14 @@ public static class CampaignContractRules
         {
             var v0 = v!;
             if ((v0.GiftItemId is not null) == (v0.TierGiftId is not null)) Invalid();
-            if (v0.GiftItemId is { } gi && !giftItemIds.Contains(gi)) Invalid();
-            if (v0.TierGiftId is { } tg && !tierGiftIds.Contains(tg)) Invalid();
+            var owner = benefits.Single(b => b.BenefitId == benefitId);
+            if (v0.GiftItemId is { } gi && !(owner.GiftItems ?? []).Any(g => g.RowId == gi)) Invalid();
+            if (v0.TierGiftId is { } tg && !(owner.Tiers ?? []).SelectMany(t => t.Gifts ?? []).Any(g => g.RowId == tg)) Invalid();
             var plan = plans.FirstOrDefault(p => p.PlanScope == "benefit_override" && p.BenefitId == benefitId)
                 ?? DefaultPlan();
             if (plan is null) Invalid();
             var expectedAuthority = ExpectedGiftValuationAuthority(plan!.Allocations ?? []);
+            if (v0.Authority is not null && v0.Authority != expectedAuthority) Invalid();
             if (v0.Status == "valued")
             {
                 if (v0.Authority != expectedAuthority) Invalid();
@@ -422,6 +420,17 @@ public static class CampaignContractRules
             if (tier.Components.Any(c => c.ComponentId == Guid.Empty)) Invalid();
             if (tier.Gifts.Any(g => g.RowId == Guid.Empty)) Invalid();
         }
+    }
+
+    /// <summary>Draft authoring is not an approval authority. Until the owning valuation approval
+    /// flow is admitted, a client may declare a pending gift but may not assert an approved value.</summary>
+    public static void RequireUnapprovedGiftValuations(CampaignContractDocument document)
+    {
+        foreach (var value in document.Benefits.SelectMany(b => b.GiftValuations ?? []))
+            if (value.Status == "valued" || value.ApprovedAt is not null || value.ApprovedByPartyId is not null
+                || value.AmountMinor is not null || value.Currency is not null
+                || value.AuthorityPartyId is not null || !string.IsNullOrWhiteSpace(value.AgreementRef))
+                Invalid();
     }
 
     /// <summary>Publish blockers derived from content against the frozen S11 owner gates.</summary>

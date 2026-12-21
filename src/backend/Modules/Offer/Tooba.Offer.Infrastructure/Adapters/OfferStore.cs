@@ -184,7 +184,7 @@ public sealed partial class OfferStore(OfferDbContext db)
         if (catalogVariantIds.Count == 0) return [];
         var ids = catalogVariantIds.Distinct().ToArray();
         var rows = await db.Offers.AsNoTracking()
-            .Where(x => ids.Contains(x.CatalogVariantId) && x.Status == DomainOfferStatus.Active)
+            .Where(x => ids.Contains(x.CatalogVariantId) && x.Status == DomainOfferStatus.Active && x.SaleCapable)
             .ToListAsync(cancellationToken);
         return rows.Select(x => x.ToReference()).ToList();
     }
@@ -193,7 +193,7 @@ public sealed partial class OfferStore(OfferDbContext db)
     public async Task<IReadOnlyList<OfferReference>> ListActiveOffersAsync(CancellationToken cancellationToken)
     {
         var rows = await db.Offers.AsNoTracking()
-            .Where(x => x.Status == DomainOfferStatus.Active)
+            .Where(x => x.Status == DomainOfferStatus.Active && x.SaleCapable)
             .ToListAsync(cancellationToken);
         return rows.Select(x => x.ToReference()).ToList();
     }
@@ -214,7 +214,7 @@ public sealed partial class OfferStore(OfferDbContext db)
     {
         var limit = Math.Clamp(take, 1, 500);
         var rows = await db.Offers.AsNoTracking()
-            .Where(x => x.Status == DomainOfferStatus.Active)
+            .Where(x => x.Status == DomainOfferStatus.Active && x.SaleCapable)
             .OrderByDescending(x => x.UpdatedAt)
             .Take(limit)
             .ToListAsync(cancellationToken);

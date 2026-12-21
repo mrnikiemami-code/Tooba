@@ -33,7 +33,12 @@ const isInstant = (v: unknown): v is string => typeof v === "string"
 
 /** Only plain single-benefit percentage/fixed rows are editable in this form; richer rows are preserved verbatim. */
 export function isEditableSingleBenefit(benefit: CampaignContractBenefitInput): boolean {
-  return benefit.form === "single" && (benefit.family === "percentage_off" || benefit.family === "fixed_amount_off");
+  return benefit.form === "single" && benefit.receiptMode === "once"
+    && (benefit.family === "percentage_off"
+      || (benefit.family === "fixed_amount_off" && (benefit.fixedMode === "total" || benefit.fixedMode === "per_unit")))
+    && benefit.giftItems.length === 0 && benefit.setPriceTargets.length === 0
+    && benefit.combinationItems.length === 0 && benefit.shippingMethods.length === 0
+    && benefit.tiers.length === 0 && benefit.caps.length === 0 && benefit.giftValuations.length === 0;
 }
 
 export function newContractBenefit(family: "percentage_off" | "fixed_amount_off"): CampaignContractBenefitInput {

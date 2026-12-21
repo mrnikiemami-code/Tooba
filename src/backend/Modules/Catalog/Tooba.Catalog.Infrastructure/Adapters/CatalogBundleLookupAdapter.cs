@@ -53,7 +53,8 @@ public sealed class BundleComponentRow
 /// </summary>
 public sealed class CatalogBundleLookupAdapter(
     CatalogDbContext db,
-    IInventoryAvailabilityGateway inventory) : IOfferBundleLookup
+    IInventoryAvailabilityGateway inventory,
+    IOfferLookupGateway offers) : IOfferBundleLookup
 {
     /// <summary>Persisted mode token for fixed all-of composition.</summary>
     public const string FixedAllOfToken = "fixed_all_of";
@@ -92,7 +93,8 @@ public sealed class CatalogBundleLookupAdapter(
         }
 
         var componentRows = await db.Database.SqlQuery<BundleComponentRow>($"""
-            SELECT c.offer_id AS "OfferId", c.quantity AS "Quantity", c.seller_party_id AS "SellerPartyId"
+            SELECT c.bundle_id AS "BundleId", c.bundle_revision AS "BundleRevision",
+                   c.offer_id AS "OfferId", c.quantity AS "Quantity", c.seller_party_id AS "SellerPartyId"
             FROM catalog.bundle_components c
             WHERE c.bundle_id = {bundleId} AND c.bundle_revision = {bundleRevision}
             ORDER BY c.sort_order ASC, c.offer_id ASC
@@ -175,12 +177,15 @@ public sealed class CatalogBundleLookupAdapter(
 
         var offerIds = definition.Components.Select(c => c.OfferId).Distinct().ToArray();
         IReadOnlyDictionary<Guid, InventoryAvailability> indexed;
+        IReadOnlyDictionary<Guid, OfferReference> offerFacts;
         try
         {
+            offerFacts = await offers.FindOffersBatchAsync(offerIds, cancellationToken)
+                ?? new Dictionary<Guid, OfferReference>();
             indexed = await inventory.GetAvailabilityBatchAsync(offerIds, cancellationToken)
                 ?? new Dictionary<Guid, InventoryAvailability>();
         }
-        catch (Exception)
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
             var failed = definition.Components
                 .Select(c => new BundleAvailabilityComponent(c.OfferId, c.Quantity, 0m, false))
@@ -194,7 +199,9 @@ public sealed class CatalogBundleLookupAdapter(
         var allSufficient = definition.Components.Count > 0;
         foreach (var component in definition.Components)
         {
-            var available = indexed.TryGetValue(component.OfferId, out var fact) && fact is not null
+            var eligible = offerFacts.TryGetValue(component.OfferId, out var offer) && offer is not null
+                && offer.Status == OfferStatus.Active && offer.SellerPartyId == component.SellerPartyId;
+            var available = eligible && indexed.TryGetValue(component.OfferId, out var fact) && fact is not null
                 ? fact.Available
                 : 0m;
             if (available < 0m)

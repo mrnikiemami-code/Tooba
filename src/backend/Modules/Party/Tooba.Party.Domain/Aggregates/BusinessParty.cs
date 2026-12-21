@@ -137,7 +137,7 @@ public sealed class BusinessParty : IHasDomainEvents
     /// کد پایدار شریک تجاری را از هویت Party مشتق می‌کند.
     /// </summary>
     public static string PartnerCodeFor(Guid partyId) =>
-        "PTR-" + partyId.ToString("N")[..12].ToUpperInvariant();
+        "PTR-" + partyId.ToString("N").ToUpperInvariant();
 
     /// <summary>
     /// قابلیت تجاری را بدون حذف ردیف لغو می‌کند تا تاریخچه حفظ شود.

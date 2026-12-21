@@ -100,12 +100,26 @@ public sealed class CampaignContractStoreTests
         Assert.NotNull(active.Snapshot.ActivatedAt);
         Assert.Equal(5, active.Snapshot.CampaignRevision);
 
+        // Reopen the actual persisted document, retaining its benefit, plan and allocation IDs.
+        // The successor must allocate physical IDs internally, not rely on clients inventing new IDs.
+        var reopened = await store.GetAsync(scope, default);
+        var priorDocument = reopened.Document!;
+        var edited = priorDocument with
+        {
+            Benefits = [priorDocument.Benefits.Single() with { PercentageBps = 2000 }],
+        };
         var next = await store.SaveDraftAsync(scope, 5, "Lifecycle v2", Now.AddMinutes(-1), null, "IR",
-            Document(PercentageBenefit(Guid.NewGuid(), 2000)), default);
+            edited, default);
         Assert.NotEqual(revisionId, next.RevisionId);
         Assert.Equal(2, next.RevisionNumber);
         Assert.Equal("draft", next.Lifecycle);
         Assert.Equal(2000, next.Document!.Benefits.Single().PercentageBps);
+        Assert.NotEqual(priorDocument.Benefits.Single().BenefitId, next.Document.Benefits.Single().BenefitId);
+        Assert.NotEqual(priorDocument.FundingPlans.Single().PlanId, next.Document.FundingPlans.Single().PlanId);
+        Assert.NotEqual(priorDocument.FundingPlans.Single().Allocations.Single().AllocationId,
+            next.Document.FundingPlans.Single().Allocations.Single().AllocationId);
+        Assert.Equal(1000, (await db.Set<CampaignBenefit>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == revisionId)).PercentageBps);
 
         var previous = await db.Set<CampaignContractRevision>().AsNoTracking()
             .SingleAsync(x => x.RevisionId == revisionId);

@@ -80,6 +80,18 @@ public sealed class CommercialCampaign
         UpdatedAt = now;
     }
 
+    /// <summary>Updates the campaign's canonical material header and invalidates prior consent.</summary>
+    public void UpdateContractDraft(long expectedRevision, string name, DateTimeOffset from,
+        DateTimeOffset? to, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 256 || (to is not null && to <= from))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        AdvanceRevision(expectedRevision, now);
+        Name = name.Trim();
+        EffectiveFrom = from;
+        EffectiveTo = to;
+    }
+
     /// <summary>Advances the concurrency revision without discarding confirmed participation state.</summary>
     public void BumpRevision(long expectedRevision, DateTimeOffset now)
     {
