@@ -18,6 +18,8 @@
 //   node scripts/orchestration/tooba-skills.mjs check --json
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 
 const ROOT = path.join(import.meta.dirname, "..", "..");
 const SKILLS_DIR = path.join(ROOT, ".cursor", "skills");
@@ -25,6 +27,14 @@ const CONFIG_PATH = path.join(import.meta.dirname, "tooba-orch.six-worker.config
 const argv = process.argv.slice(2);
 const command = argv.find((a) => !a.startsWith("--")) ?? "check";
 const asJson = argv.includes("--json");
+
+// Skills that Claude harnesses must reach through .claude/skills. Each one is a directory junction
+// to its .cursor/skills counterpart, so exactly one copy exists on disk. git cannot store a
+// junction (it records the dereferenced files, mode 100644), so a fresh clone lands as two plain
+// directories that can silently drift. `link` is the repair step: it makes .claude/skills/<name> a
+// junction to the canonical .cursor copy again. It is idempotent and touches only the named skills.
+const LINKED_SKILLS = ["graphify"];
+const CLAUDE_SKILLS_DIR = path.join(ROOT, ".claude", "skills");
 
 // A topic is satisfied only by a skill file that actually discusses it. The counts are a heuristic
 // signal, not proof of quality, but they catch the case that matters: a skill claimed for a topic
@@ -123,7 +133,92 @@ function check() {
   };
 }
 
-if (command === "coverage") {
+function isJunction(entry) {
+  // A junction is a directory reparse point. lstat reports it without following the target.
+  try {
+    const st = fs.lstatSync(entry);
+    return st.isSymbolicLink() || (st.isDirectory() && st.isDirectory() && isReparse(entry));
+  } catch {
+    return false;
+  }
+}
+
+function isReparse(entry) {
+  // Node exposes no direct reparse flag; readlinkSync on a junction returns its target on Windows,
+  // and a plain directory throws EINVAL. That is the discriminator we rely on.
+  try {
+    const target = fs.readlinkSync(entry);
+    return typeof target === "string" && target.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function linkReport(name) {
+  const canonical = path.join(SKILLS_DIR, name);
+  const alias = path.join(CLAUDE_SKILLS_DIR, name);
+  const canonicalFile = path.join(canonical, "SKILL.md");
+  if (!fs.existsSync(canonicalFile)) {
+    return { name, ok: false, reason: "canonical_missing", canonical };
+  }
+  if (!fs.existsSync(alias)) {
+    return { name, ok: false, reason: "alias_missing", canonical, alias };
+  }
+  if (isReparse(alias)) {
+    const canonicalMd5 = hashFile(canonicalFile);
+    const aliasMd5 = hashFile(path.join(alias, "SKILL.md"));
+    return { name, ok: canonicalMd5 === aliasMd5, reason: canonicalMd5 === aliasMd5 ? "linked" : "linked_but_diverged", canonical, alias, md5: aliasMd5 };
+  }
+  // A real directory: this is the post-clone state. It must be replaced by a junction.
+  return { name, ok: false, reason: "plain_directory", canonical, alias };
+}
+
+function hashFile(file) {
+  return crypto.createHash("md5").update(fs.readFileSync(file)).digest("hex");
+}
+
+function link() {
+  const results = [];
+  fs.mkdirSync(CLAUDE_SKILLS_DIR, { recursive: true });
+  for (const name of LINKED_SKILLS) {
+    const canonical = path.join(SKILLS_DIR, name);
+    const alias = path.join(CLAUDE_SKILLS_DIR, name);
+    if (!fs.existsSync(path.join(canonical, "SKILL.md"))) {
+      results.push({ name, ok: false, reason: "canonical_missing", canonical });
+      continue;
+    }
+    const before = linkReport(name);
+    if (before.ok && before.reason === "linked") {
+      results.push({ ...before, action: "already_linked" });
+      continue;
+    }
+    // Remove whatever sits there (a plain directory after a clone) and repoint it.
+    if (fs.existsSync(alias)) fs.rmSync(alias, { recursive: true, force: true });
+    const made = fs.lstatSync(alias, { throwIfNoEntry: false })
+      ? null
+      : spawnSync("cmd", ["/c", "mklink", "/J", alias, canonical], { encoding: "utf8" });
+    if (made && made.status !== 0) {
+      results.push({ name, ok: false, reason: "mklink_failed", stderr: (made.stderr || "").trim(), alias, canonical });
+      continue;
+    }
+    const after = linkReport(name);
+    results.push({ ...after, action: before.reason === "plain_directory" ? "relinked" : "linked" });
+  }
+  return { ok: results.every((r) => r.ok), results };
+}
+
+if (command === "link") {
+  const r = link();
+  if (asJson) console.log(JSON.stringify(r, null, 2));
+  else {
+    for (const s of r.results) {
+      console.log(`${s.ok ? "OK" : "FAIL"}  ${s.name}  ${s.action ?? s.reason}${s.md5 ? `  md5=${s.md5.slice(0, 12)}` : ""}`);
+      if (!s.ok && s.reason) console.log(`      reason: ${s.reason}${s.stderr ? ` (${s.stderr})` : ""}`);
+    }
+    console.log(r.ok ? "links: OK" : "links: PROBLEMS");
+  }
+  if (!r.ok) process.exitCode = 1;
+} else if (command === "coverage") {
   const cov = coverage();
   for (const [topic, hits] of Object.entries(cov)) {
     console.log(`${topic}:`);

@@ -29,6 +29,7 @@ they survive any Cursor reinstall, cache clear, or machine change.
 | `tooba-architecture-complete` | complete/harden a destination module after migration | `.cursor/skills/tooba-architecture-complete/SKILL.md` |
 | `tooba-architecture-certify` | certify a module against ARCH-COMPLETE-002 after migration | `.cursor/skills/tooba-architecture-certify/SKILL.md` |
 | `tooba-architecture-gates` | AQ-01..AQ-08 architecture quality gates, what evidence each gate needs, why a gate is a blocker | `.cursor/skills/tooba-architecture-gates/SKILL.md` |
+| `graphify` | question about the codebase/architecture/file relationships; `graphify-out/` exists; build or query a knowledge graph | `.cursor/skills/graphify/SKILL.md` |
 
 ## Skill selection without chat context
 
@@ -58,3 +59,22 @@ Related trigger rule: `.cursor/rules/saved-view-asli-defaults.mdc`.
   copy under `.cursor/skills/` is authoritative.
 - When adding a new repository skill, add its row to the table above in the same
   commit so the registry never drifts from reality.
+- A skill needed by both Cursor and Claude resolves to a **single** file. For
+  `graphify`, `.cursor/skills/graphify/` is the only copy in git and the only
+  copy on disk. `.claude/skills/graphify` is a directory junction to it, and it
+  is **not tracked** — git cannot store a junction (it records the dereferenced
+  files as mode 100644), so a clone would land a second plain copy that drifts.
+- After a clone, or any time the link is in doubt, rebuild it with the existing
+  checker:
+  ```
+  node scripts/orchestration/tooba-skills.mjs link
+  ```
+  The command is idempotent. It reports `already_linked` when the junction is
+  healthy, `relinked` when it replaced a plain directory (discarding the stale
+  copy), and exits non-zero with `canonical_missing` if the canonical skill is
+  absent. Verify with `Get-FileHash` on both paths: the hashes must match.
+- Edit the `.cursor` file only. Both harnesses see the change through the
+  junction.
+- `graphify` maintains both a Bash and a PowerShell form of every command block.
+  Keep them adjacent and in sync; a platform fix must not leave the other
+  platform behind.

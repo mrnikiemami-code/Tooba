@@ -108,6 +108,13 @@ docs/opencode/tasks/TB-296-P1-C-INTEGRATION/final-host.out.log
 /iso-runs/
 /prompts-local/
 
+# The Claude-harness view of a skill that also lives in .cursor/skills. It is a directory
+# junction, and git cannot store a junction: it records the dereferenced files (mode 100644),
+# so a clone lands as a second plain copy that can silently drift from the canonical one.
+# The canonical copy is .cursor/skills/<name>/. Rebuild the junction after a clone with
+#   node scripts/orchestration/tooba-skills.mjs link
+/.claude/skills/graphify/
+
 # Generated local-agent, Graphify, browser and temporary execution material.
 # These are intentionally absent from Git; keep durable source/architecture/evidence docs.
 *.log
