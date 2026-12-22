@@ -23,107 +23,6 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Tooba.Offer.Domain.SellerOffer", b =>
-                {
-                    b.Property<Guid>("OfferId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("offer_id");
-
-                    b.Property<Guid>("CatalogVariantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("catalog_variant_id");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("channel");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<int?>("CustomReturnWindowDays")
-                        .HasColumnType("integer")
-                        .HasColumnName("custom_return_window_days");
-
-                    b.Property<decimal?>("MaximumOrderQuantity")
-                        .HasColumnType("numeric(18,6)")
-                        .HasColumnName("maximum_order_quantity");
-
-                    b.Property<decimal?>("MinimumOrderQuantity")
-                        .HasColumnType("numeric(18,6)")
-                        .HasColumnName("minimum_order_quantity");
-
-                    b.Property<string>("FulfillmentResponsibility")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("fulfillment_responsibility");
-
-                    b.Property<Guid?>("FulfillmentShippingTypeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("fulfillment_shipping_type_id");
-
-                    b.Property<string>("CreationIntentFingerprint")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("creation_intent_fingerprint");
-
-                    b.Property<string>("ReturnPolicyChoice")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasDefaultValue("Default")
-                        .HasColumnName("return_policy_choice");
-
-                    b.Property<bool>("GiftCapable")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("gift_capable");
-
-                    b.Property<bool>("SaleCapable")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("sale_capable");
-
-                    b.Property<Guid>("SellerPartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("seller_party_id");
-
-                    b.Property<string>("SellerSku")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("seller_sku");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("OfferId")
-                        .HasName("pk_offers");
-
-                    b.HasIndex("SellerPartyId", "SellerSku")
-                        .IsUnique()
-                        .HasDatabaseName("ix_offers_seller_party_id_seller_sku")
-                        .HasFilter("seller_sku IS NOT NULL");
-
-                    b.HasIndex("SellerPartyId", "CatalogVariantId", "Channel")
-                        .IsUnique()
-                        .HasDatabaseName("ix_offers_seller_party_id_catalog_variant_id_channel")
-                        .HasFilter("status <> 'Archived'");
-
-                    b.ToTable("offers", "offer");
-                });
-
             modelBuilder.Entity("Tooba.Offer.Domain.Aggregates.OfferHistoryEntry", b =>
                 {
                     b.Property<Guid>("OfferHistoryEntryId")
@@ -172,6 +71,137 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_offer_history_offer_id_occurred_at");
 
                     b.ToTable("offer_history", "offer");
+                });
+
+            modelBuilder.Entity("Tooba.Offer.Domain.Aggregates.OfferShippingMethod", b =>
+                {
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<Guid>("MethodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("method_id");
+
+                    b.HasKey("OfferId", "MethodId")
+                        .HasName("pk_offer_shipping_methods");
+
+                    b.HasIndex("OfferId")
+                        .HasDatabaseName("ix_offer_shipping_methods_offer_id");
+
+                    b.ToTable("offer_shipping_methods", "offer");
+                });
+
+            modelBuilder.Entity("Tooba.Offer.Domain.Aggregates.SellerOffer", b =>
+                {
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("offer_id");
+
+                    b.Property<Guid>("CatalogVariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_variant_id");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("channel");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreationIntentFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("creation_intent_fingerprint");
+
+                    b.Property<int?>("CustomReturnWindowDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("custom_return_window_days");
+
+                    b.Property<string>("FulfillmentResponsibility")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("fulfillment_responsibility");
+
+                    b.Property<Guid?>("FulfillmentShippingTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fulfillment_shipping_type_id");
+
+                    b.Property<bool>("GiftCapable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("gift_capable");
+
+                    b.Property<decimal?>("MaximumOrderQuantity")
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("maximum_order_quantity");
+
+                    b.Property<decimal?>("MinimumOrderQuantity")
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("minimum_order_quantity");
+
+                    b.Property<string>("ReturnPolicyChoice")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Default")
+                        .HasColumnName("return_policy_choice");
+
+                    b.Property<bool>("SaleCapable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("sale_capable");
+
+                    b.Property<Guid>("SellerPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_party_id");
+
+                    b.Property<string>("SellerSku")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("seller_sku");
+
+                    b.Property<string>("ShippingSelectionMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("shipping_selection_mode");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("OfferId")
+                        .HasName("pk_offers");
+
+                    b.HasIndex("SellerPartyId", "SellerSku")
+                        .IsUnique()
+                        .HasDatabaseName("ix_offers_seller_party_id_seller_sku")
+                        .HasFilter("seller_sku IS NOT NULL");
+
+                    b.HasIndex("SellerPartyId", "CatalogVariantId", "Channel")
+                        .IsUnique()
+                        .HasDatabaseName("ix_offers_seller_party_id_catalog_variant_id_channel")
+                        .HasFilter("status <> 'Archived'");
+
+                    b.ToTable("offers", "offer");
                 });
 
             modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
@@ -254,6 +284,16 @@ namespace Tooba.Offer.Infrastructure.Persistence.Migrations
                         .HasFilter("processed_at IS NULL AND dead_lettered_at IS NULL");
 
                     b.ToTable("outbox_messages", "offer");
+                });
+
+            modelBuilder.Entity("Tooba.Offer.Domain.Aggregates.OfferShippingMethod", b =>
+                {
+                    b.HasOne("Tooba.Offer.Domain.Aggregates.SellerOffer", null)
+                        .WithMany()
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_offer_shipping_methods_offers_offer_id");
                 });
 #pragma warning restore 612, 618
         }

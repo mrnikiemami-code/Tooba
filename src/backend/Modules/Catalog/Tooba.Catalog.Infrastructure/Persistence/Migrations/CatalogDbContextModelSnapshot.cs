@@ -23,7 +23,7 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogAttributeDefinition", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", b =>
                 {
                     b.Property<Guid>("DefinitionId")
                         .HasColumnType("uuid")
@@ -102,7 +102,7 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("attribute_definitions", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogAttributeOption", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogAttributeOption", b =>
                 {
                     b.Property<Guid>("OptionId")
                         .HasColumnType("uuid")
@@ -136,7 +136,7 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("attribute_options", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogBrand", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogBrand", b =>
                 {
                     b.Property<Guid>("BrandId")
                         .HasColumnType("uuid")
@@ -171,52 +171,15 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("brands", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogTag", b =>
-                {
-                    b.Property<Guid>("TagId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tag_id");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("code");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("SlugSeam")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("slug_seam");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("TagId")
-                        .HasName("pk_tags");
-
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("ix_tags_code");
-
-                    b.ToTable("tags", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategory", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategory", b =>
                 {
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid")
                         .HasColumnName("category_id");
+
+                    b.Property<Guid?>("BannerMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("banner_media_asset_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -225,10 +188,6 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("IconMediaAssetId")
                         .HasColumnType("uuid")
                         .HasColumnName("icon_media_asset_id");
-
-                    b.Property<Guid?>("BannerMediaAssetId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("banner_media_asset_id");
 
                     b.Property<Guid?>("ImageMediaAssetId")
                         .HasColumnType("uuid")
@@ -269,7 +228,7 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("categories", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryAttributeBinding", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategoryAttributeBinding", b =>
                 {
                     b.Property<Guid>("BindingId")
                         .HasColumnType("uuid")
@@ -320,7 +279,7 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("category_attribute_bindings", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryFacetConfiguration", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategoryFacetConfiguration", b =>
                 {
                     b.Property<Guid>("FacetConfigurationId")
                         .HasColumnType("uuid")
@@ -377,7 +336,575 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("category_facet_configurations", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategorySlugHistory", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategoryTagAssignment", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.HasKey("AssignmentId")
+                        .HasName("pk_category_tag_assignments");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_category_tag_assignments_tag_id");
+
+                    b.HasIndex("CategoryId", "TagId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_category_tag_assignments_category_id_tag_id");
+
+                    b.ToTable("category_tag_assignments", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogLocalizedText", b =>
+                {
+                    b.Property<Guid>("TextId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("text_id");
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("field_key");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("locale");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("OwnerKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("owner_kind");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("value");
+
+                    b.HasKey("TextId")
+                        .HasName("pk_localized_texts");
+
+                    b.HasIndex("OwnerKind", "OwnerId", "FieldKey", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_localized_texts_owner_kind_owner_id_field_key_locale");
+
+                    b.ToTable("localized_texts", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogMegaMenuItem", b =>
+                {
+                    b.Property<Guid>("MegaMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mega_menu_item_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("IconMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("icon_media_asset_id");
+
+                    b.Property<Guid?>("ImageMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("image_media_asset_id");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_featured");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_visible");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("item_type");
+
+                    b.Property<Guid?>("ParentMegaMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_mega_menu_item_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("MegaMenuItemId")
+                        .HasName("pk_mega_menu_items");
+
+                    b.HasIndex("CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_mega_menu_items_category_id");
+
+                    b.HasIndex("ParentMegaMenuItemId", "SortOrder")
+                        .HasDatabaseName("ix_mega_menu_items_parent_mega_menu_item_id_sort_order");
+
+                    b.ToTable("mega_menu_items", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogMegaMenuItemTranslation", b =>
+                {
+                    b.Property<Guid>("MegaMenuItemTranslationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mega_menu_item_translation_id");
+
+                    b.Property<string>("BadgeText")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("badge_text");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("locale");
+
+                    b.Property<Guid>("MegaMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mega_menu_item_id");
+
+                    b.Property<string>("ShortLabel")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("short_label");
+
+                    b.Property<string>("TitleOverride")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("title_override");
+
+                    b.HasKey("MegaMenuItemTranslationId")
+                        .HasName("pk_mega_menu_item_translations");
+
+                    b.HasIndex("MegaMenuItemId", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_mega_menu_item_translations_mega_menu_item_id_locale");
+
+                    b.ToTable("mega_menu_item_translations", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProduct", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("brand_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal?>("HeightCentimeters")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("height_centimeters");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal?>("LengthCentimeters")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("length_centimeters");
+
+                    b.Property<int>("QuantityDecimalPlaces")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("quantity_decimal_places");
+
+                    b.Property<decimal?>("QuantityStep")
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("quantity_step");
+
+                    b.Property<string>("SeoTitleSeam")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("seo_title_seam");
+
+                    b.Property<string>("SlugSeam")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("slug_seam");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UnitOfMeasureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_of_measure_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal?>("WeightGrams")
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("weight_grams");
+
+                    b.Property<decimal?>("WidthCentimeters")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("width_centimeters");
+
+                    b.HasKey("ProductId")
+                        .HasName("pk_products");
+
+                    b.HasIndex("BrandId")
+                        .HasDatabaseName("ix_products_brand_id");
+
+                    b.ToTable("products", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductAttributeValue", b =>
+                {
+                    b.Property<Guid>("ValueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_id");
+
+                    b.Property<string>("CanonicalValue")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("canonical_value");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("ValueId")
+                        .HasName("pk_product_attribute_values");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_product_attribute_values_definition_id");
+
+                    b.HasIndex("ProductId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_attribute_values_product_id_definition_id");
+
+                    b.ToTable("product_attribute_values", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductCategory", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<byte>("Role")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((byte)0)
+                        .HasColumnName("role");
+
+                    b.HasKey("AssignmentId")
+                        .HasName("pk_product_categories");
+
+                    b.HasIndex("ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_categories_one_primary_per_product")
+                        .HasFilter("\"role\" = 0");
+
+                    b.HasIndex("CategoryId", "Role")
+                        .HasDatabaseName("ix_product_categories_category_id_role");
+
+                    b.HasIndex("ProductId", "CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_categories_product_id_category_id");
+
+                    b.ToTable("product_categories", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductMediaReference", b =>
+                {
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reference_id");
+
+                    b.Property<string>("AltText")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("alt_text");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsPrimary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_primary");
+
+                    b.Property<Guid>("MediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("media_asset_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("ReferenceId")
+                        .HasName("pk_product_media_references");
+
+                    b.HasIndex("ProductId", "DisplayOrder")
+                        .HasDatabaseName("ix_product_media_references_product_id_display_order");
+
+                    b.HasIndex("ProductId", "MediaAssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_media_references_product_id_media_asset_id");
+
+                    b.ToTable("product_media_references", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductTagAssignment", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.HasKey("AssignmentId")
+                        .HasName("pk_product_tag_assignments");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_product_tag_assignments_tag_id");
+
+                    b.HasIndex("ProductId", "TagId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_tag_assignments_product_id_tag_id");
+
+                    b.ToTable("product_tag_assignments", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductVariantAxis", b =>
+                {
+                    b.Property<Guid>("AxisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("axis_id");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("AxisId")
+                        .HasName("pk_product_variant_axes");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_product_variant_axes_definition_id");
+
+                    b.HasIndex("ProductId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_product_variant_axes_product_id_definition_id");
+
+                    b.ToTable("product_variant_axes", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogTag", b =>
+                {
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("SlugSeam")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("slug_seam");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TagId")
+                        .HasName("pk_tags");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tags_code");
+
+                    b.ToTable("tags", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogVariant", b =>
+                {
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.Property<string>("CatalogCodeSeam")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("catalog_code_seam");
+
+                    b.Property<string>("CombinationFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("combination_fingerprint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal?>("HeightCentimeters")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("height_centimeters");
+
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_default");
+
+                    b.Property<decimal?>("LengthCentimeters")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("length_centimeters");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal?>("WeightGrams")
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("weight_grams");
+
+                    b.Property<decimal?>("WidthCentimeters")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("width_centimeters");
+
+                    b.HasKey("VariantId")
+                        .HasName("pk_variants");
+
+                    b.HasIndex("ProductId", "CombinationFingerprint")
+                        .IsUnique()
+                        .HasDatabaseName("ix_variants_product_id_combination_fingerprint");
+
+                    b.ToTable("variants", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogVariantAttributeValue", b =>
+                {
+                    b.Property<Guid>("ValueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_id");
+
+                    b.Property<string>("CanonicalValue")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("canonical_value");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<Guid>("VariantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("variant_id");
+
+                    b.HasKey("ValueId")
+                        .HasName("pk_variant_attribute_values");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_variant_attribute_values_definition_id");
+
+                    b.HasIndex("VariantId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_variant_attribute_values_variant_id_definition_id");
+
+                    b.ToTable("variant_attribute_values", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Categories.CatalogCategorySlugHistory", b =>
                 {
                     b.Property<Guid>("HistoryId")
                         .HasColumnType("uuid")
@@ -415,7 +942,7 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("category_slug_histories", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryTranslation", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Categories.CatalogCategoryTranslation", b =>
                 {
                     b.Property<Guid>("TranslationId")
                         .HasColumnType("uuid")
@@ -486,301 +1013,20 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("category_translations", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryTagAssignment", b =>
-                {
-                    b.Property<Guid>("AssignmentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("assignment_id");
-
-                    b.Property<Guid>("CategoryId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("category_id");
-
-                    b.Property<Guid>("TagId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tag_id");
-
-                    b.HasKey("AssignmentId")
-                        .HasName("pk_category_tag_assignments");
-
-                    b.HasIndex("TagId")
-                        .HasDatabaseName("ix_category_tag_assignments_tag_id");
-
-                    b.HasIndex("CategoryId", "TagId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_category_tag_assignments_category_id_tag_id");
-
-                    b.ToTable("category_tag_assignments", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogLocalizedText", b =>
-                {
-                    b.Property<Guid>("TextId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("text_id");
-
-                    b.Property<string>("FieldKey")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("field_key");
-
-                    b.Property<string>("Locale")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("locale");
-
-                    b.Property<Guid>("OwnerId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("owner_id");
-
-                    b.Property<string>("OwnerKind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("owner_kind");
-
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasMaxLength(1024)
-                        .HasColumnType("character varying(1024)")
-                        .HasColumnName("value");
-
-                    b.HasKey("TextId")
-                        .HasName("pk_localized_texts");
-
-                    b.HasIndex("OwnerKind", "OwnerId", "FieldKey", "Locale")
-                        .IsUnique()
-                        .HasDatabaseName("ix_localized_texts_owner_kind_owner_id_field_key_locale");
-
-                    b.ToTable("localized_texts", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProduct", b =>
-                {
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.Property<Guid?>("BrandId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("brand_id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("kind");
-
-                    b.Property<string>("SeoTitleSeam")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("seo_title_seam");
-
-                    b.Property<string>("SlugSeam")
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)")
-                        .HasColumnName("slug_seam");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<decimal?>("WeightGrams")
-                        .HasColumnType("numeric(18,3)")
-                        .HasColumnName("weight_grams");
-
-                    b.Property<decimal?>("LengthCentimeters")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("length_centimeters");
-
-                    b.Property<decimal?>("WidthCentimeters")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("width_centimeters");
-
-                    b.Property<decimal?>("HeightCentimeters")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("height_centimeters");
-
-                    b.HasKey("ProductId")
-                        .HasName("pk_products");
-
-                    b.HasIndex("BrandId")
-                        .HasDatabaseName("ix_products_brand_id");
-
-                    b.ToTable("products", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductAttributeValue", b =>
-                {
-                    b.Property<Guid>("ValueId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("value_id");
-
-                    b.Property<string>("CanonicalValue")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("canonical_value");
-
-                    b.Property<Guid>("DefinitionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("definition_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.HasKey("ValueId")
-                        .HasName("pk_product_attribute_values");
-
-                    b.HasIndex("DefinitionId")
-                        .HasDatabaseName("ix_product_attribute_values_definition_id");
-
-                    b.HasIndex("ProductId", "DefinitionId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_product_attribute_values_product_id_definition_id");
-
-                    b.ToTable("product_attribute_values", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductCategory", b =>
-                {
-                    b.Property<Guid>("AssignmentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("assignment_id");
-
-                    b.Property<Guid>("CategoryId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("category_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.Property<byte>("Role")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasDefaultValue((byte)0)
-                        .HasColumnName("role");
-
-                    b.HasKey("AssignmentId")
-                        .HasName("pk_product_categories");
-
-                    b.HasIndex("CategoryId")
-                        .HasDatabaseName("ix_product_categories_category_id");
-
-                    b.HasIndex("CategoryId", "Role")
-                        .HasDatabaseName("ix_product_categories_category_id_role");
-
-                    b.HasIndex("ProductId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_product_categories_one_primary_per_product")
-                        .HasFilter("\"role\" = 0");
-
-                    b.HasIndex("ProductId", "CategoryId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_product_categories_product_id_category_id");
-
-                    b.ToTable("product_categories", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductTagAssignment", b =>
-                {
-                    b.Property<Guid>("AssignmentId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("assignment_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.Property<Guid>("TagId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tag_id");
-
-                    b.HasKey("AssignmentId")
-                        .HasName("pk_product_tag_assignments");
-
-                    b.HasIndex("TagId")
-                        .HasDatabaseName("ix_product_tag_assignments_tag_id");
-
-                    b.HasIndex("ProductId", "TagId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_product_tag_assignments_product_id_tag_id");
-
-                    b.ToTable("product_tag_assignments", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductMediaReference", b =>
-                {
-                    b.Property<Guid>("ReferenceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reference_id");
-
-                    b.Property<string>("AltText")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("alt_text");
-
-                    b.Property<int>("DisplayOrder")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("display_order");
-
-                    b.Property<bool>("IsPrimary")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_primary");
-
-                    b.Property<Guid>("MediaAssetId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("media_asset_id");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("product_id");
-
-                    b.HasKey("ReferenceId")
-                        .HasName("pk_product_media_references");
-
-                    b.HasIndex("ProductId", "DisplayOrder")
-                        .HasDatabaseName("ix_product_media_references_product_id_display_order");
-
-                    b.HasIndex("ProductId", "MediaAssetId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_product_media_references_product_id_media_asset_id");
-
-                    b.ToTable("product_media_references", "catalog");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductHistoryEntry", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Products.CatalogProductHistoryEntry", b =>
                 {
                     b.Property<Guid>("HistoryId")
                         .HasColumnType("uuid")
                         .HasColumnName("history_id");
 
-                    b.Property<Guid?>("ActorUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("actor_user_id");
-
                     b.Property<string>("ActorDisplayName")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("actor_display_name");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
 
                     b.Property<string>("AfterSummary")
                         .HasMaxLength(512)
@@ -830,7 +1076,1528 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("product_history_entries", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductVariantAxis", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Products.StoreQuantitySettings", b =>
+                {
+                    b.Property<Guid>("SettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settings_id");
+
+                    b.Property<string>("RoundingMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("rounding_mode");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("SettingsId")
+                        .HasName("pk_store_quantity_settings");
+
+                    b.ToTable("store_quantity_settings", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Products.UnitOfMeasure", b =>
+                {
+                    b.Property<Guid>("UnitOfMeasureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_of_measure_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("dimension");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UnitOfMeasureId")
+                        .HasName("pk_units_of_measure");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_units_of_measure_code");
+
+                    b.ToTable("units_of_measure", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Products.UnitOfMeasureTranslation", b =>
+                {
+                    b.Property<Guid>("TranslationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("translation_id");
+
+                    b.Property<Guid>("LanguageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("language_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ShortName")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("short_name");
+
+                    b.Property<Guid>("UnitOfMeasureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_of_measure_id");
+
+                    b.HasKey("TranslationId")
+                        .HasName("pk_unit_of_measure_translations");
+
+                    b.HasIndex("UnitOfMeasureId", "LanguageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_unit_of_measure_translations_unit_of_measure_id_language_id");
+
+                    b.ToTable("unit_of_measure_translations", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Reservation.ReservationCyclePolicyOverride", b =>
+                {
+                    b.Property<Guid>("OverrideId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("override_id");
+
+                    b.Property<int?>("InitialReservationHoldMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("initial_reservation_hold_minutes");
+
+                    b.Property<int?>("MaxReservationCycles")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_reservation_cycles");
+
+                    b.Property<int?>("RetryReservationHoldMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("retry_reservation_hold_minutes");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<string>("ScopeKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope_kind");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("OverrideId")
+                        .HasName("pk_reservation_cycle_policy_overrides");
+
+                    b.HasIndex("ScopeKind", "ScopeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reservation_cycle_policy_overrides_scope_kind_scope_id");
+
+                    b.ToTable("reservation_cycle_policy_overrides", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Reservation.ReservationPolicyAuditEvent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("field");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("NewOverride")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("new_override");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("OldOverride")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("old_override");
+
+                    b.Property<Guid?>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.HasKey("EventId")
+                        .HasName("pk_reservation_policy_audit_events");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_reservation_policy_audit_events_occurred_at");
+
+                    b.ToTable("reservation_policy_audit_events", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Settings.StoreAppearanceSettings", b =>
+                {
+                    b.Property<Guid>("SettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settings_id");
+
+                    b.Property<string>("BackgroundStyle")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("background_style");
+
+                    b.Property<Guid?>("HeaderMenuId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("header_menu_id");
+
+                    b.Property<Guid?>("HomePageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("home_page_id");
+
+                    b.Property<string>("PaletteKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("palette_key");
+
+                    b.Property<string>("ProductCardSkin")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("product_card_skin");
+
+                    b.Property<string>("ThemeMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("theme_mode");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("SettingsId")
+                        .HasName("pk_store_appearance_settings");
+
+                    b.ToTable("store_appearance_settings", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Settings.StoreCheckoutAbuseSettings", b =>
+                {
+                    b.Property<Guid>("SettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settings_id");
+
+                    b.Property<int>("MaxCheckoutCommitsPerCustomerInWindow")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_checkout_commits_per_customer_in_window");
+
+                    b.Property<int>("MaxOpenUnpaidOrdersPerCustomer")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_open_unpaid_orders_per_customer");
+
+                    b.Property<int>("ReservationCommitWindowMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("reservation_commit_window_minutes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("SettingsId")
+                        .HasName("pk_store_checkout_abuse_settings");
+
+                    b.ToTable("store_checkout_abuse_settings", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Settings.StoreCheckoutIdentitySettings", b =>
+                {
+                    b.Property<Guid>("SettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settings_id");
+
+                    b.Property<string>("Policy")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("policy");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("SettingsId")
+                        .HasName("pk_store_checkout_identity_settings");
+
+                    b.ToTable("store_checkout_identity_settings", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Settings.StoreHoldPolicySettings", b =>
+                {
+                    b.Property<Guid>("SettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settings_id");
+
+                    b.Property<int?>("CartPersistenceHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("cart_persistence_hours");
+
+                    b.Property<int?>("InitialReservationHoldMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("initial_reservation_hold_minutes");
+
+                    b.Property<int?>("ManualPaymentInitialHoldHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("manual_payment_initial_hold_hours");
+
+                    b.Property<int?>("ManualPaymentReviewHoldHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("manual_payment_review_hold_hours");
+
+                    b.Property<int?>("MaxReservationCycles")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_reservation_cycles");
+
+                    b.Property<int?>("OnlinePaymentHoldHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("online_payment_hold_hours");
+
+                    b.Property<int?>("RetryReservationHoldMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("retry_reservation_hold_minutes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("SettingsId")
+                        .HasName("pk_store_hold_policy_settings");
+
+                    b.ToTable("store_hold_policy_settings", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.StoreLandingPages.StoreLandingPage", b =>
+                {
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<string>("CanonicalUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("canonical_url");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("OgDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("og_description");
+
+                    b.Property<string>("OgImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("og_image_url");
+
+                    b.Property<string>("OgTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("og_title");
+
+                    b.Property<string>("PageType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("page_type");
+
+                    b.Property<string>("PrimaryH1")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("primary_h1");
+
+                    b.Property<bool>("RobotsFollow")
+                        .HasColumnType("boolean")
+                        .HasColumnName("robots_follow");
+
+                    b.Property<bool>("RobotsIndex")
+                        .HasColumnType("boolean")
+                        .HasColumnName("robots_index");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("seo_description");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("seo_title");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("template_key");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PageId")
+                        .HasName("pk_store_landing_pages");
+
+                    b.HasIndex("PageType")
+                        .HasDatabaseName("ix_store_landing_pages_page_type");
+
+                    b.HasIndex("Locale", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_landing_pages_locale_slug");
+
+                    b.ToTable("store_landing_pages", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.StoreLandingPages.StoreLandingPageSection", b =>
+                {
+                    b.Property<Guid>("PageSectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_section_id");
+
+                    b.Property<string>("ConfigurationJson")
+                        .IsRequired()
+                        .HasMaxLength(12000)
+                        .HasColumnType("character varying(12000)")
+                        .HasColumnName("configuration_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<string>("SectionType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("section_type");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PageSectionId")
+                        .HasName("pk_store_landing_page_sections");
+
+                    b.HasIndex("PageId", "SortOrder")
+                        .HasDatabaseName("ix_store_landing_page_sections_page_id_sort_order");
+
+                    b.ToTable("store_landing_page_sections", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.StoreMenus.StoreMenu", b =>
+                {
+                    b.Property<Guid>("MenuId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("menu_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("MenuKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("menu_key");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("MenuId")
+                        .HasName("pk_store_menus");
+
+                    b.HasIndex("Locale", "MenuKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_menus_locale_menu_key");
+
+                    b.ToTable("store_menus", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.StoreMenus.StoreMenuItem", b =>
+                {
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("menu_item_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("external_url");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("label");
+
+                    b.Property<string>("LinkType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("link_type");
+
+                    b.Property<Guid>("MenuId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("menu_id");
+
+                    b.Property<Guid?>("ParentMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_menu_item_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("MenuItemId")
+                        .HasName("pk_store_menu_items");
+
+                    b.HasIndex("MenuId", "ParentMenuItemId", "SortOrder")
+                        .HasDatabaseName("ix_store_menu_items_menu_id_parent_menu_item_id_sort_order");
+
+                    b.ToTable("store_menu_items", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", b =>
+                {
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TemplateId")
+                        .HasName("pk_store_templates");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_templates_key");
+
+                    b.ToTable("store_templates", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", b =>
+                {
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsComparable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_comparable");
+
+                    b.Property<bool>("IsFilterable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_filterable");
+
+                    b.Property<bool>("IsMultivalue")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_multivalue");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_required");
+
+                    b.Property<bool>("IsVariantAxis")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_variant_axis");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal?>("ValidationMax")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("validation_max");
+
+                    b.Property<int?>("ValidationMaxLength")
+                        .HasColumnType("integer")
+                        .HasColumnName("validation_max_length");
+
+                    b.Property<decimal?>("ValidationMin")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("validation_min");
+
+                    b.Property<string>("ValueKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("value_kind");
+
+                    b.HasKey("DefinitionId")
+                        .HasName("pk_template_attribute_definitions");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_template_attribute_definitions_template_id");
+
+                    b.HasIndex("TemplateId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_attribute_definitions_template_id_code");
+
+                    b.ToTable("template_attribute_definitions", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeOption", b =>
+                {
+                    b.Property<Guid>("OptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("option_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.HasKey("OptionId")
+                        .HasName("pk_template_attribute_options");
+
+                    b.HasIndex("DefinitionId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_attribute_options_definition_id_code");
+
+                    b.ToTable("template_attribute_options", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateBrand", b =>
+                {
+                    b.Property<Guid>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("brand_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("LogoMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_media_asset_id");
+
+                    b.Property<string>("SlugSeam")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("slug_seam");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("BrandId")
+                        .HasName("pk_template_brands");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_template_brands_template_id");
+
+                    b.ToTable("template_brands", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", b =>
+                {
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid?>("BannerMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("banner_media_asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("IconMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("icon_media_asset_id");
+
+                    b.Property<Guid?>("ImageMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("image_media_asset_id");
+
+                    b.Property<bool>("IsVisible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_visible");
+
+                    b.Property<Guid?>("ParentCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_category_id");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("CategoryId")
+                        .HasName("pk_template_categories");
+
+                    b.HasIndex("ParentCategoryId")
+                        .HasDatabaseName("ix_template_categories_parent_category_id");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_template_categories_template_id");
+
+                    b.HasIndex("TemplateId", "ParentCategoryId", "SortOrder")
+                        .HasDatabaseName("ix_template_categories_template_id_parent_category_id_sort_ord");
+
+                    b.ToTable("template_categories", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryAttributeBinding", b =>
+                {
+                    b.Property<Guid>("BindingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("binding_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsComparable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_comparable");
+
+                    b.Property<bool>("IsFilterable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_filterable");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_required");
+
+                    b.Property<bool>("IsVariantAxis")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_variant_axis");
+
+                    b.HasKey("BindingId")
+                        .HasName("pk_template_category_attribute_bindings");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_template_category_attribute_bindings_definition_id");
+
+                    b.HasIndex("CategoryId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_category_attribute_bindings_category_id_definition");
+
+                    b.ToTable("template_category_attribute_bindings", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryFacetConfiguration", b =>
+                {
+                    b.Property<Guid>("FacetConfigurationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("facet_configuration_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<string>("DisplayType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("display_type");
+
+                    b.Property<bool>("IsCollapsedByDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_collapsed_by_default");
+
+                    b.Property<bool>("IsSearchable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_searchable");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_visible");
+
+                    b.Property<bool>("ShowCounts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_counts");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("FacetConfigurationId")
+                        .HasName("pk_template_category_facet_configurations");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_template_category_facet_configurations_definition_id");
+
+                    b.HasIndex("CategoryId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_category_facet_configurations_category_id_definiti");
+
+                    b.ToTable("template_category_facet_configurations", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategorySlugHistory", b =>
+                {
+                    b.Property<Guid>("HistoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("history_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("OldSlug")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("old_slug");
+
+                    b.HasKey("HistoryId")
+                        .HasName("pk_template_category_slug_histories");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_template_category_slug_histories_category_id");
+
+                    b.HasIndex("Locale", "OldSlug")
+                        .HasDatabaseName("ix_template_category_slug_histories_locale_old_slug");
+
+                    b.ToTable("template_category_slug_histories", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryTagAssignment", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.HasKey("AssignmentId")
+                        .HasName("pk_template_category_tag_assignments");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_template_category_tag_assignments_tag_id");
+
+                    b.HasIndex("CategoryId", "TagId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_category_tag_assignments_category_id_tag_id");
+
+                    b.ToTable("template_category_tag_assignments", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryTranslation", b =>
+                {
+                    b.Property<Guid>("TranslationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("translation_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("MetaKeywords")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("meta_keywords");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("seo_description");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("seo_title");
+
+                    b.Property<string>("ShortDescription")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("short_description");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("slug");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TranslationId")
+                        .HasName("pk_template_category_translations");
+
+                    b.HasIndex("CategoryId", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_category_translations_category_id_locale");
+
+                    b.HasIndex("Locale", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_category_translations_locale_slug");
+
+                    b.ToTable("template_category_translations", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateLocalizedText", b =>
+                {
+                    b.Property<Guid>("TextId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("text_id");
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("field_key");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("locale");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("OwnerKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("owner_kind");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("value");
+
+                    b.HasKey("TextId")
+                        .HasName("pk_template_localized_texts");
+
+                    b.HasIndex("OwnerKind", "OwnerId", "FieldKey", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_localized_texts_owner_kind_owner_id_field_key_loca");
+
+                    b.ToTable("template_localized_texts", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateMegaMenuItem", b =>
+                {
+                    b.Property<Guid>("MegaMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mega_menu_item_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("IconMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("icon_media_asset_id");
+
+                    b.Property<Guid?>("ImageMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("image_media_asset_id");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_featured");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_visible");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("item_type");
+
+                    b.Property<Guid?>("ParentMegaMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_mega_menu_item_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("MegaMenuItemId")
+                        .HasName("pk_template_mega_menu_items");
+
+                    b.HasIndex("CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_mega_menu_items_category_id");
+
+                    b.HasIndex("ParentMegaMenuItemId", "SortOrder")
+                        .HasDatabaseName("ix_template_mega_menu_items_parent_mega_menu_item_id_sort_order");
+
+                    b.ToTable("template_mega_menu_items", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateMegaMenuItemTranslation", b =>
+                {
+                    b.Property<Guid>("MegaMenuItemTranslationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mega_menu_item_translation_id");
+
+                    b.Property<string>("BadgeText")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("badge_text");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("locale");
+
+                    b.Property<Guid>("MegaMenuItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mega_menu_item_id");
+
+                    b.Property<string>("ShortLabel")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("short_label");
+
+                    b.Property<string>("TitleOverride")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("title_override");
+
+                    b.HasKey("MegaMenuItemTranslationId")
+                        .HasName("pk_template_mega_menu_item_translations");
+
+                    b.HasIndex("MegaMenuItemId", "Locale")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_mega_menu_item_translations_mega_menu_item_id_loca");
+
+                    b.ToTable("template_mega_menu_item_translations", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("BrandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("brand_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("QuantityDecimalPlaces")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("quantity_decimal_places");
+
+                    b.Property<decimal?>("QuantityStep")
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("quantity_step");
+
+                    b.Property<string>("SeoTitleSeam")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("seo_title_seam");
+
+                    b.Property<string>("SlugSeam")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("slug_seam");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("UnitOfMeasureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_of_measure_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ProductId")
+                        .HasName("pk_template_products");
+
+                    b.HasIndex("BrandId")
+                        .HasDatabaseName("ix_template_products_brand_id");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_template_products_template_id");
+
+                    b.ToTable("template_products", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductAttributeValue", b =>
+                {
+                    b.Property<Guid>("ValueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("value_id");
+
+                    b.Property<string>("CanonicalValue")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("canonical_value");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("definition_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("ValueId")
+                        .HasName("pk_template_product_attribute_values");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_template_product_attribute_values_definition_id");
+
+                    b.HasIndex("ProductId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_product_attribute_values_product_id_definition_id");
+
+                    b.ToTable("template_product_attribute_values", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductCategory", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<byte>("Role")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((byte)0)
+                        .HasColumnName("role");
+
+                    b.HasKey("AssignmentId")
+                        .HasName("pk_template_product_categories");
+
+                    b.HasIndex("ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_product_categories_one_primary_per_product")
+                        .HasFilter("\"role\" = 0");
+
+                    b.HasIndex("CategoryId", "Role")
+                        .HasDatabaseName("ix_template_product_categories_category_id_role");
+
+                    b.HasIndex("ProductId", "CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_product_categories_product_id_category_id");
+
+                    b.ToTable("template_product_categories", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductHistoryEntry", b =>
+                {
+                    b.Property<Guid>("HistoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("history_id");
+
+                    b.Property<string>("ActorDisplayName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("actor_display_name");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("AfterSummary")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("after_summary");
+
+                    b.Property<string>("BeforeSummary")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("before_summary");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("event_type");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("section");
+
+                    b.Property<string>("SummaryFa")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("summary_fa");
+
+                    b.HasKey("HistoryId")
+                        .HasName("pk_template_product_history_entries");
+
+                    b.HasIndex("ProductId", "OccurredAt")
+                        .HasDatabaseName("ix_template_product_history_entries_product_id_occurred_at");
+
+                    b.ToTable("template_product_history_entries", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductMediaReference", b =>
+                {
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reference_id");
+
+                    b.Property<string>("AltText")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("alt_text");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsPrimary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_primary");
+
+                    b.Property<Guid>("MediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("media_asset_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("ReferenceId")
+                        .HasName("pk_template_product_media_references");
+
+                    b.HasIndex("ProductId", "DisplayOrder")
+                        .HasDatabaseName("ix_template_product_media_references_product_id_display_order");
+
+                    b.HasIndex("ProductId", "MediaAssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_product_media_references_product_id_media_asset_id");
+
+                    b.ToTable("template_product_media_references", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductTagAssignment", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.HasKey("AssignmentId")
+                        .HasName("pk_template_product_tag_assignments");
+
+                    b.HasIndex("TagId")
+                        .HasDatabaseName("ix_template_product_tag_assignments_tag_id");
+
+                    b.HasIndex("ProductId", "TagId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_product_tag_assignments_product_id_tag_id");
+
+                    b.ToTable("template_product_tag_assignments", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductVariantAxis", b =>
                 {
                     b.Property<Guid>("AxisId")
                         .HasColumnType("uuid")
@@ -849,19 +2616,185 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasColumnName("product_id");
 
                     b.HasKey("AxisId")
-                        .HasName("pk_product_variant_axes");
+                        .HasName("pk_template_product_variant_axes");
 
                     b.HasIndex("DefinitionId")
-                        .HasDatabaseName("ix_product_variant_axes_definition_id");
+                        .HasDatabaseName("ix_template_product_variant_axes_definition_id");
 
                     b.HasIndex("ProductId", "DefinitionId")
                         .IsUnique()
-                        .HasDatabaseName("ix_product_variant_axes_product_id_definition_id");
+                        .HasDatabaseName("ix_template_product_variant_axes_product_id_definition_id");
 
-                    b.ToTable("product_variant_axes", "catalog");
+                    b.ToTable("template_product_variant_axes", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogVariant", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateStoreLandingPage", b =>
+                {
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("seo_description");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("seo_title");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("template_key");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PageId")
+                        .HasName("pk_template_store_landing_pages");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_template_store_landing_pages_template_id");
+
+                    b.HasIndex("TemplateId", "Locale", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_store_landing_pages_template_id_locale_slug");
+
+                    b.ToTable("template_store_landing_pages", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateStoreLandingPageSection", b =>
+                {
+                    b.Property<Guid>("PageSectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_section_id");
+
+                    b.Property<string>("ConfigurationJson")
+                        .IsRequired()
+                        .HasMaxLength(12000)
+                        .HasColumnType("character varying(12000)")
+                        .HasColumnName("configuration_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<string>("SectionType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("section_type");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("PageSectionId")
+                        .HasName("pk_template_store_landing_page_sections");
+
+                    b.HasIndex("PageId", "SortOrder")
+                        .HasDatabaseName("ix_template_store_landing_page_sections_page_id_sort_order");
+
+                    b.ToTable("template_store_landing_page_sections", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateTag", b =>
+                {
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tag_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("SlugSeam")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("slug_seam");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TagId")
+                        .HasName("pk_template_tags");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_template_tags_template_id");
+
+                    b.HasIndex("TemplateId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_tags_template_id_code");
+
+                    b.ToTable("template_tags", "catalog");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateVariant", b =>
                 {
                     b.Property<Guid>("VariantId")
                         .HasColumnType("uuid")
@@ -882,6 +2815,12 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_default");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid")
                         .HasColumnName("product_id");
@@ -891,12 +2830,6 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("sort_order");
-
-                    b.Property<bool>("IsDefault")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_default");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -908,33 +2841,17 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<decimal?>("WeightGrams")
-                        .HasColumnType("numeric(18,3)")
-                        .HasColumnName("weight_grams");
-
-                    b.Property<decimal?>("LengthCentimeters")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("length_centimeters");
-
-                    b.Property<decimal?>("WidthCentimeters")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("width_centimeters");
-
-                    b.Property<decimal?>("HeightCentimeters")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("height_centimeters");
-
                     b.HasKey("VariantId")
-                        .HasName("pk_variants");
+                        .HasName("pk_template_variants");
 
                     b.HasIndex("ProductId", "CombinationFingerprint")
                         .IsUnique()
-                        .HasDatabaseName("ix_variants_product_id_combination_fingerprint");
+                        .HasDatabaseName("ix_template_variants_product_id_combination_fingerprint");
 
-                    b.ToTable("variants", "catalog");
+                    b.ToTable("template_variants", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogVariantAttributeValue", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateVariantAttributeValue", b =>
                 {
                     b.Property<Guid>("ValueId")
                         .HasColumnType("uuid")
@@ -955,16 +2872,16 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasColumnName("variant_id");
 
                     b.HasKey("ValueId")
-                        .HasName("pk_variant_attribute_values");
+                        .HasName("pk_template_variant_attribute_values");
 
                     b.HasIndex("DefinitionId")
-                        .HasDatabaseName("ix_variant_attribute_values_definition_id");
+                        .HasDatabaseName("ix_template_variant_attribute_values_definition_id");
 
                     b.HasIndex("VariantId", "DefinitionId")
                         .IsUnique()
-                        .HasDatabaseName("ix_variant_attribute_values_variant_id_definition_id");
+                        .HasDatabaseName("ix_template_variant_attribute_values_variant_id_definition_id");
 
-                    b.ToTable("variant_attribute_values", "catalog");
+                    b.ToTable("template_variant_attribute_values", "catalog");
                 });
 
             modelBuilder.Entity("Tooba.Persistence.OutboxMessage", b =>
@@ -1049,9 +2966,9 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "catalog");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogAttributeOption", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogAttributeOption", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogAttributeDefinition", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", null)
                         .WithMany()
                         .HasForeignKey("DefinitionId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1059,25 +2976,25 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_attribute_options_attribute_definitions_definition_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategory", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategory", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
                         .WithMany()
                         .HasForeignKey("ParentCategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_categories_categories_parent_category_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryAttributeBinding", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategoryAttributeBinding", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_category_attribute_bindings_categories_category_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogAttributeDefinition", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", null)
                         .WithMany()
                         .HasForeignKey("DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1085,53 +3002,33 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_category_attribute_bindings_attribute_definitions_definitio");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryFacetConfiguration", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategoryFacetConfiguration", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_category_facet_configurations_categories_category_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogAttributeDefinition", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", null)
                         .WithMany()
                         .HasForeignKey("DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_category_facet_configurations_attribute_definitions_definitio");
+                        .HasConstraintName("fk_category_facet_configurations_attribute_definitions_definit");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategorySlugHistory", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogCategoryTagAssignment", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
-                        .WithMany()
-                        .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_category_slug_histories_categories_category_id");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryTranslation", b =>
-                {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
-                        .WithMany()
-                        .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_category_translations_categories_category_id");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogCategoryTagAssignment", b =>
-                {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_category_tag_assignments_categories_category_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogTag", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogTag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1139,18 +3036,44 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_category_tag_assignments_tags_tag_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProduct", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogMegaMenuItem", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogBrand", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mega_menu_items_categories_category_id");
+
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogMegaMenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("ParentMegaMenuItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mega_menu_items_mega_menu_items_parent_mega_menu_item_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogMegaMenuItemTranslation", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogMegaMenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("MegaMenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mega_menu_item_translations_mega_menu_items_mega_menu_item_");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProduct", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogBrand", null)
                         .WithMany()
                         .HasForeignKey("BrandId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_products_brands_brand_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductAttributeValue", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductAttributeValue", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogAttributeDefinition", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", null)
                         .WithMany()
                         .HasForeignKey("DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1158,16 +3081,16 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_product_attribute_values_attribute_definitions_definition_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductCategory", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductCategory", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogCategory", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_product_categories_categories_category_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogProduct", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogProduct", null)
                         .WithMany("CategoryAssignments")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1175,16 +3098,16 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_product_categories_products_product_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductTagAssignment", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductTagAssignment", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogProduct", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogProduct", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_product_tag_assignments_products_product_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogTag", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogTag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1192,26 +3115,16 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_product_tag_assignments_tags_tag_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductHistoryEntry", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProductVariantAxis", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogProduct", null)
-                        .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_product_history_entries_products_product_id");
-                });
-
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProductVariantAxis", b =>
-                {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogAttributeDefinition", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", null)
                         .WithMany()
                         .HasForeignKey("DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_product_variant_axes_attribute_definitions_definition_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogProduct", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogProduct", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1219,9 +3132,9 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_product_variant_axes_products_product_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogVariant", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogVariant", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogProduct", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogProduct", null)
                         .WithMany("Variants")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1229,16 +3142,16 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_variants_products_product_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogVariantAttributeValue", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogVariantAttributeValue", b =>
                 {
-                    b.HasOne("Tooba.Catalog.Domain.CatalogAttributeDefinition", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogAttributeDefinition", null)
                         .WithMany()
                         .HasForeignKey("DefinitionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_variant_attribute_values_attribute_definitions_definition_id");
 
-                    b.HasOne("Tooba.Catalog.Domain.CatalogVariant", null)
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogVariant", null)
                         .WithMany("AttributeValues")
                         .HasForeignKey("VariantId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1246,14 +3159,348 @@ namespace Tooba.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_variant_attribute_values_variants_variant_id");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogProduct", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Categories.CatalogCategorySlugHistory", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_category_slug_histories_categories_category_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Categories.CatalogCategoryTranslation", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_category_translations_categories_category_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Products.CatalogProductHistoryEntry", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.Aggregates.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_product_history_entries_products_product_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_attribute_definitions_store_templates_template_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeOption", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_attribute_options_template_attribute_definitions_d");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateBrand", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_brands_store_templates_template_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ParentCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_template_categories_template_categories_parent_category_id");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_categories_store_templates_template_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryAttributeBinding", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_attribute_bindings_template_categories_ca");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_attribute_bindings_template_attribute_def");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryFacetConfiguration", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_facet_configurations_template_categories_");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_facet_configurations_template_attribute_d");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategorySlugHistory", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_slug_histories_template_categories_catego");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryTagAssignment", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_tag_assignments_template_categories_categ");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateTag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_tag_assignments_template_tags_tag_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategoryTranslation", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_category_translations_template_categories_category");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateMegaMenuItem", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_mega_menu_items_template_categories_category_id");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateMegaMenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("ParentMegaMenuItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_template_mega_menu_items_template_mega_menu_items_parent_me");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateMegaMenuItemTranslation", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateMegaMenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("MegaMenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_mega_menu_item_translations_template_mega_menu_ite");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateBrand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_template_products_template_brands_brand_id");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_products_store_templates_template_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductAttributeValue", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_attribute_values_template_attribute_defini");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_attribute_values_template_products_product");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductCategory", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_categories_template_categories_category_id");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_categories_template_products_product_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductHistoryEntry", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_history_entries_template_products_product_");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductMediaReference", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_media_references_template_products_product");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductTagAssignment", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_tag_assignments_template_products_product_");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateTag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_tag_assignments_template_tags_tag_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateProductVariantAxis", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_variant_axes_template_attribute_definition");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_product_variant_axes_template_products_product_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateStoreLandingPage", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_store_landing_pages_store_templates_template_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateStoreLandingPageSection", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateStoreLandingPage", null)
+                        .WithMany()
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_store_landing_page_sections_template_store_landing");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateTag", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.StoreTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_tags_store_templates_template_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateVariant", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_variants_template_products_product_id");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.TemplateCatalog.TemplateVariantAttributeValue", b =>
+                {
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateAttributeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_variant_attribute_values_template_attribute_defini");
+
+                    b.HasOne("Tooba.Catalog.Domain.TemplateCatalog.TemplateVariant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_variant_attribute_values_template_variants_variant");
+                });
+
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogProduct", b =>
                 {
                     b.Navigation("CategoryAssignments");
 
                     b.Navigation("Variants");
                 });
 
-            modelBuilder.Entity("Tooba.Catalog.Domain.CatalogVariant", b =>
+            modelBuilder.Entity("Tooba.Catalog.Domain.Aggregates.CatalogVariant", b =>
                 {
                     b.Navigation("AttributeValues");
                 });
