@@ -32,11 +32,15 @@ internal static class CommercialCampaignEndpoints
         group.MapGet(collection, List).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPost(collection, Create).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapGet(item, Read).WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapGet(item + "/rules", ReadRules).WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapPost(item + "/rules", AppendRule).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         if (!confirm) return;
         // Confirmation is the single server-side act that resolves recipients and collects consent.
         // It exists only on the administrator surfaces; a seller never confirms on a campaign it does not own.
         group.MapPost(item + "/confirm", Confirm).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapGet(item + "/participation", Participation).WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapPost(item + "/participation/exclude", Exclude)
+            .WithMetadata(new CampaignCustomerRouteAuthority(owner));
     }
 
     private static async Task<AuthorizedCampaignOwner> RequireCollectionAsync(HttpContext context,
@@ -113,12 +117,44 @@ internal static class CommercialCampaignEndpoints
         return api.From(await sender.Send(new GetCampaignParticipationSummaryQuery(scope), token));
     }
 
+    private static async Task<IResult> Exclude(Guid campaignId, ExcludeCampaignParticipantBody body,
+        CampaignCustomerAccess access, ISender sender, ApiResponseFactory api, HttpContext context,
+        CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, true, token);
+        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        return api.From(await sender.Send(new ExcludeCampaignParticipantCommand(scope, body.CampaignRevision,
+            body.SellerPartyId), token));
+    }
 
+    private static async Task<IResult> ReadRules(Guid campaignId, int? page, int? pageSize,
+        CampaignCustomerAccess access, ISender sender, ApiResponseFactory api, HttpContext context,
+        CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, false, token);
+        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        return api.From(await sender.Send(new ReadPromotionCampaignRulesQuery(scope, page ?? 1, pageSize ?? 20),
+            token));
+    }
+
+    private static async Task<IResult> AppendRule(Guid campaignId, AppendPromotionCampaignRuleBody body,
+        CampaignCustomerAccess access, ISender sender, ApiResponseFactory api, HttpContext context,
+        CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, true, token);
+        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        return api.From(await sender.Send(new AppendPromotionCampaignRuleCommand(scope, body.Name ?? "",
+            body.ExpectedRevision), token));
+    }
 }
 
 // The scope is the authored item scope being confirmed; the deadline is absolute server-clock time.
 public sealed record ConfirmCommercialCampaignBody(long ExpectedRevision, DateTimeOffset ResponseDeadline,
     ItemScopeSpecBody? Scope, string? Currency, string? Locale);
+
+public sealed record ExcludeCampaignParticipantBody(long CampaignRevision, Guid SellerPartyId);
+
+public sealed record AppendPromotionCampaignRuleBody(string? Name, long ExpectedRevision);
 
 // Creation identity is an opaque retry key, never an authority claim. Seller and market come from the authenticated boundary.
 public sealed record CreateCommercialCampaignBody(string Name, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, Guid CreationId = default);

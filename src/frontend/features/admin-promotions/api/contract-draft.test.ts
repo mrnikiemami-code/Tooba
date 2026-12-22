@@ -86,6 +86,11 @@ test("draft validation mirrors limits, plan and benefit rules", () => {
   assert.equal(validateContractDraftInput(fixed), true);
   fixed.document.benefits[0]!.fixedMode = "repeating_combination";
   assert.equal(validateContractDraftInput(fixed), false);
+  fixed.document.benefits[0]!.combinationItems = [{
+    combinationItemId: "50000000-0000-0000-0000-000000000001",
+    productId: "50000000-0000-0000-0000-000000000002", requiredQuantity: 1,
+  }];
+  assert.equal(validateContractDraftInput(fixed), false);
   fixed.document.benefits[0]!.receiptMode = "repeating";
   assert.equal(validateContractDraftInput(fixed), true);
 

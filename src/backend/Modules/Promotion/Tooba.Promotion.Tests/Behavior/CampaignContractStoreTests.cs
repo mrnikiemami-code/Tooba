@@ -219,9 +219,9 @@ public sealed class CampaignContractStoreTests
         db.ChangeTracker.Clear();
     }
 
-    private static CampaignContractStore Store(PromotionDbContext db, Facts facts) =>
+    private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
-            facts.OfferGateway, facts.BundleLookup);
+            facts.OfferGateway, facts.BundleLookup, resolver ?? new ScopeResolver());
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
@@ -346,5 +346,51 @@ public sealed class CampaignContractStoreTests
 
         public Task<BundleAvailabilityFact?> GetBundleAvailabilityAsync(Guid bundleId, long bundleRevision,
             CancellationToken cancellationToken) => Task.FromResult<BundleAvailabilityFact?>(null);
+    }
+
+    internal sealed class ScopeResolver : IPromotionItemScopeResolver
+    {
+        public List<Guid> Sellers { get; } = [];
+        public int Calls { get; private set; }
+        public PromotionItemScopeSpec? LastScope { get; private set; }
+
+        public Task<IReadOnlyList<Guid>> ListAllEligibleSellerIdsAsync(Guid? ownerSellerId, string currency,
+            PromotionItemScopeSpec scope, CancellationToken token)
+        {
+            Calls++;
+            LastScope = scope;
+            return Task.FromResult<IReadOnlyList<Guid>>(Sellers.ToArray());
+        }
+
+        public Task<PromotionItemScopeResult> ResolveAsync(PromotionItemScopeResolveRequest request,
+            CancellationToken token) => throw new NotSupportedException();
+
+        public Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request,
+            CancellationToken token) => throw new NotSupportedException();
+
+        public Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(
+            PromotionItemScopeSellerRosterRequest request, CancellationToken token) => throw new NotSupportedException();
+
+        public Task<PromotionItemScopeResult> ResolvePriceEligibilityAsync(
+            PromotionItemScopeEligibilityRequest request, CancellationToken token) => throw new NotSupportedException();
+
+        public Task<PromotionItemScopeSelectionCandidatePage> QuerySelectionCandidatesAsync(Guid? ownerSellerId,
+            string currency, string kind, IReadOnlyList<string> searchTerms, int page, int pageSize, string locale,
+            CancellationToken token) => throw new NotSupportedException();
+
+        public Task<PromotionItemScopeSelectionMatching> PreviewSelectionMatchingAsync(Guid? ownerSellerId,
+            string currency, string kind, IReadOnlyList<string> searchTerms, CancellationToken token) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> ListAllSelectionCandidateIdsAsync(Guid? ownerSellerId, string currency,
+            string kind, IReadOnlyList<string> searchTerms, CancellationToken token) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> FilterExistingCandidateIdsAsync(Guid? ownerSellerId, string currency,
+            string kind, IReadOnlyCollection<Guid> ids, CancellationToken token) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Guid>> SearchSelectedIdsAsync(Guid? ownerSellerId, string currency, string kind,
+            IReadOnlyList<string> searchTerms, CancellationToken token) => throw new NotSupportedException();
     }
 }

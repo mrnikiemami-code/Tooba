@@ -1985,7 +1985,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_campaign_participation_requests_seller", "seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
-                            t.HasCheckConstraint("ck_campaign_participation_requests_status", "status IN ('pending','accepted','declined','expired','superseded')");
+                            t.HasCheckConstraint("ck_campaign_participation_requests_status", "status IN ('pending','accepted','declined','expired','superseded','excluded')");
                         });
                 });
 

@@ -81,6 +81,7 @@ public static class CatalogEndpointModule
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<ICatalogAdminAuthorizer, CatalogAdminAuthorizer>();
+        services.AddScoped<CatalogSellerMutationGuard>();
         return services;
     }
 }

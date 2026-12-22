@@ -94,6 +94,10 @@ export type CampaignContractTransitionInput = {
   expectedRevision: number; revisionId: string; nextStatus: CampaignContractLifecycle; reason: string | null;
 };
 export type CampaignContractTransitionResult = { snapshot: CampaignContractSnapshot; transitionId: string };
+export type CampaignContractValuationApprovalInput = {
+  expectedRevision: number; revisionId: string; benefitId: string; authority: string; basis: string;
+  amountMinor: number; currency: string; validityDays: number | null; agreementRef: string | null;
+};
 
 type Request = (path: string, init: RequestInit) => Promise<Response>;
 const invalid = (): never => { throw new CampaignCustomerApiError(0, "admin.invalid-response"); };
@@ -346,6 +350,28 @@ export function createCampaignContractApi(owner: CampaignCustomerOwner, request:
           || snapshot.lifecycle !== input.nextStatus
           || snapshot.campaignRevision !== input.expectedRevision + 1) return invalid();
       return { snapshot, transitionId: (result.transitionId as string).toLowerCase() };
+    },
+    async approveValuation(campaignId: string, valuationId: string,
+        input: CampaignContractValuationApprovalInput): Promise<CampaignContractSnapshot> {
+      if (!count(input.expectedRevision) || input.expectedRevision < 1 || !guid(input.revisionId)
+          || !guid(input.benefitId) || !guid(valuationId)
+          || (input.authority !== "marketplace" && input.authority !== "supplier")
+          || (input.basis !== "per_unit" && input.basis !== "per_package")
+          || !int(input.amountMinor) || input.amountMinor <= 0 || !currency(input.currency)
+          || (input.validityDays !== null && (!int(input.validityDays) || input.validityDays < 1))
+          || (input.agreementRef !== null && (typeof input.agreementRef !== "string"
+            || input.agreementRef.trim().length > 128))) throw new RangeError("invalid-campaign-contract-valuation");
+      const body = {
+        expectedRevision: input.expectedRevision, revisionId: input.revisionId.toLowerCase(),
+        benefitId: input.benefitId.toLowerCase(), authority: input.authority, basis: input.basis,
+        amountMinor: input.amountMinor, currency: input.currency.toUpperCase(), validityDays: input.validityDays,
+        agreementRef: input.agreementRef === null ? null : (input.agreementRef.trim() || null),
+      };
+      const snapshot = readSnapshot(await send(contractPath(campaignId) + "/valuations/"
+        + valuationId.toLowerCase() + "/approval", { method: "POST", headers, body: JSON.stringify(body) }));
+      if (snapshot.campaignId !== campaignId.toLowerCase() || snapshot.revisionId !== input.revisionId.toLowerCase()
+          || snapshot.campaignRevision !== input.expectedRevision + 1 || snapshot.lifecycle !== "draft") return invalid();
+      return snapshot;
     },
   };
 }

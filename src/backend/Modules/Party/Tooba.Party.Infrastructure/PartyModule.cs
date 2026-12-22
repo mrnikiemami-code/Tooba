@@ -45,6 +45,7 @@ public sealed class PartyModule : IToobaModule
         services.AddScoped<IPartyDevelopmentDirectory, PartyDevelopmentDirectoryAdapter>();
         services.AddScoped<IPartyLookupGateway>(sp => (PartyDirectory)sp.GetRequiredService<IPartyDirectory>());
         services.AddScoped<IPartyLookup>(sp => (PartyDirectory)sp.GetRequiredService<IPartyDirectory>());
+        services.AddScoped<IPartyActorLookup>(sp => (PartyDirectory)sp.GetRequiredService<IPartyDirectory>());
         services.AddScoped<IPartyAdminSellerReadGateway, PartyAdminSellerReadGateway>();
         services.AddScoped<IAdminSellersGridPort, AdminSellersGridAdapter>();
         services.AddScoped<Tooba.Party.Application.Admin.Sellers.Queries.ISellerReferenceReader, SellerReferenceReader>();

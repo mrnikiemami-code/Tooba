@@ -165,6 +165,35 @@ public sealed class CampaignGiftValuation
         };
     }
 
+    /// <summary>Applies one server-authorized economic approval to a pending valuation row.</summary>
+    public void Approve(string authority, Guid authorityPartyId, string basis, long amountMinor,
+        string currency, int? validityDays, string? agreementRef, Guid approvedByPartyId,
+        DateTimeOffset now)
+    {
+        if (Status != "pending_supplier" || RevisionId == Guid.Empty || ValuationId == Guid.Empty
+            || BenefitId == Guid.Empty || authorityPartyId == Guid.Empty || approvedByPartyId == Guid.Empty
+            || authority is not ("marketplace" or "supplier")
+            || basis is not ("per_unit" or "per_package") || amountMinor <= 0
+            || validityDays is < 1)
+            throw Invalid();
+        var normalizedCurrency = (currency ?? "").Trim().ToUpperInvariant();
+        if (normalizedCurrency.Length != 3 || normalizedCurrency.Any(c => c is < 'A' or > 'Z'))
+            throw Invalid();
+        var agreement = string.IsNullOrWhiteSpace(agreementRef) ? null : agreementRef.Trim();
+        if (agreement is { Length: > 128 }) throw Invalid();
+        Status = "valued";
+        Authority = authority;
+        AuthorityPartyId = authorityPartyId;
+        ValuationBasis = basis;
+        AmountMinor = amountMinor;
+        Currency = normalizedCurrency;
+        ValidityDays = validityDays;
+        AgreementRef = agreement;
+        ApprovedAt = now;
+        ApprovedByPartyId = approvedByPartyId;
+        UpdatedAt = now;
+    }
+
     private static ContractOperationException Invalid() =>
         new(PromotionErrorCodes.CampaignValidation);
 }

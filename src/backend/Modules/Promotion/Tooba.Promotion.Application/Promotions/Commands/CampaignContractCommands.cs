@@ -36,3 +36,18 @@ public sealed class TransitionCampaignContractCommandHandler(ICampaignContractSt
         PromotionOperation.ExecuteAsync(() => store.TransitionAsync(r.Scope, r.ExpectedRevision, r.RevisionId,
             r.NextStatus, r.Reason, r.ActorPartyId, token));
 }
+
+/// <summary>Approves one pending gift valuation through the server-authorized store seam.</summary>
+public sealed record ApproveCampaignGiftValuationCommand(PromotionCampaignScope Scope,
+    GiftValuationApprovalActor Actor, GiftValuationApprovalRequest Request)
+    : IRequest<Result<CampaignContractSnapshot>>;
+
+/// <summary>Handles gift valuation approval, keeping authority resolution inside the store seam.</summary>
+public sealed class ApproveCampaignGiftValuationCommandHandler(ICampaignContractStore store)
+    : IRequestHandler<ApproveCampaignGiftValuationCommand, Result<CampaignContractSnapshot>>
+{
+    /// <inheritdoc />
+    public Task<Result<CampaignContractSnapshot>> Handle(ApproveCampaignGiftValuationCommand r,
+        CancellationToken token) =>
+        PromotionOperation.ExecuteAsync(() => store.ApproveGiftValuationAsync(r.Scope, r.Actor, r.Request, token));
+}

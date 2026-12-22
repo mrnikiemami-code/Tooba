@@ -1,3 +1,5 @@
+using Tooba.Promotion.Domain.ValueObjects;
+
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
 /// <summary>
@@ -16,7 +18,21 @@ public sealed record ConfirmPromotionCampaignReceipt(
 /// <summary>Current confirmed revision totals; Superseded is a separate historical count and is not part of TotalRecipients.</summary>
 public sealed record CampaignParticipationSummary(
     Guid CampaignId, string Status, long? ConfirmedRevision, DateTimeOffset? ResponseDeadline,
-    int TotalRecipients, int Pending, int Accepted, int Declined, int Expired, int Superseded);
+    int TotalRecipients, int Pending, int Accepted, int Declined, int Expired, int Superseded,
+    int Excluded = 0);
+
+/// <summary>One persisted item-scope reference group bound to the frozen contract revision.</summary>
+public sealed record CampaignParticipationScopeGroup(string Kind, IReadOnlyList<Guid> Ids);
+
+/// <summary>
+/// Complete immutable economic terms of the frozen S11 contract revision bound to a participation
+/// request: header, persisted item scope, benefits (incl. tiers/gifts/caps), funding and limits.
+/// </summary>
+public sealed record CampaignParticipationTerms(
+    Guid RevisionId, long RevisionNumber, string Lifecycle, string Currency, string? Market,
+    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, DateTimeOffset? ParticipationDeadline,
+    string TermsFingerprint, CampaignContractDocument Document,
+    IReadOnlyList<CampaignParticipationScopeGroup> ItemScope);
 
 /// <summary>One seller inbox row for the authenticated recipient.</summary>
 public sealed record SellerParticipationInboxRow(
@@ -28,11 +44,16 @@ public sealed record SellerParticipationInboxRow(
 public sealed record SellerParticipationInboxPage(
     IReadOnlyList<SellerParticipationInboxRow> Rows, int TotalCount, int Page, int PageSize);
 
-/// <summary>Persisted participation letter metadata. Economic terms are not persisted by the current authoring schema; CanAccept fails closed.</summary>
+/// <summary>Persisted participation letter metadata plus the frozen contract terms when bound.</summary>
 public sealed record SellerParticipationLetter(
     Guid RequestId, Guid CampaignId, string CampaignName, DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo, DateTimeOffset ResponseDeadline, string Status, IReadOnlyList<string> Roles,
-    DateTimeOffset CreatedAt, DateTimeOffset? RespondedAt, bool CanRespond, bool CanAccept = false);
+    DateTimeOffset CreatedAt, DateTimeOffset? RespondedAt, bool CanRespond, bool CanAccept = false,
+    CampaignParticipationTerms? Terms = null, bool TermsStale = false);
+
+/// <summary>Receipt for excluding one seller from a confirmed campaign revision.</summary>
+public sealed record SellerParticipationExclusionReceipt(
+    Guid CampaignId, long CampaignRevision, Guid SellerPartyId, string Status);
 
 /// <summary>Owning-module port for the campaign confirmation lifecycle and durable seller letters.</summary>
 public interface ICampaignParticipationStore
@@ -52,4 +73,8 @@ public interface ICampaignParticipationStore
 
     /// <summary>Accept or decline a still-open letter owned by the authenticated seller.</summary>
     Task<SellerParticipationLetter> RespondAsync(Guid sellerPartyId, Guid requestId, bool accept, CancellationToken token);
+
+    /// <summary>Excludes exactly one seller recipient from the currently confirmed campaign revision.</summary>
+    Task<SellerParticipationExclusionReceipt> ExcludeAsync(PromotionCampaignScope scope, long campaignRevision,
+        Guid sellerPartyId, CancellationToken token);
 }

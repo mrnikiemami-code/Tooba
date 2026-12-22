@@ -153,8 +153,29 @@ public sealed class CommercialCampaign
 
     /// <summary>Only a current confirmed revision can authorize a response or execution.</summary>
     public bool IsCurrentParticipation(long revision, string fingerprint) =>
-        Status == CampaignStatuses.Confirmed && Revision == revision && ConfirmedRevision == revision
+        Status == CampaignStatuses.Confirmed && ConfirmedRevision == revision
         && string.Equals(ParticipationFingerprint, fingerprint, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Confirms an S11 contract revision: binds the confirmed revision number and frozen terms
+    /// fingerprint while advancing the campaign concurrency revision.
+    /// </summary>
+    public void ConfirmContract(long expectedRevision, long contractRevisionNumber,
+        DateTimeOffset responseDeadline, string fingerprint, DateTimeOffset now)
+    {
+        if (expectedRevision != Revision || Revision == long.MaxValue)
+            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+        if (string.IsNullOrWhiteSpace(fingerprint) || fingerprint.Length > 128)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (contractRevisionNumber < 1 || responseDeadline <= now || responseDeadline >= EffectiveFrom)
+            throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
+        Revision++;
+        Status = CampaignStatuses.Confirmed;
+        ConfirmedRevision = contractRevisionNumber;
+        ParticipationDeadline = responseDeadline;
+        ParticipationFingerprint = fingerprint;
+        UpdatedAt = now;
+    }
 
     /// <summary>The persisted owner and validity, not caller-supplied rule metadata, govern child creation.</summary>
     public PromotionDefinition CreateRuleDraft(Guid ruleId, string name, DateTimeOffset now) =>

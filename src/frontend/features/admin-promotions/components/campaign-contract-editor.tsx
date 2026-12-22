@@ -13,11 +13,13 @@ import {
 } from "../api/campaign-contract-api.ts";
 import { commercialCampaignCollectionPath } from "../api/commercial-campaign-api.ts";
 import {
-  contractBudgetModes, contractClaimPolicies, contractFixedModes, contractFunderKinds, contractPartyTypes,
+  contractBenefitFamilies, contractBudgetModes, contractClaimPolicies, contractFunderKinds, contractPartyTypes,
   contractPeriods, contractPlanModes, createContractDraftFromSnapshot, defaultContractAllocations,
-  isEditableSingleBenefit, newContractBenefit, nextCampaignContractStatuses, normalizeContractDocumentForSave,
-  validateContractDraftInput, type ContractDraft,
+  expectedValuationAuthority, newContractBenefit, newContractTieredBenefit, nextCampaignContractStatuses,
+  normalizeContractDocumentForSave, validateContractDraftInput, type ContractDraft,
 } from "../api/contract-draft.ts";
+import { CampaignBenefitEditor, type BenefitValutationApproval } from "./campaign-benefit-editor.tsx";
+import { CampaignConditionEditor } from "./campaign-condition-editor.tsx";
 import { CampaignCustomerTreeEditor } from "./campaign-customer-tree-editor.tsx";
 import { CommercialCampaignDateTime } from "./commercial-campaign-date-time.tsx";
 import { PartnerSearchSelect } from "./partner-search-select.tsx";
@@ -70,10 +72,11 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
   const api = useMemo(() => createCampaignContractApi(owner, request), [ownerKey, request]);
   const [snapshot, setSnapshot] = useState<CampaignContractSnapshot | null>(null);
   const [draft, setDraft] = useState<ContractDraft | null>(null);
-  const [tab, setTab] = useState<"document" | "audience">("document");
+  const [tab, setTab] = useState<"document" | "scope" | "audience">("document");
   const [reason, setReason] = useState("");
   const [overridePick, setOverridePick] = useState("");
-  const [newFamily, setNewFamily] = useState<"percentage_off" | "fixed_amount_off">("percentage_off");
+  const [newFamily, setNewFamily] = useState("percentage_off");
+  const [newForm, setNewForm] = useState<"single" | "tiered">("single");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -120,10 +123,14 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         benefits: current.document.benefits.map((benefit, i) => i === index ? { ...benefit, ...patch } : benefit),
       },
     } : current);
-  const addBenefit = (family: "percentage_off" | "fixed_amount_off") =>
+  const addBenefit = (family: string, form: "single" | "tiered") =>
     setDraft(current => current ? {
       ...current,
-      document: { ...current.document, benefits: [...current.document.benefits, newContractBenefit(family)] },
+      document: {
+        ...current.document,
+        benefits: [...current.document.benefits,
+          form === "tiered" ? newContractTieredBenefit(family) : newContractBenefit(family)],
+      },
     } : current);
   const removeBenefit = (benefitId: string) =>
     setDraft(current => current ? {
@@ -282,16 +289,37 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
     });
   };
 
+  const approveValuation = (benefitId: string, valuationId: string, input: BenefitValutationApproval) => {
+    if (!snapshot || !snapshot.revisionId || busy || dirty) return;
+    const expectedRevision = snapshot.campaignRevision;
+    const revisionId = snapshot.revisionId;
+    void run(async active => {
+      const next = await api.approveValuation(campaignId, valuationId, {
+        expectedRevision, revisionId, benefitId, authority: input.authority, basis: input.basis,
+        amountMinor: input.amountMinor, currency: input.currency,
+        validityDays: input.validityDays, agreementRef: input.agreementRef,
+      });
+      if (!active()) return;
+      const reloaded = await api.read(campaignId);
+      if (!active()) return;
+      if (reloaded.campaignRevision !== next.campaignRevision || reloaded.revisionId !== next.revisionId
+          || reloaded.termsFingerprint !== next.termsFingerprint) throw new Error(copy.contractConflict);
+      apply(reloaded);
+      setNotice(copy.contractValuationApproved);
+    });
+  };
+
   const errorBlock = error === null ? null : <div role="alert" className="space-y-2 rounded-ds border border-border p-3 text-sm text-danger">
     <p>{contractErrorText(error, copy)}</p>
     <Button type="button" tone="secondary" disabled={busy} onClick={() => void load()}>{copy.contractReload}</Button>
   </div>;
 
-  if (!snapshot || !draft) {
+  if (tab === "scope") {
+    const scopeRevision = snapshot?.campaignRevision ?? 0;
     return <section className="space-y-3" dir={locale.direction} lang={locale.culture} data-testid="campaign-contract-editor">
-      {busy && <p role="status">{copy.contractLoading}</p>}
-      {errorBlock}
-      {onExit && <Button type="button" tone="secondary" disabled={busy} onClick={onExit}>{copy.contractExit}</Button>}
+      <CampaignConditionEditor owner={owner} campaignId={campaignId} campaignRevision={scopeRevision}
+        request={request} onCampaignChanged={() => void load()}
+        onExit={() => { setTab("document"); void load(); }} />
     </section>;
   }
 
@@ -300,6 +328,14 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
     return <section className="space-y-3" dir={locale.direction} lang={locale.culture} data-testid="campaign-contract-editor">
       <Button type="button" tone="secondary" onClick={() => { setTab("document"); void load(); }}>{copy.contractDocumentTab}</Button>
       <CampaignCustomerTreeEditor scope={scope} authorityKey={authorityKey} request={request} onExit={() => { setTab("document"); void load(); }} />
+    </section>;
+  }
+
+  if (!snapshot || !draft) {
+    return <section className="space-y-3" dir={locale.direction} lang={locale.culture} data-testid="campaign-contract-editor">
+      {busy && <p role="status">{copy.contractLoading}</p>}
+      {errorBlock}
+      {onExit && <Button type="button" tone="secondary" disabled={busy} onClick={onExit}>{copy.contractExit}</Button>}
     </section>;
   }
 
@@ -322,6 +358,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Button type="button" tone="secondary" disabled={busy || dirty} onClick={() => { setTab("scope"); void load(); }} data-testid="campaign-contract-scope">{copy.contractScopeTab}</Button>
         <Button type="button" tone="secondary" disabled={busy || dirty} onClick={() => setTab("audience")} data-testid="campaign-contract-audience">{copy.contractCustomerTab}</Button>
         {onExit && <Button type="button" tone="secondary" disabled={busy} onClick={onExit}>{copy.contractExit}</Button>}
       </div>
@@ -351,58 +388,27 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
 
     <section className="space-y-2 rounded-ds border border-border p-3" data-testid="campaign-contract-benefits">
       <h2 className="font-medium">{copy.contractBenefitsTitle}</h2>
-      {draft.document.benefits.map((benefit, index) => <div key={benefit.benefitId}
-        className="grid gap-2 rounded-ds border border-border p-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
-        {isEditableSingleBenefit(benefit) ? <>
-          <Field id={"benefit-family-" + index} label={copy.contractBenefitFamily}>
-            <Select value={benefit.family ?? ""} disabled={busy} onChange={event => {
-              const replacement = newContractBenefit(event.target.value as "percentage_off" | "fixed_amount_off");
-              updateBenefit(index, { ...replacement, benefitId: benefit.benefitId });
-            }}>
-              <option value="percentage_off">{optionLabel("percentage_off")}</option>
-              <option value="fixed_amount_off">{optionLabel("fixed_amount_off")}</option>
-            </Select>
-          </Field>
-          {benefit.family === "percentage_off"
-            ? <Field id={"benefit-bps-" + index} label={copy.contractPercentageBps}>
-              <fieldset disabled={busy}>
-                <MoneyInput value={benefit.percentageBps == null ? null : benefit.percentageBps / 100}
-                  culture={locale.culture} decimalPlaces={2} suffix="%" testId={"benefit-bps-" + index}
-                  onInvalidTextChange={text => { if (text !== null) updateBenefit(index, { percentageBps: null }); }}
-                  onChange={(value, valid) => updateBenefit(index, {
-                    percentageBps: valid && value !== null ? Math.round(value * 100) : null,
-                  })} />
-              </fieldset>
-            </Field>
-            : <>
-              <Field id={"benefit-amount-" + index} label={copy.contractAmountMinor}>
-                <Input type="number" min={1} step={1} dir="ltr" disabled={busy} value={benefit.amountMinor ?? 0}
-                  onChange={event => updateBenefit(index, { amountMinor: Number(event.target.value) })} />
-              </Field>
-              <Field id={"benefit-fixed-mode-" + index} label={copy.contractFixedMode}>
-                <Select value={benefit.fixedMode ?? "total"} disabled={busy} onChange={event => {
-                  const fixedMode = event.target.value;
-                  updateBenefit(index, { fixedMode, receiptMode: "once" });
-                }}>
-                  {contractFixedModes.filter(mode => mode !== "repeating_combination").map(mode => <option key={mode} value={mode}>{optionLabel(mode)}</option>)}
-                </Select>
-              </Field>
-            </>}
-        </> : <p className="text-xs text-muted sm:col-span-3">
-          {optionLabel(benefit.form)} / {optionLabel(benefit.family)} — {copy.contractBenefitReadOnly}
-        </p>}
-        <div className="flex items-end">
-          <Button type="button" tone="secondary" disabled={busy || !isEditableSingleBenefit(benefit)} onClick={() => removeBenefit(benefit.benefitId)}>{copy.contractBenefitRemove}</Button>
-        </div>
-      </div>)}
+      {draft.document.benefits.map((benefit, index) => <CampaignBenefitEditor key={benefit.benefitId}
+        benefit={benefit} index={index} currency={draft.document.currency}
+        expectedAuthority={expectedValuationAuthority(draft.document, benefit.benefitId)}
+        busy={busy} dirty={dirty} copy={copy} culture={locale.culture} optionLabel={optionLabel}
+        onChange={patch => updateBenefit(index, patch)}
+        onReplace={replacement => updateBenefit(index, replacement)}
+        onRemove={() => removeBenefit(benefit.benefitId)}
+        onApproveValuation={approveValuation} />)}
       <div className="flex flex-wrap items-end gap-2">
         <Field id="contract-new-benefit-family" label={copy.contractBenefitFamily}>
-          <Select value={newFamily} disabled={busy} onChange={event => setNewFamily(event.target.value as "percentage_off" | "fixed_amount_off")}>
-            <option value="percentage_off">{optionLabel("percentage_off")}</option>
-            <option value="fixed_amount_off">{optionLabel("fixed_amount_off")}</option>
+          <Select value={newFamily} disabled={busy} onChange={event => setNewFamily(event.target.value)}>
+            {contractBenefitFamilies.map(family => <option key={family} value={family}>{optionLabel(family)}</option>)}
           </Select>
         </Field>
-        <Button type="button" tone="secondary" disabled={busy} onClick={() => addBenefit(newFamily)} data-testid="campaign-contract-benefit-add">{copy.contractBenefitAdd}</Button>
+        <Field id="contract-new-benefit-form" label={copy.contractForm}>
+          <Select value={newForm} disabled={busy} onChange={event => setNewForm(event.target.value as "single" | "tiered")}>
+            <option value="single">{optionLabel("single")}</option>
+            <option value="tiered">{optionLabel("tiered")}</option>
+          </Select>
+        </Field>
+        <Button type="button" tone="secondary" disabled={busy} onClick={() => addBenefit(newFamily, newForm)} data-testid="campaign-contract-benefit-add">{copy.contractBenefitAdd}</Button>
       </div>
     </section>
 

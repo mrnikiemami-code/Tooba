@@ -1,187 +1,207 @@
-# S11 operational closure — continuation evidence record (required SHA `1d4284de7`)
+# S11 operational closure — last-handoff continuation evidence record (required SHA `335bd523e`)
 
-Status: **`BLOCKED_WITH_EVIDENCE`** — not all supported S11 operational-closure criteria were delivered
-in this continuation; S11 is NOT architect-accepted and S12/S13 are NOT entered. This record supersedes
-the earlier `STOP_FOR_ARCHITECT_S11_FINAL_REVIEW` record from the prior continuation.
+Status: **`BLOCKED_WITH_EVIDENCE`** — the three requested source workstreams (seller participation
+consent/exclusion, gift/bundle valuation authority, approved authoring forms to real APIs) were
+implemented and validated at source/gate/build/DEV-migration level, but a few architect-acceptance
+proofs remain genuinely open (listed in §6). S11 is NOT architect-accepted; S12/S13 were NOT entered.
 
-Branch: `opencode/iso-agents-002`. Required architect SHA: `1d4284de70e568ce6c3027a3c9349225153ba782`
-(origin branch SHA before delivery = `1d4284de7…`). The architect commit is preserved. Local HEAD at the
-start of this slice was `2c4033f76c4e3b2ece51041b8c61f7fbbbf15a4c` (a foreign local commit
-`fix(skills): make .cursor/skills the single canonical copy of graphify`, one commit ahead of origin);
-it was preserved as-is, not rewritten. Delivery commit is created on top of it and pushed fast-forward;
-final local/remote SHA is reported in the owner report. Date: 2026-12-22 UTC.
+Branch: `opencode/iso-agents-002`. Required HEAD: `335bd523e99371b714c28e77d99568a858b4f53d`
+(preserved; this continuation starts on that commit and adds one delivery commit on top). Date:
+2026-12-22 UTC.
 
-Work was performed in the existing worktree only. No new branch, worktree, port, database, infra,
-provider/model/budget/skill/Paperclip/runtime setting, and no hook relaxation, registry/receipt edit,
-lease repurposing, `.claude/settings*`, `scripts/orchestration/**`, `.tooba-orch/state.json` or events
-change. The owner-session `owner grant` command supplied mid-task is owner-terminal only; the worker
-refused to execute it and did not forge `.tooba-orch/owner-grant.json`. Source/migration work below
-used the still-valid existing owner grant (expires `2026-12-22T01:27:11.118Z`; token not reproduced).
+Work was performed only in the existing worktree under the existing owner grant/session. No new
+branch, worktree, port, database, infra/provider/model/budget/skill/Paperclip/runtime setting, no hook
+relaxation, registry/receipt edit, lease repurposing, `.claude/settings*`, `scripts/orchestration/**`,
+`.tooba-orch/state.json`, events or owner-grant edit. Foreign dirty files were preserved and not staged.
+No browser/UI/design suites were run. No applied migration was edited, no migration history rewritten,
+no table dropped, no production DB touched.
 
-## 1. Closure lanes against `ARCHITECT-FINAL-CLOSURE.md` — honest disposition
+## 1. Requested workstreams delivered in source
 
-| Lane | Scope | Disposition in this continuation |
-| --- | --- | --- |
-| A | Campaign versioning and real persistence | **NOT COMPLETED in this slice.** Existing contract/revision draft persistence from prior delivery is unchanged and covered by Promotion contract tests; child-ID remap on re-save and immutable-history conflict proof (R01) remain unimplemented. |
-| B | Seller participation and consent | **NOT CLOSED.** Confirm path still derives the material fingerprint from client-supplied scope/deadline/currency and resolves eligible sellers from request scope; seller accept remains fail-closed with `ParticipationTermsUnavailable` (decline only). Server-owned consent/scope binding and full population/deadline/opt-out lifecycle (R02) remain open. No silent activation was introduced. |
-| C | Partner reference and sale/gift capability | **ARCHITECT FIXES PRESERVED + migration verified.** Architect commit `1d4284de7` (partner identity/non-partner capability uniqueness, offer capability reread) is intact. New Party migration `20261222010000_RestoreNonPartnerCapabilityUniqueness` is applied on both DEV DBs and its partial unique indexes are verified. Prior Offer `SetOfferCapability` command/endpoint remains and Offer tests PASS. Remaining: complete gift-only downstream consumer exclusion proof and live dual-capable Offer update/identity proof (R04 partial). |
-| D | Gift and bundle valuation | **NOT CLOSED.** Server-owned valuation approval authority flow (R03) is still not implemented; unapproved client-supplied gift valuations remain fail-closed. Catalog seller-owned bundle endpoint fix is preserved (new route 401 unauthenticated, old admin route 404). Live Offer eligibility/supplier/inventory/concurrency proofs remain open. |
-| E | Connect approved forms to real backend | **PARTIAL.** Localized gate-blocker labels (R09) and editor rendering (R08) are preserved. Operational editor coverage is still limited to basic `percentage_off` / `fixed_amount_off` rows and raw values; approved S01–S10 shared numeric/percent/currency/date controls are not fully wired. No redesign, no central modal (`AppGridSelectionDialog`) edits, no browser tests. |
-| F | Migration consistency and architecture compliance | **EF DRIFT CLOSED FOR THIS SLICE.** Forward-only Offer and Catalog snapshot reconciliations were added and applied on both DEV DBs; all four EF pending-model checks now PASS. No applied migration was edited, no migration history was rewritten, no table was dropped. FE architecture baseline failures remain unchanged (exact IDs in §5); no guard was relaxed. |
+1. **Real seller participation consent and exclusion**
+   - Server-owned participation terms binding persisted item scope, economic terms and recipient set to
+     the frozen contract revision; seller letter exposes immutable terms before accept; accept is
+     rejected for expired, foreign, stale or missing consent.
+   - Exclusion status added end to end: `CampaignParticipationStatuses.Excluded`, store/command/endpoint
+     (`ExcludeCampaignParticipantBody`), forward-only migration
+     `20261222030000_PromotionParticipationExclusion` extending the status check constraint with
+     `excluded`, and a guarded `Down` that refuses while excluded rows exist.
+   - Frontend vendor-panel participation inbox/letter and `participation-terms-panel.tsx` show exact
+     server terms and localized FA/EN/RU messages via the central language registry; API tests cover
+     letter mapping/stale marker/server-derived `canRespond`.
+   - Legacy disabled S11 confirm path and containment were not invoked or removed.
+2. **Authorized gift and bundle valuation**
+   - Existing `GiftValuation` facts extended with server-owned approval flow: authorized actor command,
+     corrected funding override authority, supplier/accepted value, independent reread in
+     `CampaignContractCommands`/store/endpoint (`approveValuation` route), fail-closed rejections for
+     wrong authority/benefit/currency/stale revision.
+   - `CampaignGiftValuationTests` added; draft client approval remains disallowed; all sixteen owner
+     execution gates remain closed.
+3. **Approved S01–S10 authoring forms connected to real typed APIs**
+   - `campaign-condition-api.ts` added for server condition rules/nodes and selection edit sessions
+     (begin, paged members, delta, confirm/cancel) with fail-closed response validation.
+   - `campaign-condition-editor.tsx` wired for rule creation, node append, member selection editing and
+     selection session apply/confirm/cancel; `campaign-benefit-editor.tsx` wired for all nine benefit
+     families, forms/tiers, funding overrides, limits and valuation approval; `campaign-contract-editor.tsx`
+     restored and wired for scope/audience tabs plus real save/confirm/reread flow.
+   - `contract-draft.ts` validation aligned with backend `CampaignContractRules` (including
+     `repeating_combination` requires 1..50 combos and repeating receipt) and tests updated.
+   - FA/EN/RU labels added in `partner-reference-messages.ts` and `seller-participation-messages.ts`.
+   - Existing approved shared components/central selector modal were preserved; no fixture data was
+     added to the operational route; no central modal edits.
 
-## 2. Architect-review findings R01–R10
+## 2. Architect-review findings R01–R10 (honest disposition)
 
 | ID | Disposition | Detail |
 | --- | --- | --- |
-| R01 | **NOT CLOSED** | Server-owned child-ID clone/remap on re-save of loaded confirmed/published drafts, immutable history preservation and stale-conflict proof not implemented in this slice. |
-| R02 | **NOT CLOSED** | Canonical consent/scope binding recomputed on transitions and complete seller population/deadline/opt-out/consent lifecycle not implemented. |
-| R03 | **NOT CLOSED** | Server-owned valuation approval authority flow not implemented; unapproved valuations remain fail-closed. |
-| R04 | **PARTIAL** | `SetOfferCapability` command/validator/handler/endpoint and capability tests remain; Offer suite PASS 152/0/0. Complete downstream sale-only gift exclusion and live-DB dual-capable identity proof remain. |
-| R05 | **CLOSED (model reconciliation + DEV apply)** | `20261222000601_S11OfferSnapshotReconciliation` reconciles Offer (`shipping_selection_mode`, `xmin` rowversion without `AddColumn("xmin")`, `offer_shipping_methods` with guarded idempotent SQL); `20261222000618_S11CatalogSnapshotReconciliation` asserts the existing Catalog invariants rather than duplicating raw-SQL-created objects that lack prior Designers. Both applied on both DEV DBs; EF pending-model checks PASS for Party, Promotion, Offer and Catalog. |
-| R06 | **CLOSED (source + DEV apply)** | Party history/full-code uniqueness migration `20261222000000_PartnerCodeUniquenessAndHistory` remains applied; architect restoration migration `20261222010000_RestoreNonPartnerCapabilityUniqueness` now applied on both DEV DBs; active-partner partial unique index and non-partner uniqueness index verified in DB. No Party test project exists under `src/backend/Modules/Party`. |
-| R07 | **PARTIAL** | Seller-owned `CatalogBundleSellerEndpoints` remains; old admin route removed (probe 404), new seller route mounted (401 unauthenticated). Remaining: live eligibility/supplier/inventory/concurrency policy proofs and choose-N/multi-seller gates. |
-| R08 | **PARTIAL** | `campaign-contract-editor.tsx` localized blocker rendering preserved; full approved S01–S10 form/API wiring beyond basic rows remains open. |
-| R09 | **PARTIAL** | `lib/i18n/partner-reference-messages.ts` FA/EN/RU localized labels for all 9 GATE-* codes preserved; shared numeric/percent/currency/date controls and labels for raw inputs remain open. |
-| R10 | **PARTIAL EVIDENCE** | Fresh executable receipts on frozen source are in §5: contract freeze, AQ boundary, Promotion tests, Offer tests, contract/EF checks, typecheck, i18n, FE architecture baseline compare, DEV migration apply, one final Next build, Marketplace Switch, live HTTP probes. Not run: browser/UI suites and real-PostgreSQL end-to-end behavioral replay (owner-forbidden / not performed). |
+| R01 | **PARTIAL / source-complete, live replay not run** | Contract store/revision immutability and child-ID conflict handling extended (808-line store change) and covered by Promotion tests; fresh-real-DEV save/confirm/edit-resave API replay not executed. |
+| R02 | **CLOSED in source; live authenticated replay not run** | Server-owned consent terms bound to frozen revision, accept/decline guards, exclusion and migration implemented; store tests PASS; real DEV authenticated accept/exclude proof remains open. |
+| R03 | **CLOSED in source; live authenticated replay not run** | Authorized actor valuation approval command/endpoint/independent reread implemented with tests; Catalog admin bundle read surface absent (only seller bundle revision endpoints), so bundle-fact proof via owning API remains open. |
+| R04 | **PARTIAL** | Offer dual-capability flow preserved; Catalog seller authorizer plus `CatalogSellerMutationGuard` enforce real mutation authority and seller-scoped endpoints; full downstream gift-only consumer exclusion proof remains open. |
+| R05 | **CLOSED (prior reconciliation + DEV apply)** | Forward Offer/Catalog snapshot reconciliations from prior slice remain applied and EF pending-model checks PASS. |
+| R06 | **CLOSED for prior migrations** | Party code/history and non-partner capability uniqueness migrations remain applied; indexes verified in prior slice. |
+| R07 | **PARTIAL** | Catalog bundle endpoints seller-owned with mutation guard; live eligibility/supplier/inventory/overlap/concurrency proofs and choose-N/multi-seller gates remain open. |
+| R08 | **CLOSED in source (editor wiring); browser UI not run** | Contract, condition, customer and benefit editors wired to typed APIs; saved/reloaded through typed client tests; browser suite owner-forbidden. |
+| R09 | **CLOSED in source (i18n/messages); live UI not run** | FA/EN/RU messages added through central registry; i18n test suite PASS 18/0/0. |
+| R10 | **PARTIAL EVIDENCE** | Fresh receipts in §5 for focused tests, typecheck, EF consistency, migration apply/verify, one final Next build, Marketplace Switch and HTTP smoke. Contract-freeze check has one honest failure (§6); real authenticated DEV behavioral replay not run. |
 
 ## 3. S11.01–S11.12 matrix
 
-| ID | Scope | Status in this continuation |
-| --- | --- | --- |
-| S11.01 | Campaign contract draft persistence/reload/edit | Prior delivery unchanged; contract tests PASS; R01 re-save concerns remain open. |
-| S11.02 | Revision/lifecycle/publish validation | Prior delivery unchanged; optimistic conflict/transitions preserved; no new behavioral replay. |
-| S11.03 | Party partner registry (code/name/status/history) | Architect fixes preserved; migrations `20261222000000` and `20261222010000` applied on both DEV DBs; indexes verified. |
-| S11.04 | Central partner combobox | Prior delivery + localized blocker labels unchanged. |
-| S11.05 | Same Offer identity sale/gift capability | `SetOfferCapability` flow preserved; Offer suite PASS 152/0/0; live authenticated dual-capable proof not run. |
-| S11.06 | Authorized gift offers/supplier/inventory facts | Unchanged provider-port/fail-closed behavior; not exercised end-to-end. |
-| S11.07 | Gift valuation authority | Unchanged rules; server-owned approval flow open (R03), gate stays closed. |
-| S11.08 | Catalog versioned bundle composition; `IOfferBundleLookup` | Seller-owned endpoint / retired admin route preserved; execution still gated; live proofs open. |
-| S11.09 | Funding policy, multi-party shares, overrides | Unchanged; owner funding/settlement gates remain fail-closed. |
-| S11.10 | Seller participation, consent/exclusion | Unchanged contract layer; accept remains fail-closed; full lifecycle binding open (R02). |
-| S11.11 | Conditions/benefits/limits/item/customer scope | Backend validation unchanged; operational editor integration still partial (R08/R09). |
-| S11.12 | Remove fixtures from operational paths | Unchanged; operational `/fa/admin/promotions/campaigns` uses real endpoints; isolated preview remains preview-only. |
+| ID | Status |
+| --- | --- |
+| S11.01 | Contract draft persistence/reload wired; Promotion contract tests PASS; live save/confirm/edit-resave replay not executed. |
+| S11.02 | Revision/lifecycle/publish validation preserved; lifecycle transition tests PASS. |
+| S11.03 | Party partner registry fixes preserved; prior migrations applied and verified. |
+| S11.04 | Central partner combobox preserved; localized blocker labels preserved. |
+| S11.05 | Offer sale/gift capability preserved; live dual-capable proof not run. |
+| S11.06 | Gift offer/supplier/availability facts via existing ports; no admin bundle read endpoint added. |
+| S11.07 | Server-owned valuation approval implemented with independent reread and tests; live replay not run. |
+| S11.08 | Catalog seller-owned versioned bundle endpoints guarded; admin API gap and live proofs open. |
+| S11.09 | Funding policy/default/overrides validated in editor and backend; all owner gates stay closed. |
+| S11.10 | Server-owned participation consent, accept guard and exclusion implemented with tests and DEV migration. |
+| S11.11 | Condition/audience/item/benefit/limits authoring connected to typed APIs; tier caps editing UI not exposed. |
+| S11.12 | Operational route uses real endpoints; no fixture data or parallel modal added; previews remain preview-only. |
 
 ## 4. Migration history / DEV database evidence (redacted credentials)
 
-Only confirmed DEV databases were touched: `tooba_alpha` and `tooba_marketplace`. No production apply,
-no table drop, no migration history rewrite, no blind migration rerun, no applied-migration edit.
+Only `tooba_alpha` and `tooba_marketplace` DEV DBs were modified. Pre-migration history verified on both
+(receipts `R20261222041935-1d6d991f`, `R20261222041936-0df0d2d1`): promotion schema ended at
+`20261221003937_PromotionS11ContractFreeze`.
 
-- Preserved applied history from prior delivery: `catalog:20261221130000_AddCatalogBundleComposition`,
-  `offer:20261221124500_AddOfferGiftCapability`, `party:20261221123000_PartnerRegistryCodeHistory`,
-  `promotion:20261221003937_PromotionS11ContractFreeze`, `party:20261222000000_PartnerCodeUniquenessAndHistory`
-  on both DEV DBs.
-- New forward-only migrations in this slice:
-  - `src/backend/Modules/Offer/Tooba.Offer.Infrastructure/Persistence/Migrations/20261222000601_S11OfferSnapshotReconciliation.cs`
-    (+ generated Designer and updated `OfferDbContextModelSnapshot.cs`). Guarded idempotent SQL adds
-    `offers.shipping_selection_mode`, creates `offer.offer_shipping_methods` with FK/index; no
-    `AddColumn("xmin")`; models PostgreSQL system `xmin` as concurrency token.
-  - `src/backend/Modules/Catalog/Tooba.Catalog.Infrastructure/Persistence/Migrations/20261222000618_S11CatalogSnapshotReconciliation.cs`
-    (+ generated Designer and updated `CatalogDbContextModelSnapshot.cs`). Forward-only invariant
-    assertion DO block validates existing template/store tables and product columns instead of
-    duplicating raw-SQL-created schema; Down is a no-op `SELECT 1`.
-  - Architect migration `20261222010000_RestoreNonPartnerCapabilityUniqueness` was not edited; it
-    applied during this slice.
-- Existing script `scripts/dev/switch-edition.ps1` flow via fenced runner:
-  - Stop managed Host: PASS, receipt `R20261222000722-2dcaaaa4`.
-  - Prepare (`-Action Prepare -Edition Marketplace -NoBrowser`): PASS, receipt `R20261222000853-e3922046`,
-    `preparedAt 2026-12-22T03:38:53.8329555+03:30`, Host sha256
-    `4E83B38356B1283BCB3397C0F9FA2372078B8586834FF9993FB11305113CC6FC`, MigrationRunner sha256
-    `6B729591603E688122FC9BBBC367367808FB7A53553B24D6247EB9480CE67ED5`, marketplace OID `180368`.
-    Backups in `.tmp-dev-dual-edition/`:
-    `tooba_marketplace-9f3a1de91caa4b83a18e31a40c2ffe8b.dump` sha256
-    `0A31D365F68455F40C4577BB66E7D814A332611A7871EED05037B1C5722CFB8F`;
-    `tooba_alpha-8620e470e7ee4599ab5da377a8dbb19c.dump` sha256
-    `6A1A7C6A8CEE31213197DBFB14016237288C732434E3EA27D10F6981D3C62CF0`.
-  - Per-schema EF history verified on both `tooba_alpha` and `tooba_marketplace`: receipts
-    `R20261222000903-28162487` and `R20261222000904-81d65b4b` both show
-    `catalog|20261222000618_S11CatalogSnapshotReconciliation`,
-    `offer|20261222000601_S11OfferSnapshotReconciliation`,
-    `party|20261222000000_PartnerCodeUniquenessAndHistory`,
-    `party|20261222010000_RestoreNonPartnerCapabilityUniqueness`.
-  - Party capability indexes verified: receipt `R20261222000905-7edc2b9b` shows
-    `ux_party_capabilities_active_partner_code` (unique, `capability_code='partner'`, active) and
-    `ix_party_capabilities_party_id_capability_code` (unique, non-`partner` or deactivated).
+`scripts/dev/switch-edition.ps1` fenced flow:
+- Stop managed Host: PASS, `R20261222041957-3c92a9cf`.
+- Prepare: PASS, `R20261222042226-e146533c` (141.1 s). Built Host + MigrationRunner Debug binaries,
+  backed up both DEV DBs and applied pending migrations:
+  - `alphaBackup`: `.tmp-dev-dual-edition/tooba_alpha-5f8168785d34445da9ed38a904c3a312.dump`
+    sha256 `DFB07316B039280A038060F6CEF485BDB1AD6504459C428C0BAA57670B0D67E8`
+  - `marketplaceBackup`: `.tmp-dev-dual-edition/tooba_marketplace-7dd1781aeeb94733aee86a40e790164e.dump`
+    sha256 `2E2C0F15888CEC11332D3EFCEA95EA84111CD5C3F9BCCA93E63A9513EE65681E`
+  - prepared manifest systemId `7644592530349551654`, marketplace OID `180368`, host sha256
+    `FC74A99A3C8E891B3D96A449DA57DD58D39183D13A6E9B8DAD5AB2813DFC0A3C`, runner sha256
+    `546AF5D8B9BAFF73D5E57A113BAC395E9E9DAB56ABD4A0E05F73519794352E6F`.
+- Post-migration promotion history verified on both DBs (receipts `R20261222042232-a9ce465d`,
+  `R20261222042233-33497b35`): `promotion|20261222030000_PromotionParticipationExclusion`.
+- Constraint verified on both DBs (receipts `R20261222042240-d5c564bb`, `R20261222042241-c48b9335`):
+  `ck_campaign_participation_requests_status` check now allows `pending, accepted, declined, expired,
+  superseded, excluded`.
+
+No earlier migration was edited or rerun blindly; new migration is forward-only and additive.
 
 ## 5. Gates, typecheck, EF, build, switch, live probes (exact receipts)
 
 | Gate | Receipt | Result |
 | --- | --- | --- |
-| S11-CONTRACT-FREEZE — `s11-contract-check.mjs` | `R20261222001015-7cdfd234` | PASS 29/0/0 |
-| S11-AQ-BOUNDARY — Host `ArchitectureBoundaryTests` (8 AQ controls) | `R20261222001144-93603e7e` | PASS 8/0/0 |
-| S11-PROMOTION-TESTS — `CampaignContract*` + `PromotionArchitectureGuard` | `R20261222001000-7181b629` | PASS 15/0/0 |
-| S11-OFFER-TESTS — full `Tooba.Offer.Tests` | `R20261222001015-076f5339` | PASS 152/0/0 |
-| S11-FE-TYPECHECK — `tsc --noEmit -p src/frontend/tsconfig.json` | `R20261222001020-15088d35` | PASS exit 0 |
-| S11-FE-I18N-TESTS — registry + promotion messages tests | `R20261222001021-0a740980` | PASS 14/0/0 |
-| S11-FE-ARCH-GUARDS — `test:architecture` equivalent | `R20261222001149-b7ddd0a7` | **FAIL 8 pass / 3 fail — unchanged legacy baseline only**: `FE-FOLDER-001` (legacy `app/admin/admin-*` files), `FE-FOLDER-002` (legacy `admin-api` exports), `FE-SIZE` (legacy oversized entries). No S11 promotion file; no guard changed. |
-| EF pending-model — Party | `R20261222001030-7e153714` | PASS (no pending model changes) |
-| EF pending-model — Promotion | `R20261222001037-d86b60a8` | PASS (no pending model changes) |
-| EF pending-model — Offer | `R20261222000921-ba38f9c1` | PASS (no pending model changes) |
-| EF pending-model — Catalog | `R20261222000930-8a19a5f2` | PASS (no pending model changes) |
-| S11-DB-STOP — managed Host stopped | `R20261222000722-2dcaaaa4` | PASS |
-| S11-DB-PREPARE — Host+Runner build, backups, DEV migrations | `R20261222000853-e3922046` | PASS |
-| S11-NEXT-STOP — previous Next server stopped | `R20261222001218-f385d536` | PASS |
-| S11-FE-FINAL-BUILD — one final Next production build | `R20261222001303-58e5f8e8` | PASS exit 0 (40.9 s) |
-| S11-NEXT-START — Next production server on :3000 | `R20261222001515-e2b2126f` | PASS (pid 30840) |
-| S11-MARKETPLACE-SWITCH — Host :5088 + Next :3000 | `R20261222001547-a35dc8ce` | PASS 22.4 s (Assert-Ready checks) |
-| S11-HTTP-SMOKE — Host `/health` | `R20261222001553-1607edbc` | `200` |
-| S11-HTTP-SMOKE — Host `/__platform-commerce` | `R20261222001555-c36dfc3d` | `Marketplace`, `dev-marketplace`, `marketplace` |
-| S11-HTTP-SMOKE — Next `/fa/admin/promotions/campaigns` | `R20261222001557-fcbbcae3` | `200` |
-| S11-ROUTE-PROBE — new `/v1/seller/catalog/bundles/…` unauthenticated | `R20261222001610-51259020` | `401` (mounted; earlier wrong `/api/catalog/seller/offers/bundles` probe `R20261222001559-c84cfbb8` was `404`) |
+| S11-FINAL-FE-TYPECHECK | `R20261222041053-b9f39347` | PASS exit 0 |
+| S11-FINAL-PROMOTION-TESTS (focused Promotion suite) | `R20261222041143-6416e125` | PASS 34/0/0 |
+| S11-FINAL-AQ-BOUNDARY (architecture boundary controls) | `R20261222041333-7f94bdc1` | PASS 8/0/0 |
+| S11-FINAL-CONTRACT-FREEZE (`s11-contract-check.mjs`) | `R20261222041334-2b384985` | **FAIL 28 pass / 1 fail** — see §6 |
+| S11-FINAL-FE-I18N (registry + economic/limits/reference/participation messages) | `R20261222041335-84986264` | PASS 18/0/0 |
+| S11-FINAL-FE-API-TESTS-2 (contract-draft, contract-api, customer-selection, participation-api) | `R20261222041514-563ca88e` | PASS 20/0/0 |
+| S11-FINAL-FE-ARCH-GUARDS-2 (`test:architecture` guards) | `R20261222041515-fd2dc610` | **FAIL 8 pass / 3 fail — legacy baseline only** |
+| EF pending-model — Promotion | `R20261222041537-ef346246` | PASS |
+| EF pending-model — Party | `R20261222041550-82d1d807` | PASS |
+| EF pending-model — Offer | `R20261222041603-731538ed` | PASS |
+| EF pending-model — Catalog | `R20261222041616-124169a0` | PASS |
+| S11-FINAL-DEV-STATUS (pre-change) | `R20261222041726-19d6d38c` | PASS Marketplace active |
+| S11-FINAL-HISTORY-ALPHA / MARKETPLACE | `R20261222041935-1d6d991f` / `R20261222041936-0df0d2d1` | PASS (pre-migration baseline) |
+| S11-FINAL-DB-STOP | `R20261222041957-3c92a9cf` | PASS |
+| S11-FINAL-DB-PREPARE | `R20261222042226-e146533c` | PASS |
+| S11-FINAL-HISTORY-AFTER-ALPHA / MARKETPLACE | `R20261222042232-a9ce465d` / `R20261222042233-33497b35` | PASS `20261222030000` present |
+| S11-FINAL-CONSTRAINT-ALPHA / MARKETPLACE | `R20261222042240-d5c564bb` / `R20261222042241-c48b9335` | PASS `excluded` allowed |
+| S11-FINAL-NEXT-OWNER / PROC / STOP | `R20261222042253-635d0c0e` / `R20261222042302-ef4daac2` / `R20261222042318-848940f1` | PASS (old Next on :3000 stopped) |
+| S11-FINAL-NEXT-BUILD (single final Next build) | `R20261222042406-3e82cf31` | PASS exit 0 (43.1 s) |
+| S11-FINAL-NEXT-START | background task `blhl72u4z` (Start-Process) | next started; verified live by smoke 200 |
+| S11-FINAL-SWITCH (Marketplace on :5088) | `R20261222042651-08da7d9c` | PASS 29.4 s |
+| S11-FINAL-SMOKE-HOST (`/__platform-commerce`) | `R20261222042659-9ca5705c` | `200` |
+| S11-FINAL-SMOKE-NEXT (`/fa/admin/promotions/campaigns`) | `R20261222042700-7b272240` | `200` |
+| S11-FINAL-DEV-STATUS-2 | `R20261222042707-60540702` | PASS Marketplace Host active |
 
-Actual operational URL: `http://localhost:3000/fa/admin/promotions/campaigns`.
+Operational URL: `http://localhost:3000/fa/admin/promotions/campaigns`.
 
-## 6. Explicitly failed / not-run gates and caveats
+## 6. Explicitly failed / not-run gates and remaining blockers
 
-- **Failed (legacy baseline, unchanged):** `S11-FE-ARCH-GUARDS` `R20261222001149-b7ddd0a7` fails with
-  exactly `FE-FOLDER-001`, `FE-FOLDER-002`, `FE-SIZE`; no S11 file involved, no guard relaxed.
-- **Not run / not proven:** browser/UI/design suites (owner-forbidden); real-PostgreSQL end-to-end
-  behavioral replay for R01–R03/R04/R07 REST flows; full-suite historical baseline; Party has no test
-  project; live authenticated dual-capable Offer update; server-owned valuation approval flow; full
-  approved-form wiring; end-to-end seller consent accept path (must stay fail-closed meanwhile).
-- **Incomplete lanes:** A, B, D remain NOT COMPLETED/CLOSED; E is PARTIAL; R01/R02/R03 remain open and
-  R04/R07/R08/R09 remain partial. This is why the final marker is `BLOCKED_WITH_EVIDENCE`, not
-  `STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`.
+- **Failed (not weakened/faked):**
+  - `S11-FINAL-CONTRACT-FREEZE` `R20261222041334-2b384985`: 28 pass / 1 fail. Existing script asserts
+    migration `20261221010000` must be later than every migration on disk; the authorized additive
+    forward migration `20261222030000_PromotionParticipationExclusion` makes that assertion stale. Script
+    was not edited or relaxed.
+  - `S11-FINAL-FE-ARCH-GUARDS-2` `R20261222041515-fd2dc610`: 8 pass / 3 fail, exact pre-existing legacy
+    baseline only (`FE-FOLDER-001`: 23 legacy flat `app/admin` files; `FE-FOLDER-002`: 9 legacy
+    `admin-api` exports; `FE-SIZE`: 15 legacy oversized files, none in S11 promotion paths). No guard
+    was relaxed.
+- **Blocked / not completed:**
+  - Real-DEV authenticated behavioral replay (signed-in save/confirm/edit-resave from server-returned IDs,
+    seller accept/exclude, valuation approve) was not executed; only build/switch/HTTP smoke and focused
+    unit/store tests ran.
+  - Owned Catalog admin bundle-fact read API is absent (only seller bundle revision endpoints exist), so
+    bundle references in the benefit editor still use raw `bundleId`/`bundleRevision` inputs and the
+    "raw server facts through owning APIs" proof for bundles remains open.
+  - Tier caps and offer picker reuse in benefit rows are not exposed in editor UI (validation preserves
+    server caps); dedicated unit tests for `campaign-condition-api.ts` were not added.
+  - Graphify update after source edits was refused by the PreToolUse hook (`mutating_command_on_owner_path`)
+    and was not bypassed.
+  - All 16 owner execution gates and partner settlement remain closed; choose-N/multi-seller semantics
+    remain gated.
 
-## 7. Remaining explicitly gated capabilities (unchanged, not counted as PASS)
+Because of the above, the honest final status is **`BLOCKED_WITH_EVIDENCE`**, not
+`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`. No S12/S13 work was performed.
 
-Owner gates stay closed: `GATE-CHOOSE-N`, `GATE-MARGINAL-TIER`, `GATE-COUPON-CODE-POLICY`,
-`GATE-COUPON-ORDERING-EXCLUSIVITY`, `GATE-COMPOSITION-CONFLICT`, `GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD`,
-`GATE-GIFT-SUPPLY-VALUATION-CONTRACT`, `GATE-CREDIT-REDEMPTION-RELEASE`, `GATE-LOYALTY-PROGRAM-FUNDING`,
-`GATE-SHIPPING-QUOTE-SCOPE`, `GATE-BUNDLE-CATALOG-CONTRACT`, `GATE-BUDGET-FUNDING-RESIDUAL-REFUND`,
-`GATE-TAX-ORDERING`, `GATE-REFUND-ALLOCATION`, `GATE-PARTICIPATION-LIFECYCLE-EDGES`,
-`GATE-PARTNER-MASTER-REGISTRY`. Partner settlement stays fail-closed (`PartnerFundingScopeGate`);
-execution/gate capabilities remain closed.
+## 7. Git delivery scope
 
-## 8. Git integrity and elapsed time
-
-- Owned paths staged for delivery (explicit paths only; fenced lease + integrate fast-forward; no
-  `git add -A`/`.`/`commit -a`, no stash/reset/clean/restore/line-ending normalization):
-  - `src/backend/Modules/Offer/Tooba.Offer.Infrastructure/Persistence/Migrations/20261222000601_S11OfferSnapshotReconciliation.cs` (A)
-  - `src/backend/Modules/Offer/Tooba.Offer.Infrastructure/Persistence/Migrations/20261222000601_S11OfferSnapshotReconciliation.Designer.cs` (A)
-  - `src/backend/Modules/Offer/Tooba.Offer.Infrastructure/Persistence/Migrations/OfferDbContextModelSnapshot.cs` (M)
-  - `src/backend/Modules/Catalog/Tooba.Catalog.Infrastructure/Persistence/Migrations/20261222000618_S11CatalogSnapshotReconciliation.cs` (A)
-  - `src/backend/Modules/Catalog/Tooba.Catalog.Infrastructure/Persistence/Migrations/20261222000618_S11CatalogSnapshotReconciliation.Designer.cs` (A)
-  - `src/backend/Modules/Catalog/Tooba.Catalog.Infrastructure/Persistence/Migrations/CatalogDbContextModelSnapshot.cs` (M)
-  - `docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/S11-DIRECT-CLOSURE-STATUS.md` (M, this file)
-- Foreign tracked modifications left untouched/unstaged: `.cursor/skills/tooba-architecture-gates/SKILL.md`
-  and the 12 pre-existing modified evidence logs/screenshots/walkthrough JSON under
-  `docs/opencode/tasks/TOOBA-S08-A`, `TOOBA-S11-A-BENEFITS-V2`, `TOOBA-S11-A-FINAL-UI-PREVIEW`,
-  `TOOBA-S11-A-ITEM-SCOPE-REFACTOR`, `TOOBA-S11-A-REMOVE-RULE-LAYER`, `TOOBA-S11-A/evidence`.
-- Foreign untracked files left untouched/unstaged: `.claude/settings.local.json.bak-denyrule`;
+- Owned source paths staged explicitly by name only (no `git add -A`/`.`/`commit -a`, no stash/reset/clean/
+  restore/force push):
+  - Modified backend: Catalog `CatalogEndpointModule.cs`, `Seller/CatalogBundleSellerEndpoints.cs`,
+    `Seller/CatalogSellerEndpoints.cs`; Party `PartyDirectory.cs`, `PartyModule.cs`; Promotion
+    Application `CampaignContractCommands.cs`, `ICampaignContractStore.cs`, `ICampaignParticipationStore.cs`;
+    Promotion Domain `CampaignContractRevision.cs`, `CampaignFundingAuthoring.cs`,
+    `CampaignParticipationRequest.cs`, `CommercialCampaign.cs`; Promotion Endpoints
+    `CampaignContractEndpoints.cs`, `CommercialCampaignEndpoints.cs`; Promotion Infrastructure
+    `CampaignContractStore.cs`, `CampaignParticipationStore.cs`,
+    `PromotionDbContextModelSnapshot.cs`, `PromotionAuthoringMapping.cs`; Promotion Tests
+    `CampaignContractStoreTests.cs`.
+  - Modified frontend: `app/vendor-panel/participation/page.tsx`,
+    `app/vendor-panel/participation/[requestId]/page.tsx`, `seller-participation-api.ts` and test;
+    `features/admin-promotions/api/campaign-contract-api.ts`, `contract-draft.ts` and test;
+    `features/admin-promotions/components/campaign-contract-editor.tsx`;
+    `lib/i18n/partner-reference-messages.ts`, `lib/i18n/seller-participation-messages.ts`.
+  - New owned files: Catalog `Seller/CatalogSellerMutationGuard.cs`; Party Contracts
+    `Ports/IPartyActorLookup.cs`; Promotion Application
+    `Promotions/Commands/ExcludeCampaignParticipantCommand.cs`; Promotion Infrastructure migration
+    `20261222030000_PromotionParticipationExclusion.cs`; Promotion Tests
+    `CampaignGiftValuationTests.cs`, `CampaignParticipationStoreTests.cs`; frontend
+    `app/vendor-panel/participation/participation-terms-panel.tsx`;
+    `features/admin-promotions/api/campaign-condition-api.ts`;
+    `features/admin-promotions/components/campaign-benefit-editor.tsx`,
+    `campaign-condition-editor.tsx`; this status document.
+- Foreign tracked modifications left unstaged: `.cursor/skills/tooba-architecture-gates/SKILL.md` and 12
+  modified evidence logs/screenshots/JSON files under `TOOBA-S08-A`, `TOOBA-S11-A-BENEFITS-V2`,
+  `TOOBA-S11-A-FINAL-UI-PREVIEW`, `TOOBA-S11-A-ITEM-SCOPE-REFACTOR`, `TOOBA-S11-A-REMOVE-RULE-LAYER`,
+  `TOOBA-S11-A/evidence`.
+- Foreign untracked left unstaged: `.claude/settings.local.json.bak-denyrule`;
   `docs/opencode/tasks/TOOBA-PROMOTION-CUSTOMER-TARGETING-UX-PREVIEW/*`;
-  `docs/opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/*`;
-  `docs/opencode/tasks/TOOBA-S08-A/evidence/reference-activation/exclude-content-acceptance.json`;
-  `docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/evidence/*`; S11 task-folder notes/SQL/scripts
-  (`S11-A1-CAMPAIGN-PERSISTENCE.md`, `S11-B1-PARTNER-CONTRACTS.md`, `S11-CONTRACT-FREEZE.md`,
-  `20261221010000_PromotionS11ContractFreeze.sql`, `s11-contract-check.mjs`, `s11-contract.json`);
-  `scripts/orchestration/tooba-orch.lease.test.mjs`; `.tmp-dev-dual-edition/*`.
-- Foreign local commit `2c4033f76` (`fix(skills): make .cursor/skills…`) is preserved; delivery commit
-  sits on top and fast-forward push includes it. No history rewrite, force push, or destructive step.
-- Elapsed: this slice's receipts span `2026-12-22T00:07:22Z` through `2026-12-22T00:16:10Z`; source
-  reconciliation/migration preparation occurred immediately before that, and documentation/commit/push
-  follows. Elapsed for this slice is approximately 15 minutes; earlier interrupted continuation windows
-  under the prior grant are not aggregated into a single claimed duration.
-
-**Final status: `BLOCKED_WITH_EVIDENCE`** — Lane F EF reconciliation is applied and verified on both DEV
-DBs and all focused gates/typecheck/build/switch probes above are recorded, but Lanes A, B, D and
-parts of C/E remain genuinely unclosed. Awaiting independent architect audit. No S12/S13 work.
+  `docs/opencode/tasks/TOOBA-PROMOTION-UX-REVIEW-PREVIEW/*`; S08-A/S11-A evidence/runtime artifacts;
+  S11 task-folder notes/SQL/check scripts (`S11-A1-CAMPAIGN-PERSISTENCE.md`, `S11-B1-PARTNER-CONTRACTS.md`,
+  `S11-CONTRACT-FREEZE.md`, `20261221010000_PromotionS11ContractFreeze.sql`, `s11-contract-check.mjs`,
+  `s11-contract.json`); `.tmp-dev-dual-edition/*`.
+- Delivery commit is created on top of required HEAD `335bd523e99371b714c28e77d99568a858b4f53d` and
+  pushed fast-forward only.

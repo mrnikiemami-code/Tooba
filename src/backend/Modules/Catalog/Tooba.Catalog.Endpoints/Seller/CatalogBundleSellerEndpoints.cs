@@ -29,10 +29,12 @@ public static class CatalogBundleSellerEndpoints
         ISender sender,
         ApiResponseFactory api,
         ICatalogSellerAuthorizer auth,
+        CatalogSellerMutationGuard mutationGuard,
         HttpContext http,
         CancellationToken cancellationToken)
     {
-        var (_, sellerPartyId) = await auth.RequireAuthorizedAsync(http, cancellationToken);
+        var (actorUserId, sellerPartyId) = await auth.RequireAuthorizedAsync(http, cancellationToken);
+        await mutationGuard.RequireAsync(actorUserId, sellerPartyId, cancellationToken);
         if (body.SellerPartyId != Guid.Empty && body.SellerPartyId != sellerPartyId)
         {
             return api.From(Invalid<BundleRevisionView>());

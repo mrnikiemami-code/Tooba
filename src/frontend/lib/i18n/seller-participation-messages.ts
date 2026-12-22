@@ -15,6 +15,8 @@ export type SellerParticipationMessages = {
   filterDeclined: string;
   filterExpired: string;
   filterSuperseded: string;
+  filterExcluded: string;
+  statusExcluded: string;
   empty: string;
   emptyDetail: string;
   loadFailed: string;
@@ -35,6 +37,94 @@ export type SellerParticipationMessages = {
   readOnlyNotice: string;
   letterHeading: string;
   termsUnavailable: string;
+  termsHeading: string;
+  termsStaleNotice: string;
+  termsRevision: string;
+  termsCurrency: string;
+  termsLifecycle: string;
+  termsBenefits: string;
+  termsFunding: string;
+  termsLimits: string;
+  termsItemScope: string;
+  termsPercent: string;
+  termsAmount: string;
+  termsQuantity: string;
+  termsFrom: string;
+  termsTo: string;
+  termsFamilyPercentageOff: string;
+  termsFamilyFixedAmountOff: string;
+  termsFamilySetPrice: string;
+  termsFamilyGiftProduct: string;
+  termsFamilyGiftBundle: string;
+  termsFamilyGiftChoice: string;
+  termsFamilyShippingDiscount: string;
+  termsFamilyCashback: string;
+  termsFamilyLoyaltyPoints: string;
+  termsFormSingle: string;
+  termsFormTiered: string;
+  termsTierBasisQuantity: string;
+  termsTierBasisSpend: string;
+  termsTierModeFinal: string;
+  termsTierModeCumulative: string;
+  termsFixedTotal: string;
+  termsFixedPerUnit: string;
+  termsFixedRepeatingCombination: string;
+  termsBundlePrice: string;
+  termsChooseCount: string;
+  termsGiftOffer: string;
+  termsGiftBundle: string;
+  termsSpecialPrice: string;
+  termsCombinationItem: string;
+  termsShippingFree: string;
+  termsShippingPercentage: string;
+  termsShippingFixed: string;
+  termsShippingScopeSelected: string;
+  termsShippingScopeAll: string;
+  termsShippingMethods: string;
+  termsCaps: string;
+  termsCapAmount: string;
+  termsComponents: string;
+  termsTierGifts: string;
+  termsTierCaps: string;
+  termsCreditPercentage: string;
+  termsCreditFixed: string;
+  termsCreditExpiryDays: string;
+  termsLoyaltyFixed: string;
+  termsLoyaltyPerSpend: string;
+  termsLoyaltyIncrement: string;
+  termsLoyaltyPointsPerIncrement: string;
+  termsLoyaltyPoints: string;
+  termsPlanDefault: string;
+  termsPlanOverride: string;
+  termsPlanModePlatform: string;
+  termsPlanModeSeller: string;
+  termsPlanModePartner: string;
+  termsPlanModeShared: string;
+  termsPartyPlatform: string;
+  termsPartySeller: string;
+  termsPartyPartner: string;
+  termsShare: string;
+  termsBudgetLimited: string;
+  termsBudgetUnlimited: string;
+  termsBudgetCap: string;
+  termsMaxOrders: string;
+  termsMaxUsesPerCustomer: string;
+  termsPeriod: string;
+  termsPeriodCampaign: string;
+  termsPeriodDay: string;
+  termsPeriodWeek: string;
+  termsPeriodMonth: string;
+  termsMaxPerOrder: string;
+  termsClaimAuto: string;
+  termsClaimCode: string;
+  termsCouponCode: string;
+  termsFunderLimits: string;
+  termsScopeOffer: string;
+  termsScopeProduct: string;
+  termsScopeVariant: string;
+  termsScopeBrand: string;
+  termsScopeCategory: string;
+  termsScopeSeller: string;
   statusPending: string;
   roleSelling: string;
   roleGiftSupplier: string;
@@ -57,6 +147,8 @@ const fa: SellerParticipationMessages = {
   filterDeclined: "ردشده",
   filterExpired: "منقضی‌شده",
   filterSuperseded: "جایگزین‌شده",
+  filterExcluded: "مستثنا‌شده",
+  statusExcluded: "مستثنا‌شده",
   empty: "درخواست مشارکتی وجود ندارد",
   emptyDetail: "پس از تأیید کمپین توسط مدیر، درخواست مشارکت در همین صندوق نمایش داده می‌شود.",
   loadFailed: "خواندن درخواست‌های مشارکت ممکن نشد.",
@@ -77,6 +169,94 @@ const fa: SellerParticipationMessages = {
   readOnlyNotice: "این درخواست فقط‌خواندنی است.",
   letterHeading: "نامهٔ درخواست مشارکت",
   termsUnavailable: "شرایط مالی، مزایا و کالاهای مشمول هنوز ثبت نشده‌اند. تأیید مشارکت تا تکمیل این اطلاعات ممکن نیست.",
+  termsHeading: "شرایط قطعی و تغییرناپذیر مشارکت",
+  termsStaleNotice: "شرایط نمایش‌داده‌شده با نسخهٔ فعلی کمپین هم‌خوان نیست و تأیید مشارکت بر پایهٔ آن مجاز نیست.",
+  termsRevision: "نسخهٔ قرارداد",
+  termsCurrency: "ارز",
+  termsLifecycle: "وضعیت نسخه",
+  termsBenefits: "مزایا",
+  termsFunding: "تقسیم هزینه",
+  termsLimits: "سقف‌ها و محدودیت‌ها",
+  termsItemScope: "کالاها و آیتم‌های مشمول",
+  termsPercent: "درصد",
+  termsAmount: "مبلغ",
+  termsQuantity: "تعداد",
+  termsFrom: "از",
+  termsTo: "تا",
+  termsFamilyPercentageOff: "تخفیف درصدی",
+  termsFamilyFixedAmountOff: "تخفیف مبلغ ثابت",
+  termsFamilySetPrice: "قیمت ویژه",
+  termsFamilyGiftProduct: "هدیهٔ کالا",
+  termsFamilyGiftBundle: "هدیهٔ بسته",
+  termsFamilyGiftChoice: "انتخاب هدیه",
+  termsFamilyShippingDiscount: "تخفیف ارسال",
+  termsFamilyCashback: "بازگشت نقدی",
+  termsFamilyLoyaltyPoints: "امتیاز وفاداری",
+  termsFormSingle: "یک‌مرحله‌ای",
+  termsFormTiered: "پله‌ای",
+  termsTierBasisQuantity: "مبنای پله: تعداد",
+  termsTierBasisSpend: "مبنای پله: مبلغ خرید",
+  termsTierModeFinal: "محاسبهٔ نهایی",
+  termsTierModeCumulative: "محاسبهٔ تجمعی",
+  termsFixedTotal: "مبلغ کل",
+  termsFixedPerUnit: "به ازای هر واحد",
+  termsFixedRepeatingCombination: "ترکیب تکرارشونده",
+  termsBundlePrice: "قیمت بسته",
+  termsChooseCount: "تعداد قابل انتخاب",
+  termsGiftOffer: "پیشنهاد هدیه",
+  termsGiftBundle: "بستهٔ هدیه",
+  termsSpecialPrice: "قیمت ویژه",
+  termsCombinationItem: "کالای ترکیب",
+  termsShippingFree: "ارسال رایگان",
+  termsShippingPercentage: "درصد تخفیف ارسال",
+  termsShippingFixed: "مبلغ ثابت تخفیف ارسال",
+  termsShippingScopeSelected: "روش‌های انتخابی",
+  termsShippingScopeAll: "همهٔ روش‌ها",
+  termsShippingMethods: "روش‌های ارسال",
+  termsCaps: "سقف مزیت",
+  termsCapAmount: "سقف",
+  termsComponents: "اجزا",
+  termsTierGifts: "هدایای پله",
+  termsTierCaps: "سقف پله",
+  termsCreditPercentage: "بازگشت نقدی درصدی",
+  termsCreditFixed: "بازگشت نقدی مبلغ ثابت",
+  termsCreditExpiryDays: "اعتبار (روز)",
+  termsLoyaltyFixed: "امتیاز ثابت",
+  termsLoyaltyPerSpend: "امتیاز به ازای مبلغ خرید",
+  termsLoyaltyIncrement: "گام مبلغ",
+  termsLoyaltyPointsPerIncrement: "امتیاز هر گام",
+  termsLoyaltyPoints: "امتیاز",
+  termsPlanDefault: "پیش‌فرض کمپین",
+  termsPlanOverride: "بازنویسی مزیت",
+  termsPlanModePlatform: "پلتفرم",
+  termsPlanModeSeller: "فروشنده",
+  termsPlanModePartner: "شریک",
+  termsPlanModeShared: "مشترک",
+  termsPartyPlatform: "پلتفرم",
+  termsPartySeller: "فروشنده",
+  termsPartyPartner: "شریک",
+  termsShare: "سهم",
+  termsBudgetLimited: "بودجهٔ محدود",
+  termsBudgetUnlimited: "بودجهٔ نامحدود",
+  termsBudgetCap: "سقف بودجه",
+  termsMaxOrders: "حداکثر سفارش کمپین",
+  termsMaxUsesPerCustomer: "حداکثر استفاده هر مشتری",
+  termsPeriod: "دورهٔ شمارش",
+  termsPeriodCampaign: "کل کمپین",
+  termsPeriodDay: "روزانه",
+  termsPeriodWeek: "هفتگی",
+  termsPeriodMonth: "ماهانه",
+  termsMaxPerOrder: "حداکثر مبلغ هر سفارش",
+  termsClaimAuto: "اعمال خودکار",
+  termsClaimCode: "با کد",
+  termsCouponCode: "کد کوپن",
+  termsFunderLimits: "سقف تعهد تأمین‌کنندگان",
+  termsScopeOffer: "پیشنهاد",
+  termsScopeProduct: "کالا",
+  termsScopeVariant: "تنوع",
+  termsScopeBrand: "برند",
+  termsScopeCategory: "دسته",
+  termsScopeSeller: "فروشنده",
   statusPending: "در انتظار پاسخ شما",
   roleSelling: "فروشندهٔ کالا",
   roleGiftSupplier: "تأمین‌کنندهٔ هدیه",
@@ -97,6 +277,8 @@ const en: SellerParticipationMessages = {
   filterDeclined: "Declined",
   filterExpired: "Expired",
   filterSuperseded: "Superseded",
+  filterExcluded: "Excluded",
+  statusExcluded: "Excluded",
   empty: "No participation requests",
   emptyDetail: "Once an administrator confirms a campaign, the participation request appears in this inbox.",
   loadFailed: "Could not load participation requests.",
@@ -117,6 +299,94 @@ const en: SellerParticipationMessages = {
   readOnlyNotice: "This request is read-only.",
   letterHeading: "Participation request letter",
   termsUnavailable: "Funding terms, benefits and applicable items have not been recorded. You cannot accept until they are complete.",
+  termsHeading: "Immutable participation terms",
+  termsStaleNotice: "The terms shown no longer match the current campaign revision, so acceptance based on them is not allowed.",
+  termsRevision: "Contract revision",
+  termsCurrency: "Currency",
+  termsLifecycle: "Revision state",
+  termsBenefits: "Benefits",
+  termsFunding: "Funding split",
+  termsLimits: "Limits and caps",
+  termsItemScope: "Applicable items",
+  termsPercent: "Percent",
+  termsAmount: "Amount",
+  termsQuantity: "Quantity",
+  termsFrom: "From",
+  termsTo: "To",
+  termsFamilyPercentageOff: "Percentage discount",
+  termsFamilyFixedAmountOff: "Fixed amount discount",
+  termsFamilySetPrice: "Special price",
+  termsFamilyGiftProduct: "Product gift",
+  termsFamilyGiftBundle: "Bundle gift",
+  termsFamilyGiftChoice: "Gift choice",
+  termsFamilyShippingDiscount: "Shipping discount",
+  termsFamilyCashback: "Cashback",
+  termsFamilyLoyaltyPoints: "Loyalty points",
+  termsFormSingle: "Single",
+  termsFormTiered: "Tiered",
+  termsTierBasisQuantity: "Tier basis: quantity",
+  termsTierBasisSpend: "Tier basis: spend",
+  termsTierModeFinal: "Final",
+  termsTierModeCumulative: "Cumulative",
+  termsFixedTotal: "Total amount",
+  termsFixedPerUnit: "Per unit",
+  termsFixedRepeatingCombination: "Repeating combination",
+  termsBundlePrice: "Bundle price",
+  termsChooseCount: "Choose count",
+  termsGiftOffer: "Gift offer",
+  termsGiftBundle: "Gift bundle",
+  termsSpecialPrice: "Special price",
+  termsCombinationItem: "Combination item",
+  termsShippingFree: "Free shipping",
+  termsShippingPercentage: "Shipping percentage discount",
+  termsShippingFixed: "Shipping fixed discount",
+  termsShippingScopeSelected: "Selected methods",
+  termsShippingScopeAll: "All methods",
+  termsShippingMethods: "Shipping methods",
+  termsCaps: "Benefit caps",
+  termsCapAmount: "Cap",
+  termsComponents: "Components",
+  termsTierGifts: "Tier gifts",
+  termsTierCaps: "Tier caps",
+  termsCreditPercentage: "Percentage cashback",
+  termsCreditFixed: "Fixed cashback",
+  termsCreditExpiryDays: "Validity (days)",
+  termsLoyaltyFixed: "Fixed points",
+  termsLoyaltyPerSpend: "Points per spend",
+  termsLoyaltyIncrement: "Spend increment",
+  termsLoyaltyPointsPerIncrement: "Points per increment",
+  termsLoyaltyPoints: "Points",
+  termsPlanDefault: "Campaign default",
+  termsPlanOverride: "Benefit override",
+  termsPlanModePlatform: "Platform",
+  termsPlanModeSeller: "Seller",
+  termsPlanModePartner: "Partner",
+  termsPlanModeShared: "Shared",
+  termsPartyPlatform: "Platform",
+  termsPartySeller: "Seller",
+  termsPartyPartner: "Partner",
+  termsShare: "Share",
+  termsBudgetLimited: "Limited budget",
+  termsBudgetUnlimited: "Unlimited budget",
+  termsBudgetCap: "Budget cap",
+  termsMaxOrders: "Max campaign orders",
+  termsMaxUsesPerCustomer: "Max uses per customer",
+  termsPeriod: "Count period",
+  termsPeriodCampaign: "Whole campaign",
+  termsPeriodDay: "Daily",
+  termsPeriodWeek: "Weekly",
+  termsPeriodMonth: "Monthly",
+  termsMaxPerOrder: "Max amount per order",
+  termsClaimAuto: "Automatic",
+  termsClaimCode: "With code",
+  termsCouponCode: "Coupon code",
+  termsFunderLimits: "Funder commitment caps",
+  termsScopeOffer: "Offer",
+  termsScopeProduct: "Product",
+  termsScopeVariant: "Variant",
+  termsScopeBrand: "Brand",
+  termsScopeCategory: "Category",
+  termsScopeSeller: "Seller",
   statusPending: "Awaiting your response",
   roleSelling: "Selling seller",
   roleGiftSupplier: "Gift supplier",
@@ -133,6 +403,7 @@ const ru: SellerParticipationMessages = {
   requestCount: n => `${n} запросов`,
   filterAll: "Все", filterPending: "Ожидают ответа", filterAccepted: "Принято",
   filterDeclined: "Отклонено", filterExpired: "Срок истёк", filterSuperseded: "Заменено",
+  filterExcluded: "Исключено", statusExcluded: "Исключено",
   empty: "Нет запросов на участие",
   emptyDetail: "После утверждения кампании запрос появится здесь.",
   loadFailed: "Не удалось загрузить запросы.",
@@ -147,6 +418,94 @@ const ru: SellerParticipationMessages = {
   readOnlyNotice: "Запрос доступен только для чтения.",
   letterHeading: "Письмо о приглашении к участию",
   termsUnavailable: "Финансовые условия, льготы и товары ещё не указаны. Подтверждение участия недоступно до их заполнения.",
+  termsHeading: "Неизменяемые условия участия",
+  termsStaleNotice: "Показанные условия не совпадают с текущей редакцией кампании, поэтому подтверждение по ним недоступно.",
+  termsRevision: "Редакция договора",
+  termsCurrency: "Валюта",
+  termsLifecycle: "Состояние редакции",
+  termsBenefits: "Льготы",
+  termsFunding: "Распределение расходов",
+  termsLimits: "Лимиты и ограничения",
+  termsItemScope: "Применимые товары",
+  termsPercent: "Процент",
+  termsAmount: "Сумма",
+  termsQuantity: "Количество",
+  termsFrom: "От",
+  termsTo: "До",
+  termsFamilyPercentageOff: "Процентная скидка",
+  termsFamilyFixedAmountOff: "Фиксированная скидка",
+  termsFamilySetPrice: "Специальная цена",
+  termsFamilyGiftProduct: "Подарок-товар",
+  termsFamilyGiftBundle: "Подарок-набор",
+  termsFamilyGiftChoice: "Выбор подарка",
+  termsFamilyShippingDiscount: "Скидка на доставку",
+  termsFamilyCashback: "Кешбэк",
+  termsFamilyLoyaltyPoints: "Баллы лояльности",
+  termsFormSingle: "Однократная",
+  termsFormTiered: "Ступенчатая",
+  termsTierBasisQuantity: "Основа ступени: количество",
+  termsTierBasisSpend: "Основа ступени: сумма покупки",
+  termsTierModeFinal: "Итоговая",
+  termsTierModeCumulative: "Накопительная",
+  termsFixedTotal: "Общая сумма",
+  termsFixedPerUnit: "За единицу",
+  termsFixedRepeatingCombination: "Повторяющаяся комбинация",
+  termsBundlePrice: "Цена набора",
+  termsChooseCount: "Количество для выбора",
+  termsGiftOffer: "Подарочное предложение",
+  termsGiftBundle: "Подарочный набор",
+  termsSpecialPrice: "Специальная цена",
+  termsCombinationItem: "Товар комбинации",
+  termsShippingFree: "Бесплатная доставка",
+  termsShippingPercentage: "Процент скидки на доставку",
+  termsShippingFixed: "Фиксированная скидка на доставку",
+  termsShippingScopeSelected: "Выбранные способы",
+  termsShippingScopeAll: "Все способы",
+  termsShippingMethods: "Способы доставки",
+  termsCaps: "Лимиты льготы",
+  termsCapAmount: "Лимит",
+  termsComponents: "Компоненты",
+  termsTierGifts: "Подарки ступени",
+  termsTierCaps: "Лимиты ступени",
+  termsCreditPercentage: "Процентный кешбэк",
+  termsCreditFixed: "Фиксированный кешбэк",
+  termsCreditExpiryDays: "Срок действия (дней)",
+  termsLoyaltyFixed: "Фиксированные баллы",
+  termsLoyaltyPerSpend: "Баллы за сумму покупки",
+  termsLoyaltyIncrement: "Шаг суммы",
+  termsLoyaltyPointsPerIncrement: "Баллов за шаг",
+  termsLoyaltyPoints: "Баллы",
+  termsPlanDefault: "По умолчанию для кампании",
+  termsPlanOverride: "Переопределение льготы",
+  termsPlanModePlatform: "Платформа",
+  termsPlanModeSeller: "Продавец",
+  termsPlanModePartner: "Партнёр",
+  termsPlanModeShared: "Совместно",
+  termsPartyPlatform: "Платформа",
+  termsPartySeller: "Продавец",
+  termsPartyPartner: "Партнёр",
+  termsShare: "Доля",
+  termsBudgetLimited: "Ограниченный бюджет",
+  termsBudgetUnlimited: "Неограниченный бюджет",
+  termsBudgetCap: "Лимит бюджета",
+  termsMaxOrders: "Макс. заказов кампании",
+  termsMaxUsesPerCustomer: "Макс. использований на клиента",
+  termsPeriod: "Период подсчёта",
+  termsPeriodCampaign: "Вся кампания",
+  termsPeriodDay: "Ежедневно",
+  termsPeriodWeek: "Еженедельно",
+  termsPeriodMonth: "Ежемесячно",
+  termsMaxPerOrder: "Макс. сумма на заказ",
+  termsClaimAuto: "Автоматически",
+  termsClaimCode: "По коду",
+  termsCouponCode: "Код купона",
+  termsFunderLimits: "Лимиты обязательств финансистов",
+  termsScopeOffer: "Предложение",
+  termsScopeProduct: "Товар",
+  termsScopeVariant: "Вариант",
+  termsScopeBrand: "Бренд",
+  termsScopeCategory: "Категория",
+  termsScopeSeller: "Продавец",
   statusPending: "Ожидает вашего ответа", roleSelling: "Продавец товара", roleGiftSupplier: "Поставщик подарка",
   previous: "Назад", next: "Далее", retry: "Повторить",
 };
@@ -167,6 +526,7 @@ export function sellerParticipationStatusLabel(status: string, culture: string):
     case "declined": return m.filterDeclined;
     case "expired": return m.filterExpired;
     case "superseded": return m.filterSuperseded;
+    case "excluded": return m.statusExcluded;
     default: return "—";
   }
 }

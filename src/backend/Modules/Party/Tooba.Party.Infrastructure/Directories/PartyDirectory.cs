@@ -13,7 +13,7 @@ namespace Tooba.Party.Infrastructure.Directories;
 /// <summary>
 /// پیاده‌سازی نوشتن/خواندن Party روی schema همین ماژول. SpiceDB را در SaveChanges صدا نمی‌زند.
 /// </summary>
-public sealed class PartyDirectory : IPartyDirectory, IPartyLookupGateway, IPartyLookup
+public sealed class PartyDirectory : IPartyDirectory, IPartyLookupGateway, IPartyLookup, IPartyActorLookup
 {
     private readonly PartyDbContext _db;
 
@@ -21,6 +21,26 @@ public sealed class PartyDirectory : IPartyDirectory, IPartyLookupGateway, IPart
     /// دایرکتوری را به DbContext Tenant-aware وصل می‌کند نه به parse Host.
     /// </summary>
     public PartyDirectory(PartyDbContext db) => _db = db;
+
+    async Task<Guid?> IPartyActorLookup.FindPartyIdByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (userId == Guid.Empty) return null;
+        var linked = await _db.UserLinks.AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => x.PartyId)
+            .Distinct()
+            .Take(2)
+            .ToListAsync(cancellationToken);
+        if (linked.Count == 1) return linked[0];
+        if (linked.Count > 1) return null;
+        var memberships = await _db.Memberships.AsNoTracking()
+            .Where(x => x.UserId == userId && x.RelationCode == MembershipRelationCodes.Member)
+            .Select(x => x.PartyId)
+            .Distinct()
+            .Take(2)
+            .ToListAsync(cancellationToken);
+        return memberships.Count == 1 ? memberships[0] : null;
+    }
 
     /// <inheritdoc />
     public async Task<PartyReference?> FindByIdAsync(Guid partyId, CancellationToken cancellationToken)

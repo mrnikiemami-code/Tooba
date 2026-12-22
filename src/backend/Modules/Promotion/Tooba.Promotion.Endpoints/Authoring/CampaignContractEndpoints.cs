@@ -29,6 +29,8 @@ internal static class CampaignContractEndpoints
         group.MapPut(item + "/contract", Save).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPost(item + "/contract/transitions", Transition)
             .WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapPost(item + "/contract/valuations/{valuationId:guid}/approval", ApproveValuation)
+            .WithMetadata(new CampaignCustomerRouteAuthority(owner));
     }
 
     private static async Task<IResult> Get(Guid campaignId, ISender sender, CampaignCustomerAccess access,
@@ -57,6 +59,23 @@ internal static class CampaignContractEndpoints
         return api.From(await sender.Send(new TransitionCampaignContractCommand(scope, body.ExpectedRevision,
             body.RevisionId, body.NextStatus, body.Reason, null), token));
     }
+
+    private static async Task<IResult> ApproveValuation(Guid campaignId, Guid valuationId,
+        ApproveGiftValuationBody body, ISender sender, CampaignCustomerAccess access, ApiResponseFactory api,
+        HttpContext context, CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, true, token);
+        var owner = context.GetEndpoint()?.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner
+            ?? CampaignCustomerRouteOwner.Platform;
+        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        var actor = owner == CampaignCustomerRouteOwner.Seller
+            ? new GiftValuationApprovalActor(authorized.Grant.ActorUserId, true, authorized.Grant.SellerPartyId)
+            : new GiftValuationApprovalActor(authorized.Grant.ActorUserId, false, null);
+        var request = new GiftValuationApprovalRequest(body.ExpectedRevision, body.RevisionId, valuationId,
+            body.BenefitId, body.Authority, body.Basis, body.AmountMinor, body.Currency, body.ValidityDays,
+            body.AgreementRef);
+        return api.From(await sender.Send(new ApproveCampaignGiftValuationCommand(scope, actor, request), token));
+    }
 }
 
 /// <summary>Client-supplied contract draft body; authority and supplier facts are always server resolved.</summary>
@@ -66,3 +85,7 @@ public sealed record SaveCampaignContractDraftBody(long ExpectedRevision, string
 /// <summary>Client-supplied lifecycle transition request; actor identity is derived from the authenticated boundary.</summary>
 public sealed record TransitionCampaignContractBody(long ExpectedRevision, Guid RevisionId, string NextStatus,
     string? Reason);
+
+/// <summary>Client-supplied gift valuation approval body; authority and approving Party are server resolved.</summary>
+public sealed record ApproveGiftValuationBody(long ExpectedRevision, Guid RevisionId, Guid BenefitId,
+    string Authority, string Basis, long AmountMinor, string Currency, int? ValidityDays, string? AgreementRef);

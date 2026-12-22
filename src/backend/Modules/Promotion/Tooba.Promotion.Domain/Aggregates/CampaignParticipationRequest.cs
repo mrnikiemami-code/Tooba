@@ -118,6 +118,18 @@ public sealed class CampaignParticipationRequest : IHasDomainEvents
             RespondedAt = now;
         }
     }
+
+    /// <summary>
+    /// Excludes this single recipient from the confirmed revision. Only a pending or accepted request
+    /// can be excluded; terminal responses keep their audit status.
+    /// </summary>
+    public void Exclude(DateTimeOffset now)
+    {
+        if (Status is not (CampaignParticipationStatuses.Pending or CampaignParticipationStatuses.Accepted))
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationResponseRejected);
+        Status = CampaignParticipationStatuses.Excluded;
+        RespondedAt = now;
+    }
 }
 
 /// <summary>Stable participation role codes carried by a request and its recipient snapshot.</summary>
@@ -142,4 +154,6 @@ public static class CampaignParticipationStatuses
     public const string Expired = "expired";
     /// <summary>A material terms change superseded this request.</summary>
     public const string Superseded = "superseded";
+    /// <summary>The campaign owner excluded this seller from the confirmed revision.</summary>
+    public const string Excluded = "excluded";
 }

@@ -36,15 +36,376 @@ export interface SellerParticipationInboxPage {
   pageSize: number;
 }
 
+export interface SellerParticipationGiftRow {
+  rowId: string;
+  rowKind: string;
+  offerId: string | null;
+  bundleId: string | null;
+  bundleRevision: number | null;
+  quantity: number;
+}
+
+export interface SellerParticipationSetPriceTarget {
+  targetId: string;
+  offerId: string;
+  specialPriceMinor: number;
+  currency: string;
+}
+
+export interface SellerParticipationCombinationItem {
+  combinationItemId: string;
+  productId: string;
+  requiredQuantity: number;
+}
+
+export interface SellerParticipationTierComponent {
+  componentId: string;
+  componentKind: string;
+  percentageBps: number | null;
+  amountMinor: number | null;
+}
+
+export interface SellerParticipationBenefitCap {
+  benefitId: string;
+  unit: string;
+  capAmount: number | null;
+}
+
+export interface SellerParticipationTierCap {
+  capId: string;
+  targetKind: string;
+  componentId: string | null;
+  tierGiftId: string | null;
+  unit: string;
+  capAmount: number | null;
+}
+
+export interface SellerParticipationTier {
+  tierId: string;
+  basis: string;
+  quantityFrom: number | null;
+  quantityTo: number | null;
+  spendFromMinor: number | null;
+  spendToMinor: number | null;
+  components: SellerParticipationTierComponent[];
+  gifts: SellerParticipationGiftRow[];
+  caps: SellerParticipationTierCap[];
+}
+
+export interface SellerParticipationBenefit {
+  benefitId: string;
+  form: string;
+  family: string;
+  tierBasis: string | null;
+  tierMode: string | null;
+  quantityPrecision: string | null;
+  receiptMode: string | null;
+  repeatStep: number | null;
+  repeatCap: number | null;
+  percentageBps: number | null;
+  amountMinor: number | null;
+  fixedMode: string | null;
+  setPriceVariant: string | null;
+  bundleId: string | null;
+  bundleRevision: number | null;
+  bundleCompositionMode: string | null;
+  chooseNCount: number | null;
+  bundlePriceMinor: number | null;
+  chooseCount: number | null;
+  shippingDiscountKind: string | null;
+  shippingMethodScope: string | null;
+  shippingPercentageBps: number | null;
+  shippingAmountMinor: number | null;
+  creditVersion: string | null;
+  creditKind: string | null;
+  creditPercentageBps: number | null;
+  creditAmountMinor: number | null;
+  creditExpiryKind: string | null;
+  creditExpiryDays: number | null;
+  loyaltyVersion: string | null;
+  loyaltyAwardMode: string | null;
+  loyaltyFixedPoints: number | null;
+  loyaltyIncrementMinor: number | null;
+  loyaltyPointsPerIncrement: number | null;
+  giftItems: SellerParticipationGiftRow[];
+  setPriceTargets: SellerParticipationSetPriceTarget[];
+  combinationItems: SellerParticipationCombinationItem[];
+  shippingMethods: string[];
+  tiers: SellerParticipationTier[];
+  caps: SellerParticipationBenefitCap[];
+}
+
+export interface SellerParticipationFundingAllocation {
+  allocationId: string;
+  partyType: string;
+  partyId: string | null;
+  shareBps: number | null;
+}
+
+export interface SellerParticipationFundingPlan {
+  planId: string;
+  planScope: string;
+  benefitId: string | null;
+  mode: string;
+  allocations: SellerParticipationFundingAllocation[];
+}
+
+export interface SellerParticipationFunderLimit {
+  limitId: string;
+  funderKind: string;
+  partyId: string | null;
+  capMinor: number | null;
+}
+
+export interface SellerParticipationLimits {
+  budgetMode: string;
+  budgetCapMinor: number | null;
+  maxCampaignOrders: number | null;
+  maxUsesPerCustomer: number | null;
+  perCustomerPeriod: string | null;
+  maxMonetaryPerOrderMinor: number | null;
+  claimPolicy: string;
+  couponCode: string | null;
+  funderLimits: SellerParticipationFunderLimit[];
+}
+
+export interface SellerParticipationTermsDocument {
+  currency: string;
+  participationDeadline: string | null;
+  benefits: SellerParticipationBenefit[];
+  fundingPlans: SellerParticipationFundingPlan[];
+  limits: SellerParticipationLimits | null;
+}
+
+export interface SellerParticipationScopeGroup {
+  kind: string;
+  ids: string[];
+}
+
+export interface SellerParticipationTerms {
+  revisionId: string;
+  revisionNumber: number;
+  lifecycle: string;
+  currency: string;
+  market: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  participationDeadline: string | null;
+  termsFingerprint: string;
+  document: SellerParticipationTermsDocument;
+  itemScope: SellerParticipationScopeGroup[];
+}
+
 export interface SellerParticipationLetter extends SellerParticipationInboxRow {
   /** فقط برای گیرندهٔ تأییدشده و تا پیش از مهلت و در وضعیت pending صادق است. */
   canRespond: boolean;
   canAccept: boolean;
+  terms: SellerParticipationTerms | null;
+  termsStale: boolean;
 }
 
 function asRoles(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string" && item.length > 0);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asRecords(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value)
+    ? value.map(asRecord).filter((item): item is Record<string, unknown> => item != null)
+    : [];
+}
+
+function asNullableNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => asString(item)).filter((item) => item.length > 0);
+}
+
+function mapGiftRow(item: Record<string, unknown>): SellerParticipationGiftRow {
+  return {
+    rowId: asString(readProp(item, "rowId", "RowId")),
+    rowKind: asString(readProp(item, "rowKind", "RowKind")),
+    offerId: asNullableString(readProp(item, "offerId", "OfferId")),
+    bundleId: asNullableString(readProp(item, "bundleId", "BundleId")),
+    bundleRevision: asNullableNumber(readProp(item, "bundleRevision", "BundleRevision")),
+    quantity: asNumber(readProp(item, "quantity", "Quantity")),
+  };
+}
+
+function mapTierCap(item: Record<string, unknown>): SellerParticipationTierCap {
+  return {
+    capId: asString(readProp(item, "capId", "CapId")),
+    targetKind: asString(readProp(item, "targetKind", "TargetKind")),
+    componentId: asNullableString(readProp(item, "componentId", "ComponentId")),
+    tierGiftId: asNullableString(readProp(item, "tierGiftId", "TierGiftId")),
+    unit: asString(readProp(item, "unit", "Unit")),
+    capAmount: asNullableNumber(readProp(item, "capAmount", "CapAmount")),
+  };
+}
+
+function mapTierComponent(item: Record<string, unknown>): SellerParticipationTierComponent {
+  return {
+    componentId: asString(readProp(item, "componentId", "ComponentId")),
+    componentKind: asString(readProp(item, "componentKind", "ComponentKind")),
+    percentageBps: asNullableNumber(readProp(item, "percentageBps", "PercentageBps")),
+    amountMinor: asNullableNumber(readProp(item, "amountMinor", "AmountMinor")),
+  };
+}
+
+function mapTier(item: Record<string, unknown>): SellerParticipationTier {
+  return {
+    tierId: asString(readProp(item, "tierId", "TierId")),
+    basis: asString(readProp(item, "basis", "Basis")),
+    quantityFrom: asNullableNumber(readProp(item, "quantityFrom", "QuantityFrom")),
+    quantityTo: asNullableNumber(readProp(item, "quantityTo", "QuantityTo")),
+    spendFromMinor: asNullableNumber(readProp(item, "spendFromMinor", "SpendFromMinor")),
+    spendToMinor: asNullableNumber(readProp(item, "spendToMinor", "SpendToMinor")),
+    components: asRecords(readProp(item, "components", "Components")).map(mapTierComponent),
+    gifts: asRecords(readProp(item, "gifts", "Gifts")).map(mapGiftRow),
+    caps: asRecords(readProp(item, "caps", "Caps")).map(mapTierCap),
+  };
+}
+
+function mapBenefitCap(item: Record<string, unknown>): SellerParticipationBenefitCap {
+  return {
+    benefitId: asString(readProp(item, "benefitId", "BenefitId")),
+    unit: asString(readProp(item, "unit", "Unit")),
+    capAmount: asNullableNumber(readProp(item, "capAmount", "CapAmount")),
+  };
+}
+
+function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
+  return {
+    benefitId: asString(readProp(item, "benefitId", "BenefitId")),
+    form: asString(readProp(item, "form", "Form")),
+    family: asString(readProp(item, "family", "Family")),
+    tierBasis: asNullableString(readProp(item, "tierBasis", "TierBasis")),
+    tierMode: asNullableString(readProp(item, "tierMode", "TierMode")),
+    quantityPrecision: asNullableString(readProp(item, "quantityPrecision", "QuantityPrecision")),
+    receiptMode: asNullableString(readProp(item, "receiptMode", "ReceiptMode")),
+    repeatStep: asNullableNumber(readProp(item, "repeatStep", "RepeatStep")),
+    repeatCap: asNullableNumber(readProp(item, "repeatCap", "RepeatCap")),
+    percentageBps: asNullableNumber(readProp(item, "percentageBps", "PercentageBps")),
+    amountMinor: asNullableNumber(readProp(item, "amountMinor", "AmountMinor")),
+    fixedMode: asNullableString(readProp(item, "fixedMode", "FixedMode")),
+    setPriceVariant: asNullableString(readProp(item, "setPriceVariant", "SetPriceVariant")),
+    bundleId: asNullableString(readProp(item, "bundleId", "BundleId")),
+    bundleRevision: asNullableNumber(readProp(item, "bundleRevision", "BundleRevision")),
+    bundleCompositionMode: asNullableString(readProp(item, "bundleCompositionMode", "BundleCompositionMode")),
+    chooseNCount: asNullableNumber(readProp(item, "chooseNCount", "ChooseNCount")),
+    bundlePriceMinor: asNullableNumber(readProp(item, "bundlePriceMinor", "BundlePriceMinor")),
+    chooseCount: asNullableNumber(readProp(item, "chooseCount", "ChooseCount")),
+    shippingDiscountKind: asNullableString(readProp(item, "shippingDiscountKind", "ShippingDiscountKind")),
+    shippingMethodScope: asNullableString(readProp(item, "shippingMethodScope", "ShippingMethodScope")),
+    shippingPercentageBps: asNullableNumber(readProp(item, "shippingPercentageBps", "ShippingPercentageBps")),
+    shippingAmountMinor: asNullableNumber(readProp(item, "shippingAmountMinor", "ShippingAmountMinor")),
+    creditVersion: asNullableString(readProp(item, "creditVersion", "CreditVersion")),
+    creditKind: asNullableString(readProp(item, "creditKind", "CreditKind")),
+    creditPercentageBps: asNullableNumber(readProp(item, "creditPercentageBps", "CreditPercentageBps")),
+    creditAmountMinor: asNullableNumber(readProp(item, "creditAmountMinor", "CreditAmountMinor")),
+    creditExpiryKind: asNullableString(readProp(item, "creditExpiryKind", "CreditExpiryKind")),
+    creditExpiryDays: asNullableNumber(readProp(item, "creditExpiryDays", "CreditExpiryDays")),
+    loyaltyVersion: asNullableString(readProp(item, "loyaltyVersion", "LoyaltyVersion")),
+    loyaltyAwardMode: asNullableString(readProp(item, "loyaltyAwardMode", "LoyaltyAwardMode")),
+    loyaltyFixedPoints: asNullableNumber(readProp(item, "loyaltyFixedPoints", "LoyaltyFixedPoints")),
+    loyaltyIncrementMinor: asNullableNumber(readProp(item, "loyaltyIncrementMinor", "LoyaltyIncrementMinor")),
+    loyaltyPointsPerIncrement: asNullableNumber(readProp(item, "loyaltyPointsPerIncrement", "LoyaltyPointsPerIncrement")),
+    giftItems: asRecords(readProp(item, "giftItems", "GiftItems")).map(mapGiftRow),
+    setPriceTargets: asRecords(readProp(item, "setPriceTargets", "SetPriceTargets")).map((target) => ({
+      targetId: asString(readProp(target, "targetId", "TargetId")),
+      offerId: asString(readProp(target, "offerId", "OfferId")),
+      specialPriceMinor: asNumber(readProp(target, "specialPriceMinor", "SpecialPriceMinor")),
+      currency: asString(readProp(target, "currency", "Currency")),
+    })),
+    combinationItems: asRecords(readProp(item, "combinationItems", "CombinationItems")).map((combo) => ({
+      combinationItemId: asString(readProp(combo, "combinationItemId", "CombinationItemId")),
+      productId: asString(readProp(combo, "productId", "ProductId")),
+      requiredQuantity: asNumber(readProp(combo, "requiredQuantity", "RequiredQuantity")),
+    })),
+    shippingMethods: asStringArray(readProp(item, "shippingMethods", "ShippingMethods")),
+    tiers: asRecords(readProp(item, "tiers", "Tiers")).map(mapTier),
+    caps: asRecords(readProp(item, "caps", "Caps")).map(mapBenefitCap),
+  };
+}
+
+function mapFundingPlan(item: Record<string, unknown>): SellerParticipationFundingPlan {
+  return {
+    planId: asString(readProp(item, "planId", "PlanId")),
+    planScope: asString(readProp(item, "planScope", "PlanScope")),
+    benefitId: asNullableString(readProp(item, "benefitId", "BenefitId")),
+    mode: asString(readProp(item, "mode", "Mode")),
+    allocations: asRecords(readProp(item, "allocations", "Allocations")).map((allocation) => ({
+      allocationId: asString(readProp(allocation, "allocationId", "AllocationId")),
+      partyType: asString(readProp(allocation, "partyType", "PartyType")),
+      partyId: asNullableString(readProp(allocation, "partyId", "PartyId")),
+      shareBps: asNullableNumber(readProp(allocation, "shareBps", "ShareBps")),
+    })),
+  };
+}
+
+function mapFunderLimit(item: Record<string, unknown>): SellerParticipationFunderLimit {
+  return {
+    limitId: asString(readProp(item, "limitId", "LimitId")),
+    funderKind: asString(readProp(item, "funderKind", "FunderKind")),
+    partyId: asNullableString(readProp(item, "partyId", "PartyId")),
+    capMinor: asNullableNumber(readProp(item, "capMinor", "CapMinor")),
+  };
+}
+
+function mapLimits(value: unknown): SellerParticipationLimits | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  return {
+    budgetMode: asString(readProp(item, "budgetMode", "BudgetMode")),
+    budgetCapMinor: asNullableNumber(readProp(item, "budgetCapMinor", "BudgetCapMinor")),
+    maxCampaignOrders: asNullableNumber(readProp(item, "maxCampaignOrders", "MaxCampaignOrders")),
+    maxUsesPerCustomer: asNullableNumber(readProp(item, "maxUsesPerCustomer", "MaxUsesPerCustomer")),
+    perCustomerPeriod: asNullableString(readProp(item, "perCustomerPeriod", "PerCustomerPeriod")),
+    maxMonetaryPerOrderMinor: asNullableNumber(readProp(item, "maxMonetaryPerOrderMinor", "MaxMonetaryPerOrderMinor")),
+    claimPolicy: asString(readProp(item, "claimPolicy", "ClaimPolicy")),
+    couponCode: asNullableString(readProp(item, "couponCode", "CouponCode")),
+    funderLimits: asRecords(readProp(item, "funderLimits", "FunderLimits")).map(mapFunderLimit),
+  };
+}
+
+function mapTerms(value: unknown): SellerParticipationTerms | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  const document = asRecord(readProp(item, "document", "Document"));
+  const scope = asRecords(readProp(item, "itemScope", "ItemScope")).map((group) => ({
+    kind: asString(readProp(group, "kind", "Kind")),
+    ids: asStringArray(readProp(group, "ids", "Ids")),
+  }));
+  return {
+    revisionId: asString(readProp(item, "revisionId", "RevisionId")),
+    revisionNumber: asNumber(readProp(item, "revisionNumber", "RevisionNumber")),
+    lifecycle: asString(readProp(item, "lifecycle", "Lifecycle")),
+    currency: asString(readProp(item, "currency", "Currency")),
+    market: asNullableString(readProp(item, "market", "Market")),
+    effectiveFrom: asString(readProp(item, "effectiveFrom", "EffectiveFrom")),
+    effectiveTo: asNullableString(readProp(item, "effectiveTo", "EffectiveTo")),
+    participationDeadline: asNullableString(readProp(item, "participationDeadline", "ParticipationDeadline")),
+    termsFingerprint: asString(readProp(item, "termsFingerprint", "TermsFingerprint")),
+    document: {
+      currency: asString(readProp(document ?? {}, "currency", "Currency")) || asString(readProp(item, "currency", "Currency")),
+      participationDeadline: asNullableString(readProp(document ?? {}, "participationDeadline", "ParticipationDeadline")),
+      benefits: asRecords(readProp(document ?? {}, "benefits", "Benefits")).map(mapBenefit),
+      fundingPlans: asRecords(readProp(document ?? {}, "fundingPlans", "FundingPlans")).map(mapFundingPlan),
+      limits: mapLimits(readProp(document ?? {}, "limits", "Limits")),
+    },
+    itemScope: scope,
+  };
 }
 
 function readRows(root: Record<string, unknown>): Record<string, unknown>[] {
@@ -91,7 +452,13 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   const row = mapRow(item);
   if (!row) return null;
   const raw = readProp(item, "canRespond", "CanRespond");
-  return { ...row, canRespond: raw === true, canAccept: raw === true && readProp(item, "canAccept", "CanAccept") === true };
+  return {
+    ...row,
+    canRespond: raw === true,
+    canAccept: raw === true && readProp(item, "canAccept", "CanAccept") === true,
+    terms: mapTerms(readProp(item, "terms", "Terms")),
+    termsStale: readProp(item, "termsStale", "TermsStale") === true,
+  };
 }
 
 /** Resource labels use the current registry culture at UI call sites. */

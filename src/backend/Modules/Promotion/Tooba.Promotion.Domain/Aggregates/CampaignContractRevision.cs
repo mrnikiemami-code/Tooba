@@ -102,6 +102,15 @@ public sealed class CampaignContractRevision
         ParticipationDeadline = participationDeadline; TermsFingerprint = termsFingerprint; UpdatedAt = now;
     }
 
+    /// <summary>Refreshes the material-terms fingerprint after a server-side draft mutation.</summary>
+    public void RefreshDraftFingerprint(string termsFingerprint, DateTimeOffset now)
+    {
+        if (Lifecycle != CampaignContractLifecycles.Draft || !IsFingerprint(termsFingerprint))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        TermsFingerprint = termsFingerprint;
+        UpdatedAt = now;
+    }
+
     /// <summary>Applies one frozen lifecycle transition and stamps the matching instant.</summary>
     public void TransitionTo(string next, DateTimeOffset now)
     {

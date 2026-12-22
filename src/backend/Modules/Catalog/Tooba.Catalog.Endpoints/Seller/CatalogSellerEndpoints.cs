@@ -79,10 +79,12 @@ public static class CatalogSellerEndpoints
         ISender sender,
         ApiResponseFactory api,
         ICatalogSellerAuthorizer auth,
+        CatalogSellerMutationGuard mutationGuard,
         HttpContext http,
         CancellationToken cancellationToken)
     {
-        await auth.RequireAuthorizedAsync(http, cancellationToken);
+        var (actorUserId, sellerPartyId) = await auth.RequireAuthorizedAsync(http, cancellationToken);
+        await mutationGuard.RequireAsync(actorUserId, sellerPartyId, cancellationToken);
         return api.From(await sender.Send(
             new SetProductAttributeCommand(
                 productId,
@@ -97,10 +99,12 @@ public static class CatalogSellerEndpoints
         ISender sender,
         ApiResponseFactory api,
         ICatalogSellerAuthorizer auth,
+        CatalogSellerMutationGuard mutationGuard,
         HttpContext http,
         CancellationToken cancellationToken)
     {
-        await auth.RequireAuthorizedAsync(http, cancellationToken);
+        var (actorUserId, sellerPartyId) = await auth.RequireAuthorizedAsync(http, cancellationToken);
+        await mutationGuard.RequireAsync(actorUserId, sellerPartyId, cancellationToken);
         // رفتار قبلی Host: null → لیست خالی (پاک‌کردن محورها)؛ همان معنای بدنه حفظ می‌شود.
         var orderedDefinitionIds = body.OrderedDefinitionIds ?? [];
         return api.From(await sender.Send(

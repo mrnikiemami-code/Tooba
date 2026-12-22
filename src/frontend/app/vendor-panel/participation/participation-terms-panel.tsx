@@ -1,0 +1,481 @@
+"use client";
+
+import type { RegistryLocaleDefinition } from "../../../lib/i18n/registry-locale-model";
+import {
+  formatSellerParticipationDate,
+  type SellerParticipationMessages,
+} from "../../../lib/i18n/seller-participation-messages";
+import type {
+  SellerParticipationBenefit,
+  SellerParticipationBenefitCap,
+  SellerParticipationGiftRow,
+  SellerParticipationLimits,
+  SellerParticipationScopeGroup,
+  SellerParticipationTerms,
+  SellerParticipationTier,
+  SellerParticipationTierCap,
+} from "../seller-participation-api";
+
+type Props = {
+  terms: SellerParticipationTerms;
+  locale: Pick<RegistryLocaleDefinition, "culture" | "calendar">;
+  m: SellerParticipationMessages;
+};
+
+function bps(value: number | null | undefined, culture: string): string {
+  if (value == null) return "—";
+  return `${new Intl.NumberFormat(culture, { maximumFractionDigits: 2 }).format(value / 100)}٪`;
+}
+
+function qty(value: number | null | undefined, culture: string): string {
+  if (value == null) return "—";
+  return new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(value);
+}
+
+function currencyDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+function minor(value: number | null | undefined, currency: string, culture: string): string {
+  if (value == null) return "—";
+  const digits = currencyDigits(currency);
+  const amount = value / 10 ** digits;
+  try {
+    return new Intl.NumberFormat(culture, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits,
+    }).format(amount);
+  } catch {
+    return `${amount.toLocaleString(culture)} ${currency}`;
+  }
+}
+
+function familyLabel(family: string, m: SellerParticipationMessages): string {
+  switch (family) {
+    case "percentage_off": return m.termsFamilyPercentageOff;
+    case "fixed_amount_off": return m.termsFamilyFixedAmountOff;
+    case "set_price": return m.termsFamilySetPrice;
+    case "gift_product": return m.termsFamilyGiftProduct;
+    case "gift_bundle": return m.termsFamilyGiftBundle;
+    case "gift_choice": return m.termsFamilyGiftChoice;
+    case "shipping_discount": return m.termsFamilyShippingDiscount;
+    case "cashback": return m.termsFamilyCashback;
+    case "loyalty_points": return m.termsFamilyLoyaltyPoints;
+    default: return family;
+  }
+}
+
+function planScopeLabel(scope: string, m: SellerParticipationMessages): string {
+  return scope === "benefit_override" ? m.termsPlanOverride : m.termsPlanDefault;
+}
+
+function planModeLabel(mode: string, m: SellerParticipationMessages): string {
+  switch (mode) {
+    case "platform": return m.termsPlanModePlatform;
+    case "seller": return m.termsPlanModeSeller;
+    case "partner": return m.termsPlanModePartner;
+    case "shared": return m.termsPlanModeShared;
+    default: return mode;
+  }
+}
+
+function partyLabel(partyType: string, m: SellerParticipationMessages): string {
+  switch (partyType) {
+    case "platform": return m.termsPartyPlatform;
+    case "seller": return m.termsPartySeller;
+    case "partner": return m.termsPartyPartner;
+    default: return partyType;
+  }
+}
+
+function scopeLabel(kind: string, m: SellerParticipationMessages): string {
+  switch (kind) {
+    case "offer_id": return m.termsScopeOffer;
+    case "product_id": return m.termsScopeProduct;
+    case "variant_id": return m.termsScopeVariant;
+    case "brand_id": return m.termsScopeBrand;
+    case "category_id": return m.termsScopeCategory;
+    case "seller_party_id": return m.termsScopeSeller;
+    default: return kind;
+  }
+}
+
+function periodLabel(period: string | null, m: SellerParticipationMessages): string {
+  switch (period) {
+    case "day": return m.termsPeriodDay;
+    case "week": return m.termsPeriodWeek;
+    case "month": return m.termsPeriodMonth;
+    default: return m.termsPeriodCampaign;
+  }
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap gap-x-2 text-sm">
+      <dt className="text-muted">{label}:</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
+function GiftRows({ rows, currency, culture, m }: { rows: SellerParticipationGiftRow[]; currency: string; culture: string; m: SellerParticipationMessages }) {
+  if (rows.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-1">
+      {rows.map((row) => (
+        <li key={row.rowId} className="text-sm">
+          {row.rowKind === "bundle" ? m.termsGiftBundle : m.termsGiftOffer}
+          {" · "}
+          <span className="font-mono text-xs">{row.rowKind === "bundle" ? row.bundleId : row.offerId}</span>
+          {row.rowKind === "bundle" && row.bundleRevision != null ? ` · #${qty(row.bundleRevision, culture)}` : null}
+          {" · "}
+          {m.termsQuantity}: {qty(row.quantity, culture)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Caps({ caps, currency, culture, m }: { caps: SellerParticipationBenefitCap[]; currency: string; culture: string; m: SellerParticipationMessages }) {
+  if (caps.length === 0) return null;
+  return (
+    <div className="mt-2">
+      <p className="text-xs text-muted">{m.termsCaps}</p>
+      <ul className="mt-1 space-y-1">
+        {caps.map((cap) => (
+          <li key={`${cap.benefitId}-${cap.unit}`} className="text-sm">
+            {m.termsCapAmount}: {cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TierCaps({ caps, currency, culture, m }: { caps: SellerParticipationTierCap[]; currency: string; culture: string; m: SellerParticipationMessages }) {
+  if (caps.length === 0) return null;
+  return (
+    <div className="mt-1">
+      <p className="text-xs text-muted">{m.termsTierCaps}</p>
+      <ul className="mt-1 space-y-1">
+        {caps.map((cap) => (
+          <li key={cap.capId} className="text-sm">
+            {cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
+            {" · "}
+            {cap.targetKind}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TierDetails({ tier, currency, culture, m }: { tier: SellerParticipationTier; currency: string; culture: string; m: SellerParticipationMessages }) {
+  const range = tier.basis === "spend"
+    ? `${minor(tier.spendFromMinor, currency, culture)} — ${tier.spendToMinor != null ? minor(tier.spendToMinor, currency, culture) : "∞"}`
+    : `${qty(tier.quantityFrom, culture)} — ${tier.quantityTo != null ? qty(tier.quantityTo, culture) : "∞"}`;
+  return (
+    <li className="rounded-lg border border-gray-100 p-2">
+      <div className="text-sm font-medium">
+        {tier.basis === "spend" ? m.termsTierBasisSpend : m.termsTierBasisQuantity}
+        {" · "}
+        {m.termsFrom} {range}
+      </div>
+      {tier.components.length > 0 ? (
+        <div className="mt-1">
+          <p className="text-xs text-muted">{m.termsComponents}</p>
+          <ul className="mt-1 space-y-1">
+            {tier.components.map((component) => (
+              <li key={component.componentId} className="text-sm">
+                {component.componentKind === "percentage"
+                  ? `${m.termsPercent}: ${bps(component.percentageBps, culture)}`
+                  : `${m.termsAmount}: ${minor(component.amountMinor, currency, culture)}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {tier.gifts.length > 0 ? (
+        <div className="mt-1">
+          <p className="text-xs text-muted">{m.termsTierGifts}</p>
+          <GiftRows rows={tier.gifts} currency={currency} culture={culture} m={m} />
+        </div>
+      ) : null}
+      <TierCaps caps={tier.caps} currency={currency} culture={culture} m={m} />
+    </li>
+  );
+}
+
+function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerParticipationBenefit; currency: string; culture: string; m: SellerParticipationMessages }) {
+  const tiered = benefit.form === "tiered";
+  return (
+    <li className="rounded-xl border border-gray-100 bg-gray-50/50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-gray-900">{familyLabel(benefit.family, m)}</p>
+        <span className="rounded-full bg-white px-2 py-0.5 text-xs text-gray-600">
+          {tiered ? m.termsFormTiered : m.termsFormSingle}
+        </span>
+      </div>
+      <dl className="mt-2 space-y-1">
+        {benefit.family === "percentage_off" ? (
+          <Row label={m.termsPercent}>{bps(benefit.percentageBps ?? benefit.tiers[0]?.components[0]?.percentageBps, culture)}</Row>
+        ) : null}
+        {benefit.family === "fixed_amount_off" ? (
+          <>
+            <Row label={m.termsAmount}>{minor(benefit.amountMinor ?? benefit.tiers[0]?.components[0]?.amountMinor, currency, culture)}</Row>
+            {benefit.fixedMode ? (
+              <Row label={m.termsComponents}>
+                {benefit.fixedMode === "per_unit" ? m.termsFixedPerUnit : benefit.fixedMode === "repeating_combination" ? m.termsFixedRepeatingCombination : m.termsFixedTotal}
+              </Row>
+            ) : null}
+            {benefit.repeatStep != null ? <Row label={m.termsQuantity}>{qty(benefit.repeatStep, culture)}</Row> : null}
+            {benefit.repeatCap != null ? <Row label={m.termsCapAmount}>{qty(benefit.repeatCap, culture)}</Row> : null}
+          </>
+        ) : null}
+        {benefit.family === "set_price" ? (
+          <>
+            {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture)}</Row> : null}
+            {benefit.setPriceTargets.map((target) => (
+              <div key={target.targetId} className="text-sm">
+                {m.termsSpecialPrice}: {minor(target.specialPriceMinor, target.currency || currency, culture)}
+                {" · "}
+                <span className="font-mono text-xs">{target.offerId}</span>
+              </div>
+            ))}
+          </>
+        ) : null}
+        {benefit.family === "gift_product" || benefit.family === "gift_bundle" || benefit.family === "gift_choice" ? (
+          <>
+            {benefit.family === "gift_bundle" ? (
+              <Row label={m.termsGiftBundle}>
+                <span className="font-mono text-xs">{benefit.bundleId ?? "—"}</span>
+                {benefit.bundleRevision != null ? ` · #${qty(benefit.bundleRevision, culture)}` : null}
+              </Row>
+            ) : null}
+            {benefit.family === "gift_choice" ? (
+              <>
+                <Row label={m.termsChooseCount}>{qty(benefit.chooseNCount ?? benefit.chooseCount, culture)}</Row>
+                {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture)}</Row> : null}
+              </>
+            ) : null}
+            <GiftRows rows={benefit.giftItems} currency={currency} culture={culture} m={m} />
+          </>
+        ) : null}
+        {benefit.family === "shipping_discount" ? (
+          <>
+            {benefit.shippingDiscountKind === "free" ? <Row label={m.termsShippingFree}>✓</Row> : null}
+            {benefit.shippingDiscountKind === "percentage" ? <Row label={m.termsShippingPercentage}>{bps(benefit.shippingPercentageBps, culture)}</Row> : null}
+            {benefit.shippingDiscountKind === "fixed" ? <Row label={m.termsShippingFixed}>{minor(benefit.shippingAmountMinor, currency, culture)}</Row> : null}
+            <Row label={m.termsShippingMethods}>
+              {benefit.shippingMethodScope === "all" ? m.termsShippingScopeAll : m.termsShippingScopeSelected}
+            </Row>
+            {benefit.shippingMethods.length > 0 ? (
+              <Row label={m.termsShippingMethods}>
+                <span className="font-mono text-xs">{benefit.shippingMethods.join(", ")}</span>
+              </Row>
+            ) : null}
+          </>
+        ) : null}
+        {benefit.family === "cashback" ? (
+          <>
+            {benefit.creditKind === "percentage" || benefit.creditPercentageBps != null ? (
+              <Row label={m.termsCreditPercentage}>{bps(benefit.creditPercentageBps, culture)}</Row>
+            ) : null}
+            {benefit.creditKind === "fixed" || benefit.creditAmountMinor != null ? (
+              <Row label={m.termsCreditFixed}>{minor(benefit.creditAmountMinor, currency, culture)}</Row>
+            ) : null}
+            {benefit.creditExpiryDays != null ? (
+              <Row label={m.termsCreditExpiryDays}>{qty(benefit.creditExpiryDays, culture)}</Row>
+            ) : null}
+          </>
+        ) : null}
+        {benefit.family === "loyalty_points" ? (
+          <>
+            {benefit.loyaltyAwardMode === "fixed" || benefit.loyaltyFixedPoints != null ? (
+              <Row label={m.termsLoyaltyFixed}>{qty(benefit.loyaltyFixedPoints, culture)}</Row>
+            ) : null}
+            {benefit.loyaltyIncrementMinor != null ? (
+              <Row label={m.termsLoyaltyIncrement}>{minor(benefit.loyaltyIncrementMinor, currency, culture)}</Row>
+            ) : null}
+            {benefit.loyaltyPointsPerIncrement != null ? (
+              <Row label={m.termsLoyaltyPointsPerIncrement}>{qty(benefit.loyaltyPointsPerIncrement, culture)}</Row>
+            ) : null}
+          </>
+        ) : null}
+        {benefit.combinationItems.length > 0 ? (
+          <div>
+            <p className="text-xs text-muted">{m.termsCombinationItem}</p>
+            <ul className="mt-1 space-y-1">
+              {benefit.combinationItems.map((item) => (
+                <li key={item.combinationItemId} className="text-sm">
+                  <span className="font-mono text-xs">{item.productId}</span>
+                  {" · "}
+                  {m.termsQuantity}: {qty(item.requiredQuantity, culture)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </dl>
+      {benefit.tiers.length > 0 ? (
+        <div className="mt-2">
+          <p className="mb-1 text-xs text-muted">
+            {benefit.tierBasis === "spend" ? m.termsTierBasisSpend : m.termsTierBasisQuantity}
+            {" · "}
+            {benefit.tierMode === "cumulative" ? m.termsTierModeCumulative : m.termsTierModeFinal}
+          </p>
+          <ul className="space-y-2">
+            {benefit.tiers.map((tier) => (
+              <TierDetails key={tier.tierId} tier={tier} currency={currency} culture={culture} m={m} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <Caps caps={benefit.caps} currency={currency} culture={culture} m={m} />
+    </li>
+  );
+}
+
+function LimitsDetails({ limits, currency, culture, m }: { limits: SellerParticipationLimits; currency: string; culture: string; m: SellerParticipationMessages }) {
+  return (
+    <dl className="space-y-1">
+      <Row label={m.termsBudgetLimited}>
+        {limits.budgetMode === "unlimited" ? m.termsBudgetUnlimited : minor(limits.budgetCapMinor, currency, culture)}
+      </Row>
+      {limits.maxCampaignOrders != null ? <Row label={m.termsMaxOrders}>{qty(limits.maxCampaignOrders, culture)}</Row> : null}
+      {limits.maxUsesPerCustomer != null ? (
+        <Row label={m.termsMaxUsesPerCustomer}>
+          {qty(limits.maxUsesPerCustomer, culture)} · {periodLabel(limits.perCustomerPeriod, m)}
+        </Row>
+      ) : null}
+      {limits.maxMonetaryPerOrderMinor != null ? (
+        <Row label={m.termsMaxPerOrder}>{minor(limits.maxMonetaryPerOrderMinor, currency, culture)}</Row>
+      ) : null}
+      <Row label={limits.claimPolicy === "code" ? m.termsClaimCode : m.termsClaimAuto}>
+        {limits.claimPolicy === "code" && limits.couponCode ? <span className="font-mono">{limits.couponCode}</span> : "✓"}
+      </Row>
+      {limits.funderLimits.length > 0 ? (
+        <div>
+          <p className="text-xs text-muted">{m.termsFunderLimits}</p>
+          <ul className="mt-1 space-y-1">
+            {limits.funderLimits.map((limit) => (
+              <li key={limit.limitId} className="text-sm">
+                {partyLabel(limit.funderKind, m)}
+                {limit.partyId ? <span className="font-mono text-xs"> · {limit.partyId}</span> : null}
+                {" · "}
+                {minor(limit.capMinor, currency, culture)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
+function ScopeDetails({ groups, m }: { groups: SellerParticipationScopeGroup[]; m: SellerParticipationMessages }) {
+  if (groups.length === 0) return <p className="text-sm text-muted">—</p>;
+  return (
+    <ul className="space-y-2">
+      {groups.map((group) => (
+        <li key={group.kind}>
+          <p className="text-sm font-medium">{scopeLabel(group.kind, m)}</p>
+          <p className="mt-0.5 break-all font-mono text-xs text-gray-600">{group.ids.join(", ")}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ParticipationTermsPanel({ terms, locale, m }: Props) {
+  const currency = terms.currency || terms.document.currency;
+  const culture = locale.culture;
+  return (
+    <section
+      className="mt-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-4"
+      data-testid="seller-participation-terms"
+    >
+      <h3 className="text-base font-semibold text-gray-900">{m.termsHeading}</h3>
+      {terms.termsFingerprint ? (
+        <p className="mt-1 break-all font-mono text-[11px] text-gray-400">{terms.termsFingerprint}</p>
+      ) : null}
+      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+        <Row label={m.termsRevision}>{qty(terms.revisionNumber, culture)}</Row>
+        <Row label={m.termsLifecycle}>{terms.lifecycle}</Row>
+        <Row label={m.termsCurrency}>{currency}</Row>
+        <Row label={m.termsFrom}>{formatSellerParticipationDate(terms.effectiveFrom, locale)}</Row>
+        <Row label={m.termsTo}>{formatSellerParticipationDate(terms.effectiveTo, locale)}</Row>
+        {terms.participationDeadline ? (
+          <Row label={m.deadline}>{formatSellerParticipationDate(terms.participationDeadline, locale, true)}</Row>
+        ) : null}
+      </dl>
+
+      <div className="mt-4">
+        <h4 className="text-sm font-semibold text-gray-800">{m.termsBenefits}</h4>
+        {terms.document.benefits.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">—</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {terms.document.benefits.map((benefit) => (
+              <BenefitDetails key={benefit.benefitId} benefit={benefit} currency={currency} culture={culture} m={m} />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="mt-4">
+        <h4 className="text-sm font-semibold text-gray-800">{m.termsFunding}</h4>
+        {terms.document.fundingPlans.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">—</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {terms.document.fundingPlans.map((plan) => (
+              <li key={plan.planId} className="rounded-lg border border-gray-100 p-2 text-sm">
+                <p className="font-medium">
+                  {planScopeLabel(plan.planScope, m)}
+                  {plan.benefitId ? <span className="font-mono text-xs"> · {plan.benefitId}</span> : null}
+                  {" · "}
+                  {planModeLabel(plan.mode, m)}
+                </p>
+                {plan.allocations.length > 0 ? (
+                  <ul className="mt-1 space-y-1">
+                    {plan.allocations.map((allocation) => (
+                      <li key={allocation.allocationId} className="text-xs text-gray-600">
+                        {partyLabel(allocation.partyType, m)}
+                        {allocation.partyId ? <span className="font-mono"> · {allocation.partyId}</span> : null}
+                        {" · "}
+                        {m.termsShare}: {bps(allocation.shareBps ?? 10000, culture)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {terms.document.limits ? (
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold text-gray-800">{m.termsLimits}</h4>
+          <div className="mt-2">
+            <LimitsDetails limits={terms.document.limits} currency={currency} culture={culture} m={m} />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-4">
+        <h4 className="text-sm font-semibold text-gray-800">{m.termsItemScope}</h4>
+        <div className="mt-2">
+          <ScopeDetails groups={terms.itemScope} m={m} />
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -46,6 +46,8 @@ test("participation letter derives canRespond strictly from server flag", () => 
   const open = mapSellerParticipationLetter({ requestId: "r1", status: "pending", canRespond: true });
   assert.equal(open?.canRespond, true);
   assert.equal(open?.canAccept, false);
+  assert.equal(open?.termsStale, false);
+  assert.equal(open?.terms, null);
   assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true })?.canAccept, true);
   assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: false, canAccept: true })?.canAccept, false);
   const closed = mapSellerParticipationLetter({ requestId: "r1", status: "pending", canRespond: false });
@@ -54,11 +56,66 @@ test("participation letter derives canRespond strictly from server flag", () => 
   assert.equal(missing?.canRespond, false);
 });
 
+test("participation letter maps immutable terms and stale marker", () => {
+  const letter = mapSellerParticipationLetter({
+    requestId: "r1",
+    status: "pending",
+    canRespond: true,
+    canAccept: false,
+    termsStale: true,
+    terms: {
+      revisionId: "rev1",
+      revisionNumber: 3,
+      lifecycle: "confirmed",
+      currency: "IRR",
+      market: "ir",
+      effectiveFrom: "2027-03-01T00:00:00Z",
+      effectiveTo: "2027-03-10T00:00:00Z",
+      participationDeadline: "2027-02-20T00:00:00Z",
+      termsFingerprint: "abc",
+      document: {
+        currency: "IRR",
+        participationDeadline: "2027-02-20T00:00:00Z",
+        benefits: [
+          {
+            benefitId: "b1",
+            form: "single",
+            family: "percentage_off",
+            percentageBps: 1500,
+            giftItems: [{ rowId: "g1", rowKind: "offer", offerId: "o1", quantity: 1 }],
+            caps: [{ benefitId: "b1", unit: "money", capAmount: 5000000 }],
+          },
+        ],
+        fundingPlans: [
+          {
+            planId: "p1",
+            planScope: "campaign_default",
+            mode: "platform",
+            allocations: [{ allocationId: "a1", partyType: "platform", shareBps: 10000 }],
+          },
+        ],
+        limits: { budgetMode: "limited", budgetCapMinor: 100000000, claimPolicy: "auto", funderLimits: [] },
+      },
+      itemScope: [{ kind: "offer_id", ids: ["o1"] }],
+    },
+  });
+  assert.equal(letter?.termsStale, true);
+  assert.equal(letter?.terms?.revisionNumber, 3);
+  assert.equal(letter?.terms?.document.currency, "IRR");
+  assert.equal(letter?.terms?.document.benefits[0].percentageBps, 1500);
+  assert.equal(letter?.terms?.document.benefits[0].giftItems[0].offerId, "o1");
+  assert.equal(letter?.terms?.document.fundingPlans[0].allocations[0].shareBps, 10000);
+  assert.equal(letter?.terms?.document.limits?.budgetCapMinor, 100000000);
+  assert.deepEqual(letter?.terms?.itemScope, [{ kind: "offer_id", ids: ["o1"] }]);
+});
+
 test("participation labels localize status and role", () => {
   assert.equal(formatParticipationStatus("pending"), "در انتظار پاسخ شما");
   assert.equal(formatParticipationStatus("accepted"), "پذیرفته‌شده");
   assert.equal(formatParticipationStatus("accepted", "en-US"), "Accepted");
   assert.equal(formatParticipationStatus("accepted", "ru-RU"), "Принято");
+  assert.equal(formatParticipationStatus("excluded"), "مستثنا‌شده");
+  assert.equal(formatParticipationStatus("excluded", "en-US"), "Excluded");
   assert.equal(formatParticipationRole("selling"), "فروشندهٔ کالا");
   assert.equal(formatParticipationRole("gift-supplier"), "تأمین‌کنندهٔ هدیه");
 });

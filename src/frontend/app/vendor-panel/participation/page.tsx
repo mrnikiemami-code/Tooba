@@ -16,7 +16,7 @@ import {
 
 const PAGE_SIZE = 20;
 
-type StatusFilter = "all" | "pending" | "accepted" | "declined" | "expired" | "superseded";
+type StatusFilter = "all" | "pending" | "accepted" | "declined" | "expired" | "superseded" | "excluded";
 
 function statusPillClass(status: string): string {
   switch (status) {
@@ -26,6 +26,7 @@ function statusPillClass(status: string): string {
       return "bg-red-50 text-red-700 border-red-200";
     case "expired":
     case "superseded":
+    case "excluded":
       return "bg-gray-100 text-gray-600 border-gray-200";
     default:
       return "bg-amber-50 text-amber-700 border-amber-200";
@@ -101,6 +102,7 @@ export default function VendorParticipationInboxPage() {
     { key: "declined", label: m.filterDeclined },
     { key: "expired", label: m.filterExpired },
     { key: "superseded", label: m.filterSuperseded },
+    { key: "excluded", label: m.filterExcluded },
   ];
 
   return (

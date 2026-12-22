@@ -7,6 +7,7 @@ import { Button, ErrorState } from "../../../../design-system";
 import { useRegistryLocale, useLocalizedPath } from "../../../../lib/i18n/locale-context";
 import { sellerParticipationMessagesFor, formatSellerParticipationDate } from "../../../../lib/i18n/seller-participation-messages";
 import { readSellerPartyId, type HostReadSource } from "../../seller-api";
+import { ParticipationTermsPanel } from "../participation-terms-panel";
 import {
   formatParticipationRole,
   formatParticipationStatus,
@@ -150,6 +151,14 @@ export default function VendorParticipationLetterPage() {
               </div>
             ) : null}
           </dl>
+
+          {letter.termsStale ? (
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" data-testid="seller-participation-terms-stale">
+              {m.termsStaleNotice}
+            </p>
+          ) : null}
+
+          {letter.terms ? <ParticipationTermsPanel terms={letter.terms} locale={locale} m={m} /> : null}
 
           <div className="mt-6 border-t border-gray-100 pt-4">
             {letter.canRespond && !letter.canAccept ? <p className="mb-3 text-sm text-muted" data-testid="seller-participation-terms-unavailable">{m.termsUnavailable}</p> : null}
