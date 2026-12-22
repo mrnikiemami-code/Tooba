@@ -21,7 +21,7 @@ namespace Tooba.Catalog.Infrastructure.Directories;
 /// Catalog persistence for immutable versioned bundle composition. Components are validated
 /// against authoritative Offer identities; Inventory totals stay in the Inventory module.
 /// </summary>
-public sealed class BundleDirectory : IBundleDirectory
+public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Application.Bundles.Queries.IBundleReferencesReader
 {
     private const int MaxComponents = 200;
 
@@ -179,6 +179,91 @@ public sealed class BundleDirectory : IBundleDirectory
             definition.Components
                 .Select(c => new BundleComponentView(c.OfferId, c.Quantity, c.SellerPartyId))
                 .ToList()));
+    }
+
+    /// <inheritdoc />
+    public async Task<Tooba.Catalog.Application.Bundles.Queries.BundleReferencePage> QueryAsync(
+        Tooba.Catalog.Application.Bundles.Queries.BundleReferenceQuery request,
+        CancellationToken token)
+    {
+        var hasSearch = !string.IsNullOrWhiteSpace(request.Search);
+        var like = hasSearch ? "%" + request.Search!.Trim().ToLowerInvariant() + "%" : "";
+        var hasInclude = request.IncludeIds is not null;
+        var includeIds = request.IncludeIds ?? Array.Empty<Guid>();
+
+        var where = new StringBuilder("""
+            WHERE r.bundle_revision = (SELECT MAX(r2.bundle_revision) FROM catalog.bundle_revisions r2 WHERE r2.bundle_id = r.bundle_id)
+            """);
+        if (hasInclude) where.Append(" AND r.bundle_id = ANY(@ids)");
+        if (hasSearch)
+        {
+            where.Append("""
+
+                 AND (lower(r.bundle_id::text) LIKE @like OR lower(r.seller_party_id::text) LIKE @like
+                      OR lower(r.currency) LIKE @like OR lower(r.composition_mode) LIKE @like)
+                """);
+        }
+
+        var connection = _db.Database.GetDbConnection();
+        var opened = connection.State != ConnectionState.Open;
+        if (opened) await connection.OpenAsync(token).ConfigureAwait(false);
+        try
+        {
+            void Bind(NpgsqlCommand command)
+            {
+                if (hasInclude) command.Parameters.Add(new NpgsqlParameter("ids", includeIds));
+                if (hasSearch) command.Parameters.Add(new NpgsqlParameter("like", like));
+            }
+
+            long total;
+            using (var countCommand = new NpgsqlCommand(
+                "SELECT COUNT(*)::bigint FROM catalog.bundle_revisions r " + where, (NpgsqlConnection)connection))
+            {
+                Bind(countCommand);
+                total = Convert.ToInt64(await countCommand.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture);
+            }
+
+            var offset = (request.Page - 1) * request.PageSize;
+            var rows = new List<Tooba.Catalog.Application.Bundles.Queries.BundleReferenceRow>();
+            using (var pageCommand = new NpgsqlCommand(
+                "SELECT r.bundle_id, r.bundle_revision, r.composition_mode, r.seller_party_id, r.currency, r.composition_fingerprint "
+                + "FROM catalog.bundle_revisions r " + where + " ORDER BY r.bundle_id, r.bundle_revision LIMIT @limit OFFSET @offset",
+                (NpgsqlConnection)connection))
+            {
+                Bind(pageCommand);
+                pageCommand.Parameters.AddWithValue("limit", request.PageSize);
+                pageCommand.Parameters.AddWithValue("offset", offset);
+                using var reader = await pageCommand.ExecuteReaderAsync(token).ConfigureAwait(false);
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                {
+                    var bundleId = reader.GetGuid(0);
+                    var bundleRevision = reader.GetInt64(1);
+                    var compositionMode = reader.GetString(2);
+                    var sellerPartyId = reader.GetGuid(3);
+                    var currency = reader.GetString(4);
+                    rows.Add(new Tooba.Catalog.Application.Bundles.Queries.BundleReferenceRow(
+                        bundleId,
+                        string.Join(" · ", new[]
+                        {
+                            bundleId.ToString(),
+                            "rev " + bundleRevision.ToString(CultureInfo.InvariantCulture),
+                            compositionMode,
+                            sellerPartyId.ToString(),
+                            currency,
+                        }),
+                        bundleRevision,
+                        compositionMode,
+                        sellerPartyId,
+                        currency));
+                }
+            }
+
+            return new Tooba.Catalog.Application.Bundles.Queries.BundleReferencePage(rows, (int)total);
+        }
+        finally
+        {
+            if (opened) await connection.CloseAsync().ConfigureAwait(false);
+        }
     }
 
     private static Result<T> Invalid<T>() =>

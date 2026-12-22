@@ -2,7 +2,7 @@ import type {
   CampaignContractBenefitInput, CampaignContractDocument, CampaignContractFundingAllocationInput,
   CampaignContractFundingPlanInput, CampaignContractGiftRowInput, CampaignContractGiftValuationInput,
   CampaignContractLifecycle, CampaignContractLimitsInput, CampaignContractSetPriceTargetInput,
-  CampaignContractSnapshot, CampaignContractTierComponentInput, CampaignContractTierInput,
+  CampaignContractSnapshot, CampaignContractTierCapInput, CampaignContractTierComponentInput, CampaignContractTierInput,
 } from "./campaign-contract-api.ts";
 
 export type ContractDraft = {
@@ -94,6 +94,17 @@ export function newContractTierComponent(kind: "percentage" | "fixed"): Campaign
   return kind === "fixed"
     ? { componentId: crypto.randomUUID(), componentKind: kind, percentageBps: null, amountMinor: 1000 }
     : { componentId: crypto.randomUUID(), componentKind: kind, percentageBps: 500, amountMinor: null };
+}
+
+export function newContractTierCap(
+  targetKind: "component" | "gift_row" | "aggregate",
+  componentId: string | null,
+  tierGiftId: string | null,
+): CampaignContractTierCapInput {
+  return {
+    capId: crypto.randomUUID(), targetKind, componentId, tierGiftId,
+    unit: targetKind === "gift_row" ? "count" : "money", capAmount: null,
+  };
 }
 
 export function newPendingGiftValuation(

@@ -1,0 +1,732 @@
+{
+  "contractId": "TOOBA-S11-CONTRACT-FREEZE",
+  "contractVersion": "1.0.0",
+  "status": "FROZEN_FOR_IMPLEMENTATION_SUBJECT_TO_OWNER_GATES",
+  "frozenOn": "2026-12-21",
+  "branch": "opencode/iso-agents-002",
+  "job": {
+    "id": "S11-W1-CONTRACT-FREEZE",
+    "leaseId": "L00030",
+    "leaseToken": 30,
+    "issue": "ENGA-35"
+  },
+  "authority": [
+    "docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md",
+    "docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/TEAM-INSTRUCTION.md",
+    "docs/opencode/tasks/TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md",
+    "docs/architecture/COMPOSABLE-PROMOTION-ENGINE.md",
+    "docs/architecture/ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md",
+    "docs/architecture/ADR-PROMOTION-CAMPAIGN-PARTICIPATION.md",
+    "docs/opencode/tasks/TOOBA-S11-A/DECISION-REGISTER.md",
+    "docs/opencode/tasks/TOOBA-S11-A-FINAL-DESIGN/OWNER-DECISIONS.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-PARTICIPATION-FUNDING-FINAL.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-FUNDING-FORM-MULTI-PARTNER-SELLER-FINAL.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-FUNDING-PARTNER-REGISTRY-SELLER-CONSENT-FINAL.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-LIMITS-FORM-FINAL.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-TIERED-AND-GIFT-DESIGN.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-TIER-QUANTITY-PRECISION.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-GIFT-PRODUCT-MULTI-OFFER.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-GIFT-FINAL-AND-SHIPPING-UAT.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-NEXT-PURCHASE-CREDIT.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-LOYALTY-POINTS-FINAL.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-UAT-03.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-CORRECTION-SINGLE-CAMPAIGN.md",
+    "docs/opencode/tasks/TOOBA-S11-A-ITEM-SCOPE-REFACTOR/OWNER-SELLER-PARTICIPATION-INBOX-FINAL.md",
+    "docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/08-FINANCIAL-POLICY-TABLES.md",
+    "docs/opencode/tasks/TOOBA-PROMOTION-P0-HERMES/09-DECISION-CLOSURE-REGISTER.md"
+  ],
+  "money": {
+    "storage": "integer_minor_units_bigint",
+    "currencySource": "campaign_contract_revisions.currency",
+    "currencyPattern": "^[A-Z]{3}$",
+    "noImplicitFx": true,
+    "noIrrTomanEquivalence": true,
+    "rounding": "single_rounding_step_per_allocation_at_currency_scale_largest_remainder",
+    "sharesUnit": "integer_basis_points",
+    "sharesRange": "0..10000",
+    "sharesExactSum": 10000
+  },
+  "benefitFamilies": {
+    "approvedCount": 9,
+    "enum": [
+      "percentage_off",
+      "fixed_amount_off",
+      "set_price",
+      "gift_product",
+      "gift_bundle",
+      "gift_choice",
+      "shipping_discount",
+      "cashback",
+      "loyalty_points"
+    ],
+    "forms": ["single", "tiered"],
+    "commonRules": [
+      "Every benefit belongs to one immutable campaign contract revision and has a stable benefit_id.",
+      "Items tab is the sole purchase/discount goods scope for new authoring (PROMO-ITEM-SCOPE-001); legacy per-benefit targets are preserved read-only or require explicit repair.",
+      "Monetary caps are persisted once in campaign_benefit_caps/campaign_tier_caps, never duplicated inside benefit parameters.",
+      "Gift identity and quantity are authored in Benefits only; gift valuation, suppliers, funding participants and shares belong to Funding (ADR-PROMOTION-GIFT-OFFER-AND-VALUATION).",
+      "No gift price or valuation field is stored on a benefit."
+    ],
+    "tieredForm": {
+      "family": null,
+      "allowedComponents": ["percentage", "fixed", "gift"],
+      "note": "Tiered authoring is a typed receipt form, not a tenth benefit family. Tier components carry their own stable ids and caps."
+    },
+    "families": {
+      "percentage_off": {
+        "approvedName": "PercentageOff",
+        "form": "single",
+        "typedParameters": [
+          {"name": "percentage_bps", "type": "integer", "nullable": false, "range": "0..10000", "publishRule": "must be positive for a positive benefit"},
+          {"name": "target", "type": "enum", "values": ["campaign_items_scope"], "nullable": false, "note": "Derived from the campaign Items scope; no per-benefit dynamic target for new authoring."}
+        ],
+        "receiptModes": ["once"],
+        "repeatRule": "once_only",
+        "publishInvariants": [
+          "Applies only to eligible paid goods in the campaign Items scope.",
+          "Rate is never multiplied by repetition (20% for 90 units is not 60%).",
+          "Discount cannot exceed eligible subtotal or the per-benefit money cap in Limits.",
+          "Percentage/fixed/cashback/loyalty targets from legacy rules are read-only unless explicitly repaired."
+        ]
+      },
+      "fixed_amount_off": {
+        "approvedName": "FixedAmountOff",
+        "form": "single",
+        "typedParameters": [
+          {"name": "amount_minor", "type": "bigint", "nullable": false, "range": ">0", "note": "Campaign currency minor units."},
+          {"name": "fixed_mode", "type": "enum", "values": ["total", "per_unit", "repeating_combination"], "nullable": false},
+          {"name": "combination_items", "type": "array", "item": {"product_id": "uuid", "required_quantity": "integer>=1"}, "nullable": true, "requiredWhen": "fixed_mode=repeating_combination", "cardinality": "1..50 distinct eligible catalog products", "note": "Configured eligible product quantities for a complete composition; excess units are not discounted."},
+          {"name": "repeat_cap", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "never; optional cap for repeating_combination"}
+        ],
+        "receiptModes": ["once", "repeating"],
+        "repeatRule": "total_and_per_unit_once_only; repeating_combination_uses_complete_composition",
+        "publishInvariants": [
+          "total: one fixed amount on the eligible goods subtotal per application; no per-line mode.",
+          "per_unit: fixed amount per eligible purchased unit; no repeat controls.",
+          "repeating_combination: repetitions = min_i floor(q_i / required_i); benefit = repetitions * amount_minor capped by repeat_cap when authored; only consumed units are discounted.",
+          "A composition requires 1..50 distinct eligible products; non-item/bundle or unresolved scope fails closed.",
+          "Legacy aggregate repeat settings are read-only and require explicit repair before new review/execution."
+        ]
+      },
+      "set_price": {
+        "approvedName": "SetPrice",
+        "form": "single",
+        "typedParameters": [
+          {"name": "set_price_variant", "type": "enum", "values": ["unit", "bundle"], "nullable": false},
+          {"name": "price_targets", "type": "array", "item": {"offer_id": "uuid", "special_price_minor": "bigint>0"}, "requiredWhen": "set_price_variant=unit", "cardinality": "1..60 distinct priceable Offer identities plus selected bundles", "note": "Explicit OfferIds only; each Offer has its own special price; broad/dynamic targets are forbidden."},
+          {"name": "bundle_id", "type": "uuid", "nullable": true, "requiredWhen": "set_price_variant=bundle"},
+          {"name": "bundle_revision", "type": "bigint", "nullable": true, "range": ">=1", "requiredWhen": "set_price_variant=bundle"},
+          {"name": "bundle_composition_mode", "type": "enum", "values": ["fixed_all_of", "choose_n"], "nullable": true, "requiredWhen": "set_price_variant=bundle"},
+          {"name": "choose_n_count", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "bundle_composition_mode=choose_n", "gateId": "GATE-CHOOSE-N"},
+          {"name": "bundle_price_minor", "type": "bigint", "nullable": true, "range": ">0", "requiredWhen": "set_price_variant=bundle"},
+          {"name": "receipt_mode", "type": "enum", "values": ["once", "repeating"], "requiredWhen": "set_price_variant=bundle"},
+          {"name": "repeat_cap", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "never; optional cap for repeating bundles"}
+        ],
+        "receiptModes": ["once", "repeating"],
+        "repeatRule": "unit_once_only; bundle_once_or_repeating",
+        "publishInvariants": [
+          "Unit special price is strictly below authoritative current price; it never raises price.",
+          "Bundle composition is owned by Catalog and referenced by immutable bundle_id + bundle_revision; Promotion never redefines components.",
+          "fixed_all_of only for first delivery; choose_n is persisted as an explicitly gated draft parameter and blocked from publish.",
+          "Incomplete bundle receives no bundle price; extras beyond configured bundle quantity receive no benefit; one unit cannot be consumed by two bundles in the same benefit.",
+          "Unconventional discount threshold/authorization policy is unresolved; see GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD.",
+          "Publish revalidates scope, current price, currency, UOM, bundle revision and eligibility against owner contracts."
+        ]
+      },
+      "gift_product": {
+        "approvedName": "GiftProduct",
+        "form": "single",
+        "typedParameters": [
+          {"name": "gift_items", "type": "array", "item": {"row_kind": "offer|bundle", "offer_id": "uuid|null", "bundle_id": "uuid|null", "bundle_revision": "bigint>=1|null", "quantity": "decimal>0", "supplier_party_id": "uuid|null"}, "nullable": false, "cardinality": "1..20 distinct typed rows (Offers + Bundles combined)", "note": "Canonical unified all-gifts benefit after owner amendment 2026-12-16; Offer and Bundle are equivalent selectable gift identities."},
+          {"name": "receipt_mode", "type": "enum", "values": ["once", "repeating"], "nullable": false},
+          {"name": "repeat_step", "type": "decimal", "nullable": true, "range": ">0", "requiredWhen": "receipt_mode=repeating", "note": "Completed eligible paid quantity per repetition; gifted quantity is excluded from qualification."},
+          {"name": "repeat_cap", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "never; optional cap when repeating"}
+        ],
+        "receiptModes": ["once", "repeating"],
+        "repeatRule": "once_or_repeating_multiplies_all_selected_gift_rows",
+        "publishInvariants": [
+          "All selected rows are granted together with their own quantities; a Bundle counts as one row.",
+          "Gift identities must be authorized gift-capable Offers or authoritative versioned Bundles; gift-only Offers need no sale price.",
+          "Legacy automatic same-product gift mode is removed/invalid (P08 disposition superseded); no silent conversion.",
+          "Every gift row requires an approved authoritative valuation for its currency/quantity basis before activation.",
+          "Gifted units never qualify for further gifts or repeat triggers."
+        ]
+      },
+      "gift_bundle": {
+        "approvedName": "GiftBundle",
+        "form": "single",
+        "typedParameters": [
+          {"name": "gift_items", "type": "array", "item": {"row_kind": "bundle", "bundle_id": "uuid", "bundle_revision": "bigint>=1", "quantity": "decimal>0", "supplier_party_id": "uuid|null"}, "nullable": false, "cardinality": "1..20 distinct bundle rows", "note": "Legacy standalone family; preserved readable for existing records and migrated into the unified all-gifts benefit shape. New authoring emits gift_product with typed offer/bundle rows."}
+        ],
+        "receiptModes": ["once", "repeating"],
+        "repeatRule": "legacy_shape_preserved; new_authoring_uses_gift_product",
+        "publishInvariants": [
+          "Legacy standalone bundle family is preserved readable for historical records; no new independent gift-bundle creation card after owner amendment.",
+          "Shares the same Catalog-owned bundle identity/revision and per-row valuation rules as gift_product.",
+          "Explicit repair/conversion required before legacy records become new review-ready terms."
+        ]
+      },
+      "gift_choice": {
+        "approvedName": "GiftChoice",
+        "form": "single",
+        "typedParameters": [
+          {"name": "choices", "type": "array", "item": {"row_kind": "offer|bundle", "offer_id": "uuid|null", "bundle_id": "uuid|null", "bundle_revision": "bigint>=1|null", "quantity": "1"}, "nullable": false, "cardinality": "1..20 distinct mixed candidate rows", "note": "Admin defines candidates; customer selects exactly one available candidate."},
+          {"name": "choose_count", "type": "integer", "nullable": false, "const": 1, "note": "Fixed by owner amendment; no editable N and no multi-selection for customers."}
+        ],
+        "receiptModes": ["once"],
+        "repeatRule": "once_only_no_customer_choice_repeat_in_new_authoring",
+        "publishInvariants": [
+          "Customer receives one unit of the chosen Offer or one complete instance of the chosen Bundle; no partial bundle.",
+          "Availability and revision are revalidated at reservation; out-of-stock choice is rejected, never substituted.",
+          "Legacy N>1/repeat shapes remain read-only with explicit repair.",
+          "Each candidate option requires authoritative valuation where funding/budget/activation depends on it."
+        ]
+      },
+      "shipping_discount": {
+        "approvedName": "ShippingDiscount",
+        "form": "single",
+        "typedParameters": [
+          {"name": "shipping_discount_kind", "type": "enum", "values": ["free", "percentage", "fixed"], "nullable": false},
+          {"name": "shipping_method_scope", "type": "enum", "values": ["all_authorized", "selected"], "nullable": false},
+          {"name": "shipping_percentage_bps", "type": "integer", "nullable": true, "range": "1..10000", "requiredWhen": "shipping_discount_kind=percentage"},
+          {"name": "shipping_amount_minor", "type": "bigint", "nullable": true, "range": ">0", "requiredWhen": "shipping_discount_kind=fixed"},
+          {"name": "selected_method_codes", "type": "array", "item": {"method_code": "varchar(64)"}, "nullable": true, "requiredWhen": "shipping_method_scope=selected", "cardinality": "1..200"}
+        ],
+        "receiptModes": ["once"],
+        "repeatRule": "once_only",
+        "publishInvariants": [
+          "Target is shipping fee only, never goods or bundles.",
+          "free = 100% of eligible shipping fee; percentage(fee)=fee*rate; fixed=min(amount,fee); result never below zero and never above eligible shipping fee.",
+          "Unknown or invalid quote never grants discount; zero eligible fee yields zero.",
+          "Seller scope limits discount to that seller's attributable shipment; unresolved mixed-seller shipment attribution fails closed (GATE-SHIPPING-QUOTE-SCOPE).",
+          "No repeat controls; no goods target control in this benefit."
+        ]
+      },
+      "cashback": {
+        "approvedName": "Cashback",
+        "form": "single",
+        "typedParameters": [
+          {"name": "credit_version", "type": "smallint", "nullable": false, "const": 2},
+          {"name": "credit_kind", "type": "enum", "values": ["percentage", "fixed"], "nullable": false},
+          {"name": "credit_percentage_bps", "type": "integer", "nullable": true, "range": "1..10000", "requiredWhen": "credit_kind=percentage"},
+          {"name": "credit_amount_minor", "type": "bigint", "nullable": true, "range": ">0", "requiredWhen": "credit_kind=fixed"},
+          {"name": "credit_expiry_kind", "type": "enum", "values": ["never", "days"], "nullable": false},
+          {"name": "credit_expiry_days", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "credit_expiry_kind=days", "note": "Measured from release, not order date."},
+          {"name": "benefit_cap", "type": "reference", "nullable": true, "note": "Optional monetary cap (percentage mode) is stored once in campaign_benefit_caps; fixed amount is structurally capped at eligible net merchandise."}
+        ],
+        "receiptModes": ["once"],
+        "repeatRule": "once_only_for_v2",
+        "publishInvariants": [
+          "Deferred obligation to the shared platform wallet; never reduces current payable, never increases current payable benefit; destination is wallet (not gift-card) for v2.",
+          "Basis is final net eligible paid merchandise after all awarded direct merchandise discounts; excludes ineligible goods, tax, shipping, gifts and unrelated seller lines.",
+          "Fixed amount is capped at eligible net merchandise; percentage optional cap from Limits; zero eligible net yields zero credit.",
+          "Pending/released are runtime states, not authoring choices; release requires authoritative delivery and return window; expiry measured from release.",
+          "Legacy records (gift-card destination, repeat terms, gross multiplier basis) remain readable and require explicit conversion.",
+          "Activation blocked by GATE-CREDIT-REDEMPTION-RELEASE until Wallet/Returns/Settlement and owner policy are approved."
+        ]
+      },
+      "loyalty_points": {
+        "approvedName": "LoyaltyPoints",
+        "form": "single",
+        "typedParameters": [
+          {"name": "loyalty_version", "type": "smallint", "nullable": false, "const": 2},
+          {"name": "loyalty_award_mode", "type": "enum", "values": ["fixed", "per_spend_increment"], "nullable": false},
+          {"name": "loyalty_fixed_points", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "loyalty_award_mode=fixed"},
+          {"name": "loyalty_increment_minor", "type": "bigint", "nullable": true, "range": ">0", "requiredWhen": "loyalty_award_mode=per_spend_increment"},
+          {"name": "loyalty_points_per_increment", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "loyalty_award_mode=per_spend_increment"}
+        ],
+        "receiptModes": ["once"],
+        "repeatRule": "once_per_qualifying_order",
+        "publishInvariants": [
+          "Platform-shared loyalty program only; no seller-specific club or ledger in Promotion.",
+          "Points are a separate integer dimension; never money, never converted to currency, never reduce payable or allocate monetary funding.",
+          "fixed: awarded once when eligible net paid merchandise > 0; per_spend_increment: floor(net eligible paid merchandise / increment_minor) * points_per_increment.",
+          "Basis is final net eligible paid merchandise after direct merchandise discounts; excludes shipping, tax, gifts, unrelated seller lines and deferred credit.",
+          "No repeat controls, no expiry, no equipped multiplier; legacy gross multiplier records remain readable and require explicit conversion.",
+          "Activation blocked by GATE-LOYALTY-PROGRAM-FUNDING until the real Loyalty Club and funding/valuation contracts exist."
+        ]
+      }
+    }
+  },
+  "economicBundleComposition": {
+    "ownerModule": "Catalog",
+    "promotionRedefinitionForbidden": true,
+    "identity": {
+      "bundleId": "uuid",
+      "bundleRevision": "bigint>=1",
+      "compositionFingerprint": "sha256 hex snapshot at publish; revision change requires new bundle_revision and new campaign revision"
+    },
+    "modes": {
+      "fixed_all_of": {
+        "status": "ACTIVE_FIRST",
+        "semantics": [
+          "All Catalog components with exact configured quantities/UOM are required.",
+          "Incomplete bundle does not qualify; extras beyond bundle quantity get no bundle benefit.",
+          "One unit cannot be consumed by two bundles in the same benefit.",
+          "Repeated complete bundles allowed only when receipt_mode=repeating and within repeat_cap when authored."
+        ]
+      },
+      "choose_n": {
+        "status": "BLOCKED",
+        "gateId": "GATE-CHOOSE-N",
+        "persistedAsGatedParameter": true,
+        "publishAllowed": false,
+        "reason": "Owner has not approved choose-N semantics: distinct component count vs units, fixed quantity per chosen component, minimum per component, choice ordering and overlapping bundle precedence remain open; implementation is gated after fixed all-of."
+      }
+    },
+    "firstDeliveryScope": {
+      "composition": "fixed_all_of",
+      "sellerScope": "single seller for whole bundle and components",
+      "nesting": "no nested bundles",
+      "inventory": "virtual physical bundle composed from component stock; no independent virtual stock ledger",
+      "excludedUntilOwnerApproval": ["choose_n semantics", "multi-seller bundles", "nested bundles", "mixed fulfillment/nature bundles", "digital/service fulfillment without real owner contract"]
+    },
+    "requiredOwnerContracts": [
+      "Catalog immutable versioned bundle definition and read contract",
+      "Catalog/Offer component mapping and gift/sale usage capabilities",
+      "Pricing for component and bundle current price",
+      "Inventory atomic all-or-none component reserve/consume/release for standalone and bundle sales",
+      "Cart/Order immutable bundle composition snapshot and fulfillment"
+    ],
+    "sourceBlocker": "No live authoritative Catalog bundle read/offer mapping/atomic component inventory contract exists in current source; preview-only bundle fixtures are not operational proof. See GATE-BUNDLE-CATALOG-CONTRACT."
+  },
+  "tiers": {
+    "basis": ["quantity", "spend"],
+    "modes": {
+      "final": {"status": "APPROVED_ACTIVE"},
+      "cumulative": {"status": "APPROVED_ACTIVE"},
+      "marginal": {
+        "status": "GAP_BLOCKED",
+        "gateId": "GATE-MARGINAL-TIER",
+        "exposedForNewAuthoring": false,
+        "reason": "Owner approved final and cumulative tier calculation; P07 marginal-tier coverage remains an explicit gap and must not be silently removed or claimed supported until owner maps it."
+      }
+    },
+    "range": {
+      "inclusive": true,
+      "bothBoundsExplicit": true,
+      "singletonAllowed": true,
+      "gapsAllowed": true,
+      "overlapAllowed": false,
+      "unboundedRangeAllowed": false,
+      "quantityBounds": "decimal scaled by authoritative quantity precision; integer when precision is 0",
+      "spendBounds": "integer minor units in campaign currency"
+    },
+    "quantityPrecision": {
+      "source": "authoritative aggregate maximum precision over full eligible paid scope (trusted Catalog/Offer/UOM contract)",
+      "storedOnBenefit": "campaign_benefits.quantity_precision",
+      "wholeUnitsWhenZero": true,
+      "fractionalOnlyWhenAuthoritative": true,
+      "unknownFailsClosed": true,
+      "note": "If scope changes to whole-only, existing fractional tier becomes invalid and must be explicitly repaired; never rounded or dropped."
+    },
+    "components": {
+      "percentage": {"maxPerTier": 1, "unit": "bps"},
+      "fixed": {"maxPerTier": 1, "unit": "money_minor"},
+      "gifts": {"multiplePerTier": true, "identityTypes": ["offer", "bundle"], "quantityPerRow": "trusted precision", "note": "Gift rows never add to monetary discount; valuation and funding are separate."}
+    },
+    "calculation": {
+      "final": "Apply only the single matching interval's percentage (on eligible subtotal), fixed amount once and gift quantities once; gap/above-last yields no tier benefit.",
+      "cumulative": "Sum all reached tiers; earlier reached tiers retain fixed discounts and gifts even in gaps/above last; each percentage applies only to its covered portion, never sum-of-rates or whole subtotal.",
+      "quantum": "Use scaled safe integer arithmetic at 10^-precision; no IEEE boundary drift.",
+      "eligibleBasis": "Only eligible paid Items scope; never unrelated basket, excluded/unauthorized seller, gift rows or ineligible Offers."
+    },
+    "caps": {
+      "perComponentAndGiftRow": "unit-appropriate cap for every tier benefit",
+      "aggregateMoneyPerTier": "optional single monetary cap only when tier has multiple monetary outcomes",
+      "mixedUnitsNeverSummed": true
+    },
+    "legacyCompatibility": {
+      "preservedReadOnly": ["half-open intervals", "repeat_every/repeat_cap legacy controls", "scalar legacy tier representation", "unsupported shapes"],
+      "explicitRepairRequired": true
+    }
+  },
+  "funding": {
+    "modes": ["platform", "seller", "partner", "shared"],
+    "editionMapping": {
+      "single_store": "store acts as platform role; partner and shared allowed; no seller seller-mode picker and no external seller consent",
+      "marketplace": "platform, seller, partner, shared; seller-owned campaign locked to authenticated owner; platform-owned campaign seller role derived from actual eligible offers/lines"
+    },
+    "shares": {
+      "unit": "basis_points",
+      "range": "0..10000",
+      "percentPrecision": "0.01% (two decimal places)",
+      "singlePartyMode": "exactly one row at 10000",
+      "partnerMode": "exactly one partner row at 10000",
+      "sharedMode": "at least two positive shares from authorized distinct roles; exact sum 10000",
+      "noNormalization": true,
+      "noClamping": true,
+      "zeroOrBlankActiveRows": "invalid on publish; malformed raw input is never coerced to zero",
+      "duplicatePartyIdentity": "forbidden even at zero/blank for partners; platform and seller roles max one row each per plan"
+    },
+    "parties": {
+      "platform": {"partyIdNullable": true, "maxPerPlan": 1, "resolution": "marketplace platform or standalone store owner derived from edition"},
+      "seller": {"partyIdNullable": true, "maxPerPlan": 1, "resolution": "actual selling seller of each eligible transaction/line; bound actual identity for seller-owned campaign or actual gift supplier where applicable; aggregate dimension is never a single shared debt pool"},
+      "partner": {"partyIdNullable": false, "maxPerPlan": "multiple distinct partners allowed", "registry": "authoritative Party commercial-partner identity outside campaign", "perCampaignAgreement": false, "activeEligibilityRequired": true, "duplicateIdentityForbidden": true, "settlementMultiPartnerSupport": "must be proven by real settlement contract; not assumed"}
+    },
+    "inheritance": {
+      "resolutionOrder": ["explicit_supported_tier_or_component_funding", "benefit_override", "campaign_default"],
+      "defaultPropagation": "default edits affect inheriting drafts only; overrides are independent snapshots; explicit reset returns to inherited",
+      "legacyPreservation": "legacy reward.funding behavior preserved without silent conversion"
+    },
+    "costBasis": {
+      "monetary_goods_families": "actual authorized goods reduction after caps/floors/limits",
+      "gift": "authoritative approved economic valuation for actual awarded quantity/package; never automatic retail price, sample price or zero",
+      "shipping": "actual reduction of authoritative eligible shipping charge",
+      "cashback": "nominal deferred credit face amount",
+      "loyalty_points": "nonmonetary separate integer award; no assumed cash funding or exchange rate"
+    },
+    "giftValuationAuthority": {
+      "rule": "Marketplace determines valuation iff it has an effective approved positive funding share of that specific gift/benefit; otherwise the authorized supplier determines it. Zero share or unrelated-benefit funding confers no authority.",
+      "standaloneStore": "verified store/supplier context, never marketplace role",
+      "binding": "valuation row binds gift identity (offer or bundle revision), quantity basis, currency, authority, approved amount, terms/agreement reference and verification time",
+      "unknownOrAmbiguous": "fail closed; blocks publish/activation for affected gift",
+      "staleInvalidation": "change of gift identity, supplier, currency, funding share crossing zero/positive boundary, bundle revision or material terms invalidates stale approval; old evidence retained",
+      "multiSupplier": "authority resolved per distinct component/gift row; unresolved ambiguity blocks affected benefit",
+      "benefitsVsFunding": "Benefits selects gift identity and quantity only; Funding owns participants, shares and valuation"
+    },
+    "sellerAttribution": {
+      "mixedSeller": "attribute to each eligible line's actual selling party using deterministic allocation; seller total reconciles exactly to aggregate sellerMinor; never charge seller A for seller B",
+      "unresolvedShippingOrCreditAllocation": "fail closed; no invented proportional seller attribution"
+    },
+    "operationalBoundary": "S11 freezes configuration and immutable revision snapshot only; reservation, consumption, release, ledgers, wallets, points and settlement are later stages/owner contracts."
+  },
+  "limits": {
+    "version": 2,
+    "singleSource": [
+      "campaign budget",
+      "general limits",
+      "per-benefit caps",
+      "per-tier component/gift/aggregate caps",
+      "funder commitment caps",
+      "claim policy and coupon code"
+    ],
+    "budget": {
+      "currency": "campaign currency",
+      "scope": "whole campaign lifetime total campaign-funded cost across all retained funders",
+      "modes": ["limited", "unlimited"],
+      "limitedCapMinor": "bigint>=0; blank invalid; 0 is explicit zero capacity",
+      "unlimitedCapMinor": null,
+      "remainingFormula": "cap - authoritative consumed - authoritative reserved; released already reflected",
+      "noSecondEditor": "Funding shows read-only summary only; Limits is sole editor"
+    },
+    "general": {
+      "maxCampaignOrders": {"type": "integer>=0|null", "meaning": "maximum distinct orders that actually acquire a campaign grant"},
+      "maxUsesPerCustomer": {"type": "integer>=0|null", "meaning": "maximum actual campaign-using orders per known customer per configured window"},
+      "perCustomerPeriod": {"values": ["campaign", "day", "week", "month"], "default": "campaign", "calendar": "authoritative campaign/store timezone and calendar; never browser clock or UTC guess; unavailable timezone/counter facts fail closed"},
+      "maxMonetaryPerOrderMinor": {"type": "bigint>=0|null", "includes": ["monetary merchandise discounts", "shipping discounts", "cash-denominated deferred credit"], "excludes": ["gift count", "loyalty points"]}
+    },
+    "benefitCaps": {
+      "requiredFor": "every benefit, simple and tiered",
+      "units": ["money", "count", "points"],
+      "unitRule": "money for monetary/shipping/credit families; count for gifts and special-price unit quantities; points for loyalty",
+      "nullMeaning": "unlimited/no cap row value",
+      "zeroMeaning": "zero capacity (no positive grant)",
+      "multipleUnitsAllowed": ["set_price unit: count cap plus optional money savings cap"],
+      "singleSource": "campaign_benefit_caps; existing reward capMinor UI field must map to this row and never create a duplicate editable source"
+    },
+    "tierCaps": {
+      "perMonetaryComponent": true,
+      "perGiftRow": true,
+      "aggregateMoneyPerTier": "optional single cap only when tier has multiple monetary outcomes",
+      "mixedUnitsNeverSummed": true,
+      "evaluationOrder": "individual component/gift caps, then tier aggregate money cap, then campaign order/customer caps, budget and funder limits",
+      "finalMode": "only final qualifying tier contributes; lower tier caps do not alter higher tier",
+      "cumulativeMode": "apply each tier's caps to that tier's contribution then overall caps; never multiply per-order cap by repeat count"
+    },
+    "funderLimits": {
+      "kinds": ["platform", "seller", "partner"],
+      "keyForms": ["platform", "seller:* (default per seller)", "seller:<partyId> (exception)", "partner:<partyId>"],
+      "meaning": "maximum funded share across whole campaign",
+      "sellerDefault": "applies independently to each affected seller, never one shared pool; explicit seller override replaces default for that identity only",
+      "partner": "named partner cap applies across benefits to that partner's sum",
+      "zeroShareObligation": "no seller obligation row when no effective seller share",
+      "staleOrphanCaps": "must not apply to new providers; preserve still-applicable caps on funding change",
+      "source": "derived from effective funding; no manual seller membership picker"
+    },
+    "exhaustionBehavior": {
+      "divisibleMonetary": "reduce to greatest authorized amount fitting all caps; no share redistribution or missing-funder reassignment",
+      "protectedAtomic": "only full existing application(s) within capacity, or none",
+      "partialAward": false,
+      "reasonRequired": true
+    }
+  },
+  "coupon": {
+    "surface": {
+      "claim_policy": {"column": "campaign_limits.claim_policy", "values": ["auto", "code"]},
+      "coupon_code": {
+        "column": "campaign_limits.coupon_code",
+        "maxLength": 64,
+        "normalization": ["trim", "remove internal whitespace", "uppercase invariant"],
+        "requiredWhen": "claim_policy=code",
+        "forbiddenWhen": "claim_policy=auto",
+        "storage": "normalized uppercase, no whitespace"
+      }
+    },
+    "ownership": "Limits general section owns claim policy and coupon code; no duplicate editor or coupon fields in Benefits",
+    "executionBoundary": "S11 persists configuration only; redemption/claim lifecycle belongs to S14 durable claim contract; legacy PromotionCouponNormalizer semantics reused",
+    "publishRule": "draft save allowed; publish/activation of claim_policy=code is blocked until coupon owner gates are approved",
+    "ownerGates": ["GATE-COUPON-CODE-POLICY", "GATE-COUPON-ORDERING-EXCLUSIVITY"]
+  },
+  "lifecycle": {
+    "revisionStates": ["draft", "confirmed", "published", "active", "expired", "withdrawn", "superseded"],
+    "stateMeaning": {
+      "draft": "Mutable authoring revision; not executable; no seller requests.",
+      "confirmed": "Material terms frozen for this revision; existing participation request workflow collects seller consent; not executable.",
+      "published": "Complete immutable revision validated and version-frozen for scheduled activation; not yet executing before effective window.",
+      "active": "Executable revision for its effective window with accepted eligible participants only.",
+      "expired": "Effective window ended; historical immutable evidence retained.",
+      "withdrawn": "Explicitly withdrawn by authorized actor; no new execution; historical evidence retained.",
+      "superseded": "Replaced by a newer revision; prior consent never reused; historical evidence retained."
+    },
+    "transitions": {
+      "draft": ["confirmed", "withdrawn"],
+      "confirmed": ["published", "superseded", "withdrawn"],
+      "published": ["active", "expired", "withdrawn", "superseded"],
+      "active": ["expired", "withdrawn", "superseded"],
+      "expired": [],
+      "withdrawn": [],
+      "superseded": []
+    },
+    "immutability": {
+      "draft": "Editable through draft persistence.",
+      "nonDraft": "All material/economic rows and revision header material fields are immutable; only lifecycle/timestamp transitions allowed.",
+      "delete": "Only draft revisions may be deleted; non-draft rows are protected by database trigger.",
+      "fingerprint": "terms_fingerprint is lowercase SHA-256 hex of canonical material terms; frozen when revision leaves draft; identical participation replay keeps fingerprint.",
+      "supersession": "Material change advances to a new revision_number; prior confirmed/published/active revision becomes superseded; old acceptances remain audit history only.",
+      "appendOnlyTransitions": true
+    },
+    "confirmationVsActivation": {
+      "confirmation": "Freezes material terms and (for platform marketplace campaigns) creates one deduplicated participation request per eligible seller/revision through existing campaign_participation_requests; never sends on draft save/review/simulation; confirmation is not activation.",
+      "publication": "One unit-of-work complete immutable revision validation/freeze (all-or-nothing) with version switch; no partial published revision.",
+      "activation": "Only at/after response deadline within scheduled effective window, using accepted eligible participants; seller-owned campaign uses authenticated owner with no redundant own consent; standalone store has no marketplace participation requests; zero accepted relevant sellers blocks activation; declined/no-response/stale excluded; no automatic substitution of funders/gifts/sellers; new sellers never auto-join active campaign.",
+      "participationFingerprint": "Canonical resolved material terms including eligible scope identity/revision/fingerprint, gift identity/supplier/roles/valuation, conditions, benefits, effective funding/party identities, currency, dates/deadline, material limits, customer audience; presentation/locale/pagination/counter changes do not invalidate."
+    },
+    "publishValidation": [
+      "Campaign basics, currency, market, effective window valid.",
+      "One campaign / one Items scope / one conditions tree / one customer audience / one Benefits collection / one funding context for new authoring; legacy multi-rule drafts preserved read-only with explicit repair.",
+      "Every benefit valid against its frozen family shape and source rules.",
+      "Set price current price/scope/UOM checks and unconventional threshold gate resolved.",
+      "Economic bundle fixed_all_of only with authoritative Catalog revision; choose_n publish blocked.",
+      "Funding plans exact 10000 bps, authorized parties, non-duplicate identities, gift valuations resolved with authority matching positive platform share, effective funding valid.",
+      "Limits complete and valid; per-benefit/tier/funder caps intact; budget valid.",
+      "Participation requirements satisfied where applicable; zero accepted eligible sellers blocks activation.",
+      "Coupon gates resolved when claim_policy=code.",
+      "All applicable blocked owner/owner-contract gates resolved before activation."
+    ],
+    "executionGate": "Existing schema-1 economic execution guard remains in force; S11 publish freezes contract persistence only, no production economic execution or remittance."
+  },
+  "persistence": {
+    "migrationId": "20261221010000_PromotionS11ContractFreeze",
+    "migrationClass": "20261221010000_PromotionS11ContractFreeze",
+    "expectedProviderPath": "src/backend/Modules/Promotion/Tooba.Promotion.Infrastructure/Persistence/Migrations/20261221010000_PromotionS11ContractFreeze.cs",
+    "referenceSqlFile": "20261221010000_PromotionS11ContractFreeze.sql",
+    "schema": "promotion",
+    "additiveOnly": true,
+    "existingTablesAltered": [],
+    "tables": [
+      "campaign_contract_revisions",
+      "campaign_benefits",
+      "campaign_benefit_gift_items",
+      "campaign_benefit_set_price_targets",
+      "campaign_benefit_combination_items",
+      "campaign_benefit_shipping_methods",
+      "campaign_benefit_tiers",
+      "campaign_benefit_tier_components",
+      "campaign_benefit_tier_gifts",
+      "campaign_funding_plans",
+      "campaign_funding_allocations",
+      "campaign_gift_valuations",
+      "campaign_limits",
+      "campaign_benefit_caps",
+      "campaign_tier_caps",
+      "campaign_funder_limits",
+      "campaign_contract_transitions"
+    ],
+    "functions": [
+      "fn_contract_revision_guard",
+      "fn_contract_child_guard",
+      "fn_contract_transition_guard"
+    ],
+    "triggers": [
+      "trg_campaign_contract_revisions_guard",
+      "trg_campaign_contract_transitions_append_only"
+    ],
+    "childGuardTables": [
+      "campaign_benefits",
+      "campaign_benefit_gift_items",
+      "campaign_benefit_set_price_targets",
+      "campaign_benefit_combination_items",
+      "campaign_benefit_shipping_methods",
+      "campaign_benefit_tiers",
+      "campaign_benefit_tier_components",
+      "campaign_benefit_tier_gifts",
+      "campaign_funding_plans",
+      "campaign_funding_allocations",
+      "campaign_gift_valuations",
+      "campaign_limits",
+      "campaign_benefit_caps",
+      "campaign_tier_caps",
+      "campaign_funder_limits"
+    ],
+    "effect": "Creates 17 additive tables in schema promotion with check constraints, indexes, foreign keys and immutability/lifecycle triggers for typed S11 contract persistence; no existing table, row, constraint, function, port or database is changed; no backfill or legacy conversion.",
+    "applicationToDevDb": {
+      "status": "BLOCKED_NOT_APPLIED",
+      "exactReason": "Lease L00030 grants writes only under docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE; the EF migration and mapping source lives under src/backend/Modules/Promotion (outside lease, write-guarded) and production_execution_enabled=false; canonical MigrationRunner apply needs a schema-bearing candidate build and managed Host stop/restore bundle on both DEV targets (tooba_alpha and tooba_marketplace) without touching :5088/:3000. Definition is frozen here; application is handed to the integration/Worker B lane."
+    },
+    "implementationHandoff": "S11-W2 (worker-b) must add the EF migration + entity mappings in the Promotion module under its own lease using migration id 20261221010000_PromotionS11ContractFreeze, then apply through canonical Tooba.MigrationRunner to existing DEV databases after verified target identity and restorable backups; no new DB, port, branch or worktree; keep existing tables/legacy data unchanged."
+  },
+  "ownerGates": [
+    {
+      "id": "GATE-CHOOSE-N",
+      "category": "owner_policy",
+      "area": "economic bundle choose-N",
+      "status": "BLOCKED",
+      "reason": "Choose-N semantics are not owner-approved: distinct product/Offer count vs unit count, whether quantity per chosen component can vary, minimum quantity per chosen component, choice ordering and overlap resolution. Fixed all-of is the only active first-delivery composition; choose-N persists only as an explicitly gated draft parameter and cannot publish/activate.",
+      "source": "TOOBA-S11-A/DECISION-REGISTER.md O-1/P-6; COMPOSABLE-PROMOTION-ENGINE.md sections 16.2, 18.3",
+      "effect": "Publish and activation blocked for set_price/bundle with bundle_composition_mode=choose_n."
+    },
+    {
+      "id": "GATE-MARGINAL-TIER",
+      "category": "owner_policy",
+      "area": "quantity/spend tiers",
+      "status": "BLOCKED",
+      "reason": "Owner approved final and cumulative tiers; P07 marginal-tier coverage has not been mapped as supported or declared a gap. Contract exposes final/cumulative for new authoring, keeps legacy marginal readable, and blocks new marginal tier publication until the owner decides.",
+      "source": "COMPOSABLE-PROMOTION-ENGINE.md section 23.1; TOOBA-PROMOTION-S11-S17-COMPLETION-PLAN.md S11 owner-policy gates",
+      "effect": "New marginal tier mode cannot publish; recorded as explicit coverage gap, never silently removed."
+    },
+    {
+      "id": "GATE-COUPON-CODE-POLICY",
+      "category": "owner_policy",
+      "area": "coupon",
+      "status": "BLOCKED",
+      "reason": "Coupon code format, alphabet, length/entropy, single-use vs quota, batch/one-time codes, rate limits, lockout, logging and edge failure collapse are not approved (P0 proposal recommends at least 64 bits entropy and specific rate limits but owner has not confirmed).",
+      "source": "TOOBA-S11-A/DECISION-REGISTER.md O-7; 08-FINANCIAL-POLICY-TABLES.md T10 POL-T10.1..POL-T10.12; 09-DECISION-CLOSURE-REGISTER.md row 5",
+      "effect": "claim_policy=code can be saved as draft with normalized code but cannot publish/activate."
+    },
+    {
+      "id": "GATE-COUPON-ORDERING-EXCLUSIVITY",
+      "category": "owner_policy",
+      "area": "coupon",
+      "status": "BLOCKED",
+      "reason": "Coupon ordering vs automatic promotions (computed last vs priority), coupon vs exclusive automatic winner, tie behavior, two codes per order, exhausted coupon behavior and exclusive-group membership are unresolved owner policy.",
+      "source": "08-FINANCIAL-POLICY-TABLES.md T01 POL-T01.6..POL-T01.11; T02 POL-T02.10",
+      "effect": "Coupon campaigns blocked from activation/publish until composed-engine policy approved."
+    },
+    {
+      "id": "GATE-COMPOSITION-CONFLICT",
+      "category": "owner_policy",
+      "area": "composition/stacking/interaction",
+      "status": "BLOCKED",
+      "reason": "Competition scope (cart/seller/target), best-deal tie-break, overlapping rules inside one campaign, contract-price precedence, comparison metric for gifts/credit/points without approved cash valuation, max simultaneous promotions and exclusive conflict winner rules remain open. One combinability checkbox is approved default off; deterministic resolution beyond that is not.",
+      "source": "TOOBA-S11-A-FINAL-DESIGN/OWNER-DECISIONS.md C; TOOBA-S11-A/DECISION-REGISTER.md O-6/O-11; 08-FINANCIAL-POLICY-TABLES.md T02; COMPOSABLE-PROMOTION-ENGINE.md section 23.2",
+      "effect": "Multi-campaign stacking/overlap publication or activation blocked until approved; default-off combinability stays."
+    },
+    {
+      "id": "GATE-SETPRICE-UNCONVENTIONAL-THRESHOLD",
+      "category": "owner_policy",
+      "area": "SetPrice safety",
+      "status": "BLOCKED",
+      "reason": "Numeric threshold and authorization mechanism for unconventional price discounts are not approved. Owner requires blocking unconventional discounts before publish, but forbids guessing a number or replacing control with a mere warning.",
+      "source": "COMPOSABLE-PROMOTION-ENGINE.md section 16.4; TOOBA-S11-A-FINAL-DESIGN/OWNER-DECISIONS.md D",
+      "effect": "SetPrice publish validation cannot declare the unconventional-discount gate satisfied until threshold/mechanism is owner-approved; affected publish remains blocked."
+    },
+    {
+      "id": "GATE-GIFT-SUPPLY-VALUATION-CONTRACT",
+      "category": "owner_module_contract",
+      "area": "gifts/funding",
+      "status": "BLOCKED",
+      "reason": "Owner approved the authority rule (Marketplace only with positive effective share of the specific gift; otherwise authorized supplier) but the real authorized supplier agreement/approval contract, storage/approval API placement with Pricing/Settlement owners, and authoritative gift-capable Offer/Bundle inventory contract are not established in source (preview adapter reports BLOCKED_GIFT_OFFER_CONTRACT).",
+      "source": "ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md sections 2-4; OWNER-TIERED-AND-GIFT-DESIGN.md section 3; OWNER-GIFT-PRODUCT-MULTI-OFFER.md; OWNER-GIFT-FINAL-AND-SHIPPING-UAT.md",
+      "effect": "Any benefit containing gift rows cannot activate/execute until authoritative supply, valuation approval and inventory contracts exist; draft authoring remains allowed with explicit pending state."
+    },
+    {
+      "id": "GATE-CREDIT-REDEMPTION-RELEASE",
+      "category": "owner_policy_and_contract",
+      "area": "Cashback",
+      "status": "BLOCKED",
+      "reason": "Cross-seller redemption scope is not selected by owner; release duration/return-window policy is proposed not accepted; Wallet/Returns/Settlement posting, reversal, expiry and spent-credit reconciliation contracts are absent (BLOCKED_CREDIT_LIFECYCLE_CONTRACT, BLOCKED_CREDIT_REDEMPTION_SCOPE_CONTRACT).",
+      "source": "OWNER-NEXT-PURCHASE-CREDIT.md sections 1-3; COMPOSABLE-PROMOTION-ENGINE.md section 21",
+      "effect": "Cashback v2 can be authored as draft but publish/activation/issuance blocked until owner/owner contracts approve redemption/release/reversal."
+    },
+    {
+      "id": "GATE-LOYALTY-PROGRAM-FUNDING",
+      "category": "owner_policy_and_contract",
+      "area": "LoyaltyPoints",
+      "status": "BLOCKED",
+      "reason": "Platform Loyalty Club/program contract, release/expiry/redemption/return rules and financial funding/point valuation contract do not exist; points remain P2 external dependency with no money conversion (BLOCKED_LOYALTY_PROGRAM_CONTRACT, BLOCKED_LOYALTY_FUNDING_VALUATION_CONTRACT).",
+      "source": "OWNER-LOYALTY-POINTS-FINAL.md section 3; COMPOSABLE-PROMOTION-ENGINE.md section 22; ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md",
+      "effect": "LoyaltyPoints v2 can be authored as draft/design but publish/activation/issuance blocked; monetary best-of/budget comparison fails closed without approved valuation."
+    },
+    {
+      "id": "GATE-SHIPPING-QUOTE-SCOPE",
+      "category": "owner_module_contract",
+      "area": "ShippingDiscount",
+      "status": "BLOCKED",
+      "reason": "Authoritative shipping method read contract is not wired; mixed-seller shipment/seller attribution is unavailable (BLOCKED_SHIPPING_QUOTE_SCOPE_CONTRACT); fixed-amount multi-group semantics, tax basis, combined shipping allocation and rounding/return rules are unresolved.",
+      "source": "OWNER-GIFT-FINAL-AND-SHIPPING-UAT.md section S; COMPOSABLE-PROMOTION-ENGINE.md section 20; preview source PREVIEW_SHIPPING_QUOTE_SCOPE_BLOCKER",
+      "effect": "Shipping benefit with unresolved quote/seller scope or multi-group fixed policy cannot activate/publish definitively."
+    },
+    {
+      "id": "GATE-BUNDLE-CATALOG-CONTRACT",
+      "category": "owner_module_contract",
+      "area": "economic bundle / gift bundle",
+      "status": "BLOCKED",
+      "reason": "No live authoritative Catalog immutable versioned bundle definition/read contract, component Offer mapping, Pricing, Inventory atomic component reserve/consume/release, or Cart/Order bundle snapshot exists; preview bundle rows are design-only fixtures and must not be treated as operational.",
+      "source": "COMPOSABLE-PROMOTION-ENGINE.md section 18; ROADMAP amendment CATALOG-COMPOSITE-001; OWNER-UAT-02-DIRECT-FIX.md; preview-bundle source comments",
+      "effect": "SetPrice bundle and gift bundle rows cannot publish/activate/execute until real Catalog/Pricing/Inventory/Cart/Order contracts and proofs exist; fixed_all_of only."
+    },
+    {
+      "id": "GATE-BUDGET-FUNDING-RESIDUAL-REFUND",
+      "category": "owner_policy_and_contract",
+      "area": "budget/funding/limits/settlement",
+      "status": "BLOCKED",
+      "reason": "Budget consumption/release timing and refund restoration, partial-return shipping refund, grant-vs-queue at exhaustion, 3/4-decimal currency onboarding, funder residual recipient, commission/tax/settlement reconciliation and immediate payable vs deferred obligations need owner finance/Settlement approval (POL-T03.4/.5/.8, POL-T04.5/.6, POL-T06.17, POL-T07.2, POL-T08.7/.8, POL-T02.11/12).",
+      "source": "08-FINANCIAL-POLICY-TABLES.md T02-T08; TOOBA-S11-A/DECISION-REGISTER.md O-8/O-10/O-11; FUNDING-DESIGN-PLAN sections 3,4,7",
+      "effect": "Operational budget reservation/consumption/release, funder residual and settlement remain blocked beyond S11 configuration snapshot."
+    },
+    {
+      "id": "GATE-TAX-ORDERING",
+      "category": "owner_policy",
+      "area": "tax/checkout ordering",
+      "status": "BLOCKED",
+      "reason": "Shipping-discount tax treatment, gift-line tax at market value, fully discounted line tax and order max-discount inclusion of shipping are unresolved owner/Tax policy; Promotion never computes tax and P0 default is tax-exclusive base.",
+      "source": "08-FINANCIAL-POLICY-TABLES.md T03 POL-T03.9/.10, T05 POL-T05.4/.5/.7; TOOBA-S11-A/DECISION-REGISTER.md O-9",
+      "effect": "Tax-dependent publish/checkout behavior blocked; S11 stores only contract fields not tax calculation."
+    },
+    {
+      "id": "GATE-REFUND-ALLOCATION",
+      "category": "owner_policy_and_contract",
+      "area": "refund/cancellation/gift returns",
+      "status": "BLOCKED",
+      "reason": "Per-unit immutable paid allocation snapshot is absent in Returns source (POL-T07.15 highest severity); proportional refund basis, partial return, unreturned gift deduction, points clawback and deferred credit reversal require owner/Returns/Settlement approval.",
+      "source": "08-FINANCIAL-POLICY-TABLES.md T07; TOOBA-S11-A/DECISION-REGISTER.md O-10; OWNER-NEXT-PURCHASE-CREDIT.md section 3",
+      "effect": "Publish/activation for any benefit depending on refund/reversal allocation cannot claim operational readiness; S11 records immutable revision only."
+    },
+    {
+      "id": "GATE-PARTICIPATION-LIFECYCLE-EDGES",
+      "category": "owner_policy",
+      "area": "seller participation lifecycle",
+      "status": "BLOCKED",
+      "reason": "Exact withdrawal/revocation rules (including after activation), late response policy and whether new Offers of an already-accepted seller within unchanged target scope may participate were explicitly deferred to next design; fail closed until approved.",
+      "source": "ADR-PROMOTION-CAMPAIGN-PARTICIPATION.md section 2",
+      "effect": "Unsupported scope expansion, late-response or post-activation membership changes fail closed; activation respects only exact confirmed accepted revision."
+    },
+    {
+      "id": "GATE-PARTNER-MASTER-REGISTRY",
+      "category": "owner_module_contract",
+      "area": "partner funding",
+      "status": "BLOCKED",
+      "reason": "No authoritative Party commercial-partner capability/registry/edit/search contract exists in current source (PartyCapabilityCodes exposes Seller, Agency, CorporateBuyer only); preview partner fixtures are sample-only. Actual multi-partner settlement contract is also unproven.",
+      "source": "OWNER-FUNDING-PARTNER-REGISTRY-SELLER-CONSENT-FINAL.md R1; OWNER-FUNDING-FORM-MULTI-PARTNER-SELLER-FINAL.md REQ-01",
+      "effect": "Partner funding can be drafted by party_id reference only; publish/activation requiring partner eligibility/settlement remains blocked until authoritative registry and settlement support exist."
+    }
+  ],
+  "verification": {
+    "gateId": "S11-W1-CONTRACT-FREEZE",
+    "mode": "focused_offline_contract_checks_only",
+    "command": "node scripts/orchestration/tooba-orch.mjs test --gate S11-W1-CONTRACT-FREEZE --inputs docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/s11-contract.json,docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/20261221010000_PromotionS11ContractFreeze.sql,docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/s11-contract-check.mjs -- node docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE/s11-contract-check.mjs",
+    "noFullSuite": true,
+    "noDbMutation": true
+  }
+}

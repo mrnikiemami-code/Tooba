@@ -31,10 +31,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         IReadOnlyDictionary<Guid, Guid> OfferSuppliers,
         IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference> Bundles);
 
-    // Persisted target-predicate scope bound to a contract revision, plus its canonical member groups.
+    // Persisted target-predicate scope bound to a contract revision, plus its canonical member groups
+    // and the readable seller-facing condition tree derived from the same frozen conditions.
     private sealed record PersistedScope(
         PromotionItemScopeSpec Spec,
-        IReadOnlyList<CampaignParticipationScopeGroup> Groups);
+        IReadOnlyList<CampaignParticipationScopeGroup> Groups,
+        CampaignParticipationConditionSummary Conditions);
 
     private sealed record TargetLeaf(string Fact, string Operator, IReadOnlyList<Guid> Ids);
 
@@ -91,7 +93,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             return new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
-                document, persisted.Groups);
+                document, persisted.Groups, persisted.Conditions);
         }
         catch (ContractOperationException)
         {
@@ -739,7 +741,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var rules = await db.Promotions.AsNoTracking()
             .Where(x => x.CampaignId == campaign.CampaignId && x.RuleSchemaVersion == 1)
             .OrderBy(x => x.PromotionId).ToArrayAsync(token);
-        if (rules.Length == 0) throw ScopeRejected();
+        if (rules.Length == 0)
+            return AllItemsScope();
         var ruleIds = rules.Select(x => x.PromotionId).ToArray();
         var draftVersionIds = await db.Set<PromotionVersion>().AsNoTracking()
             .Where(x => ruleIds.Contains(x.PromotionId) && x.State == "draft")
@@ -750,10 +753,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             .OrderBy(x => x.Depth).ThenBy(x => x.SortOrder).ThenBy(x => x.NodeId).ToArrayAsync(token);
         var targetNodes = nodes.Where(x => x.NodeKind == "predicate" && x.PredicateFamily == "target")
             .ToArray();
-        if (targetNodes.Length == 0) throw ScopeRejected();
         var scopedVersions = targetNodes.Select(x => x.PromotionVersionId).Distinct().ToArray();
-        if (scopedVersions.Length != 1) throw ScopeRejected();
-        var versionId = scopedVersions[0];
+        if (scopedVersions.Length > 1) throw ScopeRejected();
+        var versionId = scopedVersions.Length == 1
+            ? scopedVersions[0]
+            : nodes.Length > 0 ? nodes[0].PromotionVersionId : Guid.Empty;
+        if (versionId == Guid.Empty) throw ScopeRejected();
         var versionNodes = nodes.Where(x => x.PromotionVersionId == versionId).ToArray();
         var byId = versionNodes.ToDictionary(x => x.NodeId);
         var childrenByParent = versionNodes.Where(x => x.ParentNodeId is not null)
@@ -763,6 +768,15 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         if (roots.Length != 1 || roots[0].NodeKind != "group"
             || roots[0].GroupOperator is not ("all" or "any" or "not"))
             throw ScopeRejected();
+        if (targetNodes.Length == 0)
+        {
+            // A single empty "all" root (created with the rule) is the all-items mode. Any other
+            // conditionless tree is malformed and must fail closed.
+            if (versionNodes.Length == 1 && roots[0].GroupOperator == "all") return AllItemsScope();
+            throw ScopeRejected();
+        }
+        if (targetNodes.Select(x => x.PromotionVersionId).Distinct().Count() != 1) throw ScopeRejected();
+        var conditions = BuildConditionSummary(roots[0], childrenByParent, excluding: false);
 
         var sets = await db.Set<PromotionConditionSelectionSet>().AsNoTracking()
             .Where(x => x.PromotionVersionId == versionId).ToArrayAsync(token);
@@ -835,7 +849,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             if (intersected.Count == 0) throw ScopeRejected();
             var offerIds = intersected.OrderBy(x => x.ToString("D"), StringComparer.Ordinal).ToArray();
             var direct = new PromotionItemScopeDirect(offerIds, null, null, null, null, null);
-            return new PersistedScope(new PromotionItemScopeSpec("direct", direct, null), groups);
+            return new PersistedScope(new PromotionItemScopeSpec("direct", direct, null), groups, conditions);
         }
         if (usedFacts.Any(f => f is not ("product_id" or "variant_id" or "brand_id" or "category_id"
             or "seller_party_id")))
@@ -899,7 +913,35 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         }
         var selector = Build(roots[0].NodeId);
         if (selector is null) throw ScopeRejected();
-        return new PersistedScope(new PromotionItemScopeSpec("dynamic", null, selector), groups);
+        return new PersistedScope(new PromotionItemScopeSpec("dynamic", null, selector), groups, conditions);
+    }
+
+    private static PersistedScope AllItemsScope() => new(
+        new PromotionItemScopeSpec("all", null, null), Array.Empty<CampaignParticipationScopeGroup>(),
+        new CampaignParticipationConditionSummary("all_items", null));
+
+    private static CampaignParticipationConditionSummary BuildConditionSummary(
+        PromotionConditionNode root,
+        IReadOnlyDictionary<Guid, PromotionConditionNode[]> childrenByParent,
+        bool excluding)
+    {
+        CampaignParticipationConditionNode BuildNode(PromotionConditionNode node, bool parentExcluding)
+        {
+            var childNodes = childrenByParent.TryGetValue(node.NodeId, out var childNodesStored)
+                ? childNodesStored : Array.Empty<PromotionConditionNode>();
+            if (node.NodeKind == "group")
+            {
+                var inherited = node.GroupOperator == "not" ? !parentExcluding : parentExcluding;
+                var childViews = childNodes.Select(child => BuildNode(child, inherited)).ToArray();
+                return new CampaignParticipationConditionNode("group", node.GroupOperator, parentExcluding,
+                    null, false, childViews.Sum(child => child.MemberCount), childViews);
+            }
+            var excludes = parentExcluding || node.ComparisonOperator is "not_in" or "neq";
+            return new CampaignParticipationConditionNode("predicate", node.ComparisonOperator, excludes,
+                node.PredicateFact, node.IncludeDescendants, node.MemberCount,
+                Array.Empty<CampaignParticipationConditionNode>());
+        }
+        return new CampaignParticipationConditionSummary("conditions", BuildNode(root, excluding));
     }
 
     private sealed record ScopedLeaf(PromotionConditionNode Node, TargetLeaf Leaf);

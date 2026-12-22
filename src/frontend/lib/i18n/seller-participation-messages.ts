@@ -46,6 +46,21 @@ export type SellerParticipationMessages = {
   termsFunding: string;
   termsLimits: string;
   termsItemScope: string;
+  termsConditions: string;
+  termsConditionsAllItems: string;
+  termsConditionAll: string;
+  termsConditionAny: string;
+  termsConditionNot: string;
+  termsConditionRule: string;
+  termsConditionMembers: string;
+  termsConditionIncluded: string;
+  termsConditionExcluded: string;
+  termsConditionIncludeDescendants: string;
+  termsOperatorIn: string;
+  termsOperatorNotIn: string;
+  termsOperatorEq: string;
+  termsOperatorNeq: string;
+  termsOperatorAllOf: string;
   termsPercent: string;
   termsAmount: string;
   termsQuantity: string;
@@ -178,6 +193,21 @@ const fa: SellerParticipationMessages = {
   termsFunding: "تقسیم هزینه",
   termsLimits: "سقف‌ها و محدودیت‌ها",
   termsItemScope: "کالاها و آیتم‌های مشمول",
+  termsConditions: "شرایط شمول کالاها",
+  termsConditionsAllItems: "همهٔ کالاهای واجد شرایط کمپین مشمول هستند.",
+  termsConditionAll: "همهٔ شرایط زیر باید برقرار باشد (و)",
+  termsConditionAny: "حداقل یکی از شرایط زیر باید برقرار باشد (یا)",
+  termsConditionNot: "شرط زیر نباید برقرار باشد (نه)",
+  termsConditionRule: "شرط",
+  termsConditionMembers: "تعداد اعضا",
+  termsConditionIncluded: "مشمول",
+  termsConditionExcluded: "غیرمشمول",
+  termsConditionIncludeDescendants: "شامل زیرمجموعه‌ها",
+  termsOperatorIn: "در فهرست",
+  termsOperatorNotIn: "خارج از فهرست",
+  termsOperatorEq: "برابر",
+  termsOperatorNeq: "نابرابر",
+  termsOperatorAllOf: "همهٔ موارد",
   termsPercent: "درصد",
   termsAmount: "مبلغ",
   termsQuantity: "تعداد",
@@ -308,6 +338,21 @@ const en: SellerParticipationMessages = {
   termsFunding: "Funding split",
   termsLimits: "Limits and caps",
   termsItemScope: "Applicable items",
+  termsConditions: "Item eligibility conditions",
+  termsConditionsAllItems: "All eligible items in the campaign are included.",
+  termsConditionAll: "All of the following conditions must match (AND)",
+  termsConditionAny: "At least one of the following conditions must match (OR)",
+  termsConditionNot: "The following condition must not match (NOT)",
+  termsConditionRule: "Condition",
+  termsConditionMembers: "Member count",
+  termsConditionIncluded: "Included",
+  termsConditionExcluded: "Excluded",
+  termsConditionIncludeDescendants: "Includes descendants",
+  termsOperatorIn: "In list",
+  termsOperatorNotIn: "Not in list",
+  termsOperatorEq: "Equals",
+  termsOperatorNeq: "Not equal",
+  termsOperatorAllOf: "All of",
   termsPercent: "Percent",
   termsAmount: "Amount",
   termsQuantity: "Quantity",
@@ -427,6 +472,21 @@ const ru: SellerParticipationMessages = {
   termsFunding: "Распределение расходов",
   termsLimits: "Лимиты и ограничения",
   termsItemScope: "Применимые товары",
+  termsConditions: "Условия включения товаров",
+  termsConditionsAllItems: "Включены все подходящие товары кампании.",
+  termsConditionAll: "Все перечисленные условия должны выполняться (И)",
+  termsConditionAny: "Должно выполняться хотя бы одно из условий (ИЛИ)",
+  termsConditionNot: "Следующее условие не должно выполняться (НЕ)",
+  termsConditionRule: "Условие",
+  termsConditionMembers: "Число участников",
+  termsConditionIncluded: "Включено",
+  termsConditionExcluded: "Исключено",
+  termsConditionIncludeDescendants: "Включая подкатегории",
+  termsOperatorIn: "В списке",
+  termsOperatorNotIn: "Не в списке",
+  termsOperatorEq: "Равно",
+  termsOperatorNeq: "Не равно",
+  termsOperatorAllOf: "Все из",
   termsPercent: "Процент",
   termsAmount: "Сумма",
   termsQuantity: "Количество",

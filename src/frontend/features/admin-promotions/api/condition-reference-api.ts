@@ -2,9 +2,15 @@
 import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
 
 export const PROMOTION_REFERENCE_PAGE_SIZE = 20;
-export type PromotionPagedReferenceKind = "seller" | "brand" | "category" | "product" | "variant" | "market" | "offer";
+export type PromotionPagedReferenceKind = "seller" | "brand" | "category" | "product" | "variant" | "market" | "offer" | "bundle";
 export type PromotionReferencePrice = { amount: number | null; currency: string; sellerId: string };
 export type PromotionReferenceOfferMeta = { productTitle?: string; variantLabel?: string; sellerLabel?: string };
+export type PromotionReferenceBundleMeta = {
+  bundleRevision?: number;
+  compositionMode?: string;
+  sellerPartyId?: string;
+  currency?: string;
+};
 export type PromotionReferenceRow = {
   id: string;
   label: string;
@@ -12,6 +18,7 @@ export type PromotionReferenceRow = {
   /** Offer-owned price snapshot; never inferred by the promotion preview. */
   price?: PromotionReferencePrice;
   offer?: PromotionReferenceOfferMeta;
+  bundle?: PromotionReferenceBundleMeta;
 };
 export type PromotionReferencePage = { rows: PromotionReferenceRow[]; total: number; source: "reference" };
 
@@ -35,7 +42,20 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
           .filter(x => typeof x === "string" && x.trim()).join(" · ")
       : row.label;
     if (typeof id !== "string" || !id.trim() || typeof label !== "string") throw new Error("reference-unavailable");
-    if (!offer) return { id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const };
+    if (!offer) {
+      const bundle: PromotionReferenceBundleMeta = {};
+      if (typeof row.bundleRevision === "number" && Number.isSafeInteger(row.bundleRevision) && row.bundleRevision >= 1) bundle.bundleRevision = row.bundleRevision;
+      const compositionMode = optionalText(row.compositionMode);
+      if (compositionMode) bundle.compositionMode = compositionMode;
+      const sellerPartyId = optionalText(row.sellerPartyId);
+      if (sellerPartyId) bundle.sellerPartyId = sellerPartyId;
+      const currency = optionalText(row.currency);
+      if (currency && /^[A-Z]{3}$/.test(currency)) bundle.currency = currency;
+      return {
+        id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const,
+        ...(Object.keys(bundle).length > 0 ? { bundle } : {}),
+      };
+    }
     const amount = typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : null;
     const currency = typeof row.currency === "string" ? row.currency.trim() : "";
     const sellerId = typeof row.sellerPartyId === "string" ? row.sellerPartyId.trim() : "";
@@ -63,6 +83,7 @@ export async function loadPromotionReferencePage(kind: PromotionPagedReferenceKi
   const path = kind === "seller" ? "/v1/admin/sellers/references"
     : kind === "market" ? "/v1/admin/offers/market-references"
     : kind === "offer" ? "/v1/admin/offers/references"
+    : kind === "bundle" ? "/v1/admin/catalog/bundles/references"
     : "/v1/admin/catalog/references/" + kind;
   const params = kind === "offer" ? new URLSearchParams()
     : new URLSearchParams({ page: String(page), pageSize: String(PROMOTION_REFERENCE_PAGE_SIZE) });

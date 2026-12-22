@@ -10,8 +10,9 @@ import {
   type CampaignConditionRule, type CampaignSelectionEditSession,
 } from "../api/campaign-condition-api.ts";
 import {
-  loadPromotionReferencePage, type PromotionPagedReferenceKind, type PromotionReferenceRow,
+  loadPromotionReferencePage, type PromotionPagedReferenceKind,
 } from "../api/condition-reference-api.ts";
+import { CampaignCatalogReferencePicker } from "./campaign-catalog-reference-picker.tsx";
 
 export type CampaignConditionEditorProps = {
   owner: CampaignCustomerOwner;
@@ -71,10 +72,7 @@ export function CampaignConditionEditor(props: CampaignConditionEditorProps) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [pendingAdd, setPendingAdd] = useState<string[]>([]);
   const [pendingRemove, setPendingRemove] = useState<string[]>([]);
-  const [refSearch, setRefSearch] = useState("");
-  const [refPage, setRefPage] = useState(1);
-  const [refRows, setRefRows] = useState<PromotionReferenceRow[]>([]);
-  const [refTotal, setRefTotal] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [offerIdsText, setOfferIdsText] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -191,10 +189,7 @@ export function CampaignConditionEditor(props: CampaignConditionEditorProps) {
       setNextCursor(null);
       setPendingAdd([]);
       setPendingRemove([]);
-      setRefSearch("");
-      setRefPage(1);
-      setRefRows([]);
-      setRefTotal(0);
+      setPickerOpen(false);
       setOfferIdsText("");
       setNotice(null);
       await loadMembers(created, null, false);
@@ -207,7 +202,7 @@ export function CampaignConditionEditor(props: CampaignConditionEditorProps) {
     setMembers([]);
     setPendingAdd([]);
     setPendingRemove([]);
-    setRefRows([]);
+    setPickerOpen(false);
   };
 
   const resolveApplicableAdd = () => pendingAdd.filter(id => !members.includes(id) && !pendingRemove.includes(id));
@@ -253,16 +248,6 @@ export function CampaignConditionEditor(props: CampaignConditionEditorProps) {
 
   const referenceKind = referenceKindFor(editing?.predicateFact ?? null);
 
-  const searchReferences = (page: number) => {
-    if (referenceKind === "offer" || busy) return;
-    void run(async () => {
-      const result = await loadPromotionReferencePage(referenceKind, refSearch, page);
-      setRefRows(current => page === 1 ? result.rows : [...current, ...result.rows]);
-      setRefTotal(result.total);
-      setRefPage(page);
-    });
-  };
-
   const verifyOfferIds = () => {
     if (busy) return;
     const ids = offerIdsText.split(/[\s,]+/).map(value => value.trim()).filter(value => guidPattern.test(value));
@@ -270,9 +255,7 @@ export function CampaignConditionEditor(props: CampaignConditionEditorProps) {
     if (unique.length === 0 || unique.some(id => id === "00000000-0000-0000-0000-000000000000")) return;
     void run(async () => {
       const result = await loadPromotionReferencePage("offer", "", 1, unique);
-      setRefRows(result.rows);
-      setRefTotal(result.total);
-      setRefPage(1);
+      setPendingAdd(current => [...new Set([...current, ...result.rows.map(row => row.id.toLowerCase())])]);
     });
   };
 
@@ -389,30 +372,22 @@ export function CampaignConditionEditor(props: CampaignConditionEditorProps) {
             </Field>
             <Button type="button" tone="secondary" disabled={busy} onClick={verifyOfferIds}>{copy.conditionMemberOfferVerify}</Button>
           </div>
-          : <div className="flex flex-wrap items-end gap-2">
-            <Field id="condition-member-search" label={copy.conditionMemberSearch}>
-              <Input value={refSearch} maxLength={200} disabled={busy} onChange={event => setRefSearch(event.target.value)} />
-            </Field>
-            <Button type="button" tone="secondary" disabled={busy} onClick={() => searchReferences(1)}>
+          : <div className="space-y-2">
+            <Button type="button" tone="secondary" disabled={busy} onClick={() => setPickerOpen(true)}
+              data-testid="condition-member-pick">
               {copy.conditionMemberSearch}
             </Button>
+            {pickerOpen && <CampaignCatalogReferencePicker
+              kind={referenceKind}
+              title={copy.conditionMemberSearch}
+              existingIds={new Set(members.map(id => id.toLowerCase()))}
+              disabled={busy}
+              onConfirm={rows => {
+                setPendingAdd(current => [...new Set([...current, ...rows.map(row => row.id.toLowerCase())])]);
+                setPickerOpen(false);
+              }}
+              onClose={() => setPickerOpen(false)} />}
           </div>}
-        <ul className="space-y-1">
-          {refRows.map(row => {
-            const key = row.id.toLowerCase();
-            const member = members.includes(key);
-            const adding = pendingAdd.includes(key) && !member;
-            return <li key={row.id} className="flex items-center justify-between gap-2 rounded-ds border border-border p-1 text-xs">
-              <span className="min-w-0 break-words">{row.label || row.id}</span>
-              <Button type="button" tone="secondary" disabled={busy || (member && !pendingRemove.includes(key))}
-                onClick={() => toggleAdd(key)}>
-                {adding ? copy.conditionMemberCancel : copy.conditionMemberAdd}
-              </Button>
-            </li>;
-          })}
-        </ul>
-        {referenceKind !== "offer" && refTotal > refRows.length && <Button type="button" tone="secondary" disabled={busy}
-          onClick={() => searchReferences(refPage + 1)}>{copy.conditionMemberLoadMore}</Button>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted">
             {copy.conditionMemberSelected}: {resolveApplicableAdd().length} — {copy.conditionMemberRemoved}: {resolveApplicableRemove().length}

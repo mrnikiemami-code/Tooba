@@ -8,6 +8,8 @@ import {
 import type {
   SellerParticipationBenefit,
   SellerParticipationBenefitCap,
+  SellerParticipationConditionNode,
+  SellerParticipationConditionSummary,
   SellerParticipationGiftRow,
   SellerParticipationLimits,
   SellerParticipationScopeGroup,
@@ -393,6 +395,70 @@ function ScopeDetails({ groups, m }: { groups: SellerParticipationScopeGroup[]; 
   );
 }
 
+function conditionOperatorLabel(operator: string | null, m: SellerParticipationMessages): string {
+  switch (operator) {
+    case "in": return m.termsOperatorIn;
+    case "not_in": return m.termsOperatorNotIn;
+    case "eq": return m.termsOperatorEq;
+    case "neq": return m.termsOperatorNeq;
+    case "all_of": return m.termsOperatorAllOf;
+    default: return operator ?? "—";
+  }
+}
+
+function conditionGroupLabel(operator: string | null, m: SellerParticipationMessages): string {
+  switch (operator) {
+    case "all": return m.termsConditionAll;
+    case "any": return m.termsConditionAny;
+    case "not": return m.termsConditionNot;
+    default: return operator ?? m.termsConditionRule;
+  }
+}
+
+function ConditionNodeView({ node, m }: { node: SellerParticipationConditionNode; m: SellerParticipationMessages }) {
+  const isGroup = node.kind === "group";
+  const title = isGroup
+    ? conditionGroupLabel(node.operator, m)
+    : `${m.termsConditionRule}: ${scopeLabel(node.fact ?? "", m)} — ${conditionOperatorLabel(node.operator, m)}`;
+  return (
+    <li className={isGroup ? "rounded-lg border border-gray-100 p-2" : "text-sm"}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={isGroup ? "text-sm font-medium" : "text-sm"}>{title}</span>
+        {node.excluding ? (
+          <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700">{m.termsConditionExcluded}</span>
+        ) : (
+          <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">{m.termsConditionIncluded}</span>
+        )}
+      </div>
+      {!isGroup ? (
+        <p className="mt-1 text-xs text-gray-600">
+          {m.termsConditionMembers}: {node.memberCount}
+          {node.includeDescendants ? ` · ${m.termsConditionIncludeDescendants}` : ""}
+        </p>
+      ) : null}
+      {node.children.length > 0 ? (
+        <ul className="mt-2 space-y-2">
+          {node.children.map((child, index) => (
+            <ConditionNodeView key={`${child.kind}-${child.fact ?? "group"}-${index}`} node={child} m={m} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function ConditionsDetails({ conditions, m }: { conditions: SellerParticipationConditionSummary; m: SellerParticipationMessages }) {
+  if (conditions.mode === "all_items") {
+    return <p className="text-sm text-gray-700">{m.termsConditionsAllItems}</p>;
+  }
+  if (conditions.root == null) return <p className="text-sm text-muted">—</p>;
+  return (
+    <ul className="space-y-2">
+      <ConditionNodeView node={conditions.root} m={m} />
+    </ul>
+  );
+}
+
 export function ParticipationTermsPanel({ terms, locale, m }: Props) {
   const currency = terms.currency || terms.document.currency;
   const culture = locale.culture;
@@ -469,6 +535,13 @@ export function ParticipationTermsPanel({ terms, locale, m }: Props) {
           </div>
         </div>
       ) : null}
+
+      <div className="mt-4">
+        <h4 className="text-sm font-semibold text-gray-800">{m.termsConditions}</h4>
+        <div className="mt-2" data-testid="seller-participation-conditions">
+          <ConditionsDetails conditions={terms.conditions} m={m} />
+        </div>
+      </div>
 
       <div className="mt-4">
         <h4 className="text-sm font-semibold text-gray-800">{m.termsItemScope}</h4>

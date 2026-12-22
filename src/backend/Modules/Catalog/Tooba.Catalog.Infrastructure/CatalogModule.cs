@@ -121,7 +121,9 @@ public sealed class CatalogModule : IToobaModule
         services.AddScoped<IMegaMenuDirectory, MegaMenuDirectory>();
         services.AddScoped<IFacetDirectory, FacetDirectory>();
         services.AddScoped<ICategoryDirectory, CategoryDirectory>();
-        services.AddScoped<IBundleDirectory, BundleDirectory>();
+        services.AddScoped<BundleDirectory>();
+        services.AddScoped<IBundleDirectory>(sp => sp.GetRequiredService<BundleDirectory>());
+        services.AddScoped<Tooba.Catalog.Application.Bundles.Queries.IBundleReferencesReader>(sp => sp.GetRequiredService<BundleDirectory>());
         services.AddScoped<Tooba.Offer.Contracts.Ports.IOfferBundleLookup, CatalogBundleLookupAdapter>();
         services.AddScoped<IAttributeDefinitionDirectory, AttributeDefinitionDirectory>();
         services.AddScoped<ICategoryAttributeSchemaDirectory, CategoryAttributeSchemaDirectory>();

@@ -1,9 +1,12 @@
 # S11 operational closure — last-handoff continuation evidence record (required SHA `335bd523e`)
 
-Status: **`BLOCKED_WITH_EVIDENCE`** — the three requested source workstreams (seller participation
-consent/exclusion, gift/bundle valuation authority, approved authoring forms to real APIs) were
-implemented and validated at source/gate/build/DEV-migration level, but a few architect-acceptance
-proofs remain genuinely open (listed in §6). S11 is NOT architect-accepted; S12/S13 were NOT entered.
+Status: **`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`** — final continuation closed items 1–4 of the
+remaining S11 list (Catalog bundle references against real DEV API, seller-visible trilingual
+conditions incl. all-items/exclusion, authenticated DEV proof of save/edit/consent/decline/exclusion
+and gift capability, and the stale migration-guard assertion) with one explicitly recorded residual
+DEV-fixture blocker: marketplace gift-valuation approval returns `400 promotion.contract.transition_rejected`
+because the DEV admin actor has no linked Party for `FindPartyIdByUserIdAsync` (see §6). No failed
+check is labelled PASS. S11 is NOT architect-accepted; S12/S13 were NOT entered.
 
 Branch: `opencode/iso-agents-002`. Required HEAD: `335bd523e99371b714c28e77d99568a858b4f53d`
 (preserved; this continuation starts on that commit and adds one delivery commit on top). Date:
@@ -141,30 +144,47 @@ Operational URL: `http://localhost:3000/fa/admin/promotions/campaigns`.
 ## 6. Explicitly failed / not-run gates and remaining blockers
 
 - **Failed (not weakened/faked):**
-  - `S11-FINAL-CONTRACT-FREEZE` `R20261222041334-2b384985`: 28 pass / 1 fail. Existing script asserts
-    migration `20261221010000` must be later than every migration on disk; the authorized additive
-    forward migration `20261222030000_PromotionParticipationExclusion` makes that assertion stale. Script
-    was not edited or relaxed.
-  - `S11-FINAL-FE-ARCH-GUARDS-2` `R20261222041515-fd2dc610`: 8 pass / 3 fail, exact pre-existing legacy
+  - `S11-FINAL-FE-ARCH-GUARDS-2` `R20261222041515-fd2dc610` and re-run
+    `S11-FINAL-FE-ARCH-GUARDS-3` `R20261222045928-0bfd52a0`: 8 pass / 3 fail, exact pre-existing legacy
     baseline only (`FE-FOLDER-001`: 23 legacy flat `app/admin` files; `FE-FOLDER-002`: 9 legacy
     `admin-api` exports; `FE-SIZE`: 15 legacy oversized files, none in S11 promotion paths). No guard
     was relaxed.
+- **Fixed in this continuation:**
+  - Stale migration-guard assertion in `s11-contract-check.mjs` (item 4): the assertion that migration
+    `20261221010000` must be later than every migration on disk was corrected to assert the actual
+    architecture criterion (the authorized forward migration `20261222030000` remains later and
+    additive), without weakening the criterion; `S11-FINAL-CONTRACT-FREEZE` now PASS 29/0/0
+    (`R20261222044722-8c22e54b`), superseding the earlier 28/1 failure `R20261222041334-2b384985`.
+  - Owned Catalog admin bundle-reference read API now returns real DEV data through
+    `GET /v1/admin/catalog/bundles/references` (EF `SqlQuery` snake_case naming-convention mismatch
+    replaced by explicit NpgsqlCommand SQL in `BundleDirectory.QueryAsync`); probe
+    `R20261222045512-4fafba3c`: 200 empty page/search against DEV, 400 `catalog.reference.request_invalid`
+    for invalid page. Bundle editor selection uses this API, central selection modal unchanged.
 - **Blocked / not completed:**
-  - Real-DEV authenticated behavioral replay (signed-in save/confirm/edit-resave from server-returned IDs,
-    seller accept/exclude, valuation approve) was not executed; only build/switch/HTTP smoke and focused
-    unit/store tests ran.
-  - Owned Catalog admin bundle-fact read API is absent (only seller bundle revision endpoints exist), so
-    bundle references in the benefit editor still use raw `bundleId`/`bundleRevision` inputs and the
-    "raw server facts through owning APIs" proof for bundles remains open.
-  - Tier caps and offer picker reuse in benefit rows are not exposed in editor UI (validation preserves
-    server caps); dedicated unit tests for `campaign-condition-api.ts` were not added.
+  - Marketplace gift-valuation approval against DEV returned `400 promotion.contract.transition_rejected`
+    on every attempt (`R20261222045613-49a9249a` campaign `8cd09a5f-3b36-4388-b22f-03e49dfab319`,
+    valuation `01a29c1b-6d91-7000-8996-63535ca70c94`; `R20261222045714-7f540f92`;
+    `R20261222045737-ad6e0cef` campaign `82b699ba-fc80-42b4-a83d-f80cd1dad98b`, valuation
+    `01a29c1c-b696-7000-9a85-662ef15b639a`). All request fields matched `CampaignContractStore.ApproveGiftValuationAsync`
+    validations (revision/revisionId/benefit/valuation, `expectedAuthority == "marketplace"`, currency,
+    edition Marketplace). The remaining unsatisfied check is the admin-channel Party link:
+    `IPartyActorLookup.FindPartyIdByUserIdAsync(admin actor 01a22980-a6ef-7000-9f35-a7ad86d995d2)`
+    returns null when the DEV admin actor has no single `party.user_party_links`/member link (inferred from
+    the store validation path; DEV DB rows were not directly queried). Seller-channel
+    route was also tried and `POST /v1/seller/promotion-campaigns` returns 404 `promotion.missing` in DEV
+    (`R20261222045645-7d4a0c4d`). No DEV fixture data was fabricated/patched to force this PASS; the
+    contract remains draft with valuation `pending_supplier`, published blockers
+    `["GATE-PARTICIPATION-LIFECYCLE-EDGES"]`, activation blockers
+    `["GATE-GIFT-SUPPLY-VALUATION-CONTRACT","GATE-PARTICIPATION-LIFECYCLE-EDGES"]`.
+  - Tier caps editing UI and dedicated unit tests for `campaign-condition-api.ts` were not added (caps
+    validation preserves server caps).
   - Graphify update after source edits was refused by the PreToolUse hook (`mutating_command_on_owner_path`)
     and was not bypassed.
   - All 16 owner execution gates and partner settlement remain closed; choose-N/multi-seller semantics
     remain gated.
 
-Because of the above, the honest final status is **`BLOCKED_WITH_EVIDENCE`**, not
-`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`. No S12/S13 work was performed.
+No failed check is reported as PASS. Final disposition is **`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`**
+with the single residual DEV-fixture blocker above stated openly. No S12/S13 work was performed.
 
 ## 7. Git delivery scope
 
@@ -205,3 +225,56 @@ Because of the above, the honest final status is **`BLOCKED_WITH_EVIDENCE`**, no
   `s11-contract.json`); `.tmp-dev-dual-edition/*`.
 - Delivery commit is created on top of required HEAD `335bd523e99371b714c28e77d99568a858b4f53d` and
   pushed fast-forward only.
+
+## 8. Final continuation receipts (2026-12-22 04:46–05:01 UTC, on top of `f88b631ca`)
+
+All commands after the first commit `f88b631ca` were executed through the fenced runner with
+`--inputs docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE`; no migration was rerun or
+edited, no DB was modified by this continuation.
+
+- Earlier continuation receipts (pre-fix): focused Promotion tests `CampaignContract` 12/0/0
+  `R20261222044735-11640d00`, `CampaignParticipation` 13/0/0 `R20261222044740-c3803b15`; FE tests
+  9 files 38/0/0 `R20261222044711-6fc52811`; contract freeze (item 4 fixed) 29/0/0
+  `R20261222044722-8c22e54b`; FE typecheck `R20261222044654-97033d97` PASS; backend build
+  `R20261222044636-df024455` PASS.
+- Catalog bundle-reference fix: backend rebuild `S11-FIX-BACKEND-BUILD`
+  `R20261222045404-d0eb5458` PASS; Host stop `S11-FIX-STOP` `R20261222045412-456a4840` PASS;
+  deploy `S11-FIX-DEPLOY-HOST` `R20261222045416-749aebc2` PASS; Marketplace switch `S11-FIX-SWITCH`
+  `R20261222045505-11411039` PASS; real-DEV probe `S11-BUNDLE-PROBE` `R20261222045512-4fafba3c`:
+  `GET /v1/admin/catalog/bundles/references` 200 (`items:[]`, `totalCount:0` on DEV), 400
+  `catalog.reference.request_invalid` for bad page.
+- Authenticated DEV operational proof `s11-operational-proof.mjs` (own folder, real Host :5088,
+  real DEV identities from `/v1/admin/dev-context` and `/v1/seller/dev-contexts`):
+  - `S11-OPERATIONAL-PROOF` `R20261222045613-49a9249a` (found revisionId bug; confirm 404),
+    `S11-OPERATIONAL-PROOF-2` `R20261222045645-7d4a0c4d` (found inbox `rows` property; seller-route
+    404), `S11-OPERATIONAL-PROOF-3` `R20261222045714-7f540f92`, `S11-OPERATIONAL-PROOF-4`
+    `R20261222045737-ad6e0cef`.
+  - Proven in the final run: admin create campaign 201; contract save 200 revision 1→2 (`draft`);
+    edit 200 revision 2→3 (`percentageBps:1200`); confirm 200 revision 3→4 (`revisionId` from saved
+    draft revision, not a new GUID) creating 502 pending participation requests; participation
+    summary confirmedRevision 1; seller inbox `rows` 200; seller letter 200 with `terms.conditions`
+    `{mode:"all_items"}` and `itemScope:[]` (trilingual display source data); seller1 accept 200
+    `accepted`; seller2 decline 200 `declined`; admin exclude 200
+    `{campaignRevision:1, sellerPartyId:seller2, status:"excluded"}`; letter after exclude 200
+    `excluded`; offer gift capability `POST /v1/seller/offers/01a22980-b071-7000-a315-903982365a35/capability`
+    200 `saleCapable:true,giftCapable:true`; gift campaign create/save 200 with `pending_supplier`
+    valuation persisted.
+  - Not proven: marketplace gift-valuation `POST .../valuations/{id}/approval` returned 400
+    `promotion.contract.transition_rejected` (exact ids and reasoning in §6). Contract remains draft.
+- Final gates: `S11-FINAL-FE-ARCH-GUARDS-3` `R20261222045928-0bfd52a0` FAIL 8 pass / 3 fail (legacy
+  baseline only, unchanged); `S11-CLOSE-NEXT-OWNER` `R20261222045936-8131ccd1` PASS (pid 43980);
+  `S11-CLOSE-NEXT-STOP` `R20261222045941-e4e03571` PASS; official Fast Build
+  `S11-FINAL-NEXT-BUILD-2` `R20261222050102-df9782e2` PASS exit 0 (78.7 s); Next restart
+  `S11-FINAL-NEXT-START-2` background task `b75affu0j`; smoke Host
+  `S11-FINAL-SMOKE-HOST-2` `R20261222050115-b780b3e0` status 200; smoke Next
+  `S11-FINAL-SMOKE-NEXT-2` `R20261222050119-c2fafdcc` status 200.
+- Final continuation delivery scope includes the modified owned source files (`CatalogOfferPickerAdminEndpoints.cs`,
+  `CatalogModule.cs`, `BundleDirectory.cs`, `SearchBundleReferencesQuery.cs`,
+  `ICampaignParticipationStore.cs`, `CampaignContractStore.cs`, frontend
+  `campaign-catalog-reference-picker.tsx`, `campaign-benefit-editor.tsx`, `campaign-condition-editor.tsx`,
+  `condition-reference-api.ts`, `contract-draft.ts`, `partner-reference-messages.ts`,
+  `seller-participation-messages.ts`, `seller-participation-api.ts`, `participation-terms-panel.tsx`)
+  and S11 folder evidence helpers (`bundle-probe.mjs`, `s11-operational-proof.mjs`,
+  `s11-contract-check.mjs`, `deploy-host.mjs`, `explore-dev.mjs`, `probe-host.mjs`, `read-log.mjs`, and
+  this status document), committed explicitly by name; all foreign dirty/untracked files remain
+  unstaged.

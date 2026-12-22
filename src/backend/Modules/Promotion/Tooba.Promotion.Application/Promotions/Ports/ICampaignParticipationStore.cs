@@ -24,6 +24,15 @@ public sealed record CampaignParticipationSummary(
 /// <summary>One persisted item-scope reference group bound to the frozen contract revision.</summary>
 public sealed record CampaignParticipationScopeGroup(string Kind, IReadOnlyList<Guid> Ids);
 
+/// <summary>Readable condition tree node exposed to sellers so inclusion/exclusion logic is explicit.</summary>
+public sealed record CampaignParticipationConditionNode(
+    string Kind, string? Operator, bool Excluding, string? Fact, bool IncludeDescendants,
+    int MemberCount, IReadOnlyList<CampaignParticipationConditionNode> Children);
+
+/// <summary>Campaign scope mode for sellers: "all_items" or a persisted condition tree.</summary>
+public sealed record CampaignParticipationConditionSummary(
+    string Mode, CampaignParticipationConditionNode? Root);
+
 /// <summary>
 /// Complete immutable economic terms of the frozen S11 contract revision bound to a participation
 /// request: header, persisted item scope, benefits (incl. tiers/gifts/caps), funding and limits.
@@ -32,7 +41,8 @@ public sealed record CampaignParticipationTerms(
     Guid RevisionId, long RevisionNumber, string Lifecycle, string Currency, string? Market,
     DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, DateTimeOffset? ParticipationDeadline,
     string TermsFingerprint, CampaignContractDocument Document,
-    IReadOnlyList<CampaignParticipationScopeGroup> ItemScope);
+    IReadOnlyList<CampaignParticipationScopeGroup> ItemScope,
+    CampaignParticipationConditionSummary Conditions);
 
 /// <summary>One seller inbox row for the authenticated recipient.</summary>
 public sealed record SellerParticipationInboxRow(

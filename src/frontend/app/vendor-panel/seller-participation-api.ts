@@ -182,6 +182,21 @@ export interface SellerParticipationScopeGroup {
   ids: string[];
 }
 
+export interface SellerParticipationConditionNode {
+  kind: string;
+  operator: string | null;
+  excluding: boolean;
+  fact: string | null;
+  includeDescendants: boolean;
+  memberCount: number;
+  children: SellerParticipationConditionNode[];
+}
+
+export interface SellerParticipationConditionSummary {
+  mode: string;
+  root: SellerParticipationConditionNode | null;
+}
+
 export interface SellerParticipationTerms {
   revisionId: string;
   revisionNumber: number;
@@ -194,6 +209,7 @@ export interface SellerParticipationTerms {
   termsFingerprint: string;
   document: SellerParticipationTermsDocument;
   itemScope: SellerParticipationScopeGroup[];
+  conditions: SellerParticipationConditionSummary;
 }
 
 export interface SellerParticipationLetter extends SellerParticipationInboxRow {
@@ -379,6 +395,37 @@ function mapLimits(value: unknown): SellerParticipationLimits | null {
   };
 }
 
+function mapConditionNode(value: unknown): SellerParticipationConditionNode | null {
+  const item = asRecord(value);
+  if (!item) return null;
+  const kind = asString(readProp(item, "kind", "Kind"));
+  if (kind !== "group" && kind !== "predicate") return null;
+  const children = asRecords(readProp(item, "children", "Children"))
+    .map(mapConditionNode)
+    .filter((child): child is SellerParticipationConditionNode => child != null);
+  return {
+    kind,
+    operator: asNullableString(readProp(item, "operator", "Operator")),
+    excluding: readProp(item, "excluding", "Excluding") === true,
+    fact: asNullableString(readProp(item, "fact", "Fact")),
+    includeDescendants: readProp(item, "includeDescendants", "IncludeDescendants") === true,
+    memberCount: Math.max(0, asNumber(readProp(item, "memberCount", "MemberCount"))),
+    children,
+  };
+}
+
+function mapConditions(
+  value: unknown,
+  scope: SellerParticipationScopeGroup[],
+): SellerParticipationConditionSummary {
+  const item = asRecord(value);
+  if (!item) {
+    return { mode: scope.length === 0 ? "all_items" : "conditions", root: null };
+  }
+  const mode = asString(readProp(item, "mode", "Mode")) || (scope.length === 0 ? "all_items" : "conditions");
+  return { mode, root: mapConditionNode(readProp(item, "root", "Root")) };
+}
+
 function mapTerms(value: unknown): SellerParticipationTerms | null {
   const item = asRecord(value);
   if (!item) return null;
@@ -405,6 +452,7 @@ function mapTerms(value: unknown): SellerParticipationTerms | null {
       limits: mapLimits(readProp(document ?? {}, "limits", "Limits")),
     },
     itemScope: scope,
+    conditions: mapConditions(readProp(item, "conditions", "Conditions"), scope),
   };
 }
 
