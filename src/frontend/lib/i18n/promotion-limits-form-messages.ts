@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 /**
  * OWNER-LIMITS-FORM-FINAL — resource keys for the owner limits form (design preview only).
  * Resolved from the active Language Registry culture with en fallback, identical to the existing
@@ -348,8 +349,7 @@ const ru: PromotionLimitsFormMessages = {
 const resources: Readonly<Record<string, PromotionLimitsFormMessages>> = { fa, en, ru };
 
 export function promotionLimitsFormMessagesFor(culture: string): PromotionLimitsFormMessages {
-  const locale = new Intl.Locale(culture);
-  return resources[locale.baseName] ?? resources[locale.language] ?? en;
+  return resolvePromotionResources(culture, "limits", resources, en);
 }
 
 export function promotionLimitsFormText(template: string, values: Record<string, string | number>): string {

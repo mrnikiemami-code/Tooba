@@ -74,7 +74,14 @@ internal static class CampaignContractEndpoints
         var request = new GiftValuationApprovalRequest(body.ExpectedRevision, body.RevisionId, valuationId,
             body.BenefitId, body.Authority, body.Basis, body.AmountMinor, body.Currency, body.ValidityDays,
             body.AgreementRef);
-        return api.From(await sender.Send(new ApproveCampaignGiftValuationCommand(scope, actor, request), token));
+        var result = await sender.Send(new ApproveCampaignGiftValuationCommand(scope, actor, request), token);
+        if (result.IsFailure) return api.From(result);
+        // A supplier of one gift does not acquire permission to read the platform campaign
+        // document, funding or other suppliers. Existing campaign-owner clients retain their
+        // snapshot response; an external supplier receives only a successful empty receipt.
+        if (actor.SellerChannel && result.Value.SellerPartyId != actor.AuthenticatedSellerPartyId)
+            return Results.NoContent();
+        return api.From(result);
     }
 }
 

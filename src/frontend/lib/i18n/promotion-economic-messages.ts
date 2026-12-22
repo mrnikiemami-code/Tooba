@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 /**
  * TOOBA-S11-A — resource keys for the economic benefits / paid bundle design preview.
  * Resolved from the active Language Registry culture with en fallback, following the
@@ -246,8 +247,7 @@ const ru: PromotionEconomicMessages = {
 const resources: Readonly<Record<string, PromotionEconomicMessages>> = { fa, en, ru };
 
 export function promotionEconomicMessagesFor(culture: string): PromotionEconomicMessages {
-  const locale = new Intl.Locale(culture);
-  return resources[locale.baseName] ?? resources[locale.language] ?? en;
+  return resolvePromotionResources(culture, "economic", resources, en);
 }
 
 export function promotionEconomicText(template: string, values: Record<string, string | number>): string {

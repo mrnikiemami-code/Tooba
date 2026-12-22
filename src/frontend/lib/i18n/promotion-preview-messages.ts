@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 /**
  * TOOBA-S11-A FINAL UI PREVIEW — central resources for the economic preview labels
  * (benefits, targets, pricing bases, gifts, funding, limits, composition).
@@ -14,8 +15,7 @@ export type { PromotionPreviewMessages } from "./promotion-preview-messages-cont
 const resources: Readonly<Record<string, PromotionPreviewMessages>> = { fa, en, ru };
 
 export function promotionPreviewMessagesFor(culture: string): PromotionPreviewMessages {
-  const locale = new Intl.Locale(culture);
-  return resources[locale.baseName] ?? resources[locale.language] ?? en;
+  return resolvePromotionResources(culture, "preview", resources, en);
 }
 
 export function promotionPreviewText(template: string, values: Record<string, string | number>): string {

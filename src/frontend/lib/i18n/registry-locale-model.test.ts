@@ -96,3 +96,70 @@ test("SetPrice authoring keeps rejection copy central and language-neutral", () 
     assert.doesNotMatch(source, /["'](?![۰-۹٠-٩])[آ-یءأؤإئ]{4,}/, name + " must not hardcode Persian copy");
   }
 });
+
+test("one additional translation pack is used by every promotion catalog, without changing the registry or components", async () => {
+  const { promotionLanguagePacks } = await import("./promotion-language-packs.ts");
+  const { promotionCustomerMessagesFor } = await import("./promotion-customer-messages.ts");
+  const { promotionEconomicMessagesFor } = await import("./promotion-economic-messages.ts");
+  const { promotionLimitsFormMessagesFor } = await import("./promotion-limits-form-messages.ts");
+  const { promotionPreviewMessagesFor } = await import("./promotion-preview-messages.ts");
+  const { promotionPreviewLegacyMessagesFor } = await import("./promotion-preview-legacy-messages.ts");
+  const { promotionSimulatorMessagesFor } = await import("./promotion-simulator-messages.ts");
+  const { promotionReferenceMessagesFor } = await import("./messages.ts");
+  const { partnerReferenceMessagesFor, contractOptionLabel, contractBlockerLabel } = await import("./partner-reference-messages.ts");
+  const { sellerParticipationMessagesFor } = await import("./seller-participation-messages.ts");
+  const { promotionPreviewOwnerText } = await import("./promotion-preview-owner-messages.ts");
+  const catalogs = {
+    customer: promotionCustomerMessagesFor, economic: promotionEconomicMessagesFor,
+    limits: promotionLimitsFormMessagesFor, preview: promotionPreviewMessagesFor,
+    legacy: promotionPreviewLegacyMessagesFor, simulator: promotionSimulatorMessagesFor,
+    reference: promotionReferenceMessagesFor, partner: partnerReferenceMessagesFor,
+    participation: sellerParticipationMessagesFor,
+  };
+  const pack: Record<string, Record<string, string>> = {};
+  for (const [namespace, get] of Object.entries(catalogs)) {
+    const [key, text] = Object.entries(get("en-US"))[0]!;
+    pack[namespace] = { [key]: "Test: " + text };
+  }
+  pack.owner = { conditionType: "Testbedingung" };
+  pack.options = { gift_product: "Testgeschenk" };
+  pack.blockers = { "GATE-CHOOSE-N": "Testblockade" };
+  // In-memory test data only; neither the language registry nor a production translation is changed.
+  assert.equal(Reflect.set(promotionLanguagePacks, "de", pack), true);
+  try {
+    const [locale] = parseRegistryLanguages([{ code: "de-DE", culture: "de-DE", urlPrefix: "german",
+      direction: "ltr", calendarDisplay: "gregorian", isActive: true, isDefault: true }]);
+    for (const [namespace, get] of Object.entries(catalogs)) {
+      const [key, value] = Object.entries(pack[namespace]!)[0]!;
+      assert.equal((get(locale!.culture) as Record<string, string>)[key], value, namespace);
+      assert.equal(Object.keys(get(locale!.culture)).length, Object.keys(get("en-US")).length);
+      assert.equal(get(locale!.culture), get(locale!.culture), namespace + ": stable object identity");
+    }
+    assert.equal(promotionPreviewOwnerText(locale!.culture, "conditionType"), "Testbedingung");
+    assert.equal(contractOptionLabel(locale!.culture, "gift_product"), "Testgeschenk");
+    assert.equal(contractBlockerLabel(locale!.culture, "GATE-CHOOSE-N"), "Testblockade");
+    assert.equal(locale!.urlPrefix, "german");
+    assert.equal(locale!.direction, "ltr");
+    assert.equal(locale!.culture, "de-DE");
+    assert.equal(promotionCustomerMessagesFor("ru-RU").selectionCount, "Выбрано клиентов: {value}");
+    assert.equal(promotionReferenceMessagesFor("ru-RU").refColumn, "Название / код");
+    assert.equal(promotionCustomerMessagesFor("de-DE").selectionCount, promotionCustomerMessagesFor("en-US").selectionCount);
+    pack.customer!.selectionCount = "No placeholder";
+    assert.equal(promotionCustomerMessagesFor("de-DE").selectionCount, promotionCustomerMessagesFor("en-US").selectionCount);
+  } finally {
+    Reflect.deleteProperty(promotionLanguagePacks, "de");
+  }
+});
+
+test("currency and weekday labels follow the selected culture without changing wire identities", async () => {
+  const { promotionCurrencyReferenceLabel, promotionWeekdayReferences } = await import("./promotion-resource-resolver.ts");
+  const row = { code: "USD", englishName: "US dollar", nativeName: "دلار آمریکا" };
+  assert.equal(promotionCurrencyReferenceLabel("fa-IR", row), row.nativeName);
+  assert.equal(promotionCurrencyReferenceLabel("en-US", row), row.englishName);
+  assert.equal(promotionCurrencyReferenceLabel("de-DE", row), new Intl.DisplayNames("de-DE", { type: "currency" }).of("USD"));
+  assert.equal(promotionWeekdayReferences("fa-IR")[0]?.id, "sat");
+  assert.equal(promotionWeekdayReferences("en-US")[0]?.id, "mon");
+  const arabic = promotionWeekdayReferences("ar-SA");
+  assert.equal(new Set(arabic.map(item => item.id)).size, 7);
+  assert.equal(arabic.find(item => item.id === "mon")?.label, new Intl.DateTimeFormat("ar-SA", { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2024,0,1)));
+});

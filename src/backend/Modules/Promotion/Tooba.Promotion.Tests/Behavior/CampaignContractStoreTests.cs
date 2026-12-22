@@ -212,6 +212,57 @@ public sealed class CampaignContractStoreTests
         Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
     }
 
+    [Fact]
+    public async Task Supplier_approval_checks_authenticated_scope_and_preserves_the_owner_contract()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var benefitId = Guid.NewGuid();
+        var giftId = Guid.NewGuid();
+        var benefit = GiftBenefit(benefitId, giftId, Offer, 1m) with
+        {
+            GiftValuations = [new GiftValuationInput(Guid.NewGuid(), benefitId, giftId, null,
+                "pending_supplier", null, null, null, null, null, null, null, null, null)],
+        };
+        var sellerPlan = new FundingPlanInput(Guid.NewGuid(), "campaign_default", null, "seller",
+            [new FundingAllocationInput(Guid.NewGuid(), "seller", null, null)]);
+        var draft = await store.SaveDraftAsync(scope, 1, "Gift approval", Now.AddMinutes(-1), null,
+            "IR", Document(benefit, sellerPlan), default);
+        var savedBenefit = draft.Document!.Benefits.Single();
+        var value = savedBenefit.GiftValuations.Single();
+        var request = new GiftValuationApprovalRequest(draft.CampaignRevision, draft.RevisionId!.Value,
+            value.ValuationId, savedBenefit.BenefitId, "supplier", "per_unit", 45000, "IRR", 30, null);
+
+        var wrongActor = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.ApproveGiftValuationAsync(scope, new GiftValuationApprovalActor(Guid.NewGuid(), true, OtherParty),
+                request, default));
+        Assert.Equal(PromotionErrorCodes.Missing, wrongActor.Code);
+        var otherSeller = new PromotionCampaignScope(campaignId, OtherParty);
+        var wrongScope = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.ApproveGiftValuationAsync(otherSeller, new GiftValuationApprovalActor(Guid.NewGuid(), true, OtherParty),
+                request, default));
+        Assert.Equal(PromotionErrorCodes.Missing, wrongScope.Code);
+        var pending = await store.GetAsync(scope, default);
+        Assert.Equal(draft.CampaignRevision, pending.CampaignRevision);
+        Assert.Equal("pending_supplier", pending.Document!.Benefits.Single().GiftValuations.Single().Status);
+
+        var approved = await store.ApproveGiftValuationAsync(scope,
+            new GiftValuationApprovalActor(Guid.NewGuid(), true, Seller), request, default);
+        Assert.Equal(draft.CampaignRevision + 1, approved.CampaignRevision);
+        var persisted = (await store.GetAsync(scope, default)).Document!.Benefits.Single().GiftValuations.Single();
+        Assert.Equal("valued", persisted.Status);
+        Assert.Equal(Seller, persisted.AuthorityPartyId);
+        Assert.Equal(Seller, persisted.ApprovedByPartyId);
+        Assert.Equal(45000L, persisted.AmountMinor);
+    }
+
     private static async Task Seed(PromotionDbContext db, Guid campaignId)
     {
         db.Add(CommercialCampaign.CreateDraft(campaignId, Seller, "S11 Campaign", Now.AddMinutes(-1), null, Now, "IR"));

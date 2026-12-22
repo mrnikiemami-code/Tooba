@@ -7,16 +7,21 @@
  * finer than the currency precision stays visibly invalid and is never emitted.
  */
 
-const PERSIAN_DIGIT = /[۰-۹]/g;
-const ARABIC_DIGIT = /[٠-٩]/g;
+const decimalDigit = new RegExp("\\p{Decimal_Number}", "u");
+const decimalDigits = new RegExp("\\p{Decimal_Number}", "gu");
 
+/** Every Unicode decimal digit set is a consecutive zero-to-nine block. Adjacent
+ * blocks (e.g. mathematical digits) are handled modulo ten, not a language list. */
 export function toAsciiNumberDigits(text: string): string {
-  return text
-    .replace(PERSIAN_DIGIT, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(ARABIC_DIGIT, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  return text.replace(decimalDigits, digit => {
+    const code = digit.codePointAt(0)!;
+    let start = code;
+    while (start > 0 && decimalDigit.test(String.fromCodePoint(start - 1))) start--;
+    return String((code - start) % 10);
+  });
 }
 
-export type MoneyLocaleDigits = { chars: readonly string[]; group: string; decimal: string };
+export type MoneyLocaleDigits = { chars: readonly string[]; group: string; decimal: string; groupWidths: readonly number[] };
 
 const localeCache = new Map<string, MoneyLocaleDigits>();
 
@@ -32,7 +37,10 @@ export function moneyLocaleDigits(culture: string): MoneyLocaleDigits {
   const group = grouped.find((part) => part.type === "group")?.value ?? ",";
   const fractionParts = new Intl.NumberFormat(safeCulture, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).formatToParts(1.5);
   const decimal = fractionParts.find((part) => part.type === "decimal")?.value ?? ".";
-  const result: MoneyLocaleDigits = { chars, group, decimal };
+  const groupWidths = new Intl.NumberFormat(safeCulture, { useGrouping: true, maximumFractionDigits: 0 })
+    .formatToParts(BigInt("123456789012345678901234567890"))
+    .filter(part => part.type === "integer").map(part => [...part.value].length).reverse();
+  const result: MoneyLocaleDigits = { chars, group, decimal, groupWidths };
   localeCache.set(culture, result);
   return result;
 }
@@ -90,7 +98,7 @@ export function parseMoneyInput(text: string, culture: string, decimalPlaces: nu
   const trimmed = toAsciiNumberDigits(text).replace(/^[\s   ]+|[\s   ]+$/g, "");
   if (trimmed === "") return { valid: true, canonical: "" };
   if (trimmed.length > MAX_PLAIN) return invalid;
-  const { decimal, group } = moneyLocaleDigits(culture);
+  const { decimal, group, groupWidths } = moneyLocaleDigits(culture);
   const decimalChars = new Set<string>([decimal, "."]);
   // In cultures whose decimal separator is a comma, a comma is decimal, not grouping.
   const groupingChars = new Set<string>([" ", " ", " ", " ", "'", "٬", "٬", group]);
@@ -126,28 +134,28 @@ export function parseMoneyInput(text: string, culture: string, decimalPlaces: nu
   } else if (/^[0-9]+$/.test(wholeText)) {
     wholeDigits = wholeText;
   } else {
-    // Grouped whole: 1-3 initial digits, then groups of exactly 3 separated by a grouping character.
+    // Validate the selected culture's actual grouping widths (e.g. 12,34,567
+    // rather than assuming that every culture groups in threes).
+    const groups: string[] = [];
     let buffer = "";
-    let groupDigitsCount = 0;
-    let seenGroup = false;
-    let currentGroupLength = 0;
     for (const character of wholeText) {
-      if (/^[0-9]$/.test(character)) {
-        buffer += character;
-        currentGroupLength += 1;
-        if (seenGroup && currentGroupLength > 3) return invalid;
-        groupDigitsCount += 1;
-      } else if (groupingChars.has(character)) {
-        if (seenGroup && currentGroupLength !== 3) return invalid;
-        if (!seenGroup && (buffer.length < 1 || buffer.length > 3)) return invalid;
-        seenGroup = true;
-        currentGroupLength = 0;
-      } else {
-        return invalid;
-      }
+      if (/^[0-9]$/.test(character)) buffer += character;
+      else if (groupingChars.has(character)) {
+        if (!buffer) return invalid;
+        groups.push(buffer);
+        buffer = "";
+      } else return invalid;
     }
-    if (!seenGroup || currentGroupLength !== 3 || groupDigitsCount === 0) return invalid;
-    wholeDigits = buffer;
+    if (!buffer || !groups.length) return invalid;
+    groups.push(buffer);
+
+    // Inspect groups from the right; the first (leftmost) may be shorter.
+    for (let index = 0; index < groups.length; index++) {
+      const size = groupWidths[Math.min(index, groupWidths.length - 2)] ?? 3;
+      const actual = groups[groups.length - 1 - index]!.length;
+      if (index === groups.length - 1 ? actual > size : actual !== size) return invalid;
+    }
+    wholeDigits = groups.join("");
   }
   let fractionDigits = fractionText === null ? "" : fractionText;
   const precision = Number.isInteger(decimalPlaces) && decimalPlaces >= 0 && decimalPlaces <= 8 ? decimalPlaces : 0;
@@ -170,25 +178,17 @@ export function parseMoneyInput(text: string, culture: string, decimalPlaces: nu
 
 /** Number of digit characters (in any supported script) before the caret. */
 export function moneyCaretDigitCount(text: string, caret: number): number {
-  const normalized = toAsciiNumberDigits(text);
-  let count = 0;
-  for (let index = 0; index < Math.min(caret, normalized.length); index += 1) {
-    if (normalized[index]! >= "0" && normalized[index]! <= "9") count += 1;
-  }
-  return count;
+  return [...text.slice(0, Math.max(0, caret))].filter(character => decimalDigit.test(character)).length;
 }
 
 /** Offset in display text right after `digits` digit characters (never inside a group separator). */
 export function moneyCaretForDigitCount(display: string, digits: number): number {
   if (digits <= 0) return 0;
-  const normalized = toAsciiNumberDigits(display);
   let seen = 0;
-  for (let index = 0; index < normalized.length; index += 1) {
-    const character = normalized[index]!;
-    if (character >= "0" && character <= "9") {
-      seen += 1;
-      if (seen === digits) return index + 1;
-    }
+  let offset = 0;
+  for (const character of display) {
+    offset += character.length;
+    if (decimalDigit.test(character) && ++seen === digits) return offset;
   }
   return display.length;
 }

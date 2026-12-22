@@ -61,3 +61,17 @@ test("UAT-03 U03: caret anchor counts digits, not group separators", () => {
   assert.equal(parsed.canonical, "1200000");
   assert.equal(moneyCaretForDigitCount(formatMoneyInput(parsed.canonical, "en-US"), digits), 5);
 });
+
+
+test("registry culture with non-Latin digits and secondary grouping round-trips without changing precision", () => {
+  const culture = "hi-IN-u-nu-deva";
+  const displayed = formatMoneyInput("1234567.50", culture);
+  assert.equal(displayed, "१२,३४,५६७.५०");
+  assert.deepEqual(parseMoneyInput(displayed, culture, 2), { valid: true, canonical: "1234567.5" });
+  assert.equal(parseMoneyInput("१,२३४,५६७", culture, 2).valid, false);
+  assert.equal(parseMoneyInput(displayed, culture, 0).valid, false);
+  const astral = formatMoneyInput("1234", "en-US-u-nu-mathbold");
+  assert.equal(moneyCaretForDigitCount(astral, 1), 2);
+  assert.equal(moneyCaretDigitCount(astral, 2), 1);
+  assert.deepEqual(parseMoneyInput(astral, "en-US-u-nu-mathbold", 0), { valid: true, canonical: "1234" });
+});

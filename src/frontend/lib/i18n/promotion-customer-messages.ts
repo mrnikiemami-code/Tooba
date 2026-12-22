@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 /** Central customer-target text resources; language availability is owned by the registry. */
 const fa = {
   customerTargetTitle: "مشتریان مشمول کمپین",
@@ -232,8 +233,7 @@ const en: typeof fa = {
 const resources: Readonly<Record<string, typeof fa>> = { fa, en };
 
 export function promotionCustomerMessagesFor(culture: string) {
-  const locale = new Intl.Locale(culture);
-  return resources[locale.baseName] ?? resources[locale.language] ?? en;
+  return resolvePromotionResources(culture, "customer", resources, en);
 }
 
 export function customerTargetText(template: string, value: string | number) {

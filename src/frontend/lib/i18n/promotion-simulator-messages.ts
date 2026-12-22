@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 /**
  * TOOBA-S11-A FINAL UI PREVIEW — central resources for the simulator and its 20 sample scenarios.
  * Registry culture resolution with en fallback; no feature-local dictionary.
@@ -434,6 +435,5 @@ const ru: PromotionSimulatorMessages = {
 const resources: Readonly<Record<string, PromotionSimulatorMessages>> = { fa, en, ru };
 
 export function promotionSimulatorMessagesFor(culture: string): PromotionSimulatorMessages {
-  const locale = new Intl.Locale(culture);
-  return resources[locale.baseName] ?? resources[locale.language] ?? en;
+  return resolvePromotionResources(culture, "simulator", resources, en);
 }

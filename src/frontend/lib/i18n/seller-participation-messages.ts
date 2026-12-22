@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 import type { RegistryLocaleDefinition } from "./registry-locale-model.ts";
 
 /** رشته‌های مرکزی صندوق درخواست‌های مشارکت فروشنده (FA/EN/RU). */
@@ -574,8 +575,7 @@ const resources: Readonly<Record<string, SellerParticipationMessages>> = { fa, e
 
 /** The registry's culture selects copy; unsupported resource languages use the standard fallback. */
 export function sellerParticipationMessagesFor(culture: string): SellerParticipationMessages {
-  try { return resources[new Intl.Locale(culture).language] ?? en; }
-  catch { return en; }
+  return resolvePromotionResources(culture, "participation", resources, en);
 }
 
 export function sellerParticipationStatusLabel(status: string, culture: string): string {

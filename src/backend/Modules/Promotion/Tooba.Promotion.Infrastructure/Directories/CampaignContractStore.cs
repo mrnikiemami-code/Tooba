@@ -482,10 +482,25 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var agreement = NormalizeAgreement(request.AgreementRef);
         if (agreement is { Length: > 128 }) Invalid();
 
+        // Only this operation may address a platform campaign by an authenticated supplier.
+        // The normal campaign scope and every other authoring/read operation remain unchanged.
+        if (actor.ActorUserId == Guid.Empty
+            || (actor.SellerChannel && (actor.AuthenticatedSellerPartyId is not { } seller
+                || seller == Guid.Empty || scope.CallerSellerId != seller)))
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        var canAddressPlatformGift = actor.SellerChannel
+            && edition?.Current?.Edition == ToobaEdition.Marketplace;
+        var externalSupplier = false;
+        var supplierVerified = false;
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
-            var campaign = await RequireCampaignAsync(scope, true, token);
+            var campaign = canAddressPlatformGift
+                ? await db.Set<CommercialCampaign>().SingleOrDefaultAsync(x => x.CampaignId == scope.CampaignId
+                    && (x.SellerPartyId == scope.CallerSellerId || x.SellerPartyId == null), token)
+                    ?? throw new ContractOperationException(PromotionErrorCodes.Missing)
+                : await RequireCampaignAsync(scope, true, token);
+            externalSupplier = canAddressPlatformGift && campaign.SellerPartyId is null;
             if (campaign.Revision != request.ExpectedRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
             var latest = await db.Set<CampaignContractRevision>()
@@ -529,6 +544,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     || authenticatedSeller == Guid.Empty || authenticatedSeller != supplierId
                     || (scope.CallerSellerId is { } scopeSeller && scopeSeller != authenticatedSeller))
                     throw ContractRejected();
+                // Scope admission alone is never authorization. The exact gift reference,
+                // persisted supplier where present, and effective benefit funding have now
+                // been independently checked against the authenticated seller.
+                supplierVerified = true;
                 authorityPartyId = supplierId;
                 approvedByPartyId = supplierId;
             }
@@ -579,6 +598,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 rows.TierGifts, rows.Plans, rows.Allocations, rows.Valuations, rows.Limits, rows.BenefitCaps,
                 rows.TierCaps, rows.FunderLimits);
             return ToSnapshot(campaign, latest, snapshotDocument);
+        }
+        catch (ContractOperationException) when (externalSupplier && !supplierVerified)
+        {
+            // Do not disclose a foreign platform campaign's revision, gift, funding or
+            // validation state before proving ownership of this exact valuation.
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
         }
         catch (Exception ex) when (ex is DbUpdateConcurrencyException
             || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation } }

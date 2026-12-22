@@ -16,7 +16,7 @@ export function useCustomerTargetPresentation(locale: PreviewLocale) {
     culture: metadata.culture,
     direction: metadata.direction,
     calendar: metadata.calendar,
-    resourceLocale: metadata.language === "fa" ? "fa" as const : "en" as const,
+    resourceLocale: legacyResourceLocaleForCulture(metadata.culture),
     copy: promotionCustomerMessagesFor(metadata.culture),
   }), [metadata]);
 }

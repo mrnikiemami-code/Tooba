@@ -1,0 +1,18 @@
+{
+  "base": "722bfc7bc6fd47196672fb5cf4fef64f6a1a60b9",
+  "branch": "opencode/iso-agents-002",
+  "scope": "S11 valuation approval and promotion multilingual corrections; no S12/S13",
+  "requirements": ["S11.07", "AQ-01"],
+  "acceptance": "NOT_RUN",
+  "automaticNextImplementationTask": "NONE",
+  "status": "SOURCE_CORRECTIONS_RUNTIME_VALIDATION_REQUIRED",
+  "focusedTests": {"passed": 23, "failed": 0, "environment": "exact remote source extract, Node 24"},
+  "aq": {"AQ-01":"NOT_RUN","AQ-02":"NOT_RUN","AQ-03":"NOT_RUN","AQ-04":"NOT_RUN","AQ-05":"NOT_RUN","AQ-06":"NOT_RUN","AQ-07":"NOT_RUN","AQ-08":"NOT_RUN"},
+  "backendTests": "NOT_RUN",
+  "typecheck": "NOT_RUN",
+  "architectureGuard": "NOT_RUN",
+  "build": "NOT_RUN",
+  "browserUat": "OWNER_DEFERRED",
+  "marketplaceActorPartyBinding": "DEV_PROOF_BLOCKED_UNTIL_REAL_BINDING_VERIFIED",
+  "externalSupplierApiProof": "NOT_RUN"
+}

@@ -1,4 +1,5 @@
-﻿import type { Locale } from "./locale.ts";
+﻿import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
+import type { Locale } from "./locale.ts";
 
 /**
  * رشته‌های chrome مشترک fa/en.
@@ -264,6 +265,5 @@ const promotionReferenceResources: Readonly<Record<string, typeof faPromotionRef
   en: enPromotionReferenceMessages,
 };
 export function promotionReferenceMessagesFor(culture: string) {
-  const locale = new Intl.Locale(culture);
-  return promotionReferenceResources[locale.baseName] ?? promotionReferenceResources[locale.language] ?? enPromotionReferenceMessages;
+  return resolvePromotionResources(culture, "reference", promotionReferenceResources, enPromotionReferenceMessages);
 }

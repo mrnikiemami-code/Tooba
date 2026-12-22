@@ -1,3 +1,4 @@
+import { resolvePromotionResources } from "./promotion-resource-resolver.ts";
 /**
  * TOOBA-S11 — resource keys for the operational partner reference combobox and the campaign
  * contract workspace. Resolved from the active Language Registry culture with en fallback,
@@ -609,8 +610,7 @@ const ru: PartnerReferenceMessages = {
 const resources: Readonly<Record<string, PartnerReferenceMessages>> = { fa, en, ru };
 
 export function partnerReferenceMessagesFor(culture: string): PartnerReferenceMessages {
-  const locale = new Intl.Locale(culture);
-  return resources[locale.baseName] ?? resources[locale.language] ?? en;
+  return resolvePromotionResources(culture, "partner", resources, en);
 }
 
 const contractOptions: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -621,8 +621,7 @@ const contractOptions: Readonly<Record<string, Readonly<Record<string, string>>>
 
 /** Wire tokens remain internal; use the same registry culture and fallback as other contract copy. */
 export function contractOptionLabel(culture: string, token: string | null): string {
-  const locale = new Intl.Locale(culture);
-  const entries = contractOptions[locale.baseName] ?? contractOptions[locale.language] ?? contractOptions.en;
+  const entries = resolvePromotionResources(culture, "options", contractOptions, contractOptions.en);
   return (token && entries?.[token]) || partnerReferenceMessagesFor(culture).contractUnknownOption;
 }
 
@@ -664,7 +663,6 @@ const contractBlockers: Readonly<Record<string, Readonly<Record<string, string>>
 
 /** Localized blocker text for server gate codes; unknown future codes fall back to the code. */
 export function contractBlockerLabel(culture: string, code: string): string {
-  const locale = new Intl.Locale(culture);
-  const entries = contractBlockers[locale.baseName] ?? contractBlockers[locale.language] ?? contractBlockers.en;
+  const entries = resolvePromotionResources(culture, "blockers", contractBlockers, contractBlockers.en);
   return entries?.[code] ?? code;
 }

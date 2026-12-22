@@ -1,5 +1,6 @@
 "use client";
 
+import { promotionCurrencyReferenceLabel } from "../../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, Field, Input } from "../../../../design-system";
@@ -505,9 +506,8 @@ export function PromotionDesignPreviewScreen({ownerContext = {kind:"marketplace-
   }
   const errors = draft && mode === "edit" ? validation() : [];
   // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
-  const currencyLabel = draft?.currencyCode
-    ? currencies.find((row) => row.code === draft.currencyCode)?.[registry.locale.language === "fa" ? "nativeName" : "englishName"] ?? draft.currencyCode
-    : "";
+  const currencyReference = currencies.find((row) => row.code === draft?.currencyCode);
+  const currencyLabel = currencyReference ? promotionCurrencyReferenceLabel(registry.locale.culture, currencyReference) : draft?.currencyCode ?? "";
   const save = () => {
     if (!draft || mode !== "edit") return;
     if (errors.length) { setNotice(errors.join(" • ")); return; }

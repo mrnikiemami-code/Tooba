@@ -1,12 +1,10 @@
 /** Route-local typed read adapters; authority and paging remain in owning modules. */
-import { previewLanguage } from "./preview-model-language.ts";
+import { promotionCurrencyReferenceLabel, promotionWeekdayReferences } from "../../../../lib/i18n/promotion-resource-resolver.ts";
 import { queryAdminOffersGrid, loadAdminOfferCurrencies } from "../../offers/admin-offer-api";
 import { loadOneLevelCatalog } from "../../shipping-services/flat-method-catalog-api.ts";
 import { loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE } from "../../../../features/admin-promotions";
 import { getProductVariantEditorState } from "../../catalog-attribute-api";
 import { loadPaymentMethods } from "../../../../features/admin-payment-methods";
-import { previewFieldOptions } from "./preview-fixtures.ts";
-import { previewOptionLabel } from "./preview-i18n.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
 
 export const REFERENCE_PAGE_SIZE = PROMOTION_REFERENCE_PAGE_SIZE;
@@ -18,7 +16,6 @@ const localPage = (rows: OwnerRef[], query: string, page: number, source: Refere
 };
 
 export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: string, languageId?: string, sellerId?: string): Promise<ReferencePage> {
-  const fa = previewLanguage(locale) === "fa";
   const grid = { page, pageSize: REFERENCE_PAGE_SIZE, search: query, sorts: [], filters: {} };
   // sellerId identifies the separate condition scope; reference listing does not prove that seller's entitlement.
   void sellerId;
@@ -57,7 +54,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
   if (kind === "currency") {
     const rows = await loadAdminOfferCurrencies();
     if (!rows.length) throw new Error("reference-unavailable");
-    return localPage(rows.map(row => ref(row.code, (fa ? row.nativeName : row.englishName) + " · " + row.code)), query, page, "reference");
+    return localPage(rows.map(row => ref(row.code, promotionCurrencyReferenceLabel(locale,row) + " · " + row.code)), query, page, "reference");
   }
   if (kind === "payment") {
     const result = await loadPaymentMethods(false);
@@ -68,9 +65,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     return loadPromotionReferencePage("market",query,page);
   }
   if(kind !== "weekday") throw new Error("reference-unavailable");
-  const options = previewFieldOptions("dayOfWeek");
-  const ordered = !fa ? [...options.slice(2), ...options.slice(0, 2)] : options;
-  return localPage(ordered.map(row => ref(row.id,previewOptionLabel(row.labels,locale))),query,page,"reference");
+  return localPage(promotionWeekdayReferences(locale).map(row => ref(row.id,row.label)),query,page,"reference");
 }
 
 /** A source product is only used to browse canonical axis definitions/options, not as a hidden predicate. */
@@ -98,7 +93,7 @@ export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly 
   if(kind==="currency"){
     const rows=await loadAdminOfferCurrencies();
     if(!rows.length)throw new Error("reference-unavailable");
-    return rows.filter(row=>ids.includes(row.code)).map(row=>ref(row.code,(previewLanguage(locale) === "fa"?row.nativeName:row.englishName)+" · "+row.code));
+    return rows.filter(row=>ids.includes(row.code)).map(row=>ref(row.code,promotionCurrencyReferenceLabel(locale,row)+" · "+row.code));
   }
   if(kind==="payment"){
     const result=await loadPaymentMethods(false);

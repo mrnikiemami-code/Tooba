@@ -1,6 +1,6 @@
 "use client";
 
-import { previewLanguage } from "./preview-model-language.ts";
+import { promotionCurrencyReferenceLabel } from "../../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useState } from "react";
 import { Badge, Button, Card, Field, Input, SearchableSelect, Select, Textarea } from "../../../../design-system";
@@ -91,7 +91,6 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
  onPatch:(patch:Partial<PreviewCampaign>)=>void; onDescriptionChange:(value:string)=>void;
  ownerContext:PreviewOwnerContext; currencies:readonly AdminOfferCurrencyOption[]; currencyStatus:"loading"|"ready"|"unavailable"; onRetryCurrencies:()=>void;
 }) {
-  const fa=previewLanguage(locale) === "fa";
   const registry=useRegistryLocale();
   const previewMessagesForRegistry=promotionPreviewMessagesFor(registry.locale.culture);
   const languages=registry.languages.filter(row=>row.active);
@@ -137,7 +136,7 @@ export function PreviewBasic({campaign, description, locale, messages, onPatch, 
         </div>
         <div className="min-w-0 space-y-1">
           <span className="block text-sm font-medium">{messages.currencyLabel} *</span>
-          <SearchableSelect label={messages.currencyLabel} placeholder={promotionPreviewOwnerText(locale, "selectCurrency")} searchLabel={promotionPreviewOwnerText(locale, "searchCurrency")} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:(fa?row.nativeName:row.englishName)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>{if(!currencyLocked)onPatch({currencyCode:code});}} disabled={currencyStatus!=="ready"||currencyLocked} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
+          <SearchableSelect label={messages.currencyLabel} placeholder={promotionPreviewOwnerText(locale, "selectCurrency")} searchLabel={promotionPreviewOwnerText(locale, "searchCurrency")} emptyLabel={messages.choiceEmpty} value={currency} options={currencies.map(row=>({value:row.code,label:promotionCurrencyReferenceLabel(registry.locale.culture,row)+" — "+row.code,searchText:row.code+" "+row.nativeName+" "+row.englishName}))} onChange={code=>{if(!currencyLocked)onPatch({currencyCode:code});}} disabled={currencyStatus!=="ready"||currencyLocked} loading={currencyStatus==="loading"} fitViewport testId="promotion-preview-currency" />
           <p className="text-xs text-muted">{previewMessagesForRegistry.basicCurrencyHint}</p>
           {currencyLocked?<p className="text-xs text-muted" data-testid="promotion-preview-currency-locked">{previewMessagesForRegistry.basicCurrencyLocked}</p>:null}
           {currencyStatus==="unavailable"?<div className="flex items-center gap-2 text-xs text-muted"><span>{promotionPreviewOwnerText(locale, "currencyReferenceUnavailable")}</span><Button type="button" tone="ghost" onClick={onRetryCurrencies}>{promotionPreviewOwnerText(locale, "retry")}</Button></div>:null}

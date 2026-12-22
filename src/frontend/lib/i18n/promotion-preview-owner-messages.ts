@@ -1,3 +1,4 @@
+import { resolvePromotionText } from "./promotion-resource-resolver.ts";
 /** Promotion authoring-only copy; culture is provided by the active registry.
  * Legacy selectors, conditions, and shell copy share this typed catalog. */
 const messages = {
@@ -193,7 +194,6 @@ const messages = {
 } as const;
 export type PromotionPreviewOwnerMessageKey = keyof typeof messages;
 export function promotionPreviewOwnerText(culture: string, key: PromotionPreviewOwnerMessageKey): string {
-  const language = new Intl.Locale(culture).language;
   const entry = messages[key];
-  return language === "fa" ? entry.fa : language === "ru" ? entry.ru : entry.en;
+  return resolvePromotionText(culture, "owner", key, entry, entry.en);
 }
