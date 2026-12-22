@@ -291,6 +291,14 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var advancingTerms = nextStatus is CampaignContractLifecycles.Confirmed
                 or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active;
             var document = await ReadDocumentAsync(revision, token, verifyFingerprint: advancingTerms);
+            if (nextStatus == CampaignContractLifecycles.Confirmed)
+            {
+                if (RequiresSellerParticipation(campaign)
+                    && (revision.ParticipationDeadline is not { } deadline
+                        || deadline <= now || deadline >= revision.EffectiveFrom))
+                    throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
+                await ValidateFrozenReferencesAsync(revision, document, token);
+            }
             // Contract confirmation freezes terms, but does not manufacture seller consent.
             // The existing participation workflow cannot yet accept these contract terms; keep its
             // owner gate closed instead of treating an empty/stale request set as authorization.
@@ -305,9 +313,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     : PromotionErrorCodes.ActivateRejected;
                 try
                 {
-                    var eligible = await ResolveEligiblePartnersAsync(PartnerIdsOf(document), token);
-                    CampaignContractRules.ValidateDocument(document, revision.SellerPartyId, eligible);
-                    CampaignContractRules.RequireUnapprovedGiftValuations(document);
+                    await ValidateFrozenReferencesAsync(revision, document, token);
                     await ValidateExternalFactsAsync(document, token);
                 }
                 catch (ContractOperationException)
@@ -392,11 +398,13 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             foreach (var offerId in targetOfferIds)
                 if (!resolved.TryGetValue(offerId, out var target) || target is null
                     || target.Status != OfferStatus.Active
+                    || target.SellerPartyId == Guid.Empty
+                    || (campaignSellerPartyId is { } owner && target.SellerPartyId != owner)
                     || !capabilities.TryGetValue(offerId, out var sale) || !sale.Exists || !sale.SaleCapable)
                     Invalid();
             foreach (var offerId in giftOfferIds)
             {
-                if (!resolved.TryGetValue(offerId, out var offer) || offer.SellerPartyId == Guid.Empty)
+                if (!resolved.TryGetValue(offerId, out var offer) || offer is null || offer.SellerPartyId == Guid.Empty)
                     Invalid();
                 offerSuppliers[offerId] = offer.SellerPartyId;
             }
@@ -432,6 +440,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     && resolvedBundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision),
                         out var definition))
                 {
+                    if (campaignSellerPartyId is { } owner && definition.SellerPartyId != owner) Invalid();
                     var expectedMode = definition.CompositionMode == BundleCompositionMode.FixedAllOf
                         ? "fixed_all_of" : "choose_n";
                     if (!string.Equals(b.BundleCompositionMode, expectedMode, StringComparison.Ordinal)) Invalid();
@@ -440,6 +449,26 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         }
 
         return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles);
+    }
+
+    // A reference that was valid in the draft can be revoked or change supplier before confirmation.
+    // Do not advance a frozen document using different supplier facts from the original save.
+    private async Task ValidateFrozenReferencesAsync(CampaignContractRevision revision,
+        CampaignContractDocument document, CancellationToken token)
+    {
+        var references = await ResolveReferencesAsync(document, revision.SellerPartyId, token);
+        var storedGifts = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
+            .Where(x => x.RevisionId == revision.RevisionId).ToArrayAsync(token);
+        foreach (var gift in storedGifts)
+        {
+            Guid? supplier = null;
+            if (gift.OfferId is { } offerId && references.OfferSuppliers.TryGetValue(offerId, out var seller))
+                supplier = seller;
+            else if (gift.BundleId is { } bundleId && gift.BundleRevision is { } bundleRevision
+                && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle))
+                supplier = bundle.SellerPartyId;
+            if (supplier is null || supplier != gift.SupplierPartyId) Invalid();
+        }
     }
 
     private async Task ValidateExternalFactsAsync(CampaignContractDocument document, CancellationToken token)

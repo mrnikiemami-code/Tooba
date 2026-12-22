@@ -184,6 +184,14 @@ public sealed class CampaignContractStoreTests
         Assert.Equal(OfferSeller, storedGift.SupplierPartyId);
         Assert.Equal(Offer, storedGift.OfferId);
 
+        // A changed supplier must not silently become the authority for the previously saved gift.
+        facts.Offers[Offer] = OfferReference(Offer, OtherParty);
+        var changedSupplier = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, changedSupplier.Code);
+        Assert.Equal("draft", (await store.GetAsync(scope, default)).Lifecycle);
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+
         await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
         var published = await store.TransitionAsync(scope, 3, draft.RevisionId!.Value, "published", null, null,
             default);

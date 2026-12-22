@@ -99,6 +99,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
     const loaded = createContractDraftFromSnapshot(next);
     baselineDraft.current = JSON.stringify(loaded);
     setDraft(loaded);
+    setOverridePick("");
   };
   const load = () => run(async active => {
     const next = await api.read(campaignId);
@@ -269,7 +270,14 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
         expectedRevision, revisionId, nextStatus, reason: reason.trim() || null,
       });
       if (!active()) return;
-      apply(result.snapshot);
+      const reloaded = await api.read(campaignId);
+      if (!active()) return;
+      if (reloaded.campaignRevision !== result.snapshot.campaignRevision
+          || reloaded.revisionId !== result.snapshot.revisionId
+          || reloaded.lifecycle !== result.snapshot.lifecycle
+          || reloaded.termsFingerprint !== result.snapshot.termsFingerprint)
+        throw new Error(copy.contractConflict);
+      apply(reloaded);
       setReason("");
     });
   };
@@ -466,7 +474,7 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
               <option key={benefit.benefitId} value={benefit.benefitId}>{"#" + (index + 1) + " " + optionLabel(benefit.family ?? benefit.form)}</option>)}
           </Select>
         </Field>
-        <Button type="button" tone="secondary" disabled={busy || !overridePick}
+        <Button type="button" tone="secondary" disabled={busy || !remainingOverrides.some(({ benefit }) => benefit.benefitId === overridePick)}
           onClick={() => { addOverridePlan(overridePick); setOverridePick(""); }}>{copy.contractPlanAddOverride}</Button>
       </div>
     </section>

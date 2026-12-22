@@ -35,6 +35,13 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             if (campaign.SellerPartyId != scope.CallerSellerId || campaign.SellerPartyId.HasValue)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
 
+            // The legacy endpoint accepts a client-authored ScopeSpec/fingerprint. It cannot issue
+            // participation letters for an S11 contract revision. That workflow must derive both
+            // from the immutable contract and owning server-side selection, not this request.
+            if (await db.Set<CampaignContractRevision>().AsNoTracking()
+                .AnyAsync(x => x.CampaignId == campaign.CampaignId, token))
+                throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+
             // Idempotent replay: an exact re-confirm of the confirmed revision contacts no one again.
             if (campaign.IsConfirmationReplay(request.ExpectedRevision, request.ResponseDeadline, fingerprint))
             {
