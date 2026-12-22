@@ -484,12 +484,14 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
         // Only this operation may address a platform campaign by an authenticated supplier.
         // The normal campaign scope and every other authoring/read operation remain unchanged.
-        if (actor.ActorUserId == Guid.Empty
-            || (actor.SellerChannel && (actor.AuthenticatedSellerPartyId is not { } seller
-                || seller == Guid.Empty || scope.CallerSellerId != seller)))
+        if (actor.ActorUserId == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.Missing);
         var canAddressPlatformGift = actor.SellerChannel
             && edition?.Current?.Edition == ToobaEdition.Marketplace;
+        if (actor.SellerChannel && !canAddressPlatformGift
+            && (actor.AuthenticatedSellerPartyId is not { } scopedSeller
+                || scopedSeller == Guid.Empty || scope.CallerSellerId != scopedSeller))
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
         var externalSupplier = false;
         var supplierVerified = false;
         try

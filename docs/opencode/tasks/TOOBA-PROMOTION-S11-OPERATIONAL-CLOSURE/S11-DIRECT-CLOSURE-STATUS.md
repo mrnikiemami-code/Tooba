@@ -1,14 +1,17 @@
-# S11 operational closure — last-handoff continuation evidence record (required SHA `335bd523e`)
+# S11 operational closure — final correction continuation evidence record
 
-Status: **`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`** — final continuation closed items 1–4 of the
-remaining S11 list (Catalog bundle references against real DEV API, seller-visible trilingual
-conditions incl. all-items/exclusion, authenticated DEV proof of save/edit/consent/decline/exclusion
-and gift capability, and the stale migration-guard assertion) with one explicitly recorded residual
-DEV-fixture blocker: marketplace gift-valuation approval returns `400 promotion.contract.transition_rejected`
-because the DEV admin actor has no linked Party for `FindPartyIdByUserIdAsync` (see §6). No failed
-check is labelled PASS. S11 is NOT architect-accepted; S12/S13 were NOT entered.
+Status: **BLOCKED — architect acceptance is NOT reported and `STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`
+is NOT emitted.** This continuation (on top of required architect SHA
+`0eecf81a19503c78b0259ba3e19d9970059c6dbc`) closed the architect correction plan's valuation-lane
+supplier proof, the correction gates, the final Fast Build and the Marketplace runtime preparation,
+but the marketplace-funded valuation lane remains blocked by a live DEV identity-data gap: no real
+Marketplace operator Party binding exists for the DEV admin actor (`admin-actor@tooba.local`, user
+`01a22980-a6ef-7000-9f35-a7ad86d995d2`). Per architect correction, no UserId substitution, invented
+Party, expanded permission or funding-authority change was made. No failed check is labelled PASS.
+S12/S13 were NOT entered. Current detail is in §9; §1–§8 are the historical record of the earlier
+continuation on required SHA `335bd523e99371b714c28e77d99568a858b4f53d`.
 
-Branch: `opencode/iso-agents-002`. Required HEAD: `335bd523e99371b714c28e77d99568a858b4f53d`
+Branch: `opencode/iso-agents-002`. Required architect SHA: `0eecf81a19503c78b0259ba3e19d9970059c6dbc`
 (preserved; this continuation starts on that commit and adds one delivery commit on top). Date:
 2026-12-22 UTC.
 
@@ -278,3 +281,56 @@ edited, no DB was modified by this continuation.
   `s11-contract-check.mjs`, `deploy-host.mjs`, `explore-dev.mjs`, `probe-host.mjs`, `read-log.mjs`, and
   this status document), committed explicitly by name; all foreign dirty/untracked files remain
   unstaged.
+
+## 9. Final correction continuation (2026-12-22 06:00–06:25 UTC, on top of `0eecf81a19503c78b0259ba3e19d9970059c6dbc`)
+
+- Source change: `CampaignContractStore.ApproveGiftValuationAsync` — the early `Missing` guard for
+  seller-channel scope/auth mismatch is now applied only when `!canAddressPlatformGift`, so an
+  authenticated Marketplace supplier can address a platform-owned campaign in the Marketplace edition
+  through this single valuation operation; every other scope/auth check is unchanged (diff 5+/3−; the
+  rest of the correction — platform-owned query, `externalSupplier` catch to `Missing`, exact supplier
+  binding, admin real-Party binding via `IPartyActorLookup`, Marketplace edition check — was already
+  present in the required SHA).
+- Multilingual architecture preserved unchanged (language packs data-only, central registry owns
+  culture, generic resolver, existing money input).
+- Gates (fenced runner, fresh receipts after the source change):
+  - Backend build `R20261222061013-abbbe66d` PASS.
+  - Promotion focused tests `R20261222061029-caa2e1a6` PASS 19/0/0.
+  - i18n focused suites `R20261222061046-9d55dfda` PASS 25/0/0.
+  - Customer audience i18n `R20261222061102-5b54c036` PASS 1/0/0.
+  - Frontend typecheck `R20261222061118-b6fe2cb6` PASS.
+  - AQ boundary (architecture boundary controls) `R20261222061203-0bab3ee3` PASS 8/0/0.
+  - Frontend architecture guards `R20261222061207-9571cf5f`: **8 pass / 3 fail — exact legacy
+    baseline only** (`FE-FOLDER-001`: 23 legacy flat `app/admin` files; `FE-FOLDER-002`: 9 legacy
+    `admin-api` exports; `FE-SIZE`: 15 legacy oversized files; none in S11 promotion paths). Offender
+    IDs match the pre-existing baseline exactly; no guard was relaxed.
+  - Host stop / deploy / Marketplace switch / smoke: `R20261222061232-77e7671b`,
+    `R20261222061236-fd172cc2` (700 files; hostSha
+    `0F109B03391B69B768BC9C5AFCFA81ECA776D28773492636047E4C8756F86051`), `R20261222061359-a431c292`,
+    `R20261222061404-ce3c8297`.
+  - Official final Fast Build `R20261222062520-5689a33f` PASS exit 0 (75.2 s).
+  - Next restart: stop `R20261222062401-ba69f4bb`, start background task `bn3bbyghs`.
+  - Smoke: Host `R20261222062536-3f5e4855` status 200; Next
+    `http://127.0.0.1:3000/fa/admin/promotions/campaigns` `R20261222062539-7ebfe723` status 200.
+- Authenticated DEV valuation-lane proof (`s11-final-correction-proof.mjs`, existing DEV identities
+  only; no Party created or linked): `R20261222062245-a05d1fa0` PASS. Temporary diagnostic
+  `s11-final-diag.mjs` was removed (`R20261222062341-3717c014`) and is not delivered.
+  - Lane 2 — supplier-funded platform-owned pending gift, actual supplier (`01a22980-af8c-7000-898f-2de6244022d9`):
+    admin create 201, save 200 revision 2. Five negatives all refused with `404 promotion.missing`
+    and admin snapshot byte-identical before/after (different supplier, wrong valuation/gift, wrong
+    benefit, stale revision, wrong funding authority `marketplace`). Positive seller-channel
+    approval: `204`, body length 0, no contract/campaign/gift/valuation text disclosed. Admin
+    independent reread: 200, revision 3, terms fingerprint changed, valuation `valued`, authority
+    `supplier`, `authorityPartyId` and `approvedByPartyId` = supplier party, amount 45000 IRR,
+    basis `per_unit`, validity 30 days, agreementRef `S11-FC-PROOF` (`lane2AdminRereadMatches` all
+    true).
+  - Lane 1 — marketplace-funded platform-owned pending gift, admin approval: create 201 / save 200
+    (valuation `pending_supplier`), admin approval `400 promotion.contract.transition_rejected`,
+    admin reread unchanged (revision 2, `pending_supplier`). **Remaining blocker:** no real
+    unambiguous Marketplace operator Party binding exists in existing DEV — `admin-actor@tooba.local`
+    has no `user_party_link` or membership and no operator Party exists. No UserId substitution,
+    invented Party, expanded permission or funding-authority change was made.
+- Delivery scope (explicit paths only): modified
+  `src/backend/Modules/Promotion/Tooba.Promotion.Infrastructure/Directories/CampaignContractStore.cs`;
+  new `s11-final-correction-proof.mjs`; this status document. All foreign dirty/untracked files
+  preserved and unstaged.
