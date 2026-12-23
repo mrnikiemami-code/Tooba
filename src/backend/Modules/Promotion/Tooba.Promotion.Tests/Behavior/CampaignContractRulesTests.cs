@@ -58,7 +58,7 @@ public sealed class CampaignContractRulesTests
     }
 
     [Fact]
-    public void Marketplace_defines_gift_value_only_when_it_funds_the_same_gift_benefit()
+    public void Marketplace_defines_gift_reference_offer_only_when_it_funds_the_same_gift_benefit()
     {
         var platformFunded = new[] { new FundingAllocationInput(Guid.NewGuid(), "platform", null, null) };
         var sellerFunded = new[] { new FundingAllocationInput(Guid.NewGuid(), "seller", null, null) };
@@ -67,31 +67,42 @@ public sealed class CampaignContractRulesTests
             new FundingAllocationInput(Guid.NewGuid(), "platform", null, 4000),
             new FundingAllocationInput(Guid.NewGuid(), "partner", Partner, 6000),
         };
-        Assert.Equal("marketplace", CampaignContractRules.ExpectedGiftValuationAuthority(platformFunded));
-        Assert.Equal("supplier", CampaignContractRules.ExpectedGiftValuationAuthority(sellerFunded));
-        Assert.Equal("marketplace", CampaignContractRules.ExpectedGiftValuationAuthority(sharedPlatform));
+        Assert.Equal("marketplace", CampaignContractRules.ExpectedGiftOfferAuthority(platformFunded));
+        Assert.Equal("supplier", CampaignContractRules.ExpectedGiftOfferAuthority(sellerFunded));
+        Assert.Equal("marketplace", CampaignContractRules.ExpectedGiftOfferAuthority(sharedPlatform));
 
         var benefitId = Guid.NewGuid();
         var rowId = Guid.NewGuid();
-        var valuation = new GiftValuationInput(Guid.NewGuid(), benefitId, rowId, null, "valued", "marketplace",
-            null, "per_unit", 5000, "IRR", 30, "AGR-1", Now, Partner);
-        // Supplier-funded benefit override cannot claim marketplace valuation authority.
-        var document = Document(
-            GiftBenefit(benefitId, rowId, [valuation]),
+        var platformDocument = Document(GiftBenefit(benefitId, rowId),
+            [DefaultPlan(FundingPlan("platform"))]);
+        CampaignContractRules.ValidateDocument(platformDocument, Seller, new HashSet<Guid>());
+        var sellerOverride = Document(GiftBenefit(benefitId, rowId),
             [DefaultPlan(FundingPlan("platform")), OverridePlan(benefitId, FundingPlan("seller"))]);
+        CampaignContractRules.ValidateDocument(sellerOverride, Seller, new HashSet<Guid>());
+    }
+
+    [Fact]
+    public void Bundle_gift_rows_require_a_valid_reference_offer()
+    {
+        var benefitId = Guid.NewGuid();
+        var rowId = Guid.NewGuid();
+        var bundleId = Guid.NewGuid();
+        var missingReference = GiftBenefit(benefitId, rowId) with
+        {
+            Family = "gift_bundle",
+            GiftItems = [new GiftRowInput(rowId, "bundle", null, bundleId, 1, 1m)],
+        };
         var fault = Assert.Throws<ContractOperationException>(() =>
-            CampaignContractRules.ValidateDocument(document, Seller, new HashSet<Guid>()));
+            CampaignContractRules.ValidateDocument(Document(missingReference, [DefaultPlan(FundingPlan("platform"))]),
+                Seller, new HashSet<Guid>()));
         Assert.Equal(PromotionErrorCodes.CampaignValidation, fault.Code);
 
-        // Same valuation with supplier authority passes when the supplier funds that benefit (seller override),
-        // and marketplace authority passes under default platform funding.
-        var supplierFunded = Document(GiftBenefit(benefitId, rowId,
-            [valuation with { Authority = "supplier", ApprovedByPartyId = Seller }]),
-            [DefaultPlan(FundingPlan("platform")), OverridePlan(benefitId, FundingPlan("seller"))]);
-        CampaignContractRules.ValidateDocument(supplierFunded, Seller, new HashSet<Guid>());
-        var marketplaceValued = Document(GiftBenefit(benefitId, rowId, [valuation]),
-            [DefaultPlan(FundingPlan("platform"))]);
-        CampaignContractRules.ValidateDocument(marketplaceValued, Seller, new HashSet<Guid>());
+        var boundReference = missingReference with
+        {
+            GiftItems = [new GiftRowInput(rowId, "bundle", Offer, bundleId, 1, 1m)],
+        };
+        CampaignContractRules.ValidateDocument(Document(boundReference, [DefaultPlan(FundingPlan("platform"))]),
+            Seller, new HashSet<Guid>());
     }
 
     [Fact]
@@ -99,12 +110,12 @@ public sealed class CampaignContractRulesTests
     {
         var benefitId = Guid.NewGuid();
         var rowId = Guid.NewGuid();
-        var document = Document(GiftBenefit(benefitId, rowId, []), [DefaultPlan(SharedPlan(Partner, 6000))]);
+        var document = Document(GiftBenefit(benefitId, rowId), [DefaultPlan(SharedPlan(Partner, 6000))]);
         Assert.Throws<ContractOperationException>(() =>
             CampaignContractRules.ValidateDocument(document, Seller, new HashSet<Guid>()));
         CampaignContractRules.ValidateDocument(document, Seller, new HashSet<Guid> { Partner });
 
-        var duplicate = Document(GiftBenefit(benefitId, rowId, []), [DefaultPlan(new FundingPlanInput(
+        var duplicate = Document(GiftBenefit(benefitId, rowId), [DefaultPlan(new FundingPlanInput(
             Guid.NewGuid(), "campaign_default", null, "shared",
             [
                 new FundingAllocationInput(Guid.NewGuid(), "partner", Partner, 3000),
@@ -149,16 +160,16 @@ public sealed class CampaignContractRulesTests
     {
         var benefitId = Guid.NewGuid();
         var rowId = Guid.NewGuid();
-        var gift = Document(GiftBenefit(benefitId, rowId, []), [DefaultPlan(FundingPlan("platform"))]);
+        var gift = Document(GiftBenefit(benefitId, rowId), [DefaultPlan(FundingPlan("platform"))]);
         Assert.Empty(CampaignContractRules.PublishBlockers(gift));
         var activation = CampaignContractRules.ActivationBlockers(gift);
         Assert.Contains("GATE-GIFT-SUPPLY-VALUATION-CONTRACT", activation);
 
-        var partner = Document(GiftBenefit(benefitId, rowId, []), [DefaultPlan(SharedPlan(Partner, 6000))]);
+        var partner = Document(GiftBenefit(benefitId, rowId), [DefaultPlan(SharedPlan(Partner, 6000))]);
         Assert.Contains("GATE-PARTNER-MASTER-REGISTRY", CampaignContractRules.PublishBlockers(partner));
 
         var codeLimits = Limits("code", "save-10");
-        var coupon = Document(GiftBenefit(benefitId, rowId, []), [DefaultPlan(FundingPlan("platform"))], codeLimits);
+        var coupon = Document(GiftBenefit(benefitId, rowId), [DefaultPlan(FundingPlan("platform"))], codeLimits);
         Assert.Contains("GATE-COUPON-CODE-POLICY", CampaignContractRules.PublishBlockers(coupon));
         Assert.Equal("SAVE-10", CampaignContractRules.NormalizeCouponCode(codeLimits.CouponCode));
     }
@@ -201,14 +212,14 @@ public sealed class CampaignContractRulesTests
     private static BenefitInput PercentageBenefit(Guid benefitId, int bps = 1000) =>
         new(benefitId, "single", "percentage_off", null, null, null, "once", null, null, bps, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, [], [], [], [], [], [], []);
+            null, null, null, null, [], [], [], [], [], []);
 
-    private static BenefitInput GiftBenefit(Guid benefitId, Guid giftRowId, GiftValuationInput[] valuations) =>
+    private static BenefitInput GiftBenefit(Guid benefitId, Guid giftRowId) =>
         new(benefitId, "single", "gift_product", null, null, null, "once", null, null, null, null, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             null, null, null,
             [new GiftRowInput(giftRowId, "offer", Offer, null, null, 1m)],
-            [], [], [], [], [], valuations);
+            [], [], [], [], []);
 
     private static FundingPlanInput FundingPlan(string mode) =>
         mode == "platform"

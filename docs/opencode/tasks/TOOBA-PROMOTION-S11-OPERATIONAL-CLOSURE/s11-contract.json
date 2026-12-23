@@ -64,8 +64,8 @@
       "Every benefit belongs to one immutable campaign contract revision and has a stable benefit_id.",
       "Items tab is the sole purchase/discount goods scope for new authoring (PROMO-ITEM-SCOPE-001); legacy per-benefit targets are preserved read-only or require explicit repair.",
       "Monetary caps are persisted once in campaign_benefit_caps/campaign_tier_caps, never duplicated inside benefit parameters.",
-      "Gift identity and quantity are authored in Benefits only; gift valuation, suppliers, funding participants and shares belong to Funding (ADR-PROMOTION-GIFT-OFFER-AND-VALUATION).",
-      "No gift price or valuation field is stored on a benefit."
+      "Gift identity and quantity are authored in Benefits; every gift product or bundle row directly binds a valid reference Offer (offer_id); reference Offer authority, supplier, funding participants and shares belong to Funding (owner decision 2026-12-23; ADR-PROMOTION-GIFT-OFFER-AND-VALUATION).",
+      "No gift price or independent valuation field is stored on a benefit; the basis price is extracted from the reference Offer at draft→confirmed financial commitment finalization."
     ],
     "tieredForm": {
       "family": null,
@@ -137,7 +137,7 @@
         "approvedName": "GiftProduct",
         "form": "single",
         "typedParameters": [
-          {"name": "gift_items", "type": "array", "item": {"row_kind": "offer|bundle", "offer_id": "uuid|null", "bundle_id": "uuid|null", "bundle_revision": "bigint>=1|null", "quantity": "decimal>0", "supplier_party_id": "uuid|null"}, "nullable": false, "cardinality": "1..20 distinct typed rows (Offers + Bundles combined)", "note": "Canonical unified all-gifts benefit after owner amendment 2026-12-16; Offer and Bundle are equivalent selectable gift identities."},
+          {"name": "gift_items", "type": "array", "item": {"row_kind": "offer|bundle", "offer_id": "uuid", "bundle_id": "uuid|null", "bundle_revision": "bigint>=1|null", "quantity": "decimal>0", "supplier_party_id": "uuid|null"}, "nullable": false, "cardinality": "1..20 distinct typed rows (Offers + Bundles combined)", "note": "Canonical unified all-gifts benefit; offer_id is the required valid reference Offer for both offer and bundle rows (owner decision 2026-12-23); Offer and Bundle are equivalent selectable gift identities."},
           {"name": "receipt_mode", "type": "enum", "values": ["once", "repeating"], "nullable": false},
           {"name": "repeat_step", "type": "decimal", "nullable": true, "range": ">0", "requiredWhen": "receipt_mode=repeating", "note": "Completed eligible paid quantity per repetition; gifted quantity is excluded from qualification."},
           {"name": "repeat_cap", "type": "integer", "nullable": true, "range": ">=1", "requiredWhen": "never; optional cap when repeating"}
@@ -148,7 +148,7 @@
           "All selected rows are granted together with their own quantities; a Bundle counts as one row.",
           "Gift identities must be authorized gift-capable Offers or authoritative versioned Bundles; gift-only Offers need no sale price.",
           "Legacy automatic same-product gift mode is removed/invalid (P08 disposition superseded); no silent conversion.",
-          "Every gift row requires an approved authoritative valuation for its currency/quantity basis before activation.",
+          "Every gift row requires a valid authorized reference Offer directly attached; invalid or unauthorized reference Offers cannot attach.",
           "Gifted units never qualify for further gifts or repeat triggers."
         ]
       },
@@ -156,13 +156,13 @@
         "approvedName": "GiftBundle",
         "form": "single",
         "typedParameters": [
-          {"name": "gift_items", "type": "array", "item": {"row_kind": "bundle", "bundle_id": "uuid", "bundle_revision": "bigint>=1", "quantity": "decimal>0", "supplier_party_id": "uuid|null"}, "nullable": false, "cardinality": "1..20 distinct bundle rows", "note": "Legacy standalone family; preserved readable for existing records and migrated into the unified all-gifts benefit shape. New authoring emits gift_product with typed offer/bundle rows."}
+          {"name": "gift_items", "type": "array", "item": {"row_kind": "bundle", "offer_id": "uuid", "bundle_id": "uuid", "bundle_revision": "bigint>=1", "quantity": "decimal>0", "supplier_party_id": "uuid|null"}, "nullable": false, "cardinality": "1..20 distinct bundle rows", "note": "Legacy standalone family; preserved readable for existing records and migrated into the unified all-gifts benefit shape. New authoring emits gift_product with typed offer/bundle rows; every bundle row also binds a valid reference Offer (owner decision 2026-12-23)."}
         ],
         "receiptModes": ["once", "repeating"],
         "repeatRule": "legacy_shape_preserved; new_authoring_uses_gift_product",
         "publishInvariants": [
           "Legacy standalone bundle family is preserved readable for historical records; no new independent gift-bundle creation card after owner amendment.",
-          "Shares the same Catalog-owned bundle identity/revision and per-row valuation rules as gift_product.",
+          "Shares the same Catalog-owned bundle identity/revision and per-row reference Offer rules as gift_product.",
           "Explicit repair/conversion required before legacy records become new review-ready terms."
         ]
       },
@@ -170,7 +170,7 @@
         "approvedName": "GiftChoice",
         "form": "single",
         "typedParameters": [
-          {"name": "choices", "type": "array", "item": {"row_kind": "offer|bundle", "offer_id": "uuid|null", "bundle_id": "uuid|null", "bundle_revision": "bigint>=1|null", "quantity": "1"}, "nullable": false, "cardinality": "1..20 distinct mixed candidate rows", "note": "Admin defines candidates; customer selects exactly one available candidate."},
+          {"name": "choices", "type": "array", "item": {"row_kind": "offer|bundle", "offer_id": "uuid", "bundle_id": "uuid|null", "bundle_revision": "bigint>=1|null", "quantity": "1"}, "nullable": false, "cardinality": "1..20 distinct mixed candidate rows", "note": "Admin defines candidates; every candidate directly binds a valid reference Offer; customer selects exactly one available candidate."},
           {"name": "choose_count", "type": "integer", "nullable": false, "const": 1, "note": "Fixed by owner amendment; no editable N and no multi-selection for customers."}
         ],
         "receiptModes": ["once"],
@@ -179,7 +179,7 @@
           "Customer receives one unit of the chosen Offer or one complete instance of the chosen Bundle; no partial bundle.",
           "Availability and revision are revalidated at reservation; out-of-stock choice is rejected, never substituted.",
           "Legacy N>1/repeat shapes remain read-only with explicit repair.",
-          "Each candidate option requires authoritative valuation where funding/budget/activation depends on it."
+          "Each candidate option requires a valid reference Offer; basis price is extracted from that Offer at draft→confirmed commitment finalization."
         ]
       },
       "shipping_discount": {
@@ -371,19 +371,20 @@
     },
     "costBasis": {
       "monetary_goods_families": "actual authorized goods reduction after caps/floors/limits",
-      "gift": "authoritative approved economic valuation for actual awarded quantity/package; never automatic retail price, sample price or zero",
+      "gift": "reference Offer current base price for campaign market, document currency and the Offer's channel, extracted at draft→confirmed commitment finalization and multiplied by awarded row quantity; customer charge is zero; later Offer price changes never alter recorded commitments; missing/zero/mismatched currency fails closed",
       "shipping": "actual reduction of authoritative eligible shipping charge",
       "cashback": "nominal deferred credit face amount",
       "loyalty_points": "nonmonetary separate integer award; no assumed cash funding or exchange rate"
     },
-    "giftValuationAuthority": {
-      "rule": "Marketplace determines valuation iff it has an effective approved positive funding share of that specific gift/benefit; otherwise the authorized supplier determines it. Zero share or unrelated-benefit funding confers no authority.",
+    "giftReferenceOffer": {
+      "rule": "Marketplace defines the reference Offer iff it has an effective positive funding share of that specific gift benefit; otherwise the authorized supplier defines it. Zero share or unrelated-benefit funding confers no authority.",
       "standaloneStore": "verified store/supplier context, never marketplace role",
-      "binding": "valuation row binds gift identity (offer or bundle revision), quantity basis, currency, authority, approved amount, terms/agreement reference and verification time",
-      "unknownOrAmbiguous": "fail closed; blocks publish/activation for affected gift",
-      "staleInvalidation": "change of gift identity, supplier, currency, funding share crossing zero/positive boundary, bundle revision or material terms invalidates stale approval; old evidence retained",
-      "multiSupplier": "authority resolved per distinct component/gift row; unresolved ambiguity blocks affected benefit",
-      "benefitsVsFunding": "Benefits selects gift identity and quantity only; Funding owns participants, shares and valuation"
+      "binding": "gift row binds a valid authorized reference Offer (offer_id) directly; bundle rows additionally bind Catalog bundle id/revision; invalid or unauthorized reference Offers cannot attach",
+      "commitmentFinalization": "at draft→confirmed transition the reference Offer current base price is extracted for campaign market, document currency and the Offer's channel, validating Offer/price/currency; unit price, row total, customer charge 0 and partner share amounts are recorded permanently using the same largest-remainder allocation rules; immutable insert-only commitment rows",
+      "unknownOrAmbiguous": "fail closed; missing, zero, mismatched currency or unauthorized reference Offer blocks attachment/confirmation",
+      "staleInvalidation": "later Offer price changes never alter prior recorded commitments; change of gift identity, supplier, currency, funding share crossing zero/positive boundary or bundle revision invalidates draft/confirmation",
+      "multiSupplier": "reference Offer authority resolved per distinct gift row; unresolved ambiguity blocks affected benefit",
+      "benefitsVsFunding": "Benefits selects gift identity, bundle revision, quantity and reference Offer; Funding owns participants, shares and authority"
     },
     "sellerAttribution": {
       "mixedSeller": "attribute to each eligible line's actual selling party using deterministic allocation; seller total reconciles exactly to aggregate sellerMinor; never charge seller A for seller B",
@@ -508,7 +509,7 @@
       "Every benefit valid against its frozen family shape and source rules.",
       "Set price current price/scope/UOM checks and unconventional threshold gate resolved.",
       "Economic bundle fixed_all_of only with authoritative Catalog revision; choose_n publish blocked.",
-      "Funding plans exact 10000 bps, authorized parties, non-duplicate identities, gift valuations resolved with authority matching positive platform share, effective funding valid.",
+      "Funding plans exact 10000 bps, authorized parties, non-duplicate identities, gift rows bound to valid reference Offers with authority matching positive platform share, effective funding valid.",
       "Limits complete and valid; per-benefit/tier/funder caps intact; budget valid.",
       "Participation requirements satisfied where applicable; zero accepted eligible sellers blocks activation.",
       "Coupon gates resolved when claim_policy=code.",
@@ -574,7 +575,12 @@
       "status": "BLOCKED_NOT_APPLIED",
       "exactReason": "Lease L00030 grants writes only under docs/opencode/tasks/TOOBA-PROMOTION-S11-OPERATIONAL-CLOSURE; the EF migration and mapping source lives under src/backend/Modules/Promotion (outside lease, write-guarded) and production_execution_enabled=false; canonical MigrationRunner apply needs a schema-bearing candidate build and managed Host stop/restore bundle on both DEV targets (tooba_alpha and tooba_marketplace) without touching :5088/:3000. Definition is frozen here; application is handed to the integration/Worker B lane."
     },
-    "implementationHandoff": "S11-W2 (worker-b) must add the EF migration + entity mappings in the Promotion module under its own lease using migration id 20261221010000_PromotionS11ContractFreeze, then apply through canonical Tooba.MigrationRunner to existing DEV databases after verified target identity and restorable backups; no new DB, port, branch or worktree; keep existing tables/legacy data unchanged."
+    "implementationHandoff": "S11-W2 (worker-b) must add the EF migration + entity mappings in the Promotion module under its own lease using migration id 20261221010000_PromotionS11ContractFreeze, then apply through canonical Tooba.MigrationRunner to existing DEV databases after verified target identity and restorable backups; no new DB, port, branch or worktree; keep existing tables/legacy data unchanged.",
+    "followUpMigrations": [
+      "20261222030000_PromotionParticipationExclusion",
+      "20261223043000_PromotionGiftReferenceOfferCommitment",
+      "20261223043349_PromotionGiftCommitmentIndexes"
+    ]
   },
   "ownerGates": [
     {
@@ -636,9 +642,9 @@
       "category": "owner_module_contract",
       "area": "gifts/funding",
       "status": "BLOCKED",
-      "reason": "Owner approved the authority rule (Marketplace only with positive effective share of the specific gift; otherwise authorized supplier) but the real authorized supplier agreement/approval contract, storage/approval API placement with Pricing/Settlement owners, and authoritative gift-capable Offer/Bundle inventory contract are not established in source (preview adapter reports BLOCKED_GIFT_OFFER_CONTRACT).",
+      "reason": "Owner decision 2026-12-23 replaced independent gift valuation with the reference Offer basis (Marketplace defines it only with positive effective share of the specific gift benefit, otherwise authorized supplier; price extracted at draft→confirmed commitment finalization), but authoritative gift-capable Offer/Bundle supply and inventory execution contracts beyond S11 configuration/commitment remain gated (preview adapter reports BLOCKED_GIFT_OFFER_CONTRACT).",
       "source": "ADR-PROMOTION-GIFT-OFFER-AND-VALUATION.md sections 2-4; OWNER-TIERED-AND-GIFT-DESIGN.md section 3; OWNER-GIFT-PRODUCT-MULTI-OFFER.md; OWNER-GIFT-FINAL-AND-SHIPPING-UAT.md",
-      "effect": "Any benefit containing gift rows cannot activate/execute until authoritative supply, valuation approval and inventory contracts exist; draft authoring remains allowed with explicit pending state."
+      "effect": "Any benefit containing gift rows cannot activate/execute until authoritative supply and inventory contracts exist; draft authoring and draft→confirmed reference Offer commitment remain allowed with fail-closed validation."
     },
     {
       "id": "GATE-CREDIT-REDEMPTION-RELEASE",

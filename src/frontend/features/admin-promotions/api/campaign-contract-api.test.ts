@@ -23,7 +23,7 @@ function benefit() {
     creditAmountMinor: null, creditExpiryKind: null, creditExpiryDays: null, loyaltyVersion: null,
     loyaltyAwardMode: null, loyaltyFixedPoints: null, loyaltyIncrementMinor: null,
     loyaltyPointsPerIncrement: null, giftItems: [], setPriceTargets: [], combinationItems: [],
-    shippingMethods: [], tiers: [], caps: [], giftValuations: [],
+    shippingMethods: [], tiers: [], caps: [],
   };
 }
 function document(): CampaignContractDocument {
@@ -74,7 +74,7 @@ test("contract paths bind each owner scope and roundtrip explicit document shape
   assert.equal(body.name, "Campaign v2");
   assert.equal(body.effectiveFrom, "2026-12-22T10:00:00.000Z");
   assert.equal(body.market, "IR");
-  assert.deepEqual(Object.keys(body.document.benefits[0]).length, 41);
+  assert.deepEqual(Object.keys(body.document.benefits[0]).length, 40);
   assert.equal(calls[1].path, "/v1/admin/promotion-campaigns/seller/" + seller + "/" + campaignId + "/contract");
 
   const platform = createCampaignContractApi({ kind: "platform" }, async () => json(snapshot()));

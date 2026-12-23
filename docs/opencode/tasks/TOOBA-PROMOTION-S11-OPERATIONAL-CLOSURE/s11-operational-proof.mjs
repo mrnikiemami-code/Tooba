@@ -1,4 +1,4 @@
-// Authenticated DEV operational proof for S11: save, edit, seller consent, decline, exclude, gift valuation.
+// Authenticated DEV operational proof for S11: save, edit, seller consent, decline, exclude, gift reference Offer commitment.
 const base = process.env.TOOBA_HOST || "http://127.0.0.1:5088";
 
 async function call(method, path, headers = {}, body) {
@@ -64,7 +64,7 @@ function benefit(fields) {
     loyaltyVersion: null, loyaltyAwardMode: null, loyaltyFixedPoints: null, loyaltyIncrementMinor: null,
     loyaltyPointsPerIncrement: null,
     giftItems: fields.giftItems ?? [], setPriceTargets: [], combinationItems: [], shippingMethods: [],
-    tiers: [], caps: [], giftValuations: fields.giftValuations ?? [],
+    tiers: [], caps: [],
   };
 }
 const platformPlan = () => ({
@@ -168,7 +168,7 @@ out.steps.letterAfterExcludeB = reqB2Id
   ? await call("GET", `/v1/seller/promotion-participation-requests/${reqB2Id}`, sh2)
   : { skipped: true };
 
-// ---- Campaign C: gift benefit + pending vendor valuation + marketplace approval ----
+// ---- Campaign C: gift benefit bound to a valid reference Offer, confirmed commitment ----
 const offers1 = await call("POST", "/v1/seller/offers/query", sh1,
   { page: 1, pageSize: 20, search: null, sort: [], filters: [] });
 const offerItems = pick(offers1.json, "items") || [];
@@ -181,7 +181,6 @@ out.steps.setGiftCapability = giftOfferId
 
 const bC = crypto.randomUUID();
 const rowC = crypto.randomUUID();
-const valuationC = crypto.randomUUID();
 const creationC = crypto.randomUUID();
 const createC = await call("POST", "/v1/admin/promotion-campaigns", ah, {
   name: "S11 Operational Proof Gift", effectiveFrom, effectiveTo, creationId: creationC,
@@ -192,11 +191,6 @@ const saveC = await save(campaignC, 1, "S11 Operational Proof Gift", {
   benefits: [benefit({
     benefitId: bC, family: "gift_product",
     giftItems: [{ rowId: rowC, rowKind: "offer", offerId: giftOfferId, bundleId: null, bundleRevision: null, quantity: 1 }],
-    giftValuations: [{
-      valuationId: valuationC, benefitId: bC, giftItemId: rowC, tierGiftId: null, status: "pending_supplier",
-      authority: null, authorityPartyId: null, valuationBasis: null, amountMinor: null, currency: null,
-      validityDays: null, agreementRef: null, approvedAt: null, approvedByPartyId: null,
-    }],
   })],
   fundingPlans: [platformPlan()], limits,
 });
@@ -205,22 +199,20 @@ const revisionIdC = pick(saveC.json, "revisionId");
 const benefitsC = pick(saveC.json, "benefits") || [];
 const savedGift = benefitsC.find((x) => x.family === "gift_product");
 const savedBenefitC = savedGift ? savedGift.benefitId : bC;
-const savedValuations = savedGift ? (savedGift.giftValuations || []) : [];
-const savedValuationC = savedValuations[0] ? savedValuations[0].valuationId : valuationC;
 out.steps.saveGiftC = {
   createStatus: createC.status, createBody: createC.status >= 400 ? createC.json : undefined,
   status: saveC.status, campaignRevision: revC, revisionId: revisionIdC,
-  savedBenefitId: savedBenefitC, savedValuationId: savedValuationC,
+  savedBenefitId: savedBenefitC,
+  referenceOfferId: savedGift && (pick(savedGift, "giftItems") || []).length
+    ? (pick(savedGift, "giftItems") || [])[0].offerId : null,
   body: saveC.status >= 400 ? saveC.json : undefined,
 };
-out.steps.approveValuationC = saveC.status < 400
-  ? await call("POST", `/v1/admin/promotion-campaigns/${campaignC}/contract/valuations/${savedValuationC}/approval`, ah, {
-      expectedRevision: revC, revisionId: revisionIdC, benefitId: savedBenefitC,
-      authority: "marketplace", basis: "per_unit", amountMinor: 45000, currency: "IRR",
-      validityDays: 30, agreementRef: "S11-DEV-PROOF",
+out.steps.confirmGiftC = saveC.status < 400
+  ? await call("POST", `/v1/admin/promotion-campaigns/${campaignC}/contract/transitions`, ah, {
+      expectedRevision: revC, revisionId: revisionIdC, nextStatus: "confirmed", reason: null,
     })
   : { skipped: true };
-out.steps.valuationAfterC = saveC.status < 400
+out.steps.contractAfterGiftC = saveC.status < 400
   ? await call("GET", `/v1/admin/promotion-campaigns/${campaignC}/contract`, ah)
   : { skipped: true };
 

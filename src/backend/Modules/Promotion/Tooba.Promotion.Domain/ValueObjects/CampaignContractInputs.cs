@@ -24,10 +24,9 @@ public sealed record BenefitInput(
     IReadOnlyList<CombinationItemInput> CombinationItems,
     IReadOnlyList<string> ShippingMethods,
     IReadOnlyList<TierInput> Tiers,
-    IReadOnlyList<BenefitCapInput> Caps,
-    IReadOnlyList<GiftValuationInput> GiftValuations);
+    IReadOnlyList<BenefitCapInput> Caps);
 
-/// <summary>Authoring input for a typed Offer or Bundle gift row.</summary>
+/// <summary>Authoring input for a typed Offer or Bundle gift row bound to a reference Offer.</summary>
 public sealed record GiftRowInput(Guid RowId, string RowKind, Guid? OfferId, Guid? BundleId,
     long? BundleRevision, decimal Quantity);
 
@@ -52,11 +51,6 @@ public sealed record BenefitCapInput(Guid BenefitId, string Unit, long? CapAmoun
 /// <summary>Authoring input for one per-tier cap row.</summary>
 public sealed record TierCapInput(Guid CapId, string TargetKind, Guid? ComponentId, Guid? TierGiftId,
     string Unit, long? CapAmount);
-
-/// <summary>Authoring input for an authoritative gift valuation declaration.</summary>
-public sealed record GiftValuationInput(Guid ValuationId, Guid BenefitId, Guid? GiftItemId, Guid? TierGiftId,
-    string Status, string? Authority, Guid? AuthorityPartyId, string? ValuationBasis, long? AmountMinor,
-    string? Currency, int? ValidityDays, string? AgreementRef, DateTimeOffset? ApprovedAt, Guid? ApprovedByPartyId);
 
 /// <summary>Authoring input for a campaign default or per-benefit override funding plan.</summary>
 public sealed record FundingPlanInput(Guid PlanId, string PlanScope, Guid? BenefitId, string Mode,

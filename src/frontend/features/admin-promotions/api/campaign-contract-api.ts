@@ -32,12 +32,6 @@ export type CampaignContractTierInput = {
   components: CampaignContractTierComponentInput[]; gifts: CampaignContractGiftRowInput[];
   caps: CampaignContractTierCapInput[];
 };
-export type CampaignContractGiftValuationInput = {
-  valuationId: string; benefitId: string; giftItemId: string | null; tierGiftId: string | null;
-  status: string; authority: string | null; authorityPartyId: string | null; valuationBasis: string | null;
-  amountMinor: number | null; currency: string | null; validityDays: number | null; agreementRef: string | null;
-  approvedAt: string | null; approvedByPartyId: string | null;
-};
 export type CampaignContractBenefitInput = {
   benefitId: string; form: string; family: string | null; tierBasis: string | null; tierMode: string | null;
   quantityPrecision: number | null; receiptMode: string | null; repeatStep: number | null; repeatCap: number | null;
@@ -52,7 +46,6 @@ export type CampaignContractBenefitInput = {
   giftItems: CampaignContractGiftRowInput[]; setPriceTargets: CampaignContractSetPriceTargetInput[];
   combinationItems: CampaignContractCombinationItemInput[]; shippingMethods: string[];
   tiers: CampaignContractTierInput[]; caps: CampaignContractBenefitCapInput[];
-  giftValuations: CampaignContractGiftValuationInput[];
 };
 export type CampaignContractFundingAllocationInput = {
   allocationId: string; partyType: string; partyId: string | null; shareBps: number | null;
@@ -94,10 +87,6 @@ export type CampaignContractTransitionInput = {
   expectedRevision: number; revisionId: string; nextStatus: CampaignContractLifecycle; reason: string | null;
 };
 export type CampaignContractTransitionResult = { snapshot: CampaignContractSnapshot; transitionId: string };
-export type CampaignContractValuationApprovalInput = {
-  expectedRevision: number; revisionId: string; benefitId: string; authority: string; basis: string;
-  amountMinor: number; currency: string; validityDays: number | null; agreementRef: string | null;
-};
 
 type Request = (path: string, init: RequestInit) => Promise<Response>;
 const invalid = (): never => { throw new CampaignCustomerApiError(0, "admin.invalid-response"); };
@@ -174,17 +163,6 @@ function readTier(raw: unknown): CampaignContractTierInput {
     gifts: array(t.gifts).map(readGiftRow), caps: array(t.caps).map(readTierCap),
   };
 }
-function readGiftValuation(raw: unknown): CampaignContractGiftValuationInput {
-  const v = record(raw);
-  return {
-    valuationId: guidOf(v.valuationId), benefitId: guidOf(v.benefitId), giftItemId: nullableGuid(v.giftItemId),
-    tierGiftId: nullableGuid(v.tierGiftId), status: stringOf(v.status), authority: nullableString(v.authority),
-    authorityPartyId: nullableGuid(v.authorityPartyId), valuationBasis: nullableString(v.valuationBasis),
-    amountMinor: nullableInt(v.amountMinor), currency: v.currency == null ? null : currency(v.currency) ? v.currency : invalid(),
-    validityDays: nullableInt(v.validityDays), agreementRef: nullableString(v.agreementRef),
-    approvedAt: nullableInstant(v.approvedAt), approvedByPartyId: nullableGuid(v.approvedByPartyId),
-  };
-}
 function readBenefit(raw: unknown): CampaignContractBenefitInput {
   const b = record(raw);
   return {
@@ -209,7 +187,7 @@ function readBenefit(raw: unknown): CampaignContractBenefitInput {
     giftItems: array(b.giftItems).map(readGiftRow), setPriceTargets: array(b.setPriceTargets).map(readSetPriceTarget),
     combinationItems: array(b.combinationItems).map(readCombinationItem),
     shippingMethods: array(b.shippingMethods).map(stringOf), tiers: array(b.tiers).map(readTier),
-    caps: array(b.caps).map(readBenefitCap), giftValuations: array(b.giftValuations).map(readGiftValuation),
+    caps: array(b.caps).map(readBenefitCap),
   };
 }
 function readAllocation(raw: unknown): CampaignContractFundingAllocationInput {
@@ -350,28 +328,6 @@ export function createCampaignContractApi(owner: CampaignCustomerOwner, request:
           || snapshot.lifecycle !== input.nextStatus
           || snapshot.campaignRevision !== input.expectedRevision + 1) return invalid();
       return { snapshot, transitionId: (result.transitionId as string).toLowerCase() };
-    },
-    async approveValuation(campaignId: string, valuationId: string,
-        input: CampaignContractValuationApprovalInput): Promise<CampaignContractSnapshot> {
-      if (!count(input.expectedRevision) || input.expectedRevision < 1 || !guid(input.revisionId)
-          || !guid(input.benefitId) || !guid(valuationId)
-          || (input.authority !== "marketplace" && input.authority !== "supplier")
-          || (input.basis !== "per_unit" && input.basis !== "per_package")
-          || !int(input.amountMinor) || input.amountMinor <= 0 || !currency(input.currency)
-          || (input.validityDays !== null && (!int(input.validityDays) || input.validityDays < 1))
-          || (input.agreementRef !== null && (typeof input.agreementRef !== "string"
-            || input.agreementRef.trim().length > 128))) throw new RangeError("invalid-campaign-contract-valuation");
-      const body = {
-        expectedRevision: input.expectedRevision, revisionId: input.revisionId.toLowerCase(),
-        benefitId: input.benefitId.toLowerCase(), authority: input.authority, basis: input.basis,
-        amountMinor: input.amountMinor, currency: input.currency.toUpperCase(), validityDays: input.validityDays,
-        agreementRef: input.agreementRef === null ? null : (input.agreementRef.trim() || null),
-      };
-      const snapshot = readSnapshot(await send(contractPath(campaignId) + "/valuations/"
-        + valuationId.toLowerCase() + "/approval", { method: "POST", headers, body: JSON.stringify(body) }));
-      if (snapshot.campaignId !== campaignId.toLowerCase() || snapshot.revisionId !== input.revisionId.toLowerCase()
-          || snapshot.campaignRevision !== input.expectedRevision + 1 || snapshot.lifecycle !== "draft") return invalid();
-      return snapshot;
     },
   };
 }

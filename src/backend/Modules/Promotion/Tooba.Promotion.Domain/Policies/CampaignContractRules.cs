@@ -104,8 +104,8 @@ public static class CampaignContractRules
         return (long)value;
     }
 
-    /// <summary>Marketplace defines gift value only where the marketplace funds the same gift benefit.</summary>
-    public static string ExpectedGiftValuationAuthority(IReadOnlyList<FundingAllocationInput> planAllocations) =>
+    /// <summary>Marketplace defines the gift reference Offer only where the marketplace funds the same gift benefit.</summary>
+    public static string ExpectedGiftOfferAuthority(IReadOnlyList<FundingAllocationInput> planAllocations) =>
         planAllocations.Any(x => x.PartyType == "platform" && (x.ShareBps ?? 10000) > 0)
             ? "marketplace" : "supplier";
 
@@ -156,7 +156,7 @@ public static class CampaignContractRules
         }
     }
 
-    /// <summary>Validates the complete contract document structure, references and valuation authority.</summary>
+    /// <summary>Validates the complete contract document structure and references.</summary>
     public static void ValidateDocument(CampaignContractDocument document, Guid? campaignSellerPartyId,
         IReadOnlySet<Guid> eligiblePartnerIds)
     {
@@ -189,8 +189,8 @@ public static class CampaignContractRules
                 }
                 else if (g.RowKind == "bundle")
                 {
-                    if (g.OfferId is not null || g.BundleId is null || g.BundleId == Guid.Empty
-                        || g.BundleRevision is null or < 1) Invalid();
+                    if (g.OfferId is null || g.OfferId == Guid.Empty || g.BundleId is null
+                        || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                 }
                 else Invalid();
                 if (g.Quantity <= 0) Invalid();
@@ -305,8 +305,8 @@ public static class CampaignContractRules
                         }
                         else if (g.RowKind == "bundle")
                         {
-                            if (g.OfferId is not null || g.BundleId is null || g.BundleId == Guid.Empty
-                                || g.BundleRevision is null or < 1) Invalid();
+                            if (g.OfferId is null || g.OfferId == Guid.Empty || g.BundleId is null
+                                || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                         }
                         else Invalid();
                         if (g.Quantity <= 0) Invalid();
@@ -354,7 +354,6 @@ public static class CampaignContractRules
         if (plans.Where(p => p.PlanScope == "benefit_override").Select(p => p.BenefitId).Distinct().Count()
             != plans.Count(p => p.PlanScope == "benefit_override")) Invalid();
         foreach (var plan in plans) ValidatePlan(plan, campaignSellerPartyId, benefitIds, eligiblePartnerIds);
-        FundingPlanInput? DefaultPlan() => plans.SingleOrDefault(p => p.PlanScope == "campaign_default");
         var limits = document.Limits;
         if (limits is null) Invalid();
         var funderLimits = limits!.FunderLimits ?? [];
@@ -372,34 +371,6 @@ public static class CampaignContractRules
             || funderLimits.Any(f => f.FunderKind == "platform" && f.PartyId is not null)
             || funderLimits.Any(f => f.FunderKind == "partner"
                 && (f.PartyId is null || !eligiblePartnerIds.Contains(f.PartyId.Value))))
-            Invalid();
-        var valuations = benefits.SelectMany(b => (b.GiftValuations ?? []).Select(v => (b.BenefitId, V: v))).ToArray();
-        if (valuations.Any(x => x.V is null)
-            || valuations.Select(x => x.V!.ValuationId).Distinct().Count() != valuations.Length
-            || valuations.Any(x => x.V!.ValuationId == Guid.Empty || x.V.BenefitId != x.BenefitId))
-            Invalid();
-        foreach (var (benefitId, v) in valuations)
-        {
-            var v0 = v!;
-            if ((v0.GiftItemId is not null) == (v0.TierGiftId is not null)) Invalid();
-            var owner = benefits.Single(b => b.BenefitId == benefitId);
-            if (v0.GiftItemId is { } gi && !(owner.GiftItems ?? []).Any(g => g.RowId == gi)) Invalid();
-            if (v0.TierGiftId is { } tg && !(owner.Tiers ?? []).SelectMany(t => t.Gifts ?? []).Any(g => g.RowId == tg)) Invalid();
-            var plan = plans.FirstOrDefault(p => p.PlanScope == "benefit_override" && p.BenefitId == benefitId)
-                ?? DefaultPlan();
-            if (plan is null) Invalid();
-            var expectedAuthority = ExpectedGiftValuationAuthority(plan!.Allocations ?? []);
-            if (v0.Authority is not null && v0.Authority != expectedAuthority) Invalid();
-            if (v0.Status == "valued")
-            {
-                if (v0.Authority != expectedAuthority) Invalid();
-                if (v0.Currency is null || v0.Currency.Trim().ToUpperInvariant() != currency) Invalid();
-            }
-        }
-        if (valuations.Select(x => x.V!.GiftItemId).Where(x => x is not null).Distinct().Count()
-                != valuations.Count(x => x.V!.GiftItemId is not null)
-            || valuations.Select(x => x.V!.TierGiftId).Where(x => x is not null).Distinct().Count()
-                != valuations.Count(x => x.V!.TierGiftId is not null))
             Invalid();
     }
 
@@ -420,17 +391,6 @@ public static class CampaignContractRules
             if (tier.Components.Any(c => c.ComponentId == Guid.Empty)) Invalid();
             if (tier.Gifts.Any(g => g.RowId == Guid.Empty)) Invalid();
         }
-    }
-
-    /// <summary>Draft authoring is not an approval authority. Until the owning valuation approval
-    /// flow is admitted, a client may declare a pending gift but may not assert an approved value.</summary>
-    public static void RequireUnapprovedGiftValuations(CampaignContractDocument document)
-    {
-        foreach (var value in document.Benefits.SelectMany(b => b.GiftValuations ?? []))
-            if (value.Status == "valued" || value.ApprovedAt is not null || value.ApprovedByPartyId is not null
-                || value.AmountMinor is not null || value.Currency is not null
-                || value.AuthorityPartyId is not null || !string.IsNullOrWhiteSpace(value.AgreementRef))
-                Invalid();
     }
 
     /// <summary>Publish blockers derived from content against the frozen S11 owner gates.</summary>

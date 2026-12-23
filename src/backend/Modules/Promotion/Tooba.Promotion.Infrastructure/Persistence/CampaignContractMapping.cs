@@ -135,7 +135,7 @@ internal static class CampaignContractMapping
             {
                 t.HasCheckConstraint("ck_gift_items_order", "row_order >= 0");
                 t.HasCheckConstraint("ck_gift_items_kind", "row_kind IN ('offer','bundle')");
-                t.HasCheckConstraint("ck_gift_items_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+                t.HasCheckConstraint("ck_gift_items_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NOT NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
                 t.HasCheckConstraint("ck_gift_items_quantity", "quantity > 0");
                 t.HasCheckConstraint("ck_gift_items_offer", "offer_id IS NULL OR offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                 t.HasCheckConstraint("ck_gift_items_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
@@ -256,7 +256,7 @@ internal static class CampaignContractMapping
             {
                 t.HasCheckConstraint("ck_tier_gifts_order", "gift_order >= 0");
                 t.HasCheckConstraint("ck_tier_gifts_kind", "row_kind IN ('offer','bundle')");
-                t.HasCheckConstraint("ck_tier_gifts_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+                t.HasCheckConstraint("ck_tier_gifts_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NOT NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
                 t.HasCheckConstraint("ck_tier_gifts_quantity", "quantity > 0");
                 t.HasCheckConstraint("ck_tier_gifts_offer", "offer_id IS NULL OR offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                 t.HasCheckConstraint("ck_tier_gifts_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
@@ -349,6 +349,66 @@ internal static class CampaignContractMapping
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_val_gift_item");
             b.HasOne<CampaignBenefitTierGift>().WithMany().HasForeignKey(x => x.TierGiftId)
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_val_tier_gift");
+        });
+
+        modelBuilder.Entity<CampaignGiftCommitment>(b =>
+        {
+            b.ToTable("campaign_gift_commitments", t =>
+            {
+                t.HasCheckConstraint("ck_gift_commitments_kind", "row_kind IN ('offer','bundle')");
+                t.HasCheckConstraint("ck_gift_commitments_target", "(gift_item_id IS NOT NULL AND tier_gift_id IS NULL) OR (gift_item_id IS NULL AND tier_gift_id IS NOT NULL)");
+                t.HasCheckConstraint("ck_gift_commitments_identity", "(row_kind = 'offer' AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+                t.HasCheckConstraint("ck_gift_commitments_refs", "commitment_id <> '00000000-0000-0000-0000-000000000000'::uuid AND revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND benefit_id <> '00000000-0000-0000-0000-000000000000'::uuid AND reference_offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND supplier_party_id <> '00000000-0000-0000-0000-000000000000'::uuid AND plan_id <> '00000000-0000-0000-0000-000000000000'::uuid AND price_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_gift_commitments_ids", "(gift_item_id IS NULL OR gift_item_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (tier_gift_id IS NULL OR tier_gift_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+                t.HasCheckConstraint("ck_gift_commitments_authority", "authority IN ('marketplace','supplier')");
+                t.HasCheckConstraint("ck_gift_commitments_market", "char_length(market) BETWEEN 1 AND 16 AND market = btrim(market)");
+                t.HasCheckConstraint("ck_gift_commitments_currency", "currency ~ '^[A-Z]{3}$'");
+                t.HasCheckConstraint("ck_gift_commitments_channel", "sales_channel BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_gift_commitments_amounts", "quantity > 0 AND unit_price_minor > 0 AND total_minor > 0 AND customer_charge_minor = 0");
+            });
+            b.HasKey(x => x.CommitmentId).HasName("pk_campaign_gift_commitments");
+            b.Property(x => x.CommitmentId).ValueGeneratedNever();
+            b.Property(x => x.RowKind).HasMaxLength(8).IsRequired();
+            b.Property(x => x.Authority).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Market).HasMaxLength(16).IsRequired();
+            b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.HasIndex(x => x.GiftItemId).IsUnique().HasFilter("gift_item_id IS NOT NULL").HasDatabaseName("ux_gift_commitments_gift_item");
+            b.HasIndex(x => x.TierGiftId).IsUnique().HasFilter("tier_gift_id IS NOT NULL").HasDatabaseName("ux_gift_commitments_tier_gift");
+            b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_gift_commitments_revision");
+            b.HasIndex(x => new { x.RevisionId, x.BenefitId }).HasDatabaseName("ix_gift_commitments_benefit");
+            b.HasOne<CampaignContractRevision>().WithMany().HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitments_revision");
+            b.HasOne<CampaignBenefit>().WithMany().HasForeignKey(x => x.BenefitId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitments_benefit");
+            b.HasOne<CampaignBenefitGiftItem>().WithMany().HasForeignKey(x => x.GiftItemId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitments_gift_item");
+            b.HasOne<CampaignBenefitTierGift>().WithMany().HasForeignKey(x => x.TierGiftId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitments_tier_gift");
+        });
+
+        modelBuilder.Entity<CampaignGiftCommitmentShare>(b =>
+        {
+            b.ToTable("campaign_gift_commitment_shares", t =>
+            {
+                t.HasCheckConstraint("ck_gift_commitment_shares_order", "allocation_order >= 0");
+                t.HasCheckConstraint("ck_gift_commitment_shares_type", "party_type IN ('platform','seller','partner')");
+                t.HasCheckConstraint("ck_gift_commitment_shares_party", "party_id IS NULL OR party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_gift_commitment_shares_bps", "share_bps BETWEEN 0 AND 10000");
+                t.HasCheckConstraint("ck_gift_commitment_shares_amount", "share_amount_minor >= 0");
+            });
+            b.HasKey(x => x.ShareId).HasName("pk_campaign_gift_commitment_shares");
+            b.Property(x => x.ShareId).ValueGeneratedNever();
+            b.Property(x => x.PartyType).HasMaxLength(16).IsRequired();
+            b.HasIndex(x => new { x.CommitmentId, x.AllocationId }).IsUnique().HasDatabaseName("ux_gift_commitment_shares_alloc");
+            b.HasIndex(x => new { x.CommitmentId, x.AllocationOrder }).IsUnique().HasDatabaseName("ux_gift_commitment_shares_order");
+            b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_gift_commitment_shares_revision");
+            b.HasOne<CampaignGiftCommitment>().WithMany().HasForeignKey(x => x.CommitmentId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitment_shares_commitment");
+            b.HasOne<CampaignContractRevision>().WithMany().HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitment_shares_revision");
+            b.HasOne<CampaignFundingAllocation>().WithMany().HasForeignKey(x => x.AllocationId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_gift_commitment_shares_allocation");
         });
 
         modelBuilder.Entity<CampaignLimits>(b =>

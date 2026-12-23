@@ -4,6 +4,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
+using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
@@ -172,6 +173,8 @@ public sealed class CampaignContractStoreTests
         facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
         facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
         facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 100000m,
+            "IRR", true, true);
         var store = Store(db, facts);
         var scope = new PromotionCampaignScope(campaignId, Seller);
 
@@ -193,6 +196,13 @@ public sealed class CampaignContractStoreTests
         facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
 
         await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var commitment = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal(Offer, commitment.ReferenceOfferId);
+        Assert.Equal(100000L, commitment.UnitPriceMinor);
+        Assert.Equal(100000L, commitment.TotalMinor);
+        Assert.Equal(0L, commitment.CustomerChargeMinor);
+        Assert.Equal("marketplace", commitment.Authority);
+        Assert.Equal(OfferSeller, commitment.SupplierPartyId);
         var published = await store.TransitionAsync(scope, 3, draft.RevisionId!.Value, "published", null, null,
             default);
         Assert.Equal("published", published.Snapshot.Lifecycle);
@@ -210,10 +220,80 @@ public sealed class CampaignContractStoreTests
             new PromotionCampaignScope(ineligibleCampaign, Seller), 1, "Gift blocked", Now.AddMinutes(-1), null,
             "IR", Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)), default));
         Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+
+        var inactiveOffer = Guid.NewGuid();
+        facts.Offers[inactiveOffer] = OfferReference(inactiveOffer, OfferSeller) with { Status = OfferStatus.Suspended };
+        facts.GiftFacts[inactiveOffer] = new OfferGiftEligibilityFact(inactiveOffer, true, true, true, true);
+        var inactiveCampaign = Guid.NewGuid();
+        await Seed(db, inactiveCampaign);
+        var inactive = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(
+            new PromotionCampaignScope(inactiveCampaign, Seller), 1, "Inactive offer", Now.AddMinutes(-1), null,
+            "IR", Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), inactiveOffer, 1m)), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, inactive.Code);
     }
 
     [Fact]
-    public async Task Supplier_approval_checks_authenticated_scope_and_preserves_the_owner_contract()
+    public async Task Confirmed_gift_freezes_offer_price_and_partner_shares_with_zero_customer_charge()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Partners[Partner] = new CommercialPartnerReference(Partner, "Partner A", "organization", "active", true);
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
+        var priceId = Guid.NewGuid();
+        facts.Prices[Offer] = new PriceQuote(priceId, Offer, "IR", SalesChannel.Marketplace, 100000m, "IRR",
+            true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var plan = SharedPartnerPlan(Partner, 6000);
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Gift basis", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 2m), plan), default);
+        await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+
+        var commitment = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal(draft.RevisionId, commitment.RevisionId);
+        Assert.Equal("offer", commitment.RowKind);
+        Assert.Equal(Offer, commitment.ReferenceOfferId);
+        Assert.Equal(2m, commitment.Quantity);
+        Assert.Equal(Seller, commitment.SupplierPartyId);
+        Assert.Equal("marketplace", commitment.Authority);
+        Assert.Equal(draft.Document!.FundingPlans.Single().PlanId, commitment.PlanId);
+        Assert.Equal("IR", commitment.Market);
+        Assert.Equal("IRR", commitment.Currency);
+        Assert.Equal((int)SalesChannel.Marketplace, commitment.SalesChannel);
+        Assert.Equal(priceId, commitment.PriceId);
+        Assert.Equal(100000L, commitment.UnitPriceMinor);
+        Assert.Equal(200000L, commitment.TotalMinor);
+        Assert.Equal(0L, commitment.CustomerChargeMinor);
+        Assert.Equal(Now, commitment.CommittedAt);
+
+        var shares = await db.Set<CampaignGiftCommitmentShare>().AsNoTracking()
+            .OrderBy(x => x.AllocationOrder).ToArrayAsync();
+        Assert.Equal(2, shares.Length);
+        Assert.Equal("platform", shares[0].PartyType);
+        Assert.Equal(4000, shares[0].ShareBps);
+        Assert.Equal(80000L, shares[0].ShareAmountMinor);
+        Assert.Equal("partner", shares[1].PartyType);
+        Assert.Equal(Partner, shares[1].PartyId);
+        Assert.Equal(6000, shares[1].ShareBps);
+        Assert.Equal(120000L, shares[1].ShareAmountMinor);
+        Assert.All(shares, x => Assert.Equal(commitment.CommitmentId, x.CommitmentId));
+
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 250000m, "IRR",
+            true, true);
+        await store.TransitionAsync(scope, 3, draft.RevisionId!.Value, "withdrawn", "price changed", null, default);
+        var unchanged = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal(100000L, unchanged.UnitPriceMinor);
+        Assert.Equal(200000L, unchanged.TotalMinor);
+        Assert.Equal(priceId, unchanged.PriceId);
+    }
+
+    [Fact]
+    public async Task Confirmation_rejects_missing_or_mismatched_reference_offer_price()
     {
         await using var db = new PromotionDbContext(Db());
         var campaignId = Guid.NewGuid();
@@ -224,43 +304,28 @@ public sealed class CampaignContractStoreTests
         facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
         var store = Store(db, facts);
         var scope = new PromotionCampaignScope(campaignId, Seller);
-        var benefitId = Guid.NewGuid();
-        var giftId = Guid.NewGuid();
-        var benefit = GiftBenefit(benefitId, giftId, Offer, 1m) with
-        {
-            GiftValuations = [new GiftValuationInput(Guid.NewGuid(), benefitId, giftId, null,
-                "pending_supplier", null, null, null, null, null, null, null, null, null)],
-        };
-        var sellerPlan = new FundingPlanInput(Guid.NewGuid(), "campaign_default", null, "seller",
-            [new FundingAllocationInput(Guid.NewGuid(), "seller", null, null)]);
-        var draft = await store.SaveDraftAsync(scope, 1, "Gift approval", Now.AddMinutes(-1), null,
-            "IR", Document(benefit, sellerPlan), default);
-        var savedBenefit = draft.Document!.Benefits.Single();
-        var value = savedBenefit.GiftValuations.Single();
-        var request = new GiftValuationApprovalRequest(draft.CampaignRevision, draft.RevisionId!.Value,
-            value.ValuationId, savedBenefit.BenefitId, "supplier", "per_unit", 45000, "IRR", 30, null);
 
-        var wrongActor = await Assert.ThrowsAsync<ContractOperationException>(() =>
-            store.ApproveGiftValuationAsync(scope, new GiftValuationApprovalActor(Guid.NewGuid(), true, OtherParty),
-                request, default));
-        Assert.Equal(PromotionErrorCodes.Missing, wrongActor.Code);
-        var otherSeller = new PromotionCampaignScope(campaignId, OtherParty);
-        var wrongScope = await Assert.ThrowsAsync<ContractOperationException>(() =>
-            store.ApproveGiftValuationAsync(otherSeller, new GiftValuationApprovalActor(Guid.NewGuid(), true, OtherParty),
-                request, default));
-        Assert.Equal(PromotionErrorCodes.Missing, wrongScope.Code);
-        var pending = await store.GetAsync(scope, default);
-        Assert.Equal(draft.CampaignRevision, pending.CampaignRevision);
-        Assert.Equal("pending_supplier", pending.Document!.Benefits.Single().GiftValuations.Single().Status);
+        var draft = await store.SaveDraftAsync(scope, 1, "Gift price gate", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)), default);
+        var missing = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignConfirmRejected, missing.Code);
+        Assert.Empty(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+        Assert.Equal("draft", (await store.GetAsync(scope, default)).Lifecycle);
 
-        var approved = await store.ApproveGiftValuationAsync(scope,
-            new GiftValuationApprovalActor(Guid.NewGuid(), true, Seller), request, default);
-        Assert.Equal(draft.CampaignRevision + 1, approved.CampaignRevision);
-        var persisted = (await store.GetAsync(scope, default)).Document!.Benefits.Single().GiftValuations.Single();
-        Assert.Equal("valued", persisted.Status);
-        Assert.Equal(Seller, persisted.AuthorityPartyId);
-        Assert.Equal(Seller, persisted.ApprovedByPartyId);
-        Assert.Equal(45000L, persisted.AmountMinor);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 100000m, "USD",
+            true, true);
+        var wrongCurrency = await Assert.ThrowsAsync<ContractOperationException>(() =>
+            store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignConfirmRejected, wrongCurrency.Code);
+        Assert.Empty(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 100000m, "IRR",
+            true, true);
+        var confirmed = await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null,
+            default);
+        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
+        Assert.Single(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
     }
 
     private static async Task Seed(PromotionDbContext db, Guid campaignId)
@@ -272,7 +337,7 @@ public sealed class CampaignContractStoreTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
-            facts.OfferGateway, facts.BundleLookup, resolver ?? new ScopeResolver());
+            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver());
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
@@ -281,14 +346,14 @@ public sealed class CampaignContractStoreTests
     private static BenefitInput PercentageBenefit(Guid benefitId, int bps) =>
         new(benefitId, "single", "percentage_off", null, null, null, "once", null, null, bps, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, [], [], [], [], [], [], []);
+            null, null, null, null, [], [], [], [], [], []);
 
     private static BenefitInput GiftBenefit(Guid benefitId, Guid giftRowId, Guid offerId, decimal quantity) =>
         new(benefitId, "single", "gift_product", null, null, null, "once", null, null, null, null, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             null, null, null,
             [new GiftRowInput(giftRowId, "offer", offerId, null, null, quantity)],
-            [], [], [], [], [], []);
+            [], [], [], [], []);
 
     private static FundingPlanInput PlatformPlan() =>
         new(Guid.NewGuid(), "campaign_default", null, "platform",
@@ -325,17 +390,19 @@ public sealed class CampaignContractStoreTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup
+        IOfferBundleLookup, IPriceLookupGateway
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
         public Dictionary<Guid, OfferGiftAvailabilityFact> GiftAvailability { get; } = [];
         public Dictionary<Guid, OfferReference> Offers { get; } = [];
+        public Dictionary<Guid, PriceQuote> Prices { get; } = [];
 
         public ICommercialPartnerRegistry PartnersRegistry => this;
         public IOfferGiftEligibilityLookup GiftLookup => this;
         public IOfferLookupGateway OfferGateway => this;
         public IOfferBundleLookup BundleLookup => this;
+        public IPriceLookupGateway PriceGateway => this;
 
         public Task<CommercialPartnerReference?> FindEligibleAsync(Guid partyId, CancellationToken cancellationToken) =>
             Task.FromResult(Partners.TryGetValue(partyId, out var found) && found.IsEligible ? found : null);
@@ -397,6 +464,20 @@ public sealed class CampaignContractStoreTests
 
         public Task<BundleAvailabilityFact?> GetBundleAvailabilityAsync(Guid bundleId, long bundleRevision,
             CancellationToken cancellationToken) => Task.FromResult<BundleAvailabilityFact?>(null);
+
+        public Task<PriceQuote?> ResolvePriceAsync(PriceResolutionQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult(Prices.TryGetValue(query.OfferId, out var quote) ? quote : null);
+
+        public Task<IReadOnlyDictionary<Guid, PriceQuote>> ResolvePricesBatchAsync(
+            IReadOnlyCollection<Guid> offerIds, string market, SalesChannel channel, string currency,
+            DateTimeOffset at, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, PriceQuote>>(offerIds.Distinct()
+                .Where(Prices.ContainsKey).ToDictionary(id => id, id => Prices[id]));
+
+        public Task<IReadOnlyDictionary<Guid, PriceQuote>> ResolveCampaignPricesBatchAsync(
+            IReadOnlyCollection<Guid> offerIds, Guid campaignId, string market, SalesChannel channel,
+            string currency, DateTimeOffset at, CancellationToken cancellationToken) =>
+            ResolvePricesBatchAsync(offerIds, market, channel, currency, at, cancellationToken);
     }
 
     internal sealed class ScopeResolver : IPromotionItemScopeResolver

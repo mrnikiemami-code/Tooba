@@ -1,6 +1,6 @@
 import type {
   CampaignContractBenefitInput, CampaignContractDocument, CampaignContractFundingAllocationInput,
-  CampaignContractFundingPlanInput, CampaignContractGiftRowInput, CampaignContractGiftValuationInput,
+  CampaignContractFundingPlanInput, CampaignContractGiftRowInput,
   CampaignContractLifecycle, CampaignContractLimitsInput, CampaignContractSetPriceTargetInput,
   CampaignContractSnapshot, CampaignContractTierCapInput, CampaignContractTierComponentInput, CampaignContractTierInput,
 } from "./campaign-contract-api.ts";
@@ -34,8 +34,6 @@ export const contractGiftRowKinds = ["offer", "bundle"] as const;
 export const contractTierBases = ["quantity", "spend"] as const;
 export const contractTierModes = ["cumulative", "final"] as const;
 export const contractTierComponentKinds = ["percentage", "fixed"] as const;
-export const contractValuationAuthorities = ["marketplace", "supplier"] as const;
-export const contractValuationBases = ["per_unit", "per_package"] as const;
 
 const listed = (values: readonly string[], value: string | null): boolean =>
   value !== null && values.includes(value);
@@ -68,13 +66,13 @@ export function emptyContractBenefitBase(benefitId = crypto.randomUUID()): Campa
     creditExpiryKind: null, creditExpiryDays: null, loyaltyVersion: null, loyaltyAwardMode: null,
     loyaltyFixedPoints: null, loyaltyIncrementMinor: null, loyaltyPointsPerIncrement: null,
     giftItems: [], setPriceTargets: [], combinationItems: [], shippingMethods: [], tiers: [],
-    caps: [], giftValuations: [],
+    caps: [],
   };
 }
 
 export function newContractGiftRow(rowKind: "offer" | "bundle"): CampaignContractGiftRowInput {
   return rowKind === "bundle"
-    ? { rowId: crypto.randomUUID(), rowKind, offerId: null, bundleId: "", bundleRevision: 1, quantity: 1 }
+    ? { rowId: crypto.randomUUID(), rowKind, offerId: "", bundleId: "", bundleRevision: 1, quantity: 1 }
     : { rowId: crypto.randomUUID(), rowKind, offerId: "", bundleId: null, bundleRevision: null, quantity: 1 };
 }
 
@@ -104,16 +102,6 @@ export function newContractTierCap(
   return {
     capId: crypto.randomUUID(), targetKind, componentId, tierGiftId,
     unit: targetKind === "gift_row" ? "count" : "money", capAmount: null,
-  };
-}
-
-export function newPendingGiftValuation(
-  benefitId: string, giftItemId: string | null, tierGiftId: string | null,
-): CampaignContractGiftValuationInput {
-  return {
-    valuationId: crypto.randomUUID(), benefitId, giftItemId, tierGiftId, status: "pending_supplier",
-    authority: null, authorityPartyId: null, valuationBasis: null, amountMinor: null, currency: null,
-    validityDays: null, agreementRef: null, approvedAt: null, approvedByPartyId: null,
   };
 }
 
@@ -198,7 +186,7 @@ function normalizeBenefit(benefit: CampaignContractBenefitInput): CampaignContra
     giftItems: benefit.giftItems.map(row => ({
       ...row,
       rowKind: row.rowKind.trim().toLowerCase(),
-      offerId: row.rowKind === "offer" ? optionalGuid(row.offerId) : null,
+      offerId: optionalGuid(row.offerId),
       bundleId: row.rowKind === "bundle" ? optionalGuid(row.bundleId) : null,
       bundleRevision: row.rowKind === "bundle" ? row.bundleRevision : null,
     })),
@@ -211,7 +199,7 @@ function normalizeBenefit(benefit: CampaignContractBenefitInput): CampaignContra
       gifts: tier.gifts.map(row => ({
         ...row,
         rowKind: row.rowKind.trim().toLowerCase(),
-        offerId: row.rowKind === "offer" ? optionalGuid(row.offerId) : null,
+        offerId: optionalGuid(row.offerId),
         bundleId: row.rowKind === "bundle" ? optionalGuid(row.bundleId) : null,
         bundleRevision: row.rowKind === "bundle" ? row.bundleRevision : null,
       })),
@@ -299,7 +287,7 @@ function validateGiftRows(rows: readonly CampaignContractGiftRowInput[], allowBu
       if (!isGuid(row.offerId) || row.bundleId !== null || row.bundleRevision !== null || offers.has(row.offerId)) return false;
       offers.add(row.offerId);
     } else if (row.rowKind === "bundle") {
-      if (!allowBundle || row.offerId !== null || !isGuid(row.bundleId)
+      if (!allowBundle || !isGuid(row.offerId) || !isGuid(row.bundleId)
           || !isIntIn(row.bundleRevision, 1, Number.MAX_SAFE_INTEGER)) return false;
       const key = row.bundleId + ":" + row.bundleRevision;
       if (bundles.has(key)) return false;
@@ -343,7 +331,7 @@ function validateTiers(tiers: readonly CampaignContractTierInput[], basis: strin
           if (!isGuid(g.offerId) || g.bundleId !== null || g.bundleRevision !== null || offers.has(g.offerId)) return false;
           offers.add(g.offerId);
         } else if (g.rowKind === "bundle") {
-          if (g.offerId !== null || !isGuid(g.bundleId)
+          if (!isGuid(g.offerId) || !isGuid(g.bundleId)
               || !isIntIn(g.bundleRevision, 1, Number.MAX_SAFE_INTEGER)) return false;
           const key = g.bundleId + ":" + g.bundleRevision;
           if (bundles.has(key)) return false;
@@ -383,7 +371,7 @@ function validateBenefit(benefit: CampaignContractBenefitInput, documentCurrency
     if (g.rowKind === "offer") {
       if (!isGuid(g.offerId) || g.bundleId !== null || g.bundleRevision !== null) return false;
     } else if (g.rowKind === "bundle") {
-      if (g.offerId !== null || !isGuid(g.bundleId)
+      if (!isGuid(g.offerId) || !isGuid(g.bundleId)
           || !isIntIn(g.bundleRevision, 1, Number.MAX_SAFE_INTEGER)) return false;
     } else return false;
   }
@@ -458,36 +446,6 @@ function validateBenefit(benefit: CampaignContractBenefitInput, documentCurrency
   return true;
 }
 
-function validateValuations(benefit: CampaignContractBenefitInput): boolean {
-  const seen = new Set<string>();
-  const giftRows = new Set(benefit.giftItems.map(g => g.rowId));
-  const tierGifts = new Set(benefit.tiers.flatMap(t => t.gifts.map(g => g.rowId)));
-  const usedGiftItems = new Set<string>();
-  const usedTierGifts = new Set<string>();
-  for (const v of benefit.giftValuations) {
-    if (!isGuid(v.valuationId) || seen.has(v.valuationId) || v.benefitId !== benefit.benefitId) return false;
-    seen.add(v.valuationId);
-    if ((v.giftItemId !== null) === (v.tierGiftId !== null)) return false;
-    if (v.giftItemId !== null) {
-      if (!isGuid(v.giftItemId) || !giftRows.has(v.giftItemId) || usedGiftItems.has(v.giftItemId)) return false;
-      usedGiftItems.add(v.giftItemId);
-    }
-    if (v.tierGiftId !== null) {
-      if (!isGuid(v.tierGiftId) || !tierGifts.has(v.tierGiftId) || usedTierGifts.has(v.tierGiftId)) return false;
-      usedTierGifts.add(v.tierGiftId);
-    }
-    if (v.status === "pending_supplier") {
-      if (v.authority !== null || v.authorityPartyId !== null || v.valuationBasis !== null || v.amountMinor !== null
-          || v.currency !== null || v.validityDays !== null || v.agreementRef !== null
-          || v.approvedAt !== null || v.approvedByPartyId !== null) return false;
-    } else if (v.status === "valued") {
-      if (!listed(contractValuationAuthorities, v.authority) || !listed(contractValuationBases, v.valuationBasis)
-          || !isInt(v.amountMinor) || v.amountMinor <= 0 || !isCurrency(v.currency)) return false;
-    } else return false;
-  }
-  return true;
-}
-
 /** Client-side mirror of the frozen server draft rules; the Host remains the authority. */
 export function validateContractDraftInput(input: {
   name: string; effectiveFrom: string; effectiveTo: string | null; market: string;
@@ -518,7 +476,6 @@ export function validateContractDraftInput(input: {
       if (b.receiptMode !== expected) return false;
     }
     if (!validateBenefit(b, d.currency)) return false;
-    if (!validateValuations(b)) return false;
   }
   const plans = d.fundingPlans;
   if (plans.filter(p => p.planScope === "campaign_default").length !== 1) return false;
@@ -571,13 +528,4 @@ export function validateContractDraftInput(input: {
     }
   }
   return platforms <= 1 && sellerWithoutParty <= 1;
-}
-
-/** Effective funding authority for a gift valuation, derived from the benefit's plan just like the Host. */
-export function expectedValuationAuthority(document: CampaignContractDocument, benefitId: string): "marketplace" | "supplier" {
-  const plan = document.fundingPlans.find(p => p.planScope === "benefit_override" && p.benefitId === benefitId)
-    ?? document.fundingPlans.find(p => p.planScope === "campaign_default");
-  const marketplaceFunds = (plan?.allocations ?? []).some(allocation =>
-    allocation.partyType === "platform" && (plan?.mode === "shared" ? (allocation.shareBps ?? 0) > 0 : true));
-  return marketplaceFunds ? "marketplace" : "supplier";
 }

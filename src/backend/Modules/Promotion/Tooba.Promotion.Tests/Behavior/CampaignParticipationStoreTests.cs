@@ -4,6 +4,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
+using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
@@ -210,7 +211,7 @@ public sealed class CampaignParticipationStoreTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver resolver) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
-            facts.OfferGateway, facts.BundleLookup, resolver);
+            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver);
 
     private static CampaignContractDocument Document(BenefitInput benefit) =>
         new("IRR", Deadline, [benefit],
@@ -221,7 +222,7 @@ public sealed class CampaignParticipationStoreTests
     private static BenefitInput PercentageBenefit(Guid benefitId, int bps) =>
         new(benefitId, "single", "percentage_off", null, null, null, "once", null, null, bps, null, null, null,
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, [], [], [], [], [], [], []);
+            null, null, null, null, [], [], [], [], [], []);
 
     private static OfferReference OfferReference(Guid offerId, Guid sellerPartyId) =>
         new(offerId, Guid.NewGuid(), sellerPartyId, SalesChannel.Marketplace, OfferStatus.Active, "SKU-1");
@@ -252,7 +253,7 @@ public sealed class CampaignParticipationStoreTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup
+        IOfferBundleLookup, IPriceLookupGateway
     {
         public Dictionary<Guid, OfferReference> Offers { get; } = [];
 
@@ -260,6 +261,7 @@ public sealed class CampaignParticipationStoreTests
         public IOfferGiftEligibilityLookup GiftLookup => this;
         public IOfferLookupGateway OfferGateway => this;
         public IOfferBundleLookup BundleLookup => this;
+        public IPriceLookupGateway PriceGateway => this;
 
         public Task<CommercialPartnerReference?> FindEligibleAsync(Guid partyId, CancellationToken cancellationToken) =>
             Task.FromResult<CommercialPartnerReference?>(null);
@@ -315,6 +317,19 @@ public sealed class CampaignParticipationStoreTests
 
         public Task<BundleAvailabilityFact?> GetBundleAvailabilityAsync(Guid bundleId, long bundleRevision,
             CancellationToken cancellationToken) => Task.FromResult<BundleAvailabilityFact?>(null);
+
+        public Task<PriceQuote?> ResolvePriceAsync(PriceResolutionQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult<PriceQuote?>(null);
+
+        public Task<IReadOnlyDictionary<Guid, PriceQuote>> ResolvePricesBatchAsync(
+            IReadOnlyCollection<Guid> offerIds, string market, SalesChannel channel, string currency,
+            DateTimeOffset at, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, PriceQuote>>(new Dictionary<Guid, PriceQuote>());
+
+        public Task<IReadOnlyDictionary<Guid, PriceQuote>> ResolveCampaignPricesBatchAsync(
+            IReadOnlyCollection<Guid> offerIds, Guid campaignId, string market, SalesChannel channel,
+            string currency, DateTimeOffset at, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, PriceQuote>>(new Dictionary<Guid, PriceQuote>());
     }
 
     private sealed class ScopeResolver : IPromotionItemScopeResolver

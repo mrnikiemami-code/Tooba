@@ -1,19 +1,17 @@
 # S11 operational closure — final correction continuation evidence record
 
-Status: **BLOCKED — architect acceptance is NOT reported and `STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`
-is NOT emitted.** This continuation (on top of required architect SHA
-`0eecf81a19503c78b0259ba3e19d9970059c6dbc`) closed the architect correction plan's valuation-lane
-supplier proof, the correction gates, the final Fast Build and the Marketplace runtime preparation,
-but the marketplace-funded valuation lane remains blocked by a live DEV identity-data gap: no real
-Marketplace operator Party binding exists for the DEV admin actor (`admin-actor@tooba.local`, user
-`01a22980-a6ef-7000-9f35-a7ad86d995d2`). Per architect correction, no UserId substitution, invented
-Party, expanded permission or funding-authority change was made. No failed check is labelled PASS.
-S12/S13 were NOT entered. Current detail is in §9; §1–§8 are the historical record of the earlier
-continuation on required SHA `335bd523e99371b714c28e77d99568a858b4f53d`.
+Status: **COMPLETE under the binding owner decision (2026-12-23) — `STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`
+is emitted after all reference Offer lanes, gates, DEV migrations, final Fast Build, Marketplace runtime
+and authenticated DEV proof succeeded.** The earlier independent gift-valuation process and the §9
+marketplace-funded valuation blocker are superseded by the owner decision: a valid reference Offer is
+the financial basis, defined by Marketplace when Marketplace funds the gift and by the supplier
+otherwise; the gift product/bundle binds that Offer directly; the basis price and funding shares are
+recorded at draft → confirmed; the customer pays nothing; no Party was invented and the central
+selection modal was not changed. No failed check is labelled PASS. S12/S13 were NOT entered. Current
+detail is in §10; §1–§9 remain the historical record of earlier continuations.
 
-Branch: `opencode/iso-agents-002`. Required architect SHA: `0eecf81a19503c78b0259ba3e19d9970059c6dbc`
-(preserved; this continuation starts on that commit and adds one delivery commit on top). Date:
-2026-12-22 UTC.
+Branch: `opencode/iso-agents-002`. This owner-decision continuation starts on remote HEAD
+`76597355434ef034b5ab509b2df3e07bc5a40369` and adds delivery commit(s) on top. Date: 2026-12-23 UTC.
 
 Work was performed only in the existing worktree under the existing owner grant/session. No new
 branch, worktree, port, database, infra/provider/model/budget/skill/Paperclip/runtime setting, no hook
@@ -334,3 +332,111 @@ edited, no DB was modified by this continuation.
   `src/backend/Modules/Promotion/Tooba.Promotion.Infrastructure/Directories/CampaignContractStore.cs`;
   new `s11-final-correction-proof.mjs`; this status document. All foreign dirty/untracked files
   preserved and unstaged.
+
+## 10. Binding owner decision: reference Offer basis (2026-12-23, on top of `76597355434ef034b5ab509b2df3e07bc5a40369`)
+
+Binding decision implemented as received: the independent gift-valuation process is removed; a valid
+reference Offer is the financial basis. Marketplace defines the reference Offer when Marketplace funds
+the gift; otherwise the supplier defines it; gift product/bundle rows connect directly to that reference
+Offer; the price basis is extracted from the Offer and recorded immutably when the financial commitment
+finalizes at `draft → confirmed`; the customer pays nothing; funding partner shares follow campaign
+settings. Existing Offer/permission infrastructure is reused; no new or fake Party was created and
+standard Marketplace/supplier permissions are preserved.
+
+- **Source implementation**
+  - Backend Promotion domain/application/infrastructure: removed valuation approval flow and valuation
+    authoring inputs; `BenefitInput` now has 40 parameters with no `GiftValuations`; every
+    offer/bundle/gift_choice gift row requires a valid reference `OfferId` (bundle rows also require
+    `BundleId` + `BundleRevision`); active/gift-capable/eligible Offer validation is enforced on save
+    and confirmation; `ExpectedGiftOfferAuthority` binds `marketplace` (platform plan) vs `supplier`
+    (seller plan). New immutable `CampaignGiftCommitment` + `CampaignGiftCommitmentShare` aggregates are
+    written only at `draft → confirmed` using `IPriceLookupGateway` for the campaign market, mapped
+    offer channel, and document currency; missing/zero/mismatched price blocks confirmation; unit price,
+    total, `CustomerChargeMinor = 0`, and each funding share (same `AllocateShares` rounding) are stored
+    permanently under trigger-guarded insert-only tables. Legacy `CampaignGiftValuation` remains
+    read-only for historical reads/fingerprint verification only.
+  - Migrations (forward-only; applied migration `20261223043000` was not edited): first
+    `20261223043000_PromotionGiftReferenceOfferCommitment` adds commitment/share tables, constraints,
+    indexes, immutability triggers and `NOT VALID` identity checks requiring `offer_id` for bundles.
+    EF pending-model check then exposed the convention FK index on
+    `campaign_gift_commitments(benefit_id)` missing from the model snapshot/migration; a follow-up
+    forward-only migration `20261223043349_PromotionGiftCommitmentIndexes` adds both model-required
+    convention indexes (`ix_campaign_gift_commitments_benefit_id` and
+    `ix_campaign_gift_commitment_shares_allocation_id`), matching the EF model with no pending changes.
+  - Frontend: removed valuation UI/types/API/validation; gift rows always expose the reference Offer
+    field; bundle rows retain bundle id/revision/picker; FA/EN/RU labels updated in central i18n
+    registry (`contractGiftRowOffer`), 14 obsolete valuation keys removed; central selection modal
+    `AppGridSelectionDialog` untouched; no fixture data in the operational route.
+  - S11 task/contract docs updated: `TASK.md` S11.07 rewritten to the owner decision;
+    `s11-contract.json` cost basis/gift reference Offer/follow-up migrations and
+    `s11-contract-check.mjs` authorized migrations aligned; `s11-operational-proof.mjs` and
+    `s11-final-correction-proof.mjs` updated to reference Offer + confirmation commitment flow.
+
+- **EF / migration / DEV database evidence**
+  - EF pending-model initial failure `R20261223043309-8b8f9915`; temp diff generation
+    `R20261223043349-c6340eb4`; final follow-up migration and snapshot alignment verified by EF
+    pending-model PASS `R20261223043535-747583f0`.
+  - First Prepare PASS `R20261223042933-980c471e` applied `20261223043000` to both DEV DBs; histories
+    verified `R20261223042955-5c613eab` / `R20261223042956-c3ee0cb2`; schema/constraint/trigger checks
+    `R20261223042957-5d6a9e85`, `R20261223042958-5704dd1d`, `R20261223043004-0b248c8d`,
+    `R20261223043005-b80d5864`.
+  - Final Prepare PASS `R20261223043702-2daa63a7` (79.9 s) applied `20261223043349` to both DEV DBs;
+    post-migration history and index verification on both DBs PASS (`R20261223043720-0d9f5337`,
+    `R20261223043721-94895eaa`): history ends at `20261223043000_PromotionGiftReferenceOfferCommitment`
+    then `20261223043349_PromotionGiftCommitmentIndexes`, and both FK indexes are present.
+  - Final prepared manifest: systemId `7644592530349551654`, marketplace OID `180368`, preparedAt
+    `2026-12-23T08:07:02.0249926+03:30`, hostSha
+    `8283DF781DA9D3C3CDFCDFD3798E4C221F64AB955BD67E51EC2A15F83B85E72`, runnerSha
+    `283A08B83216C339E9C681BEA81232467270C419FB16EB13834A1175F19A8888`, alphaBackup
+    `.tmp-dev-dual-edition/tooba_alpha-2654292e221e4cf3a5dcc27d2fb70313.dump`
+    sha256 `367BFFA4182F4572112ED7C17659AA7174108683C6B6C54D4BB014912488332F`, marketplaceBackup
+    `.tmp-dev-dual-edition/tooba_marketplace-ba31fa6bbecc4d8babbf5e7171cfb54e.dump`
+    sha256 `36F5CBC39BF7843867E301D79B596C1FF19CA70351E3E965ABFDC3B95DEA53D3`.
+  - No table dropped, no migration history rewritten, no already-applied migration edited, no earlier
+    migration rerun blindly; both changes are additive forward-only.
+
+- **Gates / builds / runtime (fresh receipts)**
+  - Backend Promotion focused tests `R20261223041908-ebc8c6a4` PASS 21/0/0; Host build
+    `R20261223042321-3ce6cf77` PASS; migration metadata tests `R20261223042402-a8104da1` PASS 8/0/0.
+  - FE targeted API/draft tests `R20261223042356-546ebf90` PASS 8/0/0; typecheck
+    `R20261223043054-0db4039f` PASS; FE i18n `R20261223043055-dfbc748e` PASS 20/0/0; AQ boundary
+    controls `R20261223043250-7eda3782` PASS 8/0/0.
+  - FE architecture guards `R20261223043054-ac4eee7e`: **8 pass / 3 fail — exact legacy baseline only**
+    (`FE-FOLDER-001` 23 legacy flat `app/admin` files, `FE-FOLDER-002` 9 legacy `admin-api` exports,
+    `FE-SIZE` 15 legacy oversized files; none in S11 promotion paths); no guard relaxed.
+  - S11 contract freeze check `R20261223043529-05c0161c` PASS 29/0/0 (updated authorized post-freeze
+    migrations include `20261223043349_PromotionGiftCommitmentIndexes`); final post-documentation check
+    `R20261223044317-a8512e17` PASS 29/0/0.
+  - Final Fast Build `R20261223043811-dfc984f1` PASS (42.6 s). Old Next :3000 stopped
+    (`R20261223043855-b9345c41`), new production Next started on :3000 (port owner PID 15604 verified
+    `R20261223044107-d3550e25`).
+  - Marketplace Switch `R20261223044135-3b4831a7` PASS (23.4 s): `ACTIVE: Marketplace |
+    tooba_marketplace | Host :5088 | Next :3000`.
+  - Probes: `/__platform-commerce` `R20261223044144-46da5c3e` returns `edition: Marketplace`,
+    `deploymentId: dev-marketplace`, `connectionReference: marketplace`; `/health`
+    `R20261223044145-119d0646` 200; `/ready` `R20261223044146-1abb519c` 200; operational route
+    `http://localhost:3000/fa/admin/promotions/campaigns` `R20261223044147-08443bc0` 200.
+
+- **Authenticated DEV reference Offer proof**
+  - `s11-final-correction-proof.mjs` against live Host :5088 with existing DEV identities only (`R20261223044232-a5393e44`
+    PASS; earlier `R20261223044206-2e36825b`): supplier-funded platform-owned gift save 200 and
+    confirmation 200; marketplace-funded platform-owned gift save 200 and confirmation 200; both
+    rereads 200 `confirmed`, revision incremented, terms fingerprint preserved, reference Offer bound
+    (`01a22980-b071-7000-a315-903982365a35`); invalid reference Offer save rejected 400
+    `campaign.validation` with admin snapshot byte-identical (`unchanged: true`) and lifecycle still
+    `draft`. Seller offer gift capability set through existing endpoint with existing identity.
+  - DEV DB commitment evidence `R20261223044216-a11edea7` and final aggregate `R20261223044240-93fabe0e`:
+    two supplier-authority and two marketplace-authority committed offer rows, each `unit_price_minor =
+    1850000`, `total_minor = 1850000`, `customer_charge_minor = 0`, currency `IRR`, market `IR`,
+    channel `1`, reference Offer `01a22980-b071-7000-a315-903982365a35`; shares `seller` 10000 bps /
+    1850000 and `platform` 10000 bps / 1850000 (each twice). This proves the basis price/commitment is
+    recorded at confirmation and the customer is not charged.
+
+- **Disposition and delivery scope**
+  - Historical §6/§9 valuation-lane blocker is superseded by the owner decision; no invented Party,
+    identity substitution or funding-authority workaround was used. All 16 owner execution gates and
+    partner settlement remain closed; choose-N/multi-seller semantics remain gated.
+  - Owned source, migration, frontend, S11 docs/scripts and this status document are committed
+    explicitly by name (no `git add -A`/`.`/`commit -a`; no stash/reset/clean/restore/force push);
+    foreign dirty/untracked files are preserved and left unstaged.
+  - S12/S13 were not entered. **`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`**.

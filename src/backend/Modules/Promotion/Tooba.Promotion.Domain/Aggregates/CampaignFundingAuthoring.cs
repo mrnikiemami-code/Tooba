@@ -83,8 +83,9 @@ public sealed class CampaignFundingAllocation
 }
 
 /// <summary>
-/// Authoritative gift valuation row persisted in promotion.campaign_gift_valuations.
-/// Binds gift identity, authority, basis, approved amount, currency and validity.
+/// Legacy gift valuation row retained for historical contract revision reads and fingerprint
+/// verification. New contracts bind gift rows directly to a reference Offer and record the
+/// immutable financial commitment when the revision is confirmed.
 /// </summary>
 public sealed class CampaignGiftValuation
 {
@@ -123,77 +124,4 @@ public sealed class CampaignGiftValuation
     public DateTimeOffset CreatedAt { get; private set; }
     /// <summary>Last update instant.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
-
-    /// <summary>Creates one authoritative gift valuation row.</summary>
-    public static CampaignGiftValuation Create(Guid revisionId, GiftValuationInput input, DateTimeOffset now)
-    {
-        if (revisionId == Guid.Empty || input.ValuationId == Guid.Empty || input.BenefitId == Guid.Empty
-            || input.GiftItemId == Guid.Empty || input.TierGiftId == Guid.Empty
-            || input.AuthorityPartyId == Guid.Empty || input.ApprovedByPartyId == Guid.Empty
-            || input.Status is not ("pending_supplier" or "valued" or "blocked")
-            || input.Authority is not (null or "marketplace" or "supplier")
-            || input.ValuationBasis is not (null or "per_unit" or "per_package")
-            || input.AmountMinor is <= 0 || input.ValidityDays is < 1)
-            throw Invalid();
-        var hasGift = input.GiftItemId is not null;
-        var hasTierGift = input.TierGiftId is not null;
-        if (hasGift == hasTierGift) throw Invalid();
-        string? currency = null;
-        if (input.Currency is not null)
-        {
-            currency = input.Currency.Trim().ToUpperInvariant();
-            if (currency.Length != 3 || currency.Any(c => c is < 'A' or > 'Z')) throw Invalid();
-        }
-        if (input.Status == "valued")
-        {
-            if (input.Authority is null || input.ValuationBasis is null || input.AmountMinor is null
-                || currency is null || input.ApprovedAt is null)
-                throw Invalid();
-        }
-        else if (input.AmountMinor is not null || currency is not null || input.ApprovedAt is not null)
-            throw Invalid();
-        var agreement = string.IsNullOrWhiteSpace(input.AgreementRef) ? null : input.AgreementRef.Trim();
-        if (agreement is { Length: > 128 }) throw Invalid();
-        return new CampaignGiftValuation
-        {
-            ValuationId = input.ValuationId, RevisionId = revisionId, BenefitId = input.BenefitId,
-            GiftItemId = input.GiftItemId, TierGiftId = input.TierGiftId, Status = input.Status,
-            Authority = input.Authority, AuthorityPartyId = input.AuthorityPartyId,
-            ValuationBasis = input.ValuationBasis, AmountMinor = input.AmountMinor, Currency = currency,
-            ValidityDays = input.ValidityDays, AgreementRef = agreement, ApprovedAt = input.ApprovedAt,
-            ApprovedByPartyId = input.ApprovedByPartyId, CreatedAt = now, UpdatedAt = now,
-        };
-    }
-
-    /// <summary>Applies one server-authorized economic approval to a pending valuation row.</summary>
-    public void Approve(string authority, Guid authorityPartyId, string basis, long amountMinor,
-        string currency, int? validityDays, string? agreementRef, Guid approvedByPartyId,
-        DateTimeOffset now)
-    {
-        if (Status != "pending_supplier" || RevisionId == Guid.Empty || ValuationId == Guid.Empty
-            || BenefitId == Guid.Empty || authorityPartyId == Guid.Empty || approvedByPartyId == Guid.Empty
-            || authority is not ("marketplace" or "supplier")
-            || basis is not ("per_unit" or "per_package") || amountMinor <= 0
-            || validityDays is < 1)
-            throw Invalid();
-        var normalizedCurrency = (currency ?? "").Trim().ToUpperInvariant();
-        if (normalizedCurrency.Length != 3 || normalizedCurrency.Any(c => c is < 'A' or > 'Z'))
-            throw Invalid();
-        var agreement = string.IsNullOrWhiteSpace(agreementRef) ? null : agreementRef.Trim();
-        if (agreement is { Length: > 128 }) throw Invalid();
-        Status = "valued";
-        Authority = authority;
-        AuthorityPartyId = authorityPartyId;
-        ValuationBasis = basis;
-        AmountMinor = amountMinor;
-        Currency = normalizedCurrency;
-        ValidityDays = validityDays;
-        AgreementRef = agreement;
-        ApprovedAt = now;
-        ApprovedByPartyId = approvedByPartyId;
-        UpdatedAt = now;
-    }
-
-    private static ContractOperationException Invalid() =>
-        new(PromotionErrorCodes.CampaignValidation);
 }

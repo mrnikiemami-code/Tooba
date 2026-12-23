@@ -15,10 +15,10 @@ import { commercialCampaignCollectionPath } from "../api/commercial-campaign-api
 import {
   contractBenefitFamilies, contractBudgetModes, contractClaimPolicies, contractFunderKinds, contractPartyTypes,
   contractPeriods, contractPlanModes, createContractDraftFromSnapshot, defaultContractAllocations,
-  expectedValuationAuthority, newContractBenefit, newContractTieredBenefit, nextCampaignContractStatuses,
+  newContractBenefit, newContractTieredBenefit, nextCampaignContractStatuses,
   normalizeContractDocumentForSave, validateContractDraftInput, type ContractDraft,
 } from "../api/contract-draft.ts";
-import { CampaignBenefitEditor, type BenefitValutationApproval } from "./campaign-benefit-editor.tsx";
+import { CampaignBenefitEditor } from "./campaign-benefit-editor.tsx";
 import { CampaignConditionEditor } from "./campaign-condition-editor.tsx";
 import { CampaignCustomerTreeEditor } from "./campaign-customer-tree-editor.tsx";
 import { CommercialCampaignDateTime } from "./commercial-campaign-date-time.tsx";
@@ -289,26 +289,6 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
     });
   };
 
-  const approveValuation = (benefitId: string, valuationId: string, input: BenefitValutationApproval) => {
-    if (!snapshot || !snapshot.revisionId || busy || dirty) return;
-    const expectedRevision = snapshot.campaignRevision;
-    const revisionId = snapshot.revisionId;
-    void run(async active => {
-      const next = await api.approveValuation(campaignId, valuationId, {
-        expectedRevision, revisionId, benefitId, authority: input.authority, basis: input.basis,
-        amountMinor: input.amountMinor, currency: input.currency,
-        validityDays: input.validityDays, agreementRef: input.agreementRef,
-      });
-      if (!active()) return;
-      const reloaded = await api.read(campaignId);
-      if (!active()) return;
-      if (reloaded.campaignRevision !== next.campaignRevision || reloaded.revisionId !== next.revisionId
-          || reloaded.termsFingerprint !== next.termsFingerprint) throw new Error(copy.contractConflict);
-      apply(reloaded);
-      setNotice(copy.contractValuationApproved);
-    });
-  };
-
   const errorBlock = error === null ? null : <div role="alert" className="space-y-2 rounded-ds border border-border p-3 text-sm text-danger">
     <p>{contractErrorText(error, copy)}</p>
     <Button type="button" tone="secondary" disabled={busy} onClick={() => void load()}>{copy.contractReload}</Button>
@@ -390,12 +370,10 @@ function ScopedContractEditor({ owner, campaignId, authorityKey, request, onExit
       <h2 className="font-medium">{copy.contractBenefitsTitle}</h2>
       {draft.document.benefits.map((benefit, index) => <CampaignBenefitEditor key={benefit.benefitId}
         benefit={benefit} index={index} currency={draft.document.currency}
-        expectedAuthority={expectedValuationAuthority(draft.document, benefit.benefitId)}
-        busy={busy} dirty={dirty} copy={copy} culture={locale.culture} optionLabel={optionLabel}
+        busy={busy} copy={copy} culture={locale.culture} optionLabel={optionLabel}
         onChange={patch => updateBenefit(index, patch)}
         onReplace={replacement => updateBenefit(index, replacement)}
-        onRemove={() => removeBenefit(benefit.benefitId)}
-        onApproveValuation={approveValuation} />)}
+        onRemove={() => removeBenefit(benefit.benefitId)} />)}
       <div className="flex flex-wrap items-end gap-2">
         <Field id="contract-new-benefit-family" label={copy.contractBenefitFamily}>
           <Select value={newFamily} disabled={busy} onChange={event => setNewFamily(event.target.value)}>

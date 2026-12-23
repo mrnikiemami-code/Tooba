@@ -32,7 +32,6 @@ public static class CampaignContractRevisionIdentity
                 foreach (var row in tier.Gifts) Allocate(row.RowId);
                 foreach (var cap in tier.Caps) Allocate(cap.CapId);
             }
-            foreach (var valuation in benefit.GiftValuations) Allocate(valuation.ValuationId);
         }
         foreach (var plan in document.FundingPlans)
         {
@@ -69,11 +68,6 @@ public static class CampaignContractRevisionIdentity
                 CombinationItems = b.CombinationItems.Select(c => c with { CombinationItemId = Id(c.CombinationItemId) }).ToArray(),
                 Tiers = b.Tiers.Select(Tier).ToArray(),
                 Caps = b.Caps.Select(c => c with { BenefitId = Id(c.BenefitId) }).ToArray(),
-                GiftValuations = b.GiftValuations.Select(v => v with
-                {
-                    ValuationId = Id(v.ValuationId), BenefitId = Id(v.BenefitId),
-                    GiftItemId = Optional(v.GiftItemId), TierGiftId = Optional(v.TierGiftId),
-                }).ToArray(),
             }).ToArray(),
             FundingPlans = document.FundingPlans.Select(p => p with
             {

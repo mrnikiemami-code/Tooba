@@ -294,7 +294,7 @@ public sealed class CampaignBenefitGiftItem
     public int RowOrder { get; private set; }
     /// <summary>offer | bundle.</summary>
     public string RowKind { get; private set; } = "";
-    /// <summary>Offer identity for row_kind=offer.</summary>
+    /// <summary>Reference Offer identity for both row kinds.</summary>
     public Guid? OfferId { get; private set; }
     /// <summary>Bundle identity for row_kind=bundle.</summary>
     public Guid? BundleId { get; private set; }
@@ -315,11 +315,11 @@ public sealed class CampaignBenefitGiftItem
         var offer = input.RowKind == "offer";
         var bundle = input.RowKind == "bundle";
         if (!offer && !bundle) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        if (offer && (input.OfferId is null || input.OfferId == Guid.Empty || input.BundleId is not null
-            || input.BundleRevision is not null))
+        if (input.OfferId is null || input.OfferId == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        if (bundle && (input.OfferId is not null || input.BundleId is null || input.BundleId == Guid.Empty
-            || input.BundleRevision is < 1))
+        if (offer && (input.BundleId is not null || input.BundleRevision is not null))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (bundle && (input.BundleId is null || input.BundleId == Guid.Empty || input.BundleRevision is < 1))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return new CampaignBenefitGiftItem
         {
@@ -533,7 +533,7 @@ public sealed class CampaignBenefitTierGift
     public int GiftOrder { get; private set; }
     /// <summary>offer | bundle.</summary>
     public string RowKind { get; private set; } = "";
-    /// <summary>Offer identity for row_kind=offer.</summary>
+    /// <summary>Reference Offer identity for both row kinds.</summary>
     public Guid? OfferId { get; private set; }
     /// <summary>Bundle identity for row_kind=bundle.</summary>
     public Guid? BundleId { get; private set; }
@@ -551,11 +551,11 @@ public sealed class CampaignBenefitTierGift
         var offer = input.RowKind == "offer";
         var bundle = input.RowKind == "bundle";
         if (!offer && !bundle) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        if (offer && (input.OfferId is null || input.OfferId == Guid.Empty || input.BundleId is not null
-            || input.BundleRevision is not null))
+        if (input.OfferId is null || input.OfferId == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
-        if (bundle && (input.OfferId is not null || input.BundleId is null || input.BundleId == Guid.Empty
-            || input.BundleRevision is < 1))
+        if (offer && (input.BundleId is not null || input.BundleRevision is not null))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (bundle && (input.BundleId is null || input.BundleId == Guid.Empty || input.BundleRevision is < 1))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return new CampaignBenefitTierGift
         {

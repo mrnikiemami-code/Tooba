@@ -173,9 +173,10 @@ test("gift_product is the unified all-gifts benefit with no price fields", () =>
   const items = f.typedParameters.find((x) => x.name === "gift_items");
   assert(items.cardinality.includes("1..20"), "max 20 combined rows");
   assert(JSON.stringify(items.item).includes("offer|bundle"), "typed offer/bundle identity");
+  assert(items.item.offer_id === "uuid", "required reference Offer on gift row");
   assert(f.typedParameters.every((x) => !/price|valuation/i.test(x.name)), "no price/valuation field in gift benefit");
   assert(f.publishInvariants.some((x) => x.includes("gift-only")), "gift-only allowed with no sale price");
-  assert(f.publishInvariants.some((x) => x.includes("authoritative valuation")), "valuation gate");
+  assert(f.publishInvariants.some((x) => x.includes("valid authorized reference Offer")), "reference Offer gate");
   assert(f.publishInvariants.some((x) => x.includes("removed/invalid")), "same-product removal");
 });
 
@@ -183,6 +184,7 @@ test("gift_bundle is preserved legacy-only and shares the typed bundle row shape
   const f = contract.benefitFamilies.families.gift_bundle;
   const items = f.typedParameters.find((x) => x.name === "gift_items");
   assert(items.item.row_kind === "bundle", "bundle-only legacy row kind");
+  assert(items.item.offer_id === "uuid", "bundle gift row requires reference Offer");
   assert(f.publishInvariants.some((x) => x.includes("Legacy") && x.includes("readable")), "legacy readable");
   assert(f.publishInvariants.some((x) => x.toLowerCase().includes("no new independent gift-bundle creation")), "no new standalone card");
 });
@@ -276,7 +278,7 @@ test("tiers freeze quantity/spend, final/cumulative active and marginal as expli
   assert(t.legacyCompatibility.explicitRepairRequired === true, "legacy repair");
 });
 
-test("funding freezes modes, exact shares, parties, inheritance and valuation authority", () => {
+test("funding freezes modes, exact shares, parties, inheritance and reference Offer authority", () => {
   const f = contract.funding;
   eq(f.modes, ["platform", "seller", "partner", "shared"], "funding modes");
   assert(f.shares.unit === "basis_points", "bps");
@@ -288,9 +290,18 @@ test("funding freezes modes, exact shares, parties, inheritance and valuation au
   assert(f.parties.partner.perCampaignAgreement === false, "no per-campaign agreement");
   assert(f.parties.partner.duplicateIdentityForbidden === true, "duplicate identity forbidden");
   eq(f.inheritance.resolutionOrder, ["explicit_supported_tier_or_component_funding", "benefit_override", "campaign_default"], "inheritance order");
-  assert(f.giftValuationAuthority.rule.includes("effective approved positive funding share"), "positive share authority");
-  assert(f.giftValuationAuthority.rule.includes("otherwise the authorized supplier"), "supplier else authority");
-  assert(f.giftValuationAuthority.unknownOrAmbiguous.includes("fail closed"), "unknown fail closed");
+  const r = f.giftReferenceOffer;
+  assert(r.rule.includes("effective positive funding share"), "positive share reference Offer authority");
+  assert(r.rule.includes("otherwise the authorized supplier"), "supplier else reference Offer authority");
+  assert(r.binding.includes("valid authorized reference Offer"), "gift row binds valid reference Offer");
+  assert(r.binding.includes("invalid or unauthorized reference Offers cannot attach"), "invalid Offer fails closed");
+  assert(r.commitmentFinalization.includes("draft→confirmed"), "commitment at draft to confirmed");
+  assert(r.commitmentFinalization.includes("customer charge 0"), "customer pays zero");
+  assert(r.commitmentFinalization.includes("largest-remainder"), "partner shares allocation");
+  assert(r.commitmentFinalization.includes("immutable insert-only"), "commitment immutability");
+  assert(r.unknownOrAmbiguous.includes("fail closed"), "unknown fail closed");
+  assert(r.staleInvalidation.includes("never alter prior recorded commitments"), "price change does not alter prior commitment");
+  assert(f.costBasis.gift.includes("reference Offer current base price"), "gift cost basis from reference Offer");
   assert(f.sellerAttribution.mixedSeller.includes("actual selling party"), "mixed seller attribution");
   assert(f.sellerAttribution.mixedSeller.includes("reconciles exactly"), "reconciliation");
 });
@@ -385,6 +396,8 @@ test("persistence metadata names one additive migration and honest DB applicatio
   assert(p.applicationToDevDb.exactReason.length >= 80, "exact blocked reason");
   assert(p.applicationToDevDb.exactReason.includes("Lease L00030"), "lease reason");
   assert(p.applicationToDevDb.exactReason.includes("tooba_alpha"), "dev target reason");
+  assert(p.followUpMigrations.includes("20261223043000_PromotionGiftReferenceOfferCommitment"), "reference Offer commitment migration listed");
+  assert(p.followUpMigrations.includes("20261223043349_PromotionGiftCommitmentIndexes"), "reference Offer commitment index migration listed");
   assert(p.expectedProviderPath.startsWith("src/backend/Modules/Promotion/"), "provider path");
   assert(fs.existsSync(path.join(HERE, p.referenceSqlFile)), "reference SQL exists");
 });
@@ -483,7 +496,11 @@ test("every CREATE TABLE block has balanced parentheses and terminates with a se
 test("migration id is new and later than every existing Promotion migration", () => {
   const migrationsDir = path.join(REPO_ROOT, "src", "backend", "Modules", "Promotion", "Tooba.Promotion.Infrastructure", "Persistence", "Migrations");
   assert(fs.existsSync(migrationsDir), "migrations dir exists");
-  const authorizedPostFreeze = ["20261222030000_PromotionParticipationExclusion.cs"];
+  const authorizedPostFreeze = [
+    "20261222030000_PromotionParticipationExclusion.cs",
+    "20261223043000_PromotionGiftReferenceOfferCommitment.cs",
+    "20261223043349_PromotionGiftCommitmentIndexes.cs",
+  ];
   const files = fs.readdirSync(migrationsDir).filter((n) => n.endsWith(".cs") && !n.endsWith(".Designer.cs"));
   const ids = files.map((n) => (n.match(/^(\d{14})_/) || [])[1]).filter(Boolean).sort();
   assert(ids.length > 0, "existing migration ids found");

@@ -775,7 +775,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_gift_items_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
-                            t.HasCheckConstraint("ck_gift_items_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+                            t.HasCheckConstraint("ck_gift_items_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NOT NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
 
                             t.HasCheckConstraint("ck_gift_items_kind", "row_kind IN ('offer','bundle')");
 
@@ -1055,7 +1055,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_tier_gifts_bundle", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
-                            t.HasCheckConstraint("ck_tier_gifts_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+                            t.HasCheckConstraint("ck_tier_gifts_identity", "(row_kind = 'offer' AND offer_id IS NOT NULL AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND offer_id IS NOT NULL AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
 
                             t.HasCheckConstraint("ck_tier_gifts_kind", "row_kind IN ('offer','bundle')");
 
@@ -1703,6 +1703,218 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_funding_plans_scope", "plan_scope IN ('campaign_default','benefit_override')");
 
                             t.HasCheckConstraint("ck_funding_plans_target", "(plan_scope = 'campaign_default' AND benefit_id IS NULL) OR (plan_scope = 'benefit_override' AND benefit_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftCommitment", b =>
+                {
+                    b.Property<Guid>("CommitmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commitment_id");
+
+                    b.Property<string>("Authority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("authority");
+
+                    b.Property<Guid>("BenefitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("benefit_id");
+
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bundle_id");
+
+                    b.Property<long?>("BundleRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_revision");
+
+                    b.Property<DateTimeOffset>("CommittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("committed_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<long>("CustomerChargeMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("customer_charge_minor");
+
+                    b.Property<Guid?>("GiftItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gift_item_id");
+
+                    b.Property<string>("Market")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("market");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<Guid>("PriceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("ReferenceOfferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reference_offer_id");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("RowKind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("row_kind");
+
+                    b.Property<int>("SalesChannel")
+                        .HasColumnType("integer")
+                        .HasColumnName("sales_channel");
+
+                    b.Property<Guid>("SupplierPartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_party_id");
+
+                    b.Property<Guid?>("TierGiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tier_gift_id");
+
+                    b.Property<long>("TotalMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_minor");
+
+                    b.Property<long>("UnitPriceMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unit_price_minor");
+
+                    b.HasKey("CommitmentId")
+                        .HasName("pk_campaign_gift_commitments");
+
+                    b.HasIndex("BenefitId")
+                        .HasDatabaseName("ix_campaign_gift_commitments_benefit_id");
+
+                    b.HasIndex("GiftItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_commitments_gift_item")
+                        .HasFilter("gift_item_id IS NOT NULL");
+
+                    b.HasIndex("RevisionId")
+                        .HasDatabaseName("ix_gift_commitments_revision");
+
+                    b.HasIndex("TierGiftId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_commitments_tier_gift")
+                        .HasFilter("tier_gift_id IS NOT NULL");
+
+                    b.HasIndex("RevisionId", "BenefitId")
+                        .HasDatabaseName("ix_gift_commitments_benefit");
+
+                    b.ToTable("campaign_gift_commitments", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_gift_commitments_amounts", "quantity > 0 AND unit_price_minor > 0 AND total_minor > 0 AND customer_charge_minor = 0");
+
+                            t.HasCheckConstraint("ck_gift_commitments_authority", "authority IN ('marketplace','supplier')");
+
+                            t.HasCheckConstraint("ck_gift_commitments_channel", "sales_channel BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("ck_gift_commitments_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_gift_commitments_identity", "(row_kind = 'offer' AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
+
+                            t.HasCheckConstraint("ck_gift_commitments_ids", "(gift_item_id IS NULL OR gift_item_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (tier_gift_id IS NULL OR tier_gift_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
+
+                            t.HasCheckConstraint("ck_gift_commitments_kind", "row_kind IN ('offer','bundle')");
+
+                            t.HasCheckConstraint("ck_gift_commitments_market", "char_length(market) BETWEEN 1 AND 16 AND market = btrim(market)");
+
+                            t.HasCheckConstraint("ck_gift_commitments_refs", "commitment_id <> '00000000-0000-0000-0000-000000000000'::uuid AND revision_id <> '00000000-0000-0000-0000-000000000000'::uuid AND benefit_id <> '00000000-0000-0000-0000-000000000000'::uuid AND reference_offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND supplier_party_id <> '00000000-0000-0000-0000-000000000000'::uuid AND plan_id <> '00000000-0000-0000-0000-000000000000'::uuid AND price_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_gift_commitments_target", "(gift_item_id IS NOT NULL AND tier_gift_id IS NULL) OR (gift_item_id IS NULL AND tier_gift_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftCommitmentShare", b =>
+                {
+                    b.Property<Guid>("ShareId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("share_id");
+
+                    b.Property<Guid>("AllocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("allocation_id");
+
+                    b.Property<int>("AllocationOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("allocation_order");
+
+                    b.Property<Guid>("CommitmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commitment_id");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PartyType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("party_type");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<long>("ShareAmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("share_amount_minor");
+
+                    b.Property<int>("ShareBps")
+                        .HasColumnType("integer")
+                        .HasColumnName("share_bps");
+
+                    b.HasKey("ShareId")
+                        .HasName("pk_campaign_gift_commitment_shares");
+
+                    b.HasIndex("AllocationId")
+                        .HasDatabaseName("ix_campaign_gift_commitment_shares_allocation_id");
+
+                    b.HasIndex("RevisionId")
+                        .HasDatabaseName("ix_gift_commitment_shares_revision");
+
+                    b.HasIndex("CommitmentId", "AllocationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_commitment_shares_alloc");
+
+                    b.HasIndex("CommitmentId", "AllocationOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gift_commitment_shares_order");
+
+                    b.ToTable("campaign_gift_commitment_shares", "promotion", t =>
+                        {
+                            t.HasCheckConstraint("ck_gift_commitment_shares_amount", "share_amount_minor >= 0");
+
+                            t.HasCheckConstraint("ck_gift_commitment_shares_bps", "share_bps BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("ck_gift_commitment_shares_order", "allocation_order >= 0");
+
+                            t.HasCheckConstraint("ck_gift_commitment_shares_party", "party_id IS NULL OR party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_gift_commitment_shares_type", "party_type IN ('platform','seller','partner')");
                         });
                 });
 
@@ -3176,6 +3388,59 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_funding_plans_revision");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftCommitment", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefit", null)
+                        .WithMany()
+                        .HasForeignKey("BenefitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_commitments_benefit");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitGiftItem", null)
+                        .WithMany()
+                        .HasForeignKey("GiftItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_gift_commitments_gift_item");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_commitments_revision");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignBenefitTierGift", null)
+                        .WithMany()
+                        .HasForeignKey("TierGiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_gift_commitments_tier_gift");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftCommitmentShare", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignFundingAllocation", null)
+                        .WithMany()
+                        .HasForeignKey("AllocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_commitment_shares_allocation");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignGiftCommitment", null)
+                        .WithMany()
+                        .HasForeignKey("CommitmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_commitment_shares_commitment");
+
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_commitment_shares_revision");
                 });
 
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignGiftValuation", b =>

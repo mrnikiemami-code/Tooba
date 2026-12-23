@@ -133,3 +133,19 @@ test("transition matrix matches the frozen lifecycle rules", () => {
   assert.deepEqual(nextCampaignContractStatuses("withdrawn"), []);
   assert.deepEqual(nextCampaignContractStatuses("superseded"), []);
 });
+
+test("bundle gift rows require a reference offer", () => {
+  const document = defaultContractDocument("IRR");
+  const built = newContractBenefit("gift_bundle");
+  const row = built.giftItems[0]!;
+  assert.equal(row.rowKind, "bundle");
+  assert.equal(row.offerId, "");
+  assert.equal(valid({ ...document, benefits: [built] }), false);
+  built.giftItems[0] = {
+    ...row, offerId: "60000000-0000-0000-0000-000000000001",
+    bundleId: "60000000-0000-0000-0000-000000000002", bundleRevision: 1,
+  };
+  assert.equal(valid({ ...document, benefits: [built] }), true);
+  const normalized = normalizeContractDocumentForSave({ ...document, benefits: [built] });
+  assert.equal(normalized.benefits[0]!.giftItems[0]!.offerId, "60000000-0000-0000-0000-000000000001");
+});

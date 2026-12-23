@@ -8,6 +8,7 @@ using Tooba.BuildingBlocks.Security;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
+using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
@@ -21,15 +22,16 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock, IIdGenerator ids,
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
-    IOfferBundleLookup bundles, IPromotionItemScopeResolver scopeResolver,
-    ICurrentEdition? edition = null, IPartyActorLookup? partyActors = null) : ICampaignContractStore
+    IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
+    ICurrentEdition? edition = null) : ICampaignContractStore
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
     private sealed record ResolvedReferences(
         IReadOnlySet<Guid> EligiblePartnerIds,
         IReadOnlyDictionary<Guid, Guid> OfferSuppliers,
-        IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference> Bundles);
+        IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference> Bundles,
+        IReadOnlyDictionary<Guid, OfferReference> GiftReferenceOffers);
 
     // Persisted target-predicate scope bound to a contract revision, plus its canonical member groups
     // and the readable seller-facing condition tree derived from the same frozen conditions.
@@ -40,24 +42,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
     private sealed record TargetLeaf(string Fact, string Operator, IReadOnlyList<Guid> Ids);
 
-    private readonly record struct ValuationTarget(BenefitInput Benefit, GiftRowInput Row, TierInput? Tier);
-
-    private sealed record RevisionChildRows(
-        CampaignBenefit[] Benefits,
-        CampaignBenefitGiftItem[] GiftItems,
-        CampaignBenefitSetPriceTarget[] Targets,
-        CampaignBenefitCombinationItem[] Combos,
-        CampaignBenefitShippingMethod[] Shipping,
-        CampaignBenefitTier[] Tiers,
-        CampaignBenefitTierComponent[] TierComponents,
-        CampaignBenefitTierGift[] TierGifts,
-        CampaignFundingPlan[] Plans,
-        CampaignFundingAllocation[] Allocations,
-        CampaignGiftValuation[] Valuations,
-        CampaignLimits? Limits,
-        CampaignBenefitCap[] BenefitCaps,
-        CampaignTierCap[] TierCaps,
-        CampaignFunderLimit[] FunderLimits);
+    private sealed record GiftCommitmentRow(BenefitInput Benefit, FundingPlanInput Plan, string Authority,
+        GiftRowInput Row, bool IsTier);
 
     /// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token)
@@ -132,20 +118,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 .OrderByDescending(x => x.RevisionNumber)
                 .FirstOrDefaultAsync(token);
             var now = Canonical(clock.UtcNow);
-            var previousDocument = latest is null ? null : await ReadDocumentAsync(latest, token);
-            Dictionary<Guid, Guid>? previousGiftSuppliers = null;
-            if (latest is not null)
-            {
-                var storedGifts = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
-                    .Where(x => x.RevisionId == latest.RevisionId).ToArrayAsync(token);
-                previousGiftSuppliers = storedGifts.Where(x => x.SupplierPartyId is not null)
-                    .ToDictionary(x => x.GiftItemId, x => x.SupplierPartyId!.Value);
-            }
-            // A browser may echo a server-approved valuation, never manufacture, edit, or keep
-            // an approval whose material facts or effective funding changed.
-            normalized = ReconcileValuationEchoes(latest, normalized, previousDocument, now);
             var references = await ResolveReferencesAsync(normalized, campaign.SellerPartyId, token);
-            normalized = InvalidateStaleValuations(normalized, references, previousGiftSuppliers);
             // The immutable predecessor retains every physical row. The successor must own new
             // keys, including all internal references, rather than replaying the old primary keys.
             if (latest is not { IsDraft: true })
@@ -186,7 +159,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var tierRows = new List<CampaignBenefitTier>();
             var tierComponentRows = new List<CampaignBenefitTierComponent>();
             var tierGiftRows = new List<CampaignBenefitTierGift>();
-            var valuationRows = new List<CampaignGiftValuation>();
             var benefitCapRows = new List<CampaignBenefitCap>();
             var tierCapRows = new List<CampaignTierCap>();
             var planRows = new List<CampaignFundingPlan>();
@@ -201,16 +173,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 var giftOrder = 0;
                 foreach (var g in b.GiftItems)
                 {
-                    Guid? supplier = null;
-                    if (g.RowKind == "offer" && g.OfferId is { } offerId
-                        && references.OfferSuppliers.TryGetValue(offerId, out var offerSeller))
-                        supplier = offerSeller;
-                    else if (g.RowKind == "bundle" && g.BundleId is { } bundleId
-                        && g.BundleRevision is { } bundleRevision
-                        && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision),
-                            out var bundleDefinition))
-                        supplier = bundleDefinition.SellerPartyId;
-                    if (supplier is null) Invalid();
+                    var supplier = ResolveGiftSupplier(g, references);
                     giftRows.Add(CampaignBenefitGiftItem.Create(targetRevisionId, benefit.BenefitId, giftOrder++, g,
                         supplier));
                 }
@@ -244,8 +207,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 }
                 foreach (var cap in b.Caps)
                     benefitCapRows.Add(CampaignBenefitCap.Create(targetRevisionId, cap));
-                foreach (var v in b.GiftValuations)
-                    valuationRows.Add(CampaignGiftValuation.Create(targetRevisionId, v, now));
             }
             foreach (var p in normalized.FundingPlans)
             {
@@ -266,7 +227,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
             var fingerprint = CampaignContractFingerprint.Compute(scopeMaterial, revision, benefitRows, giftRows,
                 targetRows, comboRows, shippingRows, tierRows, tierComponentRows, tierGiftRows, planRows,
-                allocationRows, valuationRows, limitsRow, benefitCapRows, tierCapRows, funderLimitRows);
+                allocationRows, [], limitsRow, benefitCapRows, tierCapRows, funderLimitRows);
             revision.UpdateDraft(name ?? "", effectiveMarket, normalized.Currency, from, to,
                 normalized.ParticipationDeadline, fingerprint, now);
 
@@ -306,7 +267,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             db.Set<CampaignBenefitTier>().AddRange(tierRows);
             db.Set<CampaignBenefitTierComponent>().AddRange(tierComponentRows);
             db.Set<CampaignBenefitTierGift>().AddRange(tierGiftRows);
-            db.Set<CampaignGiftValuation>().AddRange(valuationRows);
             db.Set<CampaignBenefitCap>().AddRange(benefitCapRows);
             db.Set<CampaignTierCap>().AddRange(tierCapRows);
             db.Set<CampaignFundingPlan>().AddRange(planRows);
@@ -319,7 +279,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var snapshotDocument = BuildDocument(revision.Currency, revision.ParticipationDeadline,
                 benefitRows.ToArray(), giftRows.ToArray(), targetRows.ToArray(), comboRows.ToArray(),
                 shippingRows.ToArray(), tierRows.ToArray(), tierComponentRows.ToArray(), tierGiftRows.ToArray(),
-                planRows.ToArray(), allocationRows.ToArray(), valuationRows.ToArray(), limitsRow,
+                planRows.ToArray(), allocationRows.ToArray(), limitsRow,
                 benefitCapRows.ToArray(), tierCapRows.ToArray(), funderLimitRows.ToArray());
             return ToSnapshot(campaign, revision, snapshotDocument);
         }
@@ -370,6 +330,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active;
             var document = await ReadDocumentAsync(revision, token, verifyFingerprint: advancingTerms);
             var participationConfirmation = false;
+            List<CampaignGiftCommitment>? giftCommitments = null;
+            List<CampaignGiftCommitmentShare>? giftCommitmentShares = null;
             if (nextStatus == CampaignContractLifecycles.Confirmed)
             {
                 if (RequiresSellerParticipation(campaign)
@@ -401,6 +363,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     }
                     participationConfirmation = true;
                 }
+                (giftCommitments, giftCommitmentShares) = await PrepareGiftCommitmentsAsync(revision,
+                    campaign, document, references, now, token);
             }
             // Contract confirmation freezes terms, but does not manufacture seller consent.
             // The existing participation workflow cannot yet accept these contract terms; keep its
@@ -448,164 +412,15 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 nextStatus, actorPartyId, reason, now, revision.TermsFingerprint);
             db.Set<CampaignContractTransition>().Add(transition);
             await db.SaveChangesAsync(token);
+            if (giftCommitments is { Count: > 0 })
+            {
+                db.Set<CampaignGiftCommitment>().AddRange(giftCommitments);
+                db.Set<CampaignGiftCommitmentShare>().AddRange(giftCommitmentShares!);
+                await db.SaveChangesAsync(token);
+            }
             await tx.CommitAsync(token);
             return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document),
                 transition.TransitionId);
-        }
-        catch (Exception ex) when (ex is DbUpdateConcurrencyException
-            || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation } }
-            || ex is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
-        {
-            throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-        }
-        finally
-        {
-            db.ChangeTracker.Clear();
-        }
-    }
-
-    /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignContractSnapshot> ApproveGiftValuationAsync(PromotionCampaignScope scope,
-        GiftValuationApprovalActor actor, GiftValuationApprovalRequest request, CancellationToken token)
-    {
-        await guard.EnsureCanMutateAsync(token);
-        if (db.ChangeTracker.HasChanges()) Invalid();
-        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty || actor is null || request is null)
-            Invalid();
-        var authority = request.Authority;
-        if (authority is not ("marketplace" or "supplier")) Invalid();
-        if (request.Basis is not ("per_unit" or "per_package")) Invalid();
-        if (request.RevisionId == Guid.Empty || request.ValuationId == Guid.Empty || request.BenefitId == Guid.Empty
-            || request.AmountMinor <= 0 || request.ValidityDays is < 1) Invalid();
-        var requestedCurrency = NormalizeCurrency(request.Currency);
-        if (requestedCurrency.Length != 3 || requestedCurrency.Any(c => c is < 'A' or > 'Z')) Invalid();
-        var agreement = NormalizeAgreement(request.AgreementRef);
-        if (agreement is { Length: > 128 }) Invalid();
-
-        // Only this operation may address a platform campaign by an authenticated supplier.
-        // The normal campaign scope and every other authoring/read operation remain unchanged.
-        if (actor.ActorUserId == Guid.Empty)
-            throw new ContractOperationException(PromotionErrorCodes.Missing);
-        var canAddressPlatformGift = actor.SellerChannel
-            && edition?.Current?.Edition == ToobaEdition.Marketplace;
-        if (actor.SellerChannel && !canAddressPlatformGift
-            && (actor.AuthenticatedSellerPartyId is not { } scopedSeller
-                || scopedSeller == Guid.Empty || scope.CallerSellerId != scopedSeller))
-            throw new ContractOperationException(PromotionErrorCodes.Missing);
-        var externalSupplier = false;
-        var supplierVerified = false;
-        try
-        {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
-            var campaign = canAddressPlatformGift
-                ? await db.Set<CommercialCampaign>().SingleOrDefaultAsync(x => x.CampaignId == scope.CampaignId
-                    && (x.SellerPartyId == scope.CallerSellerId || x.SellerPartyId == null), token)
-                    ?? throw new ContractOperationException(PromotionErrorCodes.Missing)
-                : await RequireCampaignAsync(scope, true, token);
-            externalSupplier = canAddressPlatformGift && campaign.SellerPartyId is null;
-            if (campaign.Revision != request.ExpectedRevision)
-                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-            var latest = await db.Set<CampaignContractRevision>()
-                .Where(x => x.CampaignId == campaign.CampaignId)
-                .OrderByDescending(x => x.RevisionNumber)
-                .FirstOrDefaultAsync(token);
-            if (latest is null || latest.RevisionId != request.RevisionId || !latest.IsDraft)
-                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
-
-            var document = await ReadDocumentAsync(latest, token, verifyFingerprint: true);
-            var references = await ValidateFrozenReferencesAsync(latest, document, token);
-            var benefit = document.Benefits.SingleOrDefault(x => x.BenefitId == request.BenefitId);
-            var valuation = benefit?.GiftValuations.SingleOrDefault(x => x.ValuationId == request.ValuationId);
-            if (benefit is null || valuation is null || valuation.BenefitId != benefit.BenefitId
-                || valuation.Status != "pending_supplier")
-                throw ContractRejected();
-            var target = FindValuationTarget(document, valuation);
-            if (target is null) throw ContractRejected();
-            var resolvedSupplier = TryResolveGiftSupplier(target.Value.Row, references);
-            if (resolvedSupplier is not { } supplierId || supplierId == Guid.Empty) throw ContractRejected();
-            if (valuation.GiftItemId is { } giftItemId)
-            {
-                var storedSupplier = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
-                    .Where(x => x.RevisionId == latest.RevisionId && x.GiftItemId == giftItemId)
-                    .Select(x => (Guid?)x.SupplierPartyId).SingleOrDefaultAsync(token);
-                if (storedSupplier != supplierId) throw ContractRejected();
-            }
-            var plan = EffectivePlan(document, benefit.BenefitId) ?? throw ContractRejected();
-            var expectedAuthority = CampaignContractRules.ExpectedGiftValuationAuthority(plan.Allocations ?? []);
-            if (!string.Equals(authority, expectedAuthority, StringComparison.Ordinal)) throw ContractRejected();
-            if (!string.Equals(requestedCurrency, NormalizeCurrency(document.Currency), StringComparison.Ordinal)
-                || !string.Equals(requestedCurrency, NormalizeCurrency(latest.Currency), StringComparison.Ordinal))
-                throw ContractRejected();
-
-            Guid authorityPartyId;
-            Guid approvedByPartyId;
-            if (actor.SellerChannel)
-            {
-                if (expectedAuthority != "supplier"
-                    || actor.AuthenticatedSellerPartyId is not { } authenticatedSeller
-                    || authenticatedSeller == Guid.Empty || authenticatedSeller != supplierId
-                    || (scope.CallerSellerId is { } scopeSeller && scopeSeller != authenticatedSeller))
-                    throw ContractRejected();
-                // Scope admission alone is never authorization. The exact gift reference,
-                // persisted supplier where present, and effective benefit funding have now
-                // been independently checked against the authenticated seller.
-                supplierVerified = true;
-                authorityPartyId = supplierId;
-                approvedByPartyId = supplierId;
-            }
-            else
-            {
-                var approvingParty = partyActors is null
-                    ? null
-                    : await partyActors.FindPartyIdByUserIdAsync(actor.ActorUserId, token);
-                if (actor.ActorUserId == Guid.Empty || approvingParty is not { } adminParty
-                    || adminParty == Guid.Empty)
-                    throw ContractRejected();
-                if (expectedAuthority == "marketplace")
-                {
-                    if (edition?.Current?.Edition != ToobaEdition.Marketplace) throw ContractRejected();
-                    authorityPartyId = adminParty;
-                    approvedByPartyId = adminParty;
-                }
-                else
-                {
-                    if (adminParty != supplierId) throw ContractRejected();
-                    authorityPartyId = supplierId;
-                    approvedByPartyId = adminParty;
-                }
-            }
-
-            var now = Canonical(clock.UtcNow);
-            var valuationRow = await db.Set<CampaignGiftValuation>()
-                .SingleOrDefaultAsync(x => x.RevisionId == latest.RevisionId
-                    && x.ValuationId == request.ValuationId, token)
-                ?? throw ContractRejected();
-            if (valuationRow.BenefitId != request.BenefitId) throw ContractRejected();
-            valuationRow.Approve(authority, authorityPartyId, request.Basis, request.AmountMinor,
-                requestedCurrency, request.ValidityDays, agreement, approvedByPartyId, now);
-
-            var rows = await LoadRevisionChildrenTrackedAsync(latest.RevisionId, token);
-            var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
-            var fingerprint = CampaignContractFingerprint.Compute(scopeMaterial, latest, rows.Benefits,
-                rows.GiftItems, rows.Targets, rows.Combos, rows.Shipping, rows.Tiers, rows.TierComponents,
-                rows.TierGifts, rows.Plans, rows.Allocations, rows.Valuations, rows.Limits, rows.BenefitCaps,
-                rows.TierCaps, rows.FunderLimits);
-            latest.RefreshDraftFingerprint(fingerprint, now);
-            campaign.BumpRevision(request.ExpectedRevision, now);
-            await db.SaveChangesAsync(token);
-            await tx.CommitAsync(token);
-
-            var snapshotDocument = BuildDocument(latest.Currency, latest.ParticipationDeadline, rows.Benefits,
-                rows.GiftItems, rows.Targets, rows.Combos, rows.Shipping, rows.Tiers, rows.TierComponents,
-                rows.TierGifts, rows.Plans, rows.Allocations, rows.Valuations, rows.Limits, rows.BenefitCaps,
-                rows.TierCaps, rows.FunderLimits);
-            return ToSnapshot(campaign, latest, snapshotDocument);
-        }
-        catch (ContractOperationException) when (externalSupplier && !supplierVerified)
-        {
-            // Do not disclose a foreign platform campaign's revision, gift, funding or
-            // validation state before proving ownership of this exact valuation.
-            throw new ContractOperationException(PromotionErrorCodes.Missing);
         }
         catch (Exception ex) when (ex is DbUpdateConcurrencyException
             || ex is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation } }
@@ -630,9 +445,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var bundleKeys = new HashSet<BundleRevisionKey>();
         foreach (var b in document.Benefits)
         {
-            foreach (var g in b.GiftItems) CollectGiftRow(g, giftOfferIds, bundleKeys);
+            foreach (var g in b.GiftItems) CollectGiftReferenceRow(g, giftOfferIds, bundleKeys);
             foreach (var t in b.Tiers)
-                foreach (var g in t.Gifts) CollectGiftRow(g, giftOfferIds, bundleKeys);
+                foreach (var g in t.Gifts) CollectGiftReferenceRow(g, giftOfferIds, bundleKeys);
             if (b.Family == "set_price" && b.SetPriceVariant == "bundle" && b.BundleId is { } setBundleId
                 && b.BundleRevision is { } setBundleRevision)
                 bundleKeys.Add(new BundleRevisionKey(setBundleId, setBundleRevision));
@@ -647,6 +462,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var targetOfferIds = document.Benefits.SelectMany(b => b.SetPriceTargets).Select(t => t.OfferId).ToHashSet();
         var allOfferIds = giftOfferIds.Concat(targetOfferIds).Distinct().ToArray();
         var offerSuppliers = new Dictionary<Guid, Guid>();
+        var giftReferenceOffers = new Dictionary<Guid, OfferReference>();
         if (allOfferIds.Length > 0)
         {
             var resolved = await offers.FindOffersBatchAsync(allOfferIds, token)
@@ -662,9 +478,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     Invalid();
             foreach (var offerId in giftOfferIds)
             {
-                if (!resolved.TryGetValue(offerId, out var offer) || offer is null || offer.SellerPartyId == Guid.Empty)
+                if (!resolved.TryGetValue(offerId, out var offer) || offer is null
+                    || offer.Status != OfferStatus.Active || offer.SellerPartyId == Guid.Empty)
                     Invalid();
                 offerSuppliers[offerId] = offer.SellerPartyId;
+                giftReferenceOffers[offerId] = offer;
             }
             if (giftOfferIds.Count > 0)
             {
@@ -706,7 +524,14 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             }
         }
 
-        return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles);
+        foreach (var b in document.Benefits)
+        {
+            foreach (var g in b.GiftItems) ValidateBundleReferenceSeller(g, resolvedBundles, offerSuppliers);
+            foreach (var t in b.Tiers)
+                foreach (var g in t.Gifts) ValidateBundleReferenceSeller(g, resolvedBundles, offerSuppliers);
+        }
+
+        return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles, giftReferenceOffers);
     }
 
     // A reference that was valid in the draft can be revoked or change supplier before confirmation.
@@ -720,10 +545,14 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         foreach (var gift in storedGifts)
         {
             Guid? supplier = null;
-            if (gift.OfferId is { } offerId && references.OfferSuppliers.TryGetValue(offerId, out var seller))
+            if (gift.RowKind == "offer" && gift.OfferId is { } offerId
+                && references.OfferSuppliers.TryGetValue(offerId, out var seller))
                 supplier = seller;
-            else if (gift.BundleId is { } bundleId && gift.BundleRevision is { } bundleRevision
-                && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle))
+            else if (gift.RowKind == "bundle" && gift.OfferId is { } referenceOfferId
+                && references.OfferSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
+                && gift.BundleId is { } bundleId && gift.BundleRevision is { } bundleRevision
+                && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
+                && bundle.SellerPartyId == referenceSeller)
                 supplier = bundle.SellerPartyId;
             if (supplier is null || supplier != gift.SupplierPartyId) Invalid();
         }
@@ -1131,7 +960,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
         }
         return BuildDocument(revision.Currency, revision.ParticipationDeadline, benefits, giftItems, targetItems,
-            comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations, valuations, limits,
+            comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations, limits,
             benefitCaps, tierCaps, funderLimits);
     }
 
@@ -1261,7 +1090,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 foreach (var g in tier.Gifts) Take(g.RowId);
                 foreach (var cap in tier.Caps) Take(cap.CapId);
             }
-            foreach (var v in b.GiftValuations) Take(v.ValuationId);
         }
         foreach (var p in document.FundingPlans)
         {
@@ -1331,21 +1159,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 if (c is null) Invalid();
                 caps.Add(c);
             }
-            var valuations = new List<GiftValuationInput>();
-            foreach (var v in raw.GiftValuations ?? [])
-            {
-                if (v is null) Invalid();
-                valuations.Add(v with
-                {
-                    Currency = v.Currency is null ? null : v.Currency.Trim().ToUpperInvariant(),
-                    AgreementRef = NormalizeAgreement(v.AgreementRef),
-                    ApprovedAt = v.ApprovedAt is { } approvedAt ? Canonical(approvedAt) : null,
-                });
-            }
             benefits.Add(raw with
             {
                 GiftItems = gifts, SetPriceTargets = targets, CombinationItems = combos,
-                ShippingMethods = shipping, Tiers = tiers, Caps = caps, GiftValuations = valuations,
+                ShippingMethods = shipping, Tiers = tiers, Caps = caps,
             });
         }
         var plans = new List<FundingPlanInput>();
@@ -1384,7 +1201,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         CampaignBenefitShippingMethod[] shippingMethods, CampaignBenefitTier[] tiers,
         CampaignBenefitTierComponent[] tierComponents, CampaignBenefitTierGift[] tierGifts,
         CampaignFundingPlan[] plans, CampaignFundingAllocation[] allocations,
-        CampaignGiftValuation[] valuations, CampaignLimits? limits, CampaignBenefitCap[] benefitCaps,
+        CampaignLimits? limits, CampaignBenefitCap[] benefitCaps,
         CampaignTierCap[] tierCaps, CampaignFunderLimit[] funderLimits)
     {
         var benefitRows = new List<BenefitInput>();
@@ -1422,11 +1239,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var bCaps = benefitCaps.Where(x => x.BenefitId == b.BenefitId)
                 .OrderBy(x => x.Unit, StringComparer.Ordinal)
                 .Select(x => new BenefitCapInput(x.BenefitId, x.Unit, x.CapAmount)).ToArray();
-            var bValuations = valuations.Where(x => x.BenefitId == b.BenefitId)
-                .OrderBy(x => x.ValuationId.ToString("D"), StringComparer.Ordinal)
-                .Select(x => new GiftValuationInput(x.ValuationId, x.BenefitId, x.GiftItemId, x.TierGiftId,
-                    x.Status, x.Authority, x.AuthorityPartyId, x.ValuationBasis, x.AmountMinor, x.Currency,
-                    x.ValidityDays, x.AgreementRef, x.ApprovedAt, x.ApprovedByPartyId)).ToArray();
             benefitRows.Add(new BenefitInput(b.BenefitId, b.Form, b.Family, b.TierBasis, b.TierMode,
                 b.QuantityPrecision, b.ReceiptMode, b.RepeatStep, b.RepeatCap, b.PercentageBps, b.AmountMinor,
                 b.FixedMode, b.SetPriceVariant, b.BundleId, b.BundleRevision, b.BundleCompositionMode,
@@ -1435,7 +1247,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 b.CreditKind, b.CreditPercentageBps, b.CreditAmountMinor, b.CreditExpiryKind,
                 b.CreditExpiryDays, b.LoyaltyVersion, b.LoyaltyAwardMode, b.LoyaltyFixedPoints,
                 b.LoyaltyIncrementMinor, b.LoyaltyPointsPerIncrement, bGifts, bTargets, bCombos, bShipping,
-                bTiers, bCaps, bValuations));
+                bTiers, bCaps));
         }
         var planRows = new List<FundingPlanInput>();
         foreach (var plan in plans.OrderBy(x => x.PlanScope == "campaign_default" ? 0 : 1)
@@ -1494,326 +1306,158 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             revision.WithdrawnAt, revision.SupersededAt, document, publish.ToArray(), activation.ToArray());
     }
 
-    private static bool HasValuationApprovalClaim(GiftValuationInput value) =>
-        value.Status == "valued" || value.ApprovedAt is not null || value.ApprovedByPartyId is not null
-        || value.AmountMinor is not null || value.Currency is not null || value.AuthorityPartyId is not null
-        || value.Authority is not null || value.ValuationBasis is not null || value.ValidityDays is not null
-        || !string.IsNullOrWhiteSpace(value.AgreementRef);
+    private static FundingPlanInput? EffectivePlan(CampaignContractDocument document, Guid benefitId) =>
+        document.FundingPlans.FirstOrDefault(x => x.PlanScope == "benefit_override" && x.BenefitId == benefitId)
+        ?? document.FundingPlans.FirstOrDefault(x => x.PlanScope == "campaign_default");
 
-    private static string NormalizeCurrency(string? value) =>
-        (value ?? "").Trim().ToUpperInvariant();
-
-    private static string? NormalizeAgreement(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static GiftValuationInput PendingValuation(GiftValuationInput value) =>
-        new(value.ValuationId, value.BenefitId, value.GiftItemId, value.TierGiftId, "pending_supplier",
-            null, null, null, null, null, null, null, null, null);
-
-    private static bool SameValuationEcho(GiftValuationInput value, GiftValuationInput prior) =>
-        value.ValuationId == prior.ValuationId && value.BenefitId == prior.BenefitId
-        && value.GiftItemId == prior.GiftItemId && value.TierGiftId == prior.TierGiftId
-        && value.Status == prior.Status && value.Authority == prior.Authority
-        && value.AuthorityPartyId == prior.AuthorityPartyId && value.ValuationBasis == prior.ValuationBasis
-        && value.AmountMinor == prior.AmountMinor
-        && NormalizeCurrency(value.Currency) == NormalizeCurrency(prior.Currency)
-        && value.ValidityDays == prior.ValidityDays
-        && NormalizeAgreement(value.AgreementRef) == NormalizeAgreement(prior.AgreementRef)
-        && SameApprovedAt(value.ApprovedAt, prior.ApprovedAt)
-        && value.ApprovedByPartyId == prior.ApprovedByPartyId;
-
-    private static bool SameApprovedAt(DateTimeOffset? left, DateTimeOffset? right) =>
-        left is { } l && right is { } r ? Canonical(l) == Canonical(r) : left is null && right is null;
-
-    private static CampaignContractDocument ReconcileValuationEchoes(CampaignContractRevision? latest,
-        CampaignContractDocument normalized, CampaignContractDocument? previousDocument, DateTimeOffset now)
+    private async Task<(List<CampaignGiftCommitment>, List<CampaignGiftCommitmentShare>)> PrepareGiftCommitmentsAsync(
+        CampaignContractRevision revision, CommercialCampaign campaign, CampaignContractDocument document,
+        ResolvedReferences references, DateTimeOffset now, CancellationToken token)
     {
-        var previous = new Dictionary<(Guid BenefitId, Guid ValuationId), GiftValuationInput>();
-        if (previousDocument is not null)
-            foreach (var priorBenefit in previousDocument.Benefits)
-                foreach (var priorValue in priorBenefit.GiftValuations)
-                    previous[(priorBenefit.BenefitId, priorValue.ValuationId)] = priorValue;
-
-        var benefits = new List<BenefitInput>();
-        foreach (var benefit in normalized.Benefits)
-        {
-            if (!benefit.GiftValuations.Any(HasValuationApprovalClaim))
-            {
-                benefits.Add(benefit);
-                continue;
-            }
-            var valuations = new List<GiftValuationInput>();
-            foreach (var value in benefit.GiftValuations)
-            {
-                if (!HasValuationApprovalClaim(value))
-                {
-                    valuations.Add(value);
-                    continue;
-                }
-                if (!previous.TryGetValue((benefit.BenefitId, value.ValuationId), out var prior)
-                    || !SameValuationEcho(value, prior) || prior.Status != "valued")
-                    Invalid();
-                if (latest is not { IsDraft: true })
-                {
-                    valuations.Add(PendingValuation(value));
-                    continue;
-                }
-                var target = FindValuationTarget(normalized, value);
-                var priorTarget = previousDocument is null ? null : FindValuationTarget(previousDocument, prior);
-                var stillValid = target is not null && priorTarget is not null
-                    && ApprovalStillValid(value, normalized, target.Value, priorTarget.Value,
-                        previousDocument!, now);
-                valuations.Add(stillValid ? value : PendingValuation(value));
-            }
-            benefits.Add(benefit with { GiftValuations = valuations });
-        }
-        return normalized with { Benefits = benefits };
-    }
-
-    private static bool ApprovalStillValid(GiftValuationInput value, CampaignContractDocument document,
-        ValuationTarget target, ValuationTarget priorTarget, CampaignContractDocument previousDocument,
-        DateTimeOffset now)
-    {
-        if (!SameGiftRow(target.Row, priorTarget.Row)) return false;
-        if (target.Benefit.BenefitId != priorTarget.Benefit.BenefitId) return false;
-        if (!string.Equals(BenefitMaterialCanon(target.Benefit), BenefitMaterialCanon(priorTarget.Benefit),
-                StringComparison.Ordinal))
-            return false;
-        if ((target.Tier is null) != (priorTarget.Tier is null)) return false;
-        if (target.Tier is not null && priorTarget.Tier is not null
-            && target.Tier.TierId != priorTarget.Tier.TierId) return false;
-        var newPlan = EffectivePlan(document, target.Benefit.BenefitId);
-        var oldPlan = EffectivePlan(previousDocument, priorTarget.Benefit.BenefitId);
-        if (newPlan is null || oldPlan is null
-            || !string.Equals(PlanCanon(newPlan), PlanCanon(oldPlan), StringComparison.Ordinal))
-            return false;
-        var expectedAuthority = CampaignContractRules.ExpectedGiftValuationAuthority(newPlan.Allocations ?? []);
-        if (!string.Equals(value.Authority, expectedAuthority, StringComparison.Ordinal)) return false;
-        if (!string.Equals(NormalizeCurrency(value.Currency), NormalizeCurrency(document.Currency),
-                StringComparison.Ordinal))
-            return false;
-        if (value.AmountMinor is null or <= 0 || value.ApprovedAt is not { } approvedAt) return false;
-        var canonicalApproved = Canonical(approvedAt);
-        if (canonicalApproved > now) return false;
-        if (value.ValidityDays is { } days && now >= canonicalApproved.AddDays(days)) return false;
-        return true;
-    }
-
-    private static CampaignContractDocument InvalidateStaleValuations(CampaignContractDocument document,
-        ResolvedReferences references, IReadOnlyDictionary<Guid, Guid>? previousGiftSuppliers)
-    {
-        var benefits = new List<BenefitInput>();
+        var headers = new List<CampaignGiftCommitment>();
+        var shares = new List<CampaignGiftCommitmentShare>();
+        var rows = new List<GiftCommitmentRow>();
         foreach (var benefit in document.Benefits)
         {
-            if (!benefit.GiftValuations.Any(x => x.Status == "valued"))
-            {
-                benefits.Add(benefit);
-                continue;
-            }
-            var valuations = new List<GiftValuationInput>();
-            foreach (var value in benefit.GiftValuations)
-            {
-                if (value.Status != "valued")
-                {
-                    valuations.Add(value);
-                    continue;
-                }
-                var target = FindValuationTarget(document, value);
-                var supplier = target is { } found ? TryResolveGiftSupplier(found.Row, references) : null;
-                var valid = supplier is { } resolved && resolved != Guid.Empty && value.Authority switch
-                {
-                    "supplier" => value.AuthorityPartyId == resolved,
-                    "marketplace" => value.AuthorityPartyId is not null && value.ApprovedByPartyId is not null,
-                    _ => false,
-                };
-                if (valid && value.GiftItemId is { } giftItemId)
-                    valid = previousGiftSuppliers is not null
-                        && previousGiftSuppliers.TryGetValue(giftItemId, out var storedSupplier)
-                        && storedSupplier == supplier;
-                valuations.Add(valid ? value : PendingValuation(value));
-            }
-            benefits.Add(benefit with { GiftValuations = valuations });
+            var plan = EffectivePlan(document, benefit.BenefitId) ?? throw ConfirmRejected();
+            var authority = CampaignContractRules.ExpectedGiftOfferAuthority(plan.Allocations ?? []);
+            foreach (var row in benefit.GiftItems)
+                rows.Add(new GiftCommitmentRow(benefit, plan, authority, row, false));
+            foreach (var tier in benefit.Tiers)
+                foreach (var row in tier.Gifts)
+                    rows.Add(new GiftCommitmentRow(benefit, plan, authority, row, true));
         }
-        return document with { Benefits = benefits };
+        if (rows.Count == 0) return (headers, shares);
+
+        var market = (revision.Market ?? campaign.Market ?? "").Trim();
+        if (market.Length == 0) throw ConfirmRejected();
+        var currency = (revision.Currency ?? "").Trim().ToUpperInvariant();
+        if (!string.Equals(currency, (document.Currency ?? "").Trim().ToUpperInvariant(), StringComparison.Ordinal))
+            throw ConfirmRejected();
+
+        var quotes = new Dictionary<Guid, PriceQuote>();
+        var byChannel = new Dictionary<SalesChannel, SortedSet<Guid>>();
+        foreach (var row in rows)
+        {
+            if (row.Row.OfferId is not { } offerId || offerId == Guid.Empty
+                || !references.GiftReferenceOffers.TryGetValue(offerId, out var offerRef) || offerRef is null)
+                throw ConfirmRejected();
+            if (!byChannel.TryGetValue(offerRef.Channel, out var offerIds))
+                byChannel[offerRef.Channel] = offerIds = new SortedSet<Guid>();
+            offerIds.Add(offerId);
+        }
+        foreach (var (channel, offerIds) in byChannel)
+        {
+            var resolved = await prices.ResolvePricesBatchAsync(offerIds.ToArray(), market, channel, currency,
+                now, token);
+            if (resolved is null) throw ConfirmRejected();
+            foreach (var offerId in offerIds)
+            {
+                if (!resolved.TryGetValue(offerId, out var quote) || quote is null
+                    || quote.OfferId != offerId || quote.PriceId == Guid.Empty || quote.Channel != channel
+                    || !string.Equals((quote.Market ?? "").Trim(), market, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals((quote.Currency ?? "").Trim().ToUpperInvariant(), currency,
+                        StringComparison.Ordinal)
+                    || quote.Amount <= 0m)
+                    throw ConfirmRejected();
+                quotes[offerId] = quote;
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            var offerId = row.Row.OfferId ?? throw ConfirmRejected();
+            if (!quotes.TryGetValue(offerId, out var quote)
+                || !references.GiftReferenceOffers.TryGetValue(offerId, out var offerRef))
+                throw ConfirmRejected();
+            var supplier = ResolveGiftSupplier(row.Row, references);
+            var unitMinor = ToMinorUnits(quote.Amount, currency);
+            long totalMinor;
+            long[] amounts;
+            try
+            {
+                totalMinor = CampaignContractRules.ComputeAuthorizedGiftValueMinor(unitMinor, row.Row.Quantity,
+                    "per_unit");
+                var allocations = row.Plan.Allocations ?? [];
+                if (allocations.Count == 0) throw ConfirmRejected();
+                amounts = CampaignContractRules.AllocateShares(totalMinor,
+                    allocations.Select(a => (int?)(a.ShareBps ?? 10000)).ToArray());
+            }
+            catch (ContractOperationException)
+            {
+                throw ConfirmRejected();
+            }
+            var commitmentId = ids.NewId();
+            headers.Add(CampaignGiftCommitment.Create(commitmentId, revision.RevisionId, row.Benefit.BenefitId,
+                row.IsTier ? null : row.Row.RowId, row.IsTier ? (Guid?)row.Row.RowId : null, row.Row.RowKind,
+                offerId, row.Row.BundleId, row.Row.BundleRevision, row.Row.Quantity, supplier, row.Authority,
+                row.Plan.PlanId, market, currency, (int)offerRef.Channel, quote.PriceId, unitMinor, totalMinor,
+                now));
+            var planAllocations = row.Plan.Allocations ?? [];
+            for (var index = 0; index < planAllocations.Count; index++)
+            {
+                var allocation = planAllocations[index];
+                shares.Add(CampaignGiftCommitmentShare.Create(ids.NewId(), commitmentId, revision.RevisionId,
+                    allocation.AllocationId, index, allocation.PartyType, allocation.PartyId,
+                    allocation.ShareBps ?? 10000, amounts[index]));
+            }
+        }
+        return (headers, shares);
     }
 
-    private static ValuationTarget? FindValuationTarget(CampaignContractDocument document,
-        GiftValuationInput value)
+    private static long ToMinorUnits(decimal amount, string currency)
     {
-        var owner = document.Benefits.SingleOrDefault(x => x.BenefitId == value.BenefitId);
-        if (owner is null) return null;
-        if (value.GiftItemId is { } giftItemId)
+        if (amount <= 0m) throw ConfirmRejected();
+        try
         {
-            var row = owner.GiftItems.SingleOrDefault(x => x.RowId == giftItemId);
-            return row is null ? null : new ValuationTarget(owner, row, null);
+            var factor = currency is "IRR" or "JPY" or "KRW" ? 1m : 100m;
+            var minor = decimal.Round(amount * factor, 0, MidpointRounding.AwayFromZero);
+            if (minor <= 0m || minor > long.MaxValue) throw ConfirmRejected();
+            return (long)minor;
         }
-        if (value.TierGiftId is { } tierGiftId)
+        catch (OverflowException)
         {
-            foreach (var tier in owner.Tiers)
-            {
-                var row = tier.Gifts.SingleOrDefault(x => x.RowId == tierGiftId);
-                if (row is not null) return new ValuationTarget(owner, row, tier);
-            }
+            throw ConfirmRejected();
         }
-        return null;
     }
 
-    private static Guid? TryResolveGiftSupplier(GiftRowInput row, ResolvedReferences references)
+    private static Guid ResolveGiftSupplier(GiftRowInput row, ResolvedReferences references)
     {
         if (row.RowKind == "offer" && row.OfferId is { } offerId
             && references.OfferSuppliers.TryGetValue(offerId, out var offerSupplier)
             && offerSupplier != Guid.Empty)
             return offerSupplier;
-        if (row.RowKind == "bundle" && row.BundleId is { } bundleId
-            && row.BundleRevision is { } bundleRevision
+        if (row.RowKind == "bundle" && row.OfferId is { } referenceOfferId
+            && row.BundleId is { } bundleId && row.BundleRevision is { } bundleRevision
+            && references.OfferSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
             && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
-            && bundle.SellerPartyId != Guid.Empty)
+            && bundle.SellerPartyId != Guid.Empty && bundle.SellerPartyId == referenceSeller)
             return bundle.SellerPartyId;
-        return null;
+        Invalid();
+        return Guid.Empty;
     }
 
-    private static bool SameGiftRow(GiftRowInput left, GiftRowInput right) =>
-        left.RowId == right.RowId && left.RowKind == right.RowKind && left.OfferId == right.OfferId
-        && left.BundleId == right.BundleId && left.BundleRevision == right.BundleRevision
-        && left.Quantity == right.Quantity;
-
-    private static FundingPlanInput? EffectivePlan(CampaignContractDocument document, Guid benefitId) =>
-        document.FundingPlans.FirstOrDefault(x => x.PlanScope == "benefit_override" && x.BenefitId == benefitId)
-        ?? document.FundingPlans.FirstOrDefault(x => x.PlanScope == "campaign_default");
-
-    private static string PlanCanon(FundingPlanInput plan)
+    private static void ValidateBundleReferenceSeller(GiftRowInput row,
+        IReadOnlyDictionary<BundleRevisionKey, BundleDefinitionReference> bundles,
+        IReadOnlyDictionary<Guid, Guid> offerSuppliers)
     {
-        var b = new StringBuilder();
-        Field(b, plan.PlanId); Field(b, plan.PlanScope); Field(b, plan.BenefitId); Field(b, plan.Mode);
-        foreach (var allocation in plan.Allocations.OrderBy(x => x.AllocationId))
-        {
-            Field(b, allocation.AllocationId); Field(b, allocation.PartyType); Field(b, allocation.PartyId);
-            Field(b, allocation.ShareBps); b.Append(';');
-        }
-        return b.ToString();
+        if (row.RowKind != "bundle") return;
+        if (row.OfferId is not { } referenceOfferId || row.BundleId is not { } bundleId
+            || row.BundleRevision is not { } bundleRevision
+            || !bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
+            || !offerSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
+            || bundle.SellerPartyId != referenceSeller)
+            Invalid();
     }
 
-    private static string BenefitMaterialCanon(BenefitInput benefit)
+    private static void CollectGiftReferenceRow(GiftRowInput row, HashSet<Guid> offerIds,
+        HashSet<BundleRevisionKey> bundleKeys)
     {
-        var b = new StringBuilder();
-        Field(b, benefit.BenefitId); Field(b, benefit.Form); Field(b, benefit.Family); Field(b, benefit.TierBasis);
-        Field(b, benefit.TierMode); Field(b, benefit.QuantityPrecision); Field(b, benefit.ReceiptMode);
-        Field(b, benefit.RepeatStep); Field(b, benefit.RepeatCap); Field(b, benefit.PercentageBps);
-        Field(b, benefit.AmountMinor); Field(b, benefit.FixedMode); Field(b, benefit.SetPriceVariant);
-        Field(b, benefit.BundleId); Field(b, benefit.BundleRevision); Field(b, benefit.BundleCompositionMode);
-        Field(b, benefit.ChooseNCount); Field(b, benefit.BundlePriceMinor); Field(b, benefit.ChooseCount);
-        Field(b, benefit.ShippingDiscountKind); Field(b, benefit.ShippingMethodScope);
-        Field(b, benefit.ShippingPercentageBps); Field(b, benefit.ShippingAmountMinor);
-        Field(b, benefit.CreditVersion); Field(b, benefit.CreditKind); Field(b, benefit.CreditPercentageBps);
-        Field(b, benefit.CreditAmountMinor); Field(b, benefit.CreditExpiryKind); Field(b, benefit.CreditExpiryDays);
-        Field(b, benefit.LoyaltyVersion); Field(b, benefit.LoyaltyAwardMode); Field(b, benefit.LoyaltyFixedPoints);
-        Field(b, benefit.LoyaltyIncrementMinor); Field(b, benefit.LoyaltyPointsPerIncrement);
-        b.Append('\n');
-        foreach (var gift in benefit.GiftItems)
-        {
-            Field(b, gift.RowId); Field(b, gift.RowKind); Field(b, gift.OfferId); Field(b, gift.BundleId);
-            Field(b, gift.BundleRevision); Field(b, gift.Quantity); b.Append(';');
-        }
-        b.Append('\n');
-        foreach (var target in benefit.SetPriceTargets)
-        {
-            Field(b, target.TargetId); Field(b, target.OfferId); Field(b, target.SpecialPriceMinor);
-            Field(b, target.Currency); b.Append(';');
-        }
-        b.Append('\n');
-        foreach (var combo in benefit.CombinationItems)
-        {
-            Field(b, combo.CombinationItemId); Field(b, combo.ProductId); Field(b, combo.RequiredQuantity);
-            b.Append(';');
-        }
-        b.Append('\n');
-        foreach (var method in benefit.ShippingMethods) Field(b, method);
-        b.Append('\n');
-        foreach (var tier in benefit.Tiers) b.Append(TierCanon(tier)).Append('\n');
-        foreach (var cap in benefit.Caps)
-        {
-            Field(b, cap.BenefitId); Field(b, cap.Unit); Field(b, cap.CapAmount); b.Append(';');
-        }
-        return b.ToString();
+        if (row.OfferId is { } offerId) offerIds.Add(offerId);
+        if (row.RowKind == "bundle" && row.BundleId is { } bundleId
+            && row.BundleRevision is { } bundleRevision)
+            bundleKeys.Add(new BundleRevisionKey(bundleId, bundleRevision));
     }
-
-    private static string TierCanon(TierInput tier)
-    {
-        var b = new StringBuilder();
-        Field(b, tier.TierId); Field(b, tier.Basis); Field(b, tier.QuantityFrom); Field(b, tier.QuantityTo);
-        Field(b, tier.SpendFromMinor); Field(b, tier.SpendToMinor); b.Append(';');
-        foreach (var component in tier.Components)
-        {
-            Field(b, component.ComponentId); Field(b, component.ComponentKind); Field(b, component.PercentageBps);
-            Field(b, component.AmountMinor); b.Append(';');
-        }
-        b.Append('|');
-        foreach (var gift in tier.Gifts)
-        {
-            Field(b, gift.RowId); Field(b, gift.RowKind); Field(b, gift.OfferId); Field(b, gift.BundleId);
-            Field(b, gift.BundleRevision); Field(b, gift.Quantity); b.Append(';');
-        }
-        b.Append('|');
-        foreach (var cap in tier.Caps)
-        {
-            Field(b, cap.CapId); Field(b, cap.TargetKind); Field(b, cap.ComponentId); Field(b, cap.TierGiftId);
-            Field(b, cap.Unit); Field(b, cap.CapAmount); b.Append(';');
-        }
-        return b.ToString();
-    }
-
-    private static void Field(StringBuilder b, object? value)
-    {
-        var text = value switch
-        {
-            null => "-",
-            DateTimeOffset moment => moment.UtcTicks.ToString(CultureInfo.InvariantCulture),
-            decimal number => number.ToString(CultureInfo.InvariantCulture),
-            long number => number.ToString(CultureInfo.InvariantCulture),
-            int number => number.ToString(CultureInfo.InvariantCulture),
-            Guid id => id.ToString("D"),
-            _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "-",
-        };
-        b.Append(text).Append('|');
-    }
-
-    private async Task<RevisionChildRows> LoadRevisionChildrenTrackedAsync(Guid revisionId, CancellationToken token)
-    {
-        var benefits = await db.Set<CampaignBenefit>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitOrder).ToArrayAsync(token);
-        var giftItems = await db.Set<CampaignBenefitGiftItem>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.RowOrder).ToArrayAsync(token);
-        var targets = await db.Set<CampaignBenefitSetPriceTarget>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.TargetOrder).ToArrayAsync(token);
-        var combos = await db.Set<CampaignBenefitCombinationItem>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.ItemOrder).ToArrayAsync(token);
-        var shipping = await db.Set<CampaignBenefitShippingMethod>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.MethodOrder).ToArrayAsync(token);
-        var tiers = await db.Set<CampaignBenefitTier>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.TierOrder).ToArrayAsync(token);
-        var tierComponents = await db.Set<CampaignBenefitTierComponent>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.TierId).ThenBy(x => x.ComponentOrder).ToArrayAsync(token);
-        var tierGifts = await db.Set<CampaignBenefitTierGift>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.TierId).ThenBy(x => x.GiftOrder).ToArrayAsync(token);
-        var plans = await db.Set<CampaignFundingPlan>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.PlanId).ToArrayAsync(token);
-        var allocations = await db.Set<CampaignFundingAllocation>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.PlanId).ThenBy(x => x.AllocationOrder).ToArrayAsync(token);
-        var valuations = await db.Set<CampaignGiftValuation>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.ValuationId).ToArrayAsync(token);
-        var limits = await db.Set<CampaignLimits>().SingleOrDefaultAsync(x => x.RevisionId == revisionId, token);
-        var benefitCaps = await db.Set<CampaignBenefitCap>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.BenefitId).ThenBy(x => x.Unit).ToArrayAsync(token);
-        var tierCaps = await db.Set<CampaignTierCap>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.TierId).ThenBy(x => x.CapId).ToArrayAsync(token);
-        var funderLimits = await db.Set<CampaignFunderLimit>().Where(x => x.RevisionId == revisionId)
-            .OrderBy(x => x.LimitId).ToArrayAsync(token);
-        return new RevisionChildRows(benefits, giftItems, targets, combos, shipping, tiers, tierComponents,
-            tierGifts, plans, allocations, valuations, limits, benefitCaps, tierCaps, funderLimits);
-    }
-
-    private static ContractOperationException ContractRejected() =>
-        new(PromotionErrorCodes.ContractTransitionRejected);
 
     private static void CollectGiftRow(GiftRowInput row, HashSet<Guid> offerIds,
         HashSet<BundleRevisionKey> bundleKeys)
@@ -1883,4 +1527,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     private static string Time(TimeOnly? value) => value?.ToString("O", CultureInfo.InvariantCulture) ?? "-";
 
     private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+
+    private static ContractOperationException ConfirmRejected() =>
+        new(PromotionErrorCodes.CampaignConfirmRejected);
 }

@@ -10,7 +10,7 @@ Read `docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md`, the canonical S11â€
 - S11.04 existing central partner combobox, server search, initial page 20 and scroll continuation.
 - S11.05 same Offer identity with independent sale/gift capability (including gift-only, no required sale price).
 - S11.06 actual authorized gift offers/supplier/inventory; no fabricated data.
-- S11.07 approved gift valuation: marketplace only if it funds the same gift benefit; supplier otherwise; effective funding against awarded quantity and authorized value.
+- S11.07 gift reference Offer (owner decision 2026-12-23): every gift product or bundle row binds directly to a valid reference Offer; marketplace defines the reference Offer only if it funds the same gift benefit, otherwise the supplier; the basis price is extracted from that Offer and recorded at draftâ†’confirmed financial commitment finalization so later Offer price changes do not alter prior commitments; customer pays 0 and partner shares follow campaign settings.
 - S11.08 real Catalog-owned versioned bundles with eligible Offers and available component inventory; unsupported variants remain gated.
 - S11.09 persist funding policy, multiple parties/shares and benefit override inheritance.
 - S11.10 persist campaign-appropriate seller participation, versioned consent and exclusion; do not conflate seller role with payer/partner role.
