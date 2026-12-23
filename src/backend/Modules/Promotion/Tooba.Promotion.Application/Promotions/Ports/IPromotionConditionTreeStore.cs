@@ -9,7 +9,23 @@ public interface IPromotionConditionTreeStore
         Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token);
     Task<PromotionConditionNodePage> ReadChildrenAsync(PromotionMembershipScope scope, Guid versionId,
         Guid parentId, int page, int pageSize, CancellationToken token);
+    /// <summary>Reads one node of the draft tree (used for the root group and leaf refresh).</summary>
+    Task<PromotionConditionNodeView> ReadNodeAsync(PromotionMembershipScope scope, Guid versionId,
+        Guid nodeId, CancellationToken token);
+    /// <summary>Atomically replaces the complete draft tree of one version (root group and descendants).</summary>
+    Task<PromotionConditionTreeSnapshot> ReplaceAsync(PromotionMembershipScope scope, Guid versionId,
+        long expectedRevision, PromotionConditionReplacementInput input, CancellationToken token);
 }
+
+public sealed record PromotionConditionReplacementNode(string? GroupOperator, string? TargetFact,
+    string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null,
+    PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null,
+    IReadOnlyList<Guid>? DirectReferenceIds = null,
+    IReadOnlyList<PromotionConditionReplacementNode>? Children = null);
+
+public sealed record PromotionConditionReplacementInput(string Locale, PromotionConditionReplacementNode Root);
+
+public sealed record PromotionConditionTreeSnapshot(Guid RootNodeId, int NodeCount, long Revision);
 
 public sealed record PromotionConditionNodeInput(string? GroupOperator, string? TargetFact,
     string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null);

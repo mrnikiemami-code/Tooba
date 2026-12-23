@@ -1081,6 +1081,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("campaign_id");
 
+                    b.Property<bool>("CombinableWithCampaigns")
+                        .HasColumnType("boolean")
+                        .HasColumnName("combinable_with_campaigns");
+
                     b.Property<DateTimeOffset?>("ConfirmedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmed_at");
@@ -1099,6 +1103,11 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
                     b.Property<DateTimeOffset>("EffectiveFrom")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("effective_from");
@@ -1116,6 +1125,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("lifecycle");
+
+                    b.Property<string>("LocalizedNamesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("localized_names_json");
 
                     b.Property<string>("Market")
                         .HasMaxLength(16)

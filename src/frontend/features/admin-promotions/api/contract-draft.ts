@@ -27,8 +27,8 @@ export const contractBenefitFamilies = [
 export const contractShippingKinds = ["free", "percentage", "fixed"] as const;
 export const contractShippingScopes = ["all", "selected"] as const;
 export const contractCreditKinds = ["percentage", "fixed"] as const;
-export const contractCreditExpiryKinds = ["days", "none"] as const;
-export const contractLoyaltyAwardModes = ["fixed", "increment"] as const;
+export const contractCreditExpiryKinds = ["days", "never"] as const;
+export const contractLoyaltyAwardModes = ["fixed", "per_spend_increment"] as const;
 export const contractSetPriceVariants = ["unit", "bundle"] as const;
 export const contractGiftRowKinds = ["offer", "bundle"] as const;
 export const contractTierBases = ["quantity", "spend"] as const;
@@ -130,9 +130,9 @@ export function newContractBenefit(family: string): CampaignContractBenefitInput
   return base;
 }
 
-export function newContractTieredBenefit(family = "percentage_off"): CampaignContractBenefitInput {
+export function newContractTieredBenefit(_family?: string): CampaignContractBenefitInput {
   const base = emptyContractBenefitBase();
-  base.form = "tiered"; base.family = family; base.tierBasis = "quantity"; base.tierMode = "cumulative";
+  base.form = "tiered"; base.family = null; base.tierBasis = "quantity"; base.tierMode = "cumulative";
   base.quantityPrecision = 0; base.receiptMode = "once";
   base.tiers = [newContractTier("quantity")];
   return base;
@@ -304,7 +304,11 @@ function validateTiers(tiers: readonly CampaignContractTierInput[], basis: strin
     if (!isGuid(tier.tierId) || tier.basis !== basis) return false;
     const from = tier.basis === "quantity" ? tier.quantityFrom : tier.spendFromMinor;
     const to = tier.basis === "quantity" ? tier.quantityTo : tier.spendToMinor;
-    if (from === null || to === null || !isInt(from) || !isInt(to) || from <= 0 || to < from) return false;
+    // Server accepts decimal quantities for quantity-basis tiers (spend bounds remain integer minor units).
+    const boundOk = (v: unknown): v is number => tier.basis === "quantity"
+      ? typeof v === "number" && Number.isFinite(v)
+      : isInt(v);
+    if (from === null || to === null || !boundOk(from) || !boundOk(to) || from <= 0 || to < from) return false;
     if (from <= previousTo) return false;
     previousTo = to;
     if (tier.components.length === 0 && tier.gifts.length === 0) return false;
@@ -439,10 +443,12 @@ function validateBenefit(benefit: CampaignContractBenefitInput, documentCurrency
     }
   } else if (benefit.form === "tiered") {
     if (gifts.length > 0 || targets.length > 0 || combos.length > 0 || shipping.length > 0) return false;
+    if (benefit.family !== null) return false;
     if (!validateTiers(tiers, benefit.tierBasis)) return false;
+    if (!listed(contractTierModes, benefit.tierMode)) return false;
+    if (benefit.tierBasis === "quantity" ? !isIntIn(benefit.quantityPrecision, 0, 9) : benefit.quantityPrecision !== null) return false;
   } else return false;
-  if (!benefit.form || !benefit.family) return false;
-  if (benefit.form === "tiered" && !listed(contractTierModes, benefit.tierMode)) return false;
+  if (!benefit.form || (benefit.form === "single" && !benefit.family)) return false;
   return true;
 }
 

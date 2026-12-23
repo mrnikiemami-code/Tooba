@@ -93,7 +93,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     /// <summary>Promotion infrastructure public member.</summary>
     public async Task<CampaignContractSnapshot> SaveDraftAsync(PromotionCampaignScope scope, long expectedRevision,
         string name, DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo, string? market,
-        CampaignContractDocument document, CancellationToken token)
+        CampaignContractDocument document, CancellationToken token, CampaignContractProfile? profile = null)
     {
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
@@ -101,6 +101,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             || scope.OwnerSellerId == Guid.Empty || document is null) Invalid();
 
         var normalized = NormalizeDocument(document);
+        var localizedNamesJson = CanonicalLocalizedNames(profile?.Names);
+        var profileDescription = string.IsNullOrWhiteSpace(profile?.Description) ? null : profile!.Description!.Trim();
+        if (profileDescription is { Length: > 2000 }) Invalid();
+        var combinableWithCampaigns = profile?.CombinableWithCampaigns ?? false;
         var from = Canonical(effectiveFrom);
         DateTimeOffset? to = effectiveTo is { } endValue ? Canonical(endValue) : null;
         var marketValue = market?.Trim();
@@ -240,6 +244,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     funderLimitRows.Add(CampaignFunderLimit.Create(targetRevisionId, f));
             }
 
+            revision.UpdateProfile(localizedNamesJson, profileDescription, combinableWithCampaigns, now);
             var fingerprint = CampaignContractFingerprint.Compute(scopeMaterial, revision, benefitRows, giftRows,
                 targetRows, comboRows, shippingRows, tierRows, tierComponentRows, tierGiftRows, planRows,
                 allocationRows, [], limitsRow, benefitCapRows, tierCapRows, funderLimitRows);
@@ -1330,7 +1335,47 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             revision.RevisionNumber, revision.ContractVersion, revision.Lifecycle, revision.Market,
             revision.Currency, revision.ParticipationDeadline, revision.TermsFingerprint, revision.CreatedAt,
             revision.ConfirmedAt, revision.PublishedAt, revision.ActivatedAt, revision.EndedAt,
-            revision.WithdrawnAt, revision.SupersededAt, document, publish.ToArray(), activation.ToArray());
+            revision.WithdrawnAt, revision.SupersededAt, document, publish.ToArray(), activation.ToArray(),
+            ReadLocalizedNames(revision.LocalizedNamesJson), revision.Description,
+            revision.CombinableWithCampaigns);
+    }
+
+    private static string? CanonicalLocalizedNames(IReadOnlyDictionary<string, string>? names)
+    {
+        if (names is null || names.Count == 0) return null;
+        if (names.Count > 32) Invalid();
+        var canonical = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (rawKey, rawValue) in names)
+        {
+            var key = (rawKey ?? "").Trim();
+            if (key.Length is < 1 or > 32 || !key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                Invalid();
+            var value = (rawValue ?? "").Trim();
+            if (value.Length > 200) Invalid();
+            if (value.Length == 0) continue;
+            canonical[key] = value;
+        }
+        if (canonical.Count == 0) return null;
+        return System.Text.Json.JsonSerializer.Serialize(canonical, LocalizedNamesJsonOptions);
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions LocalizedNamesJsonOptions = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static IReadOnlyDictionary<string, string>? ReadLocalizedNames(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            var parsed = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            return parsed is { Count: > 0 } ? new SortedDictionary<string, string>(parsed, StringComparer.Ordinal) : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     private static FundingPlanInput? EffectivePlan(CampaignContractDocument document, Guid benefitId) =>

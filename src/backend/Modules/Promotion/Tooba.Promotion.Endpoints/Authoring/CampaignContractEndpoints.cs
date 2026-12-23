@@ -43,8 +43,8 @@ internal static class CampaignContractEndpoints
     {
         var authorized = await access.RequireAsync(context, campaignId, true, token);
         return api.From(await sender.Send(new SaveCampaignContractDraftCommand(authorized.Scope.Campaign,
-            body.ExpectedRevision, body.Name, body.EffectiveFrom, body.EffectiveTo, body.Market, body.Document),
-            token));
+            body.ExpectedRevision, body.Name, body.EffectiveFrom, body.EffectiveTo, body.Market, body.Document,
+            body.Profile), token));
     }
 
     private static async Task<IResult> Transition(Guid campaignId, TransitionCampaignContractBody body,
@@ -59,7 +59,8 @@ internal static class CampaignContractEndpoints
 
 /// <summary>Client-supplied contract draft body; authority and supplier facts are always server resolved.</summary>
 public sealed record SaveCampaignContractDraftBody(long ExpectedRevision, string Name,
-    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, string? Market, CampaignContractDocument Document);
+    DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, string? Market, CampaignContractDocument Document,
+    CampaignContractProfile? Profile = null);
 
 /// <summary>Client-supplied lifecycle transition request; actor identity is derived from the authenticated boundary.</summary>
 public sealed record TransitionCampaignContractBody(long ExpectedRevision, Guid RevisionId, string NextStatus,

@@ -50,6 +50,19 @@ public static class PromotionAuthoringEndpoints
             return await ReadNodes(sender, api, new PromotionMembershipScope(id, null), versionId, parentId,
                 page ?? 1, pageSize ?? 20, token);
         });
+        g.MapPut("/{id:guid}/authoring-draft/nodes", async (Guid id, ReplacePromotionConditionTreeBody body,
+            ISender sender, IPromotionAdminAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
+        {
+            await auth.RequireAuthorizedAsync(context, token);
+            return await ReplaceTree(sender, api, new PromotionMembershipScope(id, null), body, token);
+        });
+        g.MapGet("/{id:guid}/authoring-draft/node/{nodeId:guid}", async (Guid id, Guid nodeId, Guid versionId,
+            ISender sender, IPromotionAdminAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
+        {
+            await auth.RequireAuthorizedAsync(context, token);
+            return api.From(await sender.Send(new GetPromotionConditionNodeQuery(
+                new PromotionMembershipScope(id, null), versionId, nodeId), token));
+        });
         MapAdminSelectionRoutes(g);
     }
 
@@ -83,11 +96,33 @@ public static class PromotionAuthoringEndpoints
             return await ReadNodes(sender, api, new PromotionMembershipScope(id, sellerId), versionId, parentId,
                 page ?? 1, pageSize ?? 20, token);
         });
+        g.MapPut("/{id:guid}/authoring-draft/nodes", async (Guid id, ReplacePromotionConditionTreeBody body,
+            ISender sender, IPromotionSellerAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
+        {
+            var sellerId = await auth.RequireSellerPartyIdAsync(context, token);
+            return await ReplaceTree(sender, api, new PromotionMembershipScope(id, sellerId), body, token);
+        });
+        g.MapGet("/{id:guid}/authoring-draft/node/{nodeId:guid}", async (Guid id, Guid nodeId, Guid versionId,
+            ISender sender, IPromotionSellerAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
+        {
+            var sellerId = await auth.RequireSellerPartyIdAsync(context, token);
+            return api.From(await sender.Send(new GetPromotionConditionNodeQuery(
+                new PromotionMembershipScope(id, sellerId), versionId, nodeId), token));
+        });
         MapSellerSelectionRoutes(g);
     }
 
     private static void MapAdminSelectionRoutes(RouteGroupBuilder g)
     {
+        g.MapGet("/{id:guid}/authoring-draft/selection-sets/{selectionSetId:guid}/members",
+            async (Guid id, Guid selectionSetId, Guid versionId, Guid? afterReferenceId, int? pageSize,
+                ISender sender, IPromotionAdminAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
+            {
+                await auth.RequireAuthorizedAsync(context, token);
+                return api.From(await sender.Send(new ReadPromotionMembershipQuery(
+                    new PromotionMembershipScope(id, null), versionId, selectionSetId, afterReferenceId,
+                    pageSize ?? 20), token));
+            });
         g.MapPost("/{id:guid}/authoring-draft/selection-sets/{selectionSetId:guid}/edit-sessions",
             async (Guid id, Guid selectionSetId, BeginPromotionSelectionEditBody body, ISender sender,
                 IPromotionAdminAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
@@ -102,6 +137,15 @@ public static class PromotionAuthoringEndpoints
 
     private static void MapSellerSelectionRoutes(RouteGroupBuilder g)
     {
+        g.MapGet("/{id:guid}/authoring-draft/selection-sets/{selectionSetId:guid}/members",
+            async (Guid id, Guid selectionSetId, Guid versionId, Guid? afterReferenceId, int? pageSize,
+                ISender sender, IPromotionSellerAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
+            {
+                var sellerId = await auth.RequireSellerPartyIdAsync(context, token);
+                return api.From(await sender.Send(new ReadPromotionMembershipQuery(
+                    new PromotionMembershipScope(id, sellerId), versionId, selectionSetId, afterReferenceId,
+                    pageSize ?? 20), token));
+            });
         g.MapPost("/{id:guid}/authoring-draft/selection-sets/{selectionSetId:guid}/edit-sessions",
             async (Guid id, Guid selectionSetId, BeginPromotionSelectionEditBody body, ISender sender,
                 IPromotionSellerAuthorizer auth, ApiResponseFactory api, HttpContext context, CancellationToken token) =>
@@ -239,12 +283,19 @@ public static class PromotionAuthoringEndpoints
     private static async Task<IResult> ReadNodes(ISender sender, ApiResponseFactory api, PromotionMembershipScope scope,
         Guid versionId, Guid parentId, int page, int pageSize, CancellationToken token) =>
         api.From(await sender.Send(new ReadPromotionConditionNodesQuery(scope, versionId, parentId, page, pageSize), token));
+
+    private static async Task<IResult> ReplaceTree(ISender sender, ApiResponseFactory api, PromotionMembershipScope scope,
+        ReplacePromotionConditionTreeBody body, CancellationToken token) =>
+        api.From(await sender.Send(new ReplacePromotionConditionTreeCommand(scope, body.VersionId,
+            body.ExpectedRevision, new PromotionConditionReplacementInput(body.Locale, body.Root)), token));
 }
 
 public sealed record CreatePromotionAuthoringDraftBody(string Name, DateTimeOffset EffectiveFrom,
     DateTimeOffset? EffectiveTo, Guid? SellerPartyId = null);
 public sealed record AppendPromotionConditionNodeBody(Guid VersionId, Guid ParentId, long ExpectedRevision,
     PromotionConditionNodeInput Input);
+public sealed record ReplacePromotionConditionTreeBody(Guid VersionId, long ExpectedRevision, string Locale,
+    PromotionConditionReplacementNode Root);
 public sealed record BeginPromotionSelectionEditBody(Guid VersionId, long ExpectedVersionRevision, long ExpectedSetRevision);
 public sealed record PromotionSelectionProbeBody(Guid[] Ids);
 public sealed record PromotionSelectionDeltaBody(long ExpectedSessionRevision, string Locale, Guid[] Add, Guid[] Remove);

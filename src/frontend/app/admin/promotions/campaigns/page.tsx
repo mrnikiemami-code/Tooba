@@ -1,6 +1,6 @@
-import { CampaignContractAdminScreen } from "../../../../features/admin-promotions";
+import { OperationalPromotionWorkspace } from "../../../../features/admin-promotions";
 
-/** Operational S11 promotion contract authoring (create/edit/reload/transition); design preview stays separate. */
+/** Operational S11 promotion workspace: approved design bound to real Host APIs. */
 export default function AdminPromotionCampaignsPage() {
-  return <CampaignContractAdminScreen />;
+  return <OperationalPromotionWorkspace />;
 }

@@ -134,19 +134,30 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
-        var query = from rule in db.Promotions.AsNoTracking()
-                    join version in db.Set<PromotionVersion>().AsNoTracking()
-                        on rule.PromotionId equals version.PromotionId
-                    join root in db.Set<PromotionConditionNode>().AsNoTracking()
-                        on version.PromotionVersionId equals root.PromotionVersionId
-                    where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
-                        && rule.SellerPartyId == campaign.SellerPartyId
-                        && version.State == "draft" && root.ParentNodeId == null
-                    select new PromotionAuthoringDraft(rule.PromotionId, version.PromotionVersionId,
-                        root.NodeId, version.VersionNumber, version.Revision, rule.Name, rule.SellerPartyId,
-                        rule.EffectiveFrom, rule.EffectiveTo, rule.CampaignId);
-        var total = await query.CountAsync(token);
-        var rows = await query.OrderBy(x => x.PromotionId)
+        var baseQuery = from rule in db.Promotions.AsNoTracking()
+                        join version in db.Set<PromotionVersion>().AsNoTracking()
+                            on rule.PromotionId equals version.PromotionId
+                        join root in db.Set<PromotionConditionNode>().AsNoTracking()
+                            on version.PromotionVersionId equals root.PromotionVersionId
+                        where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
+                            && rule.SellerPartyId == campaign.SellerPartyId
+                            && version.State == "draft" && root.ParentNodeId == null
+                        select new PromotionAuthoringDraft(rule.PromotionId, version.PromotionVersionId,
+                            root.NodeId, version.VersionNumber, version.Revision, rule.Name, rule.SellerPartyId,
+                            rule.EffectiveFrom, rule.EffectiveTo, rule.CampaignId);
+        var total = await baseQuery.CountAsync(token);
+        var rows = await (from rule in db.Promotions.AsNoTracking()
+                          join version in db.Set<PromotionVersion>().AsNoTracking()
+                              on rule.PromotionId equals version.PromotionId
+                          join root in db.Set<PromotionConditionNode>().AsNoTracking()
+                              on version.PromotionVersionId equals root.PromotionVersionId
+                          where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
+                              && rule.SellerPartyId == campaign.SellerPartyId
+                              && version.State == "draft" && root.ParentNodeId == null
+                          orderby rule.PromotionId
+                          select new PromotionAuthoringDraft(rule.PromotionId, version.PromotionVersionId,
+                              root.NodeId, version.VersionNumber, version.Revision, rule.Name, rule.SellerPartyId,
+                              rule.EffectiveFrom, rule.EffectiveTo, rule.CampaignId))
             .Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(token);
         await tx.CommitAsync(token);
         return new(rows, total, campaign.Revision);

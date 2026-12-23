@@ -1,0 +1,36 @@
+"use client";
+import type { PreviewItemScope } from "./preview-model-item-scope.ts";
+import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
+import { PREVIEW_MAX_PRICE_TARGETS, scopedBundleIds, scopedBundleRows, scopedHasOrdinarySelection, scopedPriceAvailable, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
+import { queryItemScopeMatched, resolveItemScope } from "../index.ts";
+import { resolvePreviewSelectionScope } from "../index.ts";
+
+/** Stable, commercial scope key; display names and the price input are not part of request identity. */
+export function scopedPriceScopeKey(scope: PreviewItemScope | undefined, currency: string, sellerId?: string | null): string {
+  return JSON.stringify({ scope: itemScopeSpecFor(scope), bundles: scopedBundleIds(scope), currency, sellerId: sellerId ?? null });
+}
+export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { state?: ItemScopeResolutionState; signal?: AbortSignal } = {}): Promise<ScopedPriceRow[]> {
+  if (!scope || !currency) throw new Error("scope-unavailable");
+  const bundles = scopedBundleRows(scope, currency, sellerId);
+  if (!scopedHasOrdinarySelection(scope)) {
+    if (bundles.length < 1 || bundles.length > PREVIEW_MAX_PRICE_TARGETS) throw new Error("scope-limit");
+    return bundles;
+  }
+  const authority = await resolvePreviewSelectionScope(sellerId ?? null);
+  if (!authority || options.signal?.aborted) throw new Error("scope-unavailable");
+  const spec = itemScopeSpecFor(scope);
+  const result = options.state?.status === "ready" ? options.state.result : await resolveItemScope(authority, { scope: spec, currency, locale }, { signal: options.signal });
+  if (!scopedPriceAvailable(scope, { status: "ready", result })) throw new Error("scope-limit");
+  if (result.offerCount === 0) return bundles;
+  const pages = await Promise.all(Array.from({ length: Math.ceil(result.offerCount / 20) }, (_, i) =>
+    queryItemScopeMatched(authority, { scope: spec, currency, locale, page: i + 1 }, { signal: options.signal })));
+  if (pages.some(p => p.status !== "valid" || p.totalCount !== result.offerCount || p.fingerprint !== result.fingerprint)) throw new Error("scope-changed");
+  const matched = pages.flatMap(p => p.rows);
+  if (matched.length !== result.offerCount || new Set(matched.map(row => row.offerId)).size !== matched.length
+      || matched.some(row => !row.offerId || !row.productTitle || !row.sellerId || row.currency !== currency || !Number.isSafeInteger(row.amount) || row.amount <= 0)) throw new Error("scope-changed");
+  return [...matched.map((row): ScopedPriceRow => ({
+    kind: "offer", id: row.offerId, label: row.productTitle, detail: [row.variantLabel, row.sellerName, row.sellerSku].filter(Boolean).join(" · "),
+    variant: row.variantLabel ?? "", seller: row.sellerName || row.sellerSku || row.sellerId,
+    currentMinor: row.amount, currency: row.currency, sellerId: row.sellerId,
+  })), ...bundles];
+}

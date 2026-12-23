@@ -1,0 +1,205 @@
+/**
+ * Injected catalog/reference provider for the approved promotion presentation.
+ *
+ * The approved presentation is pure: it never reads fixtures or transport directly. The preview
+ * route configures this module with design samples; the operational workspace configures it with
+ * authoritative reference rows and server-loaded campaigns.
+ */
+import type { PreviewLocalizedText } from "./preview-model-base.ts";
+import type { PreviewFactField } from "./preview-model-conditions.ts";
+import type { PreviewTemplateConfig } from "./preview-model-templates.ts";
+import type { PreviewCampaign } from "./preview-model-campaign.ts";
+import type { PreviewCartFixture } from "./preview-model-cart.ts";
+import type { OwnerRef, SelectorField } from "./preview-owner-conditions.ts";
+import type { createGiftHarnessSelectionAdapter, PreviewGiftSelectionAdapter } from "./preview-gift-candidates-base.ts";
+
+export type ApprovedCatalogEntry = { id: string; labels: PreviewLocalizedText };
+export type ApprovedOfferEntry = ApprovedCatalogEntry & {
+  categoryId: string;
+  brandId: string;
+  sellerPartyId: string;
+  unitPriceMinor: number;
+};
+export type ApprovedPatternDependency = { code: string; labels: PreviewLocalizedText };
+export type ApprovedOfferRow = OwnerRef & {
+  productTitle: string;
+  variantLabel: string;
+  sellerName: string;
+  sellerSku: string;
+  marketLabel: string;
+  priceLabel: string;
+  statusLabel: string;
+};
+export type ApprovedGiftAdapter = ReturnType<typeof createGiftHarnessSelectionAdapter>;
+
+export type ApprovedCatalogConfig = Partial<{
+  sellers: readonly ApprovedCatalogEntry[];
+  membershipLevels: readonly ApprovedCatalogEntry[];
+  customerGroups: readonly ApprovedCatalogEntry[];
+  categories: readonly ApprovedCatalogEntry[];
+  brands: readonly ApprovedCatalogEntry[];
+  offers: readonly ApprovedOfferEntry[];
+  organizations: readonly ApprovedCatalogEntry[];
+  fieldOptions: Partial<Record<PreviewFactField, readonly ApprovedCatalogEntry[]>>;
+  campaigns: readonly PreviewCampaign[];
+  templateConfigs: Readonly<Record<string, PreviewTemplateConfig>>;
+  patternDependency: (patternId: string) => ApprovedPatternDependency | null;
+  templateSeed: (patternId: string, campaignId: string) => PreviewCampaign | null;
+  carts: readonly PreviewCartFixture[];
+  cart: (cartId: string) => PreviewCartFixture;
+  offerRows: (locale: string) => ApprovedOfferRow[];
+  queryOfferRows: (search: string, page: number, locale: string) => Promise<{ rows: ApprovedOfferRow[]; total: number }>;
+  offerSelectorOptions: (field: SelectorField, locale: string) => OwnerRef[];
+  giftDesignSampleAdapter: (culture: string) => ApprovedGiftAdapter;
+  giftSelectionAdapter: () => PreviewGiftSelectionAdapter;
+  operational: boolean;
+}>;
+
+const EMPTY_ENTRIES: readonly ApprovedCatalogEntry[] = [];
+const EMPTY_OFFERS: readonly ApprovedOfferEntry[] = [];
+const EMPTY_CAMPAIGNS: readonly PreviewCampaign[] = [];
+const EMPTY_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateConfig>> = {};
+const EMPTY_CARTS: readonly PreviewCartFixture[] = [];
+
+let sellers: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+let membershipLevels: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+let customerGroups: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+let categories: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+let brands: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+let offers: readonly ApprovedOfferEntry[] = EMPTY_OFFERS;
+let organizations: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+let fieldOptions: Partial<Record<PreviewFactField, readonly ApprovedCatalogEntry[]>> = {};
+let campaigns: readonly PreviewCampaign[] = EMPTY_CAMPAIGNS;
+let templateConfigs: Readonly<Record<string, PreviewTemplateConfig>> = EMPTY_TEMPLATE_CONFIGS;
+let patternDependencyProvider: (patternId: string) => ApprovedPatternDependency | null = () => null;
+let templateSeedProvider: (patternId: string, campaignId: string) => PreviewCampaign | null = () => null;
+let carts: readonly PreviewCartFixture[] = EMPTY_CARTS;
+let cartProvider: (cartId: string) => PreviewCartFixture = () => EMPTY_CART;
+let offerRowsProvider: (locale: string) => ApprovedOfferRow[] = () => [];
+let offerRowsQueryProvider: (search: string, page: number, locale: string) => Promise<{ rows: ApprovedOfferRow[]; total: number }> = async (search, page, locale) => {
+  const term = search.trim().toLocaleLowerCase();
+  const matches = offerRowsProvider(locale).filter((row) => [
+    row.productTitle, row.variantLabel, row.sellerName, row.sellerSku, row.marketLabel, row.priceLabel,
+  ].some((item) => item.toLocaleLowerCase().includes(term)));
+  const start = (page - 1) * 20;
+  return { rows: matches.slice(start, start + 20), total: matches.length };
+};
+let offerSelectorOptionsProvider: (field: SelectorField, locale: string) => OwnerRef[] = () => [];
+let giftAdapterProvider: (culture: string) => ApprovedGiftAdapter = () => {
+  throw new Error("gift-sample-unavailable");
+};
+let giftSelectionAdapterInstance: PreviewGiftSelectionAdapter | null = null;
+let operationalCatalog = false;
+
+function emptyCart(): PreviewCartFixture {
+  return {
+    id: "",
+    titles: {},
+    lines: [],
+    shippingCostMinor: 0,
+    shippingMethod: "",
+    paymentMethod: "",
+    market: "",
+    salesChannel: "",
+    customerSegment: "",
+    membershipTier: "",
+    firstPurchase: false,
+    lifetimeOrderCount: 0,
+    lifetimeSpendMinor: 0,
+    dayOfWeek: "",
+    organizationPartyIds: [],
+    couponCode: null,
+  };
+}
+const EMPTY_CART: PreviewCartFixture = emptyCart();
+
+export let PREVIEW_SELLERS: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+export let PREVIEW_MEMBERSHIP_LEVELS: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+export let PREVIEW_CUSTOMER_GROUPS: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+export let PREVIEW_CATEGORIES: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+export let PREVIEW_BRANDS: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+export let PREVIEW_OFFERS: readonly ApprovedOfferEntry[] = EMPTY_OFFERS;
+export let PREVIEW_ORGANIZATIONS: readonly ApprovedCatalogEntry[] = EMPTY_ENTRIES;
+export let PREVIEW_FIELD_OPTIONS: Partial<Record<PreviewFactField, readonly ApprovedCatalogEntry[]>> = {};
+/** Live campaign list used by the preview screen default state and reset action. */
+export let PREVIEW_CAMPAIGNS: readonly PreviewCampaign[] = EMPTY_CAMPAIGNS;
+export let PREVIEW_TEMPLATE_CONFIGS: Readonly<Record<string, PreviewTemplateConfig>> = EMPTY_TEMPLATE_CONFIGS;
+
+export function previewFieldOptions(field: PreviewFactField): readonly ApprovedCatalogEntry[] {
+  return fieldOptions[field] ?? [];
+}
+
+export function previewOffer(offerId: string): ApprovedOfferEntry | undefined {
+  return offers.find((offer) => offer.id === offerId);
+}
+
+export function previewPatternDependency(patternId: string): ApprovedPatternDependency | null {
+  return patternDependencyProvider(patternId);
+}
+
+export function previewTemplateSeed(patternId: string, campaignId: string): PreviewCampaign | null {
+  return templateSeedProvider(patternId, campaignId);
+}
+
+export function previewCart(cartId: string): PreviewCartFixture {
+  try {
+    return cartProvider(cartId);
+  } catch {
+    return carts.find((cart) => cart.id === cartId) ?? EMPTY_CART;
+  }
+}
+
+export function previewOfferRows(locale: string): ApprovedOfferRow[] {
+  return offerRowsProvider(locale);
+}
+
+export function previewOfferSelectorOptions(field: SelectorField, locale: string): OwnerRef[] {
+  return offerSelectorOptionsProvider(field, locale);
+}
+
+export function queryOfferRows(search: string, page: number, locale: string): Promise<{ rows: ApprovedOfferRow[]; total: number }> {
+  return offerRowsQueryProvider(search, page, locale);
+}
+
+export function isOperationalCatalog(): boolean {
+  return operationalCatalog;
+}
+
+export function createGiftDesignSampleAdapter(culture: string): ApprovedGiftAdapter {
+  return giftAdapterProvider(culture);
+}
+
+/** Server-backed gift candidate adapter in the operational workspace; null in the design preview. */
+export function operationalGiftSelectionAdapter(): PreviewGiftSelectionAdapter | null {
+  return giftSelectionAdapterInstance;
+}
+
+export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
+  if (config.sellers) PREVIEW_SELLERS = sellers = config.sellers;
+  if (config.membershipLevels) PREVIEW_MEMBERSHIP_LEVELS = membershipLevels = config.membershipLevels;
+  if (config.customerGroups) PREVIEW_CUSTOMER_GROUPS = customerGroups = config.customerGroups;
+  if (config.categories) PREVIEW_CATEGORIES = categories = config.categories;
+  if (config.brands) PREVIEW_BRANDS = brands = config.brands;
+  if (config.offers) PREVIEW_OFFERS = offers = config.offers;
+  if (config.organizations) PREVIEW_ORGANIZATIONS = organizations = config.organizations;
+  if (config.fieldOptions) PREVIEW_FIELD_OPTIONS = fieldOptions = config.fieldOptions;
+  if (config.campaigns) PREVIEW_CAMPAIGNS = campaigns = config.campaigns;
+  if (config.templateConfigs) PREVIEW_TEMPLATE_CONFIGS = templateConfigs = config.templateConfigs;
+  if (config.patternDependency) patternDependencyProvider = config.patternDependency;
+  if (config.templateSeed) templateSeedProvider = config.templateSeed;
+  if (config.carts) carts = config.carts;
+  if (config.cart) cartProvider = config.cart;
+  if (config.offerRows) offerRowsProvider = config.offerRows;
+  if (config.queryOfferRows) offerRowsQueryProvider = config.queryOfferRows;
+  if (config.offerSelectorOptions) offerSelectorOptionsProvider = config.offerSelectorOptions;
+  if (config.giftDesignSampleAdapter) giftAdapterProvider = config.giftDesignSampleAdapter;
+  if (typeof config.operational === "boolean") operationalCatalog = config.operational;
+  else if (config.giftDesignSampleAdapter) operationalCatalog = false;
+  if (config.giftSelectionAdapter) giftSelectionAdapterInstance = config.giftSelectionAdapter();
+  else if (config.giftDesignSampleAdapter) giftSelectionAdapterInstance = null;
+}
+
+/** Operational reset between server reads; keeps providers intact. */
+export function configureApprovedCampaigns(next: readonly PreviewCampaign[]): void {
+  PREVIEW_CAMPAIGNS = campaigns = next;
+}

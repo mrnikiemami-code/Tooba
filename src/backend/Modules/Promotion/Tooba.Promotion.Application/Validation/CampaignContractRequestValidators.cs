@@ -32,6 +32,12 @@ public sealed class SaveCampaignContractDraftCommandValidator
         RuleFor(x => x.Document).NotNull().WithErrorCode(InvalidInput);
         RuleFor(x => x.Document!.Currency).Must(c => c is not null && c.Trim().Length == 3)
             .When(x => x.Document is not null).WithErrorCode(InvalidInput);
+        RuleFor(x => x.Profile!.Description).MaximumLength(2000)
+            .When(x => x.Profile?.Description is not null).WithErrorCode(InvalidInput);
+        RuleFor(x => x.Profile!.Names).Must(names => names is null || names.Count <= 32
+                && names.All(pair => pair.Key is { Length: > 0 and <= 32 }
+                    && (pair.Value is null || pair.Value.Length <= 200)))
+            .When(x => x.Profile?.Names is not null).WithErrorCode(InvalidInput);
     }
 
     private static bool ValidScope(PromotionCampaignScope? s) =>

@@ -68,6 +68,9 @@ export type CampaignContractDocument = {
   fundingPlans: CampaignContractFundingPlanInput[]; limits: CampaignContractLimitsInput | null;
 };
 
+export type CampaignContractProfile = {
+  names: Record<string, string> | null; description: string | null; combinableWithCampaigns: boolean;
+};
 export type CampaignContractSnapshot = {
   campaignId: string; sellerPartyId: string | null; name: string;
   effectiveFrom: string; effectiveTo: string | null; campaignRevision: number;
@@ -78,10 +81,12 @@ export type CampaignContractSnapshot = {
   activatedAt: string | null; endedAt: string | null; withdrawnAt: string | null; supersededAt: string | null;
   document: CampaignContractDocument | null;
   publishBlockers: string[]; activationBlockers: string[];
+  localizedNames: Record<string, string> | null; description: string | null;
+  combinableWithCampaigns: boolean;
 };
 export type CampaignContractSaveInput = {
   expectedRevision: number; name: string; effectiveFrom: string; effectiveTo: string | null;
-  market: string | null; document: CampaignContractDocument;
+  market: string | null; document: CampaignContractDocument; profile?: CampaignContractProfile | null;
 };
 export type CampaignContractTransitionInput = {
   expectedRevision: number; revisionId: string; nextStatus: CampaignContractLifecycle; reason: string | null;
@@ -112,6 +117,29 @@ const nullableInt = (v: unknown): number | null => v == null ? null : int(v) ? v
 const nullableNum = (v: unknown): number | null => v == null ? null : num(v) ? v : invalid();
 const nullableInstant = (v: unknown): string | null => v == null ? null : instant(v) ? v : invalid();
 const array = (v: unknown): unknown[] => Array.isArray(v) ? v : invalid();
+const localeKey = /^[A-Za-z0-9_-]{1,32}$/;
+const readNames = (v: unknown): Record<string, string> | null => {
+  if (v == null) return null;
+  const r = record(v);
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(r)) {
+    if (!localeKey.test(key) || typeof value !== "string" || value.length > 200) return invalid();
+    if (value.length > 0) result[key] = value;
+  }
+  return Object.keys(result).length > 0 ? result : null;
+};
+const readProfile = (raw: unknown): CampaignContractProfile | null => {
+  if (raw == null) return null;
+  const p = record(raw);
+  const names = readNames(p.names);
+  const description = p.description == null ? null : stringOf(p.description);
+  if (description !== null && description.length > 2000) return invalid();
+  if (p.combinableWithCampaigns != null && typeof p.combinableWithCampaigns !== "boolean") return invalid();
+  return {
+    names, description,
+    combinableWithCampaigns: p.combinableWithCampaigns === true,
+  };
+};
 
 function readGiftRow(raw: unknown): CampaignContractGiftRowInput {
   const g = record(raw);
@@ -258,6 +286,10 @@ function readSnapshot(raw: unknown): CampaignContractSnapshot {
     supersededAt: nullableInstant(s.supersededAt),
     document: s.document == null ? null : readDocument(s.document),
     publishBlockers: blockers(s.publishBlockers), activationBlockers: blockers(s.activationBlockers),
+    localizedNames: readNames(s.localizedNames),
+    description: s.description == null ? null : stringOf(s.description),
+    combinableWithCampaigns: s.combinableWithCampaigns == null ? false
+      : typeof s.combinableWithCampaigns === "boolean" ? s.combinableWithCampaigns : invalid(),
   };
 }
 
@@ -298,11 +330,17 @@ export function createCampaignContractApi(owner: CampaignCustomerOwner, request:
           || (input.market !== null && (typeof input.market !== "string" || !input.market.trim()
             || input.market.trim().length > 16))) throw new RangeError("invalid-campaign-contract-input");
       const document = readDocument(input.document);
+      const profile = input.profile == null ? null : readProfile(input.profile);
+      if (profile !== null && profile.names !== null) {
+        for (const [key, value] of Object.entries(profile.names)) {
+          if (!localeKey.test(key) || key.length > 32 || value.length > 200) return invalid();
+        }
+      }
       const body = {
         expectedRevision: input.expectedRevision, name: input.name.trim(),
         effectiveFrom: new Date(input.effectiveFrom).toISOString(),
         effectiveTo: input.effectiveTo === null ? null : new Date(input.effectiveTo).toISOString(),
-        market: input.market === null ? null : input.market.trim(), document,
+        market: input.market === null ? null : input.market.trim(), document, profile,
       };
       const snapshot = readSnapshot(await send(contractPath(campaignId), {
         method: "PUT", headers, body: JSON.stringify(body),

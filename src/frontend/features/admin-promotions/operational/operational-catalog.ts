@@ -1,0 +1,204 @@
+/**
+ * Server-authoritative reference catalog for the operational promotion workspace.
+ * Populates the approved presentation provider from owning module APIs; no fixture data.
+ */
+import {
+  configureApprovedCatalog,
+  type ApprovedCatalogEntry,
+  type ApprovedOfferEntry,
+  type ApprovedOfferRow,
+} from "../approved/catalog.ts";
+import type { PreviewFactField } from "../approved/preview-model-conditions.ts";
+import {
+  PROMOTION_REFERENCE_PAGE_SIZE,
+  loadPromotionReferencePage,
+  type PromotionOfferPurpose,
+  type PromotionPagedReferenceKind,
+  type PromotionReferenceRow,
+} from "../api/condition-reference-api.ts";
+import { createCampaignAudienceReferenceApi } from "../api/campaign-audience-reference-api.ts";
+import type { CampaignCustomerOwner } from "../api/campaign-customer-selection-api.ts";
+import { promotionCurrencyReferenceLabel, promotionWeekdayReferences } from "../../../lib/i18n/promotion-resource-resolver.ts";
+import { loadAdminOfferCurrencies } from "../../../app/admin/offers/admin-offer-api";
+import { loadOneLevelCatalog } from "../../../app/admin/shipping-services/flat-method-catalog-api.ts";
+import { loadPaymentMethods } from "../../admin-payment-methods";
+import { createOperationalGiftSelectionAdapter } from "./operational-gift-adapter.ts";
+
+export type OperationalCatalogRuntime = {
+  owner: CampaignCustomerOwner;
+  request: (path: string, init: RequestInit) => Promise<Response>;
+  locale: string;
+  languageId?: string;
+  campaignId?: string;
+};
+
+const BOUNDED_PAGES = 3;
+
+function labelsOf(text: string): Readonly<Record<string, string>> {
+  return { "lang-fa": text, "lang-en": text, "lang-ru": text };
+}
+
+function entryOf(row: PromotionReferenceRow): ApprovedCatalogEntry {
+  return { id: row.id, labels: labelsOf(row.label || row.id) };
+}
+
+function offerEntryOf(row: PromotionReferenceRow): ApprovedOfferEntry {
+  return {
+    id: row.id,
+    labels: labelsOf(row.label || row.id),
+    categoryId: "",
+    brandId: "",
+    sellerPartyId: row.price?.sellerId ?? "",
+    unitPriceMinor: row.price?.amount ?? 0,
+  };
+}
+
+function offerRowOf(row: PromotionReferenceRow, locale: string): ApprovedOfferRow {
+  const meta = row.offer ?? {};
+  const price = row.price;
+  const priceLabel = price && typeof price.amount === "number"
+    ? `${price.amount.toLocaleString(locale)} ${price.currency}`
+    : "—";
+  return {
+    id: row.id,
+    label: row.label || row.id,
+    source: row.source === "reference" ? "reference" : "unavailable",
+    productTitle: meta.productTitle ?? row.label,
+    variantLabel: meta.variantLabel ?? "—",
+    sellerName: meta.sellerLabel ?? "—",
+    sellerSku: meta.sellerSku ?? "—",
+    marketLabel: "—",
+    priceLabel,
+    statusLabel: meta.status ?? "—",
+  };
+}
+
+async function boundedPages(
+  kind: PromotionPagedReferenceKind,
+  purpose?: PromotionOfferPurpose,
+): Promise<PromotionReferenceRow[]> {
+  const results = await Promise.all(
+    Array.from({ length: BOUNDED_PAGES }, (_, index) =>
+      loadPromotionReferencePage(kind, "", index + 1, undefined, purpose).then((page) => page.rows).catch(() => [] as PromotionReferenceRow[])),
+  );
+  const byId = new Map<string, PromotionReferenceRow>();
+  results.forEach((batch) => batch.forEach((row) => { if (!byId.has(row.id)) byId.set(row.id, row); }));
+  return [...byId.values()];
+}
+
+async function loadOfferRows(search: string, page: number, locale: string): Promise<{ rows: ApprovedOfferRow[]; total: number }> {
+  try {
+    const result = await loadPromotionReferencePage("offer", search, page, undefined, "sale");
+    return { rows: result.rows.map((row) => offerRowOf(row, locale)), total: result.total };
+  } catch {
+    return { rows: [], total: 0 };
+  }
+}
+
+export async function configureOperationalCatalog(runtime: OperationalCatalogRuntime): Promise<void> {
+  const [sellerRows, categoryRows, brandRows, marketRows, variantRows, saleOfferRows, giftOfferRows] = await Promise.all([
+    boundedPages("seller"),
+    boundedPages("category"),
+    boundedPages("brand"),
+    boundedPages("market"),
+    boundedPages("variant"),
+    boundedPages("offer", "sale"),
+    boundedPages("offer", "gift"),
+  ]);
+
+  const sellerEntries = sellerRows.map(entryOf);
+  const categoryEntries = categoryRows.map(entryOf);
+  const brandEntries = brandRows.map(entryOf);
+  const marketEntries = marketRows.map(entryOf);
+  const variantEntries = variantRows.map(entryOf);
+
+  const offerRowsById = new Map<string, PromotionReferenceRow>();
+  [...saleOfferRows, ...giftOfferRows].forEach((row) => { if (!offerRowsById.has(row.id)) offerRowsById.set(row.id, row); });
+  const offerEntries = [...offerRowsById.values()].map(offerEntryOf);
+  const firstSaleOfferRows = saleOfferRows.map((row) => offerRowOf(row, runtime.locale));
+
+  const currencies = await loadAdminOfferCurrencies().catch(() => []);
+  const currencyEntries: ApprovedCatalogEntry[] = currencies.map((row) => ({
+    id: row.code,
+    labels: labelsOf(promotionCurrencyReferenceLabel(runtime.locale, row) + " · " + row.code),
+  }));
+
+  let shippingEntries: ApprovedCatalogEntry[] = [];
+  try {
+    const catalog = await loadOneLevelCatalog();
+    if (catalog.state === "ok" && catalog.data) {
+      const fallbackLanguage = catalog.data.activeLanguageId;
+      shippingEntries = catalog.data.methods.filter((method) => method.isActive).flatMap((method) => {
+        const name = method.translations.find((t) => t.languageId === (runtime.languageId ?? fallbackLanguage))?.name
+          ?? method.translations.find((t) => t.languageId === fallbackLanguage)?.name;
+        return name ? [{ id: method.methodCode, labels: labelsOf(name + " · " + method.methodCode) }] : [];
+      });
+    }
+  } catch {
+    shippingEntries = [];
+  }
+
+  const paymentResult = await loadPaymentMethods(false).catch(() => null);
+  const paymentEntries: ApprovedCatalogEntry[] = paymentResult && paymentResult.ok
+    ? paymentResult.data.filter((row) => row.isActive).map((row) => ({
+        id: row.id,
+        labels: labelsOf((row.translations.find((t) => t.languageId === runtime.languageId)?.name ?? row.name) + " · " + row.code),
+      }))
+    : [];
+
+  const weekdayEntries: ApprovedCatalogEntry[] = promotionWeekdayReferences(runtime.locale).map((row) => ({
+    id: row.id,
+    labels: labelsOf(row.label),
+  }));
+
+  let membershipLevels: ApprovedCatalogEntry[] = [];
+  let customerGroups: ApprovedCatalogEntry[] = [];
+  if (runtime.campaignId) {
+    try {
+      const audience = createCampaignAudienceReferenceApi(
+        { campaignId: runtime.campaignId, owner: runtime.owner },
+        runtime.request,
+        runtime.languageId,
+      );
+      const [levels, groups] = await Promise.all([
+        audience.page("membership_level", 1),
+        audience.page("customer_group", 1),
+      ]);
+      membershipLevels = levels.rows.map((row) => ({ id: row.id, labels: labelsOf(row.label) }));
+      customerGroups = groups.rows.map((row) => ({ id: row.id, labels: labelsOf(row.label) }));
+    } catch {
+      membershipLevels = [];
+      customerGroups = [];
+    }
+  }
+
+  const fieldOptions: Partial<Record<PreviewFactField, readonly ApprovedCatalogEntry[]>> = {
+    offerId: offerEntries,
+    variantId: variantEntries,
+    categoryId: categoryEntries,
+    brandId: brandEntries,
+    sellerPartyId: sellerEntries,
+    market: marketEntries,
+    currency: currencyEntries,
+    shippingMethod: shippingEntries,
+    paymentMethod: paymentEntries,
+    dayOfWeek: weekdayEntries,
+    membershipTier: membershipLevels,
+  };
+
+  configureApprovedCatalog({
+    operational: true,
+    sellers: sellerEntries,
+    categories: categoryEntries,
+    brands: brandEntries,
+    offers: offerEntries,
+    membershipLevels,
+    customerGroups,
+    fieldOptions,
+    offerRows: () => firstSaleOfferRows,
+    queryOfferRows: (search, page, locale) => loadOfferRows(search, page, locale),
+    giftSelectionAdapter: createOperationalGiftSelectionAdapter,
+  });
+}
+
+export const OPERATIONAL_REFERENCE_PAGE_SIZE = PROMOTION_REFERENCE_PAGE_SIZE;

@@ -548,7 +548,7 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
           {contractLoyaltyAwardModes.map(token => <option key={token} value={token}>{optionLabel(token)}</option>)}
         </Select>
       </Field>
-      {benefit.loyaltyAwardMode !== "increment"
+      {benefit.loyaltyAwardMode !== "per_spend_increment"
         ? <Field id={"loyalty-fixed-" + index} label={copy.contractLoyaltyFixedPoints}>
           <Input type="number" min={0} step={1} dir="ltr" disabled={busy} value={benefit.loyaltyFixedPoints ?? ""}
             onChange={event => patch({ loyaltyFixedPoints: numeric(event.target.value) })} />

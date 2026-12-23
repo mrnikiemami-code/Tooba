@@ -19,6 +19,8 @@ internal static class CampaignContractMapping
                 t.HasCheckConstraint("ck_ccr_number", "revision_number >= 1");
                 t.HasCheckConstraint("ck_ccr_lifecycle", "lifecycle IN ('draft','confirmed','published','active','expired','withdrawn','superseded')");
                 t.HasCheckConstraint("ck_ccr_name", "char_length(btrim(name)) BETWEEN 1 AND 256");
+                t.HasCheckConstraint("ck_ccr_profile", "localized_names_json IS NULL OR jsonb_typeof(localized_names_json) = 'object'");
+                t.HasCheckConstraint("ck_ccr_description", "description IS NULL OR char_length(description) <= 2000");
                 t.HasCheckConstraint("ck_ccr_owner", "seller_party_id IS NULL OR seller_party_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                 t.HasCheckConstraint("ck_ccr_market", "market IS NULL OR (char_length(market) BETWEEN 1 AND 16 AND market = btrim(market))");
                 t.HasCheckConstraint("ck_ccr_currency", "currency ~ '^[A-Z]{3}$'");
@@ -32,6 +34,8 @@ internal static class CampaignContractMapping
             b.Property(x => x.ContractVersion).ValueGeneratedNever();
             b.Property(x => x.Lifecycle).HasMaxLength(16).IsRequired();
             b.Property(x => x.Name).HasMaxLength(256).IsRequired();
+            b.Property(x => x.LocalizedNamesJson).HasColumnType("jsonb");
+            b.Property(x => x.Description).HasMaxLength(2000);
             b.Property(x => x.Market).HasMaxLength(16);
             b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
             b.Property(x => x.TermsFingerprint).HasMaxLength(128).IsRequired();

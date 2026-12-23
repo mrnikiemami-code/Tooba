@@ -24,6 +24,12 @@ public sealed class CampaignContractRevision
     public string Lifecycle { get; private set; } = "draft";
     /// <summary>Material campaign name snapshot.</summary>
     public string Name { get; private set; } = "";
+    /// <summary>Localized campaign names keyed by registry language id, canonical JSON object.</summary>
+    public string? LocalizedNamesJson { get; private set; }
+    /// <summary>Optional campaign description.</summary>
+    public string? Description { get; private set; }
+    /// <summary>Whether this campaign may combine with other campaigns.</summary>
+    public bool CombinableWithCampaigns { get; private set; }
     /// <summary>Seller owner when the campaign is seller-owned; null for platform/standalone.</summary>
     public Guid? SellerPartyId { get; private set; }
     /// <summary>Explicit market scope.</summary>
@@ -100,6 +106,21 @@ public sealed class CampaignContractRevision
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         Name = trimmed; Market = market; Currency = ccy; EffectiveFrom = effectiveFrom; EffectiveTo = effectiveTo;
         ParticipationDeadline = participationDeadline; TermsFingerprint = termsFingerprint; UpdatedAt = now;
+    }
+
+    /// <summary>Rewrites presentation profile fields while the revision is still draft.</summary>
+    public void UpdateProfile(string? localizedNamesJson, string? description, bool combinableWithCampaigns,
+        DateTimeOffset now)
+    {
+        var trimmedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        if (Lifecycle != CampaignContractLifecycles.Draft
+            || (trimmedDescription is { Length: > 2000 })
+            || (localizedNamesJson is not null && localizedNamesJson.Length > 16384))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        LocalizedNamesJson = localizedNamesJson;
+        Description = trimmedDescription;
+        CombinableWithCampaigns = combinableWithCampaigns;
+        UpdatedAt = now;
     }
 
     /// <summary>Refreshes the material-terms fingerprint after a server-side draft mutation.</summary>

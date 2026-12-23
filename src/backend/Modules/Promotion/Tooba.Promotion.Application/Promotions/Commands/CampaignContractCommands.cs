@@ -9,7 +9,8 @@ namespace Tooba.Promotion.Application.Promotions.Commands;
 /// <summary>Persists the complete S11 contract draft for one authorized campaign.</summary>
 public sealed record SaveCampaignContractDraftCommand(PromotionCampaignScope Scope, long ExpectedRevision,
     string Name, DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, string? Market,
-    CampaignContractDocument Document) : IRequest<Result<CampaignContractSnapshot>>;
+    CampaignContractDocument Document, CampaignContractProfile? Profile = null)
+    : IRequest<Result<CampaignContractSnapshot>>;
 
 /// <summary>Handles the contract draft save through the store seam.</summary>
 public sealed class SaveCampaignContractDraftCommandHandler(ICampaignContractStore store)
@@ -18,7 +19,7 @@ public sealed class SaveCampaignContractDraftCommandHandler(ICampaignContractSto
     /// <inheritdoc />
     public Task<Result<CampaignContractSnapshot>> Handle(SaveCampaignContractDraftCommand r, CancellationToken token) =>
         PromotionOperation.ExecuteAsync(() => store.SaveDraftAsync(r.Scope, r.ExpectedRevision, r.Name,
-            r.EffectiveFrom, r.EffectiveTo, r.Market, r.Document, token));
+            r.EffectiveFrom, r.EffectiveTo, r.Market, r.Document, token, r.Profile));
 }
 
 /// <summary>Requests one frozen lifecycle transition for a campaign contract revision.</summary>

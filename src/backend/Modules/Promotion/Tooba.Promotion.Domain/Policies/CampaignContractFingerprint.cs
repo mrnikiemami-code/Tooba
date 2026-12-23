@@ -35,7 +35,15 @@ public static class CampaignContractFingerprint
             .Append('|').Append(revision.Currency).Append('|').Append(revision.EffectiveFrom.UtcTicks)
             .Append('|').Append(revision.EffectiveTo?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "-")
             .Append('|').Append(revision.ParticipationDeadline?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "-")
-            .Append("|scope=").Append(scopeMaterial).Append('\n');
+            .Append('|');
+        // Profile rows were added after revisions were already frozen; emitting them only when set keeps
+        // every previously persisted fingerprint verifiable.
+        if (revision.LocalizedNamesJson is not null || revision.Description is not null
+            || revision.CombinableWithCampaigns)
+            b.Append("p=").Append(revision.LocalizedNamesJson ?? "-").Append('|')
+                .Append(revision.Description ?? "-").Append('|')
+                .Append(revision.CombinableWithCampaigns ? "1" : "0").Append('|');
+        b.Append("scope=").Append(scopeMaterial).Append('\n');
 
         var orderedBenefits = benefits.OrderBy(x => x.BenefitOrder).ToArray();
         var benefitKey = orderedBenefits.Select((x, i) => (x.BenefitId, i)).ToDictionary(x => x.BenefitId, x => x.i);

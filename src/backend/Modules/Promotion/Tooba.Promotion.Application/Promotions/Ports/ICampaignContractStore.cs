@@ -27,7 +27,14 @@ public sealed record CampaignContractSnapshot(
     DateTimeOffset? SupersededAt,
     CampaignContractDocument? Document,
     IReadOnlyList<string> PublishBlockers,
-    IReadOnlyList<string> ActivationBlockers);
+    IReadOnlyList<string> ActivationBlockers,
+    IReadOnlyDictionary<string, string>? LocalizedNames = null,
+    string? Description = null,
+    bool CombinableWithCampaigns = false);
+
+/// <summary>Authoring profile fields persisted with the campaign contract revision header.</summary>
+public sealed record CampaignContractProfile(IReadOnlyDictionary<string, string>? Names,
+    string? Description, bool CombinableWithCampaigns);
 
 /// <summary>Lifecycle transition outcome carrying the transition row identity and refreshed snapshot.</summary>
 public sealed record CampaignContractTransitionResult(CampaignContractSnapshot Snapshot, Guid TransitionId);
@@ -44,7 +51,7 @@ public interface ICampaignContractStore
     /// </summary>
     Task<CampaignContractSnapshot> SaveDraftAsync(PromotionCampaignScope scope, long expectedRevision,
         string name, DateTimeOffset effectiveFrom, DateTimeOffset? effectiveTo, string? market,
-        CampaignContractDocument document, CancellationToken token);
+        CampaignContractDocument document, CancellationToken token, CampaignContractProfile? profile = null);
 
     /// <summary>Applies one frozen lifecycle transition and records its append-only transition row.</summary>
     Task<CampaignContractTransitionResult> TransitionAsync(PromotionCampaignScope scope, long expectedRevision,

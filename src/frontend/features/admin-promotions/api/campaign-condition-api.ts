@@ -12,17 +12,41 @@ export type CampaignConditionRulePage = {
   rows: CampaignConditionRule[]; totalCount: number; campaignRevision: number;
 };
 export type CampaignConditionRuleReceipt = { rule: CampaignConditionRule; campaignRevision: number };
+export type CampaignScalarOperands = {
+  fact: string; operator: string; sellerId?: string | null; value?: number | null; upperValue?: number | null;
+  currency?: string | null; unit?: string | null; historyWindow?: string | null; windowDays?: number | null;
+  dateFrom?: string | null; dateTo?: string | null; timeFrom?: string | null; timeTo?: string | null;
+};
+export type CampaignReferenceSetOperands = {
+  fact: string; operator: string; codes?: string[] | null; paymentMethodIds?: string[] | null;
+  sellerId?: string | null;
+};
+export type CampaignQualifyingQuantityOperands = {
+  referenceKind: string; operator: string; value: number; upperValue?: number | null;
+};
 export type CampaignConditionNodeInput = {
   groupOperator: string | null; targetFact: string | null; comparisonOperator: string | null;
-  includeDescendants: boolean; scalar: null; referenceSet: null; qualifyingQuantity: null;
+  includeDescendants: boolean; scalar: CampaignScalarOperands | null;
+  referenceSet: CampaignReferenceSetOperands | null; qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
 };
+export type CampaignConditionReplacementNode = CampaignConditionNodeInput & {
+  directReferenceIds?: string[] | null;
+  children?: CampaignConditionReplacementNode[] | null;
+};
+export type CampaignConditionTreeSnapshot = { rootNodeId: string; nodeCount: number; revision: number };
 export type CampaignConditionNode = {
   nodeId: string; parentNodeId: string | null; depth: number; sortOrder: number; nodeKind: string;
   groupOperator: string | null; predicateFact: string | null; comparisonOperator: string | null;
   includeDescendants: boolean; memberCount: number; selectionSetId: string | null; selectionSetRevision: number | null;
+  scalar: CampaignScalarOperands | null; referenceSet: CampaignReferenceSetOperands | null;
+  qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
 };
 export type CampaignConditionNodeReceipt = { node: CampaignConditionNode; revision: number };
 export type CampaignConditionNodePage = { rows: CampaignConditionNode[]; totalCount: number; revision: number };
+export type CampaignConditionTree = { root: CampaignConditionNode; children: CampaignConditionNode[] };
+export type CampaignConditionMemberPage = {
+  referenceIds: string[]; totalCount: number; revision: number; nextCursor: string | null;
+};
 export type CampaignSelectionEditSession = {
   sessionId: string; selectionSetId: string; baseVersionRevision: number; baseSetRevision: number;
   revision: number; memberCount: number; state: string; createdAt: string; expiresAt: string; closedAt: string | null;
@@ -62,6 +86,34 @@ function readRule(raw: unknown): CampaignConditionRule {
     effectiveTo: nullableInstant(r.effectiveTo), campaignId: guidOf(r.campaignId),
   };
 }
+function nullableNumber(v: unknown): number | null {
+  return v == null ? null : typeof v === "number" && Number.isFinite(v) ? v : invalid();
+}
+function readScalar(raw: unknown): CampaignScalarOperands | null {
+  if (raw == null) return null;
+  const s = record(raw);
+  return {
+    fact: str(s.fact), operator: str(s.operator), sellerId: nullableGuid(s.sellerId),
+    value: nullableNumber(s.value), upperValue: nullableNumber(s.upperValue), currency: nullableStr(s.currency),
+    unit: nullableStr(s.unit), historyWindow: nullableStr(s.historyWindow), windowDays: nullableInt(s.windowDays),
+    dateFrom: nullableStr(s.dateFrom), dateTo: nullableStr(s.dateTo), timeFrom: nullableStr(s.timeFrom),
+    timeTo: nullableStr(s.timeTo),
+  };
+}
+function readReferenceSet(raw: unknown): CampaignReferenceSetOperands | null {
+  if (raw == null) return null;
+  const s = record(raw);
+  const codes = s.codes == null ? null : array(s.codes).map(str);
+  const paymentMethodIds = s.paymentMethodIds == null ? null : array(s.paymentMethodIds).map(guidOf);
+  return { fact: str(s.fact), operator: str(s.operator), codes, paymentMethodIds, sellerId: nullableGuid(s.sellerId) };
+}
+function readQualifyingQuantity(raw: unknown): CampaignQualifyingQuantityOperands | null {
+  if (raw == null) return null;
+  const q = record(raw);
+  const value = nullableNumber(q.value);
+  if (value === null) return invalid();
+  return { referenceKind: str(q.referenceKind), operator: str(q.operator), value, upperValue: nullableNumber(q.upperValue) };
+}
 function readNode(raw: unknown): CampaignConditionNode {
   const n = record(raw);
   return {
@@ -70,6 +122,8 @@ function readNode(raw: unknown): CampaignConditionNode {
     predicateFact: nullableStr(n.predicateFact), comparisonOperator: nullableStr(n.comparisonOperator),
     includeDescendants: bool(n.includeDescendants), memberCount: int(n.memberCount),
     selectionSetId: nullableGuid(n.selectionSetId), selectionSetRevision: nullableInt(n.selectionSetRevision),
+    scalar: readScalar(n.scalar), referenceSet: readReferenceSet(n.referenceSet),
+    qualifyingQuantity: readQualifyingQuantity(n.qualifyingQuantity),
   };
 }
 function readSession(raw: unknown): CampaignSelectionEditSession {
@@ -130,6 +184,20 @@ export function createCampaignConditionApi(owner: CampaignCustomerOwner, request
   }
   const get = (path: string) => send(path, { method: "GET", headers: { Accept: "application/json" } });
   const post = (path: string, body: unknown) => send(path, { method: "POST", headers, body: JSON.stringify(body) });
+  const put = (path: string, body: unknown) => send(path, { method: "PUT", headers, body: JSON.stringify(body) });
+  const validateReplacementNode = (node: CampaignConditionReplacementNode, depth: number, budget: { count: number }): void => {
+    if (!node || typeof node !== "object" || depth > 9) throw new RangeError("invalid-condition-tree");
+    if (++budget.count > 256) throw new RangeError("invalid-condition-tree");
+    if (node.directReferenceIds != null) {
+      if (!Array.isArray(node.directReferenceIds) || node.directReferenceIds.some(id => !guid(id))
+          || new Set(node.directReferenceIds).size !== node.directReferenceIds.length)
+        throw new RangeError("invalid-condition-tree");
+    }
+    if (node.children != null) {
+      if (!Array.isArray(node.children)) throw new RangeError("invalid-condition-tree");
+      for (const child of node.children) validateReplacementNode(child, depth + 1, budget);
+    }
+  };
   const readRulePage = (raw: unknown, campaignId: string): CampaignConditionRulePage => {
     const p = record(raw);
     const rows = array(p.rows).map(readRule);
@@ -180,6 +248,76 @@ export function createCampaignConditionApi(owner: CampaignCustomerOwner, request
       const node = readNode(raw.node);
       const revision = count(raw.revision);
       return { node, revision };
+    },
+    async replaceTree(promotionId: string, input: {
+      versionId: string; expectedRevision: number; locale: string; root: CampaignConditionReplacementNode;
+    }): Promise<CampaignConditionTreeSnapshot> {
+      if (!guid(input.versionId) || !count(input.expectedRevision) || input.expectedRevision < 1
+          || typeof input.locale !== "string" || !input.locale.trim() || input.locale.length > 32
+          || !input.root || input.root.groupOperator == null)
+        throw new RangeError("invalid-condition-tree-input");
+      const budget = { count: 0 };
+      validateReplacementNode(input.root, 1, budget);
+      const raw = record(await put(promotionPath(promotionId) + "/nodes", {
+        versionId: input.versionId.toLowerCase(), expectedRevision: input.expectedRevision,
+        locale: input.locale.trim(), root: input.root,
+      }));
+      const snapshot: CampaignConditionTreeSnapshot = {
+        rootNodeId: guidOf(raw.rootNodeId), nodeCount: count(raw.nodeCount), revision: count(raw.revision),
+      };
+      if (snapshot.nodeCount < 1 || snapshot.revision < 1) return invalid();
+      return snapshot;
+    },
+    async readNode(promotionId: string, versionId: string, nodeId: string): Promise<CampaignConditionNode> {
+      if (!guid(versionId) || !guid(nodeId)) throw new RangeError("invalid-condition-node");
+      const raw = await get(promotionPath(promotionId) + "/node/" + nodeId.toLowerCase()
+        + "?versionId=" + versionId.toLowerCase());
+      const node = readNode(raw);
+      if (node.nodeId !== nodeId.toLowerCase()) return invalid();
+      return node;
+    },
+    async readTree(promotionId: string, versionId: string, rootNodeId: string): Promise<CampaignConditionTree> {
+      if (!guid(versionId) || !guid(rootNodeId)) throw new RangeError("invalid-condition-tree");
+      const readPage = async (parentId: string, page: number): Promise<CampaignConditionNodePage> => {
+        if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw new RangeError("invalid-condition-node-page");
+        const raw = record(await get(promotionPath(promotionId) + "/nodes/" + parentId.toLowerCase()
+          + "?versionId=" + versionId.toLowerCase() + "&page=" + page + "&pageSize=20"));
+        const rows = array(raw.rows).map(readNode);
+        const totalCount = count(raw.totalCount);
+        const revision = count(raw.revision);
+        if (rows.length > 20 || rows.length > totalCount) return invalid();
+        return { rows, totalCount, revision };
+      };
+      const rawRoot = record(await get(promotionPath(promotionId) + "/node/" + rootNodeId.toLowerCase()
+        + "?versionId=" + versionId.toLowerCase()));
+      const root = readNode(rawRoot);
+      if (!root || root.depth !== 1 || root.nodeKind !== "group") return invalid();
+      const readAll = async (parentId: string): Promise<CampaignConditionNode[]> => {
+        const all: CampaignConditionNode[] = [];
+        let page = 1;
+        for (;;) {
+          const result = await readPage(parentId, page);
+          all.push(...result.rows);
+          if (all.length >= result.totalCount || result.rows.length === 0) break;
+          if (++page > 100000) return invalid();
+        }
+        return all.sort((a, b) => a.sortOrder - b.sortOrder);
+      };
+      return { root, children: await readAll(root.nodeId) };
+    },
+    async readCommittedMembers(promotionId: string, versionId: string, selectionSetId: string,
+      afterReferenceId: string | null = null): Promise<CampaignConditionMemberPage> {
+      if (!guid(versionId) || !guid(selectionSetId)) throw new RangeError("invalid-condition-members");
+      if (afterReferenceId !== null && !guid(afterReferenceId)) throw new RangeError("invalid-condition-cursor");
+      const query = "?versionId=" + versionId.toLowerCase() + "&pageSize=20"
+        + (afterReferenceId === null ? "" : "&afterReferenceId=" + afterReferenceId.toLowerCase());
+      const raw = record(await get(promotionPath(promotionId) + "/selection-sets/"
+        + selectionSetId.toLowerCase() + "/members" + query));
+      const referenceIds = array(raw.referenceIds).map(guidOf);
+      const totalCount = count(raw.totalCount);
+      const revision = count(raw.revision);
+      if (referenceIds.length > 20 || referenceIds.length > totalCount) return invalid();
+      return { referenceIds, totalCount, revision, nextCursor: nullableGuid(raw.nextCursor) };
     },
     async beginSelectionEdit(promotionId: string, selectionSetId: string, input: {
       versionId: string; expectedVersionRevision: number; expectedSetRevision: number;

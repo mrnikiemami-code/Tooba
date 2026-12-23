@@ -40,3 +40,9 @@ export { createItemScopeSelectionAdapter, type ItemScopeSelectionCommit } from "
 export { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "./api/benefit-offer-selection-api.ts";
 export { createBenefitOfferSelectionAdapter, type BenefitOfferSelectionCommit } from "./api/benefit-offer-selection-adapter.ts";
 export { resolvePreviewSelectionScope } from "./api/benefit-offer-selection-scope.ts";
+
+export { OperationalPromotionWorkspace } from "./components/operational-promotion-workspace.tsx";
+export { PromotionDesignPreviewScreen } from "./approved/design-preview-screen.tsx";
+export type { PromotionWorkspaceController, WorkspaceListStatus, WorkspaceOpenResult, WorkspaceOpenStatus } from "./approved/workspace-controller.ts";
+export { configureOperationalCatalog, type OperationalCatalogRuntime } from "./operational/operational-catalog.ts";
+export { createPromotionWorkspaceController, loadOperationalCampaign, listOperationalCampaigns, createOperationalCampaign, saveOperationalCampaign, OperationalMappingError, type OperationalRuntime } from "./operational/operational-controller.ts";

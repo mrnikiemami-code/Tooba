@@ -6,7 +6,15 @@ import type { Config } from "tailwindcss";
  */
 const config: Config = {
   darkMode: "class",
-  content: ["./app/**/*.{ts,tsx}", "./design-system/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
+  content: {
+    relative: true,
+    files: [
+      "./app/**/*.{ts,tsx}",
+      "./design-system/**/*.{ts,tsx}",
+      "./lib/**/*.{ts,tsx}",
+      "./features/**/*.{ts,tsx}",
+    ],
+  },
   safelist: ["aspect-[4/5]"],
   theme: {
     extend: {
