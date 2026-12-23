@@ -31,6 +31,15 @@ public sealed partial class OfferStore
             source = source.Where(x => x.Status == status);
         }
 
+        if (criteria.SaleCapableOnly)
+        {
+            source = source.Where(x => x.SaleCapable && x.Status == OfferStatus.Active);
+        }
+        if (criteria.GiftCapableOnly)
+        {
+            source = source.Where(x => x.GiftCapable && x.Status == OfferStatus.Active);
+        }
+
         var total = await source.CountAsync(cancellationToken);
         source = criteria.SortField?.Trim().ToLowerInvariant() switch
         {

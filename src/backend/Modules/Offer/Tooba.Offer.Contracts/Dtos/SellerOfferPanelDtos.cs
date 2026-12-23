@@ -24,7 +24,9 @@ public sealed record SellerOfferListItem(
     decimal? UnitQuantityStep = null,
     string? UnitRoundingMode = null,
     Guid? SellerPartyId = null,
-    string? OfferRevision = null);
+    string? OfferRevision = null,
+    bool SaleCapable = true,
+    bool GiftCapable = false);
 
 /// <summary>
 /// جزئیات Offer فروشنده با زمینهٔ فقط‌خواندنی Catalog.

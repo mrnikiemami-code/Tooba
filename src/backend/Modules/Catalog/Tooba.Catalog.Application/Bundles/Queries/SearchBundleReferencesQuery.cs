@@ -9,6 +9,9 @@ namespace Tooba.Catalog.Application.Bundles.Queries;
 public sealed record BundleReferenceQuery(string? Search, int Page, int PageSize, Guid[]? IncludeIds)
     : IRequest<Result<BundleReferencePage>>;
 
+/// <summary>One component of a latest bundle revision reference row.</summary>
+public sealed record BundleReferenceComponentRow(Guid OfferId, decimal Quantity, Guid SellerPartyId);
+
 /// <summary>One latest bundle revision reference row.</summary>
 public sealed record BundleReferenceRow(
     Guid Id,
@@ -16,7 +19,9 @@ public sealed record BundleReferenceRow(
     long BundleRevision,
     string CompositionMode,
     Guid SellerPartyId,
-    string Currency);
+    string Currency,
+    IReadOnlyList<BundleReferenceComponentRow>? Components = null,
+    bool IsPublishable = false);
 
 /// <summary>Exact page and total count for bundle reference search.</summary>
 public sealed record BundleReferencePage(IReadOnlyList<BundleReferenceRow> Items, int TotalCount);

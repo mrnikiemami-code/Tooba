@@ -76,7 +76,9 @@ public sealed class OfferReadModelComposer(
                 product?.BrandName,
                 product?.VariantLabel,
                 SellerPartyId: offer.SellerPartyId,
-                OfferRevision: offer.UpdatedAt.ToString("O"));
+                OfferRevision: offer.UpdatedAt.ToString("O"),
+                SaleCapable: offer.SaleCapable,
+                GiftCapable: offer.GiftCapable);
         }).ToArray();
     }
 

@@ -119,6 +119,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 .FirstOrDefaultAsync(token);
             var now = Canonical(clock.UtcNow);
             var references = await ResolveReferencesAsync(normalized, campaign.SellerPartyId, token);
+            ValidateGiftOfferAuthority(scope, normalized, references);
             // The immutable predecessor retains every physical row. The successor must own new
             // keys, including all internal references, rather than replaying the old primary keys.
             if (latest is not { IsDraft: true })
@@ -338,7 +339,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     && (revision.ParticipationDeadline is not { } deadline
                         || deadline <= now || deadline >= revision.EffectiveFrom))
                     throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
-                var references = await ValidateFrozenReferencesAsync(revision, document, token);
+                var references = await ValidateFrozenReferencesAsync(scope, revision, document, token);
                 if (RequiresSellerParticipation(campaign))
                 {
                     var responseDeadline = revision.ParticipationDeadline!.Value;
@@ -380,7 +381,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     : PromotionErrorCodes.ActivateRejected;
                 try
                 {
-                    await ValidateFrozenReferencesAsync(revision, document, token);
+                    await ValidateFrozenReferencesAsync(scope, revision, document, token);
                     await ValidateExternalFactsAsync(document, token);
                 }
                 catch (ContractOperationException)
@@ -536,10 +537,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
     // A reference that was valid in the draft can be revoked or change supplier before confirmation.
     // Do not advance a frozen document using different supplier facts from the original save.
-    private async Task<ResolvedReferences> ValidateFrozenReferencesAsync(CampaignContractRevision revision,
-        CampaignContractDocument document, CancellationToken token)
+    private async Task<ResolvedReferences> ValidateFrozenReferencesAsync(PromotionCampaignScope scope,
+        CampaignContractRevision revision, CampaignContractDocument document, CancellationToken token)
     {
         var references = await ResolveReferencesAsync(document, revision.SellerPartyId, token);
+        ValidateGiftOfferAuthority(scope, document, references);
         var storedGifts = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
             .Where(x => x.RevisionId == revision.RevisionId).ToArrayAsync(token);
         foreach (var gift in storedGifts)
@@ -552,7 +554,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 && references.OfferSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
                 && gift.BundleId is { } bundleId && gift.BundleRevision is { } bundleRevision
                 && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
-                && bundle.SellerPartyId == referenceSeller)
+                && BundleContainsReferenceOffer(bundle, referenceOfferId, referenceSeller))
                 supplier = bundle.SellerPartyId;
             if (supplier is null || supplier != gift.SupplierPartyId) Invalid();
         }
@@ -830,10 +832,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         if (gift.RowKind == "offer" && gift.OfferId is { } offerId
             && references.OfferSuppliers.TryGetValue(offerId, out var offerSupplier))
             return offerSupplier;
-        if (gift.RowKind == "bundle" && gift.BundleId is { } bundleId
-            && gift.BundleRevision is { } bundleRevision
+        if (gift.RowKind == "bundle" && gift.OfferId is { } referenceOfferId
+            && gift.BundleId is { } bundleId && gift.BundleRevision is { } bundleRevision
+            && references.OfferSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
             && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
-            && bundle.SellerPartyId != Guid.Empty)
+            && BundleContainsReferenceOffer(bundle, referenceOfferId, referenceSeller))
             return bundle.SellerPartyId;
         throw ScopeRejected();
     }
@@ -1431,10 +1434,32 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             && row.BundleId is { } bundleId && row.BundleRevision is { } bundleRevision
             && references.OfferSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
             && references.Bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
-            && bundle.SellerPartyId != Guid.Empty && bundle.SellerPartyId == referenceSeller)
+            && BundleContainsReferenceOffer(bundle, referenceOfferId, referenceSeller))
             return bundle.SellerPartyId;
         Invalid();
         return Guid.Empty;
+    }
+
+    private static void ValidateGiftOfferAuthority(PromotionCampaignScope scope, CampaignContractDocument document,
+        ResolvedReferences references)
+    {
+        foreach (var benefit in document.Benefits ?? [])
+        {
+            var plan = EffectivePlan(document, benefit.BenefitId) ?? throw new ContractOperationException(
+                PromotionErrorCodes.CampaignValidation);
+            var authority = CampaignContractRules.ExpectedGiftOfferAuthority(plan.Allocations ?? []);
+            foreach (var row in (benefit.GiftItems ?? [])
+                .Concat((benefit.Tiers ?? []).SelectMany(tier => tier.Gifts ?? [])))
+            {
+                var supplier = ResolveGiftSupplier(row, references);
+                if (authority == "marketplace")
+                {
+                    if (scope.CallerSellerId is not null) Invalid();
+                }
+                else if (scope.CallerSellerId is not { } callerSeller || callerSeller != supplier)
+                    Invalid();
+            }
+        }
     }
 
     private static void ValidateBundleReferenceSeller(GiftRowInput row,
@@ -1446,9 +1471,16 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             || row.BundleRevision is not { } bundleRevision
             || !bundles.TryGetValue(new BundleRevisionKey(bundleId, bundleRevision), out var bundle)
             || !offerSuppliers.TryGetValue(referenceOfferId, out var referenceSeller)
-            || bundle.SellerPartyId != referenceSeller)
+            || !BundleContainsReferenceOffer(bundle, referenceOfferId, referenceSeller))
             Invalid();
     }
+
+    private static bool BundleContainsReferenceOffer(BundleDefinitionReference bundle, Guid referenceOfferId,
+        Guid referenceSeller) =>
+        bundle.SellerPartyId == referenceSeller
+        && bundle.Components is { } components
+        && components.Any(component => component.OfferId == referenceOfferId
+            && component.Quantity > 0m && component.SellerPartyId == referenceSeller);
 
     private static void CollectGiftReferenceRow(GiftRowInput row, HashSet<Guid> offerIds,
         HashSet<BundleRevisionKey> bundleKeys)

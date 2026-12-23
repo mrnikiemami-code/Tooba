@@ -127,6 +127,18 @@ public sealed class CampaignGiftReferenceOfferTests
             "Ineligible", Now.AddMinutes(-1), null, "IR",
             Document(GiftBundleBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, BundleId, 1, 1m)), default),
             PromotionErrorCodes.CampaignValidation);
+
+        var outsiderOffer = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173996708");
+        facts.Offers[outsiderOffer] = OfferReference(outsiderOffer, Seller);
+        facts.GiftFacts[outsiderOffer] = new OfferGiftEligibilityFact(outsiderOffer, true, false, true, true);
+        facts.GiftAvailability[outsiderOffer] = new OfferGiftAvailabilityFact(outsiderOffer, true, true, true, 5m);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        var nonMemberCampaign = Guid.NewGuid();
+        await Seed(db, nonMemberCampaign);
+        await ExpectCode(() => store.SaveDraftAsync(new PromotionCampaignScope(nonMemberCampaign, Seller), 1,
+            "Same-seller non-member", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBundleBenefit(Guid.NewGuid(), Guid.NewGuid(), outsiderOffer, BundleId, 1, 1m)), default),
+            PromotionErrorCodes.CampaignValidation);
     }
 
     [Fact]
@@ -170,7 +182,10 @@ public sealed class CampaignGiftReferenceOfferTests
         var chooseKey = new BundleRevisionKey(chooseBundleId, 1);
         facts.Bundles[chooseKey] = new BundleDefinitionReference(chooseBundleId, 1,
             BundleCompositionMode.ChooseN, Seller, "IRR", new string('b', 64),
-            [new BundleComponent(ComponentOne, 1m, Seller), new BundleComponent(ComponentTwo, 1m, Seller)],
+            [
+                new BundleComponent(ComponentOne, 1m, Seller), new BundleComponent(ComponentTwo, 1m, Seller),
+                new BundleComponent(Offer, 1m, Seller),
+            ],
             false, BundleCompositionPolicy.ChooseNGateCode);
         var chooseDraft = await store.SaveDraftAsync(new PromotionCampaignScope(chooseCampaign, Seller), 1,
             "Choose", Now.AddMinutes(-1), null, "IR",
@@ -186,12 +201,16 @@ public sealed class CampaignGiftReferenceOfferTests
         var key = new BundleRevisionKey(BundleId, 1);
         facts.Bundles[key] = new BundleDefinitionReference(BundleId, 1, BundleCompositionMode.FixedAllOf, Seller,
             "IRR", new string('a', 64),
-            [new BundleComponent(ComponentOne, 2m, Seller), new BundleComponent(ComponentTwo, 1m, Seller)],
+            [
+                new BundleComponent(ComponentOne, 2m, Seller), new BundleComponent(ComponentTwo, 1m, Seller),
+                new BundleComponent(Offer, 1m, Seller),
+            ],
             true);
         facts.BundleAvailability[key] = new BundleAvailabilityFact(BundleId, 1, true, true, 2m,
             [
                 new BundleAvailabilityComponent(ComponentOne, 2m, 8m, true),
                 new BundleAvailabilityComponent(ComponentTwo, 1m, 4m, true),
+                new BundleAvailabilityComponent(Offer, 1m, 8m, true),
             ]);
         facts.Offers[ComponentOne] = OfferReference(ComponentOne, Seller);
         facts.Offers[ComponentTwo] = OfferReference(ComponentTwo, Seller);

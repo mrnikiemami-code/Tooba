@@ -176,8 +176,7 @@ public sealed class CampaignContractStoreTests
         facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 100000m,
             "IRR", true, true);
         var store = Store(db, facts);
-        var scope = new PromotionCampaignScope(campaignId, Seller);
-
+        var scope = new PromotionCampaignScope(campaignId, null);
         var giftRowId = Guid.NewGuid();
         var draft = await store.SaveDraftAsync(scope, 1, "Gift", Now.AddMinutes(-1), null, "IR",
             Document(GiftBenefit(Guid.NewGuid(), giftRowId, Offer, 1m)), default);
@@ -247,7 +246,7 @@ public sealed class CampaignContractStoreTests
         facts.Prices[Offer] = new PriceQuote(priceId, Offer, "IR", SalesChannel.Marketplace, 100000m, "IRR",
             true, true);
         var store = Store(db, facts);
-        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var scope = new PromotionCampaignScope(campaignId, null);
         var plan = SharedPartnerPlan(Partner, 6000);
 
         var draft = await store.SaveDraftAsync(scope, 1, "Gift basis", Now.AddMinutes(-1), null, "IR",
@@ -303,7 +302,7 @@ public sealed class CampaignContractStoreTests
         facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
         facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
         var store = Store(db, facts);
-        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var scope = new PromotionCampaignScope(campaignId, null);
 
         var draft = await store.SaveDraftAsync(scope, 1, "Gift price gate", Now.AddMinutes(-1), null, "IR",
             Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)), default);
@@ -326,6 +325,69 @@ public sealed class CampaignContractStoreTests
             default);
         Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
         Assert.Single(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+    }
+
+    [Fact]
+    public async Task Gift_offer_authority_matches_funder_and_records_joint_marketplace_supplier_shares()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 100000m,
+            "IRR", true, true);
+        var store = Store(db, facts);
+
+        var sellerPlanDocument = Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m),
+            new FundingPlanInput(Guid.NewGuid(), "campaign_default", null, "seller",
+                [new FundingAllocationInput(Guid.NewGuid(), "seller", null, null)]));
+
+        await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(
+            new PromotionCampaignScope(campaignId, null), 1, "Admin cannot pick supplier offer",
+            Now.AddMinutes(-1), null, "IR", sellerPlanDocument, default));
+
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+        await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(
+            new PromotionCampaignScope(campaignId, Seller), 1, "Unrelated supplier",
+            Now.AddMinutes(-1), null, "IR", sellerPlanDocument, default));
+
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        var supplierDraft = await store.SaveDraftAsync(new PromotionCampaignScope(campaignId, Seller), 1,
+            "Authorized supplier", Now.AddMinutes(-1), null, "IR", sellerPlanDocument, default);
+        await store.TransitionAsync(new PromotionCampaignScope(campaignId, Seller), 2, supplierDraft.RevisionId!.Value,
+            "confirmed", null, null, default);
+        var supplierCommitment = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal("supplier", supplierCommitment.Authority);
+        Assert.Equal(0L, supplierCommitment.CustomerChargeMinor);
+        db.ChangeTracker.Clear();
+
+        var jointCampaignId = Guid.NewGuid();
+        await Seed(db, jointCampaignId);
+        var jointStore = Store(db, facts);
+        var jointScope = new PromotionCampaignScope(jointCampaignId, null);
+        var jointDraft = await jointStore.SaveDraftAsync(jointScope, 1, "Joint funding", Now.AddMinutes(-1), null,
+            "IR", Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 2m), SharedSellerPlan(6000)),
+            default);
+        await jointStore.TransitionAsync(jointScope, 2, jointDraft.RevisionId!.Value, "confirmed", null, null,
+            default);
+
+        var joint = await db.Set<CampaignGiftCommitment>().AsNoTracking()
+            .SingleAsync(x => x.RevisionId == jointDraft.RevisionId);
+        Assert.Equal("marketplace", joint.Authority);
+        Assert.Equal(200000L, joint.TotalMinor);
+        Assert.Equal(0L, joint.CustomerChargeMinor);
+        var shares = await db.Set<CampaignGiftCommitmentShare>().AsNoTracking()
+            .Where(x => x.CommitmentId == joint.CommitmentId).OrderBy(x => x.AllocationOrder).ToArrayAsync();
+        Assert.Equal(2, shares.Length);
+        Assert.Equal("platform", shares[0].PartyType);
+        Assert.Equal(4000, shares[0].ShareBps);
+        Assert.Equal(80000L, shares[0].ShareAmountMinor);
+        Assert.Equal("seller", shares[1].PartyType);
+        Assert.Equal(6000, shares[1].ShareBps);
+        Assert.Equal(120000L, shares[1].ShareAmountMinor);
     }
 
     private static async Task Seed(PromotionDbContext db, Guid campaignId)
@@ -364,6 +426,13 @@ public sealed class CampaignContractStoreTests
         [
             new FundingAllocationInput(Guid.NewGuid(), "platform", null, 10000 - partnerBps),
             new FundingAllocationInput(Guid.NewGuid(), "partner", partnerId, partnerBps),
+        ]);
+
+    private static FundingPlanInput SharedSellerPlan(int sellerBps) =>
+        new(Guid.NewGuid(), "campaign_default", null, "shared",
+        [
+            new FundingAllocationInput(Guid.NewGuid(), "platform", null, 10000 - sellerBps),
+            new FundingAllocationInput(Guid.NewGuid(), "seller", null, sellerBps),
         ]);
 
     private static OfferReference OfferReference(Guid offerId, Guid sellerPartyId) =>

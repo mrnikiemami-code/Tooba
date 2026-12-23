@@ -302,6 +302,15 @@ public sealed class WorkspaceDemoMarketplaceSeed(
             throw new InvalidOperationException("seller-directory.party-count-mismatch");
         }
 
+        // The two operating demo sellers are real seller identities with AccessControl actors; align
+        // their Party capability with the rest of the directory so seller-route authority resolves them.
+        var operatingSellerIds = await parties.EnsureDevelopmentSellerDirectoryAsync(
+            [SellerADisplayName, SellerBDisplayName], cancellationToken);
+        if (operatingSellerIds.Count != 2)
+        {
+            throw new InvalidOperationException("seller-directory.operating-seller-count-mismatch");
+        }
+
         var start = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
         for (var i = 0; i < DevelopmentSellerDirectorySize; i++)
         {

@@ -3,13 +3,26 @@ import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } 
 
 export const PROMOTION_REFERENCE_PAGE_SIZE = 20;
 export type PromotionPagedReferenceKind = "seller" | "brand" | "category" | "product" | "variant" | "market" | "offer" | "bundle";
+export type PromotionOfferPurpose = "gift" | "sale";
 export type PromotionReferencePrice = { amount: number | null; currency: string; sellerId: string };
-export type PromotionReferenceOfferMeta = { productTitle?: string; variantLabel?: string; sellerLabel?: string };
+export type PromotionReferenceOfferMeta = {
+  productTitle?: string;
+  variantLabel?: string;
+  sellerLabel?: string;
+  sellerSku?: string;
+  status?: string;
+  giftCapable?: boolean;
+  saleCapable?: boolean;
+};
+export type PromotionReferenceBundleComponent = { offerId: string; quantity: number; sellerPartyId: string };
 export type PromotionReferenceBundleMeta = {
   bundleRevision?: number;
   compositionMode?: string;
   sellerPartyId?: string;
   currency?: string;
+  sellerLabel?: string;
+  isPublishable?: boolean;
+  components?: PromotionReferenceBundleComponent[];
 };
 export type PromotionReferenceRow = {
   id: string;
@@ -28,6 +41,26 @@ const optionalText = (value: unknown): string | undefined =>
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("reference-unavailable");
   return value as Record<string, unknown>;
+}
+
+function actorValue(): string {
+  return typeof window === "undefined" ? "" : window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY) ?? "";
+}
+
+function mapBundleComponents(raw: unknown): PromotionReferenceBundleComponent[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw)) throw new Error("reference-unavailable");
+  const components = raw.map(entry => {
+    const component = record(entry);
+    const offerId = optionalText(component.offerId);
+    const sellerPartyId = optionalText(component.sellerPartyId);
+    const quantity = component.quantity;
+    if (!offerId || !sellerPartyId || typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) {
+      throw new Error("reference-unavailable");
+    }
+    return { offerId, quantity, sellerPartyId };
+  });
+  return components;
 }
 
 export function mapPromotionReferencePage(payload: unknown, offer = false): PromotionReferencePage {
@@ -51,6 +84,9 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
       if (sellerPartyId) bundle.sellerPartyId = sellerPartyId;
       const currency = optionalText(row.currency);
       if (currency && /^[A-Z]{3}$/.test(currency)) bundle.currency = currency;
+      if (typeof row.isPublishable === "boolean") bundle.isPublishable = row.isPublishable;
+      const components = mapBundleComponents(row.components);
+      if (components) bundle.components = components;
       return {
         id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const,
         ...(Object.keys(bundle).length > 0 ? { bundle } : {}),
@@ -60,10 +96,16 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
     const currency = typeof row.currency === "string" ? row.currency.trim() : "";
     const sellerId = typeof row.sellerPartyId === "string" ? row.sellerPartyId.trim() : "";
     const offerMeta: PromotionReferenceOfferMeta = {};
-    const productTitle = optionalText(row.productTitle), variantLabel = optionalText(row.variantLabel), sellerLabel = optionalText(row.sellerDisplayName);
+    const productTitle = optionalText(row.productTitle), variantLabel = optionalText(row.variantLabel),
+      sellerLabel = optionalText(row.sellerDisplayName), sellerSku = optionalText(row.sellerSku),
+      status = optionalText(row.status);
     if (productTitle) offerMeta.productTitle = productTitle;
     if (variantLabel) offerMeta.variantLabel = variantLabel;
     if (sellerLabel) offerMeta.sellerLabel = sellerLabel;
+    if (sellerSku) offerMeta.sellerSku = sellerSku;
+    if (status) offerMeta.status = status;
+    if (typeof row.giftCapable === "boolean") offerMeta.giftCapable = row.giftCapable;
+    if (typeof row.saleCapable === "boolean") offerMeta.saleCapable = row.saleCapable;
     return {
       id, label: label.trim(), source: label.trim() ? "reference" as const : "unavailable" as const,
       price: { amount, currency, sellerId }, offer: offerMeta,
@@ -73,13 +115,69 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
   return { rows, total: obj.totalCount, source: "reference" };
 }
 
-/** Offer exact-ID reread only; Offer search uses its existing public grid contract. */
+async function enrichBundleSellerLabels(page: PromotionReferencePage): Promise<PromotionReferencePage> {
+  const sellerIds = [...new Set(page.rows
+    .map(row => row.bundle?.sellerPartyId?.toLowerCase())
+    .filter((id): id is string => Boolean(id)))];
+  if (sellerIds.length === 0) return page;
+  try {
+    const labels = new Map<string, string>();
+    for (let index = 0; index < sellerIds.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
+      const params = new URLSearchParams();
+      sellerIds.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE)
+        .forEach(id => params.append("includeId", id));
+      const response = await fetch("/v1/admin/sellers/references?" + params, {
+        headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue() }), cache: "no-store",
+      });
+      if (!response.ok) return page;
+      const payload = record(await response.json());
+      if (!Array.isArray(payload.items)) return page;
+      payload.items.forEach((raw: unknown) => {
+        const row = record(raw);
+        const id = optionalText(row.id), label = optionalText(row.label);
+        if (id && label) labels.set(id.toLowerCase(), label);
+      });
+    }
+    return {
+      ...page,
+      rows: page.rows.map(row => {
+        const sellerId = row.bundle?.sellerPartyId?.toLowerCase();
+        const sellerLabel = sellerId ? labels.get(sellerId) : undefined;
+        return sellerLabel ? { ...row, bundle: { ...row.bundle, sellerLabel } } : row;
+      }),
+    };
+  } catch {
+    return page;
+  }
+}
+
+async function loadOfferSearchPage(search: string, page: number, purpose: PromotionOfferPurpose): Promise<PromotionReferencePage> {
+  const response = await fetch("/v1/admin/offers/query", {
+    method: "POST",
+    headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue(), "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      page,
+      pageSize: PROMOTION_REFERENCE_PAGE_SIZE,
+      search: search.trim() || undefined,
+      sort: [],
+      filters: [{ field: "capability", operator: "equals", value: purpose }],
+    }),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("reference-unavailable");
+  return mapPromotionReferencePage(await response.json(), true);
+}
+
+/** Offer search uses its existing public admin grid contract; exact-ID rereads keep the references path. */
 export async function loadPromotionReferencePage(kind: PromotionPagedReferenceKind, search: string, page: number,
-    ids?: readonly string[]): Promise<PromotionReferencePage> {
+    ids?: readonly string[], purpose: PromotionOfferPurpose = "gift"): Promise<PromotionReferencePage> {
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || search.trim().length > 200
+      || (purpose !== "gift" && purpose !== "sale")
       || (ids && (ids.length < 1 || ids.length > PROMOTION_REFERENCE_PAGE_SIZE || page !== 1
-          || search.trim() || new Set(ids).size !== ids.length || ids.some(id => !id.trim())))
-      || (kind === "offer" && !ids)) throw new Error("reference-unavailable");
+          || search.trim() || new Set(ids).size !== ids.length || ids.some(id => !id.trim())))) {
+    throw new Error("reference-unavailable");
+  }
+  if (kind === "offer" && !ids) return loadOfferSearchPage(search, page, purpose);
   const path = kind === "seller" ? "/v1/admin/sellers/references"
     : kind === "market" ? "/v1/admin/offers/market-references"
     : kind === "offer" ? "/v1/admin/offers/references"
@@ -89,10 +187,10 @@ export async function loadPromotionReferencePage(kind: PromotionPagedReferenceKi
     : new URLSearchParams({ page: String(page), pageSize: String(PROMOTION_REFERENCE_PAGE_SIZE) });
   if (search.trim()) params.set("search", search.trim());
   ids?.forEach(id => params.append(kind === "market" ? "includeCode" : "includeId", id));
-  const actor = typeof window === "undefined" ? "" : window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY) ?? "";
   const response = await fetch(path + "?" + params, {
-    headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actor }), cache: "no-store"
+    headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue() }), cache: "no-store"
   });
   if (!response.ok) throw new Error(kind === "market" && response.status === 409 ? "market-reference-unavailable" : "reference-unavailable");
-  return mapPromotionReferencePage(await response.json(), kind === "offer");
+  const result = mapPromotionReferencePage(await response.json(), kind === "offer");
+  return kind === "bundle" ? enrichBundleSellerLabels(result) : result;
 }

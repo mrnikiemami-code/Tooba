@@ -32,6 +32,9 @@ public sealed class QuerySellerOffersHandler(IOfferListQueryPort query, OfferRea
         var statusFilter = (request.Filters ?? []).FirstOrDefault(filter =>
             string.Equals(filter.Field, "status", StringComparison.OrdinalIgnoreCase));
         var status = statusFilter?.Value ?? statusFilter?.Values?.FirstOrDefault();
+        var capabilityFilter = (request.Filters ?? []).FirstOrDefault(filter =>
+            string.Equals(filter.Field, "capability", StringComparison.OrdinalIgnoreCase));
+        var capability = (capabilityFilter?.Value ?? capabilityFilter?.Values?.FirstOrDefault())?.Trim();
         var sort = (request.Sort ?? []).FirstOrDefault();
         return new OfferListCriteria(
             sellerPartyId,
@@ -40,7 +43,9 @@ public sealed class QuerySellerOffersHandler(IOfferListQueryPort query, OfferRea
             page,
             pageSize,
             sort?.Field,
-            string.Equals(sort?.Direction, "desc", StringComparison.OrdinalIgnoreCase));
+            string.Equals(sort?.Direction, "desc", StringComparison.OrdinalIgnoreCase),
+            GiftCapableOnly: string.Equals(capability, "gift", StringComparison.OrdinalIgnoreCase),
+            SaleCapableOnly: string.Equals(capability, "sale", StringComparison.OrdinalIgnoreCase));
     }
 }
 

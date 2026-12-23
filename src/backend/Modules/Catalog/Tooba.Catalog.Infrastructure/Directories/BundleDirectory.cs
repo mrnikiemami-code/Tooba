@@ -111,9 +111,9 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
         {
             await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             var existing = await _db.Database.SqlQuery<BundleRevisionRow>($"""
-            SELECT r.bundle_id AS "BundleId", r.bundle_revision AS "BundleRevision",
-                   r.composition_mode AS "CompositionMode", r.seller_party_id AS "SellerPartyId",
-                   r.currency AS "Currency", r.composition_fingerprint AS "CompositionFingerprint"
+            SELECT r.bundle_id, r.bundle_revision,
+                   r.composition_mode, r.seller_party_id,
+                   r.currency, r.composition_fingerprint
             FROM catalog.bundle_revisions r
             WHERE r.bundle_id = {model.BundleId}
             """).ToListAsync(cancellationToken);
@@ -255,6 +255,25 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
                         compositionMode,
                         sellerPartyId,
                         currency));
+                }
+            }
+
+            if (rows.Count > 0)
+            {
+                var keys = rows.Select(row => new BundleRevisionKey(row.Id, row.BundleRevision)).ToArray();
+                var definitions = await _bundleLookup.FindBundlesBatchAsync(keys, token);
+                for (var index = 0; index < rows.Count; index++)
+                {
+                    if (!definitions.TryGetValue(keys[index], out var definition) || definition is null)
+                        continue;
+                    rows[index] = rows[index] with
+                    {
+                        Components = definition.Components
+                            .Select(component => new Tooba.Catalog.Application.Bundles.Queries.BundleReferenceComponentRow(
+                                component.OfferId, component.Quantity, component.SellerPartyId))
+                            .ToList(),
+                        IsPublishable = definition.IsPublishable,
+                    };
                 }
             }
 

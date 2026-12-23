@@ -2,19 +2,23 @@
 
 import { useState } from "react";
 import { Button, Field, Input, MoneyInput, Select } from "../../../design-system";
+import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import type { PartnerReferenceMessages } from "../../../lib/i18n/partner-reference-messages.ts";
 import type {
-  CampaignContractBenefitInput, CampaignContractGiftRowInput,
+  CampaignContractBenefitInput,
   CampaignContractTierCapInput, CampaignContractTierComponentInput, CampaignContractTierInput,
 } from "../api/campaign-contract-api.ts";
 import {
   contractBenefitFamilies, contractCreditExpiryKinds, contractCreditKinds, contractFixedModes,
   contractGiftRowKinds, contractLoyaltyAwardModes, contractShippingKinds, contractShippingScopes,
   contractTierBases, contractTierComponentKinds, contractTierModes, newContractBenefit,
-  newContractGiftRow, newContractSetPriceTarget, newContractTier, newContractTierCap,
+  newContractSetPriceTarget, newContractTier, newContractTierCap,
   newContractTierComponent, newContractTieredBenefit,
 } from "../api/contract-draft.ts";
 import { CampaignCatalogReferencePicker } from "./campaign-catalog-reference-picker.tsx";
+import {
+  bundleSeller, GiftRowsField, offerCurrency, offerName, offerPrice, offerSeller, useReferenceRows,
+} from "./campaign-gift-rows-field.tsx";
 
 export type CampaignBenefitEditorProps = {
   benefit: CampaignContractBenefitInput;
@@ -31,95 +35,16 @@ export type CampaignBenefitEditorProps = {
 
 const numeric = (raw: string): number | null => raw.trim() === "" ? null : Number(raw);
 
-function GiftRowsField(props: {
-  rows: CampaignContractGiftRowInput[];
-  allowedKinds: readonly string[];
-  minRows: number;
-  maxRows: number;
-  lockQuantity: boolean;
-  busy: boolean;
-  copy: PartnerReferenceMessages;
-  optionLabel: (token: string | null) => string;
-  addLabel: string;
-  removeLabel: string;
-  onChange: (rows: CampaignContractGiftRowInput[]) => void;
-}) {
-  const { rows, allowedKinds, minRows, maxRows, lockQuantity, busy, copy, optionLabel, onChange } = props;
-  const [bundlePickerRowId, setBundlePickerRowId] = useState<string | null>(null);
-  const update = (rowId: string, patch: Partial<CampaignContractGiftRowInput>) =>
-    onChange(rows.map(row => row.rowId === rowId ? { ...row, ...patch } : row));
-  const changeKind = (rowId: string, kind: string) => onChange(rows.map(row => row.rowId === rowId
-    ? kind === "bundle"
-      ? { rowId: row.rowId, rowKind: "bundle", offerId: row.offerId ?? "", bundleId: "", bundleRevision: 1, quantity: row.quantity }
-      : { rowId: row.rowId, rowKind: "offer", offerId: row.offerId ?? "", bundleId: null, bundleRevision: null, quantity: row.quantity }
-    : row));
-  return <div className="space-y-2">
-    {rows.map((row, i) => <div key={row.rowId} className="grid gap-2 rounded-ds border border-border p-2 sm:grid-cols-5">
-      <Field id={"gift-kind-" + i} label={copy.contractGiftRowKind}>
-        <Select value={row.rowKind} disabled={busy || allowedKinds.length < 2}
-          onChange={event => changeKind(row.rowId, event.target.value)}>
-          {contractGiftRowKinds.filter(kind => allowedKinds.includes(kind))
-            .map(kind => <option key={kind} value={kind}>{optionLabel(kind)}</option>)}
-        </Select>
-      </Field>
-      <Field id={"gift-offer-" + i} label={copy.contractGiftRowOffer}>
-        <Input value={row.offerId ?? ""} dir="ltr" disabled={busy}
-          onChange={event => update(row.rowId, { offerId: event.target.value })} />
-      </Field>
-      {row.rowKind === "bundle" && <>
-        <Field id={"gift-bundle-" + i} label={copy.contractGiftRowBundleId}>
-          <Input value={row.bundleId ?? ""} dir="ltr" disabled={busy}
-            onChange={event => update(row.rowId, { bundleId: event.target.value })} />
-        </Field>
-        <Field id={"gift-bundle-rev-" + i} label={copy.contractGiftRowBundleRevision}>
-          <Input type="number" min={1} step={1} dir="ltr" disabled={busy} value={row.bundleRevision ?? ""}
-            onChange={event => update(row.rowId, { bundleRevision: numeric(event.target.value) })} />
-        </Field>
-        <div className="flex items-end sm:col-span-2">
-          <Button type="button" tone="secondary" disabled={busy} onClick={() => setBundlePickerRowId(row.rowId)}
-            data-testid={"gift-bundle-pick-" + i}>{copy.contractBundlePickerTitle}</Button>
-        </div>
-        {bundlePickerRowId === row.rowId && <div className="sm:col-span-5">
-          <CampaignCatalogReferencePicker
-            kind="bundle"
-            single
-            disabled={busy}
-            existingIds={new Set(rows.filter(item => item.rowId !== row.rowId && item.bundleId)
-              .map(item => (item.bundleId ?? "").toLowerCase()))}
-            onConfirm={selected => {
-              const picked = selected[0];
-              if (!picked) return;
-              update(row.rowId, { bundleId: picked.id, bundleRevision: picked.bundle?.bundleRevision ?? row.bundleRevision ?? 1 });
-              setBundlePickerRowId(null);
-            }}
-            onClose={() => setBundlePickerRowId(null)} />
-        </div>}
-      </>}
-      <Field id={"gift-qty-" + i} label={copy.contractGiftRowQuantity}>
-        <Input type="number" min={1} step={1} dir="ltr" disabled={busy || lockQuantity} value={row.quantity}
-          onChange={event => update(row.rowId, { quantity: Number(event.target.value) })} />
-      </Field>
-      <div className="flex items-end">
-        <Button type="button" tone="secondary" disabled={busy || rows.length <= minRows}
-          onClick={() => onChange(rows.filter(item => item.rowId !== row.rowId))}>{props.removeLabel}</Button>
-      </div>
-    </div>)}
-    <Button type="button" tone="secondary" disabled={busy || rows.length >= maxRows}
-      onClick={() => onChange([...rows, newContractGiftRow(allowedKinds.includes("bundle") && allowedKinds.length === 1 ? "bundle" : "offer")])}>
-      {props.addLabel}
-    </Button>
-  </div>;
-}
-
 function TierEditor(props: {
   benefit: CampaignContractBenefitInput;
   busy: boolean;
   copy: PartnerReferenceMessages;
   optionLabel: (token: string | null) => string;
   culture: string;
+  currency: string;
   onChange: (patch: Partial<CampaignContractBenefitInput>) => void;
 }) {
-  const { benefit, busy, copy, optionLabel, culture, onChange } = props;
+  const { benefit, busy, copy, optionLabel, culture, currency, onChange } = props;
   const basis = benefit.tierBasis ?? "quantity";
   const updateTier = (tierId: string, patch: Partial<CampaignContractTierInput>) =>
     onChange({ tiers: benefit.tiers.map(tier => tier.tierId === tierId ? { ...tier, ...patch } : tier) });
@@ -289,7 +214,7 @@ function TierEditor(props: {
       <div className="space-y-2">
         <p className="text-xs font-medium">{copy.contractTierGiftsTitle}</p>
         <GiftRowsField rows={tier.gifts} allowedKinds={contractGiftRowKinds} minRows={0} maxRows={20}
-          lockQuantity={false} busy={busy} copy={copy} optionLabel={optionLabel}
+          lockQuantity={false} busy={busy} copy={copy} culture={culture} currency={currency} optionLabel={optionLabel}
           addLabel={copy.contractTierGiftsAdd} removeLabel={copy.contractTierGiftRemove}
           onChange={gifts => updateTier(tier.tierId, { gifts })} />
       </div>
@@ -304,7 +229,17 @@ function TierEditor(props: {
 export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
   const { benefit, index, currency, busy, copy, culture, optionLabel } = props;
   const patch = props.onChange;
+  const m = promotionReferenceMessagesFor(culture);
   const [bundlePickerOpen, setBundlePickerOpen] = useState(false);
+  const [targetPickerId, setTargetPickerId] = useState<string | null>(null);
+  const referenceRows = useReferenceRows(
+    benefit.setPriceTargets.map(target => target.offerId),
+    benefit.setPriceVariant === "bundle" ? [benefit.bundleId ?? ""] : []);
+  const referenceFor = (id: string | null | undefined) => {
+    const key = id?.trim().toLowerCase();
+    return key ? referenceRows[key] : undefined;
+  };
+  const bundleRef = benefit.bundleId ? referenceFor(benefit.bundleId) : undefined;
 
   const changeFamily = (family: string) => {
     const replacement = benefit.form === "tiered"
@@ -338,7 +273,8 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
       </div>
     </div>
 
-    {benefit.form === "tiered" && <TierEditor benefit={benefit} busy={busy} copy={copy} optionLabel={optionLabel} culture={culture} onChange={patch} />}
+    {benefit.form === "tiered" && <TierEditor benefit={benefit} busy={busy} copy={copy} optionLabel={optionLabel}
+      culture={culture} currency={currency} onChange={patch} />}
 
     {benefit.form === "single" && benefit.family === "percentage_off" && <div className="grid gap-2 sm:grid-cols-3">
       <Field id={"benefit-bps-" + index} label={copy.contractPercentageBps}>
@@ -382,42 +318,50 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
       </Field>
       {benefit.setPriceVariant === "bundle"
         ? <div className="grid gap-2 sm:grid-cols-3">
-          <Field id={"benefit-bundle-id-" + index} label={copy.contractBundleId}>
-            <Input value={benefit.bundleId ?? ""} dir="ltr" disabled={busy}
-              onChange={event => patch({ bundleId: event.target.value })} />
-          </Field>
-          <Field id={"benefit-bundle-rev-" + index} label={copy.contractBundleRevision}>
-            <Input type="number" min={1} step={1} dir="ltr" disabled={busy} value={benefit.bundleRevision ?? ""}
-              onChange={event => patch({ bundleRevision: numeric(event.target.value) })} />
-          </Field>
-          <div className="flex items-end">
+          <div className="space-y-1 sm:col-span-3">
+            <p className="text-sm break-words" data-testid={"benefit-bundle-display-" + index}>
+              {bundleRef ? bundleRef.label : (benefit.bundleId || m.refDash)}
+            </p>
+            {bundleRef?.bundle && <p className="text-[11px] text-muted">
+              {bundleSeller(bundleRef) || m.refDash}
+              {" · "}{bundleRef.bundle.currency || m.refDash}
+              {" · rev "}{bundleRef.bundle.bundleRevision ?? benefit.bundleRevision ?? 1}
+            </p>}
             <Button type="button" tone="secondary" disabled={busy} onClick={() => setBundlePickerOpen(true)}
-              data-testid={"benefit-bundle-pick-" + index}>{copy.contractBundlePickerTitle}</Button>
+              data-testid={"benefit-bundle-pick-" + index}>
+              {benefit.bundleId ? copy.contractChange : copy.contractSelectBundle}
+            </Button>
           </div>
           {bundlePickerOpen && <div className="sm:col-span-3">
             <CampaignCatalogReferencePicker
               kind="bundle"
               single
+              requiredCurrency={currency}
               disabled={busy}
+              title={copy.contractBundlePickerTitle}
+              initialSelected={bundleRef ? [bundleRef] : undefined}
               onConfirm={selected => {
                 const picked = selected[0];
                 if (!picked) return;
-                const mode = picked.bundle?.compositionMode === "fixed_all_of" ? "fixed"
-                  : picked.bundle?.compositionMode === "choose_n" ? "choose_n" : benefit.bundleCompositionMode;
+                const mode = picked.bundle?.compositionMode === "fixed_all_of" ? "fixed_all_of"
+                  : picked.bundle?.compositionMode === "choose_n" ? "choose_n"
+                  : benefit.bundleCompositionMode === "fixed" ? "fixed_all_of"
+                  : benefit.bundleCompositionMode ?? null;
                 patch({
                   bundleId: picked.id,
-                  bundleRevision: picked.bundle?.bundleRevision ?? benefit.bundleRevision ?? 1,
-                  bundleCompositionMode: mode ?? null,
+                  bundleRevision: picked.bundle?.bundleRevision ?? 1,
+                  bundleCompositionMode: mode,
                 });
                 setBundlePickerOpen(false);
               }}
-              onClose={() => setBundlePickerOpen(false)} />
+              onClose={() => { setBundlePickerOpen(false); }} />
           </div>}
           <Field id={"benefit-bundle-mode-" + index} label={copy.contractBundleCompositionMode}>
-            <Select value={benefit.bundleCompositionMode ?? ""} disabled={busy}
+            <Select value={benefit.bundleCompositionMode === "fixed" ? "fixed_all_of" : benefit.bundleCompositionMode ?? ""}
+              disabled={busy}
               onChange={event => patch({ bundleCompositionMode: event.target.value || null })}>
               <option value="">—</option>
-              <option value="fixed">{copy.contractCompositionFixed}</option>
+              <option value="fixed_all_of">{copy.contractCompositionFixed}</option>
               <option value="choose_n">{copy.contractCompositionChooseN}</option>
             </Select>
           </Field>
@@ -433,31 +377,69 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
         </div>
         : <div className="space-y-2">
           <p className="text-sm font-medium">{copy.contractSetPriceTargetsTitle}</p>
-          {benefit.setPriceTargets.map((target, targetIndex) => <div key={target.targetId}
-            className="grid gap-2 rounded-ds border border-border p-2 sm:grid-cols-4">
-            <Field id={"sp-offer-" + targetIndex} label={copy.contractSetPriceOffer}>
-              <Input value={target.offerId} dir="ltr" disabled={busy}
-                onChange={event => patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
-                  item.targetId === target.targetId ? { ...item, offerId: event.target.value } : item) })} />
-            </Field>
-            <Field id={"sp-amount-" + targetIndex} label={copy.contractSetPriceAmount}>
-              <Input type="number" min={1} step={1} dir="ltr" disabled={busy} value={target.specialPriceMinor}
-                onChange={event => patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
-                  item.targetId === target.targetId ? { ...item, specialPriceMinor: Number(event.target.value) } : item) })} />
-            </Field>
-            <Field id={"sp-currency-" + targetIndex} label={copy.contractSetPriceCurrency}>
-              <Input value={target.currency} maxLength={3} dir="ltr" disabled={busy}
-                onChange={event => patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
-                  item.targetId === target.targetId ? { ...item, currency: event.target.value.toUpperCase() } : item) })} />
-            </Field>
-            <div className="flex items-end">
-              <Button type="button" tone="secondary" disabled={busy}
-                onClick={() => patch({ setPriceTargets: benefit.setPriceTargets.filter(item => item.targetId !== target.targetId) })}>
-                {copy.contractSetPriceTargetRemove}
-              </Button>
-            </div>
-          </div>)}
+          {benefit.setPriceTargets.map((target, targetIndex) => {
+            const targetRef = referenceFor(target.offerId);
+            const existingTargetIds = new Set(benefit.setPriceTargets
+              .filter(item => item.targetId !== target.targetId && item.offerId)
+              .map(item => item.offerId.toLowerCase()));
+            return <div key={target.targetId} className="space-y-2">
+              <div className="grid gap-2 rounded-ds border border-border p-2 sm:grid-cols-4">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted">{copy.contractSetPriceOffer}</p>
+                  <p className="text-sm break-words" data-testid={"sp-offer-display-" + targetIndex}>
+                    {targetRef ? offerName(targetRef) : (target.offerId || m.refDash)}
+                  </p>
+                  {targetRef && <p className="text-[11px] text-muted">
+                    {offerSeller(targetRef) || m.refDash} · {offerPrice(targetRef) || m.refDash} {offerCurrency(targetRef) || m.refDash}
+                  </p>}
+                  <Button type="button" tone="secondary" disabled={busy}
+                    data-testid={"sp-offer-pick-" + targetIndex}
+                    onClick={() => setTargetPickerId(target.targetId)}>
+                    {target.offerId ? copy.contractChange : copy.contractSelectOffer}
+                  </Button>
+                </div>
+                <Field id={"sp-amount-" + targetIndex} label={copy.contractSetPriceAmount}>
+                  <Input type="number" min={1} step={1} dir="ltr" disabled={busy} value={target.specialPriceMinor}
+                    onChange={event => patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
+                      item.targetId === target.targetId ? { ...item, specialPriceMinor: Number(event.target.value) } : item) })} />
+                </Field>
+                <Field id={"sp-currency-" + targetIndex} label={copy.contractSetPriceCurrency}>
+                  <Input value={target.currency} maxLength={3} dir="ltr" disabled={busy}
+                    onChange={event => patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
+                      item.targetId === target.targetId ? { ...item, currency: event.target.value.toUpperCase() } : item) })} />
+                </Field>
+                <div className="flex items-end">
+                  <Button type="button" tone="secondary" disabled={busy}
+                    data-testid={"sp-offer-remove-" + targetIndex}
+                    onClick={() => {
+                      setTargetPickerId(current => current === target.targetId ? null : current);
+                      patch({ setPriceTargets: benefit.setPriceTargets.filter(item => item.targetId !== target.targetId) });
+                    }}>
+                    {copy.contractSetPriceTargetRemove}
+                  </Button>
+                </div>
+              </div>
+              {targetPickerId === target.targetId && <CampaignCatalogReferencePicker
+                kind="offer"
+                single
+                offerPurpose="sale"
+                requiredCurrency={currency}
+                disabled={busy}
+                title={copy.contractOfferPickerTitle}
+                existingIds={existingTargetIds}
+                initialSelected={targetRef ? [targetRef] : undefined}
+                onConfirm={selected => {
+                  const picked = selected[0];
+                  if (!picked) return;
+                  patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
+                    item.targetId === target.targetId ? { ...item, offerId: picked.id } : item) });
+                  setTargetPickerId(null);
+                }}
+                onClose={() => setTargetPickerId(null)} />}
+            </div>;
+          })}
           <Button type="button" tone="secondary" disabled={busy || benefit.setPriceTargets.length >= 60}
+            data-testid={"sp-offer-add-" + index}
             onClick={() => patch({ setPriceTargets: [...benefit.setPriceTargets, newContractSetPriceTarget(currency)] })}>
             {copy.contractSetPriceTargetAdd}
           </Button>
@@ -474,7 +456,7 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
       <GiftRowsField rows={benefit.giftItems}
         allowedKinds={benefit.family === "gift_bundle" ? ["bundle"] : contractGiftRowKinds}
         minRows={1} maxRows={20} lockQuantity={benefit.family === "gift_choice"}
-        busy={busy} copy={copy} optionLabel={optionLabel}
+        busy={busy} copy={copy} culture={culture} currency={currency} optionLabel={optionLabel}
         addLabel={copy.contractGiftRowAdd} removeLabel={copy.contractGiftRowRemove}
         onChange={giftItems => patch({ giftItems, chooseCount: benefit.family === "gift_choice" ? 1 : benefit.chooseCount })} />
     </>}

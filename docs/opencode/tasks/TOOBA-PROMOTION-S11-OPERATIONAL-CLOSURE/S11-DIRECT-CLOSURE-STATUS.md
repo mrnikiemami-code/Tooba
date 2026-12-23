@@ -440,3 +440,107 @@ standard Marketplace/supplier permissions are preserved.
     explicitly by name (no `git add -A`/`.`/`commit -a`; no stash/reset/clean/restore/force push);
     foreign dirty/untracked files are preserved and left unstaged.
   - S12/S13 were not entered. **`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`**.
+
+## 11. Final architect correction and operational closure (2026-12-23 12:20–12:45 UTC, on top of `76597355434ef034b5ab509b2df3e07bc5a40369`)
+
+All requested final corrections were implemented and proven against the live Marketplace DEV runtime; no
+new branch/worktree/port/database/infrastructure was created, no central `AppGridSelectionDialog` was
+changed, no foreign file was staged, and S12/S13 were not entered.
+
+- **1. Reference Offer selection correction (frontend)**
+  - Removed manual OfferId/BundleId/BundleRevision entry from `campaign-benefit-editor.tsx` and the new
+    focused `campaign-gift-rows-field.tsx`; Offer selection goes through the existing
+    `CampaignCatalogReferencePicker` which opens the existing central `AppGridSelectionDialog` (global
+    dialog untouched).
+  - Selector rows show product/bundle name, seller, valid price and currency; only valid and allowed
+    Offers are selectable through `condition-reference-api.ts`; bundle gifts behave as independent items
+    with their own bundle/Offer rows; max 20 gifts and 8 rows per page preserved; no independent
+    valuation form remains. FA/EN/RU labels updated through the central language registry
+    (`messages.ts`, `partner-reference-messages.ts`, `promotion-language-packs.ts`,
+    `promotion-preview-legacy-ru.ts`).
+- **2. Bundle Offer membership validation (backend)**
+  - `CampaignContractStore.cs` validates that a bundle gift's reference Offer is a real member of the
+    stated bundle revision with matching seller via existing Offer/Catalog ports
+    (`IOfferLookupGateway`/`IOfferBundleLookup`) on save (`ValidateGiftOfferAuthority`) and confirmation
+    (`ValidateFrozenReferencesAsync`). Offers of another product/bundle are rejected even when the
+    seller is the same; no cross-module table access or non-standard port was added.
+  - `CatalogBundleLookupAdapter.cs` and `BundleDirectory.cs` `SqlQuery<BundleRevisionRow/ComponentRow>`
+    projections were corrected to plain snake_case columns (EF Core snake_case naming convention
+    expected `bundle_id`, not camelCase aliases); the bundle create/read path was verified returning
+    201/200 against DEV.
+  - `WorkspaceDemoMarketplaceSeed.EnsureDevelopmentSellerDirectoryAsync` now aligns the `seller` Party
+    capability of the two existing operating demo organizations (`فروشگاه آرمان`, `دیجی‌استایل نمونه`)
+    via the existing idempotent `IPartyDevelopmentSeedGateway.EnsureDevelopmentSellerDirectoryAsync`
+    call. These are the real existing seller Organizations with AccessControl actors; no fake Party was
+    created and no AccessControl/Host code was changed. Prior to this, the seller route create returned
+    404 `promotion.missing` because those two organizations lacked the `seller` capability row that the
+    baseline `PromotionCampaignDraftStore.CreateAsync` admission requires.
+- **3. Actual Offer-selection authority (backend, enforced)**
+  - `ExpectedGiftOfferAuthority` binds `marketplace` when any platform funding share is positive and
+    `supplier` otherwise. Marketplace-authority gifts reject seller-channel writes; supplier-authority
+    gifts require the caller to be the resolved supplier. There is no fake Party, independent valuation
+    approval or parallel workflow.
+- **4. Owner financial decisions preserved**
+  - Reference Offer base price is read for the campaign market, document currency and mapped Offer
+    channel; unit price, total and partner shares are frozen in insert-only commitment/share rows at
+    `draft → confirmed`; later Offer price changes do not alter the recorded commitment; customer charge
+    is always zero; joint Marketplace + supplier funding produces both shares.
+- **5. DEV proof (`s11-final-correction-proof.mjs`, existing DEV identities only)**
+  - Proof run 2 `S11-FINAL-CORRECTION-PROOF-2` `R20261223123708-b6d02463` FAILED only because the proof
+    fixture's fresh Offer X creation collided with the prior run's active offer on the same variant
+    (`409 offer.listing.duplicate_active`); the script was corrected to reuse an existing dedicated
+    active `giftCapable` offer and derive the price-change target from its current amount. This was a
+    proof-fixture issue, not a product defect.
+  - Proof run 3 `S11-FINAL-CORRECTION-PROOF-3` `R20261223123845-52e2c377` PASS (exit 0,
+    `failures: []`): marketplace lane (admin platform plan, Offer A) saved 200 rev 2 → confirmed 200
+    fingerprint `5579de96…` reference Offer A; supplier lane (seller Arman seller plan, Offer X
+    `02078e43-c035-ce8c-218e-0d1485614ea0`) saved 200 → confirmed 200 fingerprint `a72808e1…` reference
+    Offer X; joint lane (platform 4000/seller 6000, Offer A) confirmed fingerprint `7135a4a1…`; bundle
+    lane (bundle B1 `9232df6d-8de5-42cc-a6e5-a54a8aeb8f7a` rev 1, `fixed_all_of`, component Offer A qty
+    1, seller plan) confirmed fingerprint `d2d2df84…` reference Offer A. Negative lanes all rejected 4xx
+    with draft unchanged: invalid reference Offer (400 `campaign.validation`), admin seller-plan,
+    seller platform-plan, seller joint-plan, unrelated bundle Offer of the same seller, unrelated
+    supplier foreign Offer on seller2, and seller2 PUT on the supplier campaign (404
+    `promotion.missing`). Offer X price change 750000 → 1000000 IRR (price POST 200) left the confirmed
+    supplier contract unchanged (rev 3, same fingerprint, same reference Offer X).
+  - Persisted DEV DB evidence (direct psql read-only queries): `campaign_gift_commitments` rows for the
+    four confirmed campaigns show authority `marketplace` (marketplace lane, joint lane) and `supplier`
+    (supplier lane, bundle lane); `row_kind` `offer`/`bundle`; reference Offer A for marketplace/joint/
+    bundle and Offer X for supplier; bundle id `9232df6d-…` rev 1 qty 1; supplier `01a22980-af8c-7000-898f-2de6244022d9`;
+    market `IR`, currency `IRR`, channel `1`; `unit_price_minor = total_minor = 1850000` for Offer A
+    lanes and `750000` for the supplier lane; `customer_charge_minor = 0` on all rows. Shares rows show
+    `platform` 10000 bps / 1850000 (marketplace), `platform` 4000 bps / 740000 and `seller` 6000 bps /
+    1110000 (joint), `seller` 10000 bps / 1850000 (bundle), `seller` 10000 bps / 750000 (supplier).
+    The current `pricing.prices` row for Offer X is `amount = 1000000` (same `price_id`
+    `01a2a2dc-ff78-7000-9855-70edaf4472b2`), while its confirmed commitment remains `750000`, proving
+    commitment stability after an Offer price change.
+- **6. Gates, build and runtime (fresh receipts)**
+  - Host build `S11-FINAL-CORRECTION-BUILD-2` `R20261223123506-52fc3c01` PASS; Host stop
+    `S11-FINAL-CORRECTION-STOP-2` `R20261223123519-8431523c` PASS; deploy
+    `S11-FINAL-CORRECTION-DEPLOY-2` `R20261223123525-e1795507` PASS; Marketplace switch
+    `S11-FINAL-CORRECTION-SWITCH-2` `R20261223123645-5d0d60be` PASS.
+  - Focused Promotion tests `S11-FINAL-CORRECTION-BACKEND-FOCUSED-5` `R20261223124047-89513eab` PASS
+    10/0/0; backend architecture boundary guards `S11-FINAL-CORRECTION-AQ-BOUNDARY-3`
+    `R20261223124103-b3c8b610` PASS 8/0/0 (no guard weakened).
+  - DB evidence receipts: tables `R20261223123859-de4bc3f0`, columns `R20261223123957-2dd3f8de`,
+    commitments `R20261223124004-460c99e3`, shares `R20261223124012-dbe69f4e`, pricing tables
+    `R20261223124013-4414a8ec`, Offer X price `R20261223124020-5618f5d6`.
+  - One final Fast Build `S11-FINAL-CORRECTION-FAST-BUILD-1` `R20261223124239-674e22d6` PASS exit 0
+    (66.1 s). Old Next :3000 PID 15604 found `R20261223124120-2b052bf1`, stopped
+    `R20261223124128-8ab14ff0`; new production Next started via background task `bglvges2r`, new listener
+    PID 28440 `R20261223124435-071f438d`.
+  - Live smoke: Next operational route `http://127.0.0.1:3000/fa/admin/promotions/campaigns`
+    `R20261223124359-2ac1f598` status 200; Host `http://127.0.0.1:5088/__platform-commerce`
+    `R20261223124400-68f94c82` returns `{"edition":"Marketplace","deploymentId":"dev-marketplace",
+    "connectionReference":"marketplace",...}`; `/health` `R20261223124414-028899a7` 200; `/ready`
+    `R20261223124415-73295403` 200; DEV status `R20261223124417-ef20a5a0` shows `Marketplace` active,
+    `tooba_marketplace`, listener PID 18612, prepared true.
+  - Frontend source was unchanged in this continuation; the earlier FE results remain valid: focused FE
+    tests `S11-FINAL-FE-TESTS-2` `R20261223121158-ac0ddbcd` 40 pass / 3 pre-existing legacy baseline
+    failures (`FE-FOLDER-001`, `FE-FOLDER-002`, `FE-SIZE`, none in S11 files), typecheck
+    `S11-FINAL-FE-TYPECHECK-5` `R20261223121215-01d490f6` PASS, no new frontend failures.
+- **7. Honest residual notes**
+  - No unresolved functional blocker remains for the requested S11 correction items. All 16 owner
+    execution gates and partner settlement remain closed; choose-N/multi-seller semantics remain gated
+    as before. No failed check is labelled PASS. S12/S13 were not entered.
+  - **`STOP_FOR_ARCHITECT_S11_FINAL_REVIEW`**.
