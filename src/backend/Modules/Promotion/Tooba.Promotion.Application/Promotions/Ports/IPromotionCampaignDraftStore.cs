@@ -1,7 +1,10 @@
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
 /// <summary>Internal authenticated campaign scope. Null caller seller is reserved for authorized admins.</summary>
-public sealed record PromotionCampaignScope(Guid CampaignId, Guid? CallerSellerId);
+public sealed record PromotionCampaignScope(Guid CampaignId, Guid? CallerSellerId, Guid? OwnerSellerId = null)
+{
+    public Guid? EffectiveOwnerSellerId => OwnerSellerId ?? CallerSellerId;
+}
 
 public sealed record PromotionCampaignDraft(Guid CampaignId, Guid? SellerPartyId, string Name,
     DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, long Revision);

@@ -13,7 +13,8 @@ public sealed class GetCampaignContractQueryValidator : CampaignCustomerRequestV
         RuleFor(x => x.Scope).Must(ValidScope).WithErrorCode(InvalidInput);
 
     private static bool ValidScope(PromotionCampaignScope? s) =>
-        s is not null && s.CampaignId != Guid.Empty && s.CallerSellerId != Guid.Empty;
+        s is not null && s.CampaignId != Guid.Empty && s.CallerSellerId != Guid.Empty
+        && s.OwnerSellerId != Guid.Empty;
 }
 
 /// <summary>Transport validation for saving a contract draft.</summary>
@@ -34,7 +35,8 @@ public sealed class SaveCampaignContractDraftCommandValidator
     }
 
     private static bool ValidScope(PromotionCampaignScope? s) =>
-        s is not null && s.CampaignId != Guid.Empty && s.CallerSellerId != Guid.Empty;
+        s is not null && s.CampaignId != Guid.Empty && s.CallerSellerId != Guid.Empty
+        && s.OwnerSellerId != Guid.Empty;
 }
 
 /// <summary>Transport validation for a contract lifecycle transition.</summary>
@@ -45,7 +47,7 @@ public sealed class TransitionCampaignContractCommandValidator
     public TransitionCampaignContractCommandValidator()
     {
         RuleFor(x => x.Scope).Must(s => s is not null && s.CampaignId != Guid.Empty
-            && s.CallerSellerId != Guid.Empty).WithErrorCode(InvalidInput);
+            && s.CallerSellerId != Guid.Empty && s.OwnerSellerId != Guid.Empty).WithErrorCode(InvalidInput);
         RuleFor(x => x.ExpectedRevision).GreaterThanOrEqualTo(0).WithErrorCode(InvalidInput);
         RuleFor(x => x.RevisionId).Must(id => id != Guid.Empty).WithErrorCode(InvalidInput);
         RuleFor(x => x.NextStatus).NotEmpty().MaximumLength(16).WithErrorCode(InvalidInput);

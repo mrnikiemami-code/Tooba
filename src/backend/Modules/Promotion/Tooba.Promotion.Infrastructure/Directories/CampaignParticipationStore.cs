@@ -112,7 +112,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
     public async Task<CampaignParticipationSummary> GetSummaryAsync(PromotionCampaignScope scope, CancellationToken token)
     {
         var campaign = await RequireCampaignAsync(scope, tracked: false, token);
-        if (campaign.SellerPartyId != scope.CallerSellerId)
+        if (campaign.SellerPartyId != scope.EffectiveOwnerSellerId)
             throw new ContractOperationException(PromotionErrorCodes.Missing);
         var now = clock.UtcNow;
         var current = await ResolveCurrentRevisionAsync(campaign, token);
@@ -234,7 +234,8 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
     {
         await guard.EnsureCanMutateAsync(token);
         if (db.ChangeTracker.HasChanges()) Invalid();
-        if (scope.CampaignId == Guid.Empty || campaignRevision < 1 || sellerPartyId == Guid.Empty) Invalid();
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty
+            || scope.OwnerSellerId == Guid.Empty || campaignRevision < 1 || sellerPartyId == Guid.Empty) Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         try
         {
@@ -333,11 +334,13 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
 
     private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked, CancellationToken token)
     {
-        if (scope.CampaignId == Guid.Empty) Invalid();
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty
+            || scope.OwnerSellerId == Guid.Empty) Invalid();
+        var ownerSellerId = scope.EffectiveOwnerSellerId;
         IQueryable<CommercialCampaign> query = db.Set<CommercialCampaign>();
         if (!tracked) query = query.AsNoTracking();
         return await query.SingleOrDefaultAsync(x => x.CampaignId == scope.CampaignId
-            && (scope.CallerSellerId == null || x.SellerPartyId == scope.CallerSellerId), token)
+            && (ownerSellerId == null || x.SellerPartyId == ownerSellerId), token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
     }
 

@@ -169,11 +169,13 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
     private async Task<CommercialCampaign> RequireCampaignAsync(PromotionCampaignScope scope, bool tracked,
         CancellationToken token)
     {
-        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty) Invalid();
+        if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty
+            || scope.OwnerSellerId == Guid.Empty) Invalid();
+        var ownerSellerId = scope.EffectiveOwnerSellerId;
         IQueryable<CommercialCampaign> query = db.Set<CommercialCampaign>();
         if (!tracked) query = query.AsNoTracking();
         return await query.SingleOrDefaultAsync(x => x.CampaignId == scope.CampaignId
-            && (scope.CallerSellerId == null || x.SellerPartyId == scope.CallerSellerId), token)
+            && (ownerSellerId == null || x.SellerPartyId == ownerSellerId), token)
             ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
     }
 

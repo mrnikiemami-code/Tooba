@@ -19,6 +19,8 @@ public sealed partial class CampaignCustomerAccessTests
         var h = new Harness();
         var first = await h.Resolve(CampaignCustomerRouteOwner.Platform);
         Assert.Equal(h.Admin.Actor, first.Scope.ActorUserId);
+        Assert.Null(first.Scope.Campaign.CallerSellerId);
+        Assert.Null(first.Scope.Campaign.OwnerSellerId);
         Assert.Null(first.Grant.SellerPartyId);
         Assert.Null(first.Grant.Market);
         CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(first.Scope, first.Grant, null);
@@ -51,6 +53,8 @@ public sealed partial class CampaignCustomerAccessTests
         var result = await h.Resolve(CampaignCustomerRouteOwner.Seller, true, http: http);
         Assert.Equal(h.Seller.Actor, result.Scope.ActorUserId);
         Assert.Equal(h.Seller.Seller, result.Scope.Campaign.CallerSellerId);
+        Assert.Equal(h.Seller.Seller, result.Scope.Campaign.OwnerSellerId);
+        Assert.Equal(h.Seller.Seller, result.Scope.Campaign.EffectiveOwnerSellerId);
         Assert.Equal(h.Seller.Seller, result.Grant.SellerPartyId);
         Assert.Equal("IR", result.Grant.Market);
         Assert.Equal(PlatformAccessOwnerKind.Seller, h.Grants.LastOwner);
@@ -72,12 +76,20 @@ public sealed partial class CampaignCustomerAccessTests
         var target = Guid.NewGuid();
         var result = await h.Resolve(CampaignCustomerRouteOwner.AdminSeller, true, target);
         Assert.Null(result.Scope.Campaign.CallerSellerId);
+        Assert.Equal(target, result.Scope.Campaign.OwnerSellerId);
+        Assert.Equal(target, result.Scope.Campaign.EffectiveOwnerSellerId);
         Assert.Equal(target, result.Grant.SellerPartyId);
         Assert.Equal("IR", result.Grant.Market);
         Assert.Equal(PlatformAccessOwnerKind.Platform, h.Grants.LastOwner);
         Assert.Null(h.Grants.LastSeller);
         Assert.Throws<ContractOperationException>(() =>
             CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(result.Scope, result.Grant, Guid.NewGuid()));
+        var mismatched = result.Scope with
+        {
+            Campaign = result.Scope.Campaign with { OwnerSellerId = Guid.NewGuid() },
+        };
+        Assert.Throws<ContractOperationException>(() =>
+            CampaignCustomerDirectoryGrantPolicy.RequireCampaignOwner(mismatched, result.Grant, null));
         Assert.Equal(0, h.Seller.Calls);
     }
 

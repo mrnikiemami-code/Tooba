@@ -35,17 +35,16 @@ internal static class CampaignContractEndpoints
         ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
-        return api.From(await sender.Send(new GetCampaignContractQuery(scope), token));
+        return api.From(await sender.Send(new GetCampaignContractQuery(authorized.Scope.Campaign), token));
     }
 
     private static async Task<IResult> Save(Guid campaignId, SaveCampaignContractDraftBody body, ISender sender,
         CampaignCustomerAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, true, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
-        return api.From(await sender.Send(new SaveCampaignContractDraftCommand(scope, body.ExpectedRevision,
-            body.Name, body.EffectiveFrom, body.EffectiveTo, body.Market, body.Document), token));
+        return api.From(await sender.Send(new SaveCampaignContractDraftCommand(authorized.Scope.Campaign,
+            body.ExpectedRevision, body.Name, body.EffectiveFrom, body.EffectiveTo, body.Market, body.Document),
+            token));
     }
 
     private static async Task<IResult> Transition(Guid campaignId, TransitionCampaignContractBody body,
@@ -53,9 +52,8 @@ internal static class CampaignContractEndpoints
         CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, true, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
-        return api.From(await sender.Send(new TransitionCampaignContractCommand(scope, body.ExpectedRevision,
-            body.RevisionId, body.NextStatus, body.Reason, null), token));
+        return api.From(await sender.Send(new TransitionCampaignContractCommand(authorized.Scope.Campaign,
+            body.ExpectedRevision, body.RevisionId, body.NextStatus, body.Reason, null), token));
     }
 }
 

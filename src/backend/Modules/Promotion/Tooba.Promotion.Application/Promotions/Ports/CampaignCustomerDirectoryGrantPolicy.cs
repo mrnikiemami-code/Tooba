@@ -10,9 +10,11 @@ public static class CampaignCustomerDirectoryGrantPolicy
     {
         if (scope is null || scope.Campaign is null || scope.Campaign.CampaignId == Guid.Empty
             || scope.ActorUserId == Guid.Empty || scope.Campaign.CallerSellerId == Guid.Empty
+            || scope.Campaign.OwnerSellerId == Guid.Empty
             || grant is null || grant.ActorUserId != scope.ActorUserId || grant.CampaignId != scope.Campaign.CampaignId
             || grant.SellerPartyId == Guid.Empty
             || (scope.Campaign.CallerSellerId is { } caller && grant.SellerPartyId != caller)
+            || (scope.Campaign.OwnerSellerId is { } owner && grant.SellerPartyId != owner)
             || (grant.SellerPartyId is not null && grant.Market is null)
             || (grant.Market is not null && (string.IsNullOrWhiteSpace(grant.Market)
                 || grant.Market.Length > 16 || grant.Market != grant.Market.Trim())))

@@ -390,6 +390,152 @@ public sealed class CampaignContractStoreTests
         Assert.Equal(120000L, shares[1].ShareAmountMinor);
     }
 
+    [Fact]
+    public async Task Mixed_funding_authority_is_per_benefit_preserves_selections_and_validates_provenance()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var supplierOffer = Guid.NewGuid();
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+        facts.Offers[supplierOffer] = OfferReference(supplierOffer, Seller);
+        foreach (var offerId in new[] { Offer, supplierOffer })
+        {
+            facts.GiftFacts[offerId] = new OfferGiftEligibilityFact(offerId, true, false, true, true);
+            facts.GiftAvailability[offerId] = new OfferGiftAvailabilityFact(offerId, true, true, true, 5m);
+            facts.Prices[offerId] = new PriceQuote(Guid.NewGuid(), offerId, "IR", SalesChannel.Marketplace,
+                100000m, "IRR", true, true);
+        }
+        var store = Store(db, facts);
+        var marketBenefitId = Guid.NewGuid();
+        var sellerBenefitId = Guid.NewGuid();
+        var marketRowId = Guid.NewGuid();
+        var adminSellerScope = new PromotionCampaignScope(campaignId, null, Seller);
+        var sellerScope = new PromotionCampaignScope(campaignId, Seller, Seller);
+
+        var v1 = await store.SaveDraftAsync(adminSellerScope, 1, "Mixed funding", Now.AddMinutes(-1), null, "IR",
+            MixedDocument(
+                [GiftBenefit(marketBenefitId, marketRowId, Offer, 1m), PercentageBenefit(sellerBenefitId, 500)],
+                [PlatformPlan(), SellerPlan(sellerBenefitId)]), default);
+        marketBenefitId = v1.Document!.Benefits[0].BenefitId;
+        marketRowId = v1.Document.Benefits[0].GiftItems.Single().RowId;
+        sellerBenefitId = v1.Document.Benefits[1].BenefitId;
+        var supplierRowId = Guid.NewGuid();
+        var marketPlan = PlatformPlan();
+        var sellerPlan = SellerPlan(sellerBenefitId);
+
+        var modifiedSelection = MixedDocument(
+            [GiftBenefit(marketBenefitId, marketRowId, Offer, 2m), PercentageBenefit(sellerBenefitId, 500)],
+            [marketPlan, sellerPlan]);
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(sellerScope, 2,
+            "Seller cannot alter marketplace selection", Now.AddMinutes(-1), null, "IR", modifiedSelection, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+
+        var changedFunding = MixedDocument(
+            [GiftBenefit(marketBenefitId, marketRowId, Offer, 1m), PercentageBenefit(sellerBenefitId, 500)],
+            [SharedSellerPlan(6000), sellerPlan]);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(sellerScope, 2,
+            "Changed funding invalidates preservation", Now.AddMinutes(-1), null, "IR", changedFunding, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+
+        facts.Offers[Offer] = OfferReference(Offer, OtherParty);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(sellerScope, 2,
+            "Changed reference invalidates preservation", Now.AddMinutes(-1), null, "IR",
+            MixedDocument(
+                [GiftBenefit(marketBenefitId, marketRowId, Offer, 1m), PercentageBenefit(sellerBenefitId, 500)],
+                [marketPlan, sellerPlan]), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        facts.Offers[Offer] = OfferReference(Offer, OfferSeller);
+
+        var v2 = await store.SaveDraftAsync(sellerScope, 2, "Mixed funding", Now.AddMinutes(-1), null, "IR",
+            MixedDocument(
+            [
+                GiftBenefit(marketBenefitId, marketRowId, Offer, 1m),
+                GiftBenefit(sellerBenefitId, supplierRowId, supplierOffer, 1m),
+            ], [marketPlan, sellerPlan]), default);
+        Assert.Equal(2, v2.Document!.Benefits.Count);
+        Assert.Equal(2, v2.Document.Benefits.SelectMany(x => x.GiftItems).Count());
+
+        var removeSupplierSelection = MixedDocument(
+            [GiftBenefit(marketBenefitId, marketRowId, Offer, 1m), PercentageBenefit(sellerBenefitId, 500)],
+            [marketPlan, sellerPlan]);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(adminSellerScope, 3,
+            "Admin cannot remove supplier selection", Now.AddMinutes(-1), null, "IR", removeSupplierSelection, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+
+        var storedGift = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
+            .SingleAsync(x => x.GiftItemId == marketRowId);
+        var supplierProperty = typeof(CampaignBenefitGiftItem).GetProperty(
+            nameof(CampaignBenefitGiftItem.SupplierPartyId))!;
+        supplierProperty.SetValue(storedGift, OtherParty);
+        db.Update(storedGift);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.TransitionAsync(sellerScope, 3,
+            v2.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        var restoredGift = await db.Set<CampaignBenefitGiftItem>().SingleAsync(x => x.GiftItemId == marketRowId);
+        supplierProperty.SetValue(restoredGift, OfferSeller);
+        db.Update(restoredGift);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        facts.Offers[supplierOffer] = OfferReference(supplierOffer, OtherParty);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.TransitionAsync(sellerScope, 3,
+            v2.RevisionId!.Value, "confirmed", null, null, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        facts.Offers[supplierOffer] = OfferReference(supplierOffer, Seller);
+
+        var confirmed = await store.TransitionAsync(sellerScope, 3, v2.RevisionId!.Value, "confirmed", null, null,
+            default);
+        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
+        var commitments = await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync();
+        Assert.Equal(2, commitments.Length);
+        var marketplace = commitments.Single(x => x.ReferenceOfferId == Offer);
+        Assert.Equal("marketplace", marketplace.Authority);
+        Assert.Equal(OfferSeller, marketplace.SupplierPartyId);
+        var supplier = commitments.Single(x => x.ReferenceOfferId == supplierOffer);
+        Assert.Equal("supplier", supplier.Authority);
+        Assert.Equal(Seller, supplier.SupplierPartyId);
+    }
+
+    [Fact]
+    public async Task Admin_seller_scope_does_not_impersonate_supplier_and_enforces_target_owner()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.GiftAvailability[Offer] = new OfferGiftAvailabilityFact(Offer, true, true, true, 5m);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 100000m,
+            "IRR", true, true);
+        var store = Store(db, facts);
+        var benefitId = Guid.NewGuid();
+        var adminSellerScope = new PromotionCampaignScope(campaignId, null, Seller);
+        var supplierBenefit = GiftBenefit(benefitId, Guid.NewGuid(), Offer, 1m);
+
+        var rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(
+            adminSellerScope, 1, "Admin seller cannot pick supplier offer", Now.AddMinutes(-1), null, "IR",
+            Document(supplierBenefit, SellerPlan(benefitId)), default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+
+        var wrongOwner = new PromotionCampaignScope(campaignId, null, OtherParty);
+        var missing = await Assert.ThrowsAsync<ContractOperationException>(() => store.GetAsync(wrongOwner, default));
+        Assert.Equal(PromotionErrorCodes.Missing, missing.Code);
+        missing = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(wrongOwner, 1,
+            "Wrong target owner", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(benefitId, Guid.NewGuid(), Offer, 1m)), default));
+        Assert.Equal(PromotionErrorCodes.Missing, missing.Code);
+
+        var draft = await store.SaveDraftAsync(adminSellerScope, 1, "Admin seller marketplace selection",
+            Now.AddMinutes(-1), null, "IR", Document(GiftBenefit(benefitId, Guid.NewGuid(), Offer, 1m)), default);
+        Assert.Equal("draft", draft.Lifecycle);
+        Assert.Equal(Offer, draft.Document!.Benefits.Single().GiftItems.Single().OfferId);
+    }
+
     private static async Task Seed(PromotionDbContext db, Guid campaignId)
     {
         db.Add(CommercialCampaign.CreateDraft(campaignId, Seller, "S11 Campaign", Now.AddMinutes(-1), null, Now, "IR"));
@@ -404,6 +550,14 @@ public sealed class CampaignContractStoreTests
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
             "campaign", 500_000, "auto", null, []));
+
+    private static CampaignContractDocument MixedDocument(BenefitInput[] benefits, FundingPlanInput[] plans) =>
+        new("IRR", null, benefits, plans, new LimitsInput("limited", 1_000_000, 100, 2,
+            "campaign", 500_000, "auto", null, []));
+
+    private static FundingPlanInput SellerPlan(Guid benefitId) =>
+        new(Guid.NewGuid(), "benefit_override", benefitId, "seller",
+            [new FundingAllocationInput(Guid.NewGuid(), "seller", null, null)]);
 
     private static BenefitInput PercentageBenefit(Guid benefitId, int bps) =>
         new(benefitId, "single", "percentage_off", null, null, null, "once", null, null, bps, null, null, null,

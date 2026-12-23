@@ -87,7 +87,7 @@ internal static class CommercialCampaignEndpoints
         ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
-        var result = await sender.Send(new GetPromotionCampaignDraftQuery(new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId)), token);
+        var result = await sender.Send(new GetPromotionCampaignDraftQuery(authorized.Scope.Campaign), token);
         if (result.IsFailure) return api.From(result);
         if (result.Value.SellerPartyId != authorized.Grant.SellerPartyId)
             throw new SemanticException(new SemanticError(PromotionErrorCodes.Missing));
@@ -104,7 +104,7 @@ internal static class CommercialCampaignEndpoints
         // This endpoint initiates external consent, which neither SingleStore nor a seller-owned campaign requires.
         if (edition.Current?.Edition != ToobaEdition.Marketplace || authorized.Grant.SellerPartyId.HasValue)
             throw new SemanticException(new SemanticError(PromotionErrorCodes.CampaignConfirmRejected));
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        var scope = authorized.Scope.Campaign;
         return api.From(await sender.Send(new ConfirmPromotionCampaignCommand(scope, body.ExpectedRevision,
             body.ResponseDeadline, ItemScopeEndpoints.ToSpec(body.Scope), body.Currency ?? "", body.Locale ?? "fa-IR"), token));
     }
@@ -113,7 +113,7 @@ internal static class CommercialCampaignEndpoints
         ISender sender, ApiResponseFactory api, HttpContext context, CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        var scope = authorized.Scope.Campaign;
         return api.From(await sender.Send(new GetCampaignParticipationSummaryQuery(scope), token));
     }
 
@@ -122,7 +122,7 @@ internal static class CommercialCampaignEndpoints
         CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, true, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        var scope = authorized.Scope.Campaign;
         return api.From(await sender.Send(new ExcludeCampaignParticipantCommand(scope, body.CampaignRevision,
             body.SellerPartyId), token));
     }
@@ -132,7 +132,7 @@ internal static class CommercialCampaignEndpoints
         CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        var scope = authorized.Scope.Campaign;
         return api.From(await sender.Send(new ReadPromotionCampaignRulesQuery(scope, page ?? 1, pageSize ?? 20),
             token));
     }
@@ -142,7 +142,7 @@ internal static class CommercialCampaignEndpoints
         CancellationToken token)
     {
         var authorized = await access.RequireAsync(context, campaignId, true, token);
-        var scope = new PromotionCampaignScope(campaignId, authorized.Grant.SellerPartyId);
+        var scope = authorized.Scope.Campaign;
         return api.From(await sender.Send(new AppendPromotionCampaignRuleCommand(scope, body.Name ?? "",
             body.ExpectedRevision), token));
     }

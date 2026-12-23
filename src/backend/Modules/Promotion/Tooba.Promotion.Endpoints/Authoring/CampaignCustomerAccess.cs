@@ -39,7 +39,9 @@ internal sealed class CampaignCustomerAccess(IAdminPanelAccess admin, ISellerPan
     {
         if (campaignId == Guid.Empty) throw new SemanticException(new SemanticError(PromotionErrorCodes.Missing));
         var resolved = await RequireAuthorityAsync(context, owner, requestedSeller, mutate, token);
-        return new(new CampaignCustomerEditScope(new PromotionCampaignScope(campaignId, resolved.CallerSellerId), resolved.ActorUserId),
+        return new(new CampaignCustomerEditScope(
+                new PromotionCampaignScope(campaignId, resolved.CallerSellerId, resolved.OwnerSellerId),
+                resolved.ActorUserId),
             new CampaignCustomerDirectoryGrant(resolved.ActorUserId, campaignId, resolved.OwnerSellerId, resolved.Market));
     }
 

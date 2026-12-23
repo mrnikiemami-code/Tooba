@@ -236,7 +236,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     private async Task<CommercialCampaign> RequireCampaignAsync(CampaignCustomerEditScope scope, bool lockRow, CancellationToken token)
     {
         var campaignId = scope.Campaign.CampaignId;
-        var seller = scope.Campaign.CallerSellerId;
+        var seller = scope.Campaign.EffectiveOwnerSellerId;
         var query = db.Set<CommercialCampaign>().AsNoTracking();
         if (lockRow)
         {
@@ -269,7 +269,8 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
     private static void Validate(CampaignCustomerEditScope scope, Guid id)
     {
         if (scope is null || scope.Campaign is null || scope.Campaign.CampaignId == Guid.Empty
-            || scope.Campaign.CallerSellerId == Guid.Empty || scope.ActorUserId == Guid.Empty || id == Guid.Empty) Invalid();
+            || scope.Campaign.CallerSellerId == Guid.Empty || scope.Campaign.OwnerSellerId == Guid.Empty
+            || scope.ActorUserId == Guid.Empty || id == Guid.Empty) Invalid();
     }
     private static void Invalid() => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
     private static void Conflict() => throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);

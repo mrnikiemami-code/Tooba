@@ -93,11 +93,15 @@ public sealed partial class CampaignCustomerAccessTests
         Assert.Equal(200, result);
         Assert.Equal(1, recording.Calls);
         Assert.Equal(h.Admin.Actor, recording.Scope!.ActorUserId);
+        Assert.Null(recording.Scope.Campaign.CallerSellerId);
+        Assert.Null(recording.Scope.Campaign.OwnerSellerId);
         Assert.Null(recording.Grant!.SellerPartyId);
 
         result = await InvokeAsync(app, seller, h.Campaign, null);
         Assert.Equal(200, result);
         Assert.Equal(2, recording.Calls);
+        Assert.Equal(h.Seller.Seller, recording.Scope!.Campaign.CallerSellerId);
+        Assert.Equal(h.Seller.Seller, recording.Scope.Campaign.OwnerSellerId);
         Assert.Equal(h.Seller.Seller, recording.Grant!.SellerPartyId);
         Assert.Equal("IR", recording.Grant.Market);
 
@@ -107,6 +111,7 @@ public sealed partial class CampaignCustomerAccessTests
         Assert.Equal(3, recording.Calls);
         Assert.Equal(h.Admin.Actor, recording.Scope!.ActorUserId);
         Assert.Null(recording.Scope.Campaign.CallerSellerId);
+        Assert.Equal(targetSeller, recording.Scope.Campaign.OwnerSellerId);
         Assert.Equal(targetSeller, recording.Grant!.SellerPartyId);
 
         h.Grants.Values = [Global("promotion.view"), Global("order.view")];
@@ -136,6 +141,59 @@ public sealed partial class CampaignCustomerAccessTests
         result = await InvokeAsync(app, platform, h.Campaign, null);
         Assert.Equal(503, result);
         Assert.Equal(5, recording.Calls);
+    }
+
+    [Fact]
+    public async Task Contract_routes_dispatch_actor_authority_and_resource_owner_separately()
+    {
+        var h = new Harness();
+        var store = DispatchProxy.Create<ICampaignContractStore, RecordingContractStore>();
+        var recording = (RecordingContractStore)(object)store;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        builder.Logging.ClearProviders();
+        builder.Services.AddRouting();
+        builder.Services.AddToobaObservabilityFoundation();
+        builder.Services.AddPromotionEndpointPresentation();
+        builder.Services.AddToobaCqrsFoundation(typeof(GetCampaignContractQuery).Assembly);
+        builder.Services.AddProblemDetails();
+        builder.Services.AddSingleton<IExceptionPresentationService, ExceptionPresentationService>();
+        builder.Services.AddSingleton<IAdminPanelAccess>(h.Admin);
+        builder.Services.AddSingleton<ISellerPanelAccess>(h.Seller);
+        builder.Services.AddSingleton<IPlatformEffectiveAccessReader>(h.Grants);
+        builder.Services.AddSingleton<IAuthorizationService>(h.Authorization);
+        builder.Services.AddSingleton<ICurrentEdition>(h.Edition);
+        builder.Services.AddSingleton<ICurrentTenant>(h.Tenant);
+        builder.Services.AddSingleton<ICurrentStoreCommerceContext>(h.Commerce);
+        builder.Services.AddSingleton(store);
+
+        await using var app = builder.Build();
+        CampaignContractEndpoints.Map(app);
+        var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints)
+            .OfType<RouteEndpoint>().ToArray();
+        RouteEndpoint ContractRoute(CampaignCustomerRouteOwner owner) => routes.Single(r =>
+            r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner
+            && r.RoutePattern.RawText!.EndsWith("/contract", StringComparison.Ordinal)
+            && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains("GET"));
+
+        var result = await InvokeAsync(app, ContractRoute(CampaignCustomerRouteOwner.Platform), h.Campaign, null);
+        Assert.Equal(200, result);
+        Assert.Equal(1, recording.Calls);
+        Assert.Null(recording.Scope!.CallerSellerId);
+        Assert.Null(recording.Scope.OwnerSellerId);
+
+        result = await InvokeAsync(app, ContractRoute(CampaignCustomerRouteOwner.Seller), h.Campaign, null);
+        Assert.Equal(200, result);
+        Assert.Equal(2, recording.Calls);
+        Assert.Equal(h.Seller.Seller, recording.Scope!.CallerSellerId);
+        Assert.Equal(h.Seller.Seller, recording.Scope.OwnerSellerId);
+
+        var targetSeller = Guid.NewGuid();
+        result = await InvokeAsync(app, ContractRoute(CampaignCustomerRouteOwner.AdminSeller), h.Campaign, null,
+            targetSeller);
+        Assert.Equal(200, result);
+        Assert.Equal(3, recording.Calls);
+        Assert.Null(recording.Scope!.CallerSellerId);
+        Assert.Equal(targetSeller, recording.Scope.OwnerSellerId);
     }
 
     private static async Task<int> InvokeAsync(WebApplication app, RouteEndpoint endpoint, Guid campaignId, object? body, Guid? sellerPartyId = null)
@@ -178,6 +236,24 @@ public sealed partial class CampaignCustomerAccessTests
     private sealed class RequestBodyFeature : IHttpRequestBodyDetectionFeature
     {
         public bool CanHaveBody => true;
+    }
+
+    public class RecordingContractStore : DispatchProxy
+    {
+        public int Calls { get; private set; }
+        public PromotionCampaignScope? Scope { get; private set; }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            Calls++;
+            Scope = (PromotionCampaignScope)args![0]!;
+            if (method!.Name != nameof(ICampaignContractStore.GetAsync))
+                throw new NotSupportedException(method.Name);
+            var now = new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
+            return Task.FromResult(new CampaignContractSnapshot(Scope.CampaignId, Scope.EffectiveOwnerSellerId,
+                "Contract", now, null, 1, null, 0, 0, "draft", "IR", null, null, null, null, null, null, null,
+                null, null, null, null, [], []));
+        }
     }
 
     // Controlled persistence seam: validates actual route dispatch, not database behavior or live authentication.

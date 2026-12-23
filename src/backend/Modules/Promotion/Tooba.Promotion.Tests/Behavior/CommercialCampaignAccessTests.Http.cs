@@ -50,13 +50,21 @@ public sealed partial class CampaignCustomerAccessTests
         await using var app = builder.Build();
         CommercialCampaignEndpoints.Map(app);
         var routes = ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>().ToArray();
-        Assert.Equal(9, routes.Length);
-        foreach (var owner in Enum.GetValues<CampaignCustomerRouteOwner>())
-            Assert.Equal(3, routes.Count(r => r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner));
+        Assert.Equal(21, routes.Length);
+        Assert.Equal(8, routes.Count(r =>
+            r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Platform));
+        Assert.Equal(8, routes.Count(r =>
+            r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.AdminSeller));
+        Assert.Equal(5, routes.Count(r =>
+            r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == CampaignCustomerRouteOwner.Seller));
         RouteEndpoint Find(CampaignCustomerRouteOwner owner, string method, bool item) => routes.Single(r =>
             r.Metadata.GetMetadata<CampaignCustomerRouteAuthority>()?.Owner == owner
             && r.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method)
-            && r.RoutePattern.RawText!.Contains("{campaignId:guid}", StringComparison.Ordinal) == item);
+            && (item
+                ? r.RoutePattern.RawText!.EndsWith("{campaignId:guid}", StringComparison.Ordinal)
+                    || r.RoutePattern.RawText.EndsWith("{campaignId:guid}/seller/{sellerPartyId:guid}",
+                        StringComparison.Ordinal)
+                : !r.RoutePattern.RawText!.Contains("{campaignId:guid}", StringComparison.Ordinal)));
         using var scope = app.Services.CreateScope();
         foreach (var request in new[] { typeof(CreatePromotionCampaignDraftCommand), typeof(GetPromotionCampaignDraftQuery), typeof(ListPromotionCampaignDraftsQuery) })
             Assert.Single(scope.ServiceProvider.GetServices(typeof(IValidator<>).MakeGenericType(request)));
