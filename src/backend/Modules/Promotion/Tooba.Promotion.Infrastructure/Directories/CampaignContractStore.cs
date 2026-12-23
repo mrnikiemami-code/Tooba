@@ -1477,26 +1477,31 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var previousPlan = previousDocument is null || previousBenefit is null ? null
                 : EffectivePlan(previousDocument, benefit.BenefitId);
             var previousRows = previousBenefit is null ? null : GiftRowsOf(previousBenefit);
-            var currentRows = new Dictionary<Guid, GiftRowInput>();
             foreach (var row in benefit.GiftItems ?? [])
-            {
-                currentRows[row.RowId] = row;
                 ValidateGiftRowAuthority(scope, campaignSellerPartyId, authority, row, isTier: false,
                     ResolveGiftSupplier(row, references), previousPlan, plan, previousRows, previousGiftSuppliers);
-            }
             foreach (var tier in benefit.Tiers ?? [])
                 foreach (var row in tier.Gifts ?? [])
-                {
-                    currentRows[row.RowId] = row;
                     ValidateGiftRowAuthority(scope, campaignSellerPartyId, authority, row, isTier: true,
                         ResolveGiftSupplier(row, references), previousPlan, plan, previousRows,
                         previousGiftSuppliers);
-                }
-            if (previousBenefit is null) continue;
-            if (previousPlan is null) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        }
+
+        // Check every prior benefit, not just benefits the caller retained in the submitted document.
+        // Removing an entire benefit must not bypass the same authority check as removing its gift row.
+        if (previousDocument is null) return;
+        var currentBenefits = (document.Benefits ?? []).ToDictionary(x => x.BenefitId);
+        foreach (var previousBenefit in previousDocument.Benefits ?? [])
+        {
+            var previousRows = GiftRowsOf(previousBenefit);
+            if (previousRows.Count == 0) continue;
+            var previousPlan = EffectivePlan(previousDocument, previousBenefit.BenefitId)
+                ?? throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
             var previousAuthority = CampaignContractRules.ExpectedGiftOfferAuthority(
                 previousPlan.Allocations ?? []);
-            foreach (var previousRow in GiftRowsOf(previousBenefit).Values)
+            var currentRows = currentBenefits.TryGetValue(previousBenefit.BenefitId, out var currentBenefit)
+                ? GiftRowsOf(currentBenefit) : new Dictionary<Guid, GiftRowInput>();
+            foreach (var previousRow in previousRows.Values)
             {
                 if (currentRows.TryGetValue(previousRow.RowId, out var currentRow)
                     && SameGiftRow(previousRow, currentRow))

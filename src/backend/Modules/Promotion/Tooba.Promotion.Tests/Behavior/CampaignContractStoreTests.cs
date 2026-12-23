@@ -464,6 +464,24 @@ public sealed class CampaignContractStoreTests
             "Admin cannot remove supplier selection", Now.AddMinutes(-1), null, "IR", removeSupplierSelection, default));
         Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
 
+        // Omitting the parent benefit must obey the same authority as removing its individual gift.
+        var removeSupplierBenefit = MixedDocument(
+            [GiftBenefit(marketBenefitId, marketRowId, Offer, 1m)], [marketPlan]);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(adminSellerScope, 3,
+            "Admin cannot remove an entire supplier-funded benefit", Now.AddMinutes(-1), null, "IR",
+            removeSupplierBenefit, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+
+        var removeMarketplaceBenefit = MixedDocument(
+            [GiftBenefit(sellerBenefitId, supplierRowId, supplierOffer, 1m)], [marketPlan, sellerPlan]);
+        rejected = await Assert.ThrowsAsync<ContractOperationException>(() => store.SaveDraftAsync(sellerScope, 3,
+            "Seller cannot remove an entire Marketplace-funded benefit", Now.AddMinutes(-1), null, "IR",
+            removeMarketplaceBenefit, default));
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, rejected.Code);
+        var afterRejectedRemoval = await store.GetAsync(sellerScope, default);
+        Assert.Equal(3, afterRejectedRemoval.CampaignRevision);
+        Assert.Equal(2, afterRejectedRemoval.Document!.Benefits.SelectMany(x => x.GiftItems).Count());
+
         var storedGift = await db.Set<CampaignBenefitGiftItem>().AsNoTracking()
             .SingleAsync(x => x.GiftItemId == marketRowId);
         var supplierProperty = typeof(CampaignBenefitGiftItem).GetProperty(
