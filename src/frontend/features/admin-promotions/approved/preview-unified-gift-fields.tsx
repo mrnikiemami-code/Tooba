@@ -129,8 +129,14 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const realAdapter = useMemo(() => operationalAdapter ?? createGiftSelectionAdapter(), [operationalAdapter]);
   const items = reward.design?.giftItems ?? [];
   const sampleMode = operationalAdapter === null && realAdapter.contractStatus.status === "blocked" && items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL);
-  const sampleAdapter = useMemo(() => createGiftDesignSampleAdapter(culture), [culture]);
-  const adapter = sampleMode ? sampleAdapter : realAdapter;
+  // The design sample adapter is built only for the explicitly sample-mode preview. In the operational
+  // workspace it is never instantiated, so the throw-only operational provider cannot fire on mount and
+  // no fixture candidate set can leak into a real authoring flow.
+  const sampleAdapter = useMemo(
+    () => (sampleMode ? createGiftDesignSampleAdapter(culture) : null),
+    [sampleMode, culture],
+  );
+  const adapter = sampleMode && sampleAdapter ? sampleAdapter : realAdapter;
   const [page, setPage] = useState(1);
   const [quantityRaw, setQuantityRaw] = useState<Record<string, string>>({});
   const [source, setSource] = useState<PreviewGiftSource>("offer");

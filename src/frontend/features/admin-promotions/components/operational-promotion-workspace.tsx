@@ -15,6 +15,7 @@ export function OperationalPromotionWorkspace() {
   const { locale } = useRegistryLocale();
   const [actor, setActor] = useState<string | null | undefined>(undefined);
   const [campaignId, setCampaignId] = useState<string | null>(null);
+  const [catalogReady, setCatalogReady] = useState(false);
   const [, setVersion] = useState(0);
 
   useEffect(() => {
@@ -39,25 +40,26 @@ export function OperationalPromotionWorkspace() {
     [runtime],
   );
 
+  // A changed actor/runtime (or locale) invalidates the already-applied catalog: gate the screen so no
+  // previous actor's rows are shown while the new provider loads. Opening a campaign is not a reset —
+  // the screen stays mounted so an in-progress draft is never dropped.
+  useEffect(() => { setCatalogReady(false); }, [runtime]);
+
+  // One init path. The operational catalog is applied for the current runtime/campaign and the
+  // approved screen mounts only after the first successful application. A single cancellation flag per
+  // run prevents a superseded run (runtime or campaign changed mid-flight) from publishing stale rows,
+  // and a campaign-scoped refresh re-applies the provider in the background without unmounting.
   useEffect(() => {
     if (!runtime) return;
     let current = true;
-    void configureOperationalCatalog({ ...runtime, isCancelled: () => !current })
-      .then(() => { if (current) setVersion((value) => value + 1); });
-    return () => { current = false; };
-  }, [runtime]);
-
-  const handleCampaignOpened = useCallback((id: string) => { setCampaignId(id); }, []);
-
-  useEffect(() => {
-    if (!runtime || !campaignId) return;
-    let current = true;
-    void configureOperationalCatalog({ ...runtime, campaignId, isCancelled: () => !current })
-      .then(() => { if (current) setVersion((value) => value + 1); });
+    void configureOperationalCatalog({ ...runtime, campaignId: campaignId ?? undefined, isCancelled: () => !current })
+      .then(() => { if (current) { setCatalogReady(true); setVersion((value) => value + 1); } });
     return () => { current = false; };
   }, [runtime, campaignId]);
 
-  if (!runtime || !controller) {
+  const handleCampaignOpened = useCallback((id: string) => { setCampaignId(id); }, []);
+
+  if (!runtime || !controller || !catalogReady) {
     return <p role="status">{promotionPreviewOwnerText(locale.culture, "operationalListLoading")}</p>;
   }
   return (

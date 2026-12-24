@@ -195,6 +195,10 @@ export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
   if (config.operational === true) {
     PREVIEW_ORGANIZATIONS = organizations = EMPTY_ENTRIES;
     PREVIEW_TEMPLATE_CONFIGS = templateConfigs = EMPTY_TEMPLATE_CONFIGS;
+    // Sample campaigns configured by the design preview must not become the operational default
+    // resolution when the controller list is briefly empty; the operational route supplies campaigns
+    // only through its own controller, so clear any preview-injected ones here.
+    PREVIEW_CAMPAIGNS = campaigns = EMPTY_CAMPAIGNS;
     patternDependencyProvider = () => null;
     templateSeedProvider = () => null;
     carts = EMPTY_CARTS;

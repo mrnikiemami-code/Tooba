@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   configureApprovedCatalog,
   isOperationalCatalog,
+  PREVIEW_CAMPAIGNS,
   previewCart,
   previewFieldOptions,
   previewPatternDependency,
@@ -21,6 +22,7 @@ test("operational configuration never inherits preview samples", () => {
   configureApprovedCatalog({
     operational: false,
     organizations: [{ id: "org-sample", labels: { "lang-en": "Sample org" } }],
+    campaigns: [{ id: "campaign-sample", labels: {} } as never],
     templateConfigs: { sample: { id: "sample", labels: {} } as never },
     patternDependency: () => ({ code: "dep.sample", labels: {} }),
     templateSeed: () => ({ id: "seeded" } as never),
@@ -45,6 +47,7 @@ test("operational configuration never inherits preview samples", () => {
   assert.equal(previewTemplateSeed("sample", "x"), null, "template seed must not survive an operational run");
   assert.equal(previewPatternDependency("sample"), null, "pattern dependency must not survive an operational run");
   assert.equal(previewCart("cart-sample").id, "", "cart sample must not survive an operational run");
+  assert.deepEqual(PREVIEW_CAMPAIGNS, [], "sample campaigns must not become the operational default resolution");
   assert.deepEqual(previewFieldOptions("sellerPartyId").map((entry) => entry.id), ["seller-real"]);
   assert.equal(operationalGiftSelectionAdapter(), null, "no sample gift adapter in the operational runtime");
   assert.throws(() => createGiftDesignSampleAdapter("fa-IR"), /gift-sample-unavailable/);
