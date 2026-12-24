@@ -147,11 +147,11 @@ export function PromotionDesignPreviewScreen({
     setLimitsInvalid({});
     setDraft(copy);
     const historicalMultiple = Array.isArray(copy.rules) && copy.rules.length !== 1;
-    setMode(historicalMultiple ? "view" : nextMode);
+    setMode(historicalMultiple || (issues?.length ?? 0) > 0 ? "view" : nextMode);
     setScreen("basic");
     setDescription(copy.description ?? "");
     const issueText = issues && issues.length > 0
-      ? `${promotionPreviewOwnerText(locale, "operationalMappingIssues")} ${issues.join(", ")}`
+      ? promotionPreviewOwnerText(locale, "operationalMappingIssues")
       : "";
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
     setNotice([legacy, issueText].filter(Boolean).join(" • "));
@@ -168,7 +168,7 @@ export function PromotionDesignPreviewScreen({
     const result = await controller.openCampaign(id);
     setBusy(false);
     if (!result.campaign) {
-      setNotice(`${promotionPreviewOwnerText(locale, "operationalOpenError")}${controller.openError ? ` — ${controller.openError}` : ""}`);
+      setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
       return;
     }
     applyOpened(result.campaign, nextMode, result.issues);
@@ -330,7 +330,7 @@ export function PromotionDesignPreviewScreen({
       void controller.createCampaign(promotionPreviewOwnerText(locale, "operationalNewCampaignName")).then((result) => {
         setBusy(false);
         if (!result.campaign) {
-          setNotice(`${promotionPreviewOwnerText(locale, "operationalOpenError")}${controller.openError ? ` — ${controller.openError}` : ""}`);
+          setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
           return;
         }
         applyOpened(result.campaign, "edit", result.issues);
@@ -469,15 +469,14 @@ export function PromotionDesignPreviewScreen({
       void controller.saveCampaign({ ...draft, description }, description).then((result) => {
         setBusy(false);
         if (!result.campaign) {
-          setNotice(`${promotionPreviewOwnerText(locale, "operationalSaveFailed")}${result.issues.length > 0 ? ` — ${result.issues.join(", ")}` : ""}`);
+          if (result.writeCommitted) { setDraft(null); setScreen("campaigns"); }
+          setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalSaveFailed"));
           return;
         }
+        if (result.issues.length > 0) { applyOpened(result.campaign, "view", result.issues); return; }
         setDraft(null);
         setScreen("campaigns");
-        const issueText = result.issues.length > 0
-          ? ` • ${promotionPreviewOwnerText(locale, "operationalMappingIssues")} ${result.issues.join(", ")}`
-          : "";
-        setNotice(promotionPreviewOwnerText(locale, "operationalSaved") + issueText);
+        setNotice(promotionPreviewOwnerText(locale, "operationalSaved"));
       });
       return;
     }
@@ -497,11 +496,12 @@ export function PromotionDesignPreviewScreen({
     }
     void controller.confirmCampaign({ ...draft, description }).then((result) => {
       if (!result.campaign) {
-        setNotice(`${promotionPreviewOwnerText(locale, "operationalConfirmFailed")}${result.issues.length > 0 ? ` — ${result.issues.join(", ")}` : ""}`);
+        if (result.writeCommitted) { setDraft(null); setScreen("campaigns"); }
+        setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : result.issues.includes("contract.stale") ? "operationalStale" : "operationalConfirmFailed"));
         return;
       }
       applyOpened(result.campaign, "view", result.issues);
-      setNotice(promotionPreviewOwnerText(locale, "operationalConfirmed"));
+      if (!result.issues.length) setNotice(promotionPreviewOwnerText(locale, "operationalConfirmed"));
     });
   };
   const review = () => {
@@ -575,7 +575,7 @@ export function PromotionDesignPreviewScreen({
             <p role="status" className="text-sm text-muted" data-testid="promotion-operational-list-loading">{promotionPreviewOwnerText(locale, "operationalListLoading")}</p>
           ) : controller && controller.listStatus === "error" ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-error">
-              <span>{promotionPreviewOwnerText(locale, "operationalListError")}{controller.listError ? ` — ${controller.listError}` : ""}</span>
+              <span>{promotionPreviewOwnerText(locale, "operationalListError")}</span>
               <Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button>
             </div>
           ) : (
@@ -595,7 +595,7 @@ export function PromotionDesignPreviewScreen({
               />
               {controller && controller.listStatus === "ready" && controller.listWarning ? (
                 <div role="status" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-warning">
-                  <span>{promotionPreviewOwnerText(locale, "operationalListWarning")}{` — ${controller.listWarning}`}</span>
+                  <span>{promotionPreviewOwnerText(locale, "operationalListWarning")}</span>
                   <Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button>
                 </div>
               ) : null}

@@ -11,6 +11,8 @@ export type WorkspaceOpenStatus = "idle" | "loading" | "ready" | "error";
 export type WorkspaceOpenResult = {
   campaign: PreviewCampaign | null;
   issues: string[];
+  /** The owning server acknowledged a write, even when its independent reread fails. */
+  writeCommitted?: true;
 };
 
 export interface PromotionWorkspaceController {

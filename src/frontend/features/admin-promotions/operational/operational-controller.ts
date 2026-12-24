@@ -256,14 +256,14 @@ export async function loadOperationalCampaign(
     if (contract.sellerPartyId && isGuid(contract.sellerPartyId)) wanted.sellers.add(contract.sellerPartyId);
 
     const [offers, products, variants, sellers, brands, categories, bundles, markets] = await Promise.all([
-      loadReferenceRows("offer", [...wanted.offers]),
-      loadReferenceRows("product", [...wanted.products]),
-      loadReferenceRows("variant", [...wanted.variants]),
-      loadReferenceRows("seller", [...wanted.sellers]),
-      loadReferenceRows("brand", [...wanted.brands]),
-      loadReferenceRows("category", [...wanted.categories]),
-      loadReferenceRows("bundle", [...wanted.bundles]),
-      loadReferenceRows("market", [...wanted.markets]),
+      loadReferenceRows("offer", [...wanted.offers], runtime.request),
+      loadReferenceRows("product", [...wanted.products], runtime.request),
+      loadReferenceRows("variant", [...wanted.variants], runtime.request),
+      loadReferenceRows("seller", [...wanted.sellers], runtime.request),
+      loadReferenceRows("brand", [...wanted.brands], runtime.request),
+      loadReferenceRows("category", [...wanted.categories], runtime.request),
+      loadReferenceRows("bundle", [...wanted.bundles], runtime.request),
+      loadReferenceRows("market", [...wanted.markets], runtime.request),
     ]);
     const lookup = buildReferenceLookup({ offers, products, variants, sellers, brands, categories, bundles, markets });
     const directMembers = await readDirectCustomers(runtime, campaignId, customerTree);
@@ -320,7 +320,7 @@ export async function createOperationalCampaign(
     const effectiveFrom = now.toISOString();
     const effectiveTo = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
     const created = await commercialApi.create({ name: finalName, effectiveFrom, effectiveTo }, newUuid());
-    return loadOperationalCampaign(runtime, created.campaignId);
+    return { ...await loadOperationalCampaign(runtime, created.campaignId), writeCommitted: true };
   } catch (error) {
     return { campaign: null, issues: issuesOf(error) };
   }
@@ -534,7 +534,7 @@ export async function saveOperationalCampaign(
     const ownerSellerId = contract.sellerPartyId ?? campaign.ownerSellerId ?? null;
     const bundleIds = collectCampaignBundleIds(campaign);
     const bundles = bundleIds.length > 0
-      ? await loadReferenceRows("bundle", bundleIds)
+      ? await loadReferenceRows("bundle", bundleIds, runtime.request)
       : new Map<string, PromotionReferenceRow>();
     const mappedContract = mapPreviewCampaignToContractDocument(
       { ...campaign, description: description ?? campaign.description ?? "" },
@@ -581,7 +581,7 @@ export async function saveOperationalCampaign(
       profile: mappedContract.profile,
     });
 
-    return loadOperationalCampaign(runtime, campaignId);
+    return { ...await loadOperationalCampaign(runtime, campaignId), writeCommitted: true };
   } catch (error) {
     return { campaign: null, issues: issuesOf(error) };
   }
@@ -610,7 +610,7 @@ export async function confirmOperationalCampaign(
       nextStatus: "confirmed",
       reason: null,
     });
-    return loadOperationalCampaign(runtime, campaignId);
+    return { ...await loadOperationalCampaign(runtime, campaignId), writeCommitted: true };
   } catch (error) {
     return { campaign: null, issues: issuesOf(error) };
   }
@@ -690,7 +690,7 @@ export function createPromotionWorkspaceController(
       state.openStatus = result.campaign ? "ready" : "error";
       state.openError = result.campaign ? null : result.issues.join(" • ");
       notify?.();
-      if (result.campaign) await refreshList();
+      if (result.campaign || result.writeCommitted) await refreshList();
       return result;
     },
     async saveCampaign(campaign: PreviewCampaign, description: string | undefined): Promise<WorkspaceOpenResult> {
@@ -701,7 +701,7 @@ export function createPromotionWorkspaceController(
       state.saving = false;
       state.saveError = result.campaign ? null : result.issues.join(" • ");
       notify?.();
-      if (result.campaign) await refreshList();
+      if (result.campaign || result.writeCommitted) await refreshList();
       return result;
     },
     async confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult> {
@@ -712,7 +712,7 @@ export function createPromotionWorkspaceController(
       state.confirming = false;
       state.confirmError = result.campaign ? null : result.issues.join(" • ");
       notify?.();
-      if (result.campaign) await refreshList();
+      if (result.campaign || result.writeCommitted) await refreshList();
       return result;
     },
     clearSaveError() {

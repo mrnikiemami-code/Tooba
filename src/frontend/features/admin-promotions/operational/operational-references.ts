@@ -11,6 +11,7 @@ import {
   type PromotionOfferPurpose,
   type PromotionPagedReferenceKind,
   type PromotionReferenceRow,
+  type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
 import type { PreviewCampaign } from "../approved/preview-model-campaign.ts";
 import { isGuid } from "./preview-ids.ts";
@@ -31,6 +32,7 @@ export type ReferenceLookup = {
 export async function loadReferenceRows(
   kind: PromotionPagedReferenceKind,
   ids: readonly string[],
+  request: PromotionReferenceRequest,
   purpose: PromotionOfferPurpose = "gift",
 ): Promise<Map<string, PromotionReferenceRow>> {
   const map = new Map<string, PromotionReferenceRow>();
@@ -44,7 +46,7 @@ export async function loadReferenceRows(
   for (let index = 0; index < unique.length; index += 20) {
     const chunk = unique.slice(index, index + 20);
     try {
-      const page = await loadPromotionReferencePage(kind, "", 1, chunk, purpose);
+      const page = await loadPromotionReferencePage(kind, "", 1, chunk, purpose, request);
       for (const row of page.rows) {
         const key = row.id.trim();
         if (isMarket) {
