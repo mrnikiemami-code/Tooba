@@ -6,7 +6,7 @@
  */
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
-  type PromotionReferenceRow,
+  type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
@@ -80,19 +80,19 @@ function bundleCandidateOf(row: PromotionReferenceRow): PreviewGiftBundleCandida
   };
 }
 
-async function loadByIds(kind: "offer" | "bundle", ids: readonly string[]): Promise<PromotionReferenceRow[]> {
+async function loadByIds(kind: "offer" | "bundle", ids: readonly string[], request?: PromotionReferenceRequest): Promise<PromotionReferenceRow[]> {
   const rows: PromotionReferenceRow[] = [];
   for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
     const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
     const page = kind === "offer"
-      ? await loadPromotionReferencePage("offer", "", 1, chunk)
-      : await loadPromotionReferencePage("bundle", "", 1, chunk);
+      ? await loadPromotionReferencePage("offer", "", 1, chunk, "gift", request)
+      : await loadPromotionReferencePage("bundle", "", 1, chunk, "gift", request);
     rows.push(...page.rows);
   }
   return rows;
 }
 
-export function createOperationalGiftSelectionAdapter(): PreviewGiftSelectionAdapter {
+export function createOperationalGiftSelectionAdapter(request?: PromotionReferenceRequest): PreviewGiftSelectionAdapter {
   return {
     contractStatus: UNIFIED_GIFT_CONTRACT,
     labelledFixture: false,
@@ -100,8 +100,8 @@ export function createOperationalGiftSelectionAdapter(): PreviewGiftSelectionAda
       const page = Number.isSafeInteger(query.page) && query.page >= 1 ? query.page : 1;
       const pageSize = clampPageSize(query.pageSize);
       const result = query.source === "bundle"
-        ? await loadPromotionReferencePage("bundle", query.search, page)
-        : await loadPromotionReferencePage("offer", query.search, page, undefined, "gift");
+        ? await loadPromotionReferencePage("bundle", query.search, page, undefined, "gift", request)
+        : await loadPromotionReferencePage("offer", query.search, page, undefined, "gift", request);
       const rows = result.rows
         .map((row): PreviewGiftCandidate | null => query.source === "bundle" ? bundleCandidateOf(row) : offerCandidateOf(row))
         .filter((row): row is PreviewGiftCandidate => row !== null);
@@ -115,11 +115,11 @@ export function createOperationalGiftSelectionAdapter(): PreviewGiftSelectionAda
           .map((key) => key.slice("bundle:".length).split("@")[0] ?? "")
           .filter(Boolean))];
         const candidates = new Map<string, PreviewGiftCandidate>();
-        for (const row of await loadByIds("offer", offerIds)) {
+        for (const row of await loadByIds("offer", offerIds, request)) {
           const candidate = offerCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }
-        for (const row of await loadByIds("bundle", bundleIds)) {
+        for (const row of await loadByIds("bundle", bundleIds, request)) {
           const candidate = bundleCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }

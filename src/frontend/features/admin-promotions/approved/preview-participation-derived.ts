@@ -1,3 +1,4 @@
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useMemo } from "react";
 import { previewNewGroup, previewCampaignFromTemplate, previewEmptyLimits } from "./preview-model.ts";
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
@@ -39,6 +40,7 @@ export function usePreviewParticipationDerived(input: {
   sellerPreviewId: string | null;
 }) {
   const { draft, edition, byRuleId, scopeCurrency, culture, sellerPreviewId } = input;
+  const catalog = useApprovedCatalog();
   const resolvedParticipation = useMemo(() => {
     if (!draft || !Array.isArray(draft.rules)) return undefined;
     const sellerIds: string[] = [];
@@ -74,18 +76,18 @@ export function usePreviewParticipationDerived(input: {
       sellerIds, pending, failed, unconfigured, truncated,
       candidateTotal: truncated ? Math.max(candidateTotal, uniqueCount) : uniqueCount,
       scopeFingerprints,
-    });
+    }, undefined, catalog);
     const fingerprint = previewMaterialTermsFingerprint(draft, scopeFingerprints);
     return { consequence, fingerprint };
-  }, [draft, edition, byRuleId]);
+  }, [draft, edition, byRuleId, catalog]);
 
   // The simulator evaluates the draft through the preview-only engine, whose participation
   // consequence and material fingerprint are the non-resolved preview model. The Funding tab keeps
   // the authoritative server-resolved negotiated participation.
   const simulatorParticipation = useMemo(() => {
-    if (!draft || !Array.isArray(draft.rules)) return undefined;
-    return { consequence: previewParticipationConsequence(draft, edition), fingerprint: previewMaterialTermsFingerprint(draft) };
-  }, [draft, edition]);
+    if (!draft || !Array.isArray(draft.rules) || catalog.operational) return undefined;
+    return { consequence: previewParticipationConsequence(draft, edition, undefined, undefined, catalog), fingerprint: previewMaterialTermsFingerprint(draft) };
+  }, [draft, edition, catalog]);
 
   // Authoritative roster reader for the viewer: bound to the active rule's authored scope so the
   // read-only seller directory pages the exact distinct eligible population (never the 20-cap preview).

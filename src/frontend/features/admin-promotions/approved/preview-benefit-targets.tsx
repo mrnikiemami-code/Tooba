@@ -2,6 +2,8 @@
 
 /** TOOBA-S11-A — shared target selection for percentage/fixed benefits and value/basis controls. */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { useEffect, useState } from "react";
 import { Button, Field, Input, MoneyInput } from "../../../design-system";
 import type { AppGridSelectionSnapshot } from "../../../design-system";
@@ -17,7 +19,6 @@ import {
   previewFixedMode,
   previewSyncCombinationRows,
 } from "./preview-fixed-combination.ts";
-import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./catalog.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
 import type { PreviewEdition, PreviewRewardTargetMode } from "./preview-model-final-preview.ts";
@@ -38,6 +39,7 @@ export function PreviewBenefitTarget({
   messages: PreviewMessages;
   onChange: (reward: PreviewReward) => void;
 }) {
+  const catalog = useApprovedCatalog();
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
@@ -55,7 +57,7 @@ export function PreviewBenefitTarget({
   const selectedIds = "ids" in selector && Array.isArray(selector.ids) ? selector.ids : [];
   const snapshot = reward.design?.targetSelectionPreview ?? null;
   const selectedCount = snapshot?.selectedCount ?? selectedIds.length;
-  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,registry),source:"reference"}));
+  const selected: OwnerRef[] = selectedIds.map(id => ({id, label:offerLabel(id,registry,catalog),source:"reference"}));
   const updateSelection = (rows:OwnerRef[], nextSnapshot:AppGridSelectionSnapshot|null) =>
     onChange({ ...reward, target:{kind,ids:rows.map(row=>row.id)}, design:{...reward.design,targetSelectionPreview:nextSnapshot??undefined} } as PreviewReward);
   const clearSelection = () => onChange({ ...reward, target: { kind, ids: [] }, design: { ...reward.design, targetSelectionPreview: undefined } } as PreviewReward);
@@ -271,7 +273,8 @@ export function PreviewFixedValueFields({ reward, onChange, combination }: { rew
   );
 }
 
-function offerLabel(offerId: string, registry: RegistryLocaleState): string {
+function offerLabel(offerId: string, registry: RegistryLocaleState, catalog: ApprovedCatalogSnapshot): string {
+  const { PREVIEW_OFFERS, PREVIEW_CATEGORIES, PREVIEW_BRANDS, PREVIEW_SELLERS } = catalog;
   const entry = [...PREVIEW_OFFERS, ...PREVIEW_CATEGORIES, ...PREVIEW_BRANDS, ...PREVIEW_SELLERS].find((row) => row.id === offerId);
   if (!entry) return offerId;
   return resolveRegistryFixtureLabel(entry.labels,registry,offerId);

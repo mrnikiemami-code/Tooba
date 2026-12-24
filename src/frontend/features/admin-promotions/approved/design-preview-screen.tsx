@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { promotionCurrencyReferenceLabel } from "../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +24,6 @@ import {
   type PreviewLocale,
   type PreviewReward,
 } from "./preview-model.ts";
-import { PREVIEW_CAMPAIGNS, previewTemplateSeed } from "./catalog.ts";
 import { previewMessages, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 import { PreviewCampaignList } from "./preview-campaign-list.tsx";
 import { previewCampaignCurrencyLocked, previewCampaignCurrencyMismatch } from "./preview-currency-model.ts";
@@ -96,6 +96,8 @@ export function PromotionDesignPreviewScreen({
   controller?: PromotionWorkspaceController;
   onCampaignOpened?: (campaignId: string) => void;
 } = {}) {
+  const catalog = useApprovedCatalog();
+  const { PREVIEW_CAMPAIGNS, previewTemplateSeed } = catalog;
   const operational = controller !== undefined;
   useEffect(()=>{const root=document.documentElement;const previous=root.style.scrollbarGutter;root.style.scrollbarGutter="stable";return()=>{root.style.scrollbarGutter=previous;};},[]);
   useEffect(()=>{ controller?.reloadList(); }, [controller]);
@@ -450,7 +452,7 @@ export function PromotionDesignPreviewScreen({
     // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
     // Messages are localized and actionable; the raw issue code is never shown to the owner.
     for (const issue of previewResolvedLimitIssues(draft)) errors.push(promotionLimitIssueText(limitsMessages, issue.code));
-    errors.push(...fundingReviewErrors(draft, edition, pm, operational));
+    errors.push(...fundingReviewErrors(draft, edition, pm, operational, catalog));
     return [...new Set(errors)];
   };
   const errors = draft && mode === "edit" ? validation() : [];
@@ -505,7 +507,7 @@ export function PromotionDesignPreviewScreen({
   const review = () => {
     if (operational || !draft || mode !== "edit") return;
     if (errors.length) { setScreen("basic"); setNotice(errors.join(" • ")); return; }
-    const scope = resolvedParticipation?.consequence ?? previewParticipationConsequence(draft, edition);
+    const scope = resolvedParticipation?.consequence ?? previewParticipationConsequence(draft, edition, undefined, undefined, catalog);
     if (scope.mode !== "platform") { setNotice(m.reviewGate); return; }
     const result = previewPrepareParticipationRequest(draft, scope, resolvedParticipation?.fingerprint ?? "", PREVIEW_NOW_ISO);
     setScreen("funding");

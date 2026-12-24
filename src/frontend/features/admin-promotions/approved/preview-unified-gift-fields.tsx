@@ -38,7 +38,7 @@ import {
 } from "./preview-gift-candidates.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { createGiftDesignSampleAdapter } from "./preview-gift-design-samples.ts";
-import { operationalGiftSelectionAdapter } from "./catalog.ts";
+import { useApprovedCatalog } from "./catalog-context.tsx";
 
 type GiftReward = Extract<PreviewReward, { kind: "gift-line" }>;
 type GiftPickerRow = PreviewGiftCandidate & { id: string };
@@ -125,10 +125,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
-  const operationalAdapter = useMemo(() => operationalGiftSelectionAdapter(), []);
+  const catalog = useApprovedCatalog();
+  const operationalAdapter = catalog.giftSelectionAdapter;
   const realAdapter = useMemo(() => operationalAdapter ?? createGiftSelectionAdapter(), [operationalAdapter]);
   const items = reward.design?.giftItems ?? [];
-  const sampleMode = operationalAdapter === null && realAdapter.contractStatus.status === "blocked" && items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL);
+  const sampleMode = !catalog.operational && operationalAdapter === null && realAdapter.contractStatus.status === "blocked" && items.every(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL);
   // The design sample adapter is built only for the explicitly sample-mode preview. In the operational
   // workspace it is never instantiated, so the throw-only operational provider cannot fire on mount and
   // no fixture candidate set can leak into a real authoring flow.

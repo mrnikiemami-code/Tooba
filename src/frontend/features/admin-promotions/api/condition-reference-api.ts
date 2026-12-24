@@ -43,9 +43,17 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+export type PromotionReferenceRequest = (path: string, init: RequestInit) => Promise<Response>;
+
 function actorValue(): string {
   return typeof window === "undefined" ? "" : window.localStorage.getItem(ADMIN_ACTOR_STORAGE_KEY) ?? "";
 }
+
+const defaultReferenceRequest: PromotionReferenceRequest = (path, init) => {
+  const headers = new Headers(adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue() }));
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+  return fetch(path, { ...init, headers, cache: "no-store" });
+};
 
 function mapBundleComponents(raw: unknown): PromotionReferenceBundleComponent[] | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -115,7 +123,7 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
   return { rows, total: obj.totalCount, source: "reference" };
 }
 
-async function enrichBundleSellerLabels(page: PromotionReferencePage): Promise<PromotionReferencePage> {
+async function enrichBundleSellerLabels(page: PromotionReferencePage, request: PromotionReferenceRequest): Promise<PromotionReferencePage> {
   const sellerIds = [...new Set(page.rows
     .map(row => row.bundle?.sellerPartyId?.toLowerCase())
     .filter((id): id is string => Boolean(id)))];
@@ -126,9 +134,7 @@ async function enrichBundleSellerLabels(page: PromotionReferencePage): Promise<P
       const params = new URLSearchParams();
       sellerIds.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE)
         .forEach(id => params.append("includeId", id));
-      const response = await fetch("/v1/admin/sellers/references?" + params, {
-        headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue() }), cache: "no-store",
-      });
+      const response = await request("/v1/admin/sellers/references?" + params, { cache: "no-store" });
       if (!response.ok) return page;
       const payload = record(await response.json());
       if (!Array.isArray(payload.items)) return page;
@@ -151,10 +157,10 @@ async function enrichBundleSellerLabels(page: PromotionReferencePage): Promise<P
   }
 }
 
-async function loadOfferSearchPage(search: string, page: number, purpose: PromotionOfferPurpose): Promise<PromotionReferencePage> {
-  const response = await fetch("/v1/admin/offers/query", {
+async function loadOfferSearchPage(search: string, page: number, purpose: PromotionOfferPurpose, request: PromotionReferenceRequest): Promise<PromotionReferencePage> {
+  const response = await request("/v1/admin/offers/query", {
     method: "POST",
-    headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue(), "Content-Type": "application/json" }),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       page,
       pageSize: PROMOTION_REFERENCE_PAGE_SIZE,
@@ -170,14 +176,14 @@ async function loadOfferSearchPage(search: string, page: number, purpose: Promot
 
 /** Offer search uses its existing public admin grid contract; exact-ID rereads keep the references path. */
 export async function loadPromotionReferencePage(kind: PromotionPagedReferenceKind, search: string, page: number,
-    ids?: readonly string[], purpose: PromotionOfferPurpose = "gift"): Promise<PromotionReferencePage> {
+    ids?: readonly string[], purpose: PromotionOfferPurpose = "gift", request: PromotionReferenceRequest = defaultReferenceRequest): Promise<PromotionReferencePage> {
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || search.trim().length > 200
       || (purpose !== "gift" && purpose !== "sale")
       || (ids && (ids.length < 1 || ids.length > PROMOTION_REFERENCE_PAGE_SIZE || page !== 1
           || search.trim() || new Set(ids).size !== ids.length || ids.some(id => !id.trim())))) {
     throw new Error("reference-unavailable");
   }
-  if (kind === "offer" && !ids) return loadOfferSearchPage(search, page, purpose);
+  if (kind === "offer" && !ids) return loadOfferSearchPage(search, page, purpose, request);
   const path = kind === "seller" ? "/v1/admin/sellers/references"
     : kind === "market" ? "/v1/admin/offers/market-references"
     : kind === "offer" ? "/v1/admin/offers/references"
@@ -187,10 +193,8 @@ export async function loadPromotionReferencePage(kind: PromotionPagedReferenceKi
     : new URLSearchParams({ page: String(page), pageSize: String(PROMOTION_REFERENCE_PAGE_SIZE) });
   if (search.trim()) params.set("search", search.trim());
   ids?.forEach(id => params.append(kind === "market" ? "includeCode" : "includeId", id));
-  const response = await fetch(path + "?" + params, {
-    headers: adminRequestHeaders({ [ADMIN_DEV_ACTOR_HEADER]: actorValue() }), cache: "no-store"
-  });
+  const response = await request(path + "?" + params, { cache: "no-store" });
   if (!response.ok) throw new Error(kind === "market" && response.status === 409 ? "market-reference-unavailable" : "reference-unavailable");
   const result = mapPromotionReferencePage(await response.json(), kind === "offer");
-  return kind === "bundle" ? enrichBundleSellerLabels(result) : result;
+  return kind === "bundle" ? enrichBundleSellerLabels(result, request) : result;
 }

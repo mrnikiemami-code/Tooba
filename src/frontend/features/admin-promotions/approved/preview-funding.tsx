@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useMemo } from "react";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
@@ -31,6 +32,7 @@ export function PreviewFunding({
   onRetryScope?: () => void;
   onNavigateItems?: () => void;
 }) {
+  const catalog = useApprovedCatalog();
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
@@ -54,9 +56,9 @@ export function PreviewFunding({
   const benefits: PreviewReward[] = Array.isArray(campaign.rules)
     ? (campaign.rules ?? []).flatMap((rule) => rule.rewards)
     : campaign.rewards;
-  const giftRewards = benefits.filter((reward) => previewGiftValuationInputs(reward).length > 0);
+  const giftRewards = benefits.filter((reward) => previewGiftValuationInputs(reward, catalog).length > 0);
 
-  const consequence = participation ?? previewParticipationConsequence(campaign, edition);
+  const consequence = participation ?? previewParticipationConsequence(campaign, edition, undefined, undefined, catalog);
   const fingerprint = materialFingerprint ?? "";
   const deadlineIssues = previewParticipationDeadlineIssues(campaign, edition);
   const sellerCandidates = consequence.candidates.filter((candidate) => candidate.roles.includes("selling"));

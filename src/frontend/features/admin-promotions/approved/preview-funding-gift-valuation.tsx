@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useMemo } from "react";
 import { Badge, MoneyInput } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
@@ -29,9 +30,10 @@ export function GiftValuationBlock({
   moneyText: (minor: number | null) => string;
   onRewardChange?: (rewardId: string, updater: (reward: PreviewReward) => PreviewReward) => void;
 }) {
+  const catalog = useApprovedCatalog();
   const suppliers = useMemo(
-    () => [...new Set(rewards.flatMap((reward) => previewGiftValuationInputs(reward).map((row) => row.supplierId)).filter((id): id is string => Boolean(id)))],
-    [rewards],
+    () => [...new Set(rewards.flatMap((reward) => previewGiftValuationInputs(reward, catalog).map((row) => row.supplierId)).filter((id): id is string => Boolean(id)))],
+    [rewards, catalog],
   );
   const sellerNames = useSellerDisplayNames(suppliers, culture);
   const registry = useRegistryLocale();
@@ -47,7 +49,7 @@ export function GiftValuationBlock({
   const supplierLabel = (id: string | null): string => {
     if (!id) return messages.participationNameUnavailable;
     if (sellerNames[id]) return sellerNames[id]!;
-    const labels = previewSellerLabels(id);
+    const labels = previewSellerLabels(id, catalog);
     const resolved = resolveRegistryFixtureLabel(labels, registry, "");
     return resolved && resolved !== id ? resolved : messages.participationNameUnavailable;
   };
@@ -57,7 +59,7 @@ export function GiftValuationBlock({
       <h2 className="text-lg font-black text-foreground">{messages.giftValuationTitle}</h2>
       <p className="max-w-3xl text-[11px] text-muted">{messages.giftValuationPerGiftHint}</p>
       {rewards.map((reward) => {
-        const inputs = previewGiftValuationInputs(reward);
+        const inputs = previewGiftValuationInputs(reward, catalog);
         if (inputs.length === 0) return null;
         const effective = previewEffectiveFunding(
           { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
@@ -87,7 +89,7 @@ export function GiftValuationBlock({
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.key} className="border-t border-border align-top" data-testid={`gift-row-${row.key}`}>
-                      <td className="px-1.5 py-1.5 break-words text-foreground">{giftTitle(row.title, registry, messages)}</td>
+                      <td className="px-1.5 py-1.5 break-words text-foreground">{giftTitle(row.title, registry, messages, catalog)}</td>
                       <td className="px-1.5 py-1.5 break-words text-muted">{row.supplierName || supplierLabel(row.supplierId)}</td>
                       <td className="px-1.5 py-1.5 tabular-nums text-muted">{new Intl.NumberFormat(culture).format(row.quantity)}</td>
                       <td className="px-1.5 py-1.5">

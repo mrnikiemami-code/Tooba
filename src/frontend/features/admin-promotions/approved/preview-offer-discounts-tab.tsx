@@ -8,6 +8,7 @@
  * هیچ مسیر یا کامپوننت تولیدی تغییر نمی‌کند.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { previewLocaleLanguageId } from "./preview-model-language.ts";
 import { useMemo, useState } from "react";
 import { Badge, Button, Card, Checkbox, Select } from "../../../design-system";
@@ -26,7 +27,6 @@ import {
   type PreviewLocale,
   type PreviewPattern,
 } from "./preview-model.ts";
-import { previewOffer } from "./catalog.ts";
 import {
   formatPreviewDateRange,
   formatPreviewFundingSplit,
@@ -104,6 +104,7 @@ export function PreviewOfferDiscountsTab({
   onNewDiscount: (offerId: string) => void;
   onView?: (campaignId: string) => void;
 }) {
+  const { previewOffer } = useApprovedCatalog();
   const [contentLanguageId, setContentLanguageId] = useState("lang-fa");
   const [authoringPermission, setAuthoringPermission] = useState(true);
   const canAuthor = authoringPermission && !readOnly;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
@@ -7,7 +8,6 @@ import { useCallback, useMemo, useState } from "react";
 import { AppConditionOperator, AppGridSelectionDialog, Button } from "../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid/types";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
-import { isOperationalCatalog, previewOfferRows, queryOfferRows } from "./catalog.ts";
 import type { OwnerCondition, OwnerOperator, OwnerRef } from "./preview-owner-conditions.ts";
 
 type Props = {
@@ -30,11 +30,12 @@ export function OwnerOfferMatchOperator({ value, locale, onChange, disabled }: P
 }
 
 export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, onChange, operatorInHeader = false }: Props) {
+  const { operational: catalogOperational, previewOfferRows, queryOfferRows } = useApprovedCatalog();
   const registry = useRegistryLocale();
   const { culture, direction } = registry.locale;
   const [open, setOpen] = useState(false);
-  const sampleOnly = !isOperationalCatalog();
-  const rows = useMemo(() => previewOfferRows(locale), [locale]);
+  const sampleOnly = !catalogOperational;
+  const rows = useMemo(() => previewOfferRows(locale), [locale, previewOfferRows]);
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const selectedRows = useMemo(
     () => value.refs.map((ref) => rowsById.get(ref.id) ?? {
@@ -70,7 +71,7 @@ export function PreviewOwnerOfferSelector({ value, locale, maxDepth, remaining, 
     ].some((item) => item.toLocaleLowerCase().includes(term)));
     const start = (query.page - 1) * query.pageSize;
     return { rows: filtered.slice(start, start + query.pageSize), total: filtered.length };
-  }, [rows, sampleOnly, locale]);
+  }, [rows, sampleOnly, locale, queryOfferRows]);
 
   const selectedPageResolver = useCallback(async (selected: readonly (typeof rows)[number][]) => (
     selected.map((row) => rowsById.get(row.id) ?? row)

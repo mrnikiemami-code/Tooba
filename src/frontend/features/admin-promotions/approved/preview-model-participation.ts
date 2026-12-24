@@ -3,13 +3,14 @@
  * Sellers are derived from rule item scopes and gift-supply dependencies, never invited manually.
  * Responses are visibly fixture-simulated; no real consent, notification or contract is claimed.
  */
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import type { PreviewCampaign } from "./preview-model-campaign.ts";
 import { PREVIEW_NOW_ISO } from "./preview-model-base.ts";
 import { previewCampaignRules } from "./preview-model-campaign.ts";
 import type { PreviewItemScope, PreviewItemScopeContext } from "./preview-model-item-scope.ts";
 import { PREVIEW_ITEM_SCOPE_OFFERS, previewResolveItemScope } from "./preview-model-item-scope.ts";
 import type { PreviewConditionNode } from "./preview-model-conditions.ts";
-import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./catalog.ts";
+import { PREVIEW_OFFERS, PREVIEW_SELLERS, legacyApprovedCatalog } from "./catalog.ts";
 import { PREVIEW_SHARED_BUNDLE, PREVIEW_PARTNERS, previewFundingPlanFor, previewResolveFundingPlan, type PreviewEdition, type PreviewFundingPlan } from "./preview-model-final-preview.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { previewGiftIsV2 } from "./preview-gift-candidates.ts";
@@ -59,11 +60,11 @@ const SAMPLE_SELLER_LABELS: Readonly<Record<string, Record<string, string>>> = {
   "sample-seller-green": { "lang-fa": "بازار سبز", "lang-en": "Green Market", "lang-ru": "Грин Маркет" },
   "sample-seller-sport": { "lang-fa": "اسپرت‌لند", "lang-en": "Sportland", "lang-ru": "Спортленд" },
 };
-export function previewSellerLabels(sellerId: string): Record<string, string> | undefined {
-  if (SAMPLE_SELLER_LABELS[sellerId]) return SAMPLE_SELLER_LABELS[sellerId];
-  const fixture = PREVIEW_SELLERS.find((row) => row.id === sellerId);
+export function previewSellerLabels(sellerId: string, catalog = legacyApprovedCatalog()): Record<string, string> | undefined {
+  if (!catalog.operational && SAMPLE_SELLER_LABELS[sellerId]) return SAMPLE_SELLER_LABELS[sellerId];
+  const fixture = catalog.PREVIEW_SELLERS.find((row) => row.id === sellerId);
   if (fixture) return { ...fixture.labels, "lang-ru": fixture.labels["lang-en"] ?? fixture.id };
-  return { "lang-en": sellerId };
+  return catalog.operational ? undefined : { "lang-en": sellerId };
 }
 
 function sellerFromLegacyOffers(ids: readonly string[]): string[] {
@@ -149,11 +150,11 @@ function giftSupplierSellers(reward: PreviewReward, collector: Set<string>): voi
   }
 }
 
-export function giftSupplierFromOffer(offerId: string): string | null {
+export function giftSupplierFromOffer(offerId: string, catalog = legacyApprovedCatalog()): string | null {
   if (!offerId) return null;
-  const classic = PREVIEW_OFFERS.find((offer) => offer.id === offerId);
+  const classic = catalog.PREVIEW_OFFERS.find((offer) => offer.id === offerId);
   if (classic) return classic.sellerPartyId;
-  const sample = PREVIEW_ITEM_SCOPE_OFFERS.find((offer) => offer.offerId === offerId);
+  const sample = catalog.operational ? undefined : PREVIEW_ITEM_SCOPE_OFFERS.find((offer) => offer.offerId === offerId);
   return sample?.sellerPartyId ?? null;
 }
 
@@ -286,26 +287,33 @@ export type PreviewResolvedParticipationInput = {
 };
 
 /** Gift-supply sellers derived from the campaign itself, independent of the Items-scope read path. */
-function campaignGiftSuppliers(campaign: PreviewCampaign): Set<string> {
+function campaignGiftSuppliers(campaign: PreviewCampaign, catalog: ApprovedCatalogSnapshot): Set<string> {
   const gift = new Set<string>();
-  for (const rule of previewCampaignRules(campaign)) for (const reward of rule.rewards) giftSupplierSellers(reward, gift);
+  for (const rule of previewCampaignRules(campaign)) for (const reward of rule.rewards) {
+    if (!catalog.operational) giftSupplierSellers(reward, gift);
+    else for (const row of previewGiftValuationInputs(reward, catalog)) if (row.supplierId) gift.add(row.supplierId);
+  }
   return gift;
 }
 
-export function previewParticipationConsequence(campaign: PreviewCampaign, edition: PreviewEdition, resolved?: PreviewResolvedParticipationInput, nowIso: string = PREVIEW_NOW_ISO): PreviewParticipationConsequence {
-  const scope = previewParticipationScope(campaign, edition);
+export function previewParticipationConsequence(campaign: PreviewCampaign, edition: PreviewEdition, resolved?: PreviewResolvedParticipationInput, nowIso: string = PREVIEW_NOW_ISO, catalog = legacyApprovedCatalog()): PreviewParticipationConsequence {
+  const sellerId = campaign.ownerSellerId ?? null;
+  const scope: ReturnType<typeof previewParticipationScope> = !catalog.operational ? previewParticipationScope(campaign, edition)
+    : edition === "single-store" ? { mode: "implicit-store", sellerId: null, candidates: [], candidateRoles: {}, candidatesPending: false }
+    : sellerId ? { mode: "seller-owned", sellerId, candidates: [sellerId], candidateRoles: { [sellerId]: ["selling"] }, candidatesPending: false }
+    : { mode: "platform", sellerId: null, candidates: [], candidateRoles: {}, candidatesPending: true };
   const useResolved = scope.mode === "platform" && resolved !== undefined;
   // Resolved scope carries selling sellers only; gift-supply roles always come from the campaign so
   // supplier-only sellers are never dropped (or granted selling permission) by the resolved path.
   const resolvedIds = useResolved ? [...new Set(resolved!.sellerIds)].sort() : [];
-  const giftSuppliers = scope.mode === "platform" ? campaignGiftSuppliers(campaign) : new Set<string>();
+  const giftSuppliers = scope.mode === "platform" ? campaignGiftSuppliers(campaign, catalog) : new Set<string>();
   const candidateIds = useResolved ? [...new Set([...resolvedIds, ...giftSuppliers])].sort() : scope.candidates;
   const candidates: PreviewParticipationCandidate[] = candidateIds.map((sellerId) => {
     const roles: PreviewParticipationRole[] = [];
     const selling = useResolved ? resolvedIds.includes(sellerId) : (scope.candidateRoles[sellerId] ?? []).includes("selling");
     if (selling) roles.push("selling");
     if (giftSuppliers.has(sellerId)) roles.push("gift-supplier");
-    return { sellerId, labels: previewSellerLabels(sellerId), roles };
+    return { sellerId, labels: previewSellerLabels(sellerId, catalog), roles };
   });
   const candidatesPending = useResolved ? Boolean(resolved!.pending || resolved!.truncated) : scope.candidatesPending;
   const issues: PreviewParticipationIssueCode[] = [];
@@ -407,7 +415,7 @@ export function previewGiftValuationIssues(campaign: PreviewCampaign, edition: P
  * the funding valuation authority is evaluated at: one v2 collection may contain many offers,
  * bundles and suppliers, so a single scalar on the reward is not sufficient.
  */
-export function previewGiftValuationInputs(reward: PreviewReward): PreviewGiftValuationRowInput[] {
+export function previewGiftValuationInputs(reward: PreviewReward, catalog = legacyApprovedCatalog()): PreviewGiftValuationRowInput[] {
   if (reward.kind !== "gift-line" && reward.kind !== "quantity-tier" && reward.kind !== "spend-tier") return [];
   const rows: PreviewGiftValuationRowInput[] = [];
   if (reward.kind === "gift-line" && previewGiftIsV2(reward.design)) {
@@ -422,7 +430,7 @@ export function previewGiftValuationInputs(reward: PreviewReward): PreviewGiftVa
       for (const component of reward.components ?? []) {
         rows.push({
           key: `pack:${component.offerId}`, title: component.offerId,
-          supplierId: giftSupplierFromOffer(component.offerId), quantity: component.quantity,
+          supplierId: giftSupplierFromOffer(component.offerId, catalog), quantity: component.quantity,
         });
       }
       return rows;
@@ -432,7 +440,7 @@ export function previewGiftValuationInputs(reward: PreviewReward): PreviewGiftVa
       : [reward.giftVariantId];
     for (const offerId of offers) {
       if (!offerId) continue;
-      rows.push({ key: `gift:${offerId}`, title: offerId, supplierId: giftSupplierFromOffer(offerId), quantity: reward.giftQty });
+      rows.push({ key: `gift:${offerId}`, title: offerId, supplierId: giftSupplierFromOffer(offerId, catalog), quantity: reward.giftQty });
     }
     return rows;
   }
@@ -442,7 +450,7 @@ export function previewGiftValuationInputs(reward: PreviewReward): PreviewGiftVa
       if (!benefit.giftOfferId) continue;
       rows.push({
         key: `${tier.id}:${benefit.giftOfferId}`, title: benefit.giftMeta?.productTitle ?? benefit.giftOfferId,
-        supplierId: giftSupplierFromOffer(benefit.giftOfferId), supplierName: benefit.giftMeta?.sellerName, quantity: benefit.giftQty ?? 1,
+        supplierId: giftSupplierFromOffer(benefit.giftOfferId, catalog), supplierName: benefit.giftMeta?.sellerName, quantity: benefit.giftQty ?? 1,
       });
     }
   }

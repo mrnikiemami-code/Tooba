@@ -5,7 +5,7 @@
  * مسیر دوباره صادر می‌شوند تا مصرف‌کننده‌های UI تغییری نبینند. این barrel تنها
  * جای اتصال دادهٔ نمونه به ارائهٔ مشترک تأییدشده است؛ مسیر عملیاتی آن را import نمی‌کند.
  */
-import { configureApprovedCatalog } from "../../../../features/admin-promotions/approved/catalog.ts";
+import { configureApprovedCatalog, type ApprovedCatalogConfig } from "../../../../features/admin-promotions/approved/catalog.ts";
 import {
   PREVIEW_BRANDS,
   PREVIEW_CATEGORIES,
@@ -27,7 +27,7 @@ import { PREVIEW_PATTERN_DEPENDENCIES, previewPatternDependency } from "./previe
 import { previewOfferRows, previewOfferSelectorOptions } from "./preview-owner-offer-fixtures.ts";
 import { createGiftDesignSampleAdapter } from "./preview-gift-design-samples.ts";
 
-configureApprovedCatalog({
+export const previewCatalogConfig: ApprovedCatalogConfig = {
   sellers: PREVIEW_SELLERS,
   membershipLevels: PREVIEW_MEMBERSHIP_LEVELS,
   customerGroups: PREVIEW_CUSTOMER_GROUPS,
@@ -45,7 +45,10 @@ configureApprovedCatalog({
   offerRows: previewOfferRows,
   offerSelectorOptions: previewOfferSelectorOptions,
   giftDesignSampleAdapter: createGiftDesignSampleAdapter,
-});
+  operational: false,
+};
+// Preserve the legacy preview-only model/test API; mounted screens use their own snapshot.
+configureApprovedCatalog(previewCatalogConfig);
 
 export {
   PREVIEW_BRANDS,

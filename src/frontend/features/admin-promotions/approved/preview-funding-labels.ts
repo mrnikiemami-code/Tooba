@@ -2,7 +2,7 @@
 import type { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import type { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_OFFERS, isOperationalCatalog } from "./catalog.ts";
+import { legacyApprovedCatalog, isOperationalCatalog } from "./catalog.ts";
 import { type PreviewParticipationCandidate, type PreviewParticipationIssueCode, type PreviewParticipationRole } from "./preview-model-participation.ts";
 import { PREVIEW_PARTNER_REFERENCES, type PreviewFundingIssueCode, type PreviewFundingPartyType, type PreviewFundingMode, type PreviewPartnerReference } from "./preview-funding-model.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
@@ -206,10 +206,10 @@ export function benefitSummary(reward: PreviewReward, culture: string, messages:
   }
 }
 
-export function giftTitle(raw: string, registry: ReturnType<typeof useRegistryLocale>, messages: Messages): string {
+export function giftTitle(raw: string, registry: ReturnType<typeof useRegistryLocale>, messages: Messages, catalog = legacyApprovedCatalog()): string {
   if (raw.startsWith("gift:") || raw.startsWith("pack:")) {
     const offerId = raw.slice(raw.indexOf(":") + 1);
-    const offer = PREVIEW_OFFERS.find((row) => row.id === offerId);
+    const offer = catalog.PREVIEW_OFFERS.find((row) => row.id === offerId);
     if (!offer) return messages.dash;
     return resolveRegistryFixtureLabel(offer.labels, registry, messages.dash);
   }

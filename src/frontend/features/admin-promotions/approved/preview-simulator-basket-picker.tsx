@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useMemo } from "react";
 import { AppGridSelectionDialog } from "../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid/types";
@@ -8,7 +9,6 @@ import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-m
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionSimulatorMessagesFor } from "../../../lib/i18n/promotion-simulator-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
-import { PREVIEW_OFFERS, PREVIEW_SELLERS } from "./catalog.ts";
 
 type BasketPickerRow = { id: string; name: string; seller: string; price: number };
 
@@ -18,6 +18,7 @@ export function PreviewSimulatorBasketPicker({ selectedIds, onClose, onConfirm }
   onClose: () => void;
   onConfirm: (ids: readonly string[]) => void;
 }) {
+  const { PREVIEW_OFFERS, PREVIEW_SELLERS } = useApprovedCatalog();
   const registry = useRegistryLocale();
   const locale = useLocale();
   const { culture, direction } = registry.locale;
@@ -29,7 +30,7 @@ export function PreviewSimulatorBasketPicker({ selectedIds, onClose, onConfirm }
     name: resolveRegistryFixtureLabel(offer.labels, registry, s.simUnknownValue),
     seller: resolveRegistryFixtureLabel(PREVIEW_SELLERS.find(seller => seller.id === offer.sellerPartyId)?.labels ?? {}, registry, s.simUnknownValue),
     price: offer.unitPriceMinor,
-  })), [selectedIds, registry, s.simUnknownValue]);
+  })), [selectedIds, registry, s.simUnknownValue, PREVIEW_OFFERS, PREVIEW_SELLERS]);
   const fmt = new Intl.NumberFormat(culture);
   const columns: GridColumnDef<BasketPickerRow>[] = [
     { id: "name", header: s.lineOffer, accessor: row => row.name, width: 320, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },

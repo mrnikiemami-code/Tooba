@@ -1,9 +1,11 @@
 import type { PreviewConditionNode, PreviewLocale } from "./preview-model.ts";
-import { previewFieldOptions } from "./catalog.ts";
+import { legacyApprovedCatalog } from "./catalog.ts";
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { ownerConditionSummary } from "./preview-owner-conditions.ts";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
-export function describeCondition(node: PreviewConditionNode, locale: PreviewLocale, messages: PreviewMessages): string {
+export function describeCondition(node: PreviewConditionNode, locale: PreviewLocale, messages: PreviewMessages, catalog: ApprovedCatalogSnapshot = legacyApprovedCatalog()): string {
+  const { previewFieldOptions } = catalog;
   if (node.kind === "predicate") {
     if(node.ownerCondition)return ownerConditionSummary(node.ownerCondition,locale);
     const field = previewFactLabel(node.field, locale);
@@ -24,7 +26,7 @@ export function describeCondition(node: PreviewConditionNode, locale: PreviewLoc
     return `${field} ${operator} ${option ? previewOptionLabel(option.labels, locale) : messages.dash}`;
   }
   if (node.children.length === 0) return `${messages[node.operator === "all" ? "opAll" : node.operator === "any" ? "opAny" : "opNot"]} (${messages.dash})`;
-  const parts = node.children.map((child) => describeCondition(child, locale, messages));
+  const parts = node.children.map((child) => describeCondition(child, locale, messages, catalog));
   if (node.operator === "not") return `${messages.opNot} (${parts[0]})`;
   return `${messages[node.operator === "all" ? "opAll" : node.operator === "any" ? "opAny" : "opNot"]} (${parts.join(node.operator === "all" ? " ∧ " : " ∨ ")})`;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { previewCulture } from "./preview-model-language.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
@@ -16,7 +17,6 @@ import { previewAlignSelectorCurrency, previewSelectorCurrencyMismatch } from ".
 import { OwnerVariantAttribute } from "./preview-owner-variant-attribute.tsx";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
-import { previewOfferSelectorOptions } from "./catalog.ts";
 import {
   ownerSelectorFields,
   ownerNewSelectorLeaf,
@@ -87,6 +87,7 @@ function SelectorLeafEditor({
   sampleOnly: boolean;
   onChange: (node: SelectorLeaf) => void;
 }) {
+  const { previewOfferSelectorOptions } = useApprovedCatalog();
 
   const campaignCurrency=usePreviewCampaignCurrency();
   // The filter field is fixed by the add-filter workflow and shown in the shared condition header;

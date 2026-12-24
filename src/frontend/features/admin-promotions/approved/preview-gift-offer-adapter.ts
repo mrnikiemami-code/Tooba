@@ -44,8 +44,7 @@ function offerPageOf(page: PreviewGiftCandidatePage): PreviewGiftOfferPage {
 }
 
 /** Fail-closed adapter boundary; ready to swap to an authoritative contract implementation later. */
-export function createGiftOfferSelectionAdapter(): PreviewGiftOfferAdapter {
-  const operational = operationalGiftSelectionAdapter();
+export function createGiftOfferSelectionAdapter(operational = operationalGiftSelectionAdapter()): PreviewGiftOfferAdapter {
   if (operational) {
     const resolveSelected = async (offerIds: readonly string[]) => {
       if (offerIds.length === 0) return { status: "unavailable" as const, rows: [] as [] };

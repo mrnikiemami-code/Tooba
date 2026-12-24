@@ -10,6 +10,7 @@
  * برگ‌ها نوع‌دار و بسته‌اند (بدون عبارت/اسکریپت): انتخاب فیلد، عملگر و مقدار از مجموعهٔ ثابت.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { previewCulture } from "./preview-model-language.ts";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
@@ -35,7 +36,6 @@ import {
   type PreviewPredicate,
   type PreviewTreeIssueCode,
 } from "./preview-model.ts";
-import { previewFieldOptions } from "./catalog.ts";
 import { PreviewCampaignCurrencyContext, PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
 import { previewNewConditionInCurrency, previewConditionCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerConditionEditor, OwnerConditionSelect } from "./preview-owner-condition-editor.tsx";
@@ -89,6 +89,7 @@ export function PreviewOptionChecks({
   messages: PreviewMessages;
   onChange: (values: string[]) => void;
 }) {
+  const { previewFieldOptions } = useApprovedCatalog();
   const options = previewFieldOptions(field);
   if (options.length === 0) {
     return <p className="text-[11px] text-muted">{messages.leafNoValues}</p>;
@@ -166,6 +167,7 @@ function PredicateEditor({
   messages: PreviewMessages;
   onChange: (predicate: PreviewPredicate) => void;
 }) {
+  const { previewFieldOptions } = useApprovedCatalog();
   const meta = previewFieldMeta(predicate.field);
   const paymentReference = useContext(PaymentReferenceContext);
   const paymentOptions = paymentReference.rows.map(row => {

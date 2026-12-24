@@ -5,6 +5,7 @@
  * route configures this module with design samples; the operational workspace configures it with
  * authoritative reference rows and server-loaded campaigns.
  */
+import { createApprovedCatalogSnapshot, type ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import type { PreviewLocalizedText } from "./preview-model-base.ts";
 import type { PreviewFactField } from "./preview-model-conditions.ts";
 import type { PreviewTemplateConfig } from "./preview-model-templates.ts";
@@ -94,6 +95,7 @@ let giftSelectionAdapterInstance: PreviewGiftSelectionAdapter | null = null;
 // identity comes from the sample directory and a live lookup must never be attempted.
 let partnerSearchRequestInstance: ((path: string, init: RequestInit) => Promise<Response>) | null = null;
 let operationalCatalog = false;
+let legacySnapshot: ApprovedCatalogSnapshot | undefined;
 
 function emptyCart(): PreviewCartFixture {
   return {
@@ -188,6 +190,7 @@ export function operationalPartnerSearchRequest(): ((path: string, init: Request
 }
 
 export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
+  legacySnapshot = undefined;
   // Server-authoritative configuration must never inherit preview samples left in this module by a
   // prior preview configuration. Reset every preview-only slot before applying, so operational and
   // preview routes cannot share mutable fixture state; an operational config that genuinely supplies
@@ -235,5 +238,17 @@ export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
 
 /** Operational reset between server reads; keeps providers intact. */
 export function configureApprovedCampaigns(next: readonly PreviewCampaign[]): void {
+  legacySnapshot = undefined;
   PREVIEW_CAMPAIGNS = campaigns = next;
+}
+
+/** Legacy design-preview/test fallback. Never used by a mounted operational workspace. */
+export function legacyApprovedCatalog(): ApprovedCatalogSnapshot {
+  return legacySnapshot ??= createApprovedCatalogSnapshot({
+    operational: operationalCatalog, sellers, membershipLevels, customerGroups, categories, brands,
+    offers, organizations, fieldOptions, campaigns, templateConfigs, patternDependency: patternDependencyProvider,
+    templateSeed: templateSeedProvider, carts, cart: previewCart, offerRows: offerRowsProvider,
+    queryOfferRows: offerRowsQueryProvider, offerSelectorOptions: offerSelectorOptionsProvider,
+    ...(giftSelectionAdapterInstance ? { giftSelectionAdapter: () => giftSelectionAdapterInstance! } : {}),
+  });
 }

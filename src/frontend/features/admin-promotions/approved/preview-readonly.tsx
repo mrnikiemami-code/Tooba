@@ -7,6 +7,8 @@
  * به‌صورت خلاصه نشان می‌دهد تا «مشاهده» با ویرایش قاطی نشود.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { Badge, Card, formatJalaliDateTime } from "../../../design-system";
@@ -21,10 +23,10 @@ import {
   type PreviewLocale,
 } from "./preview-model.ts";
 import { describeCondition } from "./preview-condition-summary.ts";
-import { PREVIEW_BRANDS, PREVIEW_CATEGORIES, PREVIEW_OFFERS, PREVIEW_SELLERS } from "./catalog.ts";
 import { formatPreviewFundingSplit, formatPreviewMoney, previewOptionLabel, previewRewardKindLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
-function selectorLabels(target: PreviewLineSelector, locale: PreviewLocale): string {
+function selectorLabels(target: PreviewLineSelector, locale: PreviewLocale, catalog: ApprovedCatalogSnapshot): string {
+  const { PREVIEW_OFFERS, PREVIEW_CATEGORIES, PREVIEW_BRANDS, PREVIEW_SELLERS } = catalog;
   if (target.kind === "all") return "";
   if (target.kind === "condition") return "";
   const source = target.kind === "offer" ? PREVIEW_OFFERS : target.kind === "category" ? PREVIEW_CATEGORIES : target.kind === "brand" ? PREVIEW_BRANDS : PREVIEW_SELLERS;
@@ -37,7 +39,8 @@ function selectorLabels(target: PreviewLineSelector, locale: PreviewLocale): str
     .join("، ");
 }
 
-function sellerLabels(campaign: PreviewCampaign, locale: PreviewLocale): string {
+function sellerLabels(campaign: PreviewCampaign, locale: PreviewLocale, catalog: ApprovedCatalogSnapshot): string {
+  const { PREVIEW_SELLERS } = catalog;
   const ids = campaign.ownerSellerId ? [campaign.ownerSellerId] : [];
   const labels = ids
     .map((id) => {
@@ -49,8 +52,9 @@ function sellerLabels(campaign: PreviewCampaign, locale: PreviewLocale): string 
 }
 
 function ReadOnlyCondition({node,locale,messages}:{node:PreviewConditionNode;locale:PreviewLocale;messages:PreviewMessages}){
+  const catalog = useApprovedCatalog();
   if(node.kind==="predicate"){
-    const label=describeCondition(node,locale,messages);
+    const label=describeCondition(node,locale,messages,catalog);
     return <p className="break-words text-xs text-foreground">{label}</p>;
   }
   return <div className="min-w-0 space-y-1 border-s-2 border-border ps-2">
@@ -60,6 +64,7 @@ function ReadOnlyCondition({node,locale,messages}:{node:PreviewConditionNode;loc
 }
 
 export function PreviewReadOnly({ campaign, locale, messages }: { campaign: PreviewCampaign; locale: PreviewLocale; messages: PreviewMessages }) {
+  const catalog = useApprovedCatalog();
   const registry = useRegistryLocale();
   const scopes = [campaign.qualifyingScope, campaign.benefitScope].filter(Boolean);
   return (
@@ -77,7 +82,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
           <p><span className="text-muted">{messages.startLabel}: </span>{formatJalaliDateTime(campaign.validFrom,legacyResourceLocaleForCulture(locale))}</p>
           <p><span className="text-muted">{messages.endLabel}: </span>{formatJalaliDateTime(campaign.validTo,legacyResourceLocaleForCulture(locale))}</p>
           <p><span className="text-muted">{messages.activationLabel}: </span>{campaign.claimPolicy === "code" ? campaign.couponCode ?? messages.activationCoupon : messages.activationAuto}</p>
-          <p><span className="text-muted">{messages.ownerLabel}: </span>{sellerLabels(campaign, locale) || messages.listOwnerAll}</p>
+          <p><span className="text-muted">{messages.ownerLabel}: </span>{sellerLabels(campaign, locale, catalog) || messages.listOwnerAll}</p>
           <p><span className="text-muted">{messages.rewards}: </span>{campaign.rewards.length}</p>
           {campaign.description ? <p className="sm:col-span-3"><span className="text-muted">{messages.descriptionLabel}: </span>{campaign.description}</p> : null}
         </div>
@@ -96,7 +101,7 @@ export function PreviewReadOnly({ campaign, locale, messages }: { campaign: Prev
             <li key={reward.id} className="flex flex-wrap items-center gap-1 text-[11px]">
               <Badge tone="neutral">{previewRewardKindLabel(reward.kind, locale)}</Badge>
               <span className="text-muted">{messages.funding}: {formatPreviewFundingSplit(reward.funding, locale)}</span>
-              {"target" in reward && selectorLabels(reward.target, locale) ? <span className="text-muted">{messages.rewardTarget}: {selectorLabels(reward.target, locale)}</span> : null}
+              {"target" in reward && selectorLabels(reward.target, locale, catalog) ? <span className="text-muted">{messages.rewardTarget}: {selectorLabels(reward.target, locale, catalog)}</span> : null}
             </li>
           ))}
         </ul>

@@ -5,12 +5,13 @@
  * جدا از پک هدیه و بستهٔ SKU کاتالوگ؛ فقط نمایش طراحی، بدون ذخیره/رزرو/مالی.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { useState } from "react";
 import { previewLocaleLanguageId } from "./preview-model-language.ts";
 import { Badge, Button, Card, Field, Input, Select } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionEconomicMessagesFor, promotionEconomicText, type PromotionEconomicMessages } from "../../../lib/i18n/promotion-economic-messages.ts";
-import { PREVIEW_OFFERS } from "./catalog.ts";
 import {
   PREVIEW_BUNDLE_CURRENCY, PREVIEW_BUNDLE_UNITS,
   previewDefaultEconomicBundle, previewEvaluateEconomicBundle, previewNewBundleComponent,
@@ -32,7 +33,8 @@ const ISSUE_TEXT: Record<PreviewBundleIssueCode, keyof PromotionEconomicMessages
   "choose-repeat-unresolved": "policyRepeat",
 };
 
-function offerLabel(id: string, culture: string): string {
+function offerLabel(id: string, culture: string, catalog: ApprovedCatalogSnapshot): string {
+  const { PREVIEW_OFFERS } = catalog;
   const offer = PREVIEW_OFFERS.find((item) => item.id === id);
   if (!offer) return id;
   const language = previewLocaleLanguageId(culture);
@@ -40,6 +42,8 @@ function offerLabel(id: string, culture: string): string {
 }
 
 export function PreviewEconomicBundle() {
+  const catalog = useApprovedCatalog();
+  const { PREVIEW_OFFERS } = catalog;
   const registry = useRegistryLocale();
   const m = promotionEconomicMessagesFor(registry.locale.culture);
   const number = new Intl.NumberFormat(registry.locale.culture);
@@ -94,7 +98,7 @@ export function PreviewEconomicBundle() {
             <div key={component.id} className="grid gap-1.5 rounded-lg border border-border p-2 sm:grid-cols-3 lg:grid-cols-6" data-testid={`promotion-preview-bundle-component-${index}`}>
               <Field id={`${component.id}-offer`} label={m.componentOffer}>
                 <Select value={component.offerId} onChange={(event) => replaceComponent(index, { offerId: event.target.value })}>
-                  {PREVIEW_OFFERS.map((offer) => <option key={offer.id} value={offer.id}>{offerLabel(offer.id, registry.locale.culture)}</option>)}
+                  {PREVIEW_OFFERS.map((offer) => <option key={offer.id} value={offer.id}>{offerLabel(offer.id, registry.locale.culture, catalog)}</option>)}
                 </Select>
               </Field>
               <Field id={`${component.id}-qty`} label={m.componentQty}>
@@ -179,7 +183,7 @@ export function PreviewEconomicBundle() {
           <li className="text-[11px] font-bold text-foreground">{m.allocationTitle}</li>
           {result.allocations.map((allocation) => (
             <li key={allocation.componentId} dir="ltr" className="flex justify-between gap-2 text-[11px] text-muted">
-              <span>{offerLabel(allocation.offerId, registry.locale.culture)}</span><span>{money(allocation.amountMinor)}</span>
+              <span>{offerLabel(allocation.offerId, registry.locale.culture, catalog)}</span><span>{money(allocation.amountMinor)}</span>
             </li>
           ))}
           <li className="text-[11px] text-muted">{m.allocationSum}</li>

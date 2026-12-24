@@ -1,11 +1,13 @@
 "use client";
 
+import { ApprovedCatalogContext } from "../approved/catalog-context.tsx";
+import { catalogForScope, type ApprovedCatalogSnapshot, type CatalogLoad } from "../approved/catalog-snapshot.ts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ADMIN_ACTOR_STORAGE_KEY } from "../../../lib/admin/admin-result.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { createAdminCampaignCustomerRequest } from "../api/campaign-customer-request.ts";
-import { configureOperationalCatalog } from "../operational/operational-catalog.ts";
+import { loadOperationalCatalog } from "../operational/operational-catalog.ts";
 import { createPromotionWorkspaceController, type OperationalRuntime } from "../operational/operational-controller.ts";
 import { PromotionDesignPreviewScreen } from "../approved/design-preview-screen.tsx";
 import { PromotionPartnerRuntimeContext } from "../approved/partner-runtime-context.tsx";
@@ -14,8 +16,8 @@ import { PromotionPartnerRuntimeContext } from "../approved/partner-runtime-cont
 export function OperationalPromotionWorkspace() {
   const { locale } = useRegistryLocale();
   const [actor, setActor] = useState<string | null | undefined>(undefined);
-  const [campaignId, setCampaignId] = useState<string | null>(null);
-  const [catalogReady, setCatalogReady] = useState(false);
+  const [opened, setOpened] = useState<{ runtime: OperationalRuntime; id: string } | null>(null);
+  const [loaded, setLoaded] = useState<CatalogLoad<OperationalRuntime> | null>(null);
   const [, setVersion] = useState(0);
 
   useEffect(() => {
@@ -40,29 +42,34 @@ export function OperationalPromotionWorkspace() {
     [runtime],
   );
 
-  // A changed actor/runtime (or locale) invalidates the already-applied catalog: gate the screen so no
-  // previous actor's rows are shown while the new provider loads. Opening a campaign is not a reset —
-  // the screen stays mounted so an in-progress draft is never dropped.
-  useEffect(() => { setCatalogReady(false); }, [runtime]);
-
-  // One init path. The operational catalog is applied for the current runtime/campaign and the
-  // approved screen mounts only after the first successful application. A single cancellation flag per
-  // run prevents a superseded run (runtime or campaign changed mid-flight) from publishing stale rows,
-  // and a campaign-scoped refresh re-applies the provider in the background without unmounting.
+  const campaignId = opened && opened.runtime === runtime ? opened.id : null;
   useEffect(() => {
     if (!runtime) return;
     let current = true;
-    void configureOperationalCatalog({ ...runtime, campaignId: campaignId ?? undefined, isCancelled: () => !current })
-      .then(() => { if (current) { setCatalogReady(true); setVersion((value) => value + 1); } });
+    const publish = (catalog: ApprovedCatalogSnapshot | null, failed: boolean) => {
+      if (!current) return;
+      setLoaded(previous => failed && previous?.runtime === runtime && previous.catalog
+        ? { ...previous, failed: true } : { runtime, campaignId, catalog, failed });
+    };
+    void loadOperationalCatalog({ ...runtime, campaignId: campaignId ?? undefined, isCancelled: () => !current })
+      .then(catalog => { if (catalog) publish(catalog, false); })
+      .catch(() => publish(null, true));
     return () => { current = false; };
   }, [runtime, campaignId]);
 
-  const handleCampaignOpened = useCallback((id: string) => { setCampaignId(id); }, []);
-
-  if (!runtime || !controller || !catalogReady) {
-    return <p role="status">{promotionPreviewOwnerText(locale.culture, "operationalListLoading")}</p>;
+  const handleCampaignOpened = useCallback((id: string) => {
+    if (runtime) setOpened({ runtime, id });
+  }, [runtime]);
+  // A new actor/locale is rejected during render, before any effect runs. Keep the editor mounted
+  // during a same-runtime campaign refresh, but never expose the previous campaign's audience.
+  const active = loaded?.runtime === runtime ? loaded : null;
+  const catalog = useMemo(() => catalogForScope(loaded, runtime, campaignId), [loaded, runtime, campaignId]);
+  if (!runtime || !controller || !catalog) {
+    return <p role={active?.failed ? "alert" : "status"}>{promotionPreviewOwnerText(locale.culture, active?.failed ? "operationalListError" : "operationalListLoading")}</p>;
   }
   return (
+    <ApprovedCatalogContext.Provider value={catalog}>
+    {active?.failed ? <p role="alert">{promotionPreviewOwnerText(locale.culture, "operationalOpenError")}</p> : null}
     <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request: runtime.request }}>
       <PromotionDesignPreviewScreen
         ownerContext={{ kind: "marketplace-admin" }}
@@ -70,5 +77,6 @@ export function OperationalPromotionWorkspace() {
         onCampaignOpened={handleCampaignOpened}
       />
     </PromotionPartnerRuntimeContext.Provider>
+    </ApprovedCatalogContext.Provider>
   );
 }

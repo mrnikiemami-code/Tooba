@@ -12,6 +12,8 @@
  * محدود می‌آیند و برچسب «نمونه» دارند. انتخاب مستقیم snapshot منجمد است و همه/فیلتر پویا.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { previewLanguage } from "./preview-model-language.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { Badge, Button, Card, Field, Select } from "../../../design-system";
@@ -33,13 +35,6 @@ import {
   type PreviewScopeDefinition,
   type PreviewScopeMode,
 } from "./preview-model.ts";
-import {
-  PREVIEW_BRANDS,
-  PREVIEW_CATEGORIES,
-  PREVIEW_OFFERS,
-  PREVIEW_SELLERS,
-  previewFieldOptions,
-} from "./catalog.ts";
 import { PreviewMultiChoice, previewChoiceOptions } from "./preview-choice.tsx";
 import { previewFactLabel, previewOperatorLabel, previewOptionLabel, type PreviewMessages } from "./preview-i18n.ts";
 
@@ -77,7 +72,8 @@ const DIMENSION_KEYS = {
 
 type DirectDimension = keyof typeof DIMENSION_KEYS;
 
-function dimensionEntries() {
+function dimensionEntries(catalog: ApprovedCatalogSnapshot) {
+  const { PREVIEW_OFFERS, PREVIEW_CATEGORIES, PREVIEW_BRANDS, PREVIEW_SELLERS } = catalog;
   return {
     offer: PREVIEW_OFFERS,
     category: PREVIEW_CATEGORIES,
@@ -141,6 +137,8 @@ function ScopeBlock({
   onChange: (definition: PreviewScopeDefinition) => void;
   testId: string;
 }) {
+  const catalog = useApprovedCatalog();
+  const { PREVIEW_OFFERS, previewFieldOptions } = catalog;
 
   const selector = definition?.selector ?? { kind: "all" as const };
   const exclusions = definition?.exclusions ?? [];
@@ -222,7 +220,7 @@ function ScopeBlock({
             <PreviewMultiChoice
               label={messages.scopeDirectValue}
               values={selector.kind === "offer" || selector.kind === "category" || selector.kind === "brand" || selector.kind === "seller" ? selector.ids : []}
-              options={previewChoiceOptions(dimensionEntries()[dimension], locale)}
+              options={previewChoiceOptions(dimensionEntries(catalog)[dimension], locale)}
               locale={locale}
               messages={messages}
               onChange={(ids) => onChange(previewScopeFromSelector({ kind: dimension, ids }, exclusions))}
@@ -365,6 +363,7 @@ export function PreviewScope({
   onChangeQualifying: (definition: PreviewScopeDefinition) => void;
   onChangeBenefit: (definition: PreviewScopeDefinition) => void;
 }) {
+  const { PREVIEW_SELLERS } = useApprovedCatalog();
 
   const campaignScope = campaign.scope;
   const sellerValues = campaignScope?.sellerIds ?? [];

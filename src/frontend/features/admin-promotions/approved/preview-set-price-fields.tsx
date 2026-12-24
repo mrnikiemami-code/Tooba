@@ -5,6 +5,7 @@
  * Unit mode: one special price + server-owned eligible-offer selection set (never embedded IDs).
  * Bundle mode: one catalog-owned bundle via the central grid with read-only structure.
  */
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useMemo, useState } from "react";
 import {
   Button, Field, Input, type AppGridServerSelectionCommit, type AppGridServerSelectionLabels,
@@ -18,7 +19,6 @@ import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import type { OwnerRef } from "./preview-owner-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewLocale } from "./preview-model.ts";
-import { PREVIEW_OFFERS } from "./catalog.ts";
 import { loadPromotionReferencePage } from "../index.ts";
 import {
   BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionScope,
@@ -221,6 +221,7 @@ function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,it
 }
 
 export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDecimals=0,sellerId,locale,onChange,onInvalidChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId,scopeState}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;currencyDecimals?:number;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState;onInvalidChange?:(invalid:boolean)=>void}) {
+  const { PREVIEW_OFFERS } = useApprovedCatalog();
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);

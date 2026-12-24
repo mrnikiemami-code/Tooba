@@ -5,6 +5,7 @@
  * Sample scenarios provide inputs only. All displayed outcomes come from the current draft evaluator.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Badge, Button, Card, Field, Input, MessageBox, MoneyInput, SearchableSelect } from "../../../design-system";
@@ -24,7 +25,6 @@ import {
   PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioInputs,
   type PreviewScenario, type ScenarioBasketLine, type ScenarioKey,
 } from "./preview-model-scenarios.ts";
-import { PREVIEW_OFFERS, PREVIEW_SELLERS, PREVIEW_FIELD_OPTIONS } from "./catalog.ts";
 import { previewSimulatorEvaluate, type PreviewSimulatorInputs as Inputs, type PreviewSimulatorBlocker } from "./preview-simulator-model.ts";
 import { previewFactLabel, previewRejectionLabel } from "./preview-i18n.ts";
 import { PREVIEW_STORE_CURRENCY } from "./preview-model-base.ts";
@@ -162,6 +162,7 @@ export function PreviewSimulator({
   limitsInvalid?: boolean;
   onNavigateLimits?: () => void;
 }) {
+  const { PREVIEW_OFFERS, PREVIEW_SELLERS, PREVIEW_FIELD_OPTIONS } = useApprovedCatalog();
   const registry = useRegistryLocale();
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);

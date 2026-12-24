@@ -7,6 +7,7 @@
  * پیش‌نویس درون‌حافظه می‌سازد که در زبانه‌های شرایط/مزایای کمپین قابل ویرایش است؛ هیچ انتشار/ذخیره‌ای نیست.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { previewCulture } from "./preview-model-language.ts";
 import { useMemo, useState } from "react";
 import { Badge, Button, Card, Dialog, EmptyState, Input } from "../../../design-system";
@@ -19,7 +20,7 @@ import {
   type PreviewPatternFamily,
   type PreviewRewardKind,
 } from "./preview-model.ts";
-import { PREVIEW_TEMPLATE_CONFIGS, previewPatternDependency, previewTemplateSeed } from "./catalog.ts";
+import { previewTemplateSeed } from "./catalog.ts";
 import { previewConditionLeafCount } from "./preview-condition-builder.tsx";
 import {
   previewFamilyLabel,
@@ -52,6 +53,7 @@ export function PreviewTemplates({
   messages: PreviewMessages;
   onApply: (patternId: string) => string | null;
 }) {
+  const { PREVIEW_TEMPLATE_CONFIGS, previewPatternDependency } = useApprovedCatalog();
   const [family, setFamily] = useState<PreviewPatternFamily | "all">("all");
   const [query, setQuery] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);

@@ -1,4 +1,5 @@
 "use client";
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useState } from "react";
 
 /** TOOBA-S11-A — family-specific benefit fields: SetPrice, gifts, shipping, Cashback, loyalty, repeat. */
@@ -7,7 +8,6 @@ import { Badge, Button, Checkbox, Field, Input, MessageBox, MoneyInput, Select }
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_OFFERS, PREVIEW_SELLERS } from "./catalog.ts";
 import { previewRegistryChoiceOptions } from "./preview-choice.tsx";
 import {
   PREVIEW_SHARED_BUNDLE, previewGiftChoiceIssues, previewRewardRepeatable,
@@ -28,6 +28,7 @@ function useTexts() {
 /* ————————————————————— gifts ————————————————————— */
 
 export function PreviewGiftFields({ reward, currency, locale, messages, onChange, lockKind = false, modeOverride }: { reward: Extract<PreviewReward, { kind: "gift-line" }>; currency: string; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void; lockKind?: boolean; modeOverride?: "product" | "bundle" | "choice" }) {
+  const { PREVIEW_OFFERS } = useApprovedCatalog();
   const { registry, m } = useTexts();
   const legacy = reward.giftMode === "same";
   const mode = modeOverride ?? (reward.design?.giftBundleId ? "bundle" : (reward.design?.choiceOptions?.length ?? 0) > 0 || reward.giftMode === "choice" ? "choice" : "product");
@@ -82,6 +83,7 @@ export function PreviewGiftFields({ reward, currency, locale, messages, onChange
 }
 
 function ChoiceOptions({ reward, locale, messages, onChange }: { reward: Extract<PreviewReward, { kind: "gift-line" }>; locale: PreviewLocale; messages: PreviewMessages; onChange: (reward: PreviewReward) => void }) {
+  const { PREVIEW_OFFERS } = useApprovedCatalog();
   const { registry, m } = useTexts();
   const options = reward.design?.choiceOptions ?? [];
   const issues = previewGiftChoiceIssues(options, reward.chooseCount ?? 1);

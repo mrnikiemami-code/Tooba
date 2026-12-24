@@ -5,6 +5,7 @@
  * New authoring uses tierVersion 2 (inclusive ranges, final/cumulative, one summary table, one expanded
  * editor). Legacy tier shapes stay read-only with an explicit repair path.
  */
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useMemo, useState } from "react";
 import { AppGridSelectionDialog, Badge, Button, Field, Input, MessageBox, MoneyInput } from "../../../design-system";
 import type { GridColumnDef } from "../../../design-system/data-grid/types";
@@ -119,7 +120,8 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
   const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: true, maximumFractionDigits: 6 }), [culture]);
   const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
-  const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(), []);
+  const { giftSelectionAdapter } = useApprovedCatalog();
+  const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(giftSelectionAdapter), [giftSelectionAdapter]);
   const v2 = previewTierIsV2(reward);
   const basis: PreviewTierV2Basis = previewTierV2Basis(reward);
   const tiers = reward.tiers;

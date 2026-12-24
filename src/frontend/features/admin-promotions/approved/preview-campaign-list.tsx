@@ -8,6 +8,8 @@
  * حذف واقعی وجود ندارد.
  */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
+import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useMemo } from "react";
@@ -27,10 +29,10 @@ import {
   type PreviewCampaignStatus,
   type PreviewLocale,
 } from "./preview-model.ts";
-import { PREVIEW_SELLERS } from "./catalog.ts";
 import { formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
-function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages): string {
+function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages, catalog: ApprovedCatalogSnapshot): string {
+  const { PREVIEW_SELLERS } = catalog;
   const sellerId = campaign.ownerSellerId;
   if (!sellerId) return messages.listOwnerAll;
   // Sample owners resolve to their sample label; a real owner GUID is retained as-is (never shown
@@ -70,12 +72,13 @@ export function PreviewCampaignList({
   onDelete: (id: string) => void;
   operational?: boolean;
 }) {
+  const catalog = useApprovedCatalog();
   const lang = previewLocaleLanguageId(locale);
   const registry = useRegistryLocale();
 
   const columns = useMemo<GridColumnDef<PreviewCampaign>[]>(() => [
     { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
-    { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages), width: 160, minWidth: 120, filterKind: "text" },
+    { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog), width: 160, minWidth: 120, filterKind: "text" },
     {
       id: "status",
       header: messages.status,
@@ -128,7 +131,7 @@ export function PreviewCampaignList({
       filterable: false,
       exportable: false,
     },
-  ], [lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational]);
+  ], [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational]);
 
   const queryAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
   const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });

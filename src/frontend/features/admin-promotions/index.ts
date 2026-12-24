@@ -44,5 +44,9 @@ export { resolvePreviewSelectionScope } from "./api/benefit-offer-selection-scop
 export { OperationalPromotionWorkspace } from "./components/operational-promotion-workspace.tsx";
 export { PromotionDesignPreviewScreen } from "./approved/design-preview-screen.tsx";
 export type { PromotionWorkspaceController, WorkspaceListStatus, WorkspaceOpenResult, WorkspaceOpenStatus } from "./approved/workspace-controller.ts";
-export { configureOperationalCatalog, type OperationalCatalogRuntime } from "./operational/operational-catalog.ts";
+export { loadOperationalCatalog, type OperationalCatalogRuntime } from "./operational/operational-catalog.ts";
 export { createPromotionWorkspaceController, loadOperationalCampaign, listOperationalCampaigns, createOperationalCampaign, saveOperationalCampaign, OperationalMappingError, type OperationalRuntime } from "./operational/operational-controller.ts";
+
+export { ApprovedCatalogContext } from "./approved/catalog-context.tsx";
+export { createApprovedCatalogSnapshot } from "./approved/catalog-snapshot.ts";
+export type { PreviewOwnerContext } from "./approved/preview-basic.tsx";

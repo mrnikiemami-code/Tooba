@@ -1,5 +1,6 @@
 "use client";
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { RuleType } from "react-querybuilder";
 import {
@@ -19,7 +20,6 @@ import {
 } from "../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid";
 import { queryCustomerSelectionPage, type AdminCustomerRow } from "../../admin-customers";
-import { PREVIEW_CUSTOMER_GROUPS, PREVIEW_MEMBERSHIP_LEVELS, isOperationalCatalog } from "./catalog.ts";
 import {
   PREVIEW_CUSTOMER_FIELD_NAMES,
   previewEmptyCustomerTarget,
@@ -112,9 +112,9 @@ function CustomerPicker({
   locale: PreviewLocale;
   label: string;
 }) {
+  const { operational } = useApprovedCatalog();
   const presentation = useCustomerTargetPresentation(locale);
   const { copy, culture, direction, resourceLocale } = presentation;
-  const operational = isOperationalCatalog();
   const bulkLabel = operational ? copy.operationalMatchOnSave : copy.preview;
   const rows = useMemo(() => selectedRows(value), [value]);
   const bulkSelection = useMemo(() => selectedBulkSelection(value), [value]);
@@ -285,6 +285,7 @@ function CustomerRuleEditor({
   locale: PreviewLocale;
   onChange: (rule: CustomerRule) => void;
 }) {
+  const { PREVIEW_MEMBERSHIP_LEVELS, PREVIEW_CUSTOMER_GROUPS } = useApprovedCatalog();
   const { copy, metadata } = useCustomerTargetPresentation(locale);
   const referenceCopy = promotionReferenceMessagesFor(metadata.culture);
   const formatCount = new Intl.NumberFormat(metadata.culture);
@@ -479,6 +480,7 @@ export function PreviewTargetCustomers({
   messages: PreviewMessages;
   onChange: (target: PreviewCustomerTarget) => void;
 }) {
+  const { PREVIEW_MEMBERSHIP_LEVELS, PREVIEW_CUSTOMER_GROUPS } = useApprovedCatalog();
   const { copy, culture, direction, metadata } = useCustomerTargetPresentation(locale);
   const target = campaign.targetCustomers ?? previewEmptyCustomerTarget();
   const issue = previewCustomerTargetIssue(target);
@@ -522,7 +524,7 @@ export function PreviewTargetCustomers({
         labelEn: customerFixtureLabel(entry, metadata),
       })),
     },
-  ], [copy, metadata]);
+  ], [copy, metadata, PREVIEW_MEMBERSHIP_LEVELS, PREVIEW_CUSTOMER_GROUPS]);
 
   const patch = (next: Partial<PreviewCustomerTarget>) => onChange({ ...target, ...next });
   const [activePanel, setActivePanel] = useState<"all" | "dynamic" | "exclude">(

@@ -2,8 +2,8 @@
  * Server-authoritative reference catalog for the operational promotion workspace.
  * Populates the approved presentation provider from owning module APIs; no fixture data.
  */
+import { createApprovedCatalogSnapshot, type ApprovedCatalogSnapshot } from "../approved/catalog-snapshot.ts";
 import {
-  configureApprovedCatalog,
   type ApprovedCatalogEntry,
   type ApprovedOfferEntry,
   type ApprovedOfferRow,
@@ -76,36 +76,36 @@ function offerRowOf(row: PromotionReferenceRow, locale: string): ApprovedOfferRo
 }
 
 async function boundedPages(
-  kind: PromotionPagedReferenceKind,
+  request: OperationalCatalogRuntime["request"], kind: PromotionPagedReferenceKind,
   purpose?: PromotionOfferPurpose,
 ): Promise<PromotionReferenceRow[]> {
   const results = await Promise.all(
     Array.from({ length: BOUNDED_PAGES }, (_, index) =>
-      loadPromotionReferencePage(kind, "", index + 1, undefined, purpose).then((page) => page.rows).catch(() => [] as PromotionReferenceRow[])),
+      loadPromotionReferencePage(kind, "", index + 1, undefined, purpose, request).then((page) => page.rows).catch(() => [] as PromotionReferenceRow[])),
   );
   const byId = new Map<string, PromotionReferenceRow>();
   results.forEach((batch) => batch.forEach((row) => { if (!byId.has(row.id)) byId.set(row.id, row); }));
   return [...byId.values()];
 }
 
-async function loadOfferRows(search: string, page: number, locale: string): Promise<{ rows: ApprovedOfferRow[]; total: number }> {
+async function loadOfferRows(search: string, page: number, locale: string, request: OperationalCatalogRuntime["request"]): Promise<{ rows: ApprovedOfferRow[]; total: number }> {
   try {
-    const result = await loadPromotionReferencePage("offer", search, page, undefined, "sale");
+    const result = await loadPromotionReferencePage("offer", search, page, undefined, "sale", request);
     return { rows: result.rows.map((row) => offerRowOf(row, locale)), total: result.total };
   } catch {
     return { rows: [], total: 0 };
   }
 }
 
-export async function configureOperationalCatalog(runtime: OperationalCatalogRuntime): Promise<void> {
+export async function loadOperationalCatalog(runtime: OperationalCatalogRuntime): Promise<ApprovedCatalogSnapshot | null> {
   const [sellerRows, categoryRows, brandRows, marketRows, variantRows, saleOfferRows, giftOfferRows] = await Promise.all([
-    boundedPages("seller"),
-    boundedPages("category"),
-    boundedPages("brand"),
-    boundedPages("market"),
-    boundedPages("variant"),
-    boundedPages("offer", "sale"),
-    boundedPages("offer", "gift"),
+    boundedPages(runtime.request, "seller"),
+    boundedPages(runtime.request, "category"),
+    boundedPages(runtime.request, "brand"),
+    boundedPages(runtime.request, "market"),
+    boundedPages(runtime.request, "variant"),
+    boundedPages(runtime.request, "offer", "sale"),
+    boundedPages(runtime.request, "offer", "gift"),
   ]);
 
   const sellerEntries = sellerRows.map(entryOf);
@@ -190,9 +190,9 @@ export async function configureOperationalCatalog(runtime: OperationalCatalogRun
 
   // A superseded run (newer runtime or campaign already applied) must not overwrite the provider
   // with stale server rows; the workspace rerender guard alone cannot prevent this mutation.
-  if (runtime.isCancelled?.()) return;
+  if (runtime.isCancelled?.()) return null;
 
-  configureApprovedCatalog({
+  return createApprovedCatalogSnapshot({
     operational: true,
     sellers: sellerEntries,
     categories: categoryEntries,
@@ -202,8 +202,8 @@ export async function configureOperationalCatalog(runtime: OperationalCatalogRun
     customerGroups,
     fieldOptions,
     offerRows: () => firstSaleOfferRows,
-    queryOfferRows: (search, page, locale) => loadOfferRows(search, page, locale),
-    giftSelectionAdapter: createOperationalGiftSelectionAdapter,
+    queryOfferRows: (search, page, locale) => loadOfferRows(search, page, locale, runtime.request),
+    giftSelectionAdapter: () => createOperationalGiftSelectionAdapter(runtime.request),
     partnerSearchRequest: runtime.request,
   });
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useState } from "react";
 import { Button, Field, MessageBox, MoneyInput } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
@@ -8,7 +9,6 @@ import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { previewBundleDefinition } from "./preview-model-set-price.ts";
-import { PREVIEW_SELLERS } from "./catalog.ts";
 import { scopedPriceAvailable, scopedPriceDraft, scopedPriceKey, scopedPriceValid, scopedRewardPriceMap, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 
@@ -18,6 +18,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   reward: PreviewReward; scope?: PreviewItemScope; scopeState?: ItemScopeResolutionState; currency: string; currencyLabel: string;
   decimalPlaces?: number; sellerId?: string | null; onChange: (reward: PreviewReward) => void; onInvalidChange?: (invalid: boolean) => void;
 }) {
+  const { PREVIEW_SELLERS } = useApprovedCatalog();
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const fmt = new Intl.NumberFormat(registry.locale.culture);

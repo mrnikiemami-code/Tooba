@@ -2,6 +2,7 @@
 
 /** TOOBA-S11-A BENEFITS-V2 — one unified Benefits workspace (list + catalog + transactional editor). */
 
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, MessageBox, ToastRegion } from "../../../design-system";
 import { CircleDollarSign, Gift, Layers, Percent, ShieldAlert, Star, Tag, Truck, Wallet } from "lucide-react";
@@ -10,7 +11,6 @@ import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-m
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { PREVIEW_SHARED_BUNDLE } from "./preview-model-final-preview.ts";
 import { PREVIEW_GIFT_HARNESS_LABEL, previewGiftIsV2 } from "./preview-gift-candidates.ts";
-import { PREVIEW_OFFERS } from "./catalog.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewConditionNode, PreviewLocale } from "./preview-model.ts";
 import type { PreviewMessages } from "./preview-i18n.ts";
@@ -100,6 +100,7 @@ export function PreviewBenefitsWorkspace({
   onItemScopeChange?: (scope: PreviewItemScope) => void;
   onEditorInvalidChange?: (invalid: boolean) => void;
 }) {
+  const { PREVIEW_OFFERS } = useApprovedCatalog();
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;

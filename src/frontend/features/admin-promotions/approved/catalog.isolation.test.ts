@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createApprovedCatalogSnapshot, catalogForScope } from "./catalog-snapshot.ts";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -57,10 +58,12 @@ test("preview route composes the single approved screen, not a route-local dupli
   const page = fs.readFileSync(
     path.join(feRoot, "app/admin/promotions/design-preview/page.tsx"), "utf8");
   assert.match(page, /features\/admin-promotions/);
-  assert.match(page, /PromotionDesignPreviewScreen/);
+  assert.match(page, /PromotionDesignPreviewWorkspace/);
+  const workspace = fs.readFileSync(path.join(feRoot, "app/admin/promotions/design-preview/preview-workspace.tsx"), "utf8");
+  assert.match(workspace, /PromotionDesignPreviewScreen/);
   assert.doesNotMatch(page, /from ["']\.\/design-preview-screen\.tsx["']/,
     "preview route must not import a route-local screen copy");
-  assert.match(page, /import ["']\.\/preview-fixtures\.ts["']/,
+  assert.match(workspace, /from ["']\.\/preview-fixtures\.ts["']/,
     "preview fixtures stay local to the preview route");
 
   assert.equal(
@@ -68,12 +71,21 @@ test("preview route composes the single approved screen, not a route-local dupli
     false, "the duplicate route-local screen must not exist");
 });
 
-test("superseded operational catalog runs do not mutate the provider", () => {
-  const source = fs.readFileSync(
-    path.join(feRoot, "features/admin-promotions/operational/operational-catalog.ts"), "utf8");
-  // The cancellation guard must run right before the provider is mutated, not only around the rerender.
-  const cancel = source.indexOf("if (runtime.isCancelled?.()) return;");
-  const mutate = source.indexOf("configureApprovedCatalog({\n    operational: true");
-  assert.ok(cancel > 0 && mutate > 0 && cancel < mutate,
-    "isCancelled guard must precede the provider mutation");
+test("independent snapshots never share preview or actor data", () => {
+  const fixture = createApprovedCatalogSnapshot({ sellers: [{ id: "sample", labels: {} }] });
+  const a = createApprovedCatalogSnapshot({ operational: true, sellers: [{ id: "a", labels: {} }],
+    customerGroups: [{ id: "group-a", labels: {} }], fieldOptions: { membershipTier: [{ id: "a-tier", labels: {} }] } });
+  const b = createApprovedCatalogSnapshot({ operational: true, sellers: [{ id: "b", labels: {} }] });
+  assert.equal(a.PREVIEW_SELLERS[0]?.id, "a");
+  assert.equal(b.PREVIEW_SELLERS[0]?.id, "b");
+  assert.equal(fixture.PREVIEW_SELLERS[0]?.id, "sample");
+  assert.deepEqual(b.PREVIEW_CAMPAIGNS, []);
+  const runtimeA = {}, runtimeB = {};
+  const loaded = { runtime: runtimeA, campaignId: "one", catalog: a, failed: false };
+  assert.equal(catalogForScope(loaded, runtimeB, "one"), null, "old actor is rejected immediately");
+  assert.equal(catalogForScope(loaded, runtimeA, "one"), a);
+  const next = catalogForScope(loaded, runtimeA, "two");
+  assert.deepEqual(next?.PREVIEW_CUSTOMER_GROUPS, []);
+  assert.deepEqual(next?.previewFieldOptions("membershipTier"), []);
+  assert.deepEqual(a.PREVIEW_CUSTOMER_GROUPS.map(row => row.id), ["group-a"]);
 });
