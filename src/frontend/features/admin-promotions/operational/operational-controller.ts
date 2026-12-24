@@ -13,15 +13,15 @@ import {
 import {
   CampaignCustomerApiError,
   createCampaignCustomerSelectionApi,
-  type CampaignCustomerCommitted,
+  campaignCustomerMatchingQuery,
   type CampaignCustomerOwner,
 } from "../api/campaign-customer-selection-api.ts";
 import {
   createCampaignCustomerTreeApi,
-  type CampaignCustomerTreeDefinition,
   type CampaignCustomerTreeSnapshot,
 } from "../api/campaign-customer-tree-api.ts";
-import { createCampaignContractApi } from "../api/campaign-contract-api.ts";
+import { createCampaignContractApi, type CampaignContractSnapshot } from "../api/campaign-contract-api.ts";
+import type { CampaignWorkspaceOpenedCustomerSet, CampaignWorkspaceCustomerSelection, CampaignWorkspaceRuleEdit } from "../api/campaign-workspace-api.ts";
 import type { PromotionReferenceRow } from "../api/condition-reference-api.ts";
 import {
   createCommercialCampaignApi,
@@ -62,6 +62,14 @@ export type OperationalRuntime = {
   now?: () => string;
 };
 
+type OpenedWorkspace = {
+  contract: CampaignContractSnapshot;
+  rules: readonly CampaignConditionRule[];
+  customerSets: readonly CampaignWorkspaceOpenedCustomerSet[];
+  directMembers: ReadonlyMap<string, readonly string[]>;
+};
+type OperationalOpenResult = WorkspaceOpenResult & { opened?: OpenedWorkspace };
+
 export class OperationalMappingError extends Error {
   readonly issues: string[];
   constructor(issues: readonly string[]) {
@@ -88,14 +96,17 @@ async function readAllRules(api: CampaignConditionApi, campaignId: string): Prom
 }> {
   const rules: CampaignConditionRule[] = [];
   let campaignRevision = 0;
+  let total = -1;
   let page = 1;
   for (;;) {
     const result = await api.readRules(campaignId, page);
+    if (page === 1) { campaignRevision = result.campaignRevision; total = result.totalCount; }
+    if (result.campaignRevision !== campaignRevision || result.totalCount !== total) throw new OperationalMappingError(["contract.stale"]);
     rules.push(...result.rows);
-    campaignRevision = result.campaignRevision;
-    if (result.rows.length === 0 || rules.length >= result.totalCount) break;
-    if (++page > 10000) break;
+    if (rules.length === total) break;
+    if (result.rows.length === 0 || rules.length > total || ++page > 10000) throw new OperationalMappingError(["contract.stale"]);
   }
+  if (new Set(rules.map(rule => rule.promotionId)).size !== rules.length) throw new OperationalMappingError(["contract.stale"]);
   return { rules, campaignRevision };
 }
 
@@ -188,7 +199,9 @@ async function readDirectCustomers(
       const session = await api.begin(newUuid(), snapshot.campaignRevision, entry.setRevision);
       sessionId = session.sessionId;
       revision = session.revision;
-      result.set(node.id, await readSelectedCustomerIds(api, sessionId, revision));
+      const members = await readSelectedCustomerIds(api, sessionId, revision);
+      if (members.length !== entry.memberCount) throw new OperationalMappingError(["customer.readback-incomplete"]);
+      result.set(node.id, members);
     } finally {
       if (sessionId) await api.cancel(sessionId, revision).catch(() => undefined);
     }
@@ -227,7 +240,7 @@ function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
 
 export async function loadOperationalCampaign(
   runtime: OperationalRuntime, campaignId: string,
-): Promise<WorkspaceOpenResult> {
+): Promise<OperationalOpenResult> {
   try {
     const commercialApi = createCommercialCampaignApi(runtime.owner, runtime.request, runtime.authenticatedSellerPartyId);
     const contractApi = createCampaignContractApi(runtime.owner, runtime.request);
@@ -239,6 +252,8 @@ export async function loadOperationalCampaign(
       treeApi.snapshot(),
     ]);
     const rulePage = await readAllRules(conditionApi, campaignId);
+    if (commercial.sellerPartyId !== contract.sellerPartyId || commercial.revision !== contract.campaignRevision || customerTree.campaignRevision !== contract.campaignRevision
+        || rulePage.campaignRevision !== contract.campaignRevision) throw new OperationalMappingError(["contract.stale"]);
     const trees: RuleTreeRead[] = [];
     for (const rule of rulePage.rules) trees.push(await readFullTree(conditionApi, rule));
 
@@ -267,6 +282,14 @@ export async function loadOperationalCampaign(
     ]);
     const lookup = buildReferenceLookup({ offers, products, variants, sellers, brands, categories, bundles, markets });
     const directMembers = await readDirectCustomers(runtime, campaignId, customerTree);
+    const finalRules = await readAllRules(conditionApi, campaignId);
+    const versionKey = (rules: readonly CampaignConditionRule[]) => JSON.stringify(rules.map(rule => [rule.promotionId, rule.versionId, rule.revision]));
+    if (finalRules.campaignRevision !== contract.campaignRevision || versionKey(finalRules.rules) !== versionKey(rulePage.rules))
+      throw new OperationalMappingError(["contract.stale"]);
+    const customerSets = [...customerTree.committed.values()].map(row => ({
+      side: row.side, criterionId: row.criterionId, selectionSetId: row.selectionSetId ?? null,
+      setRevision: row.setRevision, memberCount: row.memberCount,
+    }));
     const assembled = assembleOperationalCampaign({
       commercial,
       contract,
@@ -276,7 +299,8 @@ export async function loadOperationalCampaign(
       reverse: buildReverseOptions(lookup),
       labelOf: lookup.labelOf,
     });
-    return { campaign: assembled.campaign, issues: assembled.issues.map(issue => issue.code) };
+    return { campaign: assembled.campaign, issues: assembled.issues.map(issue => issue.code),
+      opened: { contract, rules: rulePage.rules, customerSets, directMembers } };
   } catch (error) {
     return { campaign: null, issues: issuesOf(error) };
   }
@@ -312,7 +336,7 @@ export async function listOperationalCampaigns(runtime: OperationalRuntime): Pro
 
 export async function createOperationalCampaign(
   runtime: OperationalRuntime, name: string,
-): Promise<WorkspaceOpenResult> {
+): Promise<OperationalOpenResult> {
   try {
     const commercialApi = createCommercialCampaignApi(runtime.owner, runtime.request, runtime.authenticatedSellerPartyId);
     const finalName = (name ?? "").trim() || "New campaign";
@@ -328,72 +352,29 @@ export async function createOperationalCampaign(
 
 /* ————————————————————— persistence ————————————————————— */
 
-function definitionSignature(definition: CampaignCustomerTreeDefinition | null): string {
-  if (!definition) return "";
-  const nodes = [...definition.nodes]
-    .map(node => ({
-      id: node.id, parentId: node.parentId, side: node.side, sortOrder: node.sortOrder,
-      kind: node.kind, operator: node.operator,
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
-  return JSON.stringify({ mode: definition.mode, nodes });
-}
-
-async function syncDirectCustomerSelection(
-  runtime: OperationalRuntime, campaignId: string, criterion: DirectCustomerCriterion,
-): Promise<number | null> {
-  const api = createCampaignCustomerSelectionApi({
-    campaignId, owner: runtime.owner, side: criterion.side, criterionId: criterion.criterionId,
-  }, runtime.request);
-  const entry: CampaignCustomerCommitted = await api.committed();
-  const target = [...new Set(criterion.customerIds.map(id => id.toLowerCase()))];
-  const session = await api.begin(newUuid(), entry.campaignRevision, entry.setRevision);
-  let revision = session.revision;
-  try {
-    const current = new Set(await readSelectedCustomerIds(api, session.sessionId, revision));
+async function planCustomerSelections(
+  runtime: OperationalRuntime, campaignId: string, opened: OpenedWorkspace, criteria: readonly DirectCustomerCriterion[],
+): Promise<CampaignWorkspaceCustomerSelection[]> {
+  return Promise.all(criteria.map(async criterion => {
+    const target = [...new Set(criterion.customerIds.map(id => id.toLowerCase()))];
+    const existing = opened.customerSets.find(row => row.criterionId === criterion.criterionId && row.side === criterion.side);
+    const current = opened.directMembers.get(criterion.criterionId) ?? [];
+    const preserve = Boolean(existing && !criterion.selectAll && current.length === target.length
+      && target.every(id => current.includes(id)));
+    const edit: CampaignWorkspaceCustomerSelection = {
+      criterionId: criterion.criterionId, side: criterion.side, preserve, customerIds: preserve ? [] : target,
+    };
     if (criterion.selectAll) {
-      // The frozen predicate replaces prior membership: clear, apply explicit rows, then union
-      // the server-verified all-matching snapshot confirmed by its own count and fingerprint.
-      if (current.size > 0) {
-        const cleared = await api.clear(session.sessionId, revision, newUuid());
-        revision = cleared.revision;
-      }
-      for (let index = 0; index < target.length; index += 200) {
-        const updated = await api.delta(session.sessionId, revision, newUuid(), target.slice(index, index + 200), []);
-        revision = updated.revision;
-      }
-      const query = {
-        page: 1, pageSize: 20, sorts: [],
-        search: criterion.selectAll.search ?? "",
-        filters: criterion.selectAll.filters,
-        advancedFilter: criterion.selectAll.advancedFilter,
-      };
+      const api = createCampaignCustomerSelectionApi({ campaignId, owner: runtime.owner, side: criterion.side, criterionId: criterion.criterionId }, runtime.request);
+      const query = { page: 1, pageSize: 20, sorts: [], search: criterion.selectAll.search ?? "",
+        filters: criterion.selectAll.filters, advancedFilter: criterion.selectAll.advancedFilter };
       const preview = await api.preview(query);
-      const selected = await api.selectAll(session.sessionId, revision, newUuid(), query, preview);
-      revision = selected.revision;
-      const confirmed = await api.confirm(session.sessionId, revision);
-      return confirmed.committedCampaignRevision ?? null;
+      if (criterion.selectAllCount !== undefined && preview.matchingCount !== criterion.selectAllCount)
+        throw new OperationalMappingError(["customer.matching-changed"]);
+      edit.matching = { query: campaignCustomerMatchingQuery(query), expectedMatchingCount: preview.matchingCount, fingerprint: preview.fingerprint };
     }
-    const targetSet = new Set(target);
-    const add = target.filter(id => !current.has(id));
-    const remove = [...current].filter(id => !targetSet.has(id));
-    if (add.length === 0 && remove.length === 0) {
-      await api.cancel(session.sessionId, revision).catch(() => undefined);
-      return null;
-    }
-    for (let index = 0; index < Math.max(add.length, remove.length); index += 200) {
-      const addChunk = add.slice(index, index + 200);
-      const removeChunk = remove.slice(index, index + 200);
-      if (addChunk.length === 0 && removeChunk.length === 0) break;
-      const updated = await api.delta(session.sessionId, revision, newUuid(), addChunk, removeChunk);
-      revision = updated.revision;
-    }
-    const confirmed = await api.confirm(session.sessionId, revision);
-    return confirmed.committedCampaignRevision ?? null;
-  } catch (error) {
-    await api.cancel(session.sessionId, revision).catch(() => undefined);
-    throw error;
-  }
+    return edit;
+  }));
 }
 
 type PreviewRuleShape = NonNullable<PreviewCampaign["rules"]>[number];
@@ -426,12 +407,6 @@ function ruleNameOf(campaign: PreviewCampaign, previewRule: PreviewRuleShape, co
   return fallback.slice(0, 256);
 }
 
-type RuleTreePlan = {
-  appendRuleName: string | null;
-  appendRoot: CampaignConditionReplacementNode | null;
-  steps: { rule: CampaignConditionRule; root: CampaignConditionReplacementNode }[];
-};
-
 function buildRuleRoot(
   campaign: PreviewCampaign, previewRule: PreviewRule, ownerSellerId: string | null,
   members: ScopeSetMembers,
@@ -448,76 +423,36 @@ function buildRuleRoot(
   return mapped.root;
 }
 
-// Preflight: read every server rule + item-scope membership and map each tree BEFORE any write,
-// so a later mapping failure can never leave earlier writes committed.
-function planRuleTrees(
-  conditionApi: CampaignConditionApi, campaignId: string, campaign: PreviewCampaign,
-  contractName: string, ownerSellerId: string | null,
-): Promise<RuleTreePlan> {
-  return (async () => {
-    const rulePage = await readAllRules(conditionApi, campaignId);
-    const previewRules = campaign.rules ?? [];
-    const serverRules = rulePage.rules;
-    let appendRuleName: string | null = null;
-    let appendRoot: CampaignConditionReplacementNode | null = null;
-    const steps: RuleTreePlan["steps"] = [];
-    for (let index = 0; index < previewRules.length; index += 1) {
-      const previewRule = previewRules[index]!;
-      const serverRule = serverRules.find(rule => rule.promotionId === previewRule.id.toLowerCase());
-      if (!serverRule) {
-        // A brand-new campaign's first rule is created during commit; validate and stage its root now.
-        if (index === 0 && appendRuleName === null && serverRules.length === 0) {
-          appendRuleName = ruleNameOf(campaign, previewRule, contractName);
-          appendRoot = buildRuleRoot(campaign, previewRule, ownerSellerId, {});
-          continue;
-        }
-        throw new OperationalMappingError(["rule.missing"]);
-      }
-      const members = await readScopeSetMembers(conditionApi, serverRule, previewRule);
-      steps.push({ rule: serverRule, root: buildRuleRoot(campaign, previewRule, ownerSellerId, members) });
-    }
-    return { appendRuleName, appendRoot, steps };
-  })();
-}
-
-async function commitRuleTrees(
-  runtime: OperationalRuntime, conditionApi: CampaignConditionApi, campaignId: string,
-  plan: RuleTreePlan, startRevision: number,
-): Promise<number> {
-  let campaignRevision = startRevision;
-  const steps = [...plan.steps];
-  if (plan.appendRuleName !== null && plan.appendRoot !== null) {
-    const appended = await conditionApi.appendRule(campaignId, plan.appendRuleName, campaignRevision);
-    campaignRevision = appended.campaignRevision;
-    steps.unshift({ rule: appended.rule, root: plan.appendRoot });
-  }
-  for (const step of steps) {
-    await conditionApi.replaceTree(step.rule.promotionId, {
-      versionId: step.rule.versionId,
-      expectedRevision: step.rule.revision,
-      locale: runtime.locale,
-      root: step.root,
-    });
-  }
-  return campaignRevision;
+// Map the exact opened version; the owning command validates its concurrency token again.
+async function planRuleTree(
+  runtime: OperationalRuntime, conditionApi: CampaignConditionApi, opened: OpenedWorkspace,
+  campaign: PreviewCampaign, contractName: string, ownerSellerId: string | null,
+): Promise<CampaignWorkspaceRuleEdit> {
+  const previewRules = campaign.rules ?? [];
+  if (previewRules.length !== 1 || opened.rules.length > 1) throw new OperationalMappingError(["rule.missing"]);
+  const previewRule = previewRules[0]!;
+  const serverRule = opened.rules[0];
+  if (serverRule && serverRule.promotionId !== previewRule.id.toLowerCase()) throw new OperationalMappingError(["rule.missing"]);
+  const members = serverRule ? await readScopeSetMembers(conditionApi, serverRule, previewRule) : {};
+  return {
+    promotionId: serverRule?.promotionId ?? null, versionId: serverRule?.versionId ?? null,
+    expectedVersionRevision: serverRule?.revision ?? null, name: ruleNameOf(campaign, previewRule, contractName),
+    locale: runtime.locale, root: buildRuleRoot(campaign, previewRule, ownerSellerId, members),
+  };
 }
 
 export async function saveOperationalCampaign(
-  runtime: OperationalRuntime, campaign: PreviewCampaign, description: string | undefined,
-): Promise<WorkspaceOpenResult> {
+  runtime: OperationalRuntime, campaign: PreviewCampaign, description: string | undefined, opened?: OpenedWorkspace,
+): Promise<OperationalOpenResult> {
   try {
     const campaignId = campaign.id;
     if (!isGuid(campaignId)) throw new OperationalMappingError(["campaign.id-invalid"]);
     const contractApi = createCampaignContractApi(runtime.owner, runtime.request);
     const conditionApi = createCampaignConditionApi(runtime.owner, runtime.request);
-    const treeApi = createCampaignCustomerTreeApi({ campaignId, owner: runtime.owner }, runtime.request);
-
-    // Bind every write to the revision the draft was opened at. An external edit since then is a
-    // hard conflict, never a silent overwrite of newer server state with a stale draft.
-    const openedRevision = campaign.version;
-    const contract = await contractApi.read(campaignId);
+    if (!opened || opened.contract.campaignId !== campaignId || opened.contract.campaignRevision !== campaign.version)
+      throw new OperationalMappingError(["contract.stale"]);
+    const contract = opened.contract;
     if (contract.lifecycle !== "draft") throw new OperationalMappingError(["contract.not-draft"]);
-    if (contract.campaignRevision !== openedRevision) throw new OperationalMappingError(["contract.stale"]);
 
     // The record owner is fixed by the authorized route scope at creation; the draft contract carries
     // no owner field, so an edited owner can never be persisted here. Reject the change instead of
@@ -554,34 +489,19 @@ export async function saveOperationalCampaign(
     );
     if (!mappedContract.ok) throw new OperationalMappingError(mappedContract.issues.map(issue => issue.code));
 
-    // Stage the full rule-tree replacement (reads + mapping) before any write.
-    const rulePlan = await planRuleTrees(conditionApi, campaignId, campaign, mappedContract.contractName, ownerSellerId);
-
-    // ————— commit phase: every step advances the shared campaign concurrency revision —————
-    let campaignRevision = openedRevision;
-    const currentTree = await treeApi.read();
-    if (currentTree.campaignRevision !== campaignRevision) throw new OperationalMappingError(["contract.stale"]);
-    if (definitionSignature(currentTree.definition) !== definitionSignature(customerMapped.definition)) {
-      const savedTree = await treeApi.save(campaignRevision, customerMapped.definition);
-      campaignRevision = savedTree.campaignRevision;
-    }
-    for (const criterion of customerMapped.directCriteria) {
-      const committed = await syncDirectCustomerSelection(runtime, campaignId, criterion);
-      if (committed !== null) campaignRevision = committed;
-    }
-    campaignRevision = await commitRuleTrees(runtime, conditionApi, campaignId, rulePlan, campaignRevision);
-
-    await contractApi.save(campaignId, {
-      expectedRevision: campaignRevision,
-      name: mappedContract.contractName,
-      effectiveFrom: mappedContract.effectiveFrom,
-      effectiveTo: mappedContract.effectiveTo,
-      market: contract.market,
-      document: mappedContract.document,
-      profile: mappedContract.profile,
+    const rule = await planRuleTree(runtime, conditionApi, opened, campaign, mappedContract.contractName, ownerSellerId);
+    const customerSelections = await planCustomerSelections(runtime, campaignId, opened, customerMapped.directCriteria);
+    const saved = await contractApi.saveWorkspace(campaignId, {
+      expectedRevision: contract.campaignRevision, openedRevisionId: contract.revisionId,
+      name: mappedContract.contractName, effectiveFrom: mappedContract.effectiveFrom,
+      effectiveTo: mappedContract.effectiveTo, market: contract.market, document: mappedContract.document,
+      profile: mappedContract.profile, customerTree: customerMapped.definition, openedCustomerSets: opened.customerSets,
+      customerSelections, rule,
     });
-
-    return { ...await loadOperationalCampaign(runtime, campaignId), writeCommitted: true };
+    const reread = await loadOperationalCampaign(runtime, campaignId);
+    if (reread.campaign && reread.campaign.version !== saved.campaignRevision)
+      return { campaign: reread.campaign, issues: [...reread.issues, "contract.stale"], writeCommitted: true };
+    return { ...reread, writeCommitted: true };
   } catch (error) {
     return { campaign: null, issues: issuesOf(error) };
   }
@@ -635,6 +555,15 @@ export function createPromotionWorkspaceController(
     campaigns: [] as PreviewCampaign[],
   };
   let listToken = 0;
+  const openedEdits = new Map<string, OpenedWorkspace>();
+  function register(result: OperationalOpenResult): WorkspaceOpenResult {
+    const { opened, ...publicResult } = result;
+    if (!opened || !result.campaign || result.issues.length) return publicResult;
+    const editToken = newUuid();
+    openedEdits.set(editToken, opened);
+    if (openedEdits.size > 8) openedEdits.delete(openedEdits.keys().next().value!);
+    return { ...publicResult, editToken };
+  }
 
   async function refreshList(): Promise<void> {
     const token = ++listToken;
@@ -676,7 +605,7 @@ export function createPromotionWorkspaceController(
       state.openStatus = "loading";
       state.openError = null;
       notify?.();
-      const result = await loadOperationalCampaign(runtime, campaignId);
+      const result = register(await loadOperationalCampaign(runtime, campaignId));
       state.openStatus = result.campaign ? "ready" : "error";
       state.openError = result.campaign ? null : result.issues.join(" • ");
       notify?.();
@@ -686,18 +615,19 @@ export function createPromotionWorkspaceController(
       state.openStatus = "loading";
       state.openError = null;
       notify?.();
-      const result = await createOperationalCampaign(runtime, name);
+      const result = register(await createOperationalCampaign(runtime, name));
       state.openStatus = result.campaign ? "ready" : "error";
       state.openError = result.campaign ? null : result.issues.join(" • ");
       notify?.();
       if (result.campaign || result.writeCommitted) await refreshList();
       return result;
     },
-    async saveCampaign(campaign: PreviewCampaign, description: string | undefined): Promise<WorkspaceOpenResult> {
+    async saveCampaign(campaign: PreviewCampaign, description: string | undefined, editToken?: string | null): Promise<WorkspaceOpenResult> {
       state.saving = true;
       state.saveError = null;
       notify?.();
-      const result = await saveOperationalCampaign(runtime, campaign, description);
+      const result = register(await saveOperationalCampaign(runtime, campaign, description, editToken ? openedEdits.get(editToken) : undefined));
+      if (editToken && result.writeCommitted) openedEdits.delete(editToken);
       state.saving = false;
       state.saveError = result.campaign ? null : result.issues.join(" • ");
       notify?.();

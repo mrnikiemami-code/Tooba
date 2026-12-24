@@ -1,5 +1,5 @@
-import { CampaignCustomerApiError, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
-import { commercialCampaignCollectionPath } from "./commercial-campaign-api.ts";
+import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
+import type { CampaignWorkspaceSaveInput } from "./campaign-workspace-api.ts";
 
 export type CampaignContractLifecycle =
   | "draft" | "confirmed" | "published" | "active" | "expired" | "withdrawn" | "superseded";
@@ -294,11 +294,33 @@ function readSnapshot(raw: unknown): CampaignContractSnapshot {
 }
 
 /** Authorized S11 campaign contract client; the Host resolves identity, supplier and partner facts, never the client. */
+function normalizeSaveInput(input: CampaignContractSaveInput) {
+  if (!count(input.expectedRevision) || input.expectedRevision < 1
+      || typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 256
+      || !instant(input.effectiveFrom)
+      || (input.effectiveTo !== null && (!instant(input.effectiveTo)
+        || Date.parse(input.effectiveTo) <= Date.parse(input.effectiveFrom)))
+      || (input.market !== null && (typeof input.market !== "string" || !input.market.trim()
+        || input.market.trim().length > 16))) throw new RangeError("invalid-campaign-contract-input");
+  const document = readDocument(input.document);
+  const profile = input.profile == null ? null : readProfile(input.profile);
+  if (profile !== null && profile.names !== null) {
+    for (const [key, value] of Object.entries(profile.names)) {
+      if (!localeKey.test(key) || key.length > 32 || value.length > 200) return invalid();
+    }
+  }
+  return {
+    expectedRevision: input.expectedRevision, name: input.name.trim(),
+    effectiveFrom: new Date(input.effectiveFrom).toISOString(),
+    effectiveTo: input.effectiveTo === null ? null : new Date(input.effectiveTo).toISOString(),
+    market: input.market === null ? null : input.market.trim(), document, profile,
+  };
+}
+
 export function createCampaignContractApi(owner: CampaignCustomerOwner, request: Request) {
-  const base = commercialCampaignCollectionPath(owner);
   const contractPath = (campaignId: string) => {
     if (!guid(campaignId)) throw new RangeError("invalid-campaign-id");
-    return base + "/" + campaignId.toLowerCase() + "/contract";
+    return campaignCustomerTreePath({ campaignId: campaignId.toLowerCase(), owner }).replace(/\/customer-targeting$/, "/contract");
   };
   async function send(path: string, init: RequestInit) {
     let response: Response;
@@ -322,31 +344,21 @@ export function createCampaignContractApi(owner: CampaignCustomerOwner, request:
       return snapshot;
     },
     async save(campaignId: string, input: CampaignContractSaveInput): Promise<CampaignContractSnapshot> {
-      if (!count(input.expectedRevision) || input.expectedRevision < 1
-          || typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 256
-          || !instant(input.effectiveFrom)
-          || (input.effectiveTo !== null && (!instant(input.effectiveTo)
-            || Date.parse(input.effectiveTo) <= Date.parse(input.effectiveFrom)))
-          || (input.market !== null && (typeof input.market !== "string" || !input.market.trim()
-            || input.market.trim().length > 16))) throw new RangeError("invalid-campaign-contract-input");
-      const document = readDocument(input.document);
-      const profile = input.profile == null ? null : readProfile(input.profile);
-      if (profile !== null && profile.names !== null) {
-        for (const [key, value] of Object.entries(profile.names)) {
-          if (!localeKey.test(key) || key.length > 32 || value.length > 200) return invalid();
-        }
-      }
-      const body = {
-        expectedRevision: input.expectedRevision, name: input.name.trim(),
-        effectiveFrom: new Date(input.effectiveFrom).toISOString(),
-        effectiveTo: input.effectiveTo === null ? null : new Date(input.effectiveTo).toISOString(),
-        market: input.market === null ? null : input.market.trim(), document, profile,
-      };
+      const body = normalizeSaveInput(input);
       const snapshot = readSnapshot(await send(contractPath(campaignId), {
         method: "PUT", headers, body: JSON.stringify(body),
       }));
       if (snapshot.campaignId !== campaignId.toLowerCase() || snapshot.revisionId === null
           || snapshot.campaignRevision !== input.expectedRevision + 1 || snapshot.lifecycle !== "draft") return invalid();
+      return snapshot;
+    },
+    async saveWorkspace(campaignId: string, input: CampaignWorkspaceSaveInput): Promise<CampaignContractSnapshot> {
+      const body = { ...input, ...normalizeSaveInput(input) };
+      const snapshot = readSnapshot(await send(contractPath(campaignId) + "/workspace", {
+        method: "PUT", headers, body: JSON.stringify(body),
+      }));
+      if (snapshot.campaignId !== campaignId.toLowerCase() || snapshot.revisionId === null
+          || snapshot.campaignRevision <= input.expectedRevision || snapshot.lifecycle !== "draft") return invalid();
       return snapshot;
     },
     async transition(campaignId: string, input: CampaignContractTransitionInput): Promise<CampaignContractTransitionResult> {

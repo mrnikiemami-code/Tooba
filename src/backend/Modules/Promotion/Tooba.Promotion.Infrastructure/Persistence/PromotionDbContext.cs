@@ -3,6 +3,7 @@ using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Domain.Merchandising;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Storage;
 using Tooba.Persistence;
 
 
@@ -18,6 +19,9 @@ public sealed class PromotionDbContext : DbContext
     /// schema اختصاصی Promotion.
     /// </summary>
     public const string Schema = "promotion";
+
+    // Set only by the owning workspace command transaction; not an EF entity/property mapping.
+    internal IDbContextTransaction? ActiveCampaignWorkspaceTransaction { get; set; }
 
     /// <summary>
     /// DbContext را با گزینه‌های Host می‌سازد.

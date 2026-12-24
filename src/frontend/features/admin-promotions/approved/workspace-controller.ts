@@ -13,6 +13,8 @@ export type WorkspaceOpenResult = {
   issues: string[];
   /** The owning server acknowledged a write, even when its independent reread fails. */
   writeCommitted?: true;
+  /** Opaque controller-owned identity of the exact opened edit snapshot. */
+  editToken?: string;
 };
 
 export interface PromotionWorkspaceController {
@@ -33,7 +35,7 @@ export interface PromotionWorkspaceController {
   reloadList(): void;
   openCampaign(campaignId: string): Promise<WorkspaceOpenResult>;
   createCampaign(name: string): Promise<WorkspaceOpenResult>;
-  saveCampaign(campaign: PreviewCampaign, description: string | undefined): Promise<WorkspaceOpenResult>;
+  saveCampaign(campaign: PreviewCampaign, description: string | undefined, editToken?: string | null): Promise<WorkspaceOpenResult>;
   /** Authorized draft → confirmed transition through the real campaign contract; publish/activation stay gated. */
   confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult>;
   clearSaveError(): void;

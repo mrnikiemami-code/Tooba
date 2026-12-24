@@ -27,6 +27,7 @@ internal static class CampaignContractEndpoints
     {
         group.MapGet(item + "/contract", Get).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPut(item + "/contract", Save).WithMetadata(new CampaignCustomerRouteAuthority(owner));
+        group.MapPut(item + "/contract/workspace", SaveWorkspace).WithMetadata(new CampaignCustomerRouteAuthority(owner));
         group.MapPost(item + "/contract/transitions", Transition)
             .WithMetadata(new CampaignCustomerRouteAuthority(owner));
     }
@@ -45,6 +46,13 @@ internal static class CampaignContractEndpoints
         return api.From(await sender.Send(new SaveCampaignContractDraftCommand(authorized.Scope.Campaign,
             body.ExpectedRevision, body.Name, body.EffectiveFrom, body.EffectiveTo, body.Market, body.Document,
             body.Profile), token));
+    }
+
+    private static async Task<IResult> SaveWorkspace(Guid campaignId, CampaignWorkspaceSaveInput body, ISender sender,
+        CampaignCustomerAccess access, ApiResponseFactory api, HttpContext context, CancellationToken token)
+    {
+        var authorized = await access.RequireAsync(context, campaignId, true, token);
+        return api.From(await sender.Send(new SaveCampaignWorkspaceCommand(authorized.Scope, authorized.Grant, body), token));
     }
 
     private static async Task<IResult> Transition(Guid campaignId, TransitionCampaignContractBody body,

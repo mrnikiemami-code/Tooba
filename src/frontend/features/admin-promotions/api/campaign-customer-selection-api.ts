@@ -102,7 +102,7 @@ function idsWithin(ids: readonly string[], max: number) {
     throw new RangeError("invalid-campaign-customer-id-batch");
 }
 
-function queryBody(query: GridServerQuery) {
+export function campaignCustomerMatchingQuery(query: GridServerQuery) {
   if (!Number.isSafeInteger(query.page) || query.page < 1 || query.page > Math.floor(2147483647 / 20) || !Number.isSafeInteger(query.pageSize)
       || query.pageSize < 1 || query.pageSize > 20) throw new RangeError("invalid-campaign-customer-page");
   return toHostGridQuery(query);
@@ -157,7 +157,7 @@ export function createCampaignCustomerSelectionApi(scope: CampaignCustomerScope,
     async get(id: string) { return readSession(await send(route(id)), id); },
     async page(id: string, expectedRevision: number, query: GridServerQuery, selectedOnly: boolean) {
       const data = record(await send(route(id, selectedOnly ? "/selected/query" : "/candidates/query"), {
-        expectedRevision, query: queryBody(query),
+        expectedRevision, query: campaignCustomerMatchingQuery(query),
       }));
       if (data.sessionRevision !== expectedRevision || data.page !== query.page || data.pageSize !== query.pageSize
           || !count(data.totalCount) || !Array.isArray(data.rows) || data.rows.length > query.pageSize
@@ -191,14 +191,14 @@ export function createCampaignCustomerSelectionApi(scope: CampaignCustomerScope,
       return mutation(id, "/delta", { expectedRevision, operationId, add, remove });
     },
     async preview(query: GridServerQuery) {
-      const data = record(await send("/matching/preview", queryBody(query)));
+      const data = record(await send("/matching/preview", campaignCustomerMatchingQuery(query)));
       if (!count(data.matchingCount) || !fingerprint(data.fingerprint)) return invalid();
       return { matchingCount: data.matchingCount, fingerprint: data.fingerprint };
     },
     async selectAll(id: string, expectedRevision: number, operationId: string, query: GridServerQuery,
       preview: { matchingCount: number; fingerprint: string }) {
       if (!guid(operationId) || !count(preview.matchingCount) || !fingerprint(preview.fingerprint)) throw new RangeError("invalid-operation");
-      return mutation(id, "/select-all", { expectedRevision, operationId, query: queryBody(query),
+      return mutation(id, "/select-all", { expectedRevision, operationId, query: campaignCustomerMatchingQuery(query),
         expectedMatchingCount: preview.matchingCount, confirmedFingerprint: preview.fingerprint });
     },
     async clear(id: string, expectedRevision: number, operationId: string) {

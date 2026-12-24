@@ -12,7 +12,6 @@ import type { PreviewCampaign } from "../approved/preview-model-campaign.ts";
 import { confirmOperationalCampaign } from "./operational-controller.ts";
 
 const CAMPAIGN = "10000000-0000-0000-0000-000000000011";
-const SELLER = "10000000-0000-0000-0000-000000000012";
 const REVISION = "10000000-0000-0000-0000-000000000013";
 const BENEFIT = "10000000-0000-0000-0000-000000000014";
 const PLAN = "10000000-0000-0000-0000-000000000015";
@@ -59,7 +58,7 @@ function host(lifecycle: { value: string }) {
     if (contract && !contract[2] && (method === "GET" || method === undefined)) {
       return respond(snapshot(lifecycle.value, revision.value));
     }
-    if (/\/customer-targeting\/tree$/.test(path)) return respond(treeDefinition());
+    if (/\/customer-targeting\/tree$/.test(path)) return respond(treeDefinition(revision.value));
     const rule = /\/promotion-campaigns\/[0-9a-f-]+\/rules\?/.test(path);
     if (rule) return respond({ rows: [], totalCount: 0, campaignRevision: revision.value });
     // Single commercial campaign draft (contract read strips the /customer-targeting suffix).
@@ -87,7 +86,7 @@ function host(lifecycle: { value: string }) {
 
 function snapshot(lifecycle: string, campaignRevision: number) {
   return {
-    campaignId: CAMPAIGN, sellerPartyId: SELLER, name: "Campaign", effectiveFrom: "2026-01-01T00:00:00Z",
+    campaignId: CAMPAIGN, sellerPartyId: null, name: "Campaign", effectiveFrom: "2026-01-01T00:00:00Z",
     effectiveTo: null, campaignRevision, revisionId: REVISION, revisionNumber: 1, contractVersion: 1,
     lifecycle, market: null, currency: "IRR", participationDeadline: null,
     termsFingerprint: "a".repeat(64), createdAt: "2026-01-01T00:00:00Z",
@@ -106,12 +105,12 @@ function snapshot(lifecycle: string, campaignRevision: number) {
   };
 }
 
-function treeDefinition() {
+function treeDefinition(campaignRevision: number) {
   const includeRoot = "20000000-0000-0000-0000-000000000001";
   const excludeRoot = "20000000-0000-0000-0000-000000000002";
   return {
     mode: "all",
-    campaignRevision: 2,
+    campaignRevision,
     definition: {
       mode: "all",
       nodes: [

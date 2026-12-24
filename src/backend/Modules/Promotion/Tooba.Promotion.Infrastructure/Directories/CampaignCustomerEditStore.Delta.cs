@@ -5,6 +5,7 @@ using Tooba.Order.Contracts.Admin;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -57,7 +58,7 @@ internal sealed partial class CampaignCustomerEditStore
         if (operationId == Guid.Empty || expectedRevision < 1) Invalid();
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
         RequireCampaignScope(scope, grant, campaign);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);

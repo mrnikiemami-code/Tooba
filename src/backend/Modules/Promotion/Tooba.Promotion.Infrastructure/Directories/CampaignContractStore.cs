@@ -51,7 +51,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     {
         if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty
             || scope.OwnerSellerId == Guid.Empty) Invalid();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
         var revision = await db.Set<CampaignContractRevision>().AsNoTracking()
             .Where(x => x.CampaignId == campaign.CampaignId)
@@ -109,7 +109,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
 
         try
         {
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+            await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.Serializable, token);
             var campaign = await RequireCampaignAsync(scope, true, token);
             if (campaign.Revision != expectedRevision)
                 throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);

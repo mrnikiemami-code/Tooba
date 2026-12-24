@@ -603,6 +603,10 @@ public sealed class CampaignContractStoreTests
         db.ChangeTracker.Clear();
     }
 
+    // Reuse these controlled authoritative facts in the DEV PostgreSQL workspace rollback test.
+    internal static ICampaignContractStore WorkspaceContractStore(PromotionDbContext db) => Store(db, new Facts());
+    internal static CampaignContractDocument WorkspaceDocument() => Document(PercentageBenefit(Guid.NewGuid(), 1000));
+
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
             facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver(),

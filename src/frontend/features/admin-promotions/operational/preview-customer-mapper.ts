@@ -35,6 +35,7 @@ export type DirectCustomerCriterion = {
   customerIds: readonly string[];
   /** Frozen predicate for an all-matching selection, resolved authoritatively by the server at save. */
   selectAll?: AppGridSelectionFilterSnapshot;
+  selectAllCount?: number;
 };
 
 export type CustomerMappingSuccess = {
@@ -54,7 +55,7 @@ const rootId = (side: CampaignCustomerSide, id: string): string => isGuid(id) ? 
 const directCriterionId = (ruleId: string, side: CampaignCustomerSide): string =>
   isGuid(ruleId) ? ruleId.toLowerCase() : deterministicGuid(side === "exclude" ? "customer-direct-exclude" : "customer-direct", ruleId);
 
-type ExtractedRuleValues = { ok: true; ids: string[]; selectAll?: AppGridSelectionFilterSnapshot } | { ok: false; issue: string };
+type ExtractedRuleValues = { ok: true; ids: string[]; selectAll?: AppGridSelectionFilterSnapshot; selectAllCount?: number } | { ok: false; issue: string };
 
 function filterSnapshotOf(raw: unknown): AppGridSelectionFilterSnapshot | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -76,10 +77,15 @@ function filterSnapshotOf(raw: unknown): AppGridSelectionFilterSnapshot | null {
 function customerRuleValues(value: unknown): ExtractedRuleValues {
   const raw: string[] = [];
   let selectAll: AppGridSelectionFilterSnapshot | undefined;
+  let selectAllCount: number | undefined;
   const marker = (entry: Record<string, unknown>): { ok: true } | { ok: false; issue: string } => {
     if (selectAll) return { ok: false, issue: "customer.invalid-value" };
     const snapshot = filterSnapshotOf(entry.filterSnapshot);
     if (!snapshot) return { ok: false, issue: "customer.select-all-invalid" };
+    if (entry.selectedCount !== undefined) {
+      if (typeof entry.selectedCount !== "number" || !Number.isSafeInteger(entry.selectedCount) || entry.selectedCount < 0 || entry.selectedCount > 500_000) return { ok: false, issue: "customer.select-all-invalid" };
+      selectAllCount = entry.selectedCount;
+    }
     selectAll = snapshot;
     return { ok: true };
   };
@@ -111,7 +117,7 @@ function customerRuleValues(value: unknown): ExtractedRuleValues {
   }
   const ids = [...new Set(raw)];
   if (ids.length === 0 && !selectAll) return { ok: false, issue: "customer.empty-values" };
-  return selectAll ? { ok: true, ids, selectAll } : { ok: true, ids };
+  return selectAll ? { ok: true, ids, selectAll, selectAllCount } : { ok: true, ids };
 }
 
 function audienceRuleValues(rule: PreviewCustomerRule): { ok: true; ids: string[] } | { ok: false; issue: string } {
@@ -127,7 +133,7 @@ function directRuleValues(rule: PreviewCustomerRule): ExtractedRuleValues {
   if (!extracted.ok) return extracted;
   if (extracted.ids.some(id => !isGuid(id))) return { ok: false, issue: "customer.customer-identity-required" };
   const ids = extracted.ids.map(id => id.toLowerCase());
-  return extracted.selectAll ? { ok: true, ids, selectAll: extracted.selectAll } : { ok: true, ids };
+  return extracted.selectAll ? { ok: true, ids, selectAll: extracted.selectAll, selectAllCount: extracted.selectAllCount } : { ok: true, ids };
 }
 
 class CustomerTreeBuilder {
@@ -206,7 +212,7 @@ class CustomerTreeBuilder {
         sort += 1;
         this.directCriteria.push({
           criterionId, operator: rule.operator === "notIn" ? "not_in" : "in", side, customerIds: values.ids,
-          ...(values.selectAll ? { selectAll: values.selectAll } : {}),
+          ...(values.selectAll ? { selectAll: values.selectAll, selectAllCount: values.selectAllCount } : {}),
         });
         continue;
       }

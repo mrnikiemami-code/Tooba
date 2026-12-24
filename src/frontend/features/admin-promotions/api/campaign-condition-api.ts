@@ -1,4 +1,4 @@
-import { CampaignCustomerApiError, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
+import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 import { commercialCampaignCollectionPath } from "./commercial-campaign-api.ts";
 
 export type CampaignConditionFact =
@@ -161,10 +161,10 @@ export function campaignConditionOwnerPaths(owner: CampaignCustomerOwner): Campa
 
 /** Typed S11 campaign rule, condition-tree and selection-set client; all authority stays on the Host. */
 export function createCampaignConditionApi(owner: CampaignCustomerOwner, request: (path: string, init: RequestInit) => Promise<Response>) {
-  const { campaigns, promotions } = campaignConditionOwnerPaths(owner);
+  const { promotions } = campaignConditionOwnerPaths(owner);
   const campaignPath = (campaignId: string) => {
     if (!guid(campaignId)) throw new RangeError("invalid-campaign-id");
-    return campaigns + "/" + campaignId.toLowerCase();
+    return campaignCustomerTreePath({ campaignId: campaignId.toLowerCase(), owner }).replace(/\/customer-targeting$/, "");
   };
   const promotionPath = (promotionId: string) => {
     if (!guid(promotionId)) throw new RangeError("invalid-promotion-id");

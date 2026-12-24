@@ -11,6 +11,8 @@ using Tooba.Persistence;
 using Tooba.Promotion.Application.Promotions.Commands;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
+using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Infrastructure.Directories;
 using Tooba.Promotion.Infrastructure.Persistence;
@@ -39,6 +41,69 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly string Fingerprint = new('A', 64);
     private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
+    public async Task Workspace_rolls_back_customer_selection_rule_and_contract_after_downstream_fault()
+    {
+        await using var f = await Fixture.CreateAsync(2);
+        await using var writer = f.Open();
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero));
+        var ids = new WorkspaceTestIds();
+        var guard = new TestGuard();
+        // This existing campaign is already seeded; the unused seller/scalar/reference admissions
+        // cannot be invoked by this empty group / explicit customer selection fixture.
+        var campaigns = new PromotionCampaignDraftStore(writer, clock, ids, guard, null!);
+        var rules = new PromotionConditionTreeStore(writer, clock, ids, guard, null!, null!, null!);
+        var contracts = new FaultAfterContractSave(CampaignContractStoreTests.WorkspaceContractStore(writer), writer);
+        var handler = new SaveCampaignWorkspaceCommandHandler(new CampaignWorkspaceTransaction(writer),
+            contracts, campaigns, rules, f.CreateStore(writer), new CampaignCustomerMatchingSource(f.Directory, campaigns), ids);
+        var input = new CampaignWorkspaceSaveInput(1, null, "Workspace rollback", clock.UtcNow, null, "IR",
+            CampaignContractStoreTests.WorkspaceDocument(), null, f.Tree, [],
+            [new("include", f.Criterion, false, [Id(1)])],
+            new(null, null, null, "Workspace rule", "en-US", new("all", null, null, false)));
+        var result = await handler.Handle(new(f.Scope, f.Grant, input), Ct);
+        Assert.True(result.IsFailure);
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, result.FirstError.Code);
+        Assert.True(contracts.ReachedAfterRealSave); // not a preflight rejection
+
+        await using var independent = f.Open();
+        Assert.Equal(1L, (await independent.Set<CommercialCampaign>().AsNoTracking()
+            .SingleAsync(x => x.CampaignId == f.CampaignId, Ct)).Revision);
+        Assert.False(await independent.Set<CampaignCustomerTargetTree>().AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+        Assert.False(await independent.Set<CampaignCustomerSelectionSet>().AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+        Assert.False(await independent.Set<CampaignCustomerEditSession>().AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+        Assert.False(await independent.Promotions.AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+        Assert.False(await independent.Set<CampaignContractRevision>().AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+    }
+
+    private sealed class WorkspaceTestIds : IIdGenerator
+    {
+        public Guid NewId() => Guid.NewGuid();
+    }
+
+    private sealed class FaultAfterContractSave(ICampaignContractStore inner, PromotionDbContext db) : ICampaignContractStore
+    {
+        public bool ReachedAfterRealSave { get; private set; }
+        public Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token) =>
+            inner.GetAsync(scope, token);
+        public async Task<CampaignContractSnapshot> SaveDraftAsync(PromotionCampaignScope scope, long expectedRevision,
+            string name, DateTimeOffset from, DateTimeOffset? to, string? market, CampaignContractDocument document,
+            CancellationToken token, CampaignContractProfile? profile = null)
+        {
+            Assert.True(await db.Set<CampaignCustomerSelectionSet>().AnyAsync(x => x.CampaignId == scope.CampaignId, token));
+            Assert.True(await db.Promotions.AnyAsync(x => x.CampaignId == scope.CampaignId, token));
+            var result = await inner.SaveDraftAsync(scope, expectedRevision, name, from, to, market, document, token, profile);
+            Assert.NotNull(result.RevisionId);
+            ReachedAfterRealSave = true;
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        }
+        public Task<CampaignContractTransitionResult> TransitionAsync(PromotionCampaignScope scope, long expectedRevision,
+            Guid revisionId, string nextStatus, string? reason, Guid? actorPartyId, CancellationToken token) =>
+            inner.TransitionAsync(scope, expectedRevision, revisionId, nextStatus, reason, actorPartyId, token);
+        public Task<CampaignParticipationTerms?> GetParticipationTermsAsync(Guid campaignId, long revisionNumber, CancellationToken token) =>
+            inner.GetParticipationTermsAsync(campaignId, revisionNumber, token);
+    }
 
     [CampaignCustomerProviderFact]
     [Trait("Evidence", "PromotionPostgres")]

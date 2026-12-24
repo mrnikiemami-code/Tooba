@@ -5,6 +5,7 @@ using Tooba.CustomerAudience.Contracts.Dtos;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
@@ -20,7 +21,7 @@ internal sealed partial class CampaignCustomerEditStore
         var normalized = CampaignCustomerTargetTree.Validate(definition);
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
         RequireCampaignScope(scope, grant, campaign);
         if (campaign.Revision != expectedCampaignRevision) Conflict();
@@ -69,7 +70,7 @@ internal sealed partial class CampaignCustomerEditStore
         CampaignCustomerDirectoryGrant grant, CancellationToken token)
     {
         CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
         RequireCampaignScope(scope, grant, campaign);
         var tree = await db.Set<CampaignCustomerTargetTree>().AsNoTracking()
@@ -84,7 +85,7 @@ internal sealed partial class CampaignCustomerEditStore
     {
         CampaignCustomerDirectoryGrantPolicy.Require(scope, grant);
         if (criterionId == Guid.Empty || side is not ("include" or "exclude")) Invalid();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
         RequireCampaignScope(scope, grant, campaign);
         await RequireCriterionAsync(campaign.CampaignId, "direct_customer", side, criterionId, token);

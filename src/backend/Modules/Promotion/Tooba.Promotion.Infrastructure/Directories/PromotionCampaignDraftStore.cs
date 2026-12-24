@@ -90,7 +90,7 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
                      .Where(x => x.Entity.CampaignId == scope.CampaignId).ToArray())
             entry.State = EntityState.Detached;
 
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.ReadCommitted, token);
         CommercialCampaign? campaign = null;
         PromotionDefinition? rule = null;
         PromotionVersion? version = null;
@@ -132,7 +132,7 @@ internal sealed class PromotionCampaignDraftStore(PromotionDbContext db, IClock 
         int pageSize, CancellationToken token)
     {
         if (page is < 1 or > 100000 || pageSize is < 1 or > 20) Invalid();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
         var baseQuery = from rule in db.Promotions.AsNoTracking()
                         join version in db.Set<PromotionVersion>().AsNoTracking()

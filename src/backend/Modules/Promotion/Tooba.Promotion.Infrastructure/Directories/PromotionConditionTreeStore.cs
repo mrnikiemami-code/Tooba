@@ -24,7 +24,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         if (db.ChangeTracker.HasChanges() || input?.Root is null || string.IsNullOrWhiteSpace(input.Locale)
             || input.Locale.Length > 32 || expectedRevision < 1) Invalid();
 
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.Serializable, token);
         PromotionVersion? version = null;
         try
         {

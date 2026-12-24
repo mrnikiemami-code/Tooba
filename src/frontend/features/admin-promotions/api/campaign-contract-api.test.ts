@@ -63,7 +63,7 @@ test("contract paths bind each owner scope and roundtrip explicit document shape
   const read = await api.read(campaignId);
   assert.equal(read.revisionId, revisionId);
   assert.equal(read.document!.benefits[0].percentageBps, 1000);
-  assert.equal(calls[0].path, "/v1/admin/promotion-campaigns/seller/" + seller + "/" + campaignId + "/contract");
+  assert.equal(calls[0].path, "/v1/admin/promotion-campaigns/" + campaignId + "/seller/" + seller + "/contract");
 
   const saved = await api.save(campaignId, {
     expectedRevision: 2, name: " Campaign v2 ", effectiveFrom: "2026-12-22T13:30:00+03:30",
@@ -75,7 +75,7 @@ test("contract paths bind each owner scope and roundtrip explicit document shape
   assert.equal(body.effectiveFrom, "2026-12-22T10:00:00.000Z");
   assert.equal(body.market, "IR");
   assert.deepEqual(Object.keys(body.document.benefits[0]).length, 40);
-  assert.equal(calls[1].path, "/v1/admin/promotion-campaigns/seller/" + seller + "/" + campaignId + "/contract");
+  assert.equal(calls[1].path, "/v1/admin/promotion-campaigns/" + campaignId + "/seller/" + seller + "/contract");
 
   const platform = createCampaignContractApi({ kind: "platform" }, async () => json(snapshot()));
   await platform.read(campaignId);
@@ -130,4 +130,34 @@ test("contract client fails closed on mismatched revision receipts, foreign camp
   }), RangeError);
   const broken = createCampaignContractApi({ kind: "platform" }, async () => json(snapshot({ revisionId: null })));
   await assert.rejects(broken.read(campaignId), (e: unknown) => e instanceof CampaignCustomerApiError && e.status === 0);
+});
+
+test("workspace sends one owning PUT with opened rule and customer revisions on the canonical admin-seller path", async () => {
+  const calls: { path: string; init: RequestInit }[] = [];
+  const api = createCampaignContractApi({ kind: "admin-seller", sellerPartyId: seller }, async (path, init) => {
+    calls.push({ path, init });
+    return json(snapshot({ campaignRevision: 5 }));
+  });
+  const rule = {
+    promotionId: benefitId, versionId: revisionId, expectedVersionRevision: 7, name: "Rule",
+    locale: "fa-IR", root: { groupOperator: "all", targetFact: null, comparisonOperator: null, includeDescendants: false,
+      scalar: null, referenceSet: null, qualifyingQuantity: null },
+  };
+  const customerTree = { mode: "all" as const, nodes: [
+    { id: "10000000-0000-0000-0000-000000000021", parentId: null, side: "include" as const, sortOrder: 0, kind: "group" as const, operator: "all" as const },
+    { id: "10000000-0000-0000-0000-000000000022", parentId: null, side: "exclude" as const, sortOrder: 0, kind: "group" as const, operator: "any" as const },
+  ] };
+  const saved = await api.saveWorkspace(campaignId, {
+    expectedRevision: 2, openedRevisionId: revisionId, name: "Campaign",
+    effectiveFrom: "2026-12-22T10:00:00Z", effectiveTo: null, market: "IR", document: document(),
+    customerTree, openedCustomerSets: [], customerSelections: [], rule,
+  });
+  assert.equal(saved.campaignRevision, 5);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.method, "PUT");
+  assert.equal(calls[0].path, "/v1/admin/promotion-campaigns/" + campaignId + "/seller/" + seller + "/contract/workspace");
+  const body = JSON.parse(String(calls[0].init.body));
+  assert.equal(body.expectedRevision, 2);
+  assert.equal(body.openedRevisionId, revisionId);
+  assert.deepEqual(body.rule, rule);
 });

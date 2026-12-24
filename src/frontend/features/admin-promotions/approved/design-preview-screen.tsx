@@ -121,6 +121,7 @@ export function PromotionDesignPreviewScreen({
   const [scopeRetryToken, setScopeRetryToken] = useState(0);
   const serial = useRef(1);
   const initial = useRef("");
+  const openedEditToken = useRef<string | null>(null);
   const m = previewMessages(locale);
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
   const lang = previewLocaleLanguageId(locale);
@@ -140,10 +141,10 @@ export function PromotionDesignPreviewScreen({
   });
 
 
-  const applyOpened = useCallback((row: PreviewCampaign, nextMode: "edit" | "view", issues?: readonly string[]) => {
+  const applyOpened = useCallback((row: PreviewCampaign, nextMode: "edit" | "view", issues?: readonly string[], editToken?: string) => {
     const copy = previewCloneCampaign(row);
     if (ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
-    initial.current = JSON.stringify(copy);
+    initial.current = JSON.stringify(copy); openedEditToken.current = editToken ?? null;
     setLimitsInvalid({});
     setDraft(copy);
     const historicalMultiple = Array.isArray(copy.rules) && copy.rules.length !== 1;
@@ -171,7 +172,7 @@ export function PromotionDesignPreviewScreen({
       setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
       return;
     }
-    applyOpened(result.campaign, nextMode, result.issues);
+    applyOpened(result.campaign, nextMode, result.issues, result.editToken);
     onCampaignOpened?.(result.campaign.id);
   }, [controller, applyOpened, locale, onCampaignOpened]);
 
@@ -333,7 +334,7 @@ export function PromotionDesignPreviewScreen({
           setNotice(promotionPreviewOwnerText(locale, result.writeCommitted ? "operationalWriteReadbackFailed" : "operationalOpenError"));
           return;
         }
-        applyOpened(result.campaign, "edit", result.issues);
+        applyOpened(result.campaign, "edit", result.issues, result.editToken);
         onCampaignOpened?.(result.campaign.id);
       });
       return;
@@ -466,7 +467,7 @@ export function PromotionDesignPreviewScreen({
       if (controller.saving) return;
       setBusy(true);
       setNotice(promotionPreviewOwnerText(locale, "operationalSaving"));
-      void controller.saveCampaign({ ...draft, description }, description).then((result) => {
+      void controller.saveCampaign({ ...draft, description }, description, openedEditToken.current).then((result) => {
         setBusy(false);
         if (!result.campaign) {
           if (result.writeCommitted) { setDraft(null); setScreen("campaigns"); }

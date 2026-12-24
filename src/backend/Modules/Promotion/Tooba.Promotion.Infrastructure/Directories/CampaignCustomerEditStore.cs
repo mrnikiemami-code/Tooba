@@ -48,7 +48,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
             || (side != CampaignCustomerSelectionSet.Include && side != CampaignCustomerSelectionSet.Exclude)) Invalid();
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
         RequireCampaignScope(scope, grant, campaign);
         // Opportunistic cleanup of at most one expired edit, in the already locked campaign.
@@ -103,7 +103,7 @@ internal sealed partial class CampaignCustomerEditStore : ICampaignCustomerEditS
         if (expectedRevision < 1) Invalid();
         await guard.EnsureCanMutateAsync(token);
         EnsureClean();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.ReadCommitted, token);
         var campaign = await RequireCampaignAsync(scope, true, token);
         RequireCampaignScope(scope, grant, campaign);
         var session = await RequireBoundSessionAsync(scope, grant, sessionId, token);
