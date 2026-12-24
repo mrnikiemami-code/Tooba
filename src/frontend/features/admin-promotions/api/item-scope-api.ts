@@ -119,7 +119,10 @@ const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const isItemScopeGuid = (value: unknown): value is string =>
   typeof value === "string" && guidPattern.test(value) && value !== "00000000-0000-0000-0000-000000000000";
 
-export function itemScopeBase(scope: BenefitOfferSelectionScope): string {
+export type ItemScopeApiScope = BenefitOfferSelectionScope | { kind: "seller-self" };
+
+export function itemScopeBase(scope: ItemScopeApiScope): string {
+  if (scope.kind === "seller-self") return "/v1/seller/promotion-item-scopes";
   return scope.kind === "seller"
     ? "/v1/admin/promotion-item-scopes/seller/" + scope.sellerPartyId
     : "/v1/admin/promotion-item-scopes";
@@ -204,7 +207,7 @@ function readMatched(value: unknown): ItemScopeMatchedResult {
 }
 
 export async function resolveItemScope(
-  scope: BenefitOfferSelectionScope,
+  scope: ItemScopeApiScope,
   payload: { currency: string; locale: string; scope: ItemScopeSpecPayload; strictlyAbovePrice?: number | null },
   options: { signal?: AbortSignal; request?: RequestFn } = {},
 ): Promise<ItemScopeResolveResult> {
@@ -239,7 +242,7 @@ function readRoster(value: unknown): ItemScopeSellerRosterResult {
 }
 
 export async function queryItemScopeMatched(
-  scope: BenefitOfferSelectionScope,
+  scope: ItemScopeApiScope,
   payload: { currency: string; locale: string; scope: ItemScopeSpecPayload; search?: string; page: number },
   options: { signal?: AbortSignal; request?: RequestFn } = {},
 ): Promise<ItemScopeMatchedResult> {
@@ -253,7 +256,7 @@ export async function queryItemScopeMatched(
 
 /** Authoritative bounded roster of the exact distinct eligible sellers for the authored scope (admin read-only). */
 export async function queryItemScopeSellerRoster(
-  scope: BenefitOfferSelectionScope,
+  scope: ItemScopeApiScope,
   payload: { currency: string; locale: string; scope: ItemScopeSpecPayload; search?: string; page: number },
   options: { signal?: AbortSignal; request?: RequestFn } = {},
 ): Promise<ItemScopeSellerRosterResult> {
@@ -321,7 +324,7 @@ function readPage(value: unknown, query: ItemScopeSelectionQuery): ItemScopeSele
   return { ids: p.ids as string[], totalCount: p.totalCount, revision: p.revision };
 }
 
-export function createItemScopeSelectionApi(scope: BenefitOfferSelectionScope, request: RequestFn = defaultRequest) {
+export function createItemScopeSelectionApi(scope: ItemScopeApiScope, request: RequestFn = defaultRequest) {
   const base = itemScopeBase(scope) + "/selections";
   async function send(method: "GET" | "POST", path: string, body?: unknown): Promise<unknown> {
     let response: Response;

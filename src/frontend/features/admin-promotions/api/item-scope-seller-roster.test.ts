@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ItemScopeRequestError,
+  itemScopeBase,
   queryItemScopeSellerRoster,
   type ItemScopeSpecPayload,
 } from "./item-scope-api.ts";
@@ -62,4 +63,10 @@ test("roster adapter surfaces a non-enumerable scope status (memory-kind) withou
   assert.equal(result.status, "invalid");
   assert.deepEqual(result.issueCodes, ["scope-not-enumerable"]);
   assert.equal(result.rows.length, 0);
+});
+
+test("item scope uses canonical platform, admin-seller and authenticated seller routes", () => {
+  assert.equal(itemScopeBase({ kind: "platform" }), "/v1/admin/promotion-item-scopes");
+  assert.equal(itemScopeBase({ kind: "seller", sellerPartyId: SELLER }), "/v1/admin/promotion-item-scopes/seller/" + SELLER);
+  assert.equal(itemScopeBase({ kind: "seller-self" }), "/v1/seller/promotion-item-scopes");
 });

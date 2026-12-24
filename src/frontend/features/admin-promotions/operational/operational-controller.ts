@@ -23,6 +23,7 @@ import {
 import { createCampaignContractApi, type CampaignContractSnapshot } from "../api/campaign-contract-api.ts";
 import type { CampaignWorkspaceOpenedCustomerSet, CampaignWorkspaceCustomerSelection, CampaignWorkspaceRuleEdit } from "../api/campaign-workspace-api.ts";
 import type { PromotionReferenceRow } from "../api/condition-reference-api.ts";
+import { createItemScopeSelectionApi, type ItemScopeApiScope } from "../api/item-scope-api.ts";
 import {
   createCommercialCampaignApi,
   type CommercialCampaignDraft,
@@ -83,7 +84,10 @@ const newUuid = (): string => globalThis.crypto.randomUUID();
 
 function issuesOf(error: unknown): string[] {
   if (error instanceof OperationalMappingError) return error.issues;
-  if (error instanceof CampaignCustomerApiError) return [error.code || `admin.http.${error.status}`];
+  if (error instanceof CampaignCustomerApiError) {
+    const code = error.code || `admin.http.${error.status}`;
+    return code === "promotion.authoring.revision_conflict" ? [code, "contract.stale"] : [code];
+  }
   if (error instanceof RangeError) return [error.message || "invalid-input"];
   if (error instanceof Error) return [error.message || "operational.failed"];
   return ["operational.failed"];
@@ -126,18 +130,23 @@ async function readAllChildren(
 
 async function readCommittedMemberIds(
   api: CampaignConditionApi, promotionId: string, versionId: string, selectionSetId: string,
+  expectedCount: number, expectedRevision: number | null,
 ): Promise<string[]> {
-  if (!isGuid(selectionSetId)) return [];
-  const ids: string[] = [];
+  if (!isGuid(selectionSetId) || expectedCount < 1 || expectedCount > MAX_INLINE_SCOPE_SET_MEMBERS
+      || expectedRevision === null) throw new OperationalMappingError(["scope.members-unresolved"]);
+  const ids = new Set<string>();
   let after: string | null = null;
-  for (;;) {
+  for (let read = 0; read < expectedCount; read++) {
     const page = await api.readCommittedMembers(promotionId, versionId, selectionSetId.toLowerCase(), after);
-    ids.push(...page.referenceIds);
-    if (!page.nextCursor || page.nextCursor === after || page.referenceIds.length === 0
-        || ids.length >= page.totalCount) break;
+    if (page.totalCount !== expectedCount || page.revision !== expectedRevision || page.referenceIds.length === 0)
+      throw new OperationalMappingError(["scope.members-unresolved"]);
+    for (const id of page.referenceIds) ids.add(id.toLowerCase());
+    if (ids.size > expectedCount) throw new OperationalMappingError(["scope.members-unresolved"]);
+    if (ids.size === expectedCount && !page.nextCursor) return [...ids];
+    if (!page.nextCursor || page.nextCursor === after) break;
     after = page.nextCursor;
   }
-  return [...new Set(ids)];
+  throw new OperationalMappingError(["scope.members-unresolved"]);
 }
 
 async function readFullTree(api: CampaignConditionApi, rule: CampaignConditionRule): Promise<RuleTreeRead> {
@@ -161,7 +170,8 @@ async function readFullTree(api: CampaignConditionApi, rule: CampaignConditionRu
     }
     if (node.selectionSetId && node.memberCount > 0 && node.memberCount <= MAX_INLINE_SCOPE_SET_MEMBERS) {
       // Only bounded sets are downloaded; a large set stays server-owned and is resolved by reference.
-      members.set(node.nodeId, await readCommittedMemberIds(api, rule.promotionId, rule.versionId, node.selectionSetId));
+      members.set(node.nodeId, await readCommittedMemberIds(api, rule.promotionId, rule.versionId,
+        node.selectionSetId, node.memberCount, node.selectionSetRevision));
     }
   }
   return { root: top.root, children, members };
@@ -358,9 +368,9 @@ async function planCustomerSelections(
   return Promise.all(criteria.map(async criterion => {
     const target = [...new Set(criterion.customerIds.map(id => id.toLowerCase()))];
     const existing = opened.customerSets.find(row => row.criterionId === criterion.criterionId && row.side === criterion.side);
-    const current = opened.directMembers.get(criterion.criterionId) ?? [];
-    const preserve = Boolean(existing && !criterion.selectAll && current.length === target.length
-      && target.every(id => current.includes(id)));
+    const current = new Set(opened.directMembers.get(criterion.criterionId) ?? []);
+    const preserve = Boolean(existing && !criterion.selectAll && current.size === target.length
+      && target.every(id => current.has(id)));
     const edit: CampaignWorkspaceCustomerSelection = {
       criterionId: criterion.criterionId, side: criterion.side, preserve, customerIds: preserve ? [] : target,
     };
@@ -380,22 +390,60 @@ async function planCustomerSelections(
 type PreviewRuleShape = NonNullable<PreviewCampaign["rules"]>[number];
 
 async function readScopeSetMembers(
-  conditionApi: CampaignConditionApi, rule: CampaignConditionRule,
-  previewRule: PreviewRuleShape,
+  runtime: OperationalRuntime, previewRule: PreviewRuleShape,
+  ownerSellerId: string | null, currency: string, market: string | null,
 ): Promise<ScopeSetMembers> {
   const direct = previewRule.itemScope?.direct;
   if (!direct) return {};
-  const members: ScopeSetMembers = {};
-  const read = async (ref: { selectionSetId: string; memberCount: number } | null | undefined): Promise<string[] | null> => {
-    // Only bounded sets are downloaded into the browser; a large set stays server-owned and is adopted
-    // by reference on write, so its ids are never fetched or flattened (F07 scale boundary).
-    if (!ref || ref.memberCount <= 0 || ref.memberCount > MAX_INLINE_SCOPE_SET_MEMBERS || !isGuid(ref.selectionSetId)) return null;
-    return readCommittedMemberIds(conditionApi, rule.promotionId, rule.versionId, ref.selectionSetId);
+  const scope: ItemScopeApiScope = runtime.owner.kind === "seller"
+    ? { kind: "seller-self" }
+    : runtime.owner.kind === "admin-seller"
+      ? { kind: "seller", sellerPartyId: runtime.owner.sellerPartyId }
+      : { kind: "platform" };
+  const api = createItemScopeSelectionApi(scope, runtime.request);
+  const read = async (
+    ref: { selectionSetId: string; setRevision: number; memberCount: number } | null | undefined,
+    kind: "offer" | "product" | "variant",
+  ): Promise<string[] | null> => {
+    // A large set is adopted by reference inside the owning transaction. Only bounded sets
+    // are read, from their real source-set API, never from a condition membership endpoint.
+    if (!ref || ref.memberCount <= 0 || ref.memberCount > MAX_INLINE_SCOPE_SET_MEMBERS) return null;
+    if (!isGuid(ref.selectionSetId)) throw new OperationalMappingError(["scope.members-unresolved"]);
+    const requireSource = async () => {
+      const set = await api.getSet(ref.selectionSetId);
+      if (set.selectionSetId.toLowerCase() !== ref.selectionSetId.toLowerCase()
+          || (set.ownerSellerId ?? null) !== ownerSellerId || set.kind !== kind || set.currency !== currency
+          || (market !== null && set.market !== market)
+          || set.revision !== ref.setRevision || set.memberCount !== ref.memberCount)
+        throw new OperationalMappingError(["scope.members-unresolved"]);
+      return set;
+    };
+    const source = await requireSource();
+    const session = await api.begin(newUuid(), { selectionSetId: source.selectionSetId,
+      expectedSetRevision: source.revision, kind, currency });
+    try {
+      if (session.selectionSetId !== source.selectionSetId || session.baseSetRevision !== source.revision
+          || session.memberCount !== source.memberCount || session.state !== "editing")
+        throw new OperationalMappingError(["scope.members-unresolved"]);
+      const ids = new Set<string>();
+      for (let page = 1; page <= Math.ceil(source.memberCount / 20); page++) {
+        const result = await api.selected(session.sessionId, session.revision, { page, pageSize: 20, searchTerms: [] });
+        if (result.totalCount !== source.memberCount || result.revision !== session.revision)
+          throw new OperationalMappingError(["scope.members-unresolved"]);
+        for (const id of result.ids) ids.add(id.toLowerCase());
+      }
+      if (ids.size !== source.memberCount) throw new OperationalMappingError(["scope.members-unresolved"]);
+      await requireSource();
+      return [...ids];
+    } finally {
+      await api.cancel(session.sessionId, session.revision).catch(() => undefined);
+    }
   };
-  members.offerSet = await read(direct.offerSet);
-  members.productSet = await read(direct.productSet);
-  members.variantSet = await read(direct.variantSet);
-  members.serverSelection = await read(direct.serverSelection);
+  const members: ScopeSetMembers = {};
+  members.offerSet = await read(direct.offerSet, "offer");
+  members.productSet = await read(direct.productSet, "product");
+  members.variantSet = await read(direct.variantSet, "variant");
+  members.serverSelection = await read(direct.serverSelection, "offer");
   return members;
 }
 
@@ -425,15 +473,15 @@ function buildRuleRoot(
 
 // Map the exact opened version; the owning command validates its concurrency token again.
 async function planRuleTree(
-  runtime: OperationalRuntime, conditionApi: CampaignConditionApi, opened: OpenedWorkspace,
-  campaign: PreviewCampaign, contractName: string, ownerSellerId: string | null,
+  runtime: OperationalRuntime, opened: OpenedWorkspace,
+  campaign: PreviewCampaign, contractName: string, ownerSellerId: string | null, currency: string,
 ): Promise<CampaignWorkspaceRuleEdit> {
   const previewRules = campaign.rules ?? [];
   if (previewRules.length !== 1 || opened.rules.length > 1) throw new OperationalMappingError(["rule.missing"]);
   const previewRule = previewRules[0]!;
   const serverRule = opened.rules[0];
   if (serverRule && serverRule.promotionId !== previewRule.id.toLowerCase()) throw new OperationalMappingError(["rule.missing"]);
-  const members = serverRule ? await readScopeSetMembers(conditionApi, serverRule, previewRule) : {};
+  const members = await readScopeSetMembers(runtime, previewRule, ownerSellerId, currency, opened.contract.market);
   return {
     promotionId: serverRule?.promotionId ?? null, versionId: serverRule?.versionId ?? null,
     expectedVersionRevision: serverRule?.revision ?? null, name: ruleNameOf(campaign, previewRule, contractName),
@@ -448,7 +496,6 @@ export async function saveOperationalCampaign(
     const campaignId = campaign.id;
     if (!isGuid(campaignId)) throw new OperationalMappingError(["campaign.id-invalid"]);
     const contractApi = createCampaignContractApi(runtime.owner, runtime.request);
-    const conditionApi = createCampaignConditionApi(runtime.owner, runtime.request);
     if (!opened || opened.contract.campaignId !== campaignId || opened.contract.campaignRevision !== campaign.version)
       throw new OperationalMappingError(["contract.stale"]);
     const contract = opened.contract;
@@ -489,7 +536,7 @@ export async function saveOperationalCampaign(
     );
     if (!mappedContract.ok) throw new OperationalMappingError(mappedContract.issues.map(issue => issue.code));
 
-    const rule = await planRuleTree(runtime, conditionApi, opened, campaign, mappedContract.contractName, ownerSellerId);
+    const rule = await planRuleTree(runtime, opened, campaign, mappedContract.contractName, ownerSellerId, mappedContract.document.currency);
     const customerSelections = await planCustomerSelections(runtime, campaignId, opened, customerMapped.directCriteria);
     const saved = await contractApi.saveWorkspace(campaignId, {
       expectedRevision: contract.campaignRevision, openedRevisionId: contract.revisionId,

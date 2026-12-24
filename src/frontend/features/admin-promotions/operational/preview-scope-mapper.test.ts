@@ -135,3 +135,16 @@ test("F07: reverse reads a small committed set inline from its members", () => {
   assert.equal(scope.direct.offerSet ?? null, null, "small set reconstructs as inline offers, not a ref");
   assert.deepEqual(scope.direct.offers.map(offer => offer.id), [OFFER_1, OFFER_2, OFFER_3]);
 });
+
+test("F07: reverse refuses missing membership instead of silently reopening an empty direct scope", () => {
+  const group = node({ nodeId: GROUP, groupOperator: "any", nodeKind: "group" });
+  const leaf = node({
+    nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "leaf", predicateFact: "offer_id",
+    comparisonOperator: "in", memberCount: 3, selectionSetId: SMALL_SET, selectionSetRevision: 1,
+  });
+  const result = fromServerScopeNode(group, {
+    children: new Map([[GROUP, [leaf]]]),
+    members: new Map([[LEAF, [OFFER_1]]]),
+  });
+  assert.ok(result.issues.some(issue => issue.code === "scope.unsupported-server-scope"));
+});

@@ -404,7 +404,7 @@ function reverseDynamicNode(node: CampaignConditionNode, context: ReverseScopeCo
     const operator = reverseSelectionOperator(node.comparisonOperator);
     if (!operator) return null;
     const ids = context.members.get(node.nodeId) ?? [];
-    if (ids.length === 0 || (field === "category" && node.includeDescendants)) return null;
+    if (ids.length === 0 || ids.length !== node.memberCount || (field === "category" && node.includeDescendants)) return null;
     return previewLeaf(node.nodeId, field, operator, refsOf(ids, context.labelOf ?? (id => id)));
   }
   return null;
@@ -431,6 +431,7 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
       continue;
     }
     const ids = context.members.get(child.nodeId) ?? [];
+    if (ids.length !== child.memberCount) return null;
     if (child.predicateFact === "offer_id") direct.offers.push(...refsOf(ids, context.labelOf ?? (id => id)));
     else if (child.predicateFact === "product_id") direct.products.push(...refsOf(ids, context.labelOf ?? (id => id)));
     else if (child.predicateFact === "variant_id") direct.variants.push(...refsOf(ids, context.labelOf ?? (id => id)));
