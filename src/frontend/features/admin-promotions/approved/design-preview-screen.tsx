@@ -3,7 +3,7 @@
 import { useApprovedCatalog } from "./catalog-context.tsx";
 import { promotionCurrencyReferenceLabel } from "../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge, Button, Card, Field, Input } from "../../../design-system";
 import {
   PREVIEW_PATTERNS,
@@ -90,11 +90,11 @@ const TAB_KEYS = {
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
   controller,
-  onCampaignOpened,
+  onCampaignOpened, ownerScopeControl,
 }: {
   ownerContext?:PreviewOwnerContext;
   controller?: PromotionWorkspaceController;
-  onCampaignOpened?: (campaignId: string) => void;
+  onCampaignOpened?: (campaignId: string) => void; ownerScopeControl?: ReactNode;
 } = {}) {
   const catalog = useApprovedCatalog();
   const { PREVIEW_CAMPAIGNS, previewTemplateSeed } = catalog;
@@ -143,7 +143,7 @@ export function PromotionDesignPreviewScreen({
 
   const applyOpened = useCallback((row: PreviewCampaign, nextMode: "edit" | "view", issues?: readonly string[], editToken?: string) => {
     const copy = previewCloneCampaign(row);
-    if (ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
+    if (!operational && ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
     initial.current = JSON.stringify(copy); openedEditToken.current = editToken ?? null;
     setLimitsInvalid({});
     setDraft(copy);
@@ -156,7 +156,7 @@ export function PromotionDesignPreviewScreen({
       : "";
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
     setNotice([legacy, issueText].filter(Boolean).join(" • "));
-  }, [ownerContext, pm.legacyMultiRuleReadOnly, locale]);
+  }, [ownerContext, operational, pm.legacyMultiRuleReadOnly, locale]);
 
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     applyOpened(row, nextMode);
@@ -571,7 +571,7 @@ export function PromotionDesignPreviewScreen({
       ) : null}
 
       {!workspace && screen === "campaigns" ? (
-        <>
+        <>{ownerScopeControl}
           {controller && controller.listStatus === "loading" && listCampaigns.length === 0 ? (
             <p role="status" className="text-sm text-muted" data-testid="promotion-operational-list-loading">{promotionPreviewOwnerText(locale, "operationalListLoading")}</p>
           ) : controller && controller.listStatus === "error" ? (
@@ -673,7 +673,7 @@ export function PromotionDesignPreviewScreen({
                   messages={m}
                   onPatch={patch}
                   onDescriptionChange={setDescription}
-                  ownerContext={ownerContext}
+                  ownerContext={ownerContext} ownerLocked={operational}
                   currencies={currencies}
                   currencyStatus={currencyStatus}
                   onRetryCurrencies={()=>setCurrencyAttempt(value=>value+1)}

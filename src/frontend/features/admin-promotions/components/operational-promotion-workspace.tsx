@@ -10,12 +10,22 @@ import { createAdminCampaignCustomerRequest } from "../api/campaign-customer-req
 import { loadOperationalCatalog } from "../operational/operational-catalog.ts";
 import { createPromotionWorkspaceController, type OperationalRuntime } from "../operational/operational-controller.ts";
 import { PromotionDesignPreviewScreen } from "../approved/design-preview-screen.tsx";
+import { CampaignOwnerScopeField } from "../approved/preview-basic.tsx";
+import { previewMessages } from "../approved/preview-i18n.ts";
+import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { adminCommercialCampaignOwner } from "../api/commercial-campaign-api.ts";
+import { Button } from "../../../design-system";
 import { PromotionPartnerRuntimeContext } from "../approved/partner-runtime-context.tsx";
 
 /** Operational admin screen: the approved campaign workspace bound to authoritative Host APIs. */
 export function OperationalPromotionWorkspace() {
   const { locale } = useRegistryLocale();
   const [actor, setActor] = useState<string | null | undefined>(undefined);
+  const [ownerScope, setOwnerScope] = useState<{ actor: string | null; sellerId: string | null } | null>(null);
+  const ownerSellerId = ownerScope?.actor === actor ? ownerScope?.sellerId ?? null : null;
+  const changeOwner = useCallback((sellerId: string | null) => {
+    if (actor !== undefined) setOwnerScope({ actor, sellerId });
+  }, [actor]);
   const [opened, setOpened] = useState<{ runtime: OperationalRuntime; id: string } | null>(null);
   const [loaded, setLoaded] = useState<CatalogLoad<OperationalRuntime> | null>(null);
   const [, setVersion] = useState(0);
@@ -30,12 +40,13 @@ export function OperationalPromotionWorkspace() {
   const request = useMemo(() => (actor === undefined ? null : createAdminCampaignCustomerRequest(actor)), [actor]);
 
   const runtime = useMemo<OperationalRuntime | null>(() => (request ? {
-    owner: { kind: "platform" },
+    owner: adminCommercialCampaignOwner(ownerSellerId),
     request,
     locale: locale.culture,
     languageId: locale.languageId,
-    edition: "marketplace-platform",
-  } : null), [request, locale.culture, locale.languageId]);
+    edition: ownerSellerId ? "marketplace-seller" : "marketplace-platform",
+    sellerAuthorized: false,
+  } : null), [request, locale.culture, locale.languageId, ownerSellerId]);
 
   const controller = useMemo(
     () => (runtime ? createPromotionWorkspaceController(runtime, () => setVersion((value) => value + 1)) : null),
@@ -65,14 +76,20 @@ export function OperationalPromotionWorkspace() {
   const active = loaded?.runtime === runtime ? loaded : null;
   const catalog = useMemo(() => catalogForScope(loaded, runtime, campaignId), [loaded, runtime, campaignId]);
   if (!runtime || !controller || !catalog) {
-    return <p role={active?.failed ? "alert" : "status"}>{promotionPreviewOwnerText(locale.culture, active?.failed ? "operationalListError" : "operationalListLoading")}</p>;
+    return <div className="space-y-2">
+      <p role={active?.failed ? "alert" : "status"}>{promotionPreviewOwnerText(locale.culture, active?.failed ? "operationalListError" : "operationalListLoading")}</p>
+      {active?.failed && ownerSellerId ? <Button type="button" tone="secondary" onClick={() => changeOwner(null)}>{promotionPreviewMessagesFor(locale.culture).fundingPayerPlatform}</Button> : null}
+    </div>;
   }
   return (
     <ApprovedCatalogContext.Provider value={catalog}>
     {active?.failed ? <p role="alert">{promotionPreviewOwnerText(locale.culture, "operationalOpenError")}</p> : null}
     <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request: runtime.request }}>
       <PromotionDesignPreviewScreen
+        key={ownerSellerId ?? "platform"}
         ownerContext={{ kind: "marketplace-admin" }}
+        ownerScopeControl={<CampaignOwnerScopeField ownerId={ownerSellerId} locale={locale.culture}
+          messages={previewMessages(locale.culture)} previewMessages={promotionPreviewMessagesFor(locale.culture)} onOwnerChange={changeOwner} />}
         controller={controller}
         onCampaignOpened={handleCampaignOpened}
       />

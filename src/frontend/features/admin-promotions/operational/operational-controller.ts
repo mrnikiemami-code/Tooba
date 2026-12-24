@@ -57,6 +57,7 @@ export type OperationalRuntime = {
   owner: CampaignCustomerOwner;
   request: (path: string, init: RequestInit) => Promise<Response>;
   locale: string;
+  languageId?: string;
   edition?: PreviewEdition;
   sellerAuthorized?: boolean;
   authenticatedSellerPartyId?: string;

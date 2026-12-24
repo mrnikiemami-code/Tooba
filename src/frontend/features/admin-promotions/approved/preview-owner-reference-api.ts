@@ -3,6 +3,7 @@ import { promotionCurrencyReferenceLabel, promotionWeekdayReferences } from "../
 import { queryAdminOffersGrid, loadAdminOfferCurrencies } from "../../../app/admin/offers/admin-offer-api";
 import { loadOneLevelCatalog } from "../../../app/admin/shipping-services/flat-method-catalog-api.ts";
 import { loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE } from "../index.ts";
+import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
 import { getProductVariantEditorState } from "../../../app/admin/catalog-attribute-api";
 import { loadPaymentMethods } from "../../admin-payment-methods";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
@@ -15,7 +16,7 @@ const localPage = (rows: OwnerRef[], query: string, page: number, source: Refere
   return { rows: matches.slice((page - 1) * REFERENCE_PAGE_SIZE, page * REFERENCE_PAGE_SIZE), total: matches.length, source };
 };
 
-export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: string, languageId?: string, sellerId?: string): Promise<ReferencePage> {
+export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: string, languageId?: string, sellerId?: string, request?: PromotionReferenceRequest): Promise<ReferencePage> {
   const grid = { page, pageSize: REFERENCE_PAGE_SIZE, search: query, sorts: [], filters: {} };
   // sellerId identifies the separate condition scope; reference listing does not prove that seller's entitlement.
   void sellerId;
@@ -37,7 +38,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     };
   }
   if (kind === "seller" || kind === "brand" || kind === "category" || kind === "product" || kind === "variant") {
-    return loadPromotionReferencePage(kind, query, page);
+    return loadPromotionReferencePage(kind, query, page, undefined, "gift", request);
   }
   if (kind === "shipping") {
     // Canonical one-level service reference, not Offer fulfillment eligibility
@@ -62,7 +63,7 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
     return localPage(result.data.filter(row => row.isActive).map(row => ref(row.id, (row.translations.find(t => t.languageId === languageId)?.name ?? row.name) + " · " + row.code)), query, page, "reference");
   }
   if(kind === "market"){
-    return loadPromotionReferencePage("market",query,page);
+    return loadPromotionReferencePage("market",query,page,undefined,"gift",request);
   }
   if(kind !== "weekday") throw new Error("reference-unavailable");
   return localPage(promotionWeekdayReferences(locale).map(row => ref(row.id,row.label)),query,page,"reference");
@@ -81,14 +82,14 @@ export async function loadOwnerVariantAxes(productId:string, culture:string) {
 type PagedKind="seller"|"brand"|"category"|"product"|"variant";
 const pagedKinds=new Set<ReferenceKind>(["seller","brand","category","product","variant"]);
 /** Resolve only the visible selected page in one owning query; no full-set request or N+1. */
-export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale: string,languageId?:string,options?:readonly OwnerRef[]):Promise<OwnerRef[]>{
+export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale: string,languageId?:string,options?:readonly OwnerRef[],request?:PromotionReferenceRequest):Promise<OwnerRef[]>{
   if(ids.length===0)return [];
   if(ids.length>REFERENCE_PAGE_SIZE||new Set(ids).size!==ids.length)throw new Error("reference-unavailable");
   if(options)return options.filter(row=>ids.includes(row.id));
-  if(pagedKinds.has(kind))return (await loadPromotionReferencePage(kind as PagedKind,"",1,ids)).rows;
-  if(kind==="offer")return (await loadPromotionReferencePage("offer","",1,ids)).rows.map(row=>ref(row.id,row.label,{price:row.price,offer:row.offer}));
+  if(pagedKinds.has(kind))return (await loadPromotionReferencePage(kind as PagedKind,"",1,ids,"gift",request)).rows;
+  if(kind==="offer")return (await loadPromotionReferencePage("offer","",1,ids,"gift",request)).rows.map(row=>ref(row.id,row.label,{price:row.price,offer:row.offer}));
   // Small reference catalogs are already read through their owning adapters.
-  if(kind==="market")return (await loadPromotionReferencePage("market","",1,ids)).rows;
+  if(kind==="market")return (await loadPromotionReferencePage("market","",1,ids,"gift",request)).rows;
   if(kind==="weekday")return (await queryOwnerReferences(kind,"",1,locale,languageId)).rows.filter(row=>ids.includes(row.id));
   if(kind==="currency"){
     const rows=await loadAdminOfferCurrencies();

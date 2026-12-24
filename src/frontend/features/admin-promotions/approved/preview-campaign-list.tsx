@@ -13,6 +13,9 @@ import type { ApprovedCatalogSnapshot } from "./catalog-snapshot.ts";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
 import { useMemo } from "react";
+import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
+import { isItemScopeGuid } from "../api/item-scope-api.ts";
+import { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { Copy, Eye, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { AppDataGrid, Badge, Button, createClientGridQueryAdapter, useLegacyAdminGridDirectProps } from "../../../design-system";
@@ -31,14 +34,14 @@ import {
 } from "./preview-model.ts";
 import { formatPreviewDateRange, formatPreviewMoney, previewOptionLabel, previewStatusLabel, previewStatusTone, type PreviewMessages } from "./preview-i18n.ts";
 
-function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages, catalog: ApprovedCatalogSnapshot): string {
-  const { PREVIEW_SELLERS } = catalog;
+function ownerLabel(campaign: PreviewCampaign, locale: PreviewLocale, messages: PreviewMessages,
+  catalog: ApprovedCatalogSnapshot, operational: boolean, resolved: Readonly<Record<string, string>>): string {
   const sellerId = campaign.ownerSellerId;
-  if (!sellerId) return messages.listOwnerAll;
-  // Sample owners resolve to their sample label; a real owner GUID is retained as-is (never shown
-  // as "platform/all" and never rewritten to a different seller).
-  const seller = PREVIEW_SELLERS.find((row) => row.id === sellerId);
-  return seller ? previewOptionLabel(seller.labels, locale) : sellerId;
+  const copy = promotionPreviewMessagesFor(locale);
+  if (!sellerId) return operational ? copy.fundingPayerPlatform : messages.listOwnerAll;
+  if (operational) return resolved[sellerId] ?? copy.basicSellerOwner;
+  const seller = catalog.PREVIEW_SELLERS.find((row) => row.id === sellerId);
+  return seller ? previewOptionLabel(seller.labels, locale) : copy.basicSellerOwner;
 }
 
 function scopeLabel(campaign: PreviewCampaign, messages: PreviewMessages): string {
@@ -75,10 +78,13 @@ export function PreviewCampaignList({
   const catalog = useApprovedCatalog();
   const lang = previewLocaleLanguageId(locale);
   const registry = useRegistryLocale();
+  const sellerIds = useMemo(() => operational ? [...new Set(campaigns.map(row => row.ownerSellerId)
+    .filter((id): id is string => isItemScopeGuid(id)))] : [], [campaigns, operational]);
+  const sellerNames = useSellerDisplayNames(sellerIds, locale);
 
   const columns = useMemo<GridColumnDef<PreviewCampaign>[]>(() => [
     { id: "name", header: promotionPreviewOwnerText(locale, "campaign"), accessor: (row) => previewRegistryCampaignName(row.names, registry.locale, registry.languages), width: 210, minWidth: 150, filterKind: "text" },
-    { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog), width: 160, minWidth: 120, filterKind: "text" },
+    { id: "owner", header: messages.ownerLabel, accessor: (row) => ownerLabel(row, locale, messages, catalog, operational, sellerNames), width: 160, minWidth: 120, filterKind: "text" },
     {
       id: "status",
       header: messages.status,
@@ -131,7 +137,7 @@ export function PreviewCampaignList({
       filterable: false,
       exportable: false,
     },
-  ], [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational]);
+  ], [catalog, lang, locale, messages, registry.locale, registry.languages, onView, onEdit, onDuplicate, onLifecycle, onDelete, operational, sellerNames]);
 
   const queryAdapter = useMemo(() => createClientGridQueryAdapter(campaigns, columns), [campaigns, columns]);
   const props = useLegacyAdminGridDirectProps({ gridId: "grid.preview.promotion.campaigns", columns, queryAdapter, locale: legacyResourceLocaleForCulture(locale), direction: registry.locale.direction });

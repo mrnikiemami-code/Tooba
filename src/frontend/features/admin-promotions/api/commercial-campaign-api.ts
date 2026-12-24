@@ -18,6 +18,13 @@ const count = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 const instant = (v: unknown): v is string => typeof v === "string" && /(?:Z|[+-]\d\d:\d\d)$/i.test(v) && Number.isFinite(Date.parse(v));
 const record = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : invalid();
 
+/** Selecting an admin owner changes only the requested resource scope, never the authenticated actor. */
+export function adminCommercialCampaignOwner(sellerPartyId: string | null): CampaignCustomerOwner {
+  if (sellerPartyId === null) return { kind: "platform" };
+  if (!guid(sellerPartyId)) throw new RangeError("invalid-seller-scope");
+  return { kind: "admin-seller", sellerPartyId: sellerPartyId.toLowerCase() };
+}
+
 export function commercialCampaignCollectionPath(owner: CampaignCustomerOwner): string {
   if (owner.kind === "admin-seller" && !guid(owner.sellerPartyId)) throw new RangeError("invalid-seller-scope");
   return (owner.kind === "seller" ? "/v1/seller" : "/v1/admin") + "/promotion-campaigns"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCommercialCampaignApi } from "./commercial-campaign-api.ts";
+import { adminCommercialCampaignOwner, createCommercialCampaignApi } from "./commercial-campaign-api.ts";
 import { CampaignCustomerApiError } from "./campaign-customer-selection-api.ts";
 
 const id = "10000000-0000-0000-0000-000000000001";
@@ -61,4 +61,28 @@ test("explicit creation retry preserves exact identity and accepts current revis
   assert.equal(bodies[0], bodies[1]);
   const mismatch = createCommercialCampaignApi({ kind: "seller" }, async () => json(draft, 201), seller);
   await assert.rejects(mismatch.create(draft, seller));
+});
+
+test("admin owner selection binds create, list and reopen to the selected resource scope", async () => {
+  const owner = adminCommercialCampaignOwner(seller.toUpperCase());
+  assert.deepEqual(owner, { kind: "admin-seller", sellerPartyId: seller });
+  assert.deepEqual(adminCommercialCampaignOwner(null), { kind: "platform" });
+  assert.throws(() => adminCommercialCampaignOwner("fixture-seller"));
+  const calls: string[] = [];
+  const api = createCommercialCampaignApi(owner, async (path, init) => {
+    calls.push(path);
+    if (init.method === "POST") {
+      assert.equal(JSON.parse(String(init.body)).sellerPartyId, undefined);
+      return json(draft, 201);
+    }
+    return path.includes("?") ? json({ rows: [draft], totalCount: 1, page: 1, pageSize: 20 }) : json(draft);
+  });
+  await api.create(draft, id);
+  await api.list();
+  await api.read(id);
+  assert.deepEqual(calls, [
+    "/v1/admin/promotion-campaigns/seller/" + seller,
+    "/v1/admin/promotion-campaigns/seller/" + seller + "?page=1&pageSize=20",
+    "/v1/admin/promotion-campaigns/" + id + "/seller/" + seller,
+  ]);
 });

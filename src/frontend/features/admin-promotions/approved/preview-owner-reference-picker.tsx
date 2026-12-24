@@ -7,6 +7,7 @@ import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import { useLocale, useRegistryLocale } from "../../../lib/i18n/locale-context";
 import { queryOwnerReferences, resolveOwnerReferencePage, REFERENCE_PAGE_SIZE } from "./preview-owner-reference-api.ts";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 type Props = {
   kind: ReferenceKind; label: string; value: OwnerRef[]; single?: boolean;
@@ -32,6 +33,8 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
   const [server,setServer]=useState<ReturnType<NonNullable<Props["createServer"]>>|null>(null);
   const closeDialog=()=>{setOpen(false);setServer(null);};
   const registry=useRegistryLocale();
+  const runtime=usePromotionPartnerRuntime();
+  const request=runtime.kind==="operational"?runtime.request:undefined;
   const resourceLocale=useLocale();
   const {culture,direction}=registry.locale;
   const m=promotionReferenceMessagesFor(culture);
@@ -66,7 +69,7 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       return {rows:rows.slice((query.page-1)*REFERENCE_PAGE_SIZE,query.page*REFERENCE_PAGE_SIZE),total:rows.length};
     }
     try {
-      const result=await queryOwnerReferences(kind,term,query.page,culture,languageId,sellerId);
+      const result=await queryOwnerReferences(kind,term,query.page,culture,languageId,sellerId,request);
       if(result.refineSearch) throw new Error("refine-search");
       if(result.source!=="reference"||result.rows.length>REFERENCE_PAGE_SIZE) throw new Error("reference-unavailable");
       return {rows:result.rows,total:result.total};
@@ -74,12 +77,12 @@ export function OwnerReferencePicker({kind,label,value,single=false,locale,onCha
       const code=error instanceof Error?error.message:"";
       throw new Error(code==="refine-search"?(m.refRefineSearch):code==="market-reference-unavailable"?(m.refMarketUnavailable):(m.refLoadFailed));
     }
-  },[kind,culture,languageId,sellerId,options,m,termOf]);
+  },[kind,culture,languageId,sellerId,options,m,termOf,request]);
   const resolveSelected=useCallback(async(rows:readonly OwnerRef[])=>{
-    const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),culture,languageId,options);
+    const fresh=await resolveOwnerReferencePage(kind,rows.map(row=>row.id),culture,languageId,options,request);
     const byId=new Map(fresh.map(row=>[row.id,row]));
     return rows.map(row=>{const resolved=byId.get(row.id);return resolved?{...row,...resolved,price:resolved.price??row.price}:{...row,source:"unavailable" as const,label:(m.refUnavailablePrefix)+row.label};});
-  },[kind,culture,languageId,options,m]);
+  },[kind,culture,languageId,options,m,request]);
   const count=(previewBulk?.snapshot?.selectedCount ?? value.length).toLocaleString(culture);
   const bulkAction = previewBulk ? {
     label: benefitCopy.targetSelectAll, resultCountLabel: (n:number) => `${n.toLocaleString(culture)} ${m.refRowNoun}`,
