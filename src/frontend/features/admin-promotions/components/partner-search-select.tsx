@@ -16,10 +16,19 @@ export type PartnerSearchSelectProps = {
   label?: string;
   disabled?: boolean;
   testId?: string;
+  /** Partners already selected in another row of the same plan; never offered again here. */
+  excludeIds?: ReadonlySet<string>;
 };
 
+type ResolveState =
+  | { status: "idle" }
+  | { status: "loading"; id: string }
+  | { status: "valid"; id: string; label: string }
+  | { status: "invalid"; id: string }
+  | { status: "error"; id: string; error: unknown };
+
 /** Central server-search partner combobox: 20 initial rows, scroll continuation, code/name labels only. */
-export function PartnerSearchSelect({ request, value, onChange, culture, label, disabled, testId }: PartnerSearchSelectProps) {
+export function PartnerSearchSelect({ request, value, onChange, culture, label, disabled, testId, excludeIds }: PartnerSearchSelectProps) {
   const copy = partnerReferenceMessagesFor(culture);
   const api = useMemo(() => createPartnerReferenceApi(request), [request]);
   const [search, setSearch] = useState("");
@@ -29,7 +38,7 @@ export function PartnerSearchSelect({ request, value, onChange, culture, label, 
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [resolved, setResolved] = useState<{ id: string; label: string } | null>(null);
+  const [resolved, setResolved] = useState<ResolveState>({ status: "idle" });
   const generation = useRef(0);
 
   useEffect(() => {
@@ -58,19 +67,23 @@ export function PartnerSearchSelect({ request, value, onChange, culture, label, 
     return () => { generation.current++; };
   }, [api, term]);
 
+  // Resolve the selected identity independently of the current search page. A selection that the
+  // server neither lists nor resolves is reported as invalid (never silently dropped or replaced), a
+  // failed request as unavailable/denied, and a pending resolve as loading — each with localized copy.
+  // A changed value clears the previous label so stale options/labels never flash in a new context.
   useEffect(() => {
-    if (!value) return;
+    if (!value) { setResolved({ status: "idle" }); return; }
     const found = rows.find(row => row.partyId === value);
-    if (found) {
-      setResolved({ id: value, label: partnerReferenceLabel(found) });
-      return;
-    }
+    if (found) { setResolved({ status: "valid", id: value, label: partnerReferenceLabel(found) }); return; }
     let cancelled = false;
+    setResolved({ status: "loading", id: value });
     api.resolve([value]).then(items => {
       if (cancelled) return;
       const hit = items.find(item => item.partyId === value);
-      setResolved(hit ? { id: value, label: partnerReferenceLabel(hit) } : null);
-    }).catch(() => { if (!cancelled) setResolved(null); });
+      setResolved(hit ? { status: "valid", id: value, label: partnerReferenceLabel(hit) } : { status: "invalid", id: value });
+    }).catch(reason => {
+      if (!cancelled) setResolved({ status: "error", id: value, error: reason });
+    });
     return () => { cancelled = true; };
   }, [api, rows, value]);
 
@@ -94,10 +107,20 @@ export function PartnerSearchSelect({ request, value, onChange, culture, label, 
     });
   };
 
-  const options = useMemo(() => rows.map(row => {
-    const text = partnerReferenceLabel(row);
-    return { value: row.partyId, label: text, searchText: text };
-  }), [rows]);
+  const options = useMemo(() => rows
+    .filter(row => !excludeIds?.has(row.partyId))
+    .map(row => {
+      const text = partnerReferenceLabel(row);
+      return { value: row.partyId, label: text, searchText: text };
+    }), [rows, excludeIds]);
+
+  // The trigger shows the resolved label for a valid selection; an invalid/unavailable selection keeps
+  // its identity visible with explicit copy instead of collapsing to an empty placeholder.
+  const current = resolved.status !== "idle" && resolved.id === value ? resolved : null;
+  const selectedLabel = current?.status === "valid" ? current.label
+    : current?.status === "invalid" ? copy.partnerInvalid
+      : current?.status === "error" ? copy.partnerUnavailable
+        : undefined;
 
   return <div className="min-w-0 space-y-1">
     <SearchableSelect
@@ -116,10 +139,15 @@ export function PartnerSearchSelect({ request, value, onChange, culture, label, 
       loadMoreLabel={copy.partnerLoadMore}
       loading={loading}
       loadingLabel={copy.partnerLoading}
-      selectedLabel={value && resolved?.id === value ? resolved.label : undefined}
+      selectedLabel={selectedLabel}
     />
     {error !== null && <p role="alert" className="text-xs text-danger">
       {error instanceof CampaignCustomerApiError && [401, 403].includes(error.status) ? copy.contractDenied : copy.contractUnavailable}
     </p>}
+    {value && current?.status === "invalid" ? <p role="alert" className="text-xs text-danger" data-testid={testId ? testId + "-invalid" : undefined}>{copy.partnerInvalid}</p> : null}
+    {value && current?.status === "error" ? <p role="alert" className="text-xs text-danger" data-testid={testId ? testId + "-unavailable" : undefined}>
+      {current.error instanceof CampaignCustomerApiError && [401, 403].includes(current.error.status) ? copy.contractDenied : copy.partnerUnavailable}
+    </p> : null}
+    {value && current?.status === "loading" ? <p className="text-xs text-muted" role="status">{copy.partnerLoading}</p> : null}
   </div>;
 }

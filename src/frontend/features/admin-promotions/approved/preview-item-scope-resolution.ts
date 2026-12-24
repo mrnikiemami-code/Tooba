@@ -11,7 +11,7 @@ import {
 } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
 import { loadPromotionReferencePage } from "../index.ts";
-import { createPartnerReferenceApi, partnerReferenceLabel } from "../index.ts";
+import { createPartnerReferenceApi, partnerReferenceLabel, partnerResolveBatches } from "../index.ts";
 import { operationalPartnerSearchRequest } from "./catalog.ts";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 
@@ -292,12 +292,14 @@ export function useSellerDisplayNames(sellerIds: readonly string[], culture?: st
  * server registry. Returns an empty map in the design preview (no server transport), where partner
  * identity stays on the sample directory. In the operational workspace a real registry GUID is
  * resolved to `code — name`; an id the server does not return silently resolves to nothing and is
- * left for the caller's existing unknown-party fallback. Latest request wins so a slow earlier
- * response cannot overwrite a newer one.
+ * left for the caller's existing unknown-party fallback. Every distinct real GUID is resolved — the
+ * reference endpoint accepts at most `PARTNER_REFERENCE_PAGE_SIZE` ids per call, so a longer selection
+ * is split into batches and merged. Latest request wins so a slow earlier response cannot overwrite a
+ * newer one.
  */
 export function usePartnerDisplayNames(partnerIds: readonly string[], culture?: string): Record<string, string> {
   const request = operationalPartnerSearchRequest();
-  const key = [...new Set(partnerIds)].filter(id => isItemScopeGuid(id)).slice(0, 20).join(",");
+  const key = [...new Set(partnerIds)].filter(id => isItemScopeGuid(id)).join(",");
   const [names, setNames] = useState<Record<string, string>>({});
   const sequence = useRef(0);
   useEffect(() => {
@@ -305,10 +307,12 @@ export function usePartnerDisplayNames(partnerIds: readonly string[], culture?: 
     const ids = key ? key.split(",") : [];
     if (!request || ids.length === 0) { setNames({}); return; }
     let alive = true;
-    void createPartnerReferenceApi(request).resolve(ids).then(rows => {
+    const batches = partnerResolveBatches(ids);
+    const api = createPartnerReferenceApi(request);
+    void Promise.all(batches.map(batch => api.resolve(batch))).then(results => {
       if (!alive || requestId !== sequence.current) return;
       const next: Record<string, string> = {};
-      for (const row of rows) next[row.partyId] = partnerReferenceLabel(row);
+      for (const rows of results) for (const row of rows) next[row.partyId] = partnerReferenceLabel(row);
       setNames(next);
     }).catch(() => { if (alive && requestId === sequence.current) setNames({}); });
     return () => { alive = false; };

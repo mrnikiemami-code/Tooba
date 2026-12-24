@@ -31,7 +31,7 @@ export { CampaignContractEditor, type CampaignContractEditorProps } from "./comp
 export { CampaignContractWorkspace, type CampaignContractWorkspaceProps } from "./components/campaign-contract-workspace.tsx";
 export { CampaignContractAdminScreen } from "./components/campaign-contract-admin-screen.tsx";
 export { PartnerSearchSelect, type PartnerSearchSelectProps } from "./components/partner-search-select.tsx";
-export { createPartnerReferenceApi, partnerReferenceLabel, PARTNER_REFERENCE_PAGE_SIZE, type PartnerReferenceRow, type PartnerReferencePage } from "./api/partner-reference-api.ts";
+export { createPartnerReferenceApi, partnerReferenceLabel, partnerResolveBatches, PARTNER_REFERENCE_PAGE_SIZE, type PartnerReferenceRow, type PartnerReferencePage } from "./api/partner-reference-api.ts";
 export { contractBudgetModes, contractClaimPolicies, contractFixedModes, contractFunderKinds, contractPartyTypes, contractPeriods, contractPlanModes, createContractDraftFromSnapshot, defaultContractAllocations, defaultContractDocument, defaultContractLimits, isEditableSingleBenefit, newContractBenefit, nextCampaignContractStatuses, normalizeContractDocumentForSave, validateContractDraftInput, type ContractDraft } from "./api/contract-draft.ts";
 
 /** Typed selection ports for promotion authoring clients. */

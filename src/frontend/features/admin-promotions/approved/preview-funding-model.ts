@@ -8,7 +8,7 @@
  * Legacy campaigns (no `fundingPlanV2`) keep their historical `reward.funding` behaviour; the
  * new plan is opt-in and explicit, so accepted fixtures are never silently converted.
  */
-import { operationalPartnerSearchRequest } from "./catalog.ts";
+import { isOperationalCatalog } from "./catalog.ts";
 import { PREVIEW_PARTNERS } from "./preview-model-final-preview.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
@@ -42,12 +42,14 @@ export function previewSelectablePartners(): PreviewPartnerReference[] {
 }
 
 /**
- * True only in the operational workspace (design preview has no server partner transport). When
- * true, partner identity is resolved by the authoritative server registry, which rejects an
- * ineligible or unknown partner at save; the local sample directory must not be consulted.
+ * True only in the operational workspace (explicit catalog signal; the design preview never sets
+ * it). This is independent of transport readiness, so a sample placeholder is rejected fail-closed
+ * even while the server transport is still loading or the backend is unreachable. When true, partner
+ * identity is resolved by the authoritative server registry; the local sample directory is never
+ * consulted.
  */
 export function previewPartnersServerResolved(): boolean {
-  return operationalPartnerSearchRequest() !== null;
+  return isOperationalCatalog();
 }
 
 const PARTNER_GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,6 +88,18 @@ export type PreviewFundingPlanV2 = {
   mode: PreviewFundingMode;
   allocations: PreviewFundingAllocationV2[];
 };
+
+/**
+ * Partner ids already bound to another row of the same plan. A picker excludes these so one partner
+ * cannot be selected twice; the current row is omitted so its own selection is preserved.
+ */
+export function previewPartnerIdsExcept(allocations: readonly PreviewFundingAllocationV2[], rowId: string): Set<string> {
+  const used = new Set<string>();
+  for (const row of allocations) {
+    if (row.partyType === "partner" && row.id !== rowId && row.partyId) used.add(row.partyId);
+  }
+  return used;
+}
 
 export type PreviewFundingContext = {
   edition: PreviewEdition;

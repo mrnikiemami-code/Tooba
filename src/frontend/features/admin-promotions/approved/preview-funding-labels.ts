@@ -2,7 +2,7 @@
 import type { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import type { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { PREVIEW_OFFERS } from "./catalog.ts";
+import { PREVIEW_OFFERS, isOperationalCatalog } from "./catalog.ts";
 import { type PreviewParticipationCandidate, type PreviewParticipationIssueCode, type PreviewParticipationRole } from "./preview-model-participation.ts";
 import { PREVIEW_PARTNER_REFERENCES, type PreviewFundingIssueCode, type PreviewFundingPartyType, type PreviewFundingMode, type PreviewPartnerReference } from "./preview-funding-model.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
@@ -103,6 +103,9 @@ export function partnerLabel(
   // identity, while the sample directory below only backs the design preview.
   const live = resolved?.[partnerId];
   if (live && live.trim()) return live;
+  // Operational mode never falls back to the sample directory: an unresolved real party is reported
+  // unknown rather than borrowing a sample name, even while the transport is loading or unreachable.
+  if (isOperationalCatalog()) return messages.fundingIssueUnknownParty;
   const reference = partnerReference(partnerId);
   if (!reference) return messages.fundingIssueUnknownParty;
   // Verified reference labels follow the active registry language, never a two-letter guess.

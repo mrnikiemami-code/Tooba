@@ -17,6 +17,15 @@ export type PartnerReferencePage = {
 
 export const PARTNER_REFERENCE_PAGE_SIZE = 20;
 
+/** Split distinct ids into resolve batches of at most the endpoint's per-call limit (`resolve` rejects >20). */
+export function partnerResolveBatches(ids: readonly string[]): string[][] {
+  const batches: string[][] = [];
+  for (let index = 0; index < ids.length; index += PARTNER_REFERENCE_PAGE_SIZE) {
+    batches.push(ids.slice(index, index + PARTNER_REFERENCE_PAGE_SIZE));
+  }
+  return batches;
+}
+
 type Request = (path: string, init: RequestInit) => Promise<Response>;
 const invalid = (): never => { throw new CampaignCustomerApiError(0, "admin.invalid-response"); };
 const guid = (v: unknown): v is string => typeof v === "string"

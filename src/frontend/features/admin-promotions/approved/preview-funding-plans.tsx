@@ -5,9 +5,10 @@ import { Trash2 } from "lucide-react";
 import { Badge, Button, Dialog, Field, Input, MessageBox, SearchableSelect, Select } from "../../../design-system";
 import { localizeDigits, moneyLocaleDigits, toAsciiNumberDigits } from "../../../lib/i18n/money-input.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
+import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewPartnersServerResolved, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
-import { operationalPartnerSearchRequest } from "./catalog.ts";
+import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewPartnerIdsExcept, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
+import { isOperationalCatalog, operationalPartnerSearchRequest } from "./catalog.ts";
 import { PartnerSearchSelect } from "../components/partner-search-select.tsx";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -39,8 +40,12 @@ export function PlanEditor({
   compact?: boolean;
 }) {
   const registry = useRegistryLocale();
+  // Operational mode is an explicit catalog signal, not a transport-readiness probe: while the server
+  // transport is still loading or disconnected the picker must fail closed and never fall back to the
+  // sample directory. Only the design preview (non-operational) may offer sample partners.
+  const operational = isOperationalCatalog();
+  const partnerCopy = partnerReferenceMessagesFor(registry.locale.culture);
   const serverPartnerRequest = operationalPartnerSearchRequest();
-  const partnersServerResolved = previewPartnersServerResolved();
   const [pendingMode, setPendingMode] = useState<PreviewFundingMode | null>(null);
 
   // Switching into a mode clears prior shares, but the explicit mode change carries the current
@@ -97,11 +102,7 @@ export function PlanEditor({
   const sellerPicker = mode === "seller" && !context.ownerSellerId;
   // Partner ids already used by another row are filtered out of this row's picker; a row keeps its
   // own current selection so an older draft value is preserved (a now-invalid one shows an error).
-  const partnerIdsExcept = (rowId: string): Set<string> => new Set(
-    (plan?.allocations ?? [])
-      .filter((row) => row.partyType === "partner" && row.id !== rowId && row.partyId)
-      .map((row) => row.partyId!),
-  );
+  const partnerIdsExcept = (rowId: string): Set<string> => previewPartnerIdsExcept(plan?.allocations ?? [], rowId);
 
   return (
     <div className="min-w-0 space-y-2 rounded-ds border border-border p-2" data-testid={testId}>
@@ -111,7 +112,9 @@ export function PlanEditor({
         </Select>
       </Field>
 
-      {plan?.allocations.some(row => row.partyType === "partner") && !partnersServerResolved ? <p className="text-xs text-muted">{messages.fundingPartnerSampleNote}</p> : null}
+      {/* Sample-directory notice belongs to the design preview only; the operational path never
+          surfaces sample partners, even while the server transport is loading or unreachable. */}
+      {!operational && plan?.allocations.some(row => row.partyType === "partner") ? <p className="text-xs text-muted">{messages.fundingPartnerSampleNote}</p> : null}
 
       {singleParty && derived && !sellerPicker ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/30 p-2" data-testid={`${testId}-derived`}>
@@ -161,11 +164,21 @@ export function PlanEditor({
                     </td>
                     <td className="px-1.5 py-1.5">
                       {row.partyType === "partner" ? (
-                        serverPartnerRequest ? (
-                          <PartnerSearchSelect request={serverPartnerRequest} value={row.partyId ?? ""}
-                            culture={registry.locale.culture} label={messages.fundingColName}
-                            testId={`${testId}-row-${row.id}-party`}
-                            onChange={id => updateRow(row.id, { partyId: id || null })} />
+                        operational ? (
+                          serverPartnerRequest ? (
+                            <PartnerSearchSelect request={serverPartnerRequest} value={row.partyId ?? ""}
+                              culture={registry.locale.culture} label={messages.fundingColName}
+                              excludeIds={usedByOthers}
+                              testId={`${testId}-row-${row.id}-party`}
+                              onChange={id => updateRow(row.id, { partyId: id || null })} />
+                          ) : (
+                            // Operational transport still loading or unreachable: fail closed with a
+                            // disabled picker and localized copy — never leak sample partners.
+                            <SearchableSelect value="" label={messages.fundingColName}
+                              placeholder={partnerCopy.partnerUnavailable} searchLabel={messages.fundingPartnerSearch}
+                              emptyLabel={partnerCopy.partnerUnavailable} disabled fitViewport
+                              testId={`${testId}-row-${row.id}-party`} options={[]} onChange={() => {}} />
+                          )
                         ) : (
                           <SearchableSelect value={row.partyId ?? ""} label={messages.fundingColName}
                             placeholder={messages.fundingPartnerPick} searchLabel={messages.fundingPartnerSearch}
