@@ -58,13 +58,17 @@ public sealed class SaveCampaignWorkspaceCommandHandler(ICampaignWorkspaceTransa
             revision = created.CampaignRevision;
             existingRule = created.Rule;
         }
-        await conditions.ReplaceAsync(new(existingRule.PromotionId, grant.SellerPartyId),
-            existingRule.VersionId, existingRule.Revision, new(rule.Locale, rule.Root), token);
+        var tree = await conditions.ReplaceAsync(new(existingRule.PromotionId, grant.SellerPartyId),
+            existingRule.VersionId, existingRule.Revision, new(rule.Locale, rule.Root)
+            {
+                WorkspaceCurrency = input.Document.Currency,
+                WorkspaceMarket = input.Market ?? before.Market ?? grant.Market
+            }, token);
 
         // The owning contract sees the condition and audience changes inside this same transaction,
         // including scope fingerprints and authoritative financial validation. Any fault rolls them all back.
         return await contracts.SaveDraftAsync(scope.Campaign, revision, input.Name, input.EffectiveFrom,
-            input.EffectiveTo, input.Market, input.Document, token, input.Profile);
+            input.EffectiveTo, input.Market ?? tree.ItemScopeMarket ?? before.Market, input.Document, token, input.Profile);
     }
 
     private async Task<long> SaveCustomersAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,

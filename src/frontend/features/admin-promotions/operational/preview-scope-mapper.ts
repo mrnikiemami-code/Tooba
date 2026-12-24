@@ -423,10 +423,11 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
       : child.predicateFact === "variant_id" ? "variantSet" : null;
     if (!slot) return null;
     // Large committed sets round-trip by reference (id+revision+count); their ids are never downloaded.
-    if (child.selectionSetId && child.selectionSetRevision && child.memberCount > MAX_INLINE_SCOPE_SET_MEMBERS) {
+    if (child.memberCount > MAX_INLINE_SCOPE_SET_MEMBERS) {
+      if (!child.adoptedItemScopeSetId || !child.selectionSetRevision) return null;
       const existing = direct[slot];
       if (existing) return null; // one server-owned set per kind
-      direct[slot] = { selectionSetId: child.selectionSetId, setRevision: child.selectionSetRevision, memberCount: child.memberCount };
+      direct[slot] = { selectionSetId: child.adoptedItemScopeSetId, setRevision: child.selectionSetRevision, memberCount: child.memberCount };
       continue;
     }
     const ids = context.members.get(child.nodeId) ?? [];

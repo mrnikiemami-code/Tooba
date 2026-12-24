@@ -45,6 +45,7 @@ export type CampaignConditionNode = {
   includeDescendants: boolean; memberCount: number; selectionSetId: string | null; selectionSetRevision: number | null;
   scalar: CampaignScalarOperands | null; referenceSet: CampaignReferenceSetOperands | null;
   qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
+  adoptedItemScopeSetId?: string | null;
 };
 export type CampaignConditionNodeReceipt = { node: CampaignConditionNode; revision: number };
 export type CampaignConditionNodePage = { rows: CampaignConditionNode[]; totalCount: number; revision: number };
@@ -129,6 +130,7 @@ function readNode(raw: unknown): CampaignConditionNode {
     selectionSetId: nullableGuid(n.selectionSetId), selectionSetRevision: nullableInt(n.selectionSetRevision),
     scalar: readScalar(n.scalar), referenceSet: readReferenceSet(n.referenceSet),
     qualifyingQuantity: readQualifyingQuantity(n.qualifyingQuantity),
+    ...(n.adoptedItemScopeSetId != null ? { adoptedItemScopeSetId: nullableGuid(n.adoptedItemScopeSetId) } : {}),
   };
 }
 function readSession(raw: unknown): CampaignSelectionEditSession {

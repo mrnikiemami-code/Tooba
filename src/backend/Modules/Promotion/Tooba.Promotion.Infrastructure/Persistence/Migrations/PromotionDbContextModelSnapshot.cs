@@ -2560,6 +2560,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("selection_set_id");
 
+                    b.Property<Guid?>("AdoptedItemScopeSetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("adopted_item_scope_set_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

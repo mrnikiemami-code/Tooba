@@ -34,6 +34,21 @@ public sealed class PromotionAuthoringMigrationMetadataTests
     }
 
     [Fact]
+    public void Condition_adoption_identity_migration_is_additive_and_has_a_downgrade_guard()
+    {
+        using var db = new PromotionDbContextFactory().CreateDbContext([]);
+        var migrator = db.GetService<IMigrator>();
+        var up = migrator.GenerateScript("20261223120000_PromotionContractProfile",
+            "20261225010000_PromotionConditionSetAdoptionIdentity");
+        Assert.Contains("adopted_item_scope_set_id", up);
+        Assert.Contains("promotion.promotion_item_scope_selection_members", up);
+        Assert.DoesNotContain("DROP TABLE", up);
+        var down = migrator.GenerateScript("20261225010000_PromotionConditionSetAdoptionIdentity",
+            "20261223120000_PromotionContractProfile");
+        Assert.Contains("Cannot downgrade while distinct condition adoptions exist", down);
+    }
+
+    [Fact]
     public void Additive_migration_sql_is_owned_and_does_not_modify_legacy_promotions()
     {
         using var db = new PromotionDbContextFactory().CreateDbContext([]);

@@ -67,7 +67,7 @@ test("F07: reverse reads a large committed offer set by reference and never down
   const group = node({ nodeId: GROUP, groupOperator: "any", nodeKind: "group" });
   const leaf = node({
     nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "leaf", predicateFact: "offer_id",
-    comparisonOperator: "in", memberCount: 500_000, selectionSetId: LARGE_SET, selectionSetRevision: 7,
+    comparisonOperator: "in", memberCount: 500_000, selectionSetId: SMALL_SET, adoptedItemScopeSetId: LARGE_SET, selectionSetRevision: 7,
   });
   const context: ReverseScopeContext = {
     children: new Map([[GROUP, [leaf]]]),

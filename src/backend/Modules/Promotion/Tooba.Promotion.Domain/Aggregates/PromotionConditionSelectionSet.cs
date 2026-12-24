@@ -16,6 +16,8 @@ public sealed class PromotionConditionSelectionSet
 
 /// <summary>Promotion customer selection public member.</summary>
     public Guid SelectionSetId { get; private set; }
+    /// <summary>Origin of a copied item-scope snapshot; never its condition-owned primary key.</summary>
+    public Guid? AdoptedItemScopeSetId { get; private set; }
 /// <summary>Promotion customer selection public member.</summary>
     public Guid PromotionVersionId { get; private set; }
 /// <summary>Promotion customer selection public member.</summary>
@@ -68,17 +70,19 @@ public sealed class PromotionConditionSelectionSet
 
         MemberCount = next;
         Revision++;
+        // Direct edits no longer represent the committed source set at its original revision.
+        AdoptedItemScopeSetId = null;
     }
 
     /// <summary>
-    /// Binds an already committed server-owned set identity to this node so a large scope persists by
-    /// reference. The persisted id/revision/count are the adopted set's, so a read round-trips unchanged
-    /// and members are copied server-side rather than through the request body.
+    /// Copies an already committed item-scope snapshot. Each condition owns a distinct key;
+    /// the source id and source revision are retained for lossless readback.
     /// </summary>
-    public static PromotionConditionSelectionSet Adopt(Guid adoptedSetId, PromotionConditionNode node,
+    public static PromotionConditionSelectionSet Adopt(Guid conditionSetId, Guid adoptedSetId, PromotionConditionNode node,
         int memberCount, long revision, DateTimeOffset now)
     {
-        if (adoptedSetId == Guid.Empty || node is null || !node.IsMembershipPredicate
+        if (conditionSetId == Guid.Empty || adoptedSetId == Guid.Empty || conditionSetId == adoptedSetId
+            || node is null || !node.IsMembershipPredicate
             || string.IsNullOrWhiteSpace(node.MembershipReferenceFact))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         if (memberCount < 0 || memberCount > MaximumStaticMembers || revision < 1
@@ -87,7 +91,8 @@ public sealed class PromotionConditionSelectionSet
 
         return new PromotionConditionSelectionSet
         {
-            SelectionSetId = adoptedSetId,
+            SelectionSetId = conditionSetId,
+            AdoptedItemScopeSetId = adoptedSetId,
             PromotionVersionId = node.PromotionVersionId,
             NodeId = node.NodeId,
             NodeDepth = node.Depth,

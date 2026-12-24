@@ -4,6 +4,7 @@ using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.ValueObjects;
+using Tooba.Promotion.Domain.Aggregates;
 using Xunit;
 
 namespace Tooba.Promotion.Tests.Behavior;
@@ -13,6 +14,29 @@ public sealed class PromotionConditionTreeCqrsTests
     private static readonly PromotionMembershipScope Scope = new(Guid.NewGuid(), Guid.NewGuid());
     private static readonly Guid Version = Guid.NewGuid();
     private static readonly Guid Parent = Guid.NewGuid();
+
+    [Fact]
+    public void Two_conditions_can_adopt_the_same_committed_source_without_sharing_identity()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var source = Guid.NewGuid();
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), Version, null, 0, "all", now);
+        var first = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), Version, root, 0, "offer_id", "in", false, now);
+        var second = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), Version, root, 1, "offer_id", "in", false, now);
+        var a = PromotionConditionSelectionSet.Adopt(Guid.NewGuid(), source, first, 500_000, 7, now);
+        var b = PromotionConditionSelectionSet.Adopt(Guid.NewGuid(), source, second, 500_000, 7, now);
+        Assert.NotEqual(a.SelectionSetId, b.SelectionSetId);
+        Assert.NotEqual(source, a.SelectionSetId);
+        Assert.NotEqual(source, b.SelectionSetId);
+        Assert.Equal(source, a.AdoptedItemScopeSetId);
+        Assert.Equal(source, b.AdoptedItemScopeSetId);
+        Assert.Equal(500_000, a.MemberCount);
+        Assert.Equal(7L, a.Revision);
+        a.ApplyDelta(7, 0, 1);
+        Assert.Null(a.AdoptedItemScopeSetId);
+        Assert.Equal(source, b.AdoptedItemScopeSetId);
+        Assert.Equal(500_000, b.MemberCount);
+    }
 
     [Fact]
     public async Task Append_uses_scope_and_expected_revision_and_read_is_independent()

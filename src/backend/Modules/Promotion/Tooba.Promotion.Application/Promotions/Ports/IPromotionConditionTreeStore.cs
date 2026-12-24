@@ -26,9 +26,17 @@ public sealed record PromotionConditionReplacementNode(string? GroupOperator, st
     // 500k-member scope never has to be flattened into the request body or condition leaves.
     Guid? SelectionSetId = null, long? SelectionSetRevision = null, int? SelectionSetMemberCount = null);
 
-public sealed record PromotionConditionReplacementInput(string Locale, PromotionConditionReplacementNode Root);
+public sealed record PromotionConditionReplacementInput(string Locale, PromotionConditionReplacementNode Root)
+{
+    // Only the owning workspace command supplies these proposed material terms. Direct HTTP
+    // callers cannot set them; standalone replacements use the persisted campaign contract.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? WorkspaceCurrency { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? WorkspaceMarket { get; init; }
+}
 
-public sealed record PromotionConditionTreeSnapshot(Guid RootNodeId, int NodeCount, long Revision);
+public sealed record PromotionConditionTreeSnapshot(Guid RootNodeId, int NodeCount, long Revision, string? ItemScopeMarket = null);
 
 public sealed record PromotionConditionNodeInput(string? GroupOperator, string? TargetFact,
     string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null);
@@ -36,7 +44,8 @@ public sealed record PromotionConditionNodeInput(string? GroupOperator, string? 
 public sealed record PromotionConditionNodeView(Guid NodeId, Guid? ParentNodeId, short Depth,
     int SortOrder, string NodeKind, string? GroupOperator, string? PredicateFact,
     string? ComparisonOperator, bool IncludeDescendants, int MemberCount, Guid? SelectionSetId = null, long? SelectionSetRevision = null,
-    PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null);
+    PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null,
+    Guid? AdoptedItemScopeSetId = null);
 
 public sealed record PromotionConditionNodeReceipt(PromotionConditionNodeView Node, long Revision);
 public sealed record PromotionConditionNodePage(IReadOnlyList<PromotionConditionNodeView> Rows, int TotalCount, long Revision);
