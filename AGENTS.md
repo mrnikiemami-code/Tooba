@@ -3,7 +3,8 @@
 Short operational guide for the active team: **one Chief Architect + Claude as executor**. This is an
 execution environment, not a separate product architecture. Historical protocols, Paperclip/Hermes and
 the former six-agent roster are retired from the mandatory reading cycle; the files remain on disk as
-history and are not binding.
+history and are not automatically loaded. Existing architecture locks, guard requirements, permissions,
+and immutable issued-task acceptance rules remain binding.
 
 ## Governing principle
 Full executive authority inside the approved scope, strict architecture, minimal ceremony.
@@ -12,6 +13,7 @@ One architect handoff at the end; no ceremony loops in between.
 ## Read before starting (active only)
 - `docs/architecture/TOOBA-DELIVERY-ASSURANCE.md` — primary delivery standard (planning, execution, acceptance).
 - `docs/architecture/FRONTEND-ARCHITECTURE-STANDARD.md` — frontend standard (for any frontend change).
+- `docs/opencode/ARCHITECT-QUALITY-GATE.md` — all eight AQ-01 through AQ-08 are mandatory for product changes and architect acceptance; apply each relevant check, with evidence or an explicit justified N/A.
 - The issued task itself.
 - Architecture skill pack only when the task matches: backend → `.cursor/skills/tooba-backend-feature/SKILL.md`; frontend → `.cursor/skills/tooba-frontend-feature/SKILL.md`. Existing skills are authoritative; do not install new ones.
 
@@ -21,7 +23,12 @@ Historical files (old iso-rules packs, retired orchestrations, past task dumps) 
 ## Preserved architecture invariants (must not weaken)
 CQRS, DDD, Contracts, Design System, RTL, multilingualism, security/authorization, and the approved
 design remain mandatory. Do not rewrite the main-tree `AGENTS.md`, Host, architecture guards, or
-invent parallel architecture.
+invent parallel architecture. Never weaken assertions, guard coverage, or baselines to hide a violation.
+For relevant frontend changes, run the existing `npm run test:architecture` guards as required by AQ-07;
+run the applicable backend architecture guards for backend changes. Ordinary in-scope failures are work
+for the executor, not a reason for intermediate handoff. The independent architect owns final acceptance;
+no applicable AQ may remain FAIL or NOT_RUN at acceptance. Existing issued tasks retain their exact
+mandatory tests, independent review and machine-checked acceptance requirements.
 
 ## Agent executive independence
 Within the issued task scope, fix ALL technical problems yourself, without returning to the architect:
@@ -75,6 +82,7 @@ node scripts/orchestration/tooba-orch.mjs lane --resources <res1,res2> -- <argv.
   loosen, bypass, or alter the guards.
 
 **Graphify (offline / zero API cost):**
+- Orient from the existing graph before raw source search/read; then read only the relevant source ranges. Keep `GRAPHIFY_BACKEND=none` and initial/full extraction `--code-only`; never send source or secrets to a cloud graph service.
 - Orientation (read-only, direct): `graphify query "<question>" --budget 1200 --depth 2`, `graphify explain "<symbol>"`, `graphify path "<A>" "<B>"`, `graphify affected "<symbol>"`.
 - Incremental refresh after a source change (mutating, via lane): `node scripts/orchestration/tooba-orch.mjs lane --resources res:graph -- graphify update .`
 - Read `graphify-out/GRAPH_REPORT.md` only for broad hub review; never read `graph.json`/`manifest.json` in full. Graphify is structural orientation, not authority — verify final claims in source.
