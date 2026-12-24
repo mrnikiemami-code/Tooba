@@ -19,6 +19,7 @@ import type { PreviewCampaign } from "./preview-model-campaign.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 import { previewFunderRows } from "./preview-limits-funder-model.ts";
+import { usePartnerDisplayNames } from "./preview-item-scope-resolution.ts";
 import {
   previewFunderLimitOf,
   previewRemoveFunderLimit,
@@ -113,12 +114,15 @@ export function PreviewLimitsFunders({
   const [showExceptions, setShowExceptions] = useState(false);
   const registry = useRegistryLocale();
   const { rows, derived } = previewFunderRows(campaign, edition, registry);
+  // Real registry code — name for identified partner funders; the pure row model only resolves the
+  // design sample directory, so a real GUID arrives here with a null label and is resolved live.
+  const partnerNames = usePartnerDisplayNames(rows.filter((row) => row.kind === "partner" && row.identityId).map((row) => row.identityId!), culture);
   const changeInvalid = useCallback((key: string, text: string | null) => onInvalidCapChange?.(key, text), [onInvalidCapChange]);
   if (derived.unreadable) {
     return <p className="py-2 text-xs text-danger" data-testid="promotion-preview-limits-funders-unreadable">{m.funderUnreadable}</p>;
   }
-  const label = (kind: "platform" | "seller" | "partner", partnerLabel: string | null) =>
-    kind === "platform" ? m.funderPlatform : kind === "seller" ? m.funderSellerDefault : partnerLabel ?? m.funderPartner;
+  const label = (kind: "platform" | "seller" | "partner", partnerLabel: string | null, identityId: string | null) =>
+    kind === "platform" ? m.funderPlatform : kind === "seller" ? m.funderSellerDefault : (identityId ? partnerNames[identityId] : undefined) || partnerLabel || m.funderPartner;
   return (
     <div className="space-y-2">
       {rows.length === 0 ? (
@@ -138,7 +142,7 @@ export function PreviewLimitsFunders({
               return (
                 <tr key={row.key} className="border-b border-border/60 align-middle" data-testid={`promotion-preview-limits-funder-${row.key}`}>
                   <td className="py-2 pe-2 align-middle">
-                    <span className="text-foreground">{label(row.kind, row.partnerLabel)}</span>
+                    <span className="text-foreground">{label(row.kind, row.partnerLabel, row.identityId)}</span>
                     {row.kind === "seller" ? <p className="text-[11px] text-muted">{m.funderDefaultHint}</p> : null}
                     {row.kind === "seller" ? (
                       <Button type="button" tone="secondary" className="min-h-8 shrink-0 px-2 text-[11px]"
@@ -149,7 +153,7 @@ export function PreviewLimitsFunders({
                   <td className="py-2 align-middle">
                     <div className="flex items-center gap-2">
                       <MoneyInput value={row.capMinor} culture={culture} decimalPlaces={decimals} testId={`limit-funder-${row.key}`}
-                        ariaLabel={`${label(row.kind, row.partnerLabel)} · ${m.funderCap}`} placeholder={m.noLimit} suffix={currencyLabel || undefined}
+                        ariaLabel={`${label(row.kind, row.partnerLabel, row.identityId)} · ${m.funderCap}`} placeholder={m.noLimit} suffix={currencyLabel || undefined}
                         invalidText={invalidCaps[key] ?? null} onInvalidTextChange={(text) => changeInvalid(key, text)}
                         onChange={(value, valid) => { if (valid) onLimits(previewUpsertFunderLimit(limits, row.kind, row.identityId, value)); }} />
 

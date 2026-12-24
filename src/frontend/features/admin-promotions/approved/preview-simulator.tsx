@@ -18,7 +18,7 @@ import { promotionPreviewText } from "../../../lib/i18n/promotion-preview-messag
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { previewParticipationConsequence, type PreviewParticipationConsequence, type PreviewParticipationIssueCode, type PreviewSellerResponse } from "./preview-model-participation.ts";
 import { partnerLabel as fundingPartnerLabel } from "./preview-funding-labels.ts";
-import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
+import { useSellerDisplayNames, usePartnerDisplayNames } from "./preview-item-scope-resolution.ts";
 import { PreviewSimulatorBasketPicker } from "./preview-simulator-basket-picker.tsx";
 import {
   PREVIEW_SCENARIOS, PREVIEW_SCENARIO_CUSTOMERS, previewScenarioInputs,
@@ -190,6 +190,11 @@ export function PreviewSimulator({
     : simulation?.status === "blocked" ? blockedCopy[simulation.reason] : null;
   const result = evaluated?.result;
   const summary = evaluated?.summary;
+  // Real registry code — name for any partner in the simulated gift attribution or money summary.
+  const partnerNames = usePartnerDisplayNames(useMemo(() => [
+    ...(result?.fired ?? []).flatMap((row) => (row.giftPartnerAttribution ?? []).map((partner) => partner.partnerId)),
+    ...(summary?.partners ?? []).map((partner) => partner.partnerId),
+  ], [result, summary]), culture);
   const rejection = result?.rejected[0];
   const uncertain = rejection?.reason === "conflict-fail-closed";
   const rejectionMessage = rejection?.detail === "seller-not-admitted" ? s.simSellerNotAdmitted
@@ -366,7 +371,7 @@ export function PreviewSimulator({
                     {row.giftSellerFundingReconciled === false || row.giftPartnerFundingReconciled === false ? <p className="text-warning">{s.simMoneyUnreconciled}</p> : [
                       { label: m.fundingPayerPlatform, amount: row.giftFunding.platformMinor },
                       { label: m.fundingPayerSeller, amount: row.giftFunding.sellerMinor },
-                      ...(row.giftPartnerAttribution ?? []).map(partner => ({ label: fundingPartnerLabel(partner.partnerId, registry, m), amount: partner.amountMinor })),
+                      ...(row.giftPartnerAttribution ?? []).map(partner => ({ label: fundingPartnerLabel(partner.partnerId, registry, m, partnerNames), amount: partner.amountMinor })),
                     ].filter(part => part.amount > 0).map((part, index) => <p key={index} className="flex justify-between gap-2"><span>{part.label}</span><span>{fmtMoney(part.amount)}</span></p>)}
                   </div> : giftCount > 0 ? <p className="text-xs text-warning">{m.fundingGiftUnvalued}</p> : null}
                   {row.giftChoice?.status === "pending" ? <p className="text-xs text-warning">{s.simGiftPending}</p> : null}
@@ -383,7 +388,7 @@ export function PreviewSimulator({
               <div className="divide-y divide-border">
                 {[{ key: "platform", label: m.fundingPayerPlatform, amount: summary.platformMinor },
                   { key: "seller", label: m.fundingPayerSeller, amount: summary.sellerMinor },
-                  ...summary.partners.map(partner => ({ key: `partner-${partner.partnerId}`, label: fundingPartnerLabel(partner.partnerId, registry, m), amount: partner.amountMinor }))]
+                  ...summary.partners.map(partner => ({ key: `partner-${partner.partnerId}`, label: fundingPartnerLabel(partner.partnerId, registry, m, partnerNames), amount: partner.amountMinor }))]
                   .filter(row => row.amount > 0).map(row => <p key={row.key} className="flex justify-between gap-2 py-2 text-sm" data-testid={`sim-money-${row.key}`}>
                     <span>{row.label}</span><span className="tabular-nums">{pct(summary.benefitMinor > 0 ? row.amount / summary.benefitMinor : 0)} · {fmtMoney(row.amount)}</span>
                   </p>)}

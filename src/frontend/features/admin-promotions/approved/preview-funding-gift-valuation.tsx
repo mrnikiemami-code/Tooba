@@ -8,7 +8,7 @@ import { previewGiftValuationInputs, previewSellerLabels } from "./preview-model
 import { previewEffectiveFunding, previewGiftRowsBlocking, previewGiftValuationRows, previewSplitPartnerMinor, type PreviewFundingContext } from "./preview-funding-model.ts";
 import { previewSplitFunding } from "./preview-model-money.ts";
 import { partnerLabel } from "./preview-funding-labels.ts";
-import { useSellerDisplayNames } from "./preview-item-scope-resolution.ts";
+import { useSellerDisplayNames, usePartnerDisplayNames } from "./preview-item-scope-resolution.ts";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { benefitTitle, giftTitle, giftStatusLabel, giftStatusTone } from "./preview-funding-labels.ts";
@@ -35,6 +35,14 @@ export function GiftValuationBlock({
   );
   const sellerNames = useSellerDisplayNames(suppliers, culture);
   const registry = useRegistryLocale();
+  const partnerNames = usePartnerDisplayNames(useMemo(() => rewards.flatMap((reward) => {
+    const effective = previewEffectiveFunding(
+      { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
+      context,
+      reward.funding,
+    );
+    return effective.ok ? effective.partners.map((partner) => partner.partnerId) : [];
+  }), [rewards, campaign, context]), culture);
 
   const supplierLabel = (id: string | null): string => {
     if (!id) return messages.participationNameUnavailable;
@@ -113,7 +121,7 @@ export function GiftValuationBlock({
                           const parts = [
                             { label: messages.fundingPayerPlatform, amountMinor: amounts.platformMinor },
                             { label: messages.fundingPayerSeller, amountMinor: amounts.sellerMinor },
-                            ...partners.rows.map(partner => ({ label: partnerLabel(partner.partnerId, registry, messages), amountMinor: partner.amountMinor })),
+                            ...partners.rows.map(partner => ({ label: partnerLabel(partner.partnerId, registry, messages, partnerNames), amountMinor: partner.amountMinor })),
                           ].filter(part => part.amountMinor > 0);
                           return <ul className="space-y-1">{parts.map((part, index) => <li key={index} className="flex flex-wrap justify-between gap-x-2"><span className="text-muted">{part.label}</span><span>{moneyText(part.amountMinor)}</span></li>)}</ul>;
                         })() : <span className="text-muted">{messages.dash}</span>}

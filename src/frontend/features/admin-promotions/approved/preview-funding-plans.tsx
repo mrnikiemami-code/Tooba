@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Badge, Button, Dialog, Field, Input, MessageBox, SearchableSelect, Select } from "../../../design-system";
 import { localizeDigits, moneyLocaleDigits, toAsciiNumberDigits } from "../../../lib/i18n/money-input.ts";
@@ -12,6 +12,7 @@ import { PartnerSearchSelect } from "../components/partner-search-select.tsx";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { ISSUE_KEYS, MODE_KEYS, PARTY_LABEL_KEYS, partnerLabel, partyLabel, splitTextWithPartners, benefitTitle, benefitSummary } from "./preview-funding-labels.ts";
+import { usePartnerDisplayNames } from "./preview-item-scope-resolution.ts";
 import type { Messages } from "./preview-funding-labels.ts";
 
 /* ————————————————————— plan editor ————————————————————— */
@@ -310,6 +311,17 @@ export function BenefitFundingTable({
   const defaultSplit = campaignPlan && campaignPlanValidation?.ok ? previewFundingSplitOfPlan(campaignPlan) : null;
   const defaultPartners = campaignPlan && campaignPlanValidation?.ok ? (previewFundingPartnerBreakdown(campaignPlan)) : [];
 
+  // Real registry code — name for every partner that appears in a default or effective breakdown;
+  // the sample directory only backs the design preview, so a real GUID resolves from the server.
+  const partnerNames = usePartnerDisplayNames(useMemo(() => benefits.flatMap((reward) => {
+    const effective = previewEffectiveFunding(
+      { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
+      context,
+      reward.funding,
+    );
+    return effective.ok ? effective.partners.map((partner) => partner.partnerId) : [];
+  }).concat(defaultPartners.map((partner) => partner.partnerId)), [benefits, campaign, context, defaultPartners]), culture);
+
   const setOverride = (benefitId: string, plan: PreviewFundingPlanV2 | undefined) => {
     const map = { ...overrides };
     if (plan) map[benefitId] = plan;
@@ -348,14 +360,14 @@ export function BenefitFundingTable({
                 const effectiveText = reward.kind === "loyalty-points"
                   ? messages.fundingPointsNotValued
                   : !effective.ok ? messages.fundingIssueTotal
-                    : splitTextWithPartners(effective.split, effective.partners, messages, percentText, (id) => partnerLabel(id, registry, messages));
+                    : splitTextWithPartners(effective.split, effective.partners, messages, percentText, (id) => partnerLabel(id, registry, messages, partnerNames));
                 return (
                   <tr key={reward.id} className="border-t border-border align-top" data-testid={`funding-benefit-${reward.id}`}>
                     <td className="px-1.5 py-1.5">
                       <p className="font-bold text-foreground">{benefitTitle(reward, messages, culture)}</p>
                       <p className="text-muted">{benefitSummary(reward, culture, messages)}</p>
                     </td>
-                    <td className="px-1.5 py-1.5 text-muted">{defaultSplit ? splitTextWithPartners(defaultSplit, defaultPartners, messages, percentText, (id) => partnerLabel(id, registry, messages)) : messages.fundingStatusInherited}</td>
+                    <td className="px-1.5 py-1.5 text-muted">{defaultSplit ? splitTextWithPartners(defaultSplit, defaultPartners, messages, percentText, (id) => partnerLabel(id, registry, messages, partnerNames)) : messages.fundingStatusInherited}</td>
                     <td className="px-1.5 py-1.5 break-words text-foreground">{effectiveText}</td>
                     <td className="px-1.5 py-1.5"><Badge tone={tone}>{status}</Badge></td>
                     <td className="px-1.5 py-1.5">

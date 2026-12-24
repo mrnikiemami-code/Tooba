@@ -93,7 +93,16 @@ export function partnerReference(partnerId: string | null): PreviewPartnerRefere
   return PREVIEW_PARTNER_REFERENCES.find((row) => row.id === partnerId) ?? null;
 }
 
-export function partnerLabel(partnerId: string, registry: ReturnType<typeof useRegistryLocale>, messages: Messages): string {
+export function partnerLabel(
+  partnerId: string,
+  registry: ReturnType<typeof useRegistryLocale>,
+  messages: Messages,
+  resolved?: Record<string, string>,
+): string {
+  // A server-resolved registry label (real code — name) wins; it is the authoritative operational
+  // identity, while the sample directory below only backs the design preview.
+  const live = resolved?.[partnerId];
+  if (live && live.trim()) return live;
   const reference = partnerReference(partnerId);
   if (!reference) return messages.fundingIssueUnknownParty;
   // Verified reference labels follow the active registry language, never a two-letter guess.
