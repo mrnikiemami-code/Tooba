@@ -67,6 +67,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         long revisionNumber, CancellationToken token)
     {
         if (campaignId == Guid.Empty || revisionNumber < 1) return null;
+        // Terms and their scope fingerprint must be read from the same snapshot. The response
+        // command already owns a serializable transaction; a standalone read owns its snapshot.
+        await using var readTx = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token) : null;
         var campaign = await db.Set<CommercialCampaign>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token);
         if (campaign is null) return null;
@@ -78,10 +82,12 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         {
             var document = await ReadDocumentAsync(revision, token, verifyFingerprint: true);
             var persisted = await BuildPersistedScopeAsync(campaign, token);
-            return new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
+            var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
                 document, persisted.Groups, persisted.Conditions);
+            if (readTx is not null) await readTx.CommitAsync(token);
+            return terms;
         }
         catch (ContractOperationException)
         {
@@ -654,9 +660,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         var nodes = await db.Set<PromotionConditionNode>().AsNoTracking()
             .Where(x => draftVersionIds.Contains(x.PromotionVersionId))
             .OrderBy(x => x.Depth).ThenBy(x => x.SortOrder).ThenBy(x => x.NodeId).ToArrayAsync(token);
-        var targetNodes = nodes.Where(x => x.NodeKind == "predicate" && x.PredicateFamily == "target")
+        var allTargetNodes = nodes.Where(x => x.NodeKind == "predicate" && x.PredicateFamily == "target")
             .ToArray();
-        var scopedVersions = targetNodes.Select(x => x.PromotionVersionId).Distinct().ToArray();
+        var scopedVersions = allTargetNodes.Select(x => x.PromotionVersionId).Distinct().ToArray();
         if (scopedVersions.Length > 1) throw ScopeRejected();
         var versionId = scopedVersions.Length == 1
             ? scopedVersions[0]
@@ -671,18 +677,37 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         if (roots.Length != 1 || roots[0].NodeKind != "group"
             || roots[0].GroupOperator is not ("all" or "any" or "not"))
             throw ScopeRejected();
-        if (targetNodes.Length == 0)
+        // The approved workspace persists an AND envelope with exactly two ordered groups:
+        // item scope first, qualifying conditions second. Only the first determines the item
+        // population; conditions remain in the readable letter and the material fingerprint.
+        var root = roots[0];
+        var top = childrenByParent.GetValueOrDefault(root.NodeId) ?? [];
+        var approvedEnvelope = root.GroupOperator == "all" && top.Length == 2
+            && top[0].SortOrder == 0 && top[1].SortOrder == 1
+            && top[0].NodeKind == "group" && top[1].NodeKind == "group";
+        var scopeRoot = approvedEnvelope ? top[0] : root;
+        var scopeChildren = childrenByParent.GetValueOrDefault(scopeRoot.NodeId) ?? [];
+        var conditions = BuildConditionSummary(root, childrenByParent, excluding: false);
+        if (approvedEnvelope && scopeChildren.Length == 0)
         {
-            // A single empty "all" root (created with the rule) is the all-items mode. Any other
-            // conditionless tree is malformed and must fail closed.
-            if (versionNodes.Length == 1 && roots[0].GroupOperator == "all") return AllItemsScope();
+            if (scopeRoot.GroupOperator != "all") throw ScopeRejected();
+            return new PersistedScope(new PromotionItemScopeSpec("all", null, null), [], conditions);
+        }
+        var scopeNodes = approvedEnvelope
+            ? versionNodes.Where(x => x.NodeId == scopeRoot.NodeId
+                || AncestorChain(x, byId).Any(parent => parent.NodeId == scopeRoot.NodeId)).ToArray()
+            : versionNodes;
+        var targetNodes = scopeNodes.Where(x => x.NodeKind == "predicate" && x.PredicateFamily == "target").ToArray();
+        if (!approvedEnvelope && targetNodes.Length == 0)
+        {
+            // Legacy rules have no separate scope group; only a single empty all-root is unambiguous.
+            if (versionNodes.Length == 1 && root.GroupOperator == "all") return AllItemsScope();
             throw ScopeRejected();
         }
-        if (targetNodes.Select(x => x.PromotionVersionId).Distinct().Count() != 1) throw ScopeRejected();
-        var conditions = BuildConditionSummary(roots[0], childrenByParent, excluding: false);
 
+        var targetIds = targetNodes.Select(x => x.NodeId).ToArray();
         var sets = await db.Set<PromotionConditionSelectionSet>().AsNoTracking()
-            .Where(x => x.PromotionVersionId == versionId).ToArrayAsync(token);
+            .Where(x => x.PromotionVersionId == versionId && targetIds.Contains(x.NodeId)).ToArrayAsync(token);
         if (sets.GroupBy(x => x.NodeId).Any(g => g.Count() != 1)) throw ScopeRejected();
         var setByNode = sets.ToDictionary(x => x.NodeId);
         var setIds = sets.Select(x => x.SelectionSetId).ToArray();
@@ -723,8 +748,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             return new TargetLeaf(fact, op, ids);
         }
 
-        var leaves = versionNodes.Where(x => x.NodeKind == "predicate" && x.PredicateFamily == "target")
-            .Select(x => new ScopedLeaf(x, ToLeaf(x))).ToArray();
+        var leaves = targetNodes.Select(x => new ScopedLeaf(x, ToLeaf(x))).ToArray();
 
         var groupOrder = new[]
         {
@@ -738,10 +762,23 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             if (ids.Length > 0) groups.Add(new CampaignParticipationScopeGroup(fact, ids));
         }
 
+        // The approved direct selector is a union of direct Offer/Product/Variant membership
+        // leaves. It is not the legacy intersection of offer conditions.
+        if (approvedEnvelope && scopeRoot.GroupOperator == "any" && scopeChildren.Length > 0
+            && scopeChildren.All(x => x.NodeKind == "predicate" && x.PredicateFamily == "target"
+                && x.ComparisonOperator == "in" && x.PredicateFact is ("offer_id" or "product_id" or "variant_id")))
+        {
+            IReadOnlyList<Guid> Ids(string fact) => leaves.Where(x => x.Leaf.Fact == fact)
+                .SelectMany(x => x.Leaf.Ids).Distinct().OrderBy(x => x).ToArray();
+            var direct = new PromotionItemScopeDirect(Ids("offer_id"), Ids("product_id"), Ids("variant_id"),
+                null, null, null);
+            return new PersistedScope(new PromotionItemScopeSpec("direct", direct, null), groups, conditions);
+        }
+
         var usedFacts = leaves.Select(x => x.Leaf.Fact).Distinct().ToArray();
         if (usedFacts.Contains("offer_id"))
         {
-            if (usedFacts.Length != 1) throw ScopeRejected();
+            if (approvedEnvelope || usedFacts.Length != 1) throw ScopeRejected();
             foreach (var leaf in leaves)
             {
                 if (AncestorChain(leaf.Node, byId)
@@ -763,7 +800,25 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var node = byId[nodeId];
             if (node.NodeKind == "predicate")
             {
-                if (node.PredicateFamily != "target") return null;
+                if (approvedEnvelope && node.PredicateFamily == "context_set"
+                    && node.PredicateFact is ("market" or "currency"))
+                {
+                    var op = node.ComparisonOperator switch
+                    {
+                        "in" => "any", "not_in" => "none", "eq" => "eq", "neq" => "ne",
+                        _ => throw ScopeRejected(),
+                    };
+                    var codes = node.ReferenceCodes;
+                    if (codes is null || codes.Length == 0 || codes.Any(string.IsNullOrWhiteSpace)
+                        || (op is "eq" or "ne") && codes.Length != 1) throw ScopeRejected();
+                    return new PromotionItemScopeSelector("leaf", null, node.PredicateFact, op,
+                        codes, null, null, null, null);
+                }
+                if (node.PredicateFamily != "target")
+                {
+                    if (approvedEnvelope) throw ScopeRejected();
+                    return null;
+                }
                 var leaf = leaves.Single(x => x.Node.NodeId == nodeId).Leaf;
                 var field = leaf.Fact switch
                 {
@@ -814,7 +869,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             return new PromotionItemScopeSelector("group", node.GroupOperator, null, null, null, null, null,
                 null, built);
         }
-        var selector = Build(roots[0].NodeId);
+        var selector = Build(scopeRoot.NodeId);
         if (selector is null) throw ScopeRejected();
         return new PersistedScope(new PromotionItemScopeSpec("dynamic", null, selector), groups, conditions);
     }

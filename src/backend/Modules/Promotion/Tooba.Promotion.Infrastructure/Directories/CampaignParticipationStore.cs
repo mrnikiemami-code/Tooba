@@ -180,11 +180,14 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
 
     public async Task<SellerParticipationLetter> GetLetterAsync(Guid sellerPartyId, Guid requestId, CancellationToken token)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var request = await RequireOwnedRequestAsync(sellerPartyId, requestId, tracked: false, token);
         var campaign = await RequireCampaignAsync(new PromotionCampaignScope(request.CampaignId, null), tracked: false, token);
         var now = clock.UtcNow;
         var current = await IsCurrentAsync(campaign, request.CampaignRevision, request.TermsFingerprint, token);
-        return await ToLetterAsync(request, current, now, token);
+        var letter = await ToLetterAsync(request, current, now, token);
+        await tx.CommitAsync(token);
+        return letter;
     }
 
     public async Task<SellerParticipationLetter> RespondAsync(Guid sellerPartyId, Guid requestId, bool accept, CancellationToken token)

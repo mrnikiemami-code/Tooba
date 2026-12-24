@@ -32,6 +32,69 @@ public sealed class CampaignParticipationStoreTests
     private static readonly Guid SellerC = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995803");
     private static readonly Guid Offer = Guid.Parse("01a030d1-40cb-7000-8abe-6d3173995804");
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Approved_item_scope_is_independent_of_qualifying_conditions(bool allItems)
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        var product = Guid.NewGuid();
+        var qualifier = Guid.NewGuid();
+        var campaign = CommercialCampaign.CreateDraft(campaignId, null, "Consent", EffectiveFrom, EffectiveTo, Now, "IR");
+        db.Add(campaign);
+        var rule = campaign.CreateRuleDraft(Guid.NewGuid(), "Rule", Now);
+        db.Add(rule);
+        var versionId = Guid.NewGuid();
+        db.Add(PromotionVersion.CreateDraft(versionId, rule.PromotionId, 1, Now));
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, null, 0, "all", Now);
+        var itemScope = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, root, 0,
+            allItems ? "all" : "any", Now);
+        var conditions = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, root, 1, "all", Now);
+        db.AddRange(root, itemScope, conditions);
+
+        void AddTarget(PromotionConditionNode parent, int order, string fact, Guid member)
+        {
+            var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, parent, order,
+                fact, "in", false, Now);
+            node.ApplyMembershipDelta(1, 0);
+            var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now);
+            db.AddRange(node, set, PromotionConditionMember.Create(set, member));
+        }
+
+        if (!allItems)
+        {
+            AddTarget(itemScope, 0, "offer_id", Offer);
+            AddTarget(itemScope, 1, "product_id", product);
+        }
+        AddTarget(conditions, 0, "offer_id", qualifier);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, SellerC);
+        var resolver = new ScopeResolver { Sellers = [SellerA] };
+        var store = Store(db, facts, resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await store.SaveDraftAsync(scope, 1, "Consent", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1500)), default);
+        var confirmed = await store.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value,
+            "confirmed", null, null, default);
+
+        Assert.Equal("confirmed", confirmed.Snapshot.Lifecycle);
+        Assert.Equal(allItems ? "all" : "direct", resolver.LastScope!.Mode);
+        if (!allItems)
+        {
+            Assert.Equal(Offer, Assert.Single(resolver.LastScope.Direct!.OfferIds!));
+            Assert.Equal(product, Assert.Single(resolver.LastScope.Direct!.ProductIds!));
+        }
+        var terms = await store.GetParticipationTermsAsync(campaignId, draft.RevisionNumber, default);
+        Assert.NotNull(terms);
+        Assert.DoesNotContain(qualifier, terms!.ItemScope.SelectMany(group => group.Ids));
+        Assert.Equal(allItems ? 0 : 2, terms.ItemScope.Count);
+        Assert.Equal(SellerA, (await db.Set<CampaignParticipationRequest>().AsNoTracking().SingleAsync()).SellerPartyId);
+    }
+
     [Fact]
     public async Task Contract_confirmation_freezes_terms_scope_and_server_resolved_recipients()
     {
