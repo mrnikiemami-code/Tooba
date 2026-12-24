@@ -48,9 +48,11 @@ export type CustomerMappingResult = CustomerMappingSuccess | { ok: false; issues
 const isGroup = (rule: PreviewCustomerRule | PreviewCustomerGroup): rule is PreviewCustomerGroup =>
   Array.isArray((rule as PreviewCustomerGroup).rules);
 
-const groupId = (rule: PreviewCustomerGroup): string => deterministicGuid("customer-group", rule.id);
-const rootId = (side: CampaignCustomerSide): string => deterministicGuid("customer-root", side);
-const directCriterionId = (ruleId: string): string => deterministicGuid("customer-direct", ruleId);
+// A server-issued GUID is already the persisted identity. Only new preview-local IDs need mapping.
+const groupId = (rule: PreviewCustomerGroup): string => isGuid(rule.id) ? rule.id.toLowerCase() : deterministicGuid("customer-group", rule.id);
+const rootId = (side: CampaignCustomerSide, id: string): string => isGuid(id) ? id.toLowerCase() : deterministicGuid("customer-root", side);
+const directCriterionId = (ruleId: string, side: CampaignCustomerSide): string =>
+  isGuid(ruleId) ? ruleId.toLowerCase() : deterministicGuid(side === "exclude" ? "customer-direct-exclude" : "customer-direct", ruleId);
 
 type ExtractedRuleValues = { ok: true; ids: string[]; selectAll?: AppGridSelectionFilterSnapshot } | { ok: false; issue: string };
 
@@ -198,7 +200,8 @@ class CustomerTreeBuilder {
         const values = directRuleValues(rule);
         if (!values.ok) { this.issues.push({ code: values.issue, ruleId: rule.id }); continue; }
         if (side === "exclude" && rule.operator !== "in") { this.issues.push({ code: "customer.exclude-negation-unsupported", ruleId: rule.id }); continue; }
-        const criterionId = side === "exclude" ? deterministicGuid("customer-direct-exclude", rule.id) : directCriterionId(rule.id);
+        if (rule.operator !== "in" && rule.operator !== "notIn") { this.issues.push({ code: "customer.invalid-operator", ruleId: rule.id }); continue; }
+        const criterionId = directCriterionId(rule.id, side);
         if (!this.add({ id: criterionId, parentId, side, sortOrder: sort, kind: "direct_customer", operator: rule.operator === "notIn" ? "not_in" : "in" })) continue;
         sort += 1;
         this.directCriteria.push({
@@ -228,14 +231,14 @@ export function mapPreviewCustomerTarget(target: PreviewCustomerTarget): Custome
   const exclude = target.exclude as unknown as PreviewCustomerGroup;
 
   if (include.not || include.combinator === "or") {
-    const id = rootId("include");
+    const id = rootId("include", include.id);
     const operator = include.not ? "not" : "any";
     if (include.not && include.rules.length > 1) {
       // `not` is unary server-side; wrap the multi-child group in one not root.
       builder.nodes.push({ id, parentId: null, side: "include", sortOrder: 0, kind: "group", operator: "not" });
       builder.seenIds.add(id);
       const innerId = deterministicGuid("customer-root-inner", "include");
-      builder.nodes.push({ id: innerId, parentId: id, side: "include", sortOrder: 0, kind: "group", operator: "any" });
+      builder.nodes.push({ id: innerId, parentId: id, side: "include", sortOrder: 0, kind: "group", operator: include.combinator === "or" ? "any" : "all" });
       builder.seenIds.add(innerId);
       builder.children("include", innerId, 0, include.rules);
     } else {
@@ -244,14 +247,14 @@ export function mapPreviewCustomerTarget(target: PreviewCustomerTarget): Custome
       builder.children("include", id, 0, include.rules);
     }
   } else {
-    const id = rootId("include");
+    const id = rootId("include", include.id);
     builder.nodes.push({ id, parentId: null, side: "include", sortOrder: 0, kind: "group", operator: "all" });
     builder.seenIds.add(id);
     builder.children("include", id, 0, include.rules);
   }
   if (builder.nodes.length > 256) builder.issues.push({ code: "customer.node-limit-exceeded" });
 
-  const excludeId = rootId("exclude");
+  const excludeId = rootId("exclude", exclude.id);
   if (builder.seenIds.has(excludeId)) builder.issues.push({ code: "customer.duplicate-criterion" });
   else {
     builder.seenIds.add(excludeId);
