@@ -1,58 +1,85 @@
-﻿# TOOBA OpenCode isolated AGENTS (branch `opencode/iso-agents-002`)
+# TOOBA AGENTS — active execution guide (branch `opencode/iso-agents-002`)
 
-Short always-on loader for OpenCode workers. Full historical `AGENTS.md` remains on `main` only.
-This worktree is an **execution environment**, not a separate product architecture.
+Short operational guide for the active team: **one Chief Architect + Claude as executor**. This is an
+execution environment, not a separate product architecture. Historical protocols, Paperclip/Hermes and
+the former six-agent roster are retired from the mandatory reading cycle; the files remain on disk as
+history and are not binding.
 
-## Always-on (read with the read tool before other work)
-0. `docs/opencode/DEV-HOST-TEST-POLICY.md` — standing owner authority, read FIRST; overrides older task/OpenSpec isolation and migration permission clauses for confirmed DEV.
-1. `docs/opencode/iso-rules/01-architecture.md`
-2. `docs/opencode/iso-rules/02-security-permissions.md`
-3. `docs/opencode/iso-rules/03-openspec.md`
-4. `docs/opencode/iso-rules/04-opencode-acceptance.md`
-5. `docs/opencode/iso-rules/05-task-layer.md`
+## Governing principle
+Full executive authority inside the approved scope, strict architecture, minimal ceremony.
+One architect handoff at the end; no ceremony loops in between.
 
-## Task-type packs (read only when the issued task matches)
-- Backend feature/fix → `docs/opencode/iso-rules/06-backend-layer.md` then `.cursor/skills/tooba-backend-feature/SKILL.md`
-- Frontend feature/fix → `docs/opencode/iso-rules/07-frontend-layer.md` then `.cursor/skills/tooba-frontend-feature/SKILL.md`
-- Explicit AMSC / module completion → `docs/opencode/iso-rules/08-amsc-layer.md` (never auto-start AMSC)
+## Read before starting (active only)
+- `docs/architecture/TOOBA-DELIVERY-ASSURANCE.md` — primary delivery standard (planning, execution, acceptance).
+- `docs/architecture/FRONTEND-ARCHITECTURE-STANDARD.md` — frontend standard (for any frontend change).
+- The issued task itself.
+- Architecture skill pack only when the task matches: backend → `.cursor/skills/tooba-backend-feature/SKILL.md`; frontend → `.cursor/skills/tooba-frontend-feature/SKILL.md`. Existing skills are authoritative; do not install new ones.
 
-## Non-negotiables
-- Exact issued REQs cannot be dropped; Worker PASS ≠ Architect ACCEPT ≠ owner acceptance.
-- Persistence claims need owning command + independent reread.
-- Existing DEV Host 5088, Next 3000, tooba_alpha only: in-scope migrations, test deletion/reset, fixture writes and controlled restart already authorized. Verify target/build and restorable backup for destructive operations; no new Host/DB/Testcontainers or repeated approval. Production remains forbidden.
-- Missing authorized contracts/endpoints, in-scope build/test failures and ordinary implementation gaps are work, not terminal blockers. Follow delivery method §0A; isolate genuine undecided policies and continue every independent safe slice.
-- STOP_FOR_ARCHITECT is terminal, not an intermediate checkpoint. A task-wide BLOCKED requires exact evidence of a global blocker or exhausted independent work.
-- Do not rewrite main-tree `AGENTS.md`, Host, or invent parallel architecture.
-- New OpenCode tasks use `TOOBA-OPENCODE-DELIVERY-V1@1.5.3` and end with `STOP_FOR_ARCHITECT` when required.
+Historical files (old iso-rules packs, retired orchestrations, past task dumps) stay on disk but are
+**not** part of the mandatory reading cycle. Consult one only if the issued task explicitly names it.
 
-## Out of always-on scope
-Do not auto-load historical story dumps or unrelated past tasks.
+## Preserved architecture invariants (must not weaken)
+CQRS, DDD, Contracts, Design System, RTL, multilingualism, security/authorization, and the approved
+design remain mandatory. Do not rewrite the main-tree `AGENTS.md`, Host, architecture guards, or
+invent parallel architecture.
 
-## Mandatory architect-owned correction and acceptance gate (owner directive v1.5.0)
-Read the current `docs/opencode/ARCHITECT-DELIVERY-METHOD.md` and `docs/opencode/ARCHITECT-QUALITY-GATE.md` on every handoff/recovery. After STOP_FOR_ARCHITECT, the architect owns substantive product and test/guard corrections; OpenCode validates exact commits and makes only the narrow mechanical compile fixes permitted by v1.5.2, with separate commit and evidence. Before acceptance or next dependent goal require architect-authored `ARCHITECT-REVIEW.md`, `ARCHITECT-REVIEW.json` and successful `docs/opencode/test-infra/architect-review-gate.cjs` receipt, bound to actual Git diff, all eight AQ checks, immutable mandatory tests and raw evidence. No worker self-approval, no unchecked applicable gate, no repeated repair tickets. See `docs/opencode/test-infra/ARCHITECT-REVIEW-GATE.md`. Preserve main/Cursor and immutable task inputs.
+## Agent executive independence
+Within the issued task scope, fix ALL technical problems yourself, without returning to the architect:
+- incomplete or buggy code;
+- a needed API/contract endpoint with already-approved behavior;
+- compile / typecheck / test errors;
+- in-scope, fixable architecture issues;
+- development-tool problems.
 
-## Scoped test scheduling clarification (delivery v1.5.1)
-For TB-296 P1-A/B/C only, follow the owner-authorized phase development release and deferred test ledger in `docs/opencode/tasks/TB-296-R10-OFFER-PRODUCTION-READINESS/ARCHITECT-PHASE-TEST-SCHEDULING.md`. This narrow exception permits isolated B development before final predecessor ACCEPT, and isolated C evidence assembly. It does not waive independent source review, focused checks, architecture requirements, the full original matrices, or the final machine-checked architect acceptance gate. All other tasks retain the existing hard gate.
+Escalate to the architect/owner ONLY when:
+- a real security blocker exists;
+- necessary access is missing;
+- an undecided business decision materially affects product behavior.
 
-## Mechanical compile fixes (delivery v1.5.2)
-Follow the owner-authorized mechanical-correction rule in `docs/opencode/ARCHITECT-DELIVERY-METHOD.md`. OpenCode fixes obvious local syntax and unambiguous mechanical compile errors during the same validation task without stopping for architect approval. No semantic, architecture, authorization, localization-authority, test/guard/baseline or contract edits. Record exact diff and rerun affected checks; independent architect acceptance remains mandatory. This overrides earlier blanket validation-only edit wording only within that narrow scope.
+When escalating one item, keep going on every other independent, safe slice — never stop the whole task.
 
-## Low-risk local corrections (v1.5.3)
-Follow the current delivery method: worker fixes mechanical and unambiguous local presentation/test-harness defects in the same goal. Architect retains substantive result semantics, data/security, domain, central locale and architecture repairs. No weakening assertions, bypassing dialogs, unsafe fixture cleanup or stopping independent safe cases. Exact separate correction/evidence commits required.
+## دستورات اجرایی استاندارد
 
-## graphify
+All mutating shell on the owner path must go through the fenced runner; read-only commands run directly.
+Every command below was verified in this worktree before being recorded.
 
-This worktree maintains a local, zero-API-cost code knowledge graph at `graphify-out/graph.json` (built with `GRAPHIFY_BACKEND=none` and `graphify extract . --code-only`; scoped via `.graphifyignore`).
+**Typecheck** (read-only, direct):
+```bash
+node src/frontend/node_modules/typescript/bin/tsc --noEmit -p src/frontend/tsconfig.json
+```
 
-When the user types `/graphify`, use the installed graphify skill (`.claude/skills/graphify/SKILL.md`, `.opencode/skills/graphify/SKILL.md`, `.hermes/skills/graphify/SKILL.md`, or `.cursor/rules/graphify.mdc`) before doing anything else.
+**Focused TypeScript test** (read-only, direct):
+```bash
+node --experimental-strip-types --test <path>/<name>.test.ts
+```
 
-Mandatory rules (apply to Claude, Cursor, OpenCode, Hermes, and every spawned subagent/specialist):
-- **Orient from the graph BEFORE analyzing any task**: When `graphify-out/graph.json` exists, run `graphify query "<question>" --budget 1200 --depth 2` (or `graphify path "<A>" "<B>"`, `graphify explain "<symbol>"`, `graphify affected "<symbol>"`, `graphify god-nodes --top 10`) BEFORE your first raw `Read`, `Grep`, `Glob`, or shell file search, and include this requirement in every subagent/specialist prompt that explores code. Read raw source files only after graph orientation locates the target files/lines.
-- **Offline / zero API cost only**: Keep `GRAPHIFY_BACKEND=none` and `--code-only` (`graphify extract . --code-only` for initial/full build). Never send source, secrets, `.env`, or `appsettings*.json` to any external LLM/cloud service for graph extraction or labeling.
-- **Incremental update after source edits**: After modifying source code, run `graphify update .` (with `GRAPHIFY_BACKEND=none`) to incrementally refresh `graphify-out/graph.json` via local AST parsing with zero API cost.
-- **Token & Git hygiene**: Never read `graphify-out/graph.json` or `graphify-out/manifest.json` in full (use scoped `query`/`path`/`explain`; read `graphify-out/GRAPH_REPORT.md` only for broad hub review when needed). Keep `graphify-out/` gitignored per `docs/architecture/TOOBA-GIT-HYGIENE.md`; `.graphifyignore` stays versioned.
-- **Authority preserved (no rule override)**: Graphify is structural orientation, not authority. Always verify final claims in actual source files, and never override or weaken existing `AGENTS.md`, ECC, OpenSpec, `docs/opencode/iso-rules/*`, or Tooba architecture guards (`ArchitectureBoundaryTests`, `ARCHITECT-QUALITY-GATE.md`).
+**Focused TSX mount test** (read-only, direct from repo root):
+```bash
+node src/frontend/node_modules/tsx/dist/cli.mjs --tsconfig src/frontend/tsconfig.mount-tests.json --test <path>/<name>.mount.test.tsx
+```
 
+**Fast Build** (`next build`; writes output, so run through `lane`):
+```bash
+node scripts/orchestration/tooba-orch.mjs lane --resources res:node -- node src/frontend/node_modules/next/dist/bin/next build src/frontend
+```
+Run the Fast Build only at the end of UI work, not on every step; do not run a full-solution build by default.
 
-## Active Tooba orchestration — owner decision (2026-12-24)
-Read `docs/architecture/TOOBA-AI-ORCHESTRATION-STANDARD.md` before task recovery/dispatch. The active governed team is exactly one Chief Architect and six execution agents (A–F); the former Paperclip/Hermes/optional-worker model is superseded, including its legacy routing instructions. No extra model-driven coordinator or fallback roster. Follow the current bounded task, approved design, exclusive ownership, Git protection, code-first focused tests, all applicable AQ gates and one final task handoff. Historical standalone protocols are not additional managed agents. Runtime configuration and installed identity must be verified in the actual execution environment; policy alone proves no activation.
+**tooba-orch lane** — the only way to run mutating work on the owner path (git writes, builds,
+`graphify update`, installs). It acquires a lease on the named resources, runs the argv, then releases:
+```bash
+node scripts/orchestration/tooba-orch.mjs lane --resources <res1,res2> -- <argv...>
+```
+- Resources: `res:node`, `res:graph`, `res:read`, `res:git-index`, `res:git-remote`, `res:git-ref`; or `path:<p>`, `res:<name>`, `sem:<name>`.
+- Permissions/guards are unchanged: the owner-path hook admits only read-only shell + the fenced runner.
+  Mutating or unclassified commands, pipes, `&&`, `;`, `$(...)`, and env-var prefixes are refused. Do not
+  loosen, bypass, or alter the guards.
+
+**Graphify (offline / zero API cost):**
+- Orientation (read-only, direct): `graphify query "<question>" --budget 1200 --depth 2`, `graphify explain "<symbol>"`, `graphify path "<A>" "<B>"`, `graphify affected "<symbol>"`.
+- Incremental refresh after a source change (mutating, via lane): `node scripts/orchestration/tooba-orch.mjs lane --resources res:graph -- graphify update .`
+- Read `graphify-out/GRAPH_REPORT.md` only for broad hub review; never read `graph.json`/`manifest.json` in full. Graphify is structural orientation, not authority — verify final claims in source.
+
+## Delivery is light and proportional
+Tests proportional to task risk/change; one final build only when needed; no duplicate evidence; one
+final report and one architect stop. Prior-task mandatory requirements and historical audit
+requirements remain preserved. Do not auto-start AMSC or unrelated modules.
