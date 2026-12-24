@@ -30,6 +30,8 @@ export type OperationalCatalogRuntime = {
   locale: string;
   languageId?: string;
   campaignId?: string;
+  /** Cancellation guard: when it returns true the run was superseded and must not mutate the provider. */
+  isCancelled?: () => boolean;
 };
 
 const BOUNDED_PAGES = 3;
@@ -186,6 +188,10 @@ export async function configureOperationalCatalog(runtime: OperationalCatalogRun
     membershipTier: membershipLevels,
   };
 
+  // A superseded run (newer runtime or campaign already applied) must not overwrite the provider
+  // with stale server rows; the workspace rerender guard alone cannot prevent this mutation.
+  if (runtime.isCancelled?.()) return;
+
   configureApprovedCatalog({
     operational: true,
     sellers: sellerEntries,
@@ -198,6 +204,7 @@ export async function configureOperationalCatalog(runtime: OperationalCatalogRun
     offerRows: () => firstSaleOfferRows,
     queryOfferRows: (search, page, locale) => loadOfferRows(search, page, locale),
     giftSelectionAdapter: createOperationalGiftSelectionAdapter,
+    partnerSearchRequest: runtime.request,
   });
 }
 

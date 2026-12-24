@@ -68,13 +68,15 @@ function mapGiftRows(
   reward: PreviewReward,
   benefitId: string,
   items: readonly PreviewGiftItem[],
-  options: ContractMapperOptions,
   issues: ContractMapperIssue[],
 ): CampaignContractGiftRowInput[] {
   const rows: CampaignContractGiftRowInput[] = [];
   for (const item of items) {
     const key = typeof item.key === "string" && item.key ? item.key : `item:${rows.length}`;
-    const rowId = contractId(benefitId, "gift-row", key);
+    // Preserve a persisted server row identity verbatim; only derive a deterministic id for a
+    // genuinely new row, so an unrelated edit never renumbers an already-saved gift row.
+    const preservedRowId = normalizeGuid(item.rowId);
+    const rowId = preservedRowId ?? contractId(benefitId, "gift-row", key);
     if (!isIntIn(item.quantity, 1, Number.MAX_SAFE_INTEGER)) {
       issues.push({ code: "benefit.gift-quantity-invalid", detail: reward.id });
       continue;
@@ -98,7 +100,9 @@ function mapGiftRows(
       issues.push({ code: "benefit.gift-bundle-revision-invalid", detail: key });
       continue;
     }
-    const referenceOfferId = normalizeGuid(options.bundleOfferIdOf?.(bundleId, revision) ?? null);
+    // The reference Offer is the owner's explicit choice, never derived from bundle components.
+    // Absent or unresolved selection fails closed instead of silently picking a component Offer.
+    const referenceOfferId = normalizeGuid(item.referenceOfferId);
     if (!referenceOfferId) {
       issues.push({ code: "benefit.gift-reference-offer-unresolved", detail: `${bundleId}@${revision}` });
       continue;
@@ -112,7 +116,6 @@ function mapGiftBenefit(
   campaign: PreviewCampaign,
   reward: Extract<PreviewReward, { kind: "gift-line" }>,
   base: CampaignContractBenefitInput,
-  options: ContractMapperOptions,
   issues: ContractMapperIssue[],
 ): void {
   const design = reward.design;
@@ -169,7 +172,7 @@ function mapGiftBenefit(
       base.repeatCap = null;
     }
   }
-  base.giftItems = mapGiftRows(reward, base.benefitId, items, options, issues);
+  base.giftItems = mapGiftRows(reward, base.benefitId, items, issues);
 }
 
 function mapTieredBenefit(
@@ -272,7 +275,7 @@ function mapTieredBenefit(
         issues.push({ code: "benefit.tier-gift-quantity-invalid", detail: `${tier.id}:${offerId}` });
         continue;
       }
-      const rowId = contractId(tierId, "tier-gift", offerId);
+      const rowId = normalizeGuid(gift.giftRowId) ?? contractId(tierId, "tier-gift", offerId);
       gifts.push({ rowId, rowKind: "offer", offerId, bundleId: null, bundleRevision: null, quantity: gift.giftQty });
       entries.push({ key: previewTierBenefitKey(tier.id, gift), kind: "gift_row", tierGiftId: rowId, unit: "count" });
     }
@@ -481,7 +484,7 @@ export function mapBenefit(
       break;
     }
     case "gift-line": {
-      mapGiftBenefit(campaign, reward, base, options, issues);
+      mapGiftBenefit(campaign, reward, base, issues);
       break;
     }
     case "shipping": {

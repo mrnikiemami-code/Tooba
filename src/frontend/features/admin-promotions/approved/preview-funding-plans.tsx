@@ -6,7 +6,9 @@ import { Badge, Button, Dialog, Field, Input, MessageBox, SearchableSelect, Sele
 import { localizeDigits, moneyLocaleDigits, toAsciiNumberDigits } from "../../../lib/i18n/money-input.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
+import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewPartnersServerResolved, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
+import { operationalPartnerSearchRequest } from "./catalog.ts";
+import { PartnerSearchSelect } from "../components/partner-search-select.tsx";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import { ISSUE_KEYS, MODE_KEYS, PARTY_LABEL_KEYS, partnerLabel, partyLabel, splitTextWithPartners, benefitTitle, benefitSummary } from "./preview-funding-labels.ts";
@@ -36,6 +38,8 @@ export function PlanEditor({
   compact?: boolean;
 }) {
   const registry = useRegistryLocale();
+  const serverPartnerRequest = operationalPartnerSearchRequest();
+  const partnersServerResolved = previewPartnersServerResolved();
   const [pendingMode, setPendingMode] = useState<PreviewFundingMode | null>(null);
 
   // Switching into a mode clears prior shares, but the explicit mode change carries the current
@@ -106,7 +110,7 @@ export function PlanEditor({
         </Select>
       </Field>
 
-      {plan?.allocations.some(row => row.partyType === "partner") ? <p className="text-xs text-muted">{messages.fundingPartnerSampleNote}</p> : null}
+      {plan?.allocations.some(row => row.partyType === "partner") && !partnersServerResolved ? <p className="text-xs text-muted">{messages.fundingPartnerSampleNote}</p> : null}
 
       {singleParty && derived && !sellerPicker ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/30 p-2" data-testid={`${testId}-derived`}>
@@ -156,15 +160,22 @@ export function PlanEditor({
                     </td>
                     <td className="px-1.5 py-1.5">
                       {row.partyType === "partner" ? (
-                        <SearchableSelect value={row.partyId ?? ""} label={messages.fundingColName}
-                          placeholder={messages.fundingPartnerPick} searchLabel={messages.fundingPartnerSearch}
-                          emptyLabel={messages.fundingPartnerEmpty} fitViewport
-                          testId={`${testId}-row-${row.id}-party`}
-                          options={previewSelectablePartners()
-                            .filter(item => item.id === row.partyId || !usedByOthers.has(item.id))
-                            .map(item => ({ value: item.id, label: partnerLabel(item.id, registry, messages) }))}
-                          selectedLabel={row.partyId ? partnerLabel(row.partyId, registry, messages) : undefined}
-                          onChange={id => updateRow(row.id, { partyId: id || null })} />
+                        serverPartnerRequest ? (
+                          <PartnerSearchSelect request={serverPartnerRequest} value={row.partyId ?? ""}
+                            culture={registry.locale.culture} label={messages.fundingColName}
+                            testId={`${testId}-row-${row.id}-party`}
+                            onChange={id => updateRow(row.id, { partyId: id || null })} />
+                        ) : (
+                          <SearchableSelect value={row.partyId ?? ""} label={messages.fundingColName}
+                            placeholder={messages.fundingPartnerPick} searchLabel={messages.fundingPartnerSearch}
+                            emptyLabel={messages.fundingPartnerEmpty} fitViewport
+                            testId={`${testId}-row-${row.id}-party`}
+                            options={previewSelectablePartners()
+                              .filter(item => item.id === row.partyId || !usedByOthers.has(item.id))
+                              .map(item => ({ value: item.id, label: partnerLabel(item.id, registry, messages) }))}
+                            selectedLabel={row.partyId ? partnerLabel(row.partyId, registry, messages) : undefined}
+                            onChange={id => updateRow(row.id, { partyId: id || null })} />
+                        )
                       ) : row.partyType === "seller" ? (
                         <span className="break-words text-foreground">
                           {context.ownerSellerId ? partyLabel("seller", context.ownerSellerId, sellerOptions, messages) : messages.fundingSellerDerived}

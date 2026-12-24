@@ -1,8 +1,10 @@
 /**
  * Maps the approved rule item scope onto the server-owned condition tree contract and back.
  * The scope is encoded as one condition-tree node (a boolean group) beside the rule condition root;
- * direct selections are authoritative GUID references, committed server selection sets are embedded
- * as static member references, and preview-only shapes return explicit blocking issue codes.
+ * direct selections are authoritative GUID references. Bounded committed sets (≤ MAX_INLINE_SCOPE_SET_MEMBERS)
+ * round-trip inline, while larger server-owned sets round-trip by reference (id+revision+count) and are
+ * copied server-side — never flattened into the browser or condition leaves (F07). Preview-only shapes
+ * return explicit blocking issue codes.
  */
 import type {
   CampaignConditionNode,
@@ -15,12 +17,18 @@ import {
   previewItemScopeDynamicValid,
   previewItemScopeIssues,
   type PreviewItemScope,
+  type PreviewItemScopeSelectionRef,
 } from "../approved/preview-model-item-scope.ts";
 import type { OwnerRef, SelectorGroup, SelectorLeaf, SelectorNode } from "../approved/preview-owner-conditions.ts";
 import { isGuid } from "./preview-ids.ts";
 
 export type ScopeMappingIssue = { code: string; detail?: string };
 
+/**
+ * Bounded committed-set ids for sets small enough to round-trip inline (≤ {@link MAX_INLINE_SCOPE_SET_MEMBERS}).
+ * A set above that threshold is intentionally absent here: it round-trips by reference
+ * (id+revision+count on `PreviewItemScope.direct`) and its ids are never loaded into the browser.
+ */
 export type ScopeSetMembers = {
   offerSet?: readonly string[] | null;
   productSet?: readonly string[] | null;
@@ -42,6 +50,12 @@ export type ScopeMappingResult =
 
 const MAX_REFS_PER_LEAF = 200;
 const MAX_NODES = 256;
+/**
+ * Committed sets at or below this many members round-trip inline (small, bounded, and needed for
+ * display); larger sets are preserved by server-owned reference (id+revision+count) and never
+ * flattened into the browser or the persisted condition leaves. This is the F07 scale boundary.
+ */
+export const MAX_INLINE_SCOPE_SET_MEMBERS = 200;
 
 const emptyNode = (): CampaignConditionReplacementNode => ({
   groupOperator: null,
@@ -77,6 +91,22 @@ const referenceLeaf = (operands: CampaignReferenceSetOperands): CampaignConditio
   ...emptyNode(),
   referenceSet: operands,
 });
+
+/** A direct-target leaf that adopts a committed item-scope set by reference instead of inlining ids. */
+const adoptedSetLeaf = (fact: string, ref: PreviewItemScopeSelectionRef): CampaignConditionReplacementNode => ({
+  ...emptyNode(),
+  targetFact: fact,
+  comparisonOperator: "in",
+  includeDescendants: false,
+  selectionSetId: ref.selectionSetId.toLowerCase(),
+  selectionSetRevision: ref.setRevision,
+  selectionSetMemberCount: ref.memberCount,
+});
+
+function toSelectionRef(ref: { selectionSetId: string; setRevision: number; memberCount: number } | null | undefined): PreviewItemScopeSelectionRef | null {
+  if (!ref || ref.memberCount <= 0 || !isGuid(ref.selectionSetId) || ref.setRevision < 1) return null;
+  return { selectionSetId: ref.selectionSetId.toLowerCase(), setRevision: ref.setRevision, memberCount: ref.memberCount };
+}
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const result: T[][] = [];
@@ -130,27 +160,51 @@ function unionIds(groups: readonly (readonly string[])[]): string[] {
   return [...new Set(groups.flat())];
 }
 
-/** Direct selection leaves: union of offer/product/variant reference facts, chunked to the server admission limit. */
+/**
+ * Direct selection leaves. Small committed sets and explicit references are unioned inline (bounded
+ * and needed for display); a committed set above {@link MAX_INLINE_SCOPE_SET_MEMBERS} is preserved as a
+ * single server-owned adoption leaf so a 500k-member scope is never downloaded or flattened into the
+ * browser or condition leaves. A source that cannot be expressed as one leaf fails closed.
+ */
 function directLeaves(direct: PreviewItemScope["direct"], members: ScopeSetMembers | null | undefined, issues: ScopeMappingIssue[]): CampaignConditionReplacementNode[] {
-  const offers = unionIds([
-    authoritativeIds(direct.offers, issues),
-    committedIds(members?.offerSet, direct.offerSet?.memberCount ?? 0, issues),
-    committedIds(members?.serverSelection, direct.serverSelection?.memberCount ?? 0, issues),
-  ]);
-  const products = unionIds([
-    authoritativeIds(direct.products, issues),
-    committedIds(members?.productSet, direct.productSet?.memberCount ?? 0, issues),
-  ]);
-  const variants = unionIds([
-    authoritativeIds(direct.variants, issues),
-    committedIds(members?.variantSet, direct.variantSet?.memberCount ?? 0, issues),
-  ]);
+  const sources: Array<{ fact: string; key: keyof ScopeSetMembers; ids: string[]; ref: PreviewItemScopeSelectionRef | null }> = [
+    { fact: "offer_id", key: "offerSet", ids: authoritativeIds(direct.offers, issues), ref: toSelectionRef(direct.offerSet) },
+    { fact: "offer_id", key: "serverSelection", ids: [], ref: toSelectionRef(direct.serverSelection) },
+    { fact: "product_id", key: "productSet", ids: authoritativeIds(direct.products, issues), ref: toSelectionRef(direct.productSet) },
+    { fact: "variant_id", key: "variantSet", ids: authoritativeIds(direct.variants, issues), ref: toSelectionRef(direct.variantSet) },
+  ];
+  const byFact = new Map<string, typeof sources>();
+  for (const source of sources) {
+    const list = byFact.get(source.fact) ?? [];
+    list.push(source);
+    byFact.set(source.fact, list);
+  }
   const leaves: CampaignConditionReplacementNode[] = [];
-  for (const [fact, ids] of [["offer_id", offers], ["product_id", products], ["variant_id", variants]] as const) {
+  for (const [fact, factSources] of byFact) {
+    const inline = unionIds(factSources.map(source => source.ids));
+    const refs = factSources.reduce<Array<{ key: keyof ScopeSetMembers; ref: PreviewItemScopeSelectionRef }>>(
+      (acc, source) => { if (source.ref) acc.push({ key: source.key, ref: source.ref }); return acc; }, []);
+    const large = refs.filter(entry => entry.ref.memberCount > MAX_INLINE_SCOPE_SET_MEMBERS);
+    const small = refs.filter(entry => entry.ref.memberCount <= MAX_INLINE_SCOPE_SET_MEMBERS);
+    if (large.length > 0) {
+      // A large set is only representable on its own: no second server set, no inline ids, no small set
+      // of the same kind. Anything else would silently drop or double-count members, so fail closed.
+      if (large.length > 1 || small.length > 0 || inline.length > 0) {
+        issues.push({ code: "scope.mixed-set-and-inline" });
+        continue;
+      }
+      leaves.push(adoptedSetLeaf(fact, large[0]!.ref));
+      continue;
+    }
+    // Small committed sets must have their (bounded) ids to round-trip inline; a declared count with
+    // missing ids fails closed rather than silently dropping members.
+    const inlineSetIds = small.map(entry => committedIds(members?.[entry.key], entry.ref.memberCount, issues));
+    const ids = unionIds([inline, ...inlineSetIds]);
     for (const part of chunk(ids, MAX_REFS_PER_LEAF)) leaves.push(targetLeaf(fact, "in", part));
   }
   if (leaves.length === 0 && !issues.some(issue => issue.code === "scope-empty" || issue.code === "scope-invalid-reference"
-      || issue.code === "scope.reference-not-authoritative-guid" || issue.code === "scope.members-unresolved")) {
+      || issue.code === "scope.reference-not-authoritative-guid" || issue.code === "scope.members-unresolved"
+      || issue.code === "scope.mixed-set-and-inline")) {
     issues.push({ code: "scope-empty" });
   }
   return leaves;
@@ -364,6 +418,17 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
   for (const child of children) {
     if (child.nodeKind === "group" || child.groupOperator !== null || child.predicateFact === null) return null;
     if (child.comparisonOperator !== "in" || child.includeDescendants) return null;
+    const slot = child.predicateFact === "offer_id" ? "offerSet"
+      : child.predicateFact === "product_id" ? "productSet"
+      : child.predicateFact === "variant_id" ? "variantSet" : null;
+    if (!slot) return null;
+    // Large committed sets round-trip by reference (id+revision+count); their ids are never downloaded.
+    if (child.selectionSetId && child.selectionSetRevision && child.memberCount > MAX_INLINE_SCOPE_SET_MEMBERS) {
+      const existing = direct[slot];
+      if (existing) return null; // one server-owned set per kind
+      direct[slot] = { selectionSetId: child.selectionSetId, setRevision: child.selectionSetRevision, memberCount: child.memberCount };
+      continue;
+    }
     const ids = context.members.get(child.nodeId) ?? [];
     if (child.predicateFact === "offer_id") direct.offers.push(...refsOf(ids, context.labelOf ?? (id => id)));
     else if (child.predicateFact === "product_id") direct.products.push(...refsOf(ids, context.labelOf ?? (id => id)));

@@ -119,6 +119,8 @@ export type PreviewGiftBundleCandidate = PreviewGiftCandidateBase & {
   bundleRevision: number;
   variantLabel?: string | null;
   components: PreviewGiftBundleComponent[];
+  /** Explicit authorized reference Offer chosen by the owner from the bundle's members. */
+  referenceOfferId?: string | null;
 };
 
 export type PreviewGiftCandidate = PreviewGiftOfferCandidate | PreviewGiftBundleCandidate;
@@ -127,9 +129,17 @@ export type PreviewGiftCandidate = PreviewGiftOfferCandidate | PreviewGiftBundle
 export type PreviewGiftItem = {
   kind: PreviewGiftKind;
   key: string;
+  /** Persisted server gift-row identity, preserved verbatim across every round trip when present. */
+  rowId?: string | null;
   offerId?: string;
   bundleId?: string;
   bundleRevision?: number;
+  /**
+   * Explicit owner-chosen authorized reference Offer for a bundle gift row. Preserved verbatim
+   * across every round trip so the persisted contract row reference never drifts to a component
+   * that the owner did not pick (no component-first derivation).
+   */
+  referenceOfferId?: string | null;
   /** Authoritative bundle composition snapshot preserved with the selected bundle row. */
   components?: PreviewGiftBundleComponent[];
   productTitle: string;
@@ -424,6 +434,7 @@ export function previewGiftItemFromCandidate(
     bundleRevision: candidate.bundleRevision,
     components: candidate.components.map((component) => ({ ...component })),
     quantityPrecision: null,
+    ...(typeof candidate.referenceOfferId === "string" && candidate.referenceOfferId ? { referenceOfferId: candidate.referenceOfferId } : {}),
     provenance: {
       ...(candidate.provenance ?? {}),
       bundleRevisionRef: candidate.provenance?.bundleRevisionRef ?? candidate.bundleId + "@" + String(candidate.bundleRevision),
@@ -456,6 +467,7 @@ export function previewGiftCandidateFromItem(
     bundleRevision: item.bundleRevision ?? 0,
     variantLabel: item.variantLabel ?? null,
     components: (item.components ?? []).map((component) => ({ ...component })),
+    ...(typeof item.referenceOfferId === "string" && item.referenceOfferId ? { referenceOfferId: item.referenceOfferId } : {}),
   };
 }
 

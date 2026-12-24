@@ -14,6 +14,9 @@ import type { GridColumnDef, GridServerQuery } from "../../../design-system/data
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
+import { CampaignCatalogReferencePicker } from "../components/campaign-catalog-reference-picker.tsx";
+import { useReferenceRows, offerName } from "../components/campaign-gift-rows-field.tsx";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
   PREVIEW_GIFT_HARNESS_LABEL,
@@ -133,6 +136,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const [source, setSource] = useState<PreviewGiftSource>("offer");
   const [modalSource, setModalSource] = useState<PreviewGiftSource | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [referencePick, setReferencePick] = useState<{ key: string; includeIds: readonly string[] } | null>(null);
+  const copy = partnerReferenceMessagesFor(culture);
+  const referenceRows = useReferenceRows(
+    items.map(item => item.referenceOfferId ?? ""),
+    items.map(item => item.kind === "bundle" ? item.bundleId ?? "" : ""));
   const pageState = previewGiftSelectedPageOf(items, page);
   const repeatEnabled = mode === "all" && reward.design?.repeatEnabled === true;
 
@@ -159,6 +167,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
     const nextPageCount = previewGiftSelectedPageCount(nextItems.length);
     if (page > nextPageCount) setPage(nextPageCount);
     commit({ giftItems: nextItems });
+  };
+
+  const setBundleReferenceOffer = (key: string, offerId: string) => {
+    updateItems(items.map(item => item.key === key && item.kind === "bundle" ? { ...item, referenceOfferId: offerId } : item));
+    setReferencePick(null);
   };
 
   const initialSelected = useMemo<GiftPickerRow[]>(
@@ -265,7 +278,24 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
                 : (item.variantLabel || m.dash);
               return (
                 <tr key={item.key} className="border-t border-border align-middle" data-testid={`gift-selected-row-${index}`} data-gift-key={item.key} data-gift-kind={item.kind}>
-                  <td className="break-words px-2 py-1.5 font-medium">{item.productTitle}</td>
+                  <td className="break-words px-2 py-1.5 font-medium">
+                    <span>{item.productTitle}</span>
+                    {item.kind === "bundle" ? (
+                      <span className="mt-1 block">
+                        <span className="text-[10px] text-muted">{copy.contractReferenceOfferPick}</span>
+                        <span className="block break-words text-[11px]">
+                          {item.referenceOfferId
+                            ? (offerName(referenceRows[item.referenceOfferId.toLowerCase()]) || item.referenceOfferId)
+                            : m.dash}
+                        </span>
+                        <Button type="button" tone="secondary" className="mt-1 min-h-7 px-2 text-[11px]"
+                          data-testid={`gift-reference-offer-${index}`}
+                          onClick={() => setReferencePick({ key: item.key, includeIds: (item.components ?? []).map(component => component.offerId) })}>
+                          {item.referenceOfferId ? copy.contractChange : copy.contractReferenceOfferPick}
+                        </Button>
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="whitespace-nowrap px-2 py-1.5">{item.kind === "bundle" ? m.giftTypeBundle : m.giftTypeOffer}</td>
                   <td className="break-words px-2 py-1.5">{variant}</td>
                   <td className="break-words px-2 py-1.5">{item.sellerName}</td>
@@ -366,6 +396,18 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
           pickerOptions={{ pageSize: PREVIEW_GIFT_CANDIDATE_PAGE_SIZE, searchDebounceMs: 300 }}
           validateSelection={validateSelection}
         />
+      ) : null}
+
+      {referencePick !== null ? (
+        <CampaignCatalogReferencePicker
+          kind="offer" single offerPurpose="gift" disabled={false}
+          title={copy.contractReferenceOfferPick}
+          includeIds={referencePick.includeIds}
+          initialSelected={referenceRows[items.find(item => item.key === referencePick.key)?.referenceOfferId?.toLowerCase() ?? ""]
+            ? [referenceRows[items.find(item => item.key === referencePick.key)!.referenceOfferId!.toLowerCase()]!]
+            : undefined}
+          onConfirm={selected => { const picked = selected[0]; if (picked) setBundleReferenceOffer(referencePick.key, picked.id); else setReferencePick(null); }}
+          onClose={() => setReferencePick(null)} />
       ) : null}
     </div>
   );

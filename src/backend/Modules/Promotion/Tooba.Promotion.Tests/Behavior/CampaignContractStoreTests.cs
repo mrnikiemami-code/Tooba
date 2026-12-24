@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
+using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
@@ -75,6 +76,47 @@ public sealed class CampaignContractStoreTests
         var foreign = await Assert.ThrowsAsync<ContractOperationException>(() =>
             store.GetAsync(new PromotionCampaignScope(campaignId, Guid.NewGuid()), default));
         Assert.Equal(PromotionErrorCodes.Missing, foreign.Code);
+    }
+
+    [Fact]
+    public async Task Omitted_profile_preserves_prior_translation_and_explicit_profile_clears_it()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var store = Store(db, new Facts());
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var profile = new CampaignContractProfile(
+            new Dictionary<string, string> { ["fa-IR"] = "کمپین", ["en-US"] = "Campaign" }, "Public copy", true);
+
+        var first = await store.SaveDraftAsync(scope, 1, "Profile", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default, profile);
+        Assert.Equal("کمپین", first.LocalizedNames!["fa-IR"]);
+        Assert.Equal("Campaign", first.LocalizedNames["en-US"]);
+        Assert.Equal("Public copy", first.Description);
+        Assert.True(first.CombinableWithCampaigns);
+
+        // A legacy document-only save omits the profile and must never wipe the persisted translation.
+        var omitted = await store.SaveDraftAsync(scope, 2, "Profile v2", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1500)), default);
+        Assert.Equal("کمپین", omitted.LocalizedNames!["fa-IR"]);
+        Assert.Equal("Campaign", omitted.LocalizedNames["en-US"]);
+        Assert.Equal("Public copy", omitted.Description);
+        Assert.True(omitted.CombinableWithCampaigns);
+        var reloaded = await store.GetAsync(scope, default);
+        Assert.Equal("کمپین", reloaded.LocalizedNames!["fa-IR"]);
+        Assert.True(reloaded.CombinableWithCampaigns);
+
+        // An explicit empty profile is a deliberate clear, not another omission.
+        var cleared = await store.SaveDraftAsync(scope, 3, "Profile v3", Now.AddMinutes(-1), null, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 2000)), default,
+            new CampaignContractProfile(null, null, false));
+        Assert.Null(cleared.LocalizedNames);
+        Assert.Null(cleared.Description);
+        Assert.False(cleared.CombinableWithCampaigns);
+        var afterClear = await store.GetAsync(scope, default);
+        Assert.Null(afterClear.LocalizedNames);
+        Assert.Null(afterClear.Description);
     }
 
     [Fact]
@@ -563,7 +605,8 @@ public sealed class CampaignContractStoreTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
-            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver());
+            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver(),
+            new LanguageRegistry());
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
@@ -628,6 +671,19 @@ public sealed class CampaignContractStoreTests
     private sealed class AllowGuard : IPromotionUseCaseGuard
     {
         public Task EnsureCanMutateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    // Canonical language authority for locale-key validation in the profile save path.
+    private sealed class LanguageRegistry : ILanguageLookup
+    {
+        public Task<IReadOnlyList<LanguageLookupSnapshot>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LanguageLookupSnapshot>>(
+            [
+                new LanguageLookupSnapshot(Guid.Parse("01a030d1-40cb-7000-8abe-6d31739957a1"), "fa-IR", "fa-IR",
+                    "fa", true) { IsActive = true, Direction = "rtl" },
+                new LanguageLookupSnapshot(Guid.Parse("01a030d1-40cb-7000-8abe-6d31739957a2"), "en-US", "en-US",
+                    "en", false) { IsActive = true, Direction = "ltr" },
+            ]);
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
+using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
@@ -211,7 +212,7 @@ public sealed class CampaignParticipationStoreTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver resolver) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
-            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver);
+            facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver, new LanguageRegistry());
 
     private static CampaignContractDocument Document(BenefitInput benefit) =>
         new("IRR", Deadline, [benefit],
@@ -250,6 +251,18 @@ public sealed class CampaignParticipationStoreTests
     private sealed class AllowGuard : IPromotionUseCaseGuard
     {
         public Task EnsureCanMutateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class LanguageRegistry : ILanguageLookup
+    {
+        public Task<IReadOnlyList<LanguageLookupSnapshot>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LanguageLookupSnapshot>>(
+            [
+                new LanguageLookupSnapshot(Guid.Parse("01a030d1-40cb-7000-8abe-6d31739957b1"), "fa-IR", "fa-IR",
+                    "fa", true) { IsActive = true, Direction = "rtl" },
+                new LanguageLookupSnapshot(Guid.Parse("01a030d1-40cb-7000-8abe-6d31739957b2"), "en-US", "en-US",
+                    "en", false) { IsActive = true, Direction = "ltr" },
+            ]);
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,

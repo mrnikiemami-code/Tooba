@@ -20,7 +20,7 @@ import { PREVIEW_FUNDING_MODES, previewFundingSplitOfPlan } from "../approved/pr
 import type { PreviewFundingSplit } from "../approved/preview-model-money.ts";
 import type { PreviewCapUnit, PreviewFunderLimit, PreviewLimitsV2, PreviewTierCapSet } from "../approved/preview-limits-model.ts";
 import { previewDefaultLimitsV2, previewTierBenefitKey } from "../approved/preview-limits-model.ts";
-import type { ContractMapperIssue } from "./preview-contract-core.ts";
+import { normalizeGuid, type ContractMapperIssue } from "./preview-contract-core.ts";
 
 export type ContractReverseOptions = {
   ownerSellerId?: string | null;
@@ -94,6 +94,7 @@ function reverseTierRow(basis: "quantity" | "spend", tier: CampaignContractDocum
     if (gift.rowKind === "offer" && gift.offerId) {
       benefits.push({
         kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: gift.offerId, giftQty: gift.quantity,
+        giftRowId: gift.rowId,
       });
     } else {
       issues.push({ code: "tier.bundle-gift-unsupported", detail: gift.rowId });
@@ -123,6 +124,7 @@ function reverseGiftItem(
     return {
       kind: "offer",
       key: previewGiftOfferKey(offerId),
+      rowId: row.rowId,
       offerId,
       productTitle: options.offerLabelOf?.(offerId) ?? offerId,
       variantLabel: options.variantLabelOf?.(offerId) ?? "",
@@ -137,11 +139,15 @@ function reverseGiftItem(
     const bundleId = row.bundleId;
     const revision = row.bundleRevision;
     const meta = options.bundleSellerOf?.(bundleId) ?? null;
+    // The persisted reference Offer is the owner's explicit choice and is preserved verbatim on
+    // every round trip; it is never re-derived from bundle components.
     return {
       kind: "bundle",
       key: previewGiftBundleKey(bundleId, revision),
+      rowId: row.rowId,
       bundleId,
       bundleRevision: revision,
+      referenceOfferId: normalizeGuid(row.offerId),
       components: options.bundleComponentsOf?.(bundleId, revision) ?? [],
       productTitle: options.bundleLabelOf?.(bundleId) ?? bundleId,
       sellerId: meta?.sellerId ?? "",

@@ -55,13 +55,13 @@ import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.
 import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
-  previewParticipationConsequence, previewMaterialTermsFingerprint, previewGiftValuationInputs,
+  previewParticipationConsequence,
 } from "./preview-model-participation.ts";
+import { fundingReviewErrors } from "./preview-funding-review.ts";
 import { previewPrepareParticipationRequest } from "./preview-participation-review.ts";
 import { PREVIEW_NOW_ISO } from "./preview-model-base.ts";
 import {
-  previewCampaignFundingBlocker, previewEffectiveFunding, previewFundingContextOf, previewGiftRowsBlocking,
-  previewGiftValuationRows, previewPruneFundingV2,
+  previewPruneFundingV2,
 } from "./preview-funding-model.ts";
 import { previewDefaultLimitsV2, previewPruneLimitsV2, previewResolvedLimitIssues } from "./preview-limits-model.ts";
 import { promotionLimitIssueText, promotionLimitsFormMessagesFor } from "../../../lib/i18n/promotion-limits-form-messages.ts";
@@ -450,37 +450,9 @@ export function PromotionDesignPreviewScreen({
     // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
     // Messages are localized and actionable; the raw issue code is never shown to the owner.
     for (const issue of previewResolvedLimitIssues(draft)) errors.push(promotionLimitIssueText(limitsMessages, issue.code));
-    errors.push(...fundingReviewErrors(draft));
+    errors.push(...fundingReviewErrors(draft, edition, pm));
     return [...new Set(errors)];
   };
-  /**
-   * Financial review gate. Consent is a separate subsequent phase: requiring acceptance before
-   * review would prevent the first invitation from ever being registered.
-   */
-  function fundingReviewErrors(campaign: PreviewCampaign): string[] {
-    const blockers: string[] = [];
-    const fundingContext = previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
-    if (previewCampaignFundingBlocker(campaign, fundingContext)) blockers.push(pm.fundingTabInvalid);
-    if (Array.isArray(campaign.rules)) {
-      for (const rule of campaign.rules) {
-        for (const reward of rule.rewards) {
-          const inputs = previewGiftValuationInputs(reward);
-          if (inputs.length === 0) continue;
-          const validation = previewEffectiveFunding(
-            { fundingPlanV2: campaign.fundingPlanV2, benefitFundingV2: campaign.benefitFundingV2, benefitId: reward.id },
-            fundingContext,
-            reward.funding,
-          );
-          const rows = previewGiftValuationRows(inputs, validation.ok ? validation.split : null, reward.design, {
-            marketplaceEditable: false,
-            currency: campaign.currencyCode ?? null,
-          });
-          if (previewGiftRowsBlocking(rows)) blockers.push(`${pm.fundingTabGiftBlocked} (${pm.fundingPerBenefitTitle})`);
-        }
-      }
-    }
-    return [...new Set(blockers)];
-  }
   const errors = draft && mode === "edit" ? validation() : [];
   // Inherited campaign currency only; an empty campaign currency stays empty (campaign validation owns it).
   const currencyReference = currencies.find((row) => row.code === draft?.currencyCode);
@@ -511,6 +483,24 @@ export function PromotionDesignPreviewScreen({
     setDraft(null);
     setScreen("campaigns");
     setNotice(m.savedPreview);
+  };
+  const confirm = () => {
+    if (!controller || !draft || mode !== "edit") return;
+    if (controller.confirming || controller.saving) return;
+    // Confirmation needs a persisted draft at the current revision; unsaved edits would be confirmed blind.
+    if (errors.length) { setScreen("basic"); setNotice(errors.join(" • ")); return; }
+    if (JSON.stringify(draft) !== initial.current || description !== (draft.description ?? "")) {
+      setNotice(promotionPreviewOwnerText(locale, "operationalSaveFirst"));
+      return;
+    }
+    void controller.confirmCampaign({ ...draft, description }).then((result) => {
+      if (!result.campaign) {
+        setNotice(`${promotionPreviewOwnerText(locale, "operationalConfirmFailed")}${result.issues.length > 0 ? ` — ${result.issues.join(", ")}` : ""}`);
+        return;
+      }
+      applyOpened(result.campaign, "view", result.issues);
+      setNotice(promotionPreviewOwnerText(locale, "operationalConfirmed"));
+    });
   };
   const review = () => {
     if (operational || !draft || mode !== "edit") return;
@@ -601,6 +591,12 @@ export function PromotionDesignPreviewScreen({
                 onDelete={removeCampaign}
                 operational={operational}
               />
+              {controller && controller.listStatus === "ready" && controller.listWarning ? (
+                <div role="status" className="flex flex-wrap items-center gap-3 rounded-ds border border-border px-3 py-2 text-sm" data-testid="promotion-operational-list-warning">
+                  <span>{promotionPreviewOwnerText(locale, "operationalListWarning")}{` — ${controller.listWarning}`}</span>
+                  <Button type="button" tone="secondary" onClick={() => controller.reloadList()}>{promotionPreviewOwnerText(locale, "operationalRetry")}</Button>
+                </div>
+              ) : null}
               {controller && controller.listStatus === "ready" && listCampaigns.length === 0 ? (
                 <p className="text-sm text-muted" data-testid="promotion-operational-list-empty">{promotionPreviewOwnerText(locale, "operationalListEmpty")}</p>
               ) : null}
@@ -644,7 +640,11 @@ export function PromotionDesignPreviewScreen({
                   <Button type="button" onClick={save} disabled={busy || (controller?.saving ?? false)} data-testid="promotion-preview-save-draft">
                     {promotionPreviewOwnerText(locale, operational ? (busy || controller?.saving ? "operationalSaving" : "operationalSaveButton") : "savePreviewDraft")}
                   </Button>
-                  {!operational ? <Button type="button" tone="secondary" onClick={review} data-testid="promotion-preview-review">{m.reviewPublish}</Button> : null}
+                  {operational
+                    ? <Button type="button" tone="secondary" onClick={confirm} disabled={busy || (controller?.confirming ?? false) || (controller?.saving ?? false)} data-testid="promotion-preview-confirm">
+                        {promotionPreviewOwnerText(locale, (controller?.confirming ?? false) ? "operationalConfirming" : "operationalConfirmButton")}
+                      </Button>
+                    : <Button type="button" tone="secondary" onClick={review} data-testid="promotion-preview-review">{m.reviewPublish}</Button>}
                 </>
               ) : null}
             </div>

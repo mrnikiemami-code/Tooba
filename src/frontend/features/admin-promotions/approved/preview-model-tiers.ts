@@ -10,6 +10,8 @@ export type PreviewTierBenefit = {
   amountMinor: number | null;
   giftOfferId: string | null;
   giftQty: number | null;
+  /** Persisted server tier-gift row identity, preserved verbatim across every round trip when present. */
+  giftRowId?: string | null;
   /** فهرست مجاز انتخاب هدیه؛ فقط برای `gift-choice`. */
   choices?: string[];
   /** تأمین مستقل هر سود درون پله؛ نبودش یعنی تأمین خود reward. */

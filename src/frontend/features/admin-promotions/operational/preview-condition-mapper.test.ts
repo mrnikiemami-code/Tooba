@@ -1,0 +1,204 @@
+/**
+ * F06: every approved in-scope condition family round-trips losslessly, and owner-gated shapes
+ * (dynamic selector, qualifying quantity) fail closed with an explicit code instead of being
+ * silently dropped. Server node views are reconstructed from the mapped replacement tree.
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type {
+  CampaignConditionNode,
+  CampaignConditionReplacementNode,
+} from "../api/campaign-condition-api.ts";
+import type { OwnerCondition, OwnerConditionType, OwnerOperator, OwnerRef } from "../approved/preview-owner-conditions.ts";
+import type { PreviewConditionGroup, PreviewConditionNode, PreviewPredicate } from "../approved/preview-model-conditions.ts";
+import { fromServerConditionNodeLenient, mapPreviewConditionTree } from "./preview-condition-mapper.ts";
+
+const OFFER_A = "11111111-1111-4111-8111-111111111111";
+const OFFER_B = "22222222-2222-4222-8222-222222222222";
+const ROOT = "99999999-9999-4999-8999-999999999999";
+
+function condition(type: OwnerConditionType, overrides: Partial<OwnerCondition> = {}): OwnerCondition {
+  return {
+    type, operator: "any", refs: [], mode: "direct",
+    selector: { id: "selector-root", kind: "group", operator: "all", children: [] },
+    includeDescendants: false, scope: "store", seller: null, history: "all", days: "", dateFrom: "", dateTo: "",
+    from: "", to: "", currency: null, weightUnit: "kg", itemKind: "product", startTime: "", endTime: "",
+    ...overrides,
+  };
+}
+
+function predicate(id: string, owner: OwnerCondition): PreviewPredicate {
+  return { kind: "predicate", id, field: "offerId", operator: "in", value: { kind: "set", values: [] }, ownerCondition: owner };
+}
+
+function rootGroup(children: PreviewConditionNode[]): PreviewConditionGroup {
+  return { kind: "group", id: ROOT, operator: "all", children };
+}
+
+/** Reconstruct server node views (ids/children/members) from a mapped replacement tree. */
+function toServer(replacement: CampaignConditionReplacementNode): {
+  root: CampaignConditionNode;
+  children: Map<string, CampaignConditionNode[]>;
+  members: Map<string, string[]>;
+} {
+  const children = new Map<string, CampaignConditionNode[]>();
+  const members = new Map<string, string[]>();
+  let counter = 0;
+  const build = (node: CampaignConditionReplacementNode, parentId: string | null, depth: number): CampaignConditionNode => {
+    const nodeId = parentId === null ? ROOT : `node-${++counter}`;
+    const kids = (node.children ?? []).map(child => build(child, nodeId, depth + 1));
+    if (kids.length > 0) children.set(nodeId, kids);
+    if (node.directReferenceIds && node.directReferenceIds.length > 0) members.set(nodeId, [...node.directReferenceIds]);
+    return {
+      nodeId, parentNodeId: parentId, depth, sortOrder: 0,
+      nodeKind: node.groupOperator !== null ? "group" : "leaf",
+      groupOperator: node.groupOperator, predicateFact: node.targetFact, comparisonOperator: node.comparisonOperator,
+      includeDescendants: node.includeDescendants, memberCount: node.directReferenceIds?.length ?? 0,
+      selectionSetId: null, selectionSetRevision: null, scalar: node.scalar, referenceSet: node.referenceSet,
+      qualifyingQuantity: node.qualifyingQuantity,
+    };
+  };
+  return { root: build(replacement, null, 0), children, members };
+}
+
+function roundTrip(tree: PreviewConditionGroup): { leaves: PreviewPredicate[]; issues: string[] } {
+  const mapped = mapPreviewConditionTree(tree);
+  assert.equal(mapped.ok, true, JSON.stringify(mapped));
+  if (!mapped.ok) return { leaves: [], issues: [] };
+  const server = toServer(mapped.root);
+  const reversed = fromServerConditionNodeLenient(server.root, { children: server.children, members: server.members });
+  const leaves: PreviewPredicate[] = [];
+  const walk = (node: PreviewConditionNode) => {
+    if (node.kind === "predicate") leaves.push(node);
+    else node.children.forEach(walk);
+  };
+  walk(reversed.tree);
+  return { leaves, issues: reversed.issues.map(issue => issue.code) };
+}
+
+const ref = (id: string): OwnerRef => ({ id, label: id, source: "reference" });
+
+test("F06: offer target set (any) round-trips back to the same offers and operator", () => {
+  const { leaves, issues } = roundTrip(rootGroup([predicate("p1", condition("offer", { operator: "any", refs: [ref(OFFER_A), ref(OFFER_B)] }))]));
+  assert.equal(issues.length, 0);
+  assert.equal(leaves.length, 1);
+  assert.equal(leaves[0]!.ownerCondition!.type, "offer");
+  assert.equal(leaves[0]!.ownerCondition!.operator, "any");
+  assert.deepEqual(leaves[0]!.ownerCondition!.refs.map(r => r.id).sort(), [OFFER_A, OFFER_B].sort());
+});
+
+test("F06: offer target set (all) round-trips the all_of operator", () => {
+  const { leaves, issues } = roundTrip(rootGroup([predicate("p1", condition("offer", { operator: "all", refs: [ref(OFFER_A), ref(OFFER_B)] }))]));
+  assert.equal(issues.length, 0);
+  assert.equal(leaves[0]!.ownerCondition!.operator, "all");
+});
+
+test("F06: category target set round-trips includeDescendants", () => {
+  const { leaves } = roundTrip(rootGroup([predicate("p1", condition("category", { operator: "any", includeDescendants: true, refs: [ref(OFFER_A)] }))]));
+  assert.equal(leaves[0]!.ownerCondition!.type, "category");
+  assert.equal(leaves[0]!.ownerCondition!.includeDescendants, true);
+});
+
+test("F06: currency reference set round-trips as an upper-case code set", () => {
+  const { leaves, issues } = roundTrip(rootGroup([predicate("p1", condition("currency", { operator: "any", refs: [ref("irr"), ref("usd")] }))]));
+  assert.equal(issues.length, 0);
+  assert.equal(leaves[0]!.ownerCondition!.type, "currency");
+  assert.deepEqual(leaves[0]!.value.kind === "set" ? leaves[0]!.value.values.sort() : [], ["IRR", "USD"]);
+});
+
+test("F06: cartAmount scalar round-trips value, operator and currency", () => {
+  const { leaves, issues } = roundTrip(rootGroup([predicate("p1", condition("cartAmount", { operator: "gte", from: "100", currency: { id: "IRR", label: "IRR", source: "reference" } }))]));
+  assert.equal(issues.length, 0);
+  assert.equal(leaves[0]!.ownerCondition!.type, "cartAmount");
+  assert.equal(leaves[0]!.ownerCondition!.from, "100");
+  assert.equal(leaves[0]!.ownerCondition!.currency!.id, "IRR");
+});
+
+test("F06: firstPurchase boolean round-trips as isTrue", () => {
+  const { leaves, issues } = roundTrip(rootGroup([predicate("p1", condition("firstPurchase", { operator: "eq" }))]));
+  assert.equal(issues.length, 0);
+  assert.equal(leaves[0]!.ownerCondition!.type, "firstPurchase");
+  assert.equal(leaves[0]!.operator, "isTrue");
+});
+
+test("F06: history count window (days) round-trips", () => {
+  const { leaves, issues } = roundTrip(rootGroup([predicate("p1", condition("historyCount", { operator: "gte", from: "3", history: "days", days: "30" }))]));
+  assert.equal(issues.length, 0);
+  assert.equal(leaves[0]!.ownerCondition!.type, "historyCount");
+  assert.equal(leaves[0]!.ownerCondition!.history, "days");
+  assert.equal(leaves[0]!.ownerCondition!.days, "30");
+});
+
+test("F06: dynamic offer selector fails closed with an explicit code (owner-gated shape, not dropped)", () => {
+  const mapped = mapPreviewConditionTree(rootGroup([
+    predicate("p1", condition("offer", { mode: "dynamic", selector: { id: "s", kind: "group", operator: "all", children: [] } })),
+  ]));
+  assert.equal(mapped.ok, false);
+  if (mapped.ok) return;
+  assert.ok(mapped.issues.some(issue => issue.code === "condition.dynamic-selector-unsupported"), JSON.stringify(mapped.issues));
+});
+
+test("F06: qualifying quantity fails closed with an explicit code (owner-gated shape, not dropped)", () => {
+  const mapped = mapPreviewConditionTree(rootGroup([
+    predicate("p1", condition("qualifyingQuantity", { operator: "gte", from: "2" })),
+  ]));
+  assert.equal(mapped.ok, false);
+  if (mapped.ok) return;
+  assert.ok(mapped.issues.some(issue => issue.code === "condition.qualifying-quantity-unsupported"), JSON.stringify(mapped.issues));
+});
+
+test("F06: customerSegment fact is reported unsupported rather than silently omitted", () => {
+  const node: PreviewPredicate = {
+    kind: "predicate", id: "p1", field: "customerSegment", operator: "eq", value: { kind: "enum", value: "vip" },
+  };
+  const mapped = mapPreviewConditionTree(rootGroup([node]));
+  assert.equal(mapped.ok, false);
+  if (mapped.ok) return;
+  assert.ok(mapped.issues.some(issue => issue.code === "condition.unsupported-fact"), JSON.stringify(mapped.issues));
+});
+
+test("F06: numeric operator mapping is preserved across reverse (gte stays gte)", () => {
+  const { leaves } = roundTrip(rootGroup([predicate("p1", condition("cartLines", { operator: "gte", from: "1" }))]));
+  assert.equal(leaves[0]!.ownerCondition!.type, "cartLines");
+  assert.equal(leaves[0]!.operator, "gte");
+});
+
+test("F06: nested group operators (all/any/not) round-trip through server node views", () => {
+  const tree: PreviewConditionGroup = rootGroup([
+    predicate("p1", condition("offer", { operator: "any", refs: [ref(OFFER_A)] })),
+    {
+      kind: "group", id: "g-any", operator: "any",
+      children: [
+        predicate("p2", condition("offer", { operator: "any", refs: [ref(OFFER_A)] })),
+        predicate("p3", condition("offer", { operator: "any", refs: [ref(OFFER_B)] })),
+      ],
+    },
+    {
+      kind: "group", id: "g-not", operator: "not",
+      children: [predicate("p4", condition("offer", { operator: "any", refs: [ref(OFFER_A)] }))],
+    },
+  ]);
+  const mapped = mapPreviewConditionTree(tree);
+  assert.equal(mapped.ok, true, JSON.stringify(mapped));
+  if (!mapped.ok) return;
+  const server = toServer(mapped.root);
+  const reversed = fromServerConditionNodeLenient(server.root, { children: server.children, members: server.members });
+  assert.equal(reversed.issues.length, 0, JSON.stringify(reversed.issues));
+  const root = reversed.tree;
+  assert.equal(root.kind, "group");
+  if (root.kind !== "group") return;
+  assert.equal(root.operator, "all");
+  assert.equal(root.children.length, 3);
+  const anyGroup = root.children[1]!;
+  assert.equal(anyGroup.kind, "group");
+  if (anyGroup.kind === "group") {
+    assert.equal(anyGroup.operator, "any");
+    assert.equal(anyGroup.children.length, 2);
+  }
+  const notGroup = root.children[2]!;
+  assert.equal(notGroup.kind, "group");
+  if (notGroup.kind === "group") {
+    assert.equal(notGroup.operator, "not");
+    assert.equal(notGroup.children.length, 1);
+  }
+});

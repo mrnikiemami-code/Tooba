@@ -32,6 +32,11 @@ export type CampaignConditionNodeInput = {
 export type CampaignConditionReplacementNode = CampaignConditionNodeInput & {
   directReferenceIds?: string[] | null;
   children?: CampaignConditionReplacementNode[] | null;
+  // A committed server-owned item-scope selection set may be adopted by reference instead of inlining
+  // its ids, so a very large scope never flattens into the request body or the condition leaves.
+  selectionSetId?: string | null;
+  selectionSetRevision?: number | null;
+  selectionSetMemberCount?: number | null;
 };
 export type CampaignConditionTreeSnapshot = { rootNodeId: string; nodeCount: number; revision: number };
 export type CampaignConditionNode = {
@@ -192,6 +197,18 @@ export function createCampaignConditionApi(owner: CampaignCustomerOwner, request
       if (!Array.isArray(node.directReferenceIds) || node.directReferenceIds.some(id => !guid(id))
           || new Set(node.directReferenceIds).size !== node.directReferenceIds.length)
         throw new RangeError("invalid-condition-tree");
+    }
+    const adoptingSet = node.selectionSetId != null;
+    if (adoptingSet) {
+      // Adoption must be a direct-target leaf that references a committed set by id+revision+count,
+      // never mixed with inline ids or children; otherwise a malformed tree could bypass the copy.
+      if (!guid(node.selectionSetId) || node.directReferenceIds != null
+          || (node.children != null && node.children.length > 0)
+          || !Number.isSafeInteger(node.selectionSetRevision) || (node.selectionSetRevision as number) < 1
+          || !Number.isSafeInteger(node.selectionSetMemberCount) || (node.selectionSetMemberCount as number) < 1)
+        throw new RangeError("invalid-condition-tree");
+    } else if (node.selectionSetRevision != null || node.selectionSetMemberCount != null) {
+      throw new RangeError("invalid-condition-tree");
     }
     if (node.children != null) {
       if (!Array.isArray(node.children)) throw new RangeError("invalid-condition-tree");

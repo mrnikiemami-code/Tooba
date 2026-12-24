@@ -102,5 +102,35 @@ public sealed class PromotionConditionTreeCqrsTests
                 _node is { } node ? new[] { node } : Array.Empty<PromotionConditionNodeView>(),
                 Writes, 7 + Writes));
         }
+
+        public Task<PromotionConditionNodeView> ReadNodeAsync(PromotionMembershipScope scope, Guid versionId,
+            Guid nodeId, CancellationToken token)
+        {
+            Assert.Equal(Scope, scope);
+            Assert.Equal(Version, versionId);
+            if (nodeId == Guid.Empty)
+                throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+            if (_node is { } node && node.NodeId == nodeId)
+                return Task.FromResult(node);
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        }
+
+        public Task<PromotionConditionTreeSnapshot> ReplaceAsync(PromotionMembershipScope scope, Guid versionId,
+            long expectedRevision, PromotionConditionReplacementInput input, CancellationToken token)
+        {
+            Assert.Equal(Scope, scope);
+            Assert.Equal(Version, versionId);
+            if (expectedRevision != 7)
+                throw new ContractOperationException(PromotionErrorCodes.AuthoringRevisionConflict);
+            Writes++;
+            var root = new PromotionConditionNodeView(Guid.NewGuid(), null, 0, 0, "group",
+                input.Root.GroupOperator, input.Root.TargetFact, input.Root.ComparisonOperator,
+                input.Root.IncludeDescendants, 0, null, null, input.Root.Scalar);
+            _node = root;
+            return Task.FromResult(new PromotionConditionTreeSnapshot(root.NodeId, CountNodes(input.Root), 8));
+        }
+
+        private static int CountNodes(PromotionConditionReplacementNode node) =>
+            1 + (node.Children?.Sum(CountNodes) ?? 0);
     }
 }

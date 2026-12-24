@@ -1,5 +1,6 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
@@ -35,9 +36,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             var nodes = new List<PromotionConditionNode>();
             var sets = new List<PromotionConditionSelectionSet>();
             var members = new List<PromotionConditionMember>();
+            var adoptions = new List<Guid>();
             if (input.Root.GroupOperator is null) Invalid();
             await BuildReplacementAsync(versionId, null, 0, input.Root, owner.SellerPartyId, input.Locale.Trim(), now,
-                nodes, sets, members, token);
+                nodes, sets, members, adoptions, token);
             version.AdvanceRevision(expectedRevision, now);
             version.RequireConditionNodeCapacity(0, nodes.Count);
 
@@ -52,6 +54,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             db.Set<PromotionConditionSelectionSet>().AddRange(sets);
             db.Set<PromotionConditionMember>().AddRange(members);
             await db.SaveChangesAsync(token);
+            // Adopted server-owned sets copy their members inside the same transaction via one set-based
+            // insert; a 500k-member scope is never enumerated in memory nor sent by the browser.
+            foreach (var setId in adoptions)
+                await CopyItemScopeMembersAsync(setId, token);
             await tx.CommitAsync(token);
             return new(nodes[0].NodeId, nodes.Count, version.Revision);
         }
@@ -79,7 +85,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
     private async Task BuildReplacementAsync(Guid versionId, PromotionConditionNode? parent, int sort,
         PromotionConditionReplacementNode input, Guid? ownerSellerId, string locale, DateTimeOffset now,
         List<PromotionConditionNode> nodes, List<PromotionConditionSelectionSet> sets,
-        List<PromotionConditionMember> members, CancellationToken token)
+        List<PromotionConditionMember> members, List<Guid> adoptions, CancellationToken token)
     {
         if (input is null || nodes.Count >= PromotionVersion.MaxConditionNodes) Invalid();
         var children = input.Children ?? Array.Empty<PromotionConditionReplacementNode>();
@@ -120,7 +126,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             nodes.Add(node);
             for (var i = 0; i < children.Count; i++)
                 await BuildReplacementAsync(versionId, node, i, children[i], ownerSellerId, locale, now, nodes, sets,
-                    members, token);
+                    members, adoptions, token);
             return;
         }
         else
@@ -128,6 +134,16 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             if (parent is null || input.TargetFact is null || input.ComparisonOperator is null) Invalid();
             node = PromotionConditionNode.CreateDirectTarget(ids.NewId(), versionId, parent, sort,
                 input.TargetFact, input.ComparisonOperator, input.IncludeDescendants, now);
+            var adopting = input.SelectionSetId is not null;
+            if (adopting)
+            {
+                // Adopt a committed server-owned item-scope set instead of inlining members, so a large
+                // scope persists by reference and never as a flattened browser/condition payload.
+                if (input.DirectReferenceIds is { Count: > 0 } || node.IsSingleton) Invalid();
+                await BindAdoptedSetAsync(node, ownerSellerId, input, sets, adoptions, token);
+                nodes.Add(node);
+                return;
+            }
             if (input.DirectReferenceIds is { } rawIds)
             {
                 if (rawIds.Count > PromotionConditionSelectionSet.MaximumStaticMembers
@@ -138,16 +154,95 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                         rawIds, token);
                 node.ApplyMembershipDelta(rawIds.Count, 0);
             }
+            nodes.Add(node);
+            if (node.IsMembershipPredicate)
+            {
+                var set = PromotionConditionSelectionSet.Create(ids.NewId(), node, now);
+                sets.Add(set);
+                if (input.DirectReferenceIds is { } refIds)
+                    foreach (var refId in refIds) members.Add(PromotionConditionMember.Create(set, refId));
+            }
+            return;
         }
         nodes.Add(node);
         if (node.IsMembershipPredicate)
         {
             var set = PromotionConditionSelectionSet.Create(ids.NewId(), node, now);
             sets.Add(set);
-            if (input.DirectReferenceIds is { } refIds)
-                foreach (var refId in refIds) members.Add(PromotionConditionMember.Create(set, refId));
         }
     }
+
+    // A direct-target leaf may adopt an already-committed item-scope selection set of the same owner and
+    // reference kind. The browser sends only the set id/revision/count; members are copied into the
+    // condition-owned set server-side inside this transaction, so a 500k scope never flattens into the
+    // request body or the condition leaves. The condition set reuses the item-scope set id so a read
+    // round-trips it unchanged and a later re-save re-adopts the same committed set.
+    private async Task BindAdoptedSetAsync(PromotionConditionNode node, Guid? ownerSellerId,
+        PromotionConditionReplacementNode input, List<PromotionConditionSelectionSet> sets,
+        List<Guid> adoptions, CancellationToken token)
+    {
+        var declaredRevision = input.SelectionSetRevision ?? 0;
+        var declaredCount = input.SelectionSetMemberCount ?? 0;
+        if (declaredRevision < 1 || declaredCount < 1
+            || declaredCount > PromotionConditionSelectionSet.MaximumStaticMembers) Invalid();
+        var kind = node.MembershipReferenceFact switch
+        {
+            "offer_id" => "offer",
+            "product_id" => "product",
+            "variant_id" => "variant",
+            _ => null,
+        };
+        if (kind is null) Invalid();
+        var adoptedSetId = input.SelectionSetId!.Value;
+        var commit = await ItemScopeCommitAsync(adoptedSetId, kind!, ownerSellerId, token);
+        if (commit is null) Invalid();
+        var (memberCount, revision) = commit.Value;
+        if (memberCount != declaredCount || revision != declaredRevision) Invalid();
+        var set = PromotionConditionSelectionSet.Adopt(adoptedSetId, node, memberCount, revision, clock.UtcNow);
+        sets.Add(set);
+        adoptions.Add(adoptedSetId);
+        node.ApplyMembershipDelta(memberCount, 0);
+    }
+
+    private NpgsqlCommand Command(string sql)
+    {
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        if (db.Database.CurrentTransaction is { } tx) command.Transaction = (NpgsqlTransaction)tx.GetDbTransaction();
+        return command;
+    }
+
+    private async Task<(int MemberCount, long Revision)?> ItemScopeCommitAsync(
+        Guid setId, string kind, Guid? ownerSellerId, CancellationToken token)
+    {
+        if (db.Database.GetDbConnection().State != ConnectionState.Open) await db.Database.OpenConnectionAsync(token);
+        var owner = (object?)ownerSellerId ?? Guid.Empty;
+        await using var command = Command("""
+            SELECT member_count, revision
+            FROM promotion.promotion_item_scope_selection_sets
+            WHERE selection_set_id = @set AND kind = @kind
+              AND COALESCE(owner_seller_id, '00000000-0000-0000-0000-000000000000'::uuid) = @seller
+            """);
+        command.Parameters.Add(new NpgsqlParameter("set", setId));
+        command.Parameters.Add(new NpgsqlParameter("kind", kind));
+        command.Parameters.Add(new NpgsqlParameter("seller", owner));
+        await using var reader = await command.ExecuteReaderAsync(token);
+        if (!await reader.ReadAsync(token)) return null;
+        return (reader.GetInt32(0), reader.GetInt64(1));
+    }
+
+    private async Task CopyItemScopeMembersAsync(Guid setId, CancellationToken token)
+    {
+        await using var command = Command("""
+            INSERT INTO promotion.promotion_condition_members (selection_set_id, reference_id)
+            SELECT @set, member_id FROM promotion.promotion_item_scope_selection_members
+            WHERE selection_set_id = @set
+            """);
+        command.Parameters.Add(new NpgsqlParameter("set", setId));
+        await command.ExecuteNonQueryAsync(token);
+    }
+
 /// <summary>Promotion infrastructure public member.</summary>
     public async Task<PromotionConditionNodeReceipt> AppendAsync(PromotionMembershipScope scope,
         Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)

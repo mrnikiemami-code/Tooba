@@ -197,6 +197,7 @@ const messages = {
   operationalListLoading: {"fa": "در حال بارگذاری کمپین‌ها…", "en": "Loading campaigns…", "ru": "Загрузка кампаний…"},
   operationalListEmpty: {"fa": "هنوز کمپینی ثبت نشده است. با دکمهٔ «کمپین جدید» شروع کنید.", "en": "No campaigns yet. Start with New campaign.", "ru": "Кампаний пока нет. Начните с «Новая кампания»."},
   operationalListError: {"fa": "بارگذاری فهرست کمپین‌ها ناموفق بود.", "en": "Failed to load the campaign list.", "ru": "Не удалось загрузить список кампаний."},
+  operationalListWarning: {"fa": "برخی کمپین‌ها بارگذاری نشدند؛ فهرست ناقص است.", "en": "Some campaigns failed to load; this list is incomplete.", "ru": "Некоторые кампании не загрузились; список неполный."},
   operationalRetry: {"fa": "تلاش دوباره", "en": "Retry", "ru": "Повторить"},
   operationalOpenLoading: {"fa": "در حال بارگذاری کمپین…", "en": "Loading campaign…", "ru": "Загрузка кампании…"},
   operationalOpenError: {"fa": "بارگذاری این کمپین ناموفق بود.", "en": "Failed to load this campaign.", "ru": "Не удалось загрузить кампанию."},
@@ -209,6 +210,11 @@ const messages = {
   operationalNewCampaignName: {"fa": "کمپین جدید", "en": "New campaign", "ru": "Новая кампания"},
   operationalSimulatorUnavailable: {"fa": "شبیه‌ساز عملیاتی هنوز فعال نیست؛ محاسبات نمونه به‌عنوان نتیجهٔ واقعی نمایش داده نمی‌شود.", "en": "Operational simulation is not available yet; sample calculations are not shown as real results.", "ru": "Операционное моделирование пока недоступно; демонстрационные расчёты не отображаются как реальные."},
   operationalPublishUnavailable: {"fa": "انتشار و بازبینی در این مرحله فعال نیست.", "en": "Publishing and review are not available in this stage.", "ru": "Публикация и проверка на этом этапе недоступны."},
+  operationalConfirmButton: {"fa": "بازبینی و تأیید کمپین", "en": "Review & confirm campaign", "ru": "Проверить и подтвердить кампанию"},
+  operationalConfirming: {"fa": "در حال تأیید…", "en": "Confirming…", "ru": "Подтверждение…"},
+  operationalConfirmed: {"fa": "کمپین تأیید شد. انتشار و فعال‌سازی در مرحلهٔ بعد انجام می‌شود و هنوز مسدود است.", "en": "Campaign confirmed. Publish and activation are gated to the next stage and remain blocked.", "ru": "Кампания подтверждена. Публикация и активация выполняются на следующем этапе и пока заблокированы."},
+  operationalConfirmFailed: {"fa": "تأیید کمپین ناموفق بود.", "en": "Confirming the campaign failed.", "ru": "Не удалось подтвердить кампанию."},
+  operationalSaveFirst: {"fa": "پیش از تأیید، تغییرات را ذخیره کنید.", "en": "Save your changes before confirming.", "ru": "Сохраните изменения перед подтверждением."},
 } as const;
 export type PromotionPreviewOwnerMessageKey = keyof typeof messages;
 export function promotionPreviewOwnerText(culture: string, key: PromotionPreviewOwnerMessageKey): string {

@@ -15,7 +15,6 @@ export type ContractMapperOptions = {
   sellerAuthorized?: boolean;
   partnerIdOf?: (partnerId: string) => string | null;
   sellerPartyIdOf?: (sellerId: string) => string | null;
-  bundleOfferIdOf?: (bundleId: string, revision: number) => string | null;
   bundleRevisionOf?: (bundleId: string) => number | null;
   participationDeadline?: string | null;
 };

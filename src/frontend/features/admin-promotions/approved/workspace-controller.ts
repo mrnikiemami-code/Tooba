@@ -17,10 +17,14 @@ export interface PromotionWorkspaceController {
   readonly operational: true;
   listStatus: WorkspaceListStatus;
   listError: string | null;
+  /** Non-blocking summary of rows that failed to load while others succeeded; never hides them silently. */
+  listWarning: string | null;
   openStatus: WorkspaceOpenStatus;
   openError: string | null;
   saving: boolean;
   saveError: string | null;
+  confirming: boolean;
+  confirmError: string | null;
   /** Increments whenever the list is reloaded from the server. */
   listVersion: number;
   campaigns: readonly PreviewCampaign[];
@@ -28,5 +32,7 @@ export interface PromotionWorkspaceController {
   openCampaign(campaignId: string): Promise<WorkspaceOpenResult>;
   createCampaign(name: string): Promise<WorkspaceOpenResult>;
   saveCampaign(campaign: PreviewCampaign, description: string | undefined): Promise<WorkspaceOpenResult>;
+  /** Authorized draft → confirmed transition through the real campaign contract; publish/activation stay gated. */
+  confirmCampaign(campaign: PreviewCampaign): Promise<WorkspaceOpenResult>;
   clearSaveError(): void;
 }

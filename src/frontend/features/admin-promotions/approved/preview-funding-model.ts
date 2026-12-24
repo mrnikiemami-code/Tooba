@@ -8,6 +8,7 @@
  * Legacy campaigns (no `fundingPlanV2`) keep their historical `reward.funding` behaviour; the
  * new plan is opt-in and explicit, so accepted fixtures are never silently converted.
  */
+import { operationalPartnerSearchRequest } from "./catalog.ts";
 import { PREVIEW_PARTNERS } from "./preview-model-final-preview.ts";
 import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
@@ -38,6 +39,30 @@ export function previewPartnerReference(partnerId: string | null): PreviewPartne
 /** Registered partners eligible for NEW selection: active identities only, ineligible ones excluded. */
 export function previewSelectablePartners(): PreviewPartnerReference[] {
   return PREVIEW_PARTNER_REFERENCES.filter((row) => row.active);
+}
+
+/**
+ * True only in the operational workspace (design preview has no server partner transport). When
+ * true, partner identity is resolved by the authoritative server registry, which rejects an
+ * ineligible or unknown partner at save; the local sample directory must not be consulted.
+ */
+export function previewPartnersServerResolved(): boolean {
+  return operationalPartnerSearchRequest() !== null;
+}
+
+const PARTNER_GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolve a selected partner identity to a server party id. In the operational workspace only a
+ * real registry GUID resolves; a sample/fabricated placeholder yields null so the row is reported
+ * unknown instead of being accepted. In the design preview the sample directory resolves instead.
+ */
+export function previewResolvePartnerPartyId(partnerId: string | null): string | null {
+  if (partnerId === null || partnerId.trim() === "") return null;
+  if (previewPartnersServerResolved()) {
+    return PARTNER_GUID_RE.test(partnerId.trim()) ? partnerId.trim().toLowerCase() : null;
+  }
+  return previewPartnerReference(partnerId)?.id ?? null;
 }
 
 /* ————————————————————— plan shape (v2) ————————————————————— */
@@ -265,11 +290,20 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
     // inactive (never as an agreement error) and an unrecognized id is rejected fail-closed.
     const blank = row.partyId === null || row.partyId.trim() === "";
     if (row.partyType === "partner") {
-      const partner = previewPartnerReference(row.partyId);
-      if (!partner) {
-        issues.push({ code: "funding-unknown-party", allocationId: row.id });
-      } else if (!partner.active) {
-        issues.push({ code: "funding-partner-inactive", allocationId: row.id, partyId: partner.id });
+      if (previewPartnersServerResolved()) {
+        // Operational workspace: a genuine registered identity resolves to a server party id. The
+        // authoritative server registry owns eligibility and rejects an ineligible partner at save,
+        // so the client only rejects a fabricated/sample placeholder here (fail-closed).
+        if (previewResolvePartnerPartyId(row.partyId) === null) {
+          issues.push({ code: "funding-unknown-party", allocationId: row.id });
+        }
+      } else {
+        const partner = previewPartnerReference(row.partyId);
+        if (!partner) {
+          issues.push({ code: "funding-unknown-party", allocationId: row.id });
+        } else if (!partner.active) {
+          issues.push({ code: "funding-partner-inactive", allocationId: row.id, partyId: partner.id });
+        }
       }
       // Duplicate partner identity is prohibited regardless of share (blank/zero included).
       if (!blank) {

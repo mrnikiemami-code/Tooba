@@ -52,6 +52,7 @@ export type ApprovedCatalogConfig = Partial<{
   offerSelectorOptions: (field: SelectorField, locale: string) => OwnerRef[];
   giftDesignSampleAdapter: (culture: string) => ApprovedGiftAdapter;
   giftSelectionAdapter: () => PreviewGiftSelectionAdapter;
+  partnerSearchRequest: (path: string, init: RequestInit) => Promise<Response>;
   operational: boolean;
 }>;
 
@@ -89,6 +90,9 @@ let giftAdapterProvider: (culture: string) => ApprovedGiftAdapter = () => {
   throw new Error("gift-sample-unavailable");
 };
 let giftSelectionAdapterInstance: PreviewGiftSelectionAdapter | null = null;
+// Server transport for the real partner registry. Null in the design preview, where partner
+// identity comes from the sample directory and a live lookup must never be attempted.
+let partnerSearchRequestInstance: ((path: string, init: RequestInit) => Promise<Response>) | null = null;
 let operationalCatalog = false;
 
 function emptyCart(): PreviewCartFixture {
@@ -174,7 +178,31 @@ export function operationalGiftSelectionAdapter(): PreviewGiftSelectionAdapter |
   return giftSelectionAdapterInstance;
 }
 
+/**
+ * Server transport for the real partner registry and, in the operational workspace, the signal that
+ * partner identity must resolve against the authoritative server directory rather than the sample
+ * one. Null in the design preview, which keeps the sample directory and never performs a live lookup.
+ */
+export function operationalPartnerSearchRequest(): ((path: string, init: RequestInit) => Promise<Response>) | null {
+  return partnerSearchRequestInstance;
+}
+
 export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
+  // Server-authoritative configuration must never inherit preview samples left in this module by a
+  // prior preview configuration. Reset every preview-only slot before applying, so operational and
+  // preview routes cannot share mutable fixture state; an operational config that genuinely supplies
+  // one of these still overrides it below.
+  if (config.operational === true) {
+    PREVIEW_ORGANIZATIONS = organizations = EMPTY_ENTRIES;
+    PREVIEW_TEMPLATE_CONFIGS = templateConfigs = EMPTY_TEMPLATE_CONFIGS;
+    patternDependencyProvider = () => null;
+    templateSeedProvider = () => null;
+    carts = EMPTY_CARTS;
+    cartProvider = () => EMPTY_CART;
+    offerSelectorOptionsProvider = () => [];
+    giftAdapterProvider = () => { throw new Error("gift-sample-unavailable"); };
+    giftSelectionAdapterInstance = null;
+  }
   if (config.sellers) PREVIEW_SELLERS = sellers = config.sellers;
   if (config.membershipLevels) PREVIEW_MEMBERSHIP_LEVELS = membershipLevels = config.membershipLevels;
   if (config.customerGroups) PREVIEW_CUSTOMER_GROUPS = customerGroups = config.customerGroups;
@@ -197,6 +225,8 @@ export function configureApprovedCatalog(config: ApprovedCatalogConfig): void {
   else if (config.giftDesignSampleAdapter) operationalCatalog = false;
   if (config.giftSelectionAdapter) giftSelectionAdapterInstance = config.giftSelectionAdapter();
   else if (config.giftDesignSampleAdapter) giftSelectionAdapterInstance = null;
+  if (config.partnerSearchRequest) partnerSearchRequestInstance = config.partnerSearchRequest;
+  else if (config.giftDesignSampleAdapter || config.operational === false) partnerSearchRequestInstance = null;
 }
 
 /** Operational reset between server reads; keeps providers intact. */

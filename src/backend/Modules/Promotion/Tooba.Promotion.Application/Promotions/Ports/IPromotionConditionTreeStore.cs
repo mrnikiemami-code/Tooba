@@ -21,7 +21,10 @@ public sealed record PromotionConditionReplacementNode(string? GroupOperator, st
     string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null,
     PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null,
     IReadOnlyList<Guid>? DirectReferenceIds = null,
-    IReadOnlyList<PromotionConditionReplacementNode>? Children = null);
+    IReadOnlyList<PromotionConditionReplacementNode>? Children = null,
+    // A committed server-owned item-scope selection set can be adopted instead of inlining ids, so a
+    // 500k-member scope never has to be flattened into the request body or condition leaves.
+    Guid? SelectionSetId = null, long? SelectionSetRevision = null, int? SelectionSetMemberCount = null);
 
 public sealed record PromotionConditionReplacementInput(string Locale, PromotionConditionReplacementNode Root);
 

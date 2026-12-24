@@ -41,7 +41,8 @@ export function OperationalPromotionWorkspace() {
   useEffect(() => {
     if (!runtime) return;
     let current = true;
-    void configureOperationalCatalog(runtime).then(() => { if (current) setVersion((value) => value + 1); });
+    void configureOperationalCatalog({ ...runtime, isCancelled: () => !current })
+      .then(() => { if (current) setVersion((value) => value + 1); });
     return () => { current = false; };
   }, [runtime]);
 
@@ -50,7 +51,8 @@ export function OperationalPromotionWorkspace() {
   useEffect(() => {
     if (!runtime || !campaignId) return;
     let current = true;
-    void configureOperationalCatalog({ ...runtime, campaignId }).then(() => { if (current) setVersion((value) => value + 1); });
+    void configureOperationalCatalog({ ...runtime, campaignId, isCancelled: () => !current })
+      .then(() => { if (current) setVersion((value) => value + 1); });
     return () => { current = false; };
   }, [runtime, campaignId]);
 

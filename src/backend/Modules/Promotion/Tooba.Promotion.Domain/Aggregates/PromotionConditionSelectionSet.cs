@@ -69,4 +69,33 @@ public sealed class PromotionConditionSelectionSet
         MemberCount = next;
         Revision++;
     }
+
+    /// <summary>
+    /// Binds an already committed server-owned set identity to this node so a large scope persists by
+    /// reference. The persisted id/revision/count are the adopted set's, so a read round-trips unchanged
+    /// and members are copied server-side rather than through the request body.
+    /// </summary>
+    public static PromotionConditionSelectionSet Adopt(Guid adoptedSetId, PromotionConditionNode node,
+        int memberCount, long revision, DateTimeOffset now)
+    {
+        if (adoptedSetId == Guid.Empty || node is null || !node.IsMembershipPredicate
+            || string.IsNullOrWhiteSpace(node.MembershipReferenceFact))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        if (memberCount < 0 || memberCount > MaximumStaticMembers || revision < 1
+            || (node.IsDirectTarget && node.IsSingleton && memberCount > 1))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+
+        return new PromotionConditionSelectionSet
+        {
+            SelectionSetId = adoptedSetId,
+            PromotionVersionId = node.PromotionVersionId,
+            NodeId = node.NodeId,
+            NodeDepth = node.Depth,
+            ReferenceKind = node.MembershipReferenceFact!,
+            MemberCount = memberCount,
+            Revision = revision,
+            MaximumMembers = node.IsDirectTarget && node.IsSingleton ? 1 : MaximumStaticMembers,
+            CreatedAt = now
+        };
+    }
 }

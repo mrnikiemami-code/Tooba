@@ -1,8 +1,10 @@
 import { Suspense } from "react";
-import { CampaignCustomerSelectionReview, CampaignCustomerTreeReview, CommercialCampaignAdminReview, type CampaignCustomerTreeScope, type CampaignCustomerScope } from "../../../../features/admin-promotions";
+import { CampaignCustomerSelectionReview, CampaignCustomerTreeReview, CommercialCampaignAdminReview, PromotionDesignPreviewScreen, type CampaignCustomerTreeScope, type CampaignCustomerScope } from "../../../../features/admin-promotions";
 import { CustomerAudienceScreen, type AudienceOwner } from "../../../../features/admin-customer-audience";
-import { PromotionDesignPreviewScreen } from "./design-preview-screen.tsx";
-import type { PreviewOwnerContext } from "./preview-basic.tsx";
+import type { PreviewOwnerContext } from "../../../../features/admin-promotions/approved/preview-basic.tsx";
+// Preview fixtures are configured here and stay local to this route; the screen itself is the single
+// approved feature presentation, identical to the operational workspace.
+import "./preview-fixtures.ts";
 
 /**
  * TOOBA-PROMOTION-P0 — مسیر اختصاصی پیش‌نمایش طراحی «مدیریت کمپین تخفیف».

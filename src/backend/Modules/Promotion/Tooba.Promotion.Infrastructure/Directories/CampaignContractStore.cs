@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
+using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
 using Tooba.Party.Contracts.Ports;
@@ -23,7 +24,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
-    ICurrentEdition? edition = null) : ICampaignContractStore
+    ILanguageLookup languages, ICurrentEdition? edition = null) : ICampaignContractStore
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -101,10 +102,6 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             || scope.OwnerSellerId == Guid.Empty || document is null) Invalid();
 
         var normalized = NormalizeDocument(document);
-        var localizedNamesJson = CanonicalLocalizedNames(profile?.Names);
-        var profileDescription = string.IsNullOrWhiteSpace(profile?.Description) ? null : profile!.Description!.Trim();
-        if (profileDescription is { Length: > 2000 }) Invalid();
-        var combinableWithCampaigns = profile?.CombinableWithCampaigns ?? false;
         var from = Canonical(effectiveFrom);
         DateTimeOffset? to = effectiveTo is { } endValue ? Canonical(endValue) : null;
         var marketValue = market?.Trim();
@@ -135,6 +132,25 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 previousGiftSuppliers = storedGifts.Where(x => x.SupplierPartyId.HasValue)
                     .ToDictionary(x => x.GiftItemId, x => x.SupplierPartyId!.Value);
             }
+            // An omitted profile (legacy clients that only save the document) must never wipe an
+            // already-persisted translation/description; explicit clears come only with a profile.
+            string? localizedNamesJson;
+            string? profileDescription;
+            bool combinableWithCampaigns;
+            if (profile is null)
+            {
+                localizedNamesJson = latest?.LocalizedNamesJson;
+                profileDescription = latest?.Description;
+                combinableWithCampaigns = latest?.CombinableWithCampaigns ?? false;
+            }
+            else
+            {
+                localizedNamesJson = await CanonicalLocalizedNamesAsync(profile.Names, token);
+                profileDescription = string.IsNullOrWhiteSpace(profile.Description) ? null : profile.Description.Trim();
+                if (profileDescription is { Length: > 2000 }) Invalid();
+                combinableWithCampaigns = profile.CombinableWithCampaigns;
+            }
+
             var references = await ResolveReferencesAsync(normalized, campaign.SellerPartyId, token);
             ValidateGiftOfferAuthority(scope, campaign.SellerPartyId, normalized, references,
                 previousDocument, previousGiftSuppliers);
@@ -1340,16 +1356,21 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             revision.CombinableWithCampaigns);
     }
 
-    private static string? CanonicalLocalizedNames(IReadOnlyDictionary<string, string>? names)
+    private async Task<string?> CanonicalLocalizedNamesAsync(IReadOnlyDictionary<string, string>? names,
+        CancellationToken token)
     {
         if (names is null || names.Count == 0) return null;
         if (names.Count > 32) Invalid();
+        // Locale identity is validated against the canonical Localization registry, not merely the
+        // charset: unknown keys are rejected so a name can never attach to a language that is not real.
+        // The caller's validated key shape is preserved on write, so client round-trips stay byte-stable.
+        var registry = await languages.ListAsync(token);
+        if (registry.Count == 0) Invalid();
         var canonical = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (rawKey, rawValue) in names)
         {
             var key = (rawKey ?? "").Trim();
-            if (key.Length is < 1 or > 32 || !key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
-                Invalid();
+            if (!IsContractKey(key) || !IsRegistryKey(key, registry)) Invalid();
             var value = (rawValue ?? "").Trim();
             if (value.Length > 200) Invalid();
             if (value.Length == 0) continue;
@@ -1357,6 +1378,37 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         }
         if (canonical.Count == 0) return null;
         return System.Text.Json.JsonSerializer.Serialize(canonical, LocalizedNamesJsonOptions);
+    }
+
+    private static bool IsContractKey(string key) =>
+        key.Length is >= 1 and <= 32 && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    // Accepts a registry row's id/code/culture/url-prefix plus the legacy "lang-<subtag>" alias form
+    // the approved preview writes. Inactive rows remain valid identities (see ILanguageLookup) so a
+    // deactivated language never makes an existing campaign unsaveable.
+    private static bool IsRegistryKey(string key, IReadOnlyList<LanguageLookupSnapshot> registry)
+    {
+        var subtag = key.StartsWith("lang-", StringComparison.Ordinal) ? key["lang-".Length..] : null;
+        foreach (var row in registry)
+        {
+            if (string.Equals(key, row.LanguageId.ToString("D"), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, row.Code, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, row.Culture, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, row.UrlPrefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (subtag is not null
+                && (string.Equals(PrimarySubtag(row.Code), subtag, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(PrimarySubtag(row.Culture), subtag, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(row.UrlPrefix, subtag, StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+        return false;
+    }
+
+    private static string PrimarySubtag(string value)
+    {
+        var cut = value.IndexOfAny(['-', '_']);
+        return cut < 0 ? value : value[..cut];
     }
 
     private static readonly System.Text.Json.JsonSerializerOptions LocalizedNamesJsonOptions = new()
