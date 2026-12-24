@@ -8,7 +8,7 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewPartnerIdsExcept, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
-import { isOperationalCatalog, operationalPartnerSearchRequest } from "./catalog.ts";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { PartnerSearchSelect } from "../components/partner-search-select.tsx";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -43,9 +43,10 @@ export function PlanEditor({
   // Operational mode is an explicit catalog signal, not a transport-readiness probe: while the server
   // transport is still loading or disconnected the picker must fail closed and never fall back to the
   // sample directory. Only the design preview (non-operational) may offer sample partners.
-  const operational = isOperationalCatalog();
+  const partnerRuntime = usePromotionPartnerRuntime();
+  const operational = partnerRuntime.kind === "operational";
   const partnerCopy = partnerReferenceMessagesFor(registry.locale.culture);
-  const serverPartnerRequest = operationalPartnerSearchRequest();
+  const serverPartnerRequest = partnerRuntime.kind === "operational" ? partnerRuntime.request : null;
   const [pendingMode, setPendingMode] = useState<PreviewFundingMode | null>(null);
 
   // Switching into a mode clears prior shares, but the explicit mode change carries the current
@@ -186,8 +187,8 @@ export function PlanEditor({
                             testId={`${testId}-row-${row.id}-party`}
                             options={previewSelectablePartners()
                               .filter(item => item.id === row.partyId || !usedByOthers.has(item.id))
-                              .map(item => ({ value: item.id, label: partnerLabel(item.id, registry, messages) }))}
-                            selectedLabel={row.partyId ? partnerLabel(row.partyId, registry, messages) : undefined}
+                              .map(item => ({ value: item.id, label: partnerLabel(item.id, registry, messages, undefined, false) }))}
+                            selectedLabel={row.partyId ? partnerLabel(row.partyId, registry, messages, undefined, false) : undefined}
                             onChange={id => updateRow(row.id, { partyId: id || null })} />
                         )
                       ) : row.partyType === "seller" ? (
@@ -373,14 +374,14 @@ export function BenefitFundingTable({
                 const effectiveText = reward.kind === "loyalty-points"
                   ? messages.fundingPointsNotValued
                   : !effective.ok ? messages.fundingIssueTotal
-                    : splitTextWithPartners(effective.split, effective.partners, messages, percentText, (id) => partnerLabel(id, registry, messages, partnerNames));
+                    : splitTextWithPartners(effective.split, effective.partners, messages, percentText, (id) => partnerLabel(id, registry, messages, partnerNames, context.operationalPartners));
                 return (
                   <tr key={reward.id} className="border-t border-border align-top" data-testid={`funding-benefit-${reward.id}`}>
                     <td className="px-1.5 py-1.5">
                       <p className="font-bold text-foreground">{benefitTitle(reward, messages, culture)}</p>
                       <p className="text-muted">{benefitSummary(reward, culture, messages)}</p>
                     </td>
-                    <td className="px-1.5 py-1.5 text-muted">{defaultSplit ? splitTextWithPartners(defaultSplit, defaultPartners, messages, percentText, (id) => partnerLabel(id, registry, messages, partnerNames)) : messages.fundingStatusInherited}</td>
+                    <td className="px-1.5 py-1.5 text-muted">{defaultSplit ? splitTextWithPartners(defaultSplit, defaultPartners, messages, percentText, (id) => partnerLabel(id, registry, messages, partnerNames, context.operationalPartners)) : messages.fundingStatusInherited}</td>
                     <td className="px-1.5 py-1.5 break-words text-foreground">{effectiveText}</td>
                     <td className="px-1.5 py-1.5"><Badge tone={tone}>{status}</Badge></td>
                     <td className="px-1.5 py-1.5">

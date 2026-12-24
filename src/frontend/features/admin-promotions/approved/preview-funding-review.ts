@@ -16,10 +16,10 @@ import type { promotionPreviewMessagesFor } from "../../../lib/i18n/promotion-pr
 type CentralMessages = ReturnType<typeof promotionPreviewMessagesFor>;
 
 export function fundingReviewErrors(
-  campaign: PreviewCampaign, edition: PreviewEdition, pm: CentralMessages,
+  campaign: PreviewCampaign, edition: PreviewEdition, pm: CentralMessages, operationalPartners?: boolean,
 ): string[] {
   const blockers: string[] = [];
-  const fundingContext = previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
+  const fundingContext = previewFundingContextOf(edition, campaign.ownerSellerId ?? null, false, operationalPartners);
   if (previewCampaignFundingBlocker(campaign, fundingContext)) blockers.push(pm.fundingTabInvalid);
   if (Array.isArray(campaign.rules)) {
     for (const rule of campaign.rules) {

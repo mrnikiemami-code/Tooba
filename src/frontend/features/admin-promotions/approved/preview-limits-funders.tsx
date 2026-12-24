@@ -20,6 +20,7 @@ import type { PreviewEdition } from "./preview-model-final-preview.ts";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 import { previewFunderRows } from "./preview-limits-funder-model.ts";
 import { usePartnerDisplayNames } from "./preview-item-scope-resolution.ts";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import {
   previewFunderLimitOf,
   previewRemoveFunderLimit,
@@ -113,7 +114,8 @@ export function PreviewLimitsFunders({
 }) {
   const [showExceptions, setShowExceptions] = useState(false);
   const registry = useRegistryLocale();
-  const { rows, derived } = previewFunderRows(campaign, edition, registry);
+  const operationalPartners = usePromotionPartnerRuntime().kind === "operational";
+  const { rows, derived } = previewFunderRows(campaign, edition, registry, operationalPartners);
   // Real registry code — name for identified partner funders; the pure row model only resolves the
   // design sample directory, so a real GUID arrives here with a null label and is resolved live.
   const partnerNames = usePartnerDisplayNames(rows.filter((row) => row.kind === "partner" && row.identityId).map((row) => row.identityId!), culture);

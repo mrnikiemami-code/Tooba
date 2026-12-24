@@ -35,16 +35,16 @@ export type PreviewDerivedFunders = {
   unreadable: boolean;
 };
 
-export function previewFundingContextFor(campaign: PreviewCampaign, edition: PreviewEdition): PreviewFundingContext {
-  return previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
+export function previewFundingContextFor(campaign: PreviewCampaign, edition: PreviewEdition, operationalPartners?: boolean): PreviewFundingContext {
+  return previewFundingContextOf(edition, campaign.ownerSellerId ?? null, false, operationalPartners);
 }
 
 /**
  * Which funders an authored campaign actually uses. A v2 plan that is not settled is reported as
  * unreadable so the form can stay honest instead of showing a guessed row set.
  */
-export function previewDerivedFunders(campaign: PreviewCampaign, edition: PreviewEdition, registry: PreviewLabelRegistry): PreviewDerivedFunders {
-  const context = previewFundingContextFor(campaign, edition);
+export function previewDerivedFunders(campaign: PreviewCampaign, edition: PreviewEdition, registry: PreviewLabelRegistry, operationalPartners?: boolean): PreviewDerivedFunders {
+  const context = previewFundingContextFor(campaign, edition, operationalPartners);
   const rewards = previewCampaignRules(campaign).flatMap((rule) => rule.rewards);
   let platform = false;
   let sellerShare = false;
@@ -61,7 +61,7 @@ export function previewDerivedFunders(campaign: PreviewCampaign, edition: Previe
     if (effective.split.sellerBps > 0) sellerShare = true;
     for (const partner of effective.partners) {
       if (partner.bps <= 0) continue;
-      const ref = previewPartnerReference(partner.partnerId);
+      const ref = context.operationalPartners ? null : previewPartnerReference(partner.partnerId);
       // Never fall back to the raw partner id/UUID in a consumer-facing label.
       const label = ref ? resolveRegistryFixtureLabel(ref.labels, registry, "") : "";
       partners.set(partner.partnerId, label || null);
@@ -76,8 +76,8 @@ export function previewDerivedFunders(campaign: PreviewCampaign, edition: Previe
 }
 
 /** Rows in canonical order with their authored cap (from explicit v2 only; absent = unlimited). */
-export function previewFunderRows(campaign: PreviewCampaign, edition: PreviewEdition, registry: PreviewLabelRegistry): { rows: PreviewDerivedFunder[]; derived: PreviewDerivedFunders } {
-  const derived = previewDerivedFunders(campaign, edition, registry);
+export function previewFunderRows(campaign: PreviewCampaign, edition: PreviewEdition, registry: PreviewLabelRegistry, operationalPartners?: boolean): { rows: PreviewDerivedFunder[]; derived: PreviewDerivedFunders } {
+  const derived = previewDerivedFunders(campaign, edition, registry, operationalPartners);
   const limits: PreviewLimitsV2 | undefined = campaign.limitsV2;
   const capOf = (kind: PreviewFunderKind, identityId: string | null): number | null =>
     limits ? previewFunderLimitOf(limits, kind, identityId)?.capMinor ?? null : null;

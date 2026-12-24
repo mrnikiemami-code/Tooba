@@ -26,9 +26,20 @@ export function partnerResolveBatches(ids: readonly string[]): string[][] {
   return batches;
 }
 
-type Request = (path: string, init: RequestInit) => Promise<Response>;
+export type PartnerReferenceRequest = (path: string, init: RequestInit) => Promise<Response>;
+
+/** A result belongs to the exact authorized transport and query that produced it. */
+export type PartnerRequestSnapshot<T> = { request: PartnerReferenceRequest; key: string; value: T };
+export function currentPartnerSnapshot<T>(
+  snapshot: PartnerRequestSnapshot<T> | null,
+  request: PartnerReferenceRequest | null,
+  key: string,
+): T | undefined {
+  if (!request || !snapshot || snapshot.request !== request || snapshot.key !== key) return undefined;
+  return snapshot.value;
+}
 const invalid = (): never => { throw new CampaignCustomerApiError(0, "admin.invalid-response"); };
-const guid = (v: unknown): v is string => typeof v === "string"
+export const isPartnerPartyId = (v: unknown): v is string => typeof v === "string"
   && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
   && v !== "00000000-0000-0000-0000-000000000000";
 const record = (v: unknown): Record<string, unknown> =>
@@ -38,7 +49,7 @@ const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim().
 
 function readRow(raw: unknown): PartnerReferenceRow {
   const r = record(raw);
-  if (!guid(r.partyId) || !nonEmpty(r.displayName) || !nonEmpty(r.partyKind) || !nonEmpty(r.partyStatus)
+  if (!isPartnerPartyId(r.partyId) || !nonEmpty(r.displayName) || !nonEmpty(r.partyKind) || !nonEmpty(r.partyStatus)
       || r.isEligible !== true || (r.code != null && !nonEmpty(r.code))) return invalid();
   return {
     partyId: r.partyId.toLowerCase(), displayName: r.displayName.trim(), partyKind: r.partyKind,
@@ -62,7 +73,7 @@ export function partnerReferenceLabel(row: PartnerReferenceRow): string {
 }
 
 /** Authorized S11 partner reference client over the Party-owned eligible registry route. */
-export function createPartnerReferenceApi(request: Request) {
+export function createPartnerReferenceApi(request: PartnerReferenceRequest) {
   const base = "/v1/admin/partners/references";
   async function send(path: string) {
     let response: Response;
@@ -91,7 +102,7 @@ export function createPartnerReferenceApi(request: Request) {
       if (partyIds.length === 0 || partyIds.length > PARTNER_REFERENCE_PAGE_SIZE) {
         throw new RangeError("invalid-partner-resolve");
       }
-      const ids = partyIds.map(id => guid(id) ? id.toLowerCase() : invalid());
+      const ids = partyIds.map(id => isPartnerPartyId(id) ? id.toLowerCase() : invalid());
       if (new Set(ids).size !== ids.length) throw new RangeError("invalid-partner-resolve");
       const query = "page=1&pageSize=" + PARTNER_REFERENCE_PAGE_SIZE + ids.map(id => "&includeId=" + id).join("");
       const page = readPage(await send(base + "?" + query), PARTNER_REFERENCE_PAGE_SIZE);

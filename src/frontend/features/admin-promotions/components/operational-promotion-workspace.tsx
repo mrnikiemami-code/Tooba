@@ -8,6 +8,7 @@ import { createAdminCampaignCustomerRequest } from "../api/campaign-customer-req
 import { configureOperationalCatalog } from "../operational/operational-catalog.ts";
 import { createPromotionWorkspaceController, type OperationalRuntime } from "../operational/operational-controller.ts";
 import { PromotionDesignPreviewScreen } from "../approved/design-preview-screen.tsx";
+import { PromotionPartnerRuntimeContext } from "../approved/partner-runtime-context.tsx";
 
 /** Operational admin screen: the approved campaign workspace bound to authoritative Host APIs. */
 export function OperationalPromotionWorkspace() {
@@ -60,10 +61,12 @@ export function OperationalPromotionWorkspace() {
     return <p role="status">{promotionPreviewOwnerText(locale.culture, "operationalListLoading")}</p>;
   }
   return (
-    <PromotionDesignPreviewScreen
-      ownerContext={{ kind: "marketplace-admin" }}
-      controller={controller}
-      onCampaignOpened={handleCampaignOpened}
-    />
+    <PromotionPartnerRuntimeContext.Provider value={{ kind: "operational", request: runtime.request }}>
+      <PromotionDesignPreviewScreen
+        ownerContext={{ kind: "marketplace-admin" }}
+        controller={controller}
+        onCampaignOpened={handleCampaignOpened}
+      />
+    </PromotionPartnerRuntimeContext.Provider>
   );
 }

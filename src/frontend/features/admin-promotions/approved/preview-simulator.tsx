@@ -371,7 +371,7 @@ export function PreviewSimulator({
                     {row.giftSellerFundingReconciled === false || row.giftPartnerFundingReconciled === false ? <p className="text-warning">{s.simMoneyUnreconciled}</p> : [
                       { label: m.fundingPayerPlatform, amount: row.giftFunding.platformMinor },
                       { label: m.fundingPayerSeller, amount: row.giftFunding.sellerMinor },
-                      ...(row.giftPartnerAttribution ?? []).map(partner => ({ label: fundingPartnerLabel(partner.partnerId, registry, m, partnerNames), amount: partner.amountMinor })),
+                      ...(row.giftPartnerAttribution ?? []).map(partner => ({ label: fundingPartnerLabel(partner.partnerId, registry, m, partnerNames, false), amount: partner.amountMinor })),
                     ].filter(part => part.amount > 0).map((part, index) => <p key={index} className="flex justify-between gap-2"><span>{part.label}</span><span>{fmtMoney(part.amount)}</span></p>)}
                   </div> : giftCount > 0 ? <p className="text-xs text-warning">{m.fundingGiftUnvalued}</p> : null}
                   {row.giftChoice?.status === "pending" ? <p className="text-xs text-warning">{s.simGiftPending}</p> : null}
@@ -388,7 +388,7 @@ export function PreviewSimulator({
               <div className="divide-y divide-border">
                 {[{ key: "platform", label: m.fundingPayerPlatform, amount: summary.platformMinor },
                   { key: "seller", label: m.fundingPayerSeller, amount: summary.sellerMinor },
-                  ...summary.partners.map(partner => ({ key: `partner-${partner.partnerId}`, label: fundingPartnerLabel(partner.partnerId, registry, m, partnerNames), amount: partner.amountMinor }))]
+                  ...summary.partners.map(partner => ({ key: `partner-${partner.partnerId}`, label: fundingPartnerLabel(partner.partnerId, registry, m, partnerNames, false), amount: partner.amountMinor }))]
                   .filter(row => row.amount > 0).map(row => <p key={row.key} className="flex justify-between gap-2 py-2 text-sm" data-testid={`sim-money-${row.key}`}>
                     <span>{row.label}</span><span className="tabular-nums">{pct(summary.benefitMinor > 0 ? row.amount / summary.benefitMinor : 0)} · {fmtMoney(row.amount)}</span>
                   </p>)}

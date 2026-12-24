@@ -121,7 +121,7 @@ export function GiftValuationBlock({
                           const parts = [
                             { label: messages.fundingPayerPlatform, amountMinor: amounts.platformMinor },
                             { label: messages.fundingPayerSeller, amountMinor: amounts.sellerMinor },
-                            ...partners.rows.map(partner => ({ label: partnerLabel(partner.partnerId, registry, messages, partnerNames), amountMinor: partner.amountMinor })),
+                            ...partners.rows.map(partner => ({ label: partnerLabel(partner.partnerId, registry, messages, partnerNames, context.operationalPartners), amountMinor: partner.amountMinor })),
                           ].filter(part => part.amountMinor > 0);
                           return <ul className="space-y-1">{parts.map((part, index) => <li key={index} className="flex flex-wrap justify-between gap-x-2"><span className="text-muted">{part.label}</span><span>{moneyText(part.amountMinor)}</span></li>)}</ul>;
                         })() : <span className="text-muted">{messages.dash}</span>}

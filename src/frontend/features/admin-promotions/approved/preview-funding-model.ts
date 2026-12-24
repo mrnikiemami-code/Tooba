@@ -42,11 +42,8 @@ export function previewSelectablePartners(): PreviewPartnerReference[] {
 }
 
 /**
- * True only in the operational workspace (explicit catalog signal; the design preview never sets
- * it). This is independent of transport readiness, so a sample placeholder is rejected fail-closed
- * even while the server transport is still loading or the backend is unreachable. When true, partner
- * identity is resolved by the authoritative server registry; the local sample directory is never
- * consulted.
+ * Compatibility signal for pure callers without a mounted partner scope. The actual operational
+ * route supplies its own explicit partner mode to funding validation and selection.
  */
 export function previewPartnersServerResolved(): boolean {
   return isOperationalCatalog();
@@ -59,9 +56,9 @@ const PARTNER_GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
  * real registry GUID resolves; a sample/fabricated placeholder yields null so the row is reported
  * unknown instead of being accepted. In the design preview the sample directory resolves instead.
  */
-export function previewResolvePartnerPartyId(partnerId: string | null): string | null {
+export function previewResolvePartnerPartyId(partnerId: string | null, operational = previewPartnersServerResolved()): string | null {
   if (partnerId === null || partnerId.trim() === "") return null;
-  if (previewPartnersServerResolved()) {
+  if (operational) {
     return PARTNER_GUID_RE.test(partnerId.trim()) ? partnerId.trim().toLowerCase() : null;
   }
   return previewPartnerReference(partnerId)?.id ?? null;
@@ -96,7 +93,7 @@ export type PreviewFundingPlanV2 = {
 export function previewPartnerIdsExcept(allocations: readonly PreviewFundingAllocationV2[], rowId: string): Set<string> {
   const used = new Set<string>();
   for (const row of allocations) {
-    if (row.partyType === "partner" && row.id !== rowId && row.partyId) used.add(row.partyId);
+    if (row.partyType === "partner" && row.id !== rowId && row.partyId) used.add(row.partyId.toLowerCase());
   }
   return used;
 }
@@ -107,14 +104,19 @@ export type PreviewFundingContext = {
   ownerSellerId?: string | null;
   /** Authoritative authorization for a seller-owned campaign to use platform/partner money. */
   sellerAuthorized?: boolean;
+  /** Explicit partner source for the mounted route; independent of catalog readiness. */
+  operationalPartners?: boolean;
   /** Authoritative settlement contract for multiple commercial partners (absent in this preview). */
   settlementSupportsMultiplePartners?: boolean;
   /** Resolved store identity for standalone edition (never fabricated from marketplace ids). */
   storePartyId?: string;
 };
 
-export function previewFundingContextOf(edition: PreviewEdition, ownerSellerId?: string | null, sellerAuthorized = false): PreviewFundingContext {
-  return { edition, ownerSellerId: ownerSellerId ?? null, sellerAuthorized, settlementSupportsMultiplePartners: false, storePartyId: "store" };
+export function previewFundingContextOf(
+  edition: PreviewEdition, ownerSellerId?: string | null, sellerAuthorized = false,
+  operationalPartners?: boolean,
+): PreviewFundingContext {
+  return { edition, ownerSellerId: ownerSellerId ?? null, sellerAuthorized, operationalPartners, settlementSupportsMultiplePartners: false, storePartyId: "store" };
 }
 
 /** Stable row identity derived from an explicit caller serial, never from array position or locale. */
@@ -304,11 +306,11 @@ export function previewValidateFundingPlan(plan: PreviewFundingPlanV2 | undefine
     // inactive (never as an agreement error) and an unrecognized id is rejected fail-closed.
     const blank = row.partyId === null || row.partyId.trim() === "";
     if (row.partyType === "partner") {
-      if (previewPartnersServerResolved()) {
+      if (context.operationalPartners ?? previewPartnersServerResolved()) {
         // Operational workspace: a genuine registered identity resolves to a server party id. The
         // authoritative server registry owns eligibility and rejects an ineligible partner at save,
         // so the client only rejects a fabricated/sample placeholder here (fail-closed).
-        if (previewResolvePartnerPartyId(row.partyId) === null) {
+        if (previewResolvePartnerPartyId(row.partyId, true) === null) {
           issues.push({ code: "funding-unknown-party", allocationId: row.id });
         }
       } else {

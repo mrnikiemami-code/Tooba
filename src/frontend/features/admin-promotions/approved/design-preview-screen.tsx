@@ -450,7 +450,7 @@ export function PromotionDesignPreviewScreen({
     // The single resolver's own validation: v2 config or legacy projection decides, never a second rule set.
     // Messages are localized and actionable; the raw issue code is never shown to the owner.
     for (const issue of previewResolvedLimitIssues(draft)) errors.push(promotionLimitIssueText(limitsMessages, issue.code));
-    errors.push(...fundingReviewErrors(draft, edition, pm));
+    errors.push(...fundingReviewErrors(draft, edition, pm, operational));
     return [...new Set(errors)];
   };
   const errors = draft && mode === "edit" ? validation() : [];

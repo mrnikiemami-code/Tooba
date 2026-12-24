@@ -75,7 +75,7 @@ export function previewSimulate({ campaigns, cart, couponCode, nowIso = PREVIEW_
   const candidates: PreviewCandidate[] = [];
   /** One funding context per campaign; seller authorization is never inferred from ownership. */
   const fundingContextOf = (campaign: PreviewCampaign): PreviewFundingContext =>
-    previewFundingContextOf(edition, campaign.ownerSellerId ?? null);
+    previewFundingContextOf(edition, campaign.ownerSellerId ?? null, false, false);
 
   for (const campaign of campaigns) {
     if (campaign.status !== "active") {

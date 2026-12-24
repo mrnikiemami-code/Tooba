@@ -98,14 +98,15 @@ export function partnerLabel(
   registry: ReturnType<typeof useRegistryLocale>,
   messages: Messages,
   resolved?: Record<string, string>,
+  operational = isOperationalCatalog(),
 ): string {
   // A server-resolved registry label (real code — name) wins; it is the authoritative operational
   // identity, while the sample directory below only backs the design preview.
-  const live = resolved?.[partnerId];
+  const live = resolved?.[partnerId.toLowerCase()];
   if (live && live.trim()) return live;
   // Operational mode never falls back to the sample directory: an unresolved real party is reported
   // unknown rather than borrowing a sample name, even while the transport is loading or unreachable.
-  if (isOperationalCatalog()) return messages.fundingIssueUnknownParty;
+  if (operational) return messages.fundingIssueUnknownParty;
   const reference = partnerReference(partnerId);
   if (!reference) return messages.fundingIssueUnknownParty;
   // Verified reference labels follow the active registry language, never a two-letter guess.

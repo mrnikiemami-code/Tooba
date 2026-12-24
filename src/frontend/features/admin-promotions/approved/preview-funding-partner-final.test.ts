@@ -14,8 +14,8 @@ import test from "node:test";
 
 import { configureApprovedCatalog } from "./catalog.ts";
 import { partnerLabel } from "./preview-funding-labels.ts";
-import { partnerResolveBatches } from "../api/partner-reference-api.ts";
-import { previewPartnerIdsExcept, type PreviewFundingAllocationV2 } from "./preview-funding-model.ts";
+import { currentPartnerSnapshot, partnerResolveBatches } from "../api/partner-reference-api.ts";
+import { previewFundingContextOf, previewPartnerIdsExcept, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingPlanV2 } from "./preview-funding-model.ts";
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 
 const PARTNER_A = "01a030d1-40cb-7000-8abe-6d3173995a01";
@@ -27,11 +27,17 @@ function row(id: string, partyType: "partner" | "platform" | "seller", partyId: 
 }
 
 /* 1 — operational mode fails closed, no sample fallback */
-test("partnerLabel does not borrow a sample name operationally (fails closed to unknown)", () => {
-  configureApprovedCatalog({ operational: true });
+test("explicit operational scope rejects a known design sample before the catalog is initialized", () => {
+  configureApprovedCatalog({ operational: false, giftSelectionAdapter: undefined });
   const messages = { fundingIssueUnknownParty: "unknown party" } as never;
-  // No resolved label and no live transport: must report unknown, never a sample directory name.
-  assert.equal(partnerLabel(PARTNER_A, {} as never, messages, {}), "unknown party");
+  assert.equal(partnerLabel("partner-alpha", {} as never, messages, {}, true), "unknown party");
+  const context = previewFundingContextOf("marketplace-platform", null, false, true);
+  const makePlan = (partyId: string): PreviewFundingPlanV2 => ({
+    version: 2, mode: "partner",
+    allocations: [{ ...row("r1", "partner", partyId), shareBps: 10_000, shareRaw: "100" }],
+  });
+  assert.ok(previewValidateFundingPlan(makePlan("partner-alpha"), context).issues.some(issue => issue.code === "funding-unknown-party"));
+  assert.equal(previewValidateFundingPlan(makePlan(PARTNER_A), context).ok, true);
 });
 
 test("partnerLabel still resolves the sample directory in the design preview", () => {
@@ -39,7 +45,7 @@ test("partnerLabel still resolves the sample directory in the design preview", (
   const messages = { fundingIssueUnknownParty: "unknown party" } as never;
   const registry = { locale: { languageId: "lang-en", language: "en" }, languages: [] } as never;
   // partner-alpha is a real design sample; the preview path resolves it, the operational path does not.
-  assert.notEqual(partnerLabel("partner-alpha", registry, messages, {}), "unknown party");
+  assert.notEqual(partnerLabel("partner-alpha", registry, messages, {}, false), "unknown party");
 });
 
 /* 2 — resolve every distinct id in batches of at most 20 */
@@ -77,4 +83,15 @@ test("invalid and unavailable partner feedback is localized for fa/en/ru", () =>
     // The two messages must be distinct — "invalid" is not conflated with "unavailable".
     assert.notEqual(copy.partnerInvalid, copy.partnerUnavailable);
   }
+});
+
+/* Actor and query identity are checked during render, before a new request effect can run. */
+test("partner snapshots never expose labels or rows from an earlier transport or query", () => {
+  const requestA = async () => new Response(null);
+  const requestB = async () => new Response(null);
+  const snapshot = { request: requestA, key: PARTNER_A, value: { [PARTNER_A]: "old label" } };
+  assert.equal(currentPartnerSnapshot(snapshot, requestA, PARTNER_A)?.[PARTNER_A], "old label");
+  assert.equal(currentPartnerSnapshot(snapshot, requestB, PARTNER_A), undefined);
+  assert.equal(currentPartnerSnapshot(snapshot, requestA, PARTNER_B), undefined);
+  assert.equal(currentPartnerSnapshot(snapshot, null, PARTNER_A), undefined);
 });

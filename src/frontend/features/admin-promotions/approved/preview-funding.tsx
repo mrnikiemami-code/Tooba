@@ -12,6 +12,7 @@ import { candidateLabel } from "./preview-funding-labels.ts";
 import { PlanEditor, BenefitFundingTable } from "./preview-funding-plans.tsx";
 import { GiftValuationBlock } from "./preview-funding-gift-valuation.tsx";
 import { ParticipationBlock } from "./preview-funding-participation.tsx";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 export function PreviewFunding({
   campaign, edition, currency, currencyLabel = "", currencyDecimals = 0,
@@ -37,9 +38,10 @@ export function PreviewFunding({
   const jalali = registry.locale.calendar === "jalali";
   const fmt = useMemo(() => new Intl.NumberFormat(culture), [culture]);
 
+  const operationalPartners = usePromotionPartnerRuntime().kind === "operational";
   const context = useMemo(
-    () => previewFundingContextOf(edition, campaign.ownerSellerId ?? null),
-    [edition, campaign.ownerSellerId],
+    () => previewFundingContextOf(edition, campaign.ownerSellerId ?? null, false, operationalPartners),
+    [edition, campaign.ownerSellerId, operationalPartners],
   );
   const planV2 = campaign.fundingPlanV2 ?? null;
   const overridesV2 = campaign.benefitFundingV2 ?? {};

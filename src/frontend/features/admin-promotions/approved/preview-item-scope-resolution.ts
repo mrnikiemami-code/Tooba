@@ -11,8 +11,11 @@ import {
 } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
 import { loadPromotionReferencePage } from "../index.ts";
-import { createPartnerReferenceApi, partnerReferenceLabel, partnerResolveBatches } from "../index.ts";
-import { operationalPartnerSearchRequest } from "./catalog.ts";
+import {
+  createPartnerReferenceApi, currentPartnerSnapshot, isPartnerPartyId, partnerReferenceLabel,
+  partnerResolveBatches, type PartnerRequestSnapshot,
+} from "../api/partner-reference-api.ts";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 
 export type ItemScopeResolutionState =
@@ -298,25 +301,24 @@ export function useSellerDisplayNames(sellerIds: readonly string[], culture?: st
  * newer one.
  */
 export function usePartnerDisplayNames(partnerIds: readonly string[], culture?: string): Record<string, string> {
-  const request = operationalPartnerSearchRequest();
-  const key = [...new Set(partnerIds)].filter(id => isItemScopeGuid(id)).join(",");
-  const [names, setNames] = useState<Record<string, string>>({});
-  const sequence = useRef(0);
+  const runtime = usePromotionPartnerRuntime();
+  const request = runtime.kind === "operational" ? runtime.request : null;
+  const idsKey = [...new Set(partnerIds.filter(isPartnerPartyId).map(id => id.toLowerCase()))].join(",");
+  const scopeKey = JSON.stringify([idsKey, culture ?? ""]);
+  const [snapshot, setSnapshot] = useState<PartnerRequestSnapshot<Record<string, string>> | null>(null);
   useEffect(() => {
-    const requestId = ++sequence.current;
-    const ids = key ? key.split(",") : [];
-    if (!request || ids.length === 0) { setNames({}); return; }
+    if (!request || !idsKey) { setSnapshot(null); return; }
     let alive = true;
-    const batches = partnerResolveBatches(ids);
     const api = createPartnerReferenceApi(request);
+    const batches = partnerResolveBatches(idsKey.split(","));
     void Promise.all(batches.map(batch => api.resolve(batch))).then(results => {
-      if (!alive || requestId !== sequence.current) return;
-      const next: Record<string, string> = {};
-      for (const rows of results) for (const row of rows) next[row.partyId] = partnerReferenceLabel(row);
-      setNames(next);
-    }).catch(() => { if (alive && requestId === sequence.current) setNames({}); });
+      if (!alive) return;
+      const names: Record<string, string> = {};
+      for (const rows of results) for (const row of rows) names[row.partyId] = partnerReferenceLabel(row);
+      setSnapshot({ request, key: scopeKey, value: names });
+    }).catch(() => { if (alive) setSnapshot(null); });
     return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, culture, request]);
-  return names;
+  }, [idsKey, scopeKey, request]);
+  // Render-time identity check: old names are hidden before effects run when the actor or ids change.
+  return currentPartnerSnapshot(snapshot, request, scopeKey) ?? {};
 }
