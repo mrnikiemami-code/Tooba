@@ -77,13 +77,16 @@ internal sealed partial class CampaignContractStore
                             where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
                                 && version.State == "draft"
                                 && (node.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
-                                    || node.PredicateFamily == PromotionConditionNode.SalePriceFamily)
+                                    || node.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                                    || node.PredicateFamily == PromotionConditionNode.BundleRevisionFamily)
                             select node.PredicateFamily).GroupBy(x => x).Select(g => new { Family = g.Key, Count = g.Count() })
                             .ToArrayAsync(token);
         if (counts.Length == 0) return null;
         var quantityCount = counts.SingleOrDefault(x => x.Family == PromotionConditionNode.ProductQuantityFamily)?.Count ?? 0;
         var priceCount = counts.SingleOrDefault(x => x.Family == PromotionConditionNode.SalePriceFamily)?.Count ?? 0;
+        var bundleCount = counts.SingleOrDefault(x => x.Family == PromotionConditionNode.BundleRevisionFamily)?.Count ?? 0;
         var scope = await BuildPersistedScopeAsync(campaign, token, expectedCurrency: currency);
+        if (bundleCount > 0 && (bundleCount != 1 || scope.BundleRevisions is not { Count: > 0 })) throw ScopeRejected();
         var operands = ProductOperands(scope.Conditions.Root).ToArray();
         if (operands.Length != quantityCount || CountPrice(scope.Conditions.Root) != priceCount) throw ScopeRejected();
         if (priceCount > 0)

@@ -43,7 +43,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         IReadOnlyList<CampaignParticipationScopeGroup> Groups,
         CampaignParticipationConditionSummary Conditions,
         IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches = null,
-        PromotionStoredScopeSelector? StoredSelector = null);
+        PromotionStoredScopeSelector? StoredSelector = null,
+        IReadOnlyList<ScopedBundleKey>? BundleRevisions = null);
 
     private sealed record TargetLeaf(string Fact, string Operator, IReadOnlyList<Guid> Ids);
 
@@ -201,9 +202,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             // keys, including all internal references, rather than replaying the old primary keys.
             if (latest is not { IsDraft: true })
                 normalized = CampaignContractRevisionIdentity.Clone(normalized, ids.NewId);
-            await RequireTypedConditionScopeAsync(campaign, normalized.Currency, token);
+            var typedScope = await RequireTypedConditionScopeAsync(campaign, normalized.Currency, token);
             await RequireTierQuantityPrecisionAsync(campaign, normalized, token);
-            normalized = await RequireScopedPriceMatrixAsync(campaign, normalized, confirming: false, token);
+            normalized = await RequireScopedPriceMatrixAsync(campaign, normalized, confirming: false, token, typedScope);
             var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
 
             var targetRevisionId = latest switch
@@ -437,7 +438,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
                 var qualificationScope = await RequireTypedConditionScopeAsync(campaign, revision.Currency, token);
                 await RequireTierQuantityPrecisionAsync(campaign, document, token);
-                await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token);
+                await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token, qualificationScope);
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
                 (giftCommitments, giftCommitmentShares) = await PrepareGiftCommitmentsAsync(revision,
                     campaign, document, references, now, token);
@@ -728,7 +729,32 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         IReadOnlyList<Guid> selling;
         try
         {
-            selling = persisted.DirectBatches is { } batches
+            if (persisted.BundleRevisions is { Count: > 0 } bundleKeys)
+            {
+                // Matrix recipients must use the same full exact typed authority, not component
+                // Offers or a separately inferred seller list.
+                var proof = await scopeResolver.ReadScopedPriceOffersAsync(campaign.SellerPartyId, campaign.Market,
+                    revision.Currency, new(persisted.Spec, persisted.DirectBatches, persisted.StoredSelector,
+                        persisted.StoredSelector is null ? null : new StoredScopeProbe(db, persisted.Groups), bundleKeys), token);
+                if (!proof.Complete || proof.Bundles is null
+                    || !proof.Bundles.Select(x => x.Key).ToHashSet().SetEquals(bundleKeys)
+                    || proof.Bundles.Count != bundleKeys.Count
+                    || proof.Offers.Count + proof.Bundles.Count > CampaignScopedPriceMatrix.MaximumOffers)
+                    throw ScopeRejected();
+                var matrices = document.Benefits.Where(b => b.SetPriceScopeMode == "items").ToArray();
+                if (matrices.Length == 0) throw ScopeRejected();
+                foreach (var matrix in matrices)
+                {
+                    var binding = CampaignScopedPriceMatrix.RequireExactTargets(proof.Complete, proof.Offers,
+                        matrix.SetPriceTargets, campaign.Market, revision.Currency, campaign.SellerPartyId, proof.Bundles);
+                    if (matrix.SetPriceScopeBinding != binding) throw ScopeRejected();
+                }
+                selling = proof.Offers.Select(x => x.SellerId).Concat(proof.Bundles.Select(x => x.SellerId))
+                    .Distinct().OrderBy(x => x).ToArray();
+                if (selling.Any(id => id == Guid.Empty || campaign.SellerPartyId is { } owner && id != owner))
+                    throw ScopeRejected();
+            }
+            else selling = persisted.DirectBatches is { } batches
                 ? await scopeResolver.ListEligibleSellersFromDirectBatchesAsync(campaign.SellerPartyId, revision.Currency, batches, token)
                 : persisted.StoredSelector is { } stored
                     ? await scopeResolver.ListEligibleSellersFromStoredDynamicAsync(campaign.SellerPartyId,
@@ -778,7 +804,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             .Where(x => draftVersionIds.Contains(x.PromotionVersionId))
             .OrderBy(x => x.Depth).ThenBy(x => x.SortOrder).ThenBy(x => x.NodeId).ToArrayAsync(token);
         var allTargetNodes = nodes.Where(x => x.NodeKind == "predicate" &&
-            (x.PredicateFamily == "target" || x.PredicateFamily == PromotionConditionNode.SalePriceFamily))
+            (x.PredicateFamily == "target" || x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                || x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily))
             .ToArray();
         var scopedVersions = allTargetNodes.Select(x => x.PromotionVersionId).Distinct().ToArray();
         if (scopedVersions.Length > 1) throw ScopeRejected();
@@ -814,9 +841,19 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         if (priceNodes.Length > 0 && (!approvedEnvelope || priceNodes.Any(x =>
             x.PromotionVersionId != versionId || !AncestorChain(x, byId).Any(a => a.NodeId == scopeRoot.NodeId))))
             throw ScopeRejected();
+        var bundleNodes = nodes.Where(x => x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily).ToArray();
+        if (bundleNodes.Length > 0 && (bundleNodes.Length != 1 || !approvedEnvelope
+            || scopeRoot.GroupOperator != "any" || productNodes.Length != 0 || priceNodes.Length != 0
+            || bundleNodes.Any(x => x.PromotionVersionId != versionId || x.ParentNodeId != scopeRoot.NodeId
+                || x.NodeKind != "predicate" || x.PredicateFact != PromotionConditionNode.BundleRevisionFact
+                || x.ComparisonOperator != "in" || x.MemberCount != 0 || x.IncludeDescendants)))
+            throw ScopeRejected();
+        var bundleOperands = bundleNodes.ToDictionary(x => x.NodeId, x => PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes));
+        IReadOnlyList<ScopedBundleKey>? bundleRevisions = bundleOperands.Count == 0 ? null
+            : bundleOperands.Values.Single().Keys;
         var salePrices = priceNodes.ToDictionary(x => x.NodeId, x => ReadSalePriceOperands(x, expectedCurrency));
         var productQuantities = await ReadProductQuantityOperandsAsync(productNodes, token);
-        var conditions = BuildConditionSummary(root, childrenByParent, excluding: false, productQuantities: productQuantities, salePrices: salePrices);
+        var conditions = BuildConditionSummary(root, childrenByParent, excluding: false, productQuantities: productQuantities, salePrices: salePrices, bundleOperands: bundleOperands);
         if (approvedEnvelope && scopeChildren.Length == 0)
         {
             if (scopeRoot.GroupOperator != "all") throw ScopeRejected();
@@ -850,13 +887,16 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         if (await memberQuery.AnyAsync(x => x.ReferenceId == Guid.Empty, token)) throw ScopeRejected();
         var includeInline = sets.Sum(x => (long)x.MemberCount) <= 20;
         var approvedDirect = approvedEnvelope && scopeRoot.GroupOperator == "any" && scopeChildren.Length > 0
-            && scopeChildren.All(x => x.NodeKind == "predicate" && x.PredicateFamily == "target"
-                && x.ComparisonOperator == "in" && x.PredicateFact is ("offer_id" or "product_id" or "variant_id"));
+            && scopeChildren.All(x => x.NodeKind == "predicate" && x.ComparisonOperator == "in"
+                && (x.PredicateFamily == "target" && x.PredicateFact is ("offer_id" or "product_id" or "variant_id")
+                    || x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily
+                        && x.PredicateFact == PromotionConditionNode.BundleRevisionFact));
+        if (bundleRevisions is not null && !approvedDirect) throw ScopeRejected();
         var legacyDirect = !approvedEnvelope && targetNodes.Length > 0
             && targetNodes.All(x => x.PredicateFact == "offer_id");
         // All large authored membership stays in Promotion. Direct conditions stream the
         // union/intersection; general boolean predicates use exact membership probes.
-        var streamDirect = materializeForRecipients && (!includeInline || forceMatrixScope) && (approvedDirect || legacyDirect);
+        var streamDirect = materializeForRecipients && (!includeInline || forceMatrixScope || bundleRevisions is not null) && (approvedDirect || legacyDirect);
         var probeDynamic = materializeForRecipients && (priceNodes.Length > 0 || (!includeInline || forceMatrixScope) && !streamDirect);
         var loadIds = includeInline;
         var members = !loadIds || setIds.Length == 0
@@ -919,14 +959,16 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         // leaves. It is not the legacy intersection of offer conditions.
         if (approvedDirect)
         {
-            if (!materializeForRecipients) return new PersistedScope(null, groups, conditions);
+            if (!materializeForRecipients || (bundleRevisions is not null && leaves.Length == 0))
+                return new PersistedScope(null, groups, conditions, BundleRevisions: bundleRevisions);
             if (streamDirect) return new PersistedScope(null, groups, conditions,
-                StreamDirectBatchesAsync(groups, intersectOffers: false, token));
+                StreamDirectBatchesAsync(groups, intersectOffers: false, token), BundleRevisions: bundleRevisions);
             IReadOnlyList<Guid> Ids(string fact) => leaves.Where(x => x.Leaf.Fact == fact)
                 .SelectMany(x => x.Leaf.Ids).Distinct().OrderBy(x => x).ToArray();
             var direct = new PromotionItemScopeDirect(Ids("offer_id"), Ids("product_id"), Ids("variant_id"),
                 null, null, null);
-            return new PersistedScope(new PromotionItemScopeSpec("direct", direct, null), groups, conditions);
+            return new PersistedScope(new PromotionItemScopeSpec("direct", direct, null), groups, conditions,
+                BundleRevisions: bundleRevisions);
         }
 
         var usedFacts = leaves.Select(x => x.Leaf.Fact).Distinct().ToArray();
@@ -1138,7 +1180,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         PromotionConditionNode root,
         IReadOnlyDictionary<Guid, PromotionConditionNode[]> childrenByParent,
         bool excluding, IReadOnlyDictionary<Guid, PromotionProductQuantityOperands>? productQuantities = null,
-        IReadOnlyDictionary<Guid, PromotionSalePriceOperands>? salePrices = null)
+        IReadOnlyDictionary<Guid, PromotionSalePriceOperands>? salePrices = null,
+        IReadOnlyDictionary<Guid, PromotionBundleRevisionOperands>? bundleOperands = null)
     {
         CampaignParticipationConditionNode BuildNode(PromotionConditionNode node, bool parentExcluding)
         {
@@ -1153,10 +1196,11 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             }
             var excludes = parentExcluding || node.ComparisonOperator is "not_in" or "neq";
             var quantities = productQuantities?.GetValueOrDefault(node.NodeId);
+            var bundle = bundleOperands?.GetValueOrDefault(node.NodeId);
             return new CampaignParticipationConditionNode("predicate", node.ComparisonOperator, excludes,
-                node.PredicateFact, node.IncludeDescendants, quantities?.Rows.Count ?? node.MemberCount,
+                node.PredicateFact, node.IncludeDescendants, quantities?.Rows.Count ?? bundle?.Keys.Count ?? node.MemberCount,
                 Array.Empty<CampaignParticipationConditionNode>(), quantities,
-                salePrices?.GetValueOrDefault(node.NodeId) is { } price ? PromotionSalePriceTerm.FromDomain(price) : null);
+                salePrices?.GetValueOrDefault(node.NodeId) is { } price ? PromotionSalePriceTerm.FromDomain(price) : null, bundle);
         }
         return new CampaignParticipationConditionSummary("conditions", BuildNode(root, excluding));
     }
@@ -1445,6 +1489,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 .Append(Dec(price.Threshold)).Append('|').Append(Dec(price.UpperThreshold)).Append('|')
                 .Append(price.Currency).Append('\n');
         }
+        foreach (var n in nodes.Where(n => n.PredicateFamily == PromotionConditionNode.BundleRevisionFamily).OrderBy(n => n.NodeId))
+            foreach (var code in PromotionBundleRevisionOperands.FromCodes(n.ReferenceCodes).ToCodes())
+                b.Append("bk1|").Append(Id(n.NodeId)).Append('|').Append(code).Append('\n');
         foreach (var s in conditionSets)
             b.Append("rs|").Append(Id(s.SelectionSetId)).Append('|').Append(Id(s.PromotionVersionId)).Append('|')
                 .Append(Id(s.NodeId)).Append('|').Append(s.ReferenceKind).Append('|').Append(Int(s.MemberCount))

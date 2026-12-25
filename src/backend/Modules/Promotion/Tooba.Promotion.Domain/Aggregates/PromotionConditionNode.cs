@@ -16,6 +16,11 @@ public sealed class PromotionConditionNode
     public const string ProductQuantityFamily = "product_qty";
     /// <summary>Per-product minimum fact, distinct from legacy aggregate.</summary>
     public const string ProductQuantityFact = "qualifying_product_quantities";
+    /// <summary>Typed direct paid-bundle revision predicate family, not ordinary Offer membership.</summary>
+    public const string BundleRevisionFamily = "bundle_target";
+    /// <summary>Exact immutable BundleId plus revision fact.</summary>
+    public const string BundleRevisionFact = "bundle_revision";
+
     /// <summary>Distinct Items price comparison family.</summary>
     public const string SalePriceFamily = "sale_price";
     /// <summary>Offer-owned current sale price, not cart value.</summary>
@@ -186,6 +191,20 @@ public sealed class PromotionConditionNode
         node.PredicateFamily = ProductQuantityFamily;
         node.PredicateFact = ProductQuantityFact;
         node.ComparisonOperator = "gte";
+        return node;
+    }
+
+    /// <summary>Exact paid-bundle membership; admission is completed by the owning workspace matrix.</summary>
+    public static PromotionConditionNode CreateBundleRevisions(Guid id, Guid versionId, PromotionConditionNode parent,
+        int sortOrder, PromotionBundleRevisionOperands operands, DateTimeOffset now)
+    {
+        if (parent is null || parent.GroupOperator != "any" || operands is null) Reject();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = BundleRevisionFamily;
+        node.PredicateFact = BundleRevisionFact;
+        node.ComparisonOperator = "in";
+        node.ReferenceCodes = operands!.ToCodes();
         return node;
     }
 

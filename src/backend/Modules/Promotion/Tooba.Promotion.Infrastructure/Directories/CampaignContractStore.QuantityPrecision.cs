@@ -23,7 +23,7 @@ internal sealed partial class CampaignContractStore
             forceMatrixScope: true);
         var maximum = await scopeResolver.ReadQuantityPrecisionAsync(campaign.SellerPartyId, campaign.Market,
             document.Currency, new(scope.Spec, scope.DirectBatches, scope.StoredSelector,
-                scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups)), token);
+                scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups), scope.BundleRevisions), token);
         if (maximum is null || declared > maximum.Value) throw ScopeRejected();
     }
 }

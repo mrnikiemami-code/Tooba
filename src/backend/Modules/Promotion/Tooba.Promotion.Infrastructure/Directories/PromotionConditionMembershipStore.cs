@@ -256,7 +256,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             if (await db.Set<PromotionConditionNode>().AsNoTracking().AnyAsync(x =>
                 x.PromotionVersionId == version.PromotionVersionId
                 && (x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
-                    || x.PredicateFamily == PromotionConditionNode.SalePriceFamily), token)) Invalid();
+                    || x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                    || x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily), token)) Invalid();
 
             var added = await db.Database.SqlQuery<int>($"""
                 SELECT count(*)::integer AS "Value"

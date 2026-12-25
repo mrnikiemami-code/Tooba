@@ -6,6 +6,7 @@ using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Persistence;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -109,12 +110,13 @@ internal static class CampaignConsentScopeStore
         var quantities = new List<string>();
         var productIds = new HashSet<Guid>();
         var prices = new List<string>();
+        var bundleLeaves = new List<string>();
         string Dec(decimal? amount) => amount?.ToString("0.############################", CultureInfo.InvariantCulture) ?? "-";
         bool Visit(CampaignParticipationConditionNode node)
         {
             if (node.Children is null || node.MemberCount < 0) return false;
             if (node.Kind == "group")
-                return node.ProductQuantities is null && node.SalePrice is null && node.Fact is null
+                return node.ProductQuantities is null && node.SalePrice is null && node.BundleRevisions is null && node.Fact is null
                     && node.Operator is ("all" or "any" or "not")
                     && (node.Operator == "all" || node.Children.Count > 0)
                     && (node.Operator != "not" || node.Children.Count == 1)
@@ -123,7 +125,7 @@ internal static class CampaignConsentScopeStore
                 return false;
             if (node.Fact == PromotionConditionNode.ProductQuantityFact)
             {
-                if (node.ProductQuantities is not { } operands || node.Operator != "gte" || node.SalePrice is not null)
+                if (node.ProductQuantities is not { } operands || node.Operator != "gte" || node.SalePrice is not null || node.BundleRevisions is not null)
                     return false;
                 operands.RequireValid();
                 if (operands.Rows.Count != node.MemberCount) return false;
@@ -134,12 +136,21 @@ internal static class CampaignConsentScopeStore
             }
             else if (node.Fact == PromotionConditionNode.SalePriceFact)
             {
-                if (node.SalePrice is not { } term || node.ProductQuantities is not null) return false;
+                if (node.SalePrice is not { } term || node.ProductQuantities is not null || node.BundleRevisions is not null) return false;
                 var price = term.ToDomain();
                 if (!price.IsValidFor(currency) || price.Operator != node.Operator) return false;
                 prices.Add(string.Join("|", price.Operator, Dec(price.Threshold), Dec(price.UpperThreshold), price.Currency));
             }
-            else if (node.ProductQuantities is not null || node.SalePrice is not null) return false;
+            else if (node.Fact == PromotionConditionNode.BundleRevisionFact)
+            {
+                if (node.BundleRevisions is not { } bundles || node.Operator != "in" || node.Excluding
+                    || node.IncludeDescendants || node.ProductQuantities is not null || node.SalePrice is not null)
+                    return false;
+                var codes = bundles.ToCodes();
+                if (codes.Length != node.MemberCount) return false;
+                bundleLeaves.Add(string.Join(";", codes.OrderBy(x => x, StringComparer.Ordinal)));
+            }
+            else if (node.ProductQuantities is not null || node.SalePrice is not null || node.BundleRevisions is not null) return false;
             return true;
         }
         try
@@ -161,8 +172,12 @@ internal static class CampaignConsentScopeStore
                     .OrderBy(x => x, StringComparer.Ordinal))).OrderBy(x => x, StringComparer.Ordinal);
             var expectedPrices = lines.Where(x => x.Length == 6 && x[0] == "sp1" && draftNodes.Contains(x[1]))
                 .Select(x => string.Join("|", x.Skip(2))).OrderBy(x => x, StringComparer.Ordinal);
+            var expectedBundleLeaves = lines.Where(x => x.Length == 3 && x[0] == "bk1" && draftNodes.Contains(x[1]))
+                .GroupBy(x => x[1]).Select(g => string.Join(";", g.Select(x => x[2]).OrderBy(x => x, StringComparer.Ordinal)))
+                .OrderBy(x => x, StringComparer.Ordinal);
             return quantities.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedQuantities)
-                && prices.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedPrices);
+                && prices.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedPrices)
+                && bundleLeaves.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedBundleLeaves);
         }
         catch (ContractOperationException)
         {

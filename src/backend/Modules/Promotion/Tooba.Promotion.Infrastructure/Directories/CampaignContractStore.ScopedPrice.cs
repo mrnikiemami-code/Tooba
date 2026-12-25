@@ -9,19 +9,23 @@ internal sealed partial class CampaignContractStore
     // Exact current owner facts are admitted inside the same transaction as the Items tree and economic rows.
     // Confirm verifies the existing binding, never replaces it.
     private async Task<CampaignContractDocument> RequireScopedPriceMatrixAsync(CommercialCampaign campaign,
-        CampaignContractDocument document, bool confirming, CancellationToken token)
+        CampaignContractDocument document, bool confirming, CancellationToken token, PersistedScope? typedScope = null)
     {
         foreach (var benefit in document.Benefits)
             CampaignScopedPriceMatrix.RequireShape(benefit, requireBinding: confirming);
-        if (!document.Benefits.Any(x => x.SetPriceScopeMode == "items")) return document;
+        if (!document.Benefits.Any(x => x.SetPriceScopeMode == "items"))
+        {
+            if (typedScope?.BundleRevisions is { Count: > 0 }) throw ScopeRejected();
+            return document;
+        }
 
         var scope = await BuildPersistedScopeAsync(campaign, token, expectedCurrency: document.Currency,
             forceMatrixScope: true);
         var proof = await scopeResolver.ReadScopedPriceOffersAsync(campaign.SellerPartyId, campaign.Market,
             document.Currency, new(scope.Spec, scope.DirectBatches, scope.StoredSelector,
-                scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups)), token);
+                scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups), scope.BundleRevisions), token);
         // The exact proof must come exclusively from the persisted Items tree.
-        // Until typed bundle scope is stored there, any authored bundle row fails set equality.
+        // No matrix row or client-supplied key can enlarge or replace this persisted membership.
         var benefits = new List<BenefitInput>(document.Benefits.Count);
         foreach (var benefit in document.Benefits)
         {

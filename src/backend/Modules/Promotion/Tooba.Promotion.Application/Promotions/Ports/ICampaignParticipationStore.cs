@@ -47,7 +47,9 @@ public sealed record CampaignParticipationConditionNode(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     PromotionProductQuantityOperands? ProductQuantities = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    PromotionSalePriceTerm? SalePrice = null);
+    PromotionSalePriceTerm? SalePrice = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PromotionBundleRevisionOperands? BundleRevisions = null);
 
 /// <summary>Campaign scope mode for sellers: "all_items" or a persisted condition tree.</summary>
 public sealed record CampaignParticipationConditionSummary(

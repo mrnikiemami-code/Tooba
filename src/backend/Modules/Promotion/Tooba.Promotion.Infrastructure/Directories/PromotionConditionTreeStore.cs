@@ -77,7 +77,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 await CopyItemScopeMembersAsync(adoption, token);
             await tx.CommitAsync(token);
             return new(nodes[0].NodeId, nodes.Count, version.Revision, adoptions.FirstOrDefault()?.Market
-                ?? (nodes.Any(n => n.PredicateFamily is PromotionConditionNode.SalePriceFamily or PromotionConditionNode.ProductQuantityFamily)
+                ?? (nodes.Any(n => n.PredicateFamily is PromotionConditionNode.SalePriceFamily or PromotionConditionNode.ProductQuantityFamily or PromotionConditionNode.BundleRevisionFamily)
                     ? adoptionScope.Market : null));
         }
         catch (DbUpdateConcurrencyException)
@@ -111,7 +111,18 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         if (input is null || nodes.Count >= PromotionVersion.MaxConditionNodes) Invalid();
         var children = input.Children ?? Array.Empty<PromotionConditionReplacementNode>();
         PromotionConditionNode node;
-        if (input.SalePrice is { } salePrice)
+        if (input.BundleRevisions is { } bundles)
+        {
+            if (!adoptionScope.Workspace || parent is null || adoptionScope.Currency is null || adoptionScope.Market is null
+                || input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
+                || input.IncludeDescendants || input.Scalar is not null || input.ReferenceSet is not null
+                || input.QualifyingQuantity is not null || input.ProductQuantities is not null || input.SalePrice is not null
+                || input.DirectReferenceIds is not null || input.SelectionSetId is not null
+                || input.SelectionSetRevision is not null || input.SelectionSetMemberCount is not null
+                || children.Count != 0) Invalid();
+            node = PromotionConditionNode.CreateBundleRevisions(ids.NewId(), versionId, parent, sort, bundles, now);
+        }
+        else if (input.SalePrice is { } salePrice)
         {
             if (!adoptionScope.Workspace || parent is null || adoptionScope.Currency is null || adoptionScope.Market is null
                 || input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
@@ -392,7 +403,9 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
                 x.PredicateFamily == PromotionConditionNode.SalePriceFamily
                     ? PromotionSalePriceTerm.FromStored(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
-                    : null))
+                    : null,
+                x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily
+                    ? PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes) : null))
             .ToArrayAsync(token);
         rows = await ReadProductQuantitiesAsync(rows, token);
         await tx.CommitAsync(token);
@@ -428,7 +441,9 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
                 x.PredicateFamily == PromotionConditionNode.SalePriceFamily
                     ? PromotionSalePriceTerm.FromStored(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
-                    : null))
+                    : null,
+                x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily
+                    ? PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes) : null))
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var rows = await ReadProductQuantitiesAsync([node], token);
         await tx.CommitAsync(token);
@@ -460,7 +475,8 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
     private Task<bool> HasWorkspaceOnlyConditionsAsync(Guid versionId, CancellationToken token) =>
         db.Set<PromotionConditionNode>().AsNoTracking().AnyAsync(x => x.PromotionVersionId == versionId
             && (x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
-                || x.PredicateFamily == PromotionConditionNode.SalePriceFamily), token);
+                || x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                || x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily), token);
 
     private async Task<PromotionVersion> RequireVersionAsync(PromotionMembershipScope scope, Guid versionId,
         bool tracked, CancellationToken token)

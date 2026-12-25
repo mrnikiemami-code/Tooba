@@ -14,9 +14,13 @@ internal sealed partial class ItemScopeResolver
         if (market is null || market != ctx.Market || ownerSellerId == Guid.Empty) Invalid();
         var modes = (scope.Spec is null ? 0 : 1) + (scope.DirectBatches is null ? 0 : 1)
             + (scope.StoredSelector is null ? 0 : 1);
-        if (modes != 1 || (scope.StoredSelector is null) != (scope.Probe is null)) Invalid();
+        var hasBundles = scope.BundleRevisions is { Count: > 0 };
+        if (modes != 1 && !(modes == 0 && hasBundles)
+            || (scope.StoredSelector is null) != (scope.Probe is null)) Invalid();
+        // The owning matrix separately proves all exact bundle identities; a complete fixed pack is whole.
+        if (modes == 0) return 0;
 
-        int? maximum = null;
+        int? maximum = hasBundles ? 0 : null;
         async Task<bool> ReadPage(IEnumerable<Guid> variantIds)
         {
             var ids = variantIds.Distinct().ToArray();
