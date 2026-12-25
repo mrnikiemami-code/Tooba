@@ -101,6 +101,11 @@ public sealed record PromotionQualificationProducts(bool Complete, IReadOnlyList
 public sealed record PromotionScopedPriceProof(bool Complete, IReadOnlyList<ScopedPriceOfferFact> Offers,
     IReadOnlyList<ScopedPriceBundleFact>? Bundles = null);
 
+/// <summary>Read-only exact bundle price preview for the authorized Items picker/matrix, never a save grant.</summary>
+public sealed record PromotionBundlePriceReadRequest(Guid? OwnerSellerId, string Currency, IReadOnlyList<ScopedBundleKey>? BundleRevisions);
+public sealed record PromotionBundlePriceReadRow(Guid BundleId, long BundleRevision, Guid SellerId, long BasePriceMinor, string Currency);
+public sealed record PromotionBundlePriceReadResult(bool Complete, IReadOnlyList<PromotionBundlePriceReadRow> Rows);
+
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver
 {
@@ -117,6 +122,9 @@ public interface IPromotionItemScopeResolver
     Task<PromotionScopedPriceProof> ReadScopedPriceOffersAsync(Guid? ownerSellerId, string? market, string currency,
         PromotionQualificationScope scope, CancellationToken token) =>
         Task.FromResult(new PromotionScopedPriceProof(false, []));
+    /// <summary>Current exact whole-pack prices, restricted by the trusted owner and commerce context.</summary>
+    Task<PromotionBundlePriceReadResult> ReadBundlePricesAsync(PromotionBundlePriceReadRequest request, CancellationToken token) =>
+        Task.FromResult(new PromotionBundlePriceReadResult(false, []));
     /// <summary>Maximum authoritative effective decimal places across the complete eligible paid scope.</summary>
     Task<int?> ReadQuantityPrecisionAsync(Guid? ownerSellerId, string? market, string currency,
         PromotionQualificationScope scope, CancellationToken token) => Task.FromResult<int?>(null);

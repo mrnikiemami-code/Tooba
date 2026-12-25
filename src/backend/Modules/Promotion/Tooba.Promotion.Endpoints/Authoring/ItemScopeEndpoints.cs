@@ -10,6 +10,7 @@ using Tooba.Promotion.Application.Composition;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Application.Promotions.Queries;
 using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Endpoints.Admin;
 using Tooba.Promotion.Endpoints.Seller;
 
@@ -31,6 +32,7 @@ public static class ItemScopeEndpoints
     {
         group.MapPost("/resolve", Resolve);
         group.MapPost("/matched", Matched);
+        group.MapPost("/bundle-prices", BundlePrices);
         group.MapPost("/seller-roster", SellerRoster);
         group.MapPost("/selections/edit-sessions", Begin);
         var sessions = group.MapGroup("/selections/edit-sessions/{sessionId:guid}");
@@ -106,6 +108,14 @@ public static class ItemScopeEndpoints
         var owner = await OwnerSellerAsync(http, ct);
         return api.From(await PromotionOperation.ExecuteAsync(() => resolver.QueryMatchedAsync(
             new PromotionItemScopeMatchedRequest(owner, body.Currency ?? string.Empty, body.Locale ?? "fa-IR", ToSpec(body.Scope), body.Search, body.Page), ct)));
+    }
+
+    private static async Task<IResult> BundlePrices(ItemScopeBundlePriceBody body, HttpContext http, ISender sender,
+        ApiResponseFactory api, CancellationToken ct)
+    {
+        var owner = await OwnerSellerAsync(http, ct);
+        return api.From(await sender.Send(new GetItemScopeBundlePricesQuery(
+            new PromotionBundlePriceReadRequest(owner, body.Currency ?? string.Empty, body.BundleRevisions)), ct));
     }
 
     private static async Task<IResult> SellerRoster(ItemScopeRosterBody body, HttpContext http, ISender sender,
@@ -284,6 +294,7 @@ public sealed record ItemScopeSelectorBody(string? Kind, string? Operator, strin
 public sealed record ItemScopeSpecBody(string? Mode, ItemScopeDirectBody? Direct, ItemScopeSelectorBody? Dynamic);
 public sealed record ItemScopeResolveBody(string? Currency, string? Locale, ItemScopeSpecBody? Scope, decimal? StrictlyAbovePrice);
 public sealed record ItemScopeMatchedBody(string? Currency, string? Locale, ItemScopeSpecBody? Scope, string? Search, int Page);
+public sealed record ItemScopeBundlePriceBody(string? Currency, ScopedBundleKey[]? BundleRevisions);
 public sealed record ItemScopeRosterBody(string? Currency, string? Locale, ItemScopeSpecBody? Scope, string? Search, int Page);
 public sealed record ItemScopeQueryBody(int Page, int PageSize, string[]? SearchTerms);
 public sealed record ItemScopeBeginBody(Guid RequestId, Guid? SelectionSetId, long? ExpectedSetRevision, string? Kind, string? Currency);

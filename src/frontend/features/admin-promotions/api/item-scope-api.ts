@@ -1,3 +1,4 @@
+import { bundleRevisionKey, readBundleRevisionKey, readBundleRevisionOperands, type CampaignBundleRevisionKey } from "./campaign-bundle-revisions.ts";
 /** Server-side item-scope resolver + server-owned direct selection transport (bounded requests only). */
 import type { GridFilterValue, GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
@@ -220,6 +221,36 @@ export async function resolveItemScope(
     body: JSON.stringify(payload), signal: options.signal,
   });
   return readResolve(await readJson(response));
+}
+
+export type ItemScopeBundlePriceRow = CampaignBundleRevisionKey & { sellerId: string; basePriceMinor: number; currency: string };
+
+/** Exact current whole-bundle minor amounts; an incomplete or mismatched result is never selectable. */
+export async function queryItemScopeBundlePrices(
+  scope: ItemScopeApiScope, currency: string, keys: readonly CampaignBundleRevisionKey[],
+  options: { signal?: AbortSignal; request?: RequestFn } = {},
+): Promise<ItemScopeBundlePriceRow[]> {
+  const operands = readBundleRevisionOperands({ keys });
+  if (!operands || !/^[A-Z]{3}$/.test(currency) || scope.kind === "seller-self" && !options.request
+      || scope.kind === "seller" && !isItemScopeGuid(scope.sellerPartyId))
+    throw new ItemScopeRequestError(0, "promotion.benefit_selection.invalid");
+  const request = options.request ?? defaultRequest;
+  const response = await request(itemScopeBase(scope) + "/bundle-prices", {
+    method: "POST", cache: "no-store", headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ currency, bundleRevisions: operands.keys }), signal: options.signal,
+  });
+  const data = record(await readJson(response));
+  if (data.complete !== true || !Array.isArray(data.rows) || data.rows.length !== operands.keys.length)
+    throw new ItemScopeRequestError(0, "admin.invalid-response");
+  const wanted = new Set(operands.keys.map(bundleRevisionKey));
+  return data.rows.map(raw => {
+    const row = record(raw), key = readBundleRevisionKey(row);
+    if (!key || !wanted.delete(bundleRevisionKey(key)) || !isItemScopeGuid(row.sellerId)
+        || scope.kind === "seller" && row.sellerId.toLowerCase() !== scope.sellerPartyId.toLowerCase()
+        || row.currency !== currency || typeof row.basePriceMinor !== "number" || !Number.isSafeInteger(row.basePriceMinor)
+        || row.basePriceMinor <= 0) throw new ItemScopeRequestError(0, "admin.invalid-response");
+    return { ...key, sellerId: row.sellerId.toLowerCase(), basePriceMinor: row.basePriceMinor, currency };
+  });
 }
 
 function readRoster(value: unknown): ItemScopeSellerRosterResult {

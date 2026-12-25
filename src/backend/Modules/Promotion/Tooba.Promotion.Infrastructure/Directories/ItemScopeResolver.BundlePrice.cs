@@ -1,11 +1,28 @@
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Pricing.Contracts.Ports;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class ItemScopeResolver
 {
+    /// <inheritdoc />
+    public async Task<PromotionBundlePriceReadResult> ReadBundlePricesAsync(PromotionBundlePriceReadRequest request, CancellationToken token)
+    {
+        var ctx = Context(request.Currency);
+        var operands = new PromotionBundleRevisionOperands(request.BundleRevisions ?? []);
+        operands.RequireValid();
+        var proof = await ReadScopedPriceOffersAsync(request.OwnerSellerId, ctx.Market, ctx.Currency,
+            new(null, null, null, null, operands.Keys), token);
+        if (!proof.Complete || proof.Offers.Count != 0 || proof.Bundles is null
+            || proof.Bundles.Count != operands.Keys.Count
+            || !proof.Bundles.Select(b => b.Key).ToHashSet().SetEquals(operands.Keys))
+            return new(false, []);
+        return new(true, proof.Bundles.Select(b => new PromotionBundlePriceReadRow(
+            b.Key.BundleId, b.Key.BundleRevision, b.SellerId, b.BasePriceMinor, b.Currency)).ToArray());
+    }
+
     private async Task<IReadOnlyList<ScopedPriceBundleFact>?> ReadExactBundlePriceFactsAsync(
         Guid? ownerSellerId, ScopeContext ctx, int scale, IReadOnlyList<ScopedBundleKey> keys, CancellationToken token)
     {
