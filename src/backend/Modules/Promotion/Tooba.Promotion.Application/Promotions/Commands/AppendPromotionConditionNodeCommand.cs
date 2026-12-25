@@ -22,7 +22,7 @@ public sealed class AppendPromotionConditionNodeCommandHandler(IPromotionConditi
                 || r.VersionId == Guid.Empty || r.ParentId == Guid.Empty || r.ExpectedRevision < 1 || r.Input is null)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
             // A standalone append cannot prove the full eligible product population.
-            if (r.Input.ProductQuantities is not null)
+            if (r.Input.ProductQuantities is not null || r.Input.SalePrice is not null)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
             if (r.Input.QualifyingQuantity is { } qualifying)
             {

@@ -109,6 +109,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         if (input is null || nodes.Count >= PromotionVersion.MaxConditionNodes) Invalid();
         var children = input.Children ?? Array.Empty<PromotionConditionReplacementNode>();
         PromotionConditionNode node;
+        if (input.SalePrice is not null) Invalid(); // Held until Items placement and immutable material are wired.
         if (input.ProductQuantities is { } quantities)
         {
             // Only the workspace transaction reaches the authoritative contract admission after
@@ -263,7 +264,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
     {
         await guard.EnsureCanMutateAsync(token);
-        if (input?.ProductQuantities is not null) Invalid();
+        if (input?.ProductQuantities is not null || input?.SalePrice is not null) Invalid();
         if (db.ChangeTracker.HasChanges() || input is null) Invalid();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
@@ -375,7 +376,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
                         x.ValueAmount!.Value, x.ValueAmountUpper) : null,
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
-                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault()))
+                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
+                x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                    ? new PromotionSalePriceOperands(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
+                    : null))
             .ToArrayAsync(token);
         rows = await ReadProductQuantitiesAsync(rows, token);
         await tx.CommitAsync(token);
@@ -408,7 +412,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
                         x.ValueAmount!.Value, x.ValueAmountUpper) : null,
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
-                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault()))
+                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
+                x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                    ? new PromotionSalePriceOperands(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
+                    : null))
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var rows = await ReadProductQuantitiesAsync([node], token);
         await tx.CommitAsync(token);

@@ -25,7 +25,7 @@ public sealed record PromotionConditionReplacementNode(string? GroupOperator, st
     // A committed server-owned item-scope selection set can be adopted instead of inlining ids, so a
     // 500k-member scope never has to be flattened into the request body or condition leaves.
     Guid? SelectionSetId = null, long? SelectionSetRevision = null, int? SelectionSetMemberCount = null,
-    PromotionProductQuantityOperands? ProductQuantities = null);
+    PromotionProductQuantityOperands? ProductQuantities = null, PromotionSalePriceOperands? SalePrice = null);
 
 public sealed record PromotionConditionReplacementInput(string Locale, PromotionConditionReplacementNode Root)
 {
@@ -41,13 +41,13 @@ public sealed record PromotionConditionTreeSnapshot(Guid RootNodeId, int NodeCou
 
 public sealed record PromotionConditionNodeInput(string? GroupOperator, string? TargetFact,
     string? ComparisonOperator, bool IncludeDescendants, PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null,
-    PromotionProductQuantityOperands? ProductQuantities = null);
+    PromotionProductQuantityOperands? ProductQuantities = null, PromotionSalePriceOperands? SalePrice = null);
 
 public sealed record PromotionConditionNodeView(Guid NodeId, Guid? ParentNodeId, short Depth,
     int SortOrder, string NodeKind, string? GroupOperator, string? PredicateFact,
     string? ComparisonOperator, bool IncludeDescendants, int MemberCount, Guid? SelectionSetId = null, long? SelectionSetRevision = null,
     PromotionScalarOperands? Scalar = null, PromotionReferenceSetOperands? ReferenceSet = null, PromotionQualifyingQuantityOperands? QualifyingQuantity = null,
-    Guid? AdoptedItemScopeSetId = null, PromotionProductQuantityOperands? ProductQuantities = null);
+    Guid? AdoptedItemScopeSetId = null, PromotionProductQuantityOperands? ProductQuantities = null, PromotionSalePriceOperands? SalePrice = null);
 
 public sealed record PromotionConditionNodeReceipt(PromotionConditionNodeView Node, long Revision);
 public sealed record PromotionConditionNodePage(IReadOnlyList<PromotionConditionNodeView> Rows, int TotalCount, long Revision);

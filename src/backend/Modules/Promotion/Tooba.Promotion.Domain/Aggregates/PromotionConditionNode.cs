@@ -16,6 +16,10 @@ public sealed class PromotionConditionNode
     public const string ProductQuantityFamily = "product_qty";
     /// <summary>Per-product minimum fact, distinct from legacy aggregate.</summary>
     public const string ProductQuantityFact = "qualifying_product_quantities";
+    /// <summary>Distinct Items price comparison family.</summary>
+    public const string SalePriceFamily = "sale_price";
+    /// <summary>Offer-owned current sale price, not cart value.</summary>
+    public const string SalePriceFact = "offer_sale_price";
 
 /// <summary>Promotion domain public member.</summary>
     public Guid NodeId { get; private set; }
@@ -182,6 +186,23 @@ public sealed class PromotionConditionNode
         node.PredicateFamily = ProductQuantityFamily;
         node.PredicateFact = ProductQuantityFact;
         node.ComparisonOperator = "gte";
+        return node;
+    }
+
+    /// <summary>Exact authored sale-price threshold. Stored in the existing decimal amount columns.</summary>
+    public static PromotionConditionNode CreateSalePrice(Guid id, Guid versionId,
+        PromotionConditionNode parent, int sortOrder, PromotionSalePriceOperands operands, string currency, DateTimeOffset now)
+    {
+        if (parent is null || operands is null) Reject();
+        operands!.RequireValid(currency);
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = SalePriceFamily;
+        node.PredicateFact = SalePriceFact;
+        node.ComparisonOperator = operands.Operator;
+        node.ValueAmount = operands.Threshold;
+        node.ValueAmountUpper = operands.UpperThreshold;
+        node.ValueCurrency = operands.Currency;
         return node;
     }
 
