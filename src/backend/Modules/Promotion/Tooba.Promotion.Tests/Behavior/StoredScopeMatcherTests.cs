@@ -106,6 +106,37 @@ public sealed class StoredScopeMatcherTests
         Assert.False(matcher.Matches(Candidate() with { SalePrice = 21, SalePriceCurrency = "IRR" }, matches));
     }
 
+    private static PromotionItemScopeSelector InitialPrice(string op, string? from, string? to = null, string currency = "IRR") =>
+        new("leaf", null, "salePrice", op, [], from, to, currency, null);
+
+    [Theory]
+    [InlineData("lt")]
+    [InlineData("lte")]
+    public void Unary_ui_threshold_and_legacy_to_normalize_to_same_operand(string op)
+    {
+        Assert.True(ItemScopeResolver.TryReadSalePrice(InitialPrice(op, "12.25"), "IRR", out var ui));
+        Assert.True(ItemScopeResolver.TryReadSalePrice(InitialPrice(op, null, "12.25"), "IRR", out var legacy));
+        Assert.Equal(ui, legacy);
+        Assert.Equal(12.25m, ui!.Threshold);
+        Assert.False(ItemScopeResolver.TryReadSalePrice(InitialPrice(op, "12.25", "12.25"), "IRR", out _));
+    }
+
+    [Fact]
+    public void Initial_selector_invalid_leaf_is_rejected_before_evaluation()
+    {
+        var valid = InitialPrice("gte", "1");
+        var bad = InitialPrice("gte", "1", currency: "USD");
+        PromotionItemScopeSelector Not(PromotionItemScopeSelector child) =>
+            new("group", "not", null, null, null, null, null, null, [child]);
+        PromotionItemScopeSelector Any(params PromotionItemScopeSelector[] children) =>
+            new("group", "any", null, null, null, null, null, null, children);
+        Assert.True(ItemScopeResolver.ValidateDynamicSelector(Any(valid, Not(InitialPrice("between", "1", "2"))), "IRR", out var price));
+        Assert.True(price);
+        Assert.False(ItemScopeResolver.ValidateDynamicSelector(Any(valid, Not(bad)), "IRR", out _));
+        Assert.False(ItemScopeResolver.ValidateDynamicSelector(Any(valid, Not(new("leaf", null, "unknown", "eq", ["x"], null, null, null, null))), "IRR", out _));
+        Assert.False(ItemScopeResolver.ValidateDynamicSelector(Any(valid, Not(InitialPrice("between", "2", "1"))), "IRR", out _));
+    }
+
     private sealed class Probe(Dictionary<Guid, HashSet<Guid>> sets) : IPromotionStoredScopeProbe
     {
         public Task<bool> HasIntersectionAsync(IReadOnlyList<Guid> selectionSetIds, CancellationToken token) =>

@@ -50,14 +50,16 @@ internal sealed class StoredScopeMatcher
     {
         var leaves = new List<PromotionStoredScopeSelector>();
         var allOnly = true;
-        void Visit(PromotionStoredScopeSelector node)
+        var count = 0;
+        void Visit(PromotionStoredScopeSelector node, int depth)
         {
+            if (++count > 256 || depth > 8 || node is null) throw Invalid();
             if (node.Kind == "group")
             {
                 if (node.Price is not null || node.Children is not { Count: > 0 } || node.Operator is not ("all" or "any" or "not")
                     || node.Operator == "not" && node.Children.Count != 1) throw Invalid();
                 if (node.Operator != "all") allOnly = false;
-                foreach (var child in node.Children) Visit(child);
+                foreach (var child in node.Children) Visit(child, depth + 1);
                 return;
             }
             if (node.Kind != "leaf" || node.Children is { Count: > 0 }) throw Invalid();
@@ -81,7 +83,7 @@ internal sealed class StoredScopeMatcher
                 throw Invalid();
             leaves.Add(node);
         }
-        Visit(root);
+        Visit(root, 1);
         if (allOnly)
         {
             foreach (var group in leaves.Where(x => x.SelectionSetId is not null && Positive(x))

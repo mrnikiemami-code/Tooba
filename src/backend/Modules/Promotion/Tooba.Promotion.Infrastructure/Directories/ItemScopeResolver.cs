@@ -9,6 +9,7 @@ using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
+using System.Globalization;
 using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
@@ -181,13 +182,6 @@ internal sealed partial class ItemScopeResolver(
         }
     }
 
-    private static bool TryParseDecimal(string? raw, out decimal value)
-    {
-        value = 0;
-        if (string.IsNullOrWhiteSpace(raw)) return false;
-        return decimal.TryParse(raw.Trim(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out value);
-    }
-
     private bool TryExtractConjunction(PromotionItemScopeSelector node, ScopeContext ctx, DynamicAccumulator acc)
     {
         if (node.Kind == "group")
@@ -229,41 +223,28 @@ internal sealed partial class ItemScopeResolver(
                 return true;
             case "salePrice":
             {
+                if (!TryReadSalePrice(node, ctx.Currency, out var parsed) || parsed is null) return false;
                 acc.PriceUsed = true;
-                if (!string.IsNullOrWhiteSpace(node.Currency) && !string.Equals(node.Currency.Trim(), ctx.Currency, StringComparison.OrdinalIgnoreCase))
+                var threshold = parsed.Threshold;
+                switch (parsed.Operator)
                 {
-                    acc.Impossible = true;
-                    return true;
-                }
-                decimal? from = null, to = null;
-                if (!string.IsNullOrWhiteSpace(node.From) && !TryParseDecimal(node.From, out var parsedFrom)) return false;
-                if (!string.IsNullOrWhiteSpace(node.From)) from = decimal.Parse(node.From.Trim(), System.Globalization.CultureInfo.InvariantCulture);
-                if (!string.IsNullOrWhiteSpace(node.To) && !TryParseDecimal(node.To, out var parsedTo)) return false;
-                if (!string.IsNullOrWhiteSpace(node.To)) to = decimal.Parse(node.To.Trim(), System.Globalization.CultureInfo.InvariantCulture);
-                switch (op)
-                {
-                    case "gte": acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from ?? acc.Min.Value); return from is not null;
-                    case "gt": acc.StrictlyAbove = acc.StrictlyAbove is null ? from : Math.Max(acc.StrictlyAbove.Value, from ?? acc.StrictlyAbove.Value); return from is not null;
-                    case "lte": acc.Max = acc.Max is null ? to : Math.Min(acc.Max.Value, to ?? acc.Max.Value); return to is not null;
-                    case "lt": acc.StrictlyBelow = acc.StrictlyBelow is null ? to : Math.Min(acc.StrictlyBelow.Value, to ?? acc.StrictlyBelow.Value); return to is not null;
+                    case "gte": acc.Min = Math.Max(acc.Min ?? threshold, threshold); return true;
+                    case "gt": acc.StrictlyAbove = Math.Max(acc.StrictlyAbove ?? threshold, threshold); return true;
+                    case "lte": acc.Max = Math.Min(acc.Max ?? threshold, threshold); return true;
+                    case "lt": acc.StrictlyBelow = Math.Min(acc.StrictlyBelow ?? threshold, threshold); return true;
                     case "between":
-                        if (from is null || to is null) return false;
-                        acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from.Value);
-                        acc.Max = acc.Max is null ? to : Math.Min(acc.Max.Value, to.Value);
+                        acc.Min = Math.Max(acc.Min ?? threshold, threshold);
+                        acc.Max = Math.Min(acc.Max ?? parsed.UpperThreshold!.Value, parsed.UpperThreshold!.Value);
                         return true;
                     case "eq":
-                        if (from is null) return false;
-                        acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from.Value);
-                        acc.Max = acc.Max is null ? from : Math.Min(acc.Max.Value, from.Value);
+                        acc.Min = Math.Max(acc.Min ?? threshold, threshold);
+                        acc.Max = Math.Min(acc.Max ?? threshold, threshold);
                         return acc.Min <= acc.Max;
                     case "ne":
-                        if (from is null) return false;
-                        acc.ExcludeExactCount += 1;
-                        if (acc.ExcludeExactCount > 1) return false;
-                        acc.ExcludeExact = from;
+                        if (++acc.ExcludeExactCount > 1) return false;
+                        acc.ExcludeExact = threshold;
                         return true;
-                    default:
-                        return false;
+                    default: return false;
                 }
             }
             default:
@@ -322,25 +303,8 @@ internal sealed partial class ItemScopeResolver(
             case "market": return ConstantSelectionMatches(op, node.RefIds, ctx.Market);
             case "currency": return ConstantSelectionMatches(op, node.RefIds, ctx.Currency);
             case "salePrice":
-            {
-                if (price is null) return false;
-                if (!string.IsNullOrWhiteSpace(node.Currency) && !string.Equals(node.Currency.Trim(), ctx.Currency, StringComparison.OrdinalIgnoreCase)) return false;
-                decimal? from = null, to = null;
-                if (!string.IsNullOrWhiteSpace(node.From)) { if (!TryParseDecimal(node.From, out var f)) return false; from = f; }
-                if (!string.IsNullOrWhiteSpace(node.To)) { if (!TryParseDecimal(node.To, out var t)) return false; to = t; }
-                var amount = price.Value;
-                return op switch
-                {
-                    "gte" => from is not null && amount >= from.Value,
-                    "gt" => from is not null && amount > from.Value,
-                    "lte" => to is not null && amount <= to.Value,
-                    "lt" => to is not null && amount < to.Value,
-                    "between" => from is not null && to is not null && amount >= from.Value && amount <= to.Value,
-                    "eq" => from is not null && amount == from.Value,
-                    "ne" => from is not null && amount != from.Value,
-                    _ => false,
-                };
-            }
+                return price is decimal amount && TryReadSalePrice(node, ctx.Currency, out var operands)
+                    && operands!.Matches(amount, ctx.Currency);
             case "attribute":
                 if (!issues.Contains("scope-dynamic-invalid")) issues.Add("scope-dynamic-invalid");
                 return false;
@@ -483,7 +447,8 @@ internal sealed partial class ItemScopeResolver(
 
     private async Task<MatchedOutcome> BuildDynamicOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSelector? selector, string locale, CancellationToken token)
     {
-        if (selector is null) return new MatchedOutcome("invalid", ["scope-dynamic-invalid"], Hash("dynamic-empty"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+        if (selector is null || !ValidateDynamicSelector(selector, ctx.Currency, out var containsPrice))
+            return new MatchedOutcome("invalid", ["scope-dynamic-invalid"], Hash("dynamic-invalid"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
         var acc = new DynamicAccumulator();
         bool pushdown;
         try { pushdown = TryExtractConjunction(selector, ctx, acc); }
@@ -535,6 +500,11 @@ internal sealed partial class ItemScopeResolver(
         {
             facts.TryGetValue(row.CatalogVariantId, out var fact);
             priceMap.TryGetValue(row.OfferId, out var price);
+            if (containsPrice && (fact is null || price is null || price.Amount < 0 || price.Currency != ctx.Currency))
+            {
+                if (!issues.Contains("scope-dynamic-invalid")) issues.Add("scope-dynamic-invalid");
+                return false;
+            }
             return EvaluateSelector(selector, row, fact, price?.Amount, ctx, issues);
         }).ToArray();
         if (issues.Count > 0)
@@ -557,7 +527,11 @@ internal sealed partial class ItemScopeResolver(
         {
             builder.Append('(').Append(n.Kind).Append(':').Append(n.Operator ?? "").Append(':').Append(n.Field ?? "").Append(':').Append(n.LeafOperator ?? "").Append(':');
             builder.Append(string.Join(',', (n.RefIds ?? []).Select(r => r.Trim().ToLowerInvariant()).OrderBy(r => r, StringComparer.Ordinal)));
-            builder.Append(':').Append(n.From ?? "").Append(':').Append(n.To ?? "").Append(':').Append(n.Currency ?? "");
+            if (n.Field == "salePrice" && n.Currency is { } currency && TryReadSalePrice(n, currency, out var price))
+                builder.Append(':').Append(price!.Threshold.ToString("G29", CultureInfo.InvariantCulture))
+                    .Append(':').Append(price.UpperThreshold?.ToString("G29", CultureInfo.InvariantCulture) ?? "").Append(':').Append(currency);
+            else
+                builder.Append(':').Append(n.From ?? "").Append(':').Append(n.To ?? "").Append(':').Append(n.Currency ?? "");
             foreach (var child in n.Children ?? []) Walk(child);
             builder.Append(')');
         }
