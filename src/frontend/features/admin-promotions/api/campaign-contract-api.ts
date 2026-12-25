@@ -1,4 +1,5 @@
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
+import { readGiftCommitments, type CampaignGiftCommitment } from "./campaign-gift-commitment-api.ts";
 import type { CampaignWorkspaceSaveInput } from "./campaign-workspace-api.ts";
 
 export type CampaignContractLifecycle =
@@ -83,6 +84,7 @@ export type CampaignContractSnapshot = {
   publishBlockers: string[]; activationBlockers: string[];
   localizedNames: Record<string, string> | null; description: string | null;
   combinableWithCampaigns: boolean;
+  giftCommitments?: CampaignGiftCommitment[];
 };
 export type CampaignContractSaveInput = {
   expectedRevision: number; name: string; effectiveFrom: string; effectiveTo: string | null;
@@ -285,6 +287,7 @@ function readSnapshot(raw: unknown): CampaignContractSnapshot {
     endedAt: nullableInstant(s.endedAt), withdrawnAt: nullableInstant(s.withdrawnAt),
     supersededAt: nullableInstant(s.supersededAt),
     document: s.document == null ? null : readDocument(s.document),
+    ...(s.giftCommitments != null ? { giftCommitments: readGiftCommitments(s.giftCommitments, revisionId) } : {}),
     publishBlockers: blockers(s.publishBlockers), activationBlockers: blockers(s.activationBlockers),
     localizedNames: readNames(s.localizedNames),
     description: s.description == null ? null : stringOf(s.description),
@@ -336,11 +339,13 @@ export function createCampaignContractApi(owner: CampaignCustomerOwner, request:
   }
   const headers = { Accept: "application/json", "Content-Type": "application/json" };
   return {
-    async read(campaignId: string): Promise<CampaignContractSnapshot> {
-      const snapshot = readSnapshot(await send(contractPath(campaignId), {
+    async read(campaignId: string, revisionId?: string): Promise<CampaignContractSnapshot> {
+      if (revisionId !== undefined && !guid(revisionId)) throw new RangeError("invalid-campaign-contract-revision");
+      const path = contractPath(campaignId) + (revisionId ? "?revisionId=" + encodeURIComponent(revisionId) : "");
+      const snapshot = readSnapshot(await send(path, {
         method: "GET", headers: { Accept: "application/json" },
       }));
-      if (snapshot.campaignId !== campaignId.toLowerCase()) return invalid();
+      if (snapshot.campaignId !== campaignId.toLowerCase() || (revisionId && snapshot.revisionId !== revisionId.toLowerCase())) return invalid();
       return snapshot;
     },
     async save(campaignId: string, input: CampaignContractSaveInput): Promise<CampaignContractSnapshot> {

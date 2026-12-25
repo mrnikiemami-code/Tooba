@@ -168,6 +168,8 @@ export type PreviewCampaign = {
   benefitFunding?: Record<string, import("./preview-model-final-preview.ts").PreviewFundingPlan>;
   /** Explicit v2 funding intent; legacy campaigns leave this absent and keep their historical split. */
   fundingPlanV2?: import("./preview-funding-model.ts").PreviewFundingPlanV2;
+  /** Read-only server snapshot, never included in authored funding intent. */
+  giftCommitments?: import("../api/campaign-gift-commitment-api.ts").CampaignGiftCommitment[];
   benefitFundingV2?: Record<string, import("./preview-funding-model.ts").PreviewFundingPlanV2>;
   /** Monotonic per-campaign serial for stable funding row ids (never array position). */
   fundingRowSerial?: number;

@@ -1,5 +1,6 @@
 "use client";
 
+import { OperationalGiftCommitments } from "./preview-funding-gift-commitments.tsx";
 import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useMemo } from "react";
 import { Badge, MoneyInput } from "../../../design-system";
@@ -53,6 +54,9 @@ export function GiftValuationBlock({
     const resolved = resolveRegistryFixtureLabel(labels, registry, "");
     return resolved && resolved !== id ? resolved : messages.participationNameUnavailable;
   };
+
+  if (catalog.operational) return <OperationalGiftCommitments campaign={campaign} rewards={rewards} messages={messages}
+    culture={culture} currency={currency} currencyDecimals={currencyDecimals} />;
 
   return (
     <div className="min-w-0 space-y-2" data-testid="gift-valuation">

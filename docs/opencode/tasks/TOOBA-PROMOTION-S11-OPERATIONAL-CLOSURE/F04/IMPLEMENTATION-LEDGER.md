@@ -29,3 +29,7 @@ The Confirm path reads one authoritative active currency policy from Pricing's e
 ### F04-06 — frozen read contract
 
 Existing authorized contract GET now accepts an optional exact revisionId, scoped to the already authorized campaign (foreign/missing revision rejected). Latest and transition snapshots return persisted commitment and share facts from that revision; minor units are serialized as decimal strings to avoid browser integer truncation. No mutable Pricing reread or recomputed shares. Historical test now reads the old basis after changing the price and creating a successor, and denies a foreign campaign's revision. NOT_RUN. Frontend exact parser/presentation follows.
+
+### F04-06 — Funding presentation
+
+The existing Funding tab's operational gift block is now read-only: it displays the exact stored quantity, reference price basis, total and persisted shares, or pending for a draft. It no longer exposes the legacy independent amount-entry control or recalculates financial allocations in the browser. Exact GET and parser reject a substituted revision, malformed money/identity and unreconciled shares; 64-bit minor amounts retain exact strings and format through currency precision. Prior confirmed records remain readable via exact GET. No schema change for historical currency scale: presentation uses active registry scale for matching currency; if currency precision can change after confirmation, a frozen scale migration/read policy is still needed. No history-navigation UI added. NOT_RUN.

@@ -136,7 +136,7 @@ export function PreviewFunding({
       /> : null}
 
       {/* ——— 3) Gift valuation (only when gifts exist) ——— */}
-      {giftRewards.length > 0 ? (
+      {giftRewards.length > 0 || (catalog.operational && (campaign.giftCommitments?.length ?? 0) > 0) ? (
         <GiftValuationBlock
           rewards={giftRewards}
           campaign={campaign}
