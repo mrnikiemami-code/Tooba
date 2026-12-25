@@ -7,12 +7,12 @@ import type { GridColumnDef } from "../../../design-system/data-grid/types.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
-import { catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
+import { catalogComponentName, catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
-import { admittedOfferSelection, readExactOfferReferences, referenceOfferEligible, uniqueReferenceIds } from "../api/campaign-reference-admission.ts";
+import { admittedOfferSelection, componentReferenceKey, enrichBundleComponentNames, readExactOfferReferences, referenceOfferEligible, uniqueReferenceIds, type BundleReferencePresentationRow } from "../api/campaign-reference-admission.ts";
 
 export type CampaignCatalogReferencePickerProps = {
   kind: PromotionPagedReferenceKind;
@@ -76,13 +76,14 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
         const start = (q.page - 1) * PROMOTION_REFERENCE_PAGE_SIZE;
         return { rows: filtered.slice(start, start + PROMOTION_REFERENCE_PAGE_SIZE), total: filtered.length };
       }
-      return await loadPromotionReferencePage(kind, q.search ?? "", q.page, undefined, offerPurpose, request);
+      const page = await loadPromotionReferencePage(kind, q.search ?? "", q.page, undefined, offerPurpose, request);
+      return kind === "bundle" ? { ...page, rows: await enrichBundleComponentNames(page.rows, offerPurpose, request) } : page;
     } catch (error) {
       setFailure({ key: queryKey, request });
       throw error;
     }
   }, [restricted, kind, loadIncluded, m.refInvalidPage, m.refLoadFailed, offerPurpose, request, queryKey, includeIds, requiredCurrency, requiredSellerId]);
-  const columns = useMemo<GridColumnDef<PromotionReferenceRow>[]>(() => {
+  const columns = useMemo<GridColumnDef<BundleReferencePresentationRow>[]>(() => {
     const base = { sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false } as const;
     if (kind === "offer") return [
       { ...base, id: "label", header: m.refNameColumn, width: 300, minWidth: 160,
@@ -101,7 +102,7 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       { ...base, id: "currency", header: m.refCurrencyColumn, width: 100, minWidth: 70,
         accessor: row => row.bundle?.currency ?? m.refDash },
       { ...base, id: "components", header: m.refComponentsColumn, width: 220, minWidth: 120,
-        accessor: row => (row.bundle?.components ?? []).map(c => copy.contractReferenceUnavailable + " × " + catalogReferenceNumber(c.quantity, locale.culture, m.refDash)).join(" · ") || m.refDash },
+        accessor: row => (row.bundle?.components ?? []).map(c => catalogComponentName(row.componentNames?.get(componentReferenceKey(c.offerId, c.sellerPartyId)), c.offerId, copy.contractReferenceUnavailable) + " × " + catalogReferenceNumber(c.quantity, locale.culture, m.refDash)).join(" · ") || m.refDash },
     ];
     return [{ ...base, id: "label", header: m.refColumn, accessor: row => row.label, width: 440, minWidth: 160 }];
   }, [kind, m, copy, locale.culture]);
@@ -138,14 +139,17 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
   const confirm = (rows: readonly PromotionReferenceRow[]) => {
     if (disabled || validateSelection(rows) !== null) return;
     const current = admitted(rows);
-    if (current) onConfirm(current);
+    if (current) onConfirm(current.map((row: BundleReferencePresentationRow) => {
+      const { componentNames: _display, ...reference } = row;
+      return reference;
+    }));
   };
   const titleText = title ?? (kind === "offer" ? copy.contractOfferPickerTitle
     : kind === "bundle" ? copy.contractBundlePickerTitle : copy.contractProductPickerTitle);
   if (failed) return <div role="alert" className="space-y-2"><p>{m.refLoadFailed}</p>
     <Button type="button" tone="ghost" onClick={onClose}>{m.refCancel}</Button></div>;
   return <div className="min-w-0 space-y-2" data-testid={"catalog-reference-picker-" + kind}>
-    <AppGridSelectionDialog<PromotionReferenceRow>
+    <AppGridSelectionDialog<BundleReferencePresentationRow>
       open={!disabled}
       onClose={onClose}
       onConfirm={rows => confirm(rows)}

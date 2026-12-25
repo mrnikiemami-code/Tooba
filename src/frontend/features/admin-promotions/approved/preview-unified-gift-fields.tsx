@@ -207,12 +207,12 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
   );
 
   const columns = useMemo<GridColumnDef<GiftPickerRow>[]>(() => [
-    { id: "product", header: m.giftColItem, accessor: (row) => row.productTitle, width: 260, minWidth: 150, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "product", header: m.giftColItem, accessor: (row) => catalogReferenceLabel(row.productTitle, row.kind === "offer" ? row.offerId : row.bundleId, copy.contractReferenceUnavailable), width: 260, minWidth: 150, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "type", header: m.giftColTypeLabel, accessor: (row) => row.kind === "bundle" ? m.giftTypeBundle : m.giftTypeOffer, width: 110, minWidth: 80, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "variant", header: m.giftColVariant, accessor: (row) => row.variantLabel || m.dash, width: 170, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-    { id: "seller", header: m.giftColSeller, accessor: (row) => row.sellerName, width: 170, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "seller", header: m.giftColSeller, accessor: (row) => catalogReferenceLabel(row.sellerName, row.sellerId, copy.contractReferenceUnavailable), width: 170, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "capability", header: m.giftCapabilityColumn, accessor: (row) => row.capability === "gift-only" ? m.tierGiftCapabilityGiftOnly : m.tierGiftCapabilityBoth, width: 150, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-  ], [m]);
+  ], [m, copy]);
 
   const queryAdapter = useMemo(() => async (query: GridServerQuery) => {
     if (!modalSource) return { rows: [], total: 0 };
@@ -307,7 +307,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
               return (
                 <tr key={item.key} className="border-t border-border align-middle" data-testid={`gift-selected-row-${index}`} data-gift-key={item.key} data-gift-kind={item.kind}>
                   <td className="break-words px-2 py-1.5 font-medium">
-                    <span>{item.productTitle}</span>
+                    <span>{catalogReferenceLabel(item.productTitle, item.kind === "offer" ? item.offerId : item.bundleId, copy.contractReferenceUnavailable)}</span>
                     {item.kind === "bundle" ? (
                       <span className="mt-1 block">
                         <span className="text-[10px] text-muted">{copy.contractReferenceOfferPick}</span>
@@ -327,7 +327,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5">{item.kind === "bundle" ? m.giftTypeBundle : m.giftTypeOffer}</td>
                   <td className="break-words px-2 py-1.5">{variant}</td>
-                  <td className="break-words px-2 py-1.5">{item.sellerName}</td>
+                  <td className="break-words px-2 py-1.5">{catalogReferenceLabel(item.sellerName, item.sellerId, copy.contractReferenceUnavailable)}</td>
                   {mode === "all" ? (
                     <td className="px-2 py-1.5">
                       <GiftQuantityInput item={item} culture={culture} label={m.giftColQuantity} testId={`gift-quantity-${index}`}

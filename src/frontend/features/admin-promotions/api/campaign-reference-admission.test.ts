@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  admittedOfferSelection, exactBundleReferenceConstraint, readExactOfferReferences, referenceOfferEligible,
+  admittedOfferSelection, componentReferenceKey, enrichBundleComponentNames, exactBundleReferenceConstraint, readExactOfferReferences, referenceOfferEligible,
 } from "./campaign-reference-admission.ts";
 import type { PromotionReferenceRequest, PromotionReferenceRow } from "./condition-reference-api.ts";
 
@@ -84,4 +84,40 @@ test("F04: exact bundle revision/supplier/currency/composition is required; othe
     { ...expected, sellerId: foreign }, { ...expected, components: [{ ...components[0]!, quantity: 3 }, components[1]!] },
   ]) assert.equal(exactBundleReferenceConstraint(catalog, mismatch), null);
   assert.equal(exactBundleReferenceConstraint(undefined, expected), null);
+});
+
+test("F09: one bounded exact label read resolves shared bundle members without altering Catalog rows", async () => {
+  const first: PromotionReferenceRow = { id: bundleId, label: "Bundle", source: "reference", bundle: {
+    bundleRevision: 2, currency: "IRR", sellerPartyId: seller, components: [
+      { offerId: member, quantity: 2, sellerPartyId: seller },
+      { offerId: other, quantity: 1, sellerPartyId: seller },
+    ],
+  } };
+  const second: PromotionReferenceRow = { ...first, id: makeId(41), bundle: { ...first.bundle!, components: [
+    { offerId: member, quantity: 1, sellerPartyId: seller },
+    { offerId: member, quantity: 1, sellerPartyId: foreign },
+  ] } };
+  let calls = 0;
+  const result = await enrichBundleComponentNames([first, second], "gift", async path => {
+    calls++;
+    const ids = new URL(path, "https://local.invalid").searchParams.getAll("includeId");
+    assert.deepEqual(ids, [member, other]);
+    return json([raw(member), raw(other, foreign)]);
+  });
+  assert.equal(calls, 1);
+  const correct = componentReferenceKey(member, seller);
+  assert.deepEqual(result[0]?.componentNames?.get(correct), { productTitle: "Product", variantLabel: "Standard" });
+  assert.equal(result[0]?.componentNames?.get(componentReferenceKey(other, seller)), undefined);
+  assert.deepEqual(result[1]?.componentNames?.get(correct), { productTitle: "Product", variantLabel: "Standard" });
+  assert.equal(result[1]?.componentNames?.get(componentReferenceKey(member, foreign)), undefined);
+  assert.deepEqual(result[0]?.bundle, first.bundle);
+  assert.equal("componentNames" in first, false);
+});
+test("F09: foreign or unavailable label responses leave the original Catalog row intact", async () => {
+  const catalog: PromotionReferenceRow = { id: bundleId, label: "Bundle", source: "reference", bundle: {
+    bundleRevision: 3, components: [{ offerId: member, quantity: 1, sellerPartyId: seller }],
+  } };
+  for (const request of [null, async () => json([raw(other)]), async () => new Response("{}", { status: 403 })]) {
+    assert.deepEqual(await enrichBundleComponentNames([catalog], "gift", request), [catalog]);
+  }
 });

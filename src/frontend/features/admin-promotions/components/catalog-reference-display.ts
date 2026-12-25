@@ -11,3 +11,13 @@ export function catalogReferenceNumber(value: number | null | undefined, culture
   if (value == null || !Number.isFinite(value)) return unavailable;
   return new Intl.NumberFormat(culture, { maximumFractionDigits: 20 }).format(value);
 }
+
+/** Compose only valid human-readable member labels; never expose an Offer ID as a name. */
+export function catalogComponentName(
+  value: { productTitle: string; variantLabel?: string } | undefined, offerId: string, unavailable: string,
+): string {
+  const title = catalogReferenceLabel(value?.productTitle, offerId, "");
+  if (!title) return unavailable;
+  const variant = catalogReferenceLabel(value?.variantLabel, undefined, "");
+  return variant ? title + " · " + variant : title;
+}

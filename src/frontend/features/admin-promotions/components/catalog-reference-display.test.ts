@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
+import { catalogComponentName, catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
 
 const id = "10000000-0000-0000-0000-000000000001";
 const missing = "Unavailable";
@@ -20,4 +20,11 @@ test("F09: format owning numeric amount without rescaling or decimal truncation"
     assert.equal(catalogReferenceNumber(null, culture, missing), missing);
     assert.equal(catalogReferenceNumber(Number.NaN, culture, missing), missing);
   }
+});
+
+test("F09: component name uses actual product and variant labels, never a technical ID", () => {
+  assert.equal(catalogComponentName({ productTitle: "Product", variantLabel: "Blue" }, id, missing), "Product · Blue");
+  assert.equal(catalogComponentName({ productTitle: id, variantLabel: "Blue" }, id, missing), missing);
+  assert.equal(catalogComponentName({ productTitle: "Product", variantLabel: id }, id, missing), "Product");
+  assert.equal(catalogComponentName(undefined, id, missing), missing);
 });

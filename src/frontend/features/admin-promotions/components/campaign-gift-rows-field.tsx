@@ -11,6 +11,7 @@ import {
 } from "../api/condition-reference-api.ts";
 import { contractGiftRowKinds, newContractGiftRow } from "../api/contract-draft.ts";
 import { CampaignCatalogReferencePicker } from "./campaign-catalog-reference-picker.tsx";
+import { catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
 import { exactBundleReferenceConstraint, referenceOfferEligible, referenceIdentity } from "../api/campaign-reference-admission.ts";
 
 const SELECTED_GIFT_PAGE_SIZE = 8;
@@ -163,7 +164,7 @@ export function GiftRowsField(props: {
                 <td className="px-2 py-1.5">
                   {isBundle
                     ? <div className="space-y-1">
-                      <p className="font-medium break-words">{bundleRef?.label || row.bundleId || m.refDash}</p>
+                      <p className="font-medium break-words">{row.bundleId ? catalogReferenceLabel(constraint ? bundleRef?.label : undefined, row.bundleId, copy.contractReferenceUnavailable) : m.refDash}</p>
                       {bundleRef?.bundle && <p className="text-[11px] text-muted">
                         rev {row.bundleRevision ?? m.refDash}{constraint ? " · " + optionLabel(bundleRef.bundle.compositionMode ?? null) : ""}
                       </p>}
@@ -174,9 +175,9 @@ export function GiftRowsField(props: {
                       {bundleIssue && <p role="alert" className="text-[11px] text-danger">{bundleRef ? m.refBundleInvalid : copy.contractReferenceUnavailable}</p>}
                       <div className="space-y-1 rounded-ds border border-border p-1.5">
                         <p className="text-[11px] text-muted">{copy.contractReferenceOfferPick}</p>
-                        <p className="break-words">{offerName(referenceOfferRef) || row.offerId || m.refDash}</p>
+                        <p className="break-words">{row.offerId ? catalogReferenceLabel(offerName(referenceOfferRef), row.offerId, copy.contractReferenceUnavailable) : m.refDash}</p>
                         {referenceOfferRef && <p className="text-[11px] text-muted">
-                          {offerSeller(referenceOfferRef) || m.refDash} · {offerPrice(referenceOfferRef) || m.refDash} {offerCurrency(referenceOfferRef) || m.refDash}
+                          {catalogReferenceLabel(offerSeller(referenceOfferRef), referenceOfferRef.price?.sellerId, copy.contractReferenceUnavailable)} · {catalogReferenceNumber(referenceOfferRef.price?.amount, culture, m.refDash)} {offerCurrency(referenceOfferRef) || m.refDash}
                         </p>}
                         <Button type="button" tone="secondary" disabled={busy || !constraint}
                           data-testid={"gift-reference-offer-pick-" + i}
@@ -187,7 +188,7 @@ export function GiftRowsField(props: {
                       </div>
                     </div>
                     : <div className="space-y-1">
-                      <p className="font-medium break-words">{offerName(offerRef) || row.offerId || m.refDash}</p>
+                      <p className="font-medium break-words">{row.offerId ? catalogReferenceLabel(offerName(offerRef), row.offerId, copy.contractReferenceUnavailable) : m.refDash}</p>
                       <Button type="button" tone="secondary" disabled={busy} data-testid={"gift-offer-pick-" + i}
                         onClick={() => setPicker({ rowId: row.rowId, mode: "offer" })}>
                         {row.offerId ? copy.contractChange : copy.contractSelectOffer}
@@ -204,13 +205,13 @@ export function GiftRowsField(props: {
                   </Select>
                 </td>
                 <td className="px-2 py-1.5 break-words">{isBundle
-                  ? (bundleSeller(bundleRef) || m.refDash)
-                  : (offerSeller(offerRef) || m.refDash)}</td>
+                  ? (row.bundleId ? catalogReferenceLabel(constraint ? bundleSeller(bundleRef) : undefined, bundleRef?.bundle?.sellerPartyId, copy.contractReferenceUnavailable) : m.refDash)
+                  : (row.offerId ? catalogReferenceLabel(offerSeller(offerRef), offerRef?.price?.sellerId, copy.contractReferenceUnavailable) : m.refDash)}</td>
                 <td className="px-2 py-1.5 tabular-nums">{isBundle
-                  ? (offerPrice(referenceOfferRef) || m.refDash)
-                  : (offerPrice(offerRef) || m.refDash)}</td>
+                  ? catalogReferenceNumber(referenceOfferRef?.price?.amount, culture, m.refDash)
+                  : catalogReferenceNumber(offerRef?.price?.amount, culture, m.refDash)}</td>
                 <td className="px-2 py-1.5">{isBundle
-                  ? (bundleRef?.bundle?.currency || offerCurrency(referenceOfferRef) || m.refDash)
+                  ? (constraint ? bundleRef?.bundle?.currency || m.refDash : m.refDash)
                   : (offerCurrency(offerRef) || m.refDash)}</td>
                 <td className="px-2 py-1.5">
                   <Input type="number" min={1} step={1} dir="ltr" className="!w-20" disabled={busy || lockQuantity}

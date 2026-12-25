@@ -9,11 +9,12 @@ import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useMemo, useState } from "react";
 import { AppGridSelectionDialog, Badge, Button, Field, Input, MessageBox, MoneyInput } from "../../../design-system";
 import type { GridColumnDef } from "../../../design-system/data-grid/types";
-import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { formatMoneyInput } from "../../../lib/i18n/money-input.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
+import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
+import { catalogReferenceLabel } from "../components/catalog-reference-display.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.ts";
 import {
@@ -117,6 +118,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const registry = useRegistryLocale();
   const culture = registry.locale.culture;
   const m = promotionPreviewMessagesFor(culture);
+  const unavailableLabel = partnerReferenceMessagesFor(registry.locale.culture).contractReferenceUnavailable;
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
   const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: true, maximumFractionDigits: 6 }), [culture]);
   const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
@@ -340,7 +342,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
     }
     if (components.fixed?.amountMinor != null) parts.push(moneyText(components.fixed.amountMinor));
     for (const gift of components.gifts) {
-      const name = resolveRegistryFixtureLabel(undefined, registry, gift.giftMeta?.productTitle || m.tierGiftPendingBadge);
+      const name = catalogReferenceLabel(gift.giftMeta?.productTitle, gift.giftOfferId, unavailableLabel);
       if (gift.giftMeta?.authorization === "authorized" && name) {
         parts.push(promotionPreviewText(m.tierSummaryGift, { qty: fmtInt.format(gift.giftQty ?? 0), name }));
       } else {
@@ -351,9 +353,9 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   };
 
   const giftColumns: GridColumnDef<GiftPickerRow>[] = [
-    { id: "product", header: m.tierGiftProductColumn, accessor: (row) => row.productTitle, width: 280, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "product", header: m.tierGiftProductColumn, accessor: (row) => catalogReferenceLabel(row.productTitle, row.offerId, unavailableLabel), width: 280, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "variant", header: m.tierGiftVariantColumn, accessor: (row) => row.variantLabel, width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-    { id: "seller", header: m.tierGiftSellerColumn, accessor: (row) => row.sellerName, width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "seller", header: m.tierGiftSellerColumn, accessor: (row) => catalogReferenceLabel(row.sellerName, row.sellerId, unavailableLabel), width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "capability", header: m.tierGiftCapabilityColumn, accessor: (row) => row.capability === "gift-only" ? m.tierGiftCapabilityGiftOnly : m.tierGiftCapabilityBoth, width: 150, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
   ];
   const giftQueryAdapter = async (query: { search?: string; page: number; pageSize: number }) => {
@@ -508,8 +510,8 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                               return (
                                 <div key={offerId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-1.5" data-testid={`tier-gift-row-${offerId}`}>
                                   <div className="min-w-0 flex-1">
-                                    <p className="break-words text-xs font-bold">{resolveRegistryFixtureLabel(undefined, registry, gift.giftMeta?.productTitle || m.tierGiftPendingBadge)}</p>
-                                    <p className="text-[11px] text-muted">{[gift.giftMeta?.variantLabel, gift.giftMeta?.sellerName].filter(Boolean).join(" · ") || m.tierGiftPendingShort}</p>
+                                    <p className="break-words text-xs font-bold">{catalogReferenceLabel(gift.giftMeta?.productTitle, gift.giftOfferId, unavailableLabel)}</p>
+                                    <p className="text-[11px] text-muted">{[catalogReferenceLabel(gift.giftMeta?.variantLabel, undefined, ""), catalogReferenceLabel(gift.giftMeta?.sellerName, undefined, unavailableLabel)].filter(Boolean).join(" · ")}</p>
                                   </div>
                                   <label className="flex items-center gap-1">
                                     <span className="sr-only">{m.tierGiftQuantityLabel}</span>

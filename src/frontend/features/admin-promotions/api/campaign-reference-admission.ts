@@ -92,3 +92,38 @@ export function exactBundleReferenceConstraint(
       && Number.isFinite(component.quantity) && component.quantity > 0).map(component => component.offerId));
   return includeIds.length > 0 ? { sellerId, includeIds } : null;
 }
+
+/** Display-only enrichment; never attaches a price or authorization to the Catalog component. */
+export type ComponentReferenceName = { productTitle: string; variantLabel?: string };
+export const componentReferenceKey = (offerId: string, sellerId: string): string =>
+  JSON.stringify([referenceIdentity(offerId), referenceIdentity(sellerId)]);
+export type BundleReferencePresentationRow = PromotionReferenceRow & {
+  componentNames?: ReadonlyMap<string, ComponentReferenceName>;
+};
+
+/** One current Catalog page, batched exact Offer reads, supplier-matched label metadata only. */
+export async function enrichBundleComponentNames(
+  rows: readonly PromotionReferenceRow[], purpose: PromotionOfferPurpose, request?: PromotionReferenceRequest | null,
+): Promise<BundleReferencePresentationRow[]> {
+  const ids = uniqueReferenceIds(rows.flatMap(row => (row.bundle?.components ?? []).map(component => component.offerId)));
+  if (ids.length === 0 || request === null) return [...rows];
+  try {
+    const offers = await readExactOfferReferences(ids, purpose, request);
+    const byId = new Map(offers.map(row => [referenceIdentity(row.id), row]));
+    return rows.map(row => {
+      const componentNames = new Map<string, ComponentReferenceName>();
+      for (const component of row.bundle?.components ?? []) {
+        const offer = byId.get(referenceIdentity(component.offerId));
+        if (offer?.source !== "reference" || !offer.offer?.productTitle?.trim()
+            || !offer.price?.sellerId || referenceIdentity(offer.price.sellerId) !== referenceIdentity(component.sellerPartyId)) continue;
+        componentNames.set(componentReferenceKey(component.offerId, component.sellerPartyId), {
+          productTitle: offer.offer.productTitle, variantLabel: offer.offer.variantLabel,
+        });
+      }
+      return { ...row, componentNames };
+    });
+  } catch {
+    // Non-authoritative optional label resolution must never invent a display label or modify Catalog selection.
+    return [...rows];
+  }
+}
