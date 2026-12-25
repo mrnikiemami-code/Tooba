@@ -9,9 +9,10 @@ import { resolvePreviewSelectionScope } from "../index.ts";
 export function scopedPriceScopeKey(scope: PreviewItemScope | undefined, currency: string, sellerId?: string | null): string {
   return JSON.stringify({ scope: itemScopeSpecFor(scope), bundles: scopedBundleIds(scope), currency, sellerId: sellerId ?? null });
 }
-export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { state?: ItemScopeResolutionState; signal?: AbortSignal } = {}): Promise<ScopedPriceRow[]> {
+export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { state?: ItemScopeResolutionState; signal?: AbortSignal; allowPreviewBundles?: boolean } = {}): Promise<ScopedPriceRow[]> {
   if (!scope || !currency) throw new Error("scope-unavailable");
-  const bundles = scopedBundleRows(scope, currency, sellerId);
+  // Missing opt-in is operational-safe: reject a mixed or bundle-only selection before any fixture read.
+  const bundles = scopedBundleRows(scope, currency, sellerId, options.allowPreviewBundles === true);
   if (!scopedHasOrdinarySelection(scope)) {
     if (bundles.length < 1 || bundles.length > PREVIEW_MAX_PRICE_TARGETS) throw new Error("scope-limit");
     return bundles;
@@ -20,7 +21,7 @@ export async function readScopedPriceRows(scope: PreviewItemScope | undefined, c
   if (!authority || options.signal?.aborted) throw new Error("scope-unavailable");
   const spec = itemScopeSpecFor(scope);
   const result = options.state?.status === "ready" ? options.state.result : await resolveItemScope(authority, { scope: spec, currency, locale }, { signal: options.signal });
-  if (!scopedPriceAvailable(scope, { status: "ready", result })) throw new Error("scope-limit");
+  if (!scopedPriceAvailable(scope, { status: "ready", result }, options.allowPreviewBundles === true)) throw new Error("scope-limit");
   if (result.offerCount === 0) return bundles;
   const pages = await Promise.all(Array.from({ length: Math.ceil(result.offerCount / 20) }, (_, i) =>
     queryItemScopeMatched(authority, { scope: spec, currency, locale, page: i + 1 }, { signal: options.signal })));

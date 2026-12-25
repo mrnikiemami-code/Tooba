@@ -17,7 +17,7 @@ import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { previewItemScopeIssues, type PreviewItemScope, type PreviewItemScopeIssueCode } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
-import { scopedPriceAvailable, scopedPriceDraftMatches } from "./preview-scoped-price-model.ts";
+import { scopedBundlesSupported, scopedPriceAvailable, scopedPriceDraftMatches } from "./preview-scoped-price-model.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   PREVIEW_BENEFIT_CATALOG, previewBenefitBlockingDesignIssues, previewBenefitBlockingIssues, previewBenefitUiType, previewNewBenefitDraft,
@@ -100,13 +100,13 @@ export function PreviewBenefitsWorkspace({
   onItemScopeChange?: (scope: PreviewItemScope) => void;
   onEditorInvalidChange?: (invalid: boolean) => void;
 }) {
-  const { PREVIEW_OFFERS } = useApprovedCatalog();
+  const { PREVIEW_OFFERS, operational } = useApprovedCatalog();
   const registry = useRegistryLocale();
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
   const scopeManaged = itemScope !== undefined && onItemScopeChange !== undefined;
   const legacyReadonly = !scopeManaged;
-  const priceAvailable = scopeManaged && scopedPriceAvailable(itemScope, scopeState);
+  const priceAvailable = scopeManaged && scopedPriceAvailable(itemScope, scopeState, !operational);
   const matchedAvailable = previewRuleSelectsItems(condition);
   const [dialog, setDialog] = useState<null | { step: "catalog" } | { step: "edit"; type: PreviewBenefitUiType | "legacy"; draft: PreviewReward; isNew: boolean }>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -162,7 +162,7 @@ export function PreviewBenefitsWorkspace({
           return promotionPreviewText(reward.giftMode === "choice" ? m.giftSummaryChoice : m.giftSummaryAll, { count });
         }
         return reward.giftMode === "pack"
-          ? `${bundleLabel(PREVIEW_SHARED_BUNDLE.labels)} × ${fmt.format(reward.giftQty)}`
+          ? `${operational ? m.spBundle : bundleLabel(PREVIEW_SHARED_BUNDLE.labels)} × ${fmt.format(reward.giftQty)}`
           : reward.giftMode === "choice"
             ? `${m.giftChoiceCount}: ${fmt.format(reward.chooseCount ?? 1)}`
             : `${offerLabel(reward.giftVariantId)} × ${fmt.format(reward.giftQty)}`;
@@ -343,6 +343,9 @@ export function PreviewBenefitsWorkspace({
   const saveDraft = async () => {
     if (!dialog || dialog.step !== "edit" || saving) return;
     const draft = dialog.draft;
+    if (operational && dialog.type === "set-price" && (!scopedBundlesSupported(itemScope, false) || (!scopeManaged && draft.kind === "bundle-price"))) {
+      setBlocked(m.spOperationalBundleUnavailable); return;
+    }
     if (draft.kind === "gift-line" && draft.design?.giftItems?.some(item => item.fixtureLabel === PREVIEW_GIFT_HARNESS_LABEL)) { setBlocked(m.giftDesignSampleSaveBlocked); return; }
     if (!scopeManaged || !itemScope || !onItemScopeChange) {
       if (!validateDraft(draft)) return;
@@ -354,7 +357,7 @@ export function PreviewBenefitsWorkspace({
       if (!validateDraft(draft)) return;
       setSaving(true);
       try {
-        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null);
+        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null, { allowPreviewBundles: !operational });
         if (!scopedPriceDraftMatches(draft, rows, scopedPriceScopeKey(itemScope, currency, sellerId))) {
           setBlocked(m.spScopeChanged);
           return;

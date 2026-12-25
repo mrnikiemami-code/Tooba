@@ -1,4 +1,5 @@
 /** FA resource values; centralized in promotion-preview-messages.ts. */
+import { faParticipationMonitor } from "./promotion-participation-monitor-messages.ts";
 export const fa = {
   basicCurrencyHint: "ارز مبنای کمپین؛ همه شروط پولی از همین ارز استفاده می‌کنند.",
   basicCurrencyLocked: "برای تغییر ارز، ابتدا شرط‌های وابسته به ارز را حذف کنید؛ هیچ مبلغی خودکار تبدیل نمی‌شود.",
@@ -164,6 +165,7 @@ export const fa = {
   spApplyGroupPrice: "اعمال قیمت گروهی",
   spGroupSkipped: "{count} مورد به دلیل کمتر نبودن قیمت ویژه از قیمت فعلی بدون تغییر ماند.",
   spBundlePreviewOnly: "بسته‌های پیش‌نمایش؛ اتصال به کاتالوگ واقعی بسته‌ها هنوز انجام نشده است.",
+  spOperationalBundleUnavailable: "انتخاب بسته در کمپین عملیاتی تا تکمیل قرارداد ذخیره و قیمت‌گذاری بسته در دسترس نیست.",
   itemsSelectBundles: "انتخاب بسته‌ها (پیش‌نمایش)",
   spScopeChanged: "فهرست کالاها یا قیمت فعلی تغییر کرده است. قیمت‌های ویژه را دوباره بررسی کنید.",
   spCurrent: "قیمت فعلی",
@@ -545,18 +547,7 @@ export const fa = {
   participationConsentSentence: "کمپین فقط برای فروشندگانی اجرا می‌شود که مشارکت را تأیید کنند.",
   participationSendAction: "بررسی و ارسال درخواست به همهٔ فروشندگان",
   participationSendNote: "این ارسال فقط در پیش‌نمایش شبیه‌سازی می‌شود؛ هیچ اطلاع‌رسانی واقعی ارسال نمی‌شود.",
-  participationTotalsExcluded: "{count} کنار گذاشته‌شده",
-  participationTotalsSupersededHistory: "{count} درخواست مربوط به نسخه‌های قبلی",
-  participationCurrentRevisionUnavailable: "درخواست‌های نسخهٔ تأییدشدهٔ جاری در دسترس نیست.",
-  participationConfirmedRosterUnavailable: "فهرست پاسخ‌های مربوط به همین نسخه در دسترس نیست؛ فهرست کالاهای فعلی جایگزین آن نمی‌شود.",
-  participationRefresh: "به‌روزرسانی",
-  participationConfirmedRecipients: "فروشندگان دریافت‌کننده درخواست: {count}",
-  participationMonitoringTitle: "پاسخ فروشندگان",
-  participationTotalsAccepted: "{count} پذیرفته",
-  participationTotalsPending: "{count} در انتظار",
-  participationTotalsDeclined: "{count} ردشده",
-  participationTotalsNoResponse: "{count} بدون پاسخ",
-  participationTotalsChanged: "{count} نیازمند تأیید مجدد",
+  ...faParticipationMonitor,
   participationColSellerShare: "سهم فروشنده",
   participationModeImplicit: "فروشگاه تک‌تأمین‌کننده — بدون مشارکت بیرونی",
   participationModeSellerOwned: "کمپین مالکیت فروشنده — فروشندهٔ مالک",

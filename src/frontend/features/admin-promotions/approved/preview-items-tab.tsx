@@ -12,6 +12,7 @@ import { Button, MessageBox, type AppGridServerSelectionAdapter, type AppGridSer
 import { AppGridSelectionDialog } from "../../../design-system";
 import type { GridColumnDef, GridServerQuery } from "../../../design-system/data-grid/types";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
+import { useApprovedCatalog } from "./catalog-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { PREVIEW_SET_PRICE_BUNDLES, previewBundleSupported } from "./preview-model-set-price.ts";
 import { scopedHasOrdinarySelection } from "./preview-scoped-price-model.ts";
@@ -306,9 +307,11 @@ export function PreviewItemsTab({
 }) {
   const registry = useRegistryLocale();
   const pm = promotionPreviewMessagesFor(registry.locale.culture);
+  const { operational } = useApprovedCatalog();
   const [picker, setPicker] = useState<SelectionKind | null>(null);
   const [bundlePicker, setBundlePicker] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
+  useEffect(() => { if (operational) setBundlePicker(false); }, [operational]);
   if (previewIsLegacyRuleModel(campaign)) {
     return (
       <section className="min-w-0 space-y-2 text-start" data-testid="promotion-items-tab" data-legacy="true">
@@ -374,7 +377,8 @@ export function PreviewItemsTab({
             {selectButton("offer", pm.itemsSelectOffers)}
             {selectButton("product", pm.itemsSelectProducts)}
             {selectButton("variant", pm.itemsSelectVariants)}
-            <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" onClick={() => setBundlePicker(true)}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>
+            <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" disabled={operational} aria-describedby={operational ? "items-bundle-unavailable" : undefined} onClick={() => setBundlePicker(true)}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>
+            {operational ? <p id="items-bundle-unavailable" role="note" className="basis-full text-xs text-muted">{pm.spOperationalBundleUnavailable}</p> : null}
           </div>
         ) : null}
         {scope.mode === "dynamic" ? (
@@ -423,7 +427,7 @@ export function PreviewItemsTab({
           onCommitted={ref => onCommitted(picker, ref)}
         />
       ) : null}
-      {bundlePicker && scope.mode === "direct" ? <BundleSelectionDialog selected={scope.bundleIds ?? []} currency={currency} sellerId={sellerPreviewId} locale={locale} onClose={() => setBundlePicker(false)} onConfirm={bundleIds => onChangeScope({ ...scope, bundleIds })} /> : null}
+      {!operational && bundlePicker && scope.mode === "direct" ? <BundleSelectionDialog selected={scope.bundleIds ?? []} currency={currency} sellerId={sellerPreviewId} locale={locale} onClose={() => setBundlePicker(false)} onConfirm={bundleIds => onChangeScope({ ...scope, bundleIds })} /> : null}
       {viewOpen ? (
         <MatchedItemsDialog
           open={viewOpen}

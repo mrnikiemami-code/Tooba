@@ -36,7 +36,12 @@ export function scopedPriceTargetCount(scope?: PreviewItemScope | null, state?: 
   if (state?.status !== "ready" || state.result.status !== "valid") return null;
   return state.result.offerCount + bundles;
 }
-export function scopedPriceAvailable(scope?: PreviewItemScope | null, state?: ItemScopeResolutionState): boolean {
+/** A real operational selection cannot be represented by the design-only bundle catalog. */
+export function scopedBundlesSupported(scope: PreviewItemScope | null | undefined, allowPreviewBundles: boolean): boolean {
+  return allowPreviewBundles || scopedBundleIds(scope).length === 0;
+}
+export function scopedPriceAvailable(scope?: PreviewItemScope | null, state?: ItemScopeResolutionState, allowPreviewBundles = true): boolean {
+  if (!scopedBundlesSupported(scope, allowPreviewBundles)) return false;
   const count = scopedPriceTargetCount(scope, state);
   return count !== null && count >= 1 && count <= PREVIEW_MAX_PRICE_TARGETS;
 }
@@ -44,7 +49,8 @@ export const scopedPriceKey = (row: Pick<ScopedPriceRow, "kind" | "id">): string
 export function scopedPriceValid(price: number, current: number): boolean {
   return Number.isSafeInteger(price) && price > 0 && Number.isSafeInteger(current) && price < current;
 }
-export function scopedBundleRows(scope: PreviewItemScope | null | undefined, currency: string, sellerId?: string | null): ScopedPriceRow[] {
+export function scopedBundleRows(scope: PreviewItemScope | null | undefined, currency: string, sellerId?: string | null, allowPreviewBundles = true): ScopedPriceRow[] {
+  if (!scopedBundlesSupported(scope, allowPreviewBundles)) throw new Error("operational-bundle-unavailable");
   return scopedBundleIds(scope).map(id => {
     const bundle = previewBundleDefinition(id);
     if (!previewBundleSupported(bundle) || bundle.currency !== currency || (sellerId && bundle.sellerPartyId !== sellerId)) throw new Error("bundle-invalid");

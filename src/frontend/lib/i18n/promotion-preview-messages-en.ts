@@ -1,4 +1,5 @@
 /** EN resource values; centralized in promotion-preview-messages.ts. */
+import { enParticipationMonitor } from "./promotion-participation-monitor-messages.ts";
 import type { PromotionPreviewMessages } from "./promotion-preview-messages-contract.ts";
 export const en: PromotionPreviewMessages = {
   basicCurrencyHint: "Campaign base currency; all monetary conditions use it.",
@@ -165,6 +166,7 @@ export const en: PromotionPreviewMessages = {
   spApplyGroupPrice: "Apply group price",
   spGroupSkipped: "{count} items were unchanged because the special price was not below the current price.",
   spBundlePreviewOnly: "Preview bundles only; the live bundle catalog is not connected.",
+  spOperationalBundleUnavailable: "Bundle selection in operational campaigns is unavailable until the bundle persistence and pricing contract is complete.",
   itemsSelectBundles: "Select bundles (preview)",
   spScopeChanged: "The item scope or current price changed. Review special prices again.",
   spCurrent: "Current price",
@@ -546,18 +548,7 @@ export const en: PromotionPreviewMessages = {
   participationConsentSentence: "The campaign runs only for sellers who approve participation.",
   participationSendAction: "Review and send the request to all sellers",
   participationSendNote: "This send is simulated in the preview only; no real notification is sent.",
-  participationTotalsExcluded: "{count} excluded",
-  participationTotalsSupersededHistory: "{count} requests from previous revisions",
-  participationCurrentRevisionUnavailable: "The current confirmed revision's requests are unavailable.",
-  participationConfirmedRosterUnavailable: "The response list for this revision is unavailable; the current item list cannot replace it.",
-  participationRefresh: "Refresh",
-  participationConfirmedRecipients: "Seller request recipients: {count}",
-  participationMonitoringTitle: "Seller responses",
-  participationTotalsAccepted: "{count} accepted",
-  participationTotalsPending: "{count} pending",
-  participationTotalsDeclined: "{count} declined",
-  participationTotalsNoResponse: "{count} no response",
-  participationTotalsChanged: "{count} need re-confirmation",
+  ...enParticipationMonitor,
   participationColSellerShare: "Seller share",
   participationModeImplicit: "SingleStore implicit store — no external participation",
   participationModeSellerOwned: "Seller-owned campaign — owner seller",

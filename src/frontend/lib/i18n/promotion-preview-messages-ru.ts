@@ -1,4 +1,5 @@
 /** RU resource values; centralized in promotion-preview-messages.ts. */
+import { ruParticipationMonitor } from "./promotion-participation-monitor-messages.ts";
 import type { PromotionPreviewMessages } from "./promotion-preview-messages-contract.ts";
 export const ru: PromotionPreviewMessages = {
   basicCurrencyHint: "Базовая валюта кампании; все денежные условия используют её.",
@@ -165,6 +166,7 @@ export const ru: PromotionPreviewMessages = {
   spApplyGroupPrice: "Применить групповую цену",
   spGroupSkipped: "{count} позиций не изменены, так как спеццена не ниже текущей.",
   spBundlePreviewOnly: "Демонстрационные наборы; реальный каталог наборов не подключён.",
+  spOperationalBundleUnavailable: "Выбор наборов в рабочих кампаниях недоступен до завершения контракта сохранения и ценообразования наборов.",
   itemsSelectBundles: "Выбрать наборы (демо)",
   spScopeChanged: "Состав товаров или текущая цена изменились. Проверьте спеццены.",
   spCurrent: "Текущая цена",
@@ -546,18 +548,7 @@ export const ru: PromotionPreviewMessages = {
   participationConsentSentence: "Кампания действует только для продавцов, подтвердивших участие.",
   participationSendAction: "Проверить и отправить запрос всем продавцам",
   participationSendNote: "Отправка моделируется только в предпросмотре; реальное уведомление не отправляется.",
-  participationTotalsExcluded: "Исключено: {count}",
-  participationTotalsSupersededHistory: "Запросов предыдущих версий: {count}",
-  participationCurrentRevisionUnavailable: "Запросы текущей утверждённой версии недоступны.",
-  participationConfirmedRosterUnavailable: "Ответы этой версии недоступны; текущий список товаров не заменяет их.",
-  participationRefresh: "Обновить",
-  participationConfirmedRecipients: "Получателей запросов среди продавцов: {count}",
-  participationMonitoringTitle: "Ответы продавцов",
-  participationTotalsAccepted: "{count} принято",
-  participationTotalsPending: "{count} в ожидании",
-  participationTotalsDeclined: "{count} отклонено",
-  participationTotalsNoResponse: "{count} без ответа",
-  participationTotalsChanged: "{count} требуют повторного подтверждения",
+  ...ruParticipationMonitor,
   participationColSellerShare: "Доля продавца",
   participationModeImplicit: "Единый магазин — без внешнего участия",
   participationModeSellerOwned: "Кампания продавца — продавец-владелец",

@@ -33,10 +33,10 @@ import {
   previewBundleFixedTotal, previewBundleSupported, type PreviewBundleDefinition,
 } from "./preview-model-set-price.ts";
 
-function PriceRadio<T extends string>({ name, label, value, options, onChange }: { name:string;label:string;value:T;options:readonly {value:T;label:string}[];onChange:(value:T)=>void }) {
+function PriceRadio<T extends string>({ name, label, value, options, onChange }: { name:string;label:string;value:T;options:readonly {value:T;label:string;disabled?:boolean}[];onChange:(value:T)=>void }) {
   return <fieldset className="min-w-0"><legend className="mb-1 text-[11px] font-bold text-muted">{label}</legend>
     <div className="grid gap-1.5 sm:grid-cols-2">{options.map(option=><label key={option.value} className={`flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border p-2 text-xs ${value===option.value?"border-primary bg-primary/5 font-bold":"border-border bg-surface"}`}>
-      <input type="radio" name={name} value={option.value} checked={value===option.value} onChange={()=>onChange(option.value)}/><span>{option.label}</span>
+      <input type="radio" name={name} value={option.value} checked={value===option.value} disabled={option.disabled} onChange={()=>onChange(option.value)}/><span>{option.label}</span>
     </label>)}</div>
   </fieldset>;
 }
@@ -221,7 +221,7 @@ function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,it
 }
 
 export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDecimals=0,sellerId,locale,onChange,onInvalidChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId,scopeState}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;currencyDecimals?:number;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState;onInvalidChange?:(invalid:boolean)=>void}) {
-  const { PREVIEW_OFFERS } = useApprovedCatalog();
+  const { PREVIEW_OFFERS, operational } = useApprovedCatalog();
   const registry=useRegistryLocale();
   const active=registry.locale;
   const m=promotionPreviewMessagesFor(active.culture);
@@ -230,17 +230,18 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDec
   const money=(n:number)=>`${fmt.format(n)}${currencyLabel?" "+currencyLabel:""}`;
   if(reward.kind!=="line-target-price"&&reward.kind!=="bundle-price")return null;
   if(scopeManaged)return <PreviewScopedPriceEditor reward={reward} scope={itemScope} scopeState={scopeState} currency={currency} currencyLabel={currencyLabel} decimalPlaces={currencyDecimals} sellerId={sellerPreviewId ?? sellerId ?? null} onInvalidChange={onInvalidChange} onChange={onChange}/>;
+  if(operational&&reward.kind==="bundle-price")return <p role="note" className="text-sm text-muted">{m.spOperationalBundleUnavailable}</p>;
   const mode=reward.kind==="bundle-price"?"bundle":"unit";
   const labelOf=(id:string)=>resolveRegistryFixtureLabel(PREVIEW_OFFERS.find(o=>o.id===id)?.labels,registry,m.dash);
   const bundleLabel=(bundle:PreviewBundleDefinition)=>resolveRegistryFixtureLabel(bundle.labels,registry,m.spBundle);
 
   const switchMode=(next:"unit"|"bundle")=>{
-    if(next===mode)return;
+    if(next===mode||(operational&&next==="bundle"))return;
     onChange((next==="unit"?{kind:"line-target-price",id:reward.id,funding:reward.funding,priceMinor:0,target:{kind:"offer",ids:[]},design:{targetMode:"selected",offerSelection:null,specialPriceQtyCap:null}}:
       {kind:"bundle-price",id:reward.id,funding:reward.funding,priceMinor:0,bundleOfferIds:[],completeness:"all-of",chooseCount:null,design:{specialPriceQtyCap:null}}) as PreviewReward);
   };
 
-  const header=<PriceRadio<"unit"|"bundle"> name={reward.id+"-price-mode"} label={m.spMode} value={mode} options={[{value:"unit",label:m.spUnit},{value:"bundle",label:m.spBundle}]} onChange={switchMode}/>;
+  const header=<PriceRadio<"unit"|"bundle"> name={reward.id+"-price-mode"} label={m.spMode} value={mode} options={[{value:"unit",label:m.spUnit},{value:"bundle",label:m.spBundle,disabled:operational}]} onChange={switchMode}/>;
 
   if(reward.kind==="line-target-price"){
     const legacyRows=(reward.design?.offerPrices?.length??0)>0;
