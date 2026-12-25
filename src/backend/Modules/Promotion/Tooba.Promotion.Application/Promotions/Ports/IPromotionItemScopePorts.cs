@@ -1,4 +1,5 @@
 #pragma warning disable CS1591
+using Tooba.Promotion.Domain.ValueObjects;
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
 /// <summary>Committed server-owned selection reference for one direct item-scope kind.</summary>
@@ -77,7 +78,7 @@ public sealed record PromotionItemScopeSellerRosterResult(
 /// copied identities, never browser-authored item-scope source references.</summary>
 public sealed record PromotionStoredScopeSelector(string Kind, string? Operator, string? Field,
     string? LeafOperator, Guid? SelectionSetId, IReadOnlyList<string>? Codes,
-    IReadOnlyList<PromotionStoredScopeSelector>? Children);
+    IReadOnlyList<PromotionStoredScopeSelector>? Children, PromotionSalePriceOperands? Price = null);
 
 /// <summary>Probe exact stored set membership within the owning Promotion transaction.</summary>
 public interface IPromotionStoredScopeProbe

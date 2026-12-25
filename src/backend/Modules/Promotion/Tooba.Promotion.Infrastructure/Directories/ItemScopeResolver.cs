@@ -895,7 +895,8 @@ internal sealed partial class ItemScopeResolver(
             {
                 var fact = facts[row.CatalogVariantId];
                 return new StoredScopeCandidate(fact.ProductId, row.CatalogVariantId, fact.BrandId,
-                    row.SellerPartyId, fact.CategoryIds);
+                    row.SellerPartyId, fact.CategoryIds, eligiblePrices[row.OfferId]?.Amount,
+                    eligiblePrices[row.OfferId]?.Currency);
             }).ToArray();
             var keys = candidates.SelectMany(x => x.CategoryIds.Concat(new[] {
                 x.ProductId, x.VariantId, x.SellerId, x.BrandId ?? Guid.Empty

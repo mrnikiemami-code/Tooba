@@ -1,4 +1,6 @@
+using Tooba.BuildingBlocks;
 using Tooba.Promotion.Application.Promotions.Ports;
+using Tooba.Promotion.Domain.ValueObjects;
 using Tooba.Promotion.Infrastructure.Directories;
 using Xunit;
 
@@ -52,6 +54,56 @@ public sealed class StoredScopeMatcherTests
         var not = await StoredScopeMatcher.PrepareAsync(Group("not", Leaf("category", "any", set)), probe, "IR", "IRR", default);
         Assert.True(not.Matches(Candidate(), matches));
         Assert.False(not.Matches(Candidate(category), await probe.ReadMatchesAsync([category], default)));
+    }
+
+    private static PromotionStoredScopeSelector Price(string op, decimal threshold, decimal? upper = null, string currency = "IRR") =>
+        new("leaf", null, "salePrice", op, null, null, null, new PromotionSalePriceOperands(op, threshold, upper, currency));
+
+    [Theory]
+    [InlineData("eq", true)]
+    [InlineData("ne", false)]
+    [InlineData("gt", false)]
+    [InlineData("gte", true)]
+    [InlineData("lt", false)]
+    [InlineData("lte", true)]
+    [InlineData("between", true)]
+    public async Task Sale_price_uses_exact_canonical_threshold(string op, bool expected)
+    {
+        var probe = new Probe(new());
+        var matcher = await StoredScopeMatcher.PrepareAsync(Group("all", Price(op, 12.25m,
+            op == "between" ? 12.5m : null)), probe, "IR", "IRR", default);
+        Assert.Equal(expected, matcher.Matches(Candidate() with { SalePrice = 12.25m, SalePriceCurrency = "IRR" },
+            await probe.ReadMatchesAsync([], default)));
+    }
+
+    [Fact]
+    public async Task Nested_price_never_widens_on_invalid_operands_or_missing_price()
+    {
+        var probe = new Probe(new());
+        var currency = new PromotionStoredScopeSelector("leaf", null, "currency", "eq", null, ["IRR"], null);
+        foreach (var invalid in new[] { Price("eq", 5, 6), Price("between", 6, 5), Price("gt", 5, currency: "USD"),
+                     Price("gt", 0.00001m) })
+            await Assert.ThrowsAsync<ContractOperationException>(() => StoredScopeMatcher.PrepareAsync(
+                Group("any", currency, Group("not", invalid)), probe, "IR", "IRR", default));
+        var matcher = await StoredScopeMatcher.PrepareAsync(Group("any", currency, Group("not", Price("gte", 20))),
+            probe, "IR", "IRR", default);
+        var matches = await probe.ReadMatchesAsync([], default);
+        Assert.Throws<ContractOperationException>(() => matcher.Matches(Candidate(), matches));
+        Assert.Throws<ContractOperationException>(() => matcher.Matches(Candidate() with
+            { SalePrice = 10, SalePriceCurrency = "USD" }, matches));
+        Assert.True(matcher.Matches(Candidate() with { SalePrice = 10, SalePriceCurrency = "IRR" }, matches));
+    }
+
+    [Fact]
+    public async Task Nested_price_boolean_uses_actual_price()
+    {
+        var probe = new Probe(new());
+        var matcher = await StoredScopeMatcher.PrepareAsync(Group("not", Group("any", Price("lt", 10),
+            Price("gt", 20))), probe, "IR", "IRR", default);
+        var matches = await probe.ReadMatchesAsync([], default);
+        Assert.True(matcher.Matches(Candidate() with { SalePrice = 10, SalePriceCurrency = "IRR" }, matches));
+        Assert.True(matcher.Matches(Candidate() with { SalePrice = 20, SalePriceCurrency = "IRR" }, matches));
+        Assert.False(matcher.Matches(Candidate() with { SalePrice = 21, SalePriceCurrency = "IRR" }, matches));
     }
 
     private sealed class Probe(Dictionary<Guid, HashSet<Guid>> sets) : IPromotionStoredScopeProbe
