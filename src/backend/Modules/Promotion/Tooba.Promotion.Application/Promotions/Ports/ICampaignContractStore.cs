@@ -30,7 +30,21 @@ public sealed record CampaignContractSnapshot(
     IReadOnlyList<string> ActivationBlockers,
     IReadOnlyDictionary<string, string>? LocalizedNames = null,
     string? Description = null,
-    bool CombinableWithCampaigns = false);
+    bool CombinableWithCampaigns = false,
+    IReadOnlyList<CampaignGiftCommitmentView>? GiftCommitments = null);
+
+/// <summary>Read-only immutable financial basis from the exact persisted revision; minor units use
+/// decimal strings to preserve all 64-bit integer values across browser JSON.</summary>
+public sealed record CampaignGiftCommitmentView(Guid CommitmentId, Guid RevisionId, Guid BenefitId,
+    Guid? GiftItemId, Guid? TierGiftId, string RowKind, Guid ReferenceOfferId, Guid? BundleId,
+    long? BundleRevision, decimal Quantity, Guid SupplierPartyId, string Authority, Guid PlanId,
+    string Market, string Currency, int SalesChannel, Guid PriceId, string UnitPriceMinor,
+    string TotalMinor, string CustomerChargeMinor, DateTimeOffset CommittedAt,
+    IReadOnlyList<CampaignGiftCommitmentShareView> Shares);
+
+/// <summary>Frozen committed funding share (not calculated from current funding intent).</summary>
+public sealed record CampaignGiftCommitmentShareView(Guid AllocationId, string PartyType, Guid? PartyId,
+    int ShareBps, string ShareAmountMinor);
 
 /// <summary>Authoring profile fields persisted with the campaign contract revision header.</summary>
 public sealed record CampaignContractProfile(IReadOnlyDictionary<string, string>? Names,
@@ -42,8 +56,8 @@ public sealed record CampaignContractTransitionResult(CampaignContractSnapshot S
 /// <summary>Store seam for the S11 frozen campaign contract aggregate.</summary>
 public interface ICampaignContractStore
 {
-    /// <summary>Reads the latest contract revision and its material terms for one campaign.</summary>
-    Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token);
+    /// <summary>Reads the latest or explicitly requested exact historical revision within the authorized campaign.</summary>
+    Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token, Guid? revisionId = null);
 
     /// <summary>
     /// Saves a complete draft document. An existing draft is rewritten in place; a non-draft latest

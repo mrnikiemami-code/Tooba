@@ -25,3 +25,7 @@ Shared exact plan precedence (benefit override vs campaign default, v2/legacy) b
 ## F04-06 — currency source correction (financial read follows)
 
 The Confirm path reads one authoritative active currency policy from Pricing's existing ICurrencyReferenceReader, validates the exact scale, authored quote identity/market/currency/channel and converts without a hard-coded ISO list or rounding away out-of-quantum price. Missing/duplicate/invalid registry or overflowing/non-integral minor units reject Confirm; existing deterministic share allocation is retained. Added registry-backed 0/2/3-decimal and missing/sub-minor rejection cases; test fixtures now supply the registry instead of production fallback. NOT_RUN. Frozen commitment API/read UI still needs completion.
+
+### F04-06 — frozen read contract
+
+Existing authorized contract GET now accepts an optional exact revisionId, scoped to the already authorized campaign (foreign/missing revision rejected). Latest and transition snapshots return persisted commitment and share facts from that revision; minor units are serialized as decimal strings to avoid browser integer truncation. No mutable Pricing reread or recomputed shares. Historical test now reads the old basis after changing the price and creating a successor, and denies a foreign campaign's revision. NOT_RUN. Frontend exact parser/presentation follows.

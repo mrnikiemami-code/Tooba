@@ -49,19 +49,23 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         GiftRowInput Row, bool IsTier);
 
     /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token)
+    public async Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token, Guid? revisionId = null)
     {
         if (scope.CampaignId == Guid.Empty || scope.CallerSellerId == Guid.Empty
-            || scope.OwnerSellerId == Guid.Empty) Invalid();
+            || scope.OwnerSellerId == Guid.Empty || revisionId == Guid.Empty) Invalid();
         await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, false, token);
-        var revision = await db.Set<CampaignContractRevision>().AsNoTracking()
-            .Where(x => x.CampaignId == campaign.CampaignId)
-            .OrderByDescending(x => x.RevisionNumber)
-            .FirstOrDefaultAsync(token);
+        var revisions = db.Set<CampaignContractRevision>().AsNoTracking()
+            .Where(x => x.CampaignId == campaign.CampaignId);
+        var revision = revisionId is { } exact
+            ? await revisions.SingleOrDefaultAsync(x => x.RevisionId == exact, token)
+            : await revisions.OrderByDescending(x => x.RevisionNumber).FirstOrDefaultAsync(token);
+        if (revisionId.HasValue && revision is null)
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
         var document = revision is null ? null : await ReadDocumentAsync(revision, token);
+        IReadOnlyList<CampaignGiftCommitmentView> commitments = revision is null ? [] : await ReadGiftCommitmentsAsync(revision.RevisionId, token);
         await tx.CommitAsync(token);
-        return ToSnapshot(campaign, revision, document);
+        return ToSnapshot(campaign, revision, document) with { GiftCommitments = commitments };
     }
 
     /// <summary>Promotion infrastructure public member.</summary>
@@ -498,8 +502,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 db.Set<CampaignGiftCommitmentShare>().AddRange(giftCommitmentShares!);
                 await db.SaveChangesAsync(token);
             }
+            var commitments = await ReadGiftCommitmentsAsync(revision.RevisionId, token);
             await tx.CommitAsync(token);
-            return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document),
+            return new CampaignContractTransitionResult(ToSnapshot(campaign, revision, document) with { GiftCommitments = commitments },
                 transition.TransitionId);
         }
         catch (Exception ex) when (ex is DbUpdateConcurrencyException
@@ -1627,6 +1632,25 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     // A null seller is also used by SingleStore. Unknown edition is intentionally fail-closed.
     private bool RequiresSellerParticipation(CommercialCampaign campaign) =>
         campaign.SellerPartyId is null && edition?.Current?.Edition != ToobaEdition.SingleStore;
+
+    private async Task<IReadOnlyList<CampaignGiftCommitmentView>> ReadGiftCommitmentsAsync(Guid revisionId,
+        CancellationToken token)
+    {
+        var headers = await db.Set<CampaignGiftCommitment>().AsNoTracking()
+            .Where(row => row.RevisionId == revisionId).OrderBy(row => row.CommitmentId).ToArrayAsync(token);
+        if (headers.Length == 0) return [];
+        var shares = await db.Set<CampaignGiftCommitmentShare>().AsNoTracking()
+            .Where(row => row.RevisionId == revisionId).OrderBy(row => row.AllocationOrder).ToArrayAsync(token);
+        var grouped = shares.ToLookup(row => row.CommitmentId);
+        return headers.Select(row => new CampaignGiftCommitmentView(row.CommitmentId, row.RevisionId,
+            row.BenefitId, row.GiftItemId, row.TierGiftId, row.RowKind, row.ReferenceOfferId, row.BundleId,
+            row.BundleRevision, row.Quantity, row.SupplierPartyId, row.Authority, row.PlanId, row.Market,
+            row.Currency, row.SalesChannel, row.PriceId, row.UnitPriceMinor.ToString(CultureInfo.InvariantCulture),
+            row.TotalMinor.ToString(CultureInfo.InvariantCulture), row.CustomerChargeMinor.ToString(CultureInfo.InvariantCulture),
+            row.CommittedAt, grouped[row.CommitmentId].Select(share => new CampaignGiftCommitmentShareView(
+                share.AllocationId, share.PartyType, share.PartyId, share.ShareBps,
+                share.ShareAmountMinor.ToString(CultureInfo.InvariantCulture))).ToArray())).ToArray();
+    }
 
     private CampaignContractSnapshot ToSnapshot(CommercialCampaign campaign,
         CampaignContractRevision? revision, CampaignContractDocument? document)

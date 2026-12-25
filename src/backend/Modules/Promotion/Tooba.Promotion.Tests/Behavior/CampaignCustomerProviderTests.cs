@@ -86,8 +86,8 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
     private sealed class FaultAfterContractSave(ICampaignContractStore inner, PromotionDbContext db) : ICampaignContractStore
     {
         public bool ReachedAfterRealSave { get; private set; }
-        public Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token) =>
-            inner.GetAsync(scope, token);
+        public Task<CampaignContractSnapshot> GetAsync(PromotionCampaignScope scope, CancellationToken token, Guid? revisionId = null) =>
+            inner.GetAsync(scope, token, revisionId);
         public async Task<CampaignContractSnapshot> SaveDraftAsync(PromotionCampaignScope scope, long expectedRevision,
             string name, DateTimeOffset from, DateTimeOffset? to, string? market, CampaignContractDocument document,
             CancellationToken token, CampaignContractProfile? profile = null)

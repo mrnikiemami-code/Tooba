@@ -88,6 +88,25 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Null(share.PartyId);
         Assert.Equal(10000, share.ShareBps);
         Assert.Equal(90000L, share.ShareAmountMinor);
+
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 90000m, "IRR", true, true);
+        var exact = await store.GetAsync(scope, default, draft.RevisionId);
+        var frozen = Assert.Single(exact.GiftCommitments!);
+        Assert.Equal(priceId, frozen.PriceId);
+        Assert.Equal("45000", frozen.UnitPriceMinor);
+        Assert.Equal("90000", frozen.TotalMinor);
+        Assert.Equal("0", frozen.CustomerChargeMinor);
+        Assert.Equal("90000", Assert.Single(frozen.Shares).ShareAmountMinor);
+        var successor = await store.SaveDraftAsync(scope, 3, "New revision", Now.AddMinutes(-1), null, "IR",
+            draft.Document!, default);
+        Assert.NotEqual(draft.RevisionId, successor.RevisionId);
+        var prior = await store.GetAsync(scope, default, draft.RevisionId);
+        Assert.Equal("90000", Assert.Single(prior.GiftCommitments!).TotalMinor);
+        Assert.Empty((await store.GetAsync(scope, default)).GiftCommitments!);
+        var foreign = Guid.NewGuid();
+        await Seed(db, foreign);
+        await ExpectCode(() => store.GetAsync(new PromotionCampaignScope(foreign, Seller), default, draft.RevisionId),
+            PromotionErrorCodes.Missing);
     }
 
     [Fact]

@@ -33,10 +33,10 @@ internal static class CampaignContractEndpoints
     }
 
     private static async Task<IResult> Get(Guid campaignId, ISender sender, CampaignCustomerAccess access,
-        ApiResponseFactory api, HttpContext context, CancellationToken token)
+        ApiResponseFactory api, HttpContext context, CancellationToken token, Guid? revisionId = null)
     {
         var authorized = await access.RequireAsync(context, campaignId, false, token);
-        return api.From(await sender.Send(new GetCampaignContractQuery(authorized.Scope.Campaign), token));
+        return api.From(await sender.Send(new GetCampaignContractQuery(authorized.Scope.Campaign, revisionId), token));
     }
 
     private static async Task<IResult> Save(Guid campaignId, SaveCampaignContractDraftBody body, ISender sender,
