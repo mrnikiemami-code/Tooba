@@ -24,10 +24,14 @@ export type CampaignReferenceSetOperands = {
 export type CampaignQualifyingQuantityOperands = {
   referenceKind: string; operator: string; value: number; upperValue?: number | null;
 };
+export type CampaignProductQuantityOperands = {
+  rows: { productId: string; requiredQuantity: number }[];
+};
 export type CampaignConditionNodeInput = {
   groupOperator: string | null; targetFact: string | null; comparisonOperator: string | null;
   includeDescendants: boolean; scalar: CampaignScalarOperands | null;
   referenceSet: CampaignReferenceSetOperands | null; qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
+  productQuantities?: CampaignProductQuantityOperands | null;
 };
 export type CampaignConditionReplacementNode = CampaignConditionNodeInput & {
   directReferenceIds?: string[] | null;
@@ -46,6 +50,7 @@ export type CampaignConditionNode = {
   scalar: CampaignScalarOperands | null; referenceSet: CampaignReferenceSetOperands | null;
   qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
   adoptedItemScopeSetId?: string | null;
+  productQuantities?: CampaignProductQuantityOperands | null;
 };
 export type CampaignConditionNodeReceipt = { node: CampaignConditionNode; revision: number };
 export type CampaignConditionNodePage = { rows: CampaignConditionNode[]; totalCount: number; revision: number };
@@ -120,6 +125,18 @@ function readQualifyingQuantity(raw: unknown): CampaignQualifyingQuantityOperand
   if (value === null) return invalid();
   return { referenceKind: str(q.referenceKind), operator: str(q.operator), value, upperValue: nullableNumber(q.upperValue) };
 }
+function readProductQuantities(raw: unknown): CampaignProductQuantityOperands {
+  const rows = array(record(raw).rows);
+  if (rows.length < 1 || rows.length > 40) return invalid();
+  const values = rows.map(value => {
+    const row = record(value);
+    const requiredQuantity = int(row.requiredQuantity);
+    if (requiredQuantity < 1 || requiredQuantity > 2147483647) return invalid();
+    return { productId: guidOf(row.productId), requiredQuantity };
+  });
+  if (new Set(values.map(row => row.productId)).size !== values.length) return invalid();
+  return { rows: values };
+}
 function readNode(raw: unknown): CampaignConditionNode {
   const n = record(raw);
   return {
@@ -130,6 +147,7 @@ function readNode(raw: unknown): CampaignConditionNode {
     selectionSetId: nullableGuid(n.selectionSetId), selectionSetRevision: nullableInt(n.selectionSetRevision),
     scalar: readScalar(n.scalar), referenceSet: readReferenceSet(n.referenceSet),
     qualifyingQuantity: readQualifyingQuantity(n.qualifyingQuantity),
+    ...(n.productQuantities != null ? { productQuantities: readProductQuantities(n.productQuantities) } : {}),
     ...(n.adoptedItemScopeSetId != null ? { adoptedItemScopeSetId: nullableGuid(n.adoptedItemScopeSetId) } : {}),
   };
 }

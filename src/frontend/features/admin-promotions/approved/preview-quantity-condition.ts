@@ -4,7 +4,7 @@
  */
 import type { PreviewConditionNode, PreviewPredicate } from "./preview-model-conditions.ts";
 import type { OwnerCondition, OwnerProductQuantity } from "./preview-owner-conditions.ts";
-import { OWNER_PRODUCT_QUANTITY_LIMIT } from "./preview-owner-conditions.ts";
+import { OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_MAX_VALUE } from "./preview-owner-conditions.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 
 export type PreviewQuantityConditionIssue =
@@ -26,8 +26,18 @@ function resolvedProducts(state: ItemScopeResolutionState | null | undefined): Q
   const { result } = state;
   if (result.status !== "valid") return null;
   if (result.productCount < 1 || result.productCount > OWNER_PRODUCT_QUANTITY_LIMIT) return null;
-  if (result.products.length !== result.productCount) return null;
+  if (result.products.length !== result.productCount || result.products.some(row => !row.productId)
+    || new Set(result.products.map(row => row.productId)).size !== result.productCount) return null;
   return result.products.map(row => ({ productId: row.productId, name: row.name }));
+}
+
+/** Exact match, independent of product ordering and display label. */
+export function previewQuantityRowsMatchScope(rows: readonly OwnerProductQuantity[],
+  state: ItemScopeResolutionState | null | undefined): boolean {
+  const products = resolvedProducts(state);
+  return products !== null && rows.length === products.length
+    && new Set(rows.map(row => row.productId)).size === rows.length
+    && rows.every(row => products.some(product => product.productId === row.productId));
 }
 
 /** U09 gate: show/add the quantity condition only for a known committed 1..40 distinct product scope. */
@@ -66,6 +76,10 @@ export function previewSyncConditionQuantities(
     if (!owner || owner.type !== "qualifyingQuantity") return predicate;
     if (!Array.isArray(owner.productQuantities) && (owner.usesItemScope || owner.refs.length > 0)) return predicate;
     if (!Array.isArray(owner.productQuantities) && providerIsLegacyAggregate(owner)) return predicate;
+    // Scope changes cannot silently discard an entered minimum. Keep the existing values
+    // for explicit repair; labels can still refresh automatically for an unchanged identity set.
+    if (Array.isArray(owner.productQuantities) && owner.productQuantities.some(row => row.quantity !== null)
+      && !previewQuantityRowsMatchScope(owner.productQuantities, state)) return predicate;
     const rows = previewQuantityRowsForProducts(products, Array.isArray(owner.productQuantities) ? owner.productQuantities : null);
     if (Array.isArray(owner.productQuantities) && JSON.stringify(rows) === JSON.stringify(owner.productQuantities)) return predicate;
     changed = true;
@@ -153,7 +167,7 @@ export function previewQuantityConditionIssues(
       issues.push("quantity-rows-out-of-sync");
       return;
     }
-    if (rows.some(row => typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1)) {
+    if (rows.some(row => typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || row.quantity > OWNER_PRODUCT_QUANTITY_MAX_VALUE)) {
       issues.push("quantity-values-missing");
     }
   };

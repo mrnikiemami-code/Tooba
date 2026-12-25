@@ -159,6 +159,7 @@ export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant"
 }
 export const OWNER_PRODUCT_QUANTITY_LIMIT = 40;
 export const OWNER_PRODUCT_QUANTITY_PAGE_SIZE = 10;
+export const OWNER_PRODUCT_QUANTITY_MAX_VALUE = 2147483647;
 
 export function ownerProductQuantitiesValid(rows: readonly OwnerProductQuantity[] | null | undefined): boolean {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > OWNER_PRODUCT_QUANTITY_LIMIT) return false;
@@ -166,7 +167,7 @@ export function ownerProductQuantitiesValid(rows: readonly OwnerProductQuantity[
   for (const row of rows) {
     if (!row || typeof row.productId !== "string" || !row.productId.trim() || seen.has(row.productId)) return false;
     seen.add(row.productId);
-    if (typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1) return false;
+    if (typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || row.quantity > OWNER_PRODUCT_QUANTITY_MAX_VALUE) return false;
   }
   return true;
 }
@@ -220,7 +221,7 @@ export function ownerConditionSummary(value: OwnerCondition, locale: string): st
   const history=family==="history"?value.history==="all"?(promotionPreviewOwnerText(locale, "allHistory")):value.history==="days"?value.days+(promotionPreviewOwnerText(locale, "pastDays")):[value.dateFrom,value.dateTo].join(" – "):"";
   const quantityKind=family==="quantity"?(value.type==="qualifyingQuantity"
     ? (Array.isArray(value.productQuantities)
-      ? value.productQuantities.map(row => `${row.productName || row.productId}: ${row.quantity ?? (promotionPreviewOwnerText(locale, "unknownValue"))}`).join(" · ")
+      ? value.productQuantities.map(row => `${row.productName || promotionPreviewOwnerText(locale, "unknownValue")}: ${row.quantity ?? (promotionPreviewOwnerText(locale, "unknownValue"))}`).join(" · ")
       : [promotionPreviewOwnerText(locale, "needsRepairLegacyCondition"),
           promotionPreviewOwnerText(locale, value.itemKind === "variant" ? "variant2" : "product")].join(" · "))
     : (value.itemKind==="product"?(promotionPreviewOwnerText(locale, "product")):(promotionPreviewOwnerText(locale, "variant2")))):"";

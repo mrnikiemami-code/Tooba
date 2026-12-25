@@ -53,11 +53,11 @@ function toServer(replacement: CampaignConditionReplacementNode): {
       nodeId, parentNodeId: parentId, depth, sortOrder: 0,
       nodeKind: node.groupOperator !== null ? "group" : "predicate",
       groupOperator: node.groupOperator,
-      predicateFact: node.qualifyingQuantity ? "qualifying_quantity" : node.scalar?.fact ?? node.referenceSet?.fact ?? node.targetFact,
-      comparisonOperator: node.qualifyingQuantity?.operator ?? node.scalar?.operator ?? node.referenceSet?.operator ?? node.comparisonOperator,
+      predicateFact: node.productQuantities ? "qualifying_product_quantities" : node.qualifyingQuantity ? "qualifying_quantity" : node.scalar?.fact ?? node.referenceSet?.fact ?? node.targetFact,
+      comparisonOperator: node.productQuantities ? "gte" : node.qualifyingQuantity?.operator ?? node.scalar?.operator ?? node.referenceSet?.operator ?? node.comparisonOperator,
       includeDescendants: node.includeDescendants, memberCount: node.directReferenceIds?.length ?? 0,
       selectionSetId: null, selectionSetRevision: null, scalar: node.scalar, referenceSet: node.referenceSet,
-      qualifyingQuantity: node.qualifyingQuantity,
+      qualifyingQuantity: node.qualifyingQuantity, productQuantities: node.productQuantities,
     };
   };
   return { root: build(replacement, null, 0), children, members };
@@ -140,7 +140,26 @@ test("F06: dynamic offer selector fails closed with an explicit code (owner-gate
   assert.ok(mapped.issues.some(issue => issue.code === "condition.dynamic-selector-unsupported"), JSON.stringify(mapped.issues));
 });
 
-test("F06: qualifying quantity fails closed with an explicit code (owner-gated shape, not dropped)", () => {
+test("F06: each of 40 distinct quantities round-trips without aggregate substitution", () => {
+  const rows = Array.from({ length: 40 }, (_, i) => ({
+    productId: `11111111-1111-4111-8111-${String(i + 1).padStart(12, "0")}`, productName: "Product", quantity: i + 1,
+  }));
+  const { leaves, issues } = roundTrip(rootGroup([
+    predicate("p1", condition("qualifyingQuantity", { operator: "gte", productQuantities: rows })),
+  ]));
+  assert.deepEqual(issues, []);
+  assert.deepEqual(leaves[0]?.ownerCondition?.productQuantities?.map(({ productId, quantity }) => ({ productId, quantity })),
+    rows.map(({ productId, quantity }) => ({ productId, quantity })));
+  for (const bad of [[], [...rows, { productId: OFFER_A, productName: "", quantity: 1 }],
+    [rows[0]!, rows[0]!], [{ ...rows[0]!, quantity: 2147483648 }], [{ ...rows[0]!, quantity: 0 }]]) {
+    const result = mapPreviewConditionTree(rootGroup([predicate("p1", condition("qualifyingQuantity", {
+      operator: "gte", productQuantities: bad,
+    }))]));
+    assert.equal(result.ok, false);
+  }
+});
+
+test("F06: historical aggregate quantity fails closed with an explicit code (not dropped)", () => {
   const mapped = mapPreviewConditionTree(rootGroup([
     predicate("p1", condition("qualifyingQuantity", { operator: "gte", from: "2" })),
   ]));

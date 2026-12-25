@@ -11,6 +11,8 @@ import type {
 import type { PreviewConditionGroup, PreviewConditionNode, PreviewPredicate } from "../approved/preview-model-conditions.ts";
 import type { OwnerCondition, OwnerConditionType, OwnerOperator, OwnerRef } from "../approved/preview-owner-conditions.ts";
 import { isGuid } from "./preview-ids.ts";
+import { normalizeGuid, isIntIn } from "./preview-contract-core.ts";
+import { OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_MAX_VALUE } from "../approved/preview-owner-conditions.ts";
 
 export type ConditionMappingIssue = { code: string; nodeId?: string };
 
@@ -185,7 +187,24 @@ function mapDirectTarget(fact: string, operator: string | null, includeDescendan
 }
 
 function mapOwnerCondition(nodeId: string, condition: OwnerCondition): LeafResult {
-  if (condition.type === "qualifyingQuantity") return { issue: "condition.qualifying-quantity-unsupported", nodeId };
+  if (condition.type === "qualifyingQuantity") {
+    if (!Array.isArray(condition.productQuantities)) return { issue: "condition.qualifying-quantity-unsupported", nodeId };
+    if (condition.operator !== "gte" || condition.itemKind !== "product" || condition.mode !== "direct"
+      || condition.usesItemScope || condition.refs.length !== 0 || condition.from !== "" || condition.to !== ""
+      || condition.includeDescendants || condition.scope !== "store" || condition.seller !== null || condition.currency !== null
+      || condition.productQuantities.length < 1 || condition.productQuantities.length > OWNER_PRODUCT_QUANTITY_LIMIT)
+      return { issue: "condition.qualifying-quantity-invalid", nodeId };
+    const rows: { productId: string; requiredQuantity: number }[] = [];
+    const seen = new Set<string>();
+    for (const row of condition.productQuantities) {
+      const productId = normalizeGuid(row?.productId);
+      if (!productId || seen.has(productId) || !isIntIn(row.quantity, 1, OWNER_PRODUCT_QUANTITY_MAX_VALUE))
+        return { issue: "condition.qualifying-quantity-invalid", nodeId };
+      seen.add(productId);
+      rows.push({ productId, requiredQuantity: row.quantity });
+    }
+    return { node: { ...conditionBlock(), productQuantities: { rows } } };
+  }
   const offer = condition.type === "offer";
   const scopeSeller = (): { sellerId: string | null } | { issue: string } => {
     if (condition.scope !== "seller") return { sellerId: null };
@@ -404,8 +423,26 @@ function reverseLeaf(
   labelOf: (id: string) => string,
 ): { condition: OwnerCondition; field: PreviewPredicate["field"]; operator: PreviewPredicate["operator"]; value: PreviewPredicate["value"] } | null {
   if (node.nodeKind !== "predicate" || node.groupOperator !== null) return null;
-  const typedCount = Number(node.qualifyingQuantity != null) + Number(node.referenceSet != null) + Number(node.scalar != null);
+  const typedCount = Number(node.productQuantities != null) + Number(node.qualifyingQuantity != null)
+    + Number(node.referenceSet != null) + Number(node.scalar != null);
   if (typedCount > 1 || (typedCount > 0 && node.includeDescendants)) return null;
+  if (node.productQuantities) {
+    if (node.predicateFact !== "qualifying_product_quantities" || node.comparisonOperator !== "gte"
+      || node.memberCount !== 0 || node.selectionSetId !== null || node.selectionSetRevision !== null
+      || node.adoptedItemScopeSetId != null || members.length !== 0) return null;
+    const condition: OwnerCondition = {
+      type: "qualifyingQuantity", operator: "gte", refs: [], mode: "direct", selector: emptySelector(),
+      includeDescendants: false, scope: "store", seller: null, history: "all", days: "", dateFrom: "", dateTo: "",
+      from: "", to: "", currency: null, weightUnit: "kg", itemKind: "product", startTime: "", endTime: "",
+      productQuantities: node.productQuantities.rows.map(row => {
+        const label = labelOf(row.productId);
+        return { productId: row.productId, productName: label === row.productId ? "" : label, quantity: row.requiredQuantity };
+      }),
+    };
+    const mapped = mapOwnerCondition(node.nodeId, condition);
+    if (!("node" in mapped) || !mapped.node.productQuantities) return null;
+    return { condition, field: "quantity", operator: "gte", value: { kind: "number", from: null, to: null } };
+  }
   if (node.qualifyingQuantity) {
     const q = node.qualifyingQuantity;
     const operator = reverseNumericOperator(q.operator);
@@ -510,7 +547,7 @@ export function fromServerConditionNodeLenient(root: CampaignConditionNode, cont
         issues.push({ code: "condition.unsupported-group-operator", nodeId: node.nodeId });
       if (node.groupOperator === "not" && children.length > 1)
         issues.push({ code: "condition.not-requires-single-child", nodeId: node.nodeId });
-      if (node.scalar || node.referenceSet || node.qualifyingQuantity || node.predicateFact !== null
+      if (node.scalar || node.referenceSet || node.qualifyingQuantity || node.productQuantities || node.predicateFact !== null
         || node.comparisonOperator !== null || node.includeDescendants)
         issues.push({ code: "condition.unsupported-server-predicate", nodeId: node.nodeId });
       const group: PreviewConditionGroup = {
