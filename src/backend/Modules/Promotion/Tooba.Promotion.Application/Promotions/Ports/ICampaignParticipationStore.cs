@@ -51,7 +51,9 @@ public sealed record CampaignParticipationConditionNode(
 
 /// <summary>Campaign scope mode for sellers: "all_items" or a persisted condition tree.</summary>
 public sealed record CampaignParticipationConditionSummary(
-    string Mode, CampaignParticipationConditionNode? Root);
+    string Mode, CampaignParticipationConditionNode? Root,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, IReadOnlyDictionary<Guid, string>>? ProductLabels = null);
 
 /// <summary>
 /// Complete immutable economic terms of the frozen S11 contract revision bound to a participation

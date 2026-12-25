@@ -152,10 +152,11 @@ test("F06 frozen typed condition values survive and missing or invalid operands 
   const map = (children: unknown[]) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
     terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], document: {},
-      conditions: { mode: "conditions", root: { kind: "group", operator: "all", memberCount: 1, children } } },
+      conditions: { mode: "conditions", productLabels: { "en-US": { [productId]: "Product A" } }, root: { kind: "group", operator: "all", memberCount: 1, children } } },
   });
   const valid = map([quantity, price]);
   assert.equal(valid?.canAccept, true);
+  assert.equal(valid?.terms?.conditions.productLabels["en-us"][productId], "Product A");
   assert.deepEqual(valid?.terms?.conditions.root?.children[0].productQuantities, quantity.productQuantities.rows);
   assert.deepEqual(valid?.terms?.conditions.root?.children[1].salePrice, price.salePrice);
   assert.equal(map([{ ...quantity, productQuantities: null }, price])?.canAccept, false);

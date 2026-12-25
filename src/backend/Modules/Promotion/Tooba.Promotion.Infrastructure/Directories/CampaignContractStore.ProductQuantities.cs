@@ -33,6 +33,38 @@ internal sealed partial class CampaignContractStore
         return result;
     }
 
+    // Frozen presentation uses the already admitted IDs only, and reads names from the
+    // owner for the configured cultures. Labels never replace identities or change economic hashes.
+    private async Task<CampaignParticipationConditionSummary> FreezeConditionProductLabelsAsync(
+        CampaignParticipationConditionSummary conditions, CancellationToken token)
+    {
+        var productIds = Enumerate(conditions.Root).Distinct().OrderBy(x => x).ToArray();
+        if (productIds.Length == 0) return conditions;
+        if (productIds.Length > PromotionProductQuantityOperands.MaximumProducts) throw ScopeRejected();
+        var registry = await languages.ListAsync(token);
+        var cultures = registry.Where(x => x.IsActive == true || x.IsDefault)
+            .Select(x => x.Culture).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (cultures.Length is < 1 or > 32) throw ScopeRejected();
+        var labels = new SortedDictionary<string, IReadOnlyDictionary<Guid, string>>(StringComparer.Ordinal);
+        foreach (var culture in cultures)
+        {
+            var names = await scopeResolver.ReadQualificationProductNamesAsync(productIds, culture, token);
+            if (names.Count == productIds.Length && names.Keys.ToHashSet().SetEquals(productIds))
+                labels.Add(culture, names);
+        }
+        if (labels.Count == 0) throw ScopeRejected();
+        return conditions with { ProductLabels = labels };
+
+        static IEnumerable<Guid> Enumerate(CampaignParticipationConditionNode? node)
+        {
+            if (node is null) yield break;
+            if (node.ProductQuantities is { } quantities)
+                foreach (var row in quantities.Rows) yield return row.ProductId;
+            foreach (var child in node.Children)
+                foreach (var id in Enumerate(child)) yield return id;
+        }
+    }
+
     // SaveDraft and Confirm use the same owner proof, inside their existing transaction.
     private async Task<PersistedScope?> RequireTypedConditionScopeAsync(CommercialCampaign campaign,
         string currency, CancellationToken token)

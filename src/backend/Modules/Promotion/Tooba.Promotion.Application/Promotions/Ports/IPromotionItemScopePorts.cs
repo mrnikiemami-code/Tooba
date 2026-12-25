@@ -108,6 +108,10 @@ public interface IPromotionItemScopeResolver
     Task<PromotionQualificationProducts> ReadQualificationProductsAsync(Guid? ownerSellerId, string? market,
         string currency, PromotionQualificationScope scope, CancellationToken token) =>
         Task.FromResult(new PromotionQualificationProducts(false, []));
+    /// <summary>Catalog-owned display names for the already proved bounded qualification product IDs.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ReadQualificationProductNamesAsync(IReadOnlyCollection<Guid> productIds,
+        string culture, CancellationToken token) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+            new Dictionary<Guid, string>());
     /// <summary>Returns complete exact Offer price membership or incomplete, stopping on the 61st unique Offer.</summary>
     Task<PromotionScopedPriceProof> ReadScopedPriceOffersAsync(Guid? ownerSellerId, string? market, string currency,
         PromotionQualificationScope scope, CancellationToken token) =>

@@ -224,6 +224,7 @@ export interface SellerParticipationConditionSummary {
   mode: string;
   root: SellerParticipationConditionNode | null;
   complete: boolean;
+  productLabels: Record<string, Record<string, string>>;
 }
 
 export interface SellerParticipationTerms {
@@ -526,12 +527,27 @@ function mapConditionNode(value: unknown, currency: string): SellerParticipation
 
 function mapConditions(value: unknown, scope: SellerParticipationScopeGroup[], currency: string): SellerParticipationConditionSummary {
   const item = asRecord(value);
-  if (!item) return { mode: "unavailable", root: null, complete: false };
+  if (!item) return { mode: "unavailable", root: null, complete: false, productLabels: {} };
   const mode = asString(readProp(item, "mode", "Mode"));
   const rawRoot = readProp(item, "root", "Root");
-  if (mode === "all_items" && rawRoot == null && scope.length === 0) return { mode, root: null, complete: true };
+  if (mode === "all_items" && rawRoot == null && scope.length === 0) return { mode, root: null, complete: true, productLabels: {} };
   const root = mode === "conditions" ? mapConditionNode(rawRoot, currency) : null;
-  return { mode, root, complete: root !== null };
+  const productIds = new Set<string>();
+  const visit = (node: SellerParticipationConditionNode) => {
+    node.productQuantities?.forEach(row => productIds.add(row.productId.toLowerCase()));
+    node.children.forEach(visit);
+  };
+  if (root) visit(root);
+  const productLabels: Record<string, Record<string, string>> = {};
+  const rawLabels = asRecord(readProp(item, "productLabels", "ProductLabels"));
+  for (const [culture, value] of Object.entries(rawLabels ?? {}).slice(0, 32)) {
+    const raw = asRecord(value);
+    if (!raw || !/^[a-zA-Z0-9-]{1,32}$/.test(culture)) continue;
+    const rows = Object.entries(raw).map(([id, title]) => [id.toLowerCase(), title] as const);
+    if (rows.length === productIds.size && rows.every(([id, title]) => productIds.has(id) && typeof title === "string" && title.trim()))
+      productLabels[culture.toLowerCase()] = Object.fromEntries(rows) as Record<string, string>;
+  }
+  return { mode, root, complete: root !== null && (productIds.size === 0 || Object.keys(productLabels).length > 0), productLabels };
 }
 
 const scopeGuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)

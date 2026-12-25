@@ -483,7 +483,7 @@ function conditionGroupLabel(operator: string | null, m: SellerParticipationMess
   }
 }
 
-function ConditionNodeView({ node, m, culture }: { node: SellerParticipationConditionNode; m: SellerParticipationMessages; culture: string }) {
+function ConditionNodeView({ node, m, culture, labels }: { node: SellerParticipationConditionNode; m: SellerParticipationMessages; culture: string; labels: Record<string, string> }) {
   const isGroup = node.kind === "group";
   const title = isGroup
     ? conditionGroupLabel(node.operator, m)
@@ -507,7 +507,7 @@ function ConditionNodeView({ node, m, culture }: { node: SellerParticipationCond
       {node.productQuantities ? (
         <ul className="mt-1 space-y-1 text-sm">
           {node.productQuantities.map(row => <li key={row.productId}>
-            {m.termsConditionProductIdentity}: <bdi className="break-all font-mono text-xs">{row.productId}</bdi>
+            {labels[row.productId.toLowerCase()] ?? m.termsConditionProductIdentity}
             {" · "}{m.termsQuantity}: {row.requiredQuantity.toLocaleString(culture)}
           </li>)}
         </ul>
@@ -520,7 +520,7 @@ function ConditionNodeView({ node, m, culture }: { node: SellerParticipationCond
       {node.children.length > 0 ? (
         <ul className="mt-2 space-y-2">
           {node.children.map((child, index) => (
-            <ConditionNodeView key={`${child.kind}-${child.fact ?? "group"}-${index}`} node={child} m={m} culture={culture} />
+            <ConditionNodeView key={`${child.kind}-${child.fact ?? "group"}-${index}`} node={child} m={m} culture={culture} labels={labels} />
           ))}
         </ul>
       ) : null}
@@ -529,14 +529,16 @@ function ConditionNodeView({ node, m, culture }: { node: SellerParticipationCond
 }
 
 function ConditionsDetails({ conditions, m, culture }: { conditions: SellerParticipationConditionSummary; m: SellerParticipationMessages; culture: string }) {
-  if (!conditions.complete) return <p role="alert" className="text-sm text-muted">{m.termsConditionMissing}</p>;
+  const labels = conditions.productLabels[culture.toLowerCase()] ?? Object.values(conditions.productLabels)[0] ?? {};
+  if (!conditions.complete && conditions.root == null) return <p role="alert" className="text-sm text-muted">{m.termsConditionMissing}</p>;
   if (conditions.mode === "all_items") {
     return <p className="text-sm text-gray-700">{m.termsConditionsAllItems}</p>;
   }
   if (conditions.root == null) return <p className="text-sm text-muted">—</p>;
   return (
     <ul className="space-y-2">
-      <ConditionNodeView node={conditions.root} m={m} culture={culture} />
+      {!conditions.complete ? <li role="alert" className="text-sm text-muted">{m.termsConditionMissing}</li> : null}
+      <ConditionNodeView node={conditions.root} m={m} culture={culture} labels={labels} />
     </ul>
   );
 }

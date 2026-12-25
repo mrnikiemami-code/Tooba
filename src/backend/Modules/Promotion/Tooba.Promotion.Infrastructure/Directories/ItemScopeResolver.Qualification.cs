@@ -6,6 +6,18 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class ItemScopeResolver
 {
+    /// <summary>Reads only the exact bounded product identities already admitted by the owning contract.</summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> ReadQualificationProductNamesAsync(
+        IReadOnlyCollection<Guid> productIds, string culture, CancellationToken token)
+    {
+        if (productIds.Count is < 1 or > PromotionProductQuantityOperands.MaximumProducts
+            || productIds.Any(id => id == Guid.Empty) || productIds.Distinct().Count() != productIds.Count
+            || string.IsNullOrWhiteSpace(culture)) Invalid();
+        var names = await catalog.GetProductNamesAsync(productIds, culture, token);
+        return names.Where(pair => productIds.Contains(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+    }
+
     /// <summary>Proves the full distinct product population or returns incomplete; stops on overflow.</summary>
     public async Task<PromotionQualificationProducts> ReadQualificationProductsAsync(Guid? ownerSellerId,
         string? market, string currency, PromotionQualificationScope scope, CancellationToken token)

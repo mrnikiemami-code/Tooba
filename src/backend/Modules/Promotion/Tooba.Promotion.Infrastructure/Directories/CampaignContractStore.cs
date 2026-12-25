@@ -433,8 +433,9 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                         references, persistedScope, token);
                     var conditionSemanticFingerprint = qualificationScope is null ? null
                         : await ReadConditionSemanticFingerprintAsync(campaign.CampaignId, token);
+                    var frozenConditions = await FreezeConditionProductLabelsAsync(persistedScope.Conditions, token);
                     await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
-                        persistedScope.Groups, persistedScope.Conditions, token, conditionSemanticFingerprint);
+                        persistedScope.Groups, frozenConditions, token, conditionSemanticFingerprint);
                     // Confirmation binds consent to the frozen contract revision number, deadline, terms
                     // fingerprint and the server-resolved recipient set; the browser supplies none of them.
                     campaign.ConfirmContract(expectedRevision, revision.RevisionNumber, responseDeadline,

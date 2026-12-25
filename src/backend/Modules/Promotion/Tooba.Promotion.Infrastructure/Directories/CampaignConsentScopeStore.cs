@@ -104,6 +104,7 @@ internal static class CampaignConsentScopeStore
         string scopeMaterial, string currency)
     {
         var quantities = new List<string>();
+        var productIds = new HashSet<Guid>();
         var prices = new List<string>();
         string Dec(decimal? amount) => amount?.ToString("0.############################", CultureInfo.InvariantCulture) ?? "-";
         bool Visit(CampaignParticipationConditionNode node)
@@ -123,6 +124,7 @@ internal static class CampaignConsentScopeStore
                     return false;
                 operands.RequireValid();
                 if (operands.Rows.Count != node.MemberCount) return false;
+                productIds.UnionWith(operands.Rows.Select(row => row.ProductId));
                 quantities.Add(string.Join(";", operands.Rows.Select(row =>
                     row.ProductId.ToString("D") + "|" + row.RequiredQuantity.ToString(CultureInfo.InvariantCulture))
                     .OrderBy(x => x, StringComparer.Ordinal)));
@@ -141,6 +143,9 @@ internal static class CampaignConsentScopeStore
         {
             if (conditions.Mode == "all_items" ? conditions.Root is not null
                 : conditions.Mode != "conditions" || conditions.Root is null || !Visit(conditions.Root)) return false;
+            if (productIds.Count > 0 && (conditions.ProductLabels is null
+                || !conditions.ProductLabels.Values.Any(map => map is not null && map.Keys.ToHashSet().SetEquals(productIds)
+                    && map.Values.All(name => !string.IsNullOrWhiteSpace(name))))) return false;
             var lines = scopeMaterial.Split('\n').Select(line => line.Split('|')).ToArray();
             // The historical material includes all rule versions, but this summary is the
             // one confirmed draft version. Do not demand superseded operands in the letter.
