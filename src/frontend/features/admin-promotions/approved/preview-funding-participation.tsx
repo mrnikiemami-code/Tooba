@@ -14,6 +14,8 @@ import type { PreviewParticipationCandidate, PreviewParticipationConsequence, Pr
 import type { PreviewCampaign } from "./preview-model.ts";
 import { PARTICIPATION_PAGE_SIZE, PARTICIPATION_ISSUE_KEYS, ROLE_KEYS, STATUS_KEYS, candidateLabel, statusTone } from "./preview-funding-labels.ts";
 import type { Messages, CandidateStatus } from "./preview-funding-labels.ts";
+import { useApprovedCatalog } from "./catalog-context.tsx";
+import { OperationalParticipationMonitor } from "./operational-participation-monitor.tsx";
 
 type Registry = ReturnType<typeof useRegistryLocale>;
 type SellerViewRow = { id: string; name: string; role: string; status: CandidateStatus | null };
@@ -125,8 +127,9 @@ export function ParticipationBlock({
   partnerOnly?: boolean;
 }) {
   void culture;
+  const catalog = useApprovedCatalog();
   const [showSellers, setShowSellers] = useState(false);
-  const requestSent = Boolean(campaign.participation?.requestSentAt && campaign.participation.requestFingerprint && campaign.participation.requestFingerprint === fingerprint);
+  const requestSent = !catalog.operational && Boolean(campaign.participation?.requestSentAt && campaign.participation.requestFingerprint && campaign.participation.requestFingerprint === fingerprint);
   // candidateTotal is the authoritative scope count for the single-rule selling roster. Only IDs
   // are sampled by the resolver; a truncated ID sample is not an unavailable roster.
   const eligibleCount = consequence.candidateTotal ?? consequence.candidates.length;
@@ -141,6 +144,9 @@ export function ParticipationBlock({
   ].filter(Boolean);
 
   if (consequence.mode !== "platform") return null;
+  if (catalog.operational && campaign.ownerSellerId == null && campaign.status !== "draft") {
+    return <OperationalParticipationMonitor campaign={campaign} messages={messages} registry={registry} fmt={fmt} />;
+  }
   return (
     <div className="min-w-0 space-y-2 rounded-ds border border-border p-2" data-testid="promotion-preview-participation">
       <h2 className="text-lg font-black text-foreground">{messages.participationTitle}</h2>

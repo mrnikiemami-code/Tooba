@@ -151,7 +151,7 @@ export function PreviewFunding({
       ) : null}
 
       {/* ——— 4) Seller participation ——— */}
-      {currentMode !== "partner" || (consequence.candidateTotal ?? consequence.candidates.length) > 0 || consequence.scopeFailed || consequence.scopeLoading || consequence.scopeUnconfigured ? <ParticipationBlock
+      {(catalog.operational && edition === "marketplace-platform" && campaign.status !== "draft") || currentMode !== "partner" || (consequence.candidateTotal ?? consequence.candidates.length) > 0 || consequence.scopeFailed || consequence.scopeLoading || consequence.scopeUnconfigured ? <ParticipationBlock
         campaign={campaign}
         consequence={consequence}
         deadlineIssues={deadlineIssues}
