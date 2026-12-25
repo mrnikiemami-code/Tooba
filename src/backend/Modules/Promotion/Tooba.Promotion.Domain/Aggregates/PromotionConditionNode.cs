@@ -12,6 +12,11 @@ public sealed class PromotionConditionNode
 {
     private PromotionConditionNode() { }
 
+    /// <summary>Per-product minimum discriminator.</summary>
+    public const string ProductQuantityFamily = "product_qty";
+    /// <summary>Per-product minimum fact, distinct from legacy aggregate.</summary>
+    public const string ProductQuantityFact = "qualifying_product_quantities";
+
 /// <summary>Promotion domain public member.</summary>
     public Guid NodeId { get; private set; }
 /// <summary>Promotion domain public member.</summary>
@@ -163,6 +168,20 @@ public sealed class PromotionConditionNode
         node.ComparisonOperator = operands.Operator;
         node.ValueAmount = operands.Value;
         node.ValueAmountUpper = operands.UpperValue;
+        return node;
+    }
+
+    /// <summary>Per-product minimums are independent of legacy aggregate thresholds or membership sets.</summary>
+    public static PromotionConditionNode CreateProductQuantities(Guid id, Guid versionId,
+        PromotionConditionNode parent, int sortOrder, PromotionProductQuantityOperands operands, DateTimeOffset now)
+    {
+        if (parent is null || operands is null) Reject();
+        operands!.RequireValid();
+        var node = Create(id, versionId, parent, sortOrder, now);
+        node.NodeKind = "predicate";
+        node.PredicateFamily = ProductQuantityFamily;
+        node.PredicateFact = ProductQuantityFact;
+        node.ComparisonOperator = "gte";
         return node;
     }
 

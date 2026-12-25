@@ -39,6 +39,43 @@ public sealed class PromotionConditionTreeCqrsTests
     }
 
     [Fact]
+    public void Product_minimums_are_distinct_typed_operands_not_aggregate_membership()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), Version, null, 0, "all", now);
+        var rows = Enumerable.Range(1, 40).Select(i => new PromotionProductQuantity(Guid.NewGuid(), i)).ToArray();
+        var valid = new PromotionProductQuantityOperands(rows);
+        var node = PromotionConditionNode.CreateProductQuantities(Guid.NewGuid(), Version, root, 0, valid, now);
+        var persisted = PromotionConditionProductQuantity.CreateRows(node, valid);
+        Assert.Equal(40, persisted.Count);
+        Assert.Equal("gte", node.ComparisonOperator);
+        Assert.Null(node.ValueAmount);
+        Assert.False(node.IsMembershipPredicate);
+        Assert.All(persisted, row => Assert.Equal(rows.Single(x => x.ProductId == row.ProductId).RequiredQuantity, row.RequiredQuantity));
+        foreach (var invalid in new[]
+        {
+            new PromotionProductQuantityOperands([]),
+            new PromotionProductQuantityOperands(rows.Append(new(Guid.NewGuid(), 1)).ToArray()),
+            new PromotionProductQuantityOperands([rows[0], rows[0]]),
+            new PromotionProductQuantityOperands([new(Guid.Empty, 1)]),
+            new PromotionProductQuantityOperands([new(Guid.NewGuid(), 0)])
+        })
+            Assert.Throws<ContractOperationException>(() => invalid.RequireValid());
+    }
+
+    [Fact]
+    public async Task Product_minimums_cannot_bypass_workspace_through_append()
+    {
+        var store = new Store();
+        var input = new PromotionConditionNodeInput(null, null, null, false,
+            ProductQuantities: new([new(Guid.NewGuid(), 1)]));
+        var result = await new AppendPromotionConditionNodeCommandHandler(store)
+            .Handle(new(Scope, Version, Parent, 7, input), default);
+        Assert.Equal(PromotionErrorCodes.CampaignValidation, result.FirstError.Code);
+        Assert.Equal(0, store.Writes);
+    }
+
+    [Fact]
     public async Task Append_uses_scope_and_expected_revision_and_read_is_independent()
     {
         var store = new Store();

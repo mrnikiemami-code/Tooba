@@ -103,6 +103,8 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
     {
         var ownerSellerId = adoptionScope.OwnerSellerId;
         if (input is null || nodes.Count >= PromotionVersion.MaxConditionNodes) Invalid();
+        // B2 must authorize the complete eligible product set before the new predicate can be written.
+        if (input.ProductQuantities is not null) Invalid();
         var children = input.Children ?? Array.Empty<PromotionConditionReplacementNode>();
         PromotionConditionNode node;
         if (input.QualifyingQuantity is { } qualifying)
@@ -246,6 +248,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
     {
         await guard.EnsureCanMutateAsync(token);
+        if (input?.ProductQuantities is not null) Invalid();
         if (db.ChangeTracker.HasChanges() || input is null) Invalid();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
@@ -358,6 +361,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
                     .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault()))
             .ToArrayAsync(token);
+        rows = await ReadProductQuantitiesAsync(rows, token);
         await tx.CommitAsync(token);
         return new(rows, total, version.Revision);
     }
@@ -390,8 +394,31 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
                     .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault()))
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        var rows = await ReadProductQuantitiesAsync([node], token);
         await tx.CommitAsync(token);
-        return node;
+        return rows[0];
+    }
+
+    private async Task<PromotionConditionNodeView[]> ReadProductQuantitiesAsync(
+        PromotionConditionNodeView[] rows, CancellationToken token)
+    {
+        var ids = rows.Where(x => x.PredicateFact == PromotionConditionNode.ProductQuantityFact)
+            .Select(x => x.NodeId).ToArray();
+        if (ids.Length == 0) return rows;
+        // Node pages contain at most 20 nodes, each with at most 40 typed operands.
+        var values = await db.Set<PromotionConditionProductQuantity>().AsNoTracking()
+            .Where(x => ids.Contains(x.NodeId)).OrderBy(x => x.NodeId).ThenBy(x => x.ProductId)
+            .Take(ids.Length * PromotionProductQuantityOperands.MaximumProducts + 1).ToArrayAsync(token);
+        if (values.Length > ids.Length * PromotionProductQuantityOperands.MaximumProducts) Invalid();
+        var byNode = values.ToLookup(x => x.NodeId);
+        return rows.Select(row =>
+        {
+            if (!ids.Contains(row.NodeId)) return row;
+            var operands = new PromotionProductQuantityOperands(byNode[row.NodeId]
+                .Select(x => new PromotionProductQuantity(x.ProductId, x.RequiredQuantity)).ToArray());
+            operands.RequireValid();
+            return row with { ProductQuantities = operands };
+        }).ToArray();
     }
 
     private async Task<PromotionVersion> RequireVersionAsync(PromotionMembershipScope scope, Guid versionId,

@@ -21,6 +21,9 @@ public sealed class AppendPromotionConditionNodeCommandHandler(IPromotionConditi
             if (r.Scope.PromotionId == Guid.Empty || r.Scope.SellerPartyId == Guid.Empty
                 || r.VersionId == Guid.Empty || r.ParentId == Guid.Empty || r.ExpectedRevision < 1 || r.Input is null)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+            // A standalone append cannot prove the full eligible product population.
+            if (r.Input.ProductQuantities is not null)
+                throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
             if (r.Input.QualifyingQuantity is { } qualifying)
             {
                 if (r.Input.GroupOperator is not null || r.Input.TargetFact is not null || r.Input.ComparisonOperator is not null
