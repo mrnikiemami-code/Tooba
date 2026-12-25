@@ -99,6 +99,7 @@ public static class CampaignContractRules
     {
         if (unitValueMinor <= 0 || awardedQuantity <= 0) Invalid();
         if (basis is not ("per_unit" or "per_package")) Invalid();
+        if (awardedQuantity > (long.MaxValue + 0.5m) / unitValueMinor) Invalid();
         var value = decimal.Round(unitValueMinor * awardedQuantity, 0, MidpointRounding.AwayFromZero);
         if (value > long.MaxValue) Invalid();
         return (long)value;
@@ -170,6 +171,7 @@ public static class CampaignContractRules
         foreach (var b in benefits)
         {
             CampaignScopedPriceMatrix.RequireShape(b, requireBinding: false);
+            if (b.RepeatStep is { } step && !CampaignQuantity.IsExactAtAnyScale(step, 6)) Invalid();
             var gifts = b.GiftItems ?? [];
             var targets = b.SetPriceTargets ?? [];
             var combos = b.CombinationItems ?? [];
@@ -194,7 +196,7 @@ public static class CampaignContractRules
                         || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                 }
                 else Invalid();
-                if (g.Quantity <= 0) Invalid();
+                if (!CampaignQuantity.IsExactAtAnyScale(g.Quantity, g.RowKind == "bundle" ? 0 : 6)) Invalid();
             }
             if (gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                     != gifts.Count(g => g.RowKind == "offer")
@@ -276,7 +278,8 @@ public static class CampaignContractRules
             else if (b.Form == Tiered)
             {
                 if (gifts.Count > 0 || targets.Count > 0 || combos.Count > 0 || shipping.Count > 0) Invalid();
-                ValidateTiers(tiers, b.TierBasis ?? "");
+                if (b.TierBasis == "quantity" && b.QuantityPrecision is not (>= 0 and <= 6)) Invalid();
+                ValidateTiers(tiers, b.TierBasis ?? "", b.QuantityPrecision);
                 foreach (var tier in tiers)
                 {
                     var componentIds = new HashSet<Guid>();
@@ -295,6 +298,7 @@ public static class CampaignContractRules
                         }
                         else Invalid();
                     }
+                    if (tier.Gifts.Count > 20) Invalid();
                     var tierGiftRowIds = new HashSet<Guid>();
                     foreach (var g in tier.Gifts)
                     {
@@ -310,7 +314,7 @@ public static class CampaignContractRules
                                 || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                         }
                         else Invalid();
-                        if (g.Quantity <= 0) Invalid();
+                        if (!CampaignQuantity.IsExactAtAnyScale(g.Quantity, g.RowKind == "bundle" ? 0 : 6)) Invalid();
                     }
                     if (tier.Gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                             != tier.Gifts.Count(g => g.RowKind == "offer")
@@ -376,7 +380,7 @@ public static class CampaignContractRules
     }
 
     /// <summary>Inclusive tier bounds must be ordered and never overlap within one benefit.</summary>
-    public static void ValidateTiers(IReadOnlyList<TierInput> tiers, string benefitBasis)
+    public static void ValidateTiers(IReadOnlyList<TierInput> tiers, string benefitBasis, short? quantityPrecision = null)
     {
         if (tiers.Count == 0) Invalid();
         decimal previousTo = -1m;
@@ -386,6 +390,9 @@ public static class CampaignContractRules
             var from = tier.Basis == "quantity" ? tier.QuantityFrom : tier.SpendFromMinor;
             var to = tier.Basis == "quantity" ? tier.QuantityTo : tier.SpendToMinor;
             if (from is null || to is null || from <= 0 || to < from) Invalid();
+            if (benefitBasis == "quantity" && (!CampaignQuantity.IsExact(from.Value, quantityPrecision ?? 6)
+                || !CampaignQuantity.IsExact(to.Value, quantityPrecision ?? 6))) Invalid();
+            if (benefitBasis == "spend" && to.Value > 9007199254740991m) Invalid();
             if (from.Value <= previousTo) Invalid();
             previousTo = to.Value;
             if (tier.Components.Count == 0 && tier.Gifts.Count == 0) Invalid();

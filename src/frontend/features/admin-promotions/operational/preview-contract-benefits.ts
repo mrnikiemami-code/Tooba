@@ -30,6 +30,7 @@ import {
 import { previewGiftItemsIssues, previewGiftRepeatTermsIssues, previewGiftV2Issues } from "../approved/preview-gift-candidates.ts";
 import {
   previewTierIsV2,
+  previewTierQuantityToScaled,
   previewTierV2Components,
   previewTierV2Mode,
   previewTierV2QuantityPrecision,
@@ -217,7 +218,9 @@ function mapTieredBenefit(
     if (from === null || to === null) {
       issues.push({ code: "benefit.tier-bounds-incomplete", detail: tier.id });
     } else if (basis === "quantity") {
-      if (!isFiniteNumber(from) || !isFiniteNumber(to) || from <= 0 || to < from) {
+      if (!isFiniteNumber(from) || !isFiniteNumber(to) || to < from
+          || previewTierQuantityToScaled(from, base.quantityPrecision ?? 0) === null
+          || previewTierQuantityToScaled(to, base.quantityPrecision ?? 0) === null) {
         issues.push({ code: "benefit.tier-bounds-invalid", detail: tier.id });
       } else {
         quantityFrom = from;

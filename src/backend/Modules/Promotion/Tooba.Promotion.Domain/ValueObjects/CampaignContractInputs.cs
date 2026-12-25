@@ -25,11 +25,17 @@ public sealed record BenefitInput(
     IReadOnlyList<string> ShippingMethods,
     IReadOnlyList<TierInput> Tiers,
     IReadOnlyList<BenefitCapInput> Caps,
-    string? SetPriceScopeMode = null, string? SetPriceScopeBinding = null);
+    string? SetPriceScopeMode = null, string? SetPriceScopeBinding = null)
+{
+    public string? RepeatStepExact => RepeatStep is { } step ? CampaignQuantity.ExactText(step) : null;
+}
 
 /// <summary>Authoring input for a typed Offer or Bundle gift row bound to a reference Offer.</summary>
 public sealed record GiftRowInput(Guid RowId, string RowKind, Guid? OfferId, Guid? BundleId,
-    long? BundleRevision, decimal Quantity);
+    long? BundleRevision, decimal Quantity)
+{
+    public string QuantityExact => CampaignQuantity.ExactText(Quantity);
+}
 
 /// <summary>Authoring input for an explicit SetPrice unit target.</summary>
 public sealed record SetPriceTargetInput(Guid TargetId, Guid OfferId, long SpecialPriceMinor, string Currency);
@@ -40,7 +46,11 @@ public sealed record CombinationItemInput(Guid CombinationItemId, Guid ProductId
 /// <summary>Authoring input for one tier and its components, gifts and caps.</summary>
 public sealed record TierInput(Guid TierId, string Basis, decimal? QuantityFrom, decimal? QuantityTo,
     long? SpendFromMinor, long? SpendToMinor, IReadOnlyList<TierComponentInput> Components,
-    IReadOnlyList<GiftRowInput> Gifts, IReadOnlyList<TierCapInput> Caps);
+    IReadOnlyList<GiftRowInput> Gifts, IReadOnlyList<TierCapInput> Caps)
+{
+    public string? QuantityFromExact => QuantityFrom is { } from ? CampaignQuantity.ExactText(from) : null;
+    public string? QuantityToExact => QuantityTo is { } to ? CampaignQuantity.ExactText(to) : null;
+}
 
 /// <summary>Authoring input for a per-tier percentage or fixed component.</summary>
 public sealed record TierComponentInput(Guid ComponentId, string ComponentKind, int? PercentageBps,

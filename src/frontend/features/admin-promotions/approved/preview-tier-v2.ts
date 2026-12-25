@@ -118,7 +118,9 @@ export function previewParseTierQuantityInput(raw: string, precision: number): P
   const digits = (integerPart === "" ? "0" : integerPart) + fractionPart.padEnd(precision, "0");
   const scaled = Number(digits);
   if (!Number.isSafeInteger(scaled) || scaled < 1) return { kind: "invalid" };
-  return { kind: "valid", value: scaled / 10 ** precision, scaled };
+  const value = scaled / 10 ** precision;
+  if (previewTierQuantityToScaled(value, precision) !== scaled) return { kind: "invalid" };
+  return { kind: "valid", value, scaled };
 }
 
 export type PreviewTierV2GiftAward = {

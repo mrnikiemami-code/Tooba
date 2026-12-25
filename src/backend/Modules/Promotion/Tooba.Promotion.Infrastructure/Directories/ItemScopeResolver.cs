@@ -849,7 +849,8 @@ internal sealed partial class ItemScopeResolver(
 
     private async Task<bool> VisitStoredDynamicAsync(Guid? ownerSellerId, ScopeContext ctx,
         PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe,
-        Func<StoredScopeCandidate, bool> visit, CancellationToken token)
+        Func<StoredScopeCandidate, bool> visit, CancellationToken token,
+        Func<IReadOnlyList<StoredScopeCandidate>, Task<bool>>? visitPage = null)
     {
         var matcher = await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
         var filter = new OfferItemScopeFilter(SellerIds: ownerSellerId is { } owner ? [owner] : null,
@@ -877,8 +878,14 @@ internal sealed partial class ItemScopeResolver(
                 x.ProductId, x.VariantId, x.SellerId, x.BrandId ?? Guid.Empty
             })).Where(x => x != Guid.Empty).Distinct().ToArray();
             var matched = await probe.ReadMatchesAsync(keys, token);
-            foreach (var candidate in candidates)
-                if (matcher.Matches(candidate, matched) && !visit(candidate)) return false;
+            if (visitPage is not null)
+            {
+                if (!await visitPage(candidates.Where(candidate => matcher.Matches(candidate, matched)).ToArray()))
+                    return false;
+            }
+            else
+                foreach (var candidate in candidates)
+                    if (matcher.Matches(candidate, matched) && !visit(candidate)) return false;
         }
         return true;
     }

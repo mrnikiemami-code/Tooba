@@ -112,6 +112,9 @@ public interface IPromotionItemScopeResolver
     Task<PromotionScopedPriceProof> ReadScopedPriceOffersAsync(Guid? ownerSellerId, string? market, string currency,
         PromotionQualificationScope scope, CancellationToken token) =>
         Task.FromResult(new PromotionScopedPriceProof(false, []));
+    /// <summary>Maximum authoritative effective decimal places across the complete eligible paid scope.</summary>
+    Task<int?> ReadQuantityPrecisionAsync(Guid? ownerSellerId, string? market, string currency,
+        PromotionQualificationScope scope, CancellationToken token) => Task.FromResult<int?>(null);
     Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token);
     Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(PromotionItemScopeSellerRosterRequest request, CancellationToken token);
     /// <summary>Complete exact distinct eligible seller set for the authored scope (confirmation recipient snapshot).</summary>

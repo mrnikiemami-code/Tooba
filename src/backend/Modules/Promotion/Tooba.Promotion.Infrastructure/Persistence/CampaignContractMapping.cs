@@ -117,7 +117,7 @@ internal static class CampaignContractMapping
             b.Property(x => x.TierBasis).HasMaxLength(16);
             b.Property(x => x.TierMode).HasMaxLength(16);
             b.Property(x => x.ReceiptMode).HasMaxLength(16);
-            b.Property(x => x.RepeatStep).HasPrecision(18, 4);
+            b.Property(x => x.RepeatStep).HasPrecision(20, 6);
             b.Property(x => x.FixedMode).HasMaxLength(24);
             b.Property(x => x.SetPriceVariant).HasMaxLength(16);
             b.Property(x => x.SetPriceScopeMode).HasMaxLength(16);
@@ -151,7 +151,7 @@ internal static class CampaignContractMapping
             b.HasKey(x => x.GiftItemId).HasName("pk_campaign_benefit_gift_items");
             b.Property(x => x.GiftItemId).ValueGeneratedNever();
             b.Property(x => x.RowKind).HasMaxLength(8).IsRequired();
-            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.Quantity).HasPrecision(20, 6);
             b.HasIndex(x => new { x.BenefitId, x.OfferId }).IsUnique().HasFilter("row_kind = 'offer'").HasDatabaseName("ux_gift_items_offer");
             b.HasIndex(x => new { x.BenefitId, x.BundleId, x.BundleRevision }).IsUnique().HasFilter("row_kind = 'bundle'").HasDatabaseName("ux_gift_items_bundle");
             b.HasIndex(x => new { x.RevisionId, x.BenefitId, x.RowOrder }).HasDatabaseName("ix_gift_items_benefit");
@@ -226,8 +226,8 @@ internal static class CampaignContractMapping
             b.HasKey(x => x.TierId).HasName("pk_campaign_benefit_tiers");
             b.Property(x => x.TierId).ValueGeneratedNever();
             b.Property(x => x.Basis).HasMaxLength(16).IsRequired();
-            b.Property(x => x.QuantityFrom).HasPrecision(18, 4);
-            b.Property(x => x.QuantityTo).HasPrecision(18, 4);
+            b.Property(x => x.QuantityFrom).HasPrecision(20, 6);
+            b.Property(x => x.QuantityTo).HasPrecision(20, 6);
             b.HasIndex(x => new { x.BenefitId, x.TierOrder }).IsUnique().HasDatabaseName("ux_benefit_tiers_benefit_order");
             b.HasIndex(x => new { x.RevisionId, x.BenefitId, x.TierOrder }).HasDatabaseName("ix_benefit_tiers_benefit");
             b.HasOne<CampaignBenefit>().WithMany().HasForeignKey(x => x.BenefitId)
@@ -271,7 +271,7 @@ internal static class CampaignContractMapping
             b.HasKey(x => x.TierGiftId).HasName("pk_campaign_benefit_tier_gifts");
             b.Property(x => x.TierGiftId).ValueGeneratedNever();
             b.Property(x => x.RowKind).HasMaxLength(8).IsRequired();
-            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.Quantity).HasPrecision(20, 6);
             b.HasIndex(x => new { x.TierId, x.OfferId }).IsUnique().HasFilter("row_kind = 'offer'").HasDatabaseName("ux_tier_gifts_offer");
             b.HasIndex(x => new { x.TierId, x.BundleId, x.BundleRevision }).IsUnique().HasFilter("row_kind = 'bundle'").HasDatabaseName("ux_tier_gifts_bundle");
             b.HasIndex(x => new { x.RevisionId, x.TierId, x.GiftOrder }).HasDatabaseName("ix_tier_gifts_tier");
@@ -379,7 +379,7 @@ internal static class CampaignContractMapping
             b.Property(x => x.Authority).HasMaxLength(16).IsRequired();
             b.Property(x => x.Market).HasMaxLength(16).IsRequired();
             b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
-            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.Quantity).HasPrecision(20, 6);
             b.HasIndex(x => x.GiftItemId).IsUnique().HasFilter("gift_item_id IS NOT NULL").HasDatabaseName("ux_gift_commitments_gift_item");
             b.HasIndex(x => x.TierGiftId).IsUnique().HasFilter("tier_gift_id IS NOT NULL").HasDatabaseName("ux_gift_commitments_tier_gift");
             b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_gift_commitments_revision");

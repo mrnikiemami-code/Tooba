@@ -116,6 +116,14 @@ const stringOf = (v: unknown): string => str(v) ? v : invalid();
 const nullableString = (v: unknown): string | null => v == null ? null : stringOf(v);
 const nullableInt = (v: unknown): number | null => v == null ? null : int(v) ? v : invalid();
 const nullableNum = (v: unknown): number | null => v == null ? null : num(v) ? v : invalid();
+// A server exact echo detects historical decimals that the numeric JSON parser cannot represent.
+// Keep such a document out of the writable editor instead of saving a rounded value.
+const nullableExactQuantity = (v: unknown, exact: unknown): number | null => {
+  const value = nullableNum(v);
+  if (exact === undefined || (value === null && exact === null)) return value;
+  if (value === null || typeof exact !== "string" || String(value) !== exact) return invalid();
+  return value;
+};
 const nullableInstant = (v: unknown): string | null => v == null ? null : instant(v) ? v : invalid();
 const array = (v: unknown): unknown[] => Array.isArray(v) ? v : invalid();
 const localeKey = /^[A-Za-z0-9_-]{1,32}$/;
@@ -147,7 +155,7 @@ function readGiftRow(raw: unknown): CampaignContractGiftRowInput {
   return {
     rowId: guidOf(g.rowId), rowKind: stringOf(g.rowKind), offerId: nullableGuid(g.offerId),
     bundleId: nullableGuid(g.bundleId), bundleRevision: nullableInt(g.bundleRevision),
-    quantity: num(g.quantity) ? g.quantity : invalid(),
+    quantity: nullableExactQuantity(g.quantity, g.quantityExact) ?? invalid(),
   };
 }
 function readSetPriceTarget(raw: unknown): CampaignContractSetPriceTargetInput {
@@ -186,8 +194,8 @@ function readTierCap(raw: unknown): CampaignContractTierCapInput {
 function readTier(raw: unknown): CampaignContractTierInput {
   const t = record(raw);
   return {
-    tierId: guidOf(t.tierId), basis: stringOf(t.basis), quantityFrom: nullableNum(t.quantityFrom),
-    quantityTo: nullableNum(t.quantityTo), spendFromMinor: nullableInt(t.spendFromMinor),
+    tierId: guidOf(t.tierId), basis: stringOf(t.basis), quantityFrom: nullableExactQuantity(t.quantityFrom, t.quantityFromExact),
+    quantityTo: nullableExactQuantity(t.quantityTo, t.quantityToExact), spendFromMinor: nullableInt(t.spendFromMinor),
     spendToMinor: nullableInt(t.spendToMinor), components: array(t.components).map(readTierComponent),
     gifts: array(t.gifts).map(readGiftRow), caps: array(t.caps).map(readTierCap),
   };
@@ -198,7 +206,7 @@ function readBenefit(raw: unknown): CampaignContractBenefitInput {
     benefitId: guidOf(b.benefitId), form: stringOf(b.form), family: nullableString(b.family),
     tierBasis: nullableString(b.tierBasis), tierMode: nullableString(b.tierMode),
     quantityPrecision: nullableInt(b.quantityPrecision), receiptMode: nullableString(b.receiptMode),
-    repeatStep: nullableNum(b.repeatStep), repeatCap: nullableInt(b.repeatCap),
+    repeatStep: nullableExactQuantity(b.repeatStep, b.repeatStepExact), repeatCap: nullableInt(b.repeatCap),
     percentageBps: nullableInt(b.percentageBps), amountMinor: nullableInt(b.amountMinor),
     fixedMode: nullableString(b.fixedMode), setPriceVariant: nullableString(b.setPriceVariant),
     setPriceScopeMode: nullableString(b.setPriceScopeMode), setPriceScopeBinding: nullableString(b.setPriceScopeBinding),

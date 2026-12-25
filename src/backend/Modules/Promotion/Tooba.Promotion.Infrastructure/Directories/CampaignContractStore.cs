@@ -197,6 +197,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             if (latest is not { IsDraft: true })
                 normalized = CampaignContractRevisionIdentity.Clone(normalized, ids.NewId);
             await RequireTypedConditionScopeAsync(campaign, normalized.Currency, token);
+            await RequireTierQuantityPrecisionAsync(campaign, normalized, token);
             normalized = await RequireScopedPriceMatrixAsync(campaign, normalized, confirming: false, token);
             var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
 
@@ -418,6 +419,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                         || deadline <= now || deadline >= revision.EffectiveFrom))
                     throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
                 var qualificationScope = await RequireTypedConditionScopeAsync(campaign, revision.Currency, token);
+                await RequireTierQuantityPrecisionAsync(campaign, document, token);
                 await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token);
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
                 if (RequiresSellerParticipation(campaign))
