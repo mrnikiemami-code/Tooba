@@ -20,6 +20,7 @@ import { useReferenceRows, offerName } from "../components/campaign-gift-rows-fi
 import { catalogReferenceLabel } from "../components/catalog-reference-display.ts";
 import { exactBundleReferenceConstraint, referenceOfferEligible } from "../api/campaign-reference-admission.ts";
 import { bundleReferenceIdentity, type PromotionReferenceRequest, type PromotionReferenceRow } from "../api/condition-reference-api.ts";
+import { giftReferenceRowEditable, type GiftReferenceEditAccess } from "./preview-gift-reference-authority.ts";
 import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
@@ -53,8 +54,8 @@ function precisionOf(item: PreviewGiftItem): number {
   return typeof precision === "number" && Number.isSafeInteger(precision) && precision >= 0 && precision <= 6 ? precision : 0;
 }
 
-function GiftQuantityInput({ item, culture, label, testId, raw, onChange, onBlur }: {
-  item: PreviewGiftItem; culture: string; label: string; testId: string; raw?: string;
+function GiftQuantityInput({ item, culture, label, testId, raw, disabled, onChange, onBlur }: {
+  item: PreviewGiftItem; culture: string; label: string; testId: string; raw?: string; disabled?: boolean;
   onChange: (text: string, quantity: number) => void; onBlur: () => void;
 }) {
   const precision = precisionOf(item);
@@ -62,7 +63,7 @@ function GiftQuantityInput({ item, culture, label, testId, raw, onChange, onBlur
   const invalid = previewGiftQuantityIssues(item).length > 0;
   return (
     <Input type="text" inputMode={precision > 0 ? "decimal" : "numeric"} dir="ltr" className="!w-20 !min-h-8 !text-center tabular-nums"
-      aria-label={label} aria-invalid={invalid ? true : undefined} data-testid={testId}
+      disabled={disabled} aria-label={label} aria-invalid={invalid ? true : undefined} data-testid={testId}
       value={raw ?? format.format(item.quantity)}
       onChange={(event) => {
         const text = event.target.value;
@@ -107,10 +108,11 @@ function mergeErrorMessage(code: string, m: ReturnType<typeof promotionPreviewMe
   }
 }
 
-export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange }: {
+export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEditAccess = "none", onChange }: {
   reward: GiftReward;
   mode: "all" | "choice";
   currency?: string;
+  giftEditAccess?: GiftReferenceEditAccess;
   onChange: (reward: PreviewReward) => void;
 }) {
   const registry = useRegistryLocale();
@@ -141,6 +143,8 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
     : sampleMode ? null : undefined;
   const referenceLane = runtime.kind === "operational" ? runtime.lane ?? "admin" : "admin";
   const referenceSellerId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
+  const mayEdit = (supplierId: string) => !catalog.operational || giftReferenceRowEditable(giftEditAccess, referenceSellerId, supplierId);
+  const maySelect = !catalog.operational || (giftEditAccess !== "none" && items.every(item => mayEdit(item.sellerId)));
   const [referencePick, setReferencePick] = useState<{ key: string; request: PromotionReferenceRequest | null | undefined } | null>(null);
   const copy = partnerReferenceMessagesFor(culture);
   const referenceRows = useReferenceRows(
@@ -186,7 +190,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
   const setBundleReferenceOffer = (key: string, picked: PromotionReferenceRow) => {
     const item = items.find(row => row.key === key && row.kind === "bundle");
     const constraint = item ? referenceConstraintFor(item) : null;
-    if (!item || !constraint || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds })) return;
+    if (!item || !mayEdit(item.sellerId) || !constraint || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds })) return;
     updateItems(items.map(row => row.key === key && row.kind === "bundle" ? { ...row, referenceOfferId: picked.id } : row));
     setReferencePick(null);
   };
@@ -214,6 +218,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
   }, [adapter, modalSource, sampleMode]);
 
   const validateSelection = (rows: readonly GiftPickerRow[]): string | null => {
+    if (!maySelect || rows.some(row => !mayEdit(row.sellerId))) return m.giftAuthorizationError;
     if (rows.length + items.filter(item => item.kind !== modalSource).length > PREVIEW_GIFT_MAX_ITEMS) return m.giftModalLimitReached;
     const candidates = rows.map(({ id: _id, ...candidate }) => candidate);
     const validation = previewGiftSelectionValidate(candidates, { fixtureAllowed: sampleMode });
@@ -222,6 +227,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
   };
 
   const confirmModal = (rows: readonly GiftPickerRow[]) => {
+    if (!maySelect || rows.some(row => !mayEdit(row.sellerId))) { setModalError(m.giftAuthorizationError); return; }
     const candidates = [...items.filter(item => item.kind !== modalSource).map(item => previewGiftCandidateFromItem(item)), ...rows.map(({ id: _id, ...candidate }) => candidate)];
     const result = previewGiftMergeSelection(items, candidates, { mode, fixtureAllowed: sampleMode });
     if (!result.ok) {
@@ -233,8 +239,10 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
     updateItems(result.items);
   };
 
-  const removeItem = (key: string) => updateItems(previewGiftRemoveItem(items, key));
+  const removeItem = (key: string) => { const item = items.find(row => row.key === key); if (item && mayEdit(item.sellerId)) updateItems(previewGiftRemoveItem(items, key)); };
   const setQuantity = (key: string, text: string, quantity: number) => {
+    const item = items.find(row => row.key === key);
+    if (!item || !mayEdit(item.sellerId)) return;
     setQuantityRaw(old => ({ ...old, [key]: text }));
     commit({ giftItems: previewGiftSetQuantity(items, key, quantity) });
   };
@@ -259,7 +267,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
               </label>
             ))}
           </div>
-          <Button type="button" tone="secondary" className="min-h-8 px-3 text-xs" data-testid="gift-select-open"
+          <Button type="button" tone="secondary" className="min-h-8 px-3 text-xs" data-testid="gift-select-open" disabled={!maySelect}
             onClick={() => { setModalError(null); setModalSource(source); }}>
             {m.giftSelectButton}
           </Button>
@@ -267,6 +275,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
       </div>
 
       <p className="text-xs text-muted">{m.giftValuationPerGiftHint}</p>
+      {!maySelect ? <p role="note" className="text-xs text-warning">{m.giftAuthorizationError}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2" data-testid="gift-pending-note">
         <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : operationalAdapter ? m.giftPendingInventoryNote : ((source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer) + " " + m.giftPendingInventoryNote)}</p>
       </div>
@@ -307,7 +316,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
                             : m.dash}
                         </span>
                         <Button type="button" tone="secondary" className="mt-1 min-h-7 px-2 text-[11px]"
-                          data-testid={`gift-reference-offer-${index}`} disabled={!constraint}
+                          data-testid={`gift-reference-offer-${index}`} disabled={!constraint || !mayEdit(item.sellerId)}
                           onClick={() => setReferencePick({ key: item.key, request: referenceRequest })}>
                           {item.referenceOfferId ? copy.contractChange : copy.contractReferenceOfferPick}
                         </Button>
@@ -321,12 +330,12 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
                   {mode === "all" ? (
                     <td className="px-2 py-1.5">
                       <GiftQuantityInput item={item} culture={culture} label={m.giftColQuantity} testId={`gift-quantity-${index}`}
-                        raw={quantityRaw[item.key]} onChange={(text, quantity) => setQuantity(item.key, text, quantity)} onBlur={() => clearQuantityRaw(item.key)} />
+                        raw={quantityRaw[item.key]} disabled={!mayEdit(item.sellerId)} onChange={(text, quantity) => setQuantity(item.key, text, quantity)} onBlur={() => clearQuantityRaw(item.key)} />
                     </td>
                   ) : null}
                   <td className="px-2 py-1.5">
                     <Button type="button" tone="ghost" className="!h-8 !min-h-8 !w-8 !p-0 text-muted hover:!text-danger hover:!bg-danger/10" data-testid={`gift-remove-${index}`}
-                      aria-label={`${m.giftRemoveAction} ${item.productTitle}`} title={m.giftRemoveAction} onClick={() => removeItem(item.key)}>
+                      disabled={!mayEdit(item.sellerId)} aria-label={`${m.giftRemoveAction} ${item.productTitle}`} title={m.giftRemoveAction} onClick={() => removeItem(item.key)}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </td>
@@ -390,7 +399,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
 
       {modalError ? <p role="alert" className="text-[11px] font-semibold text-danger" data-testid="gift-modal-error">{modalError}</p> : null}
 
-      {modalSource !== null ? (
+      {modalSource !== null && maySelect ? (
         <AppGridSelectionDialog<GiftPickerRow>
           open
           onClose={() => { setModalSource(null); setModalError(null); }}
@@ -417,7 +426,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
         />
       ) : null}
 
-      {referenceItem && referenceConstraint ? (
+      {referenceItem && referenceConstraint && mayEdit(referenceItem.sellerId) ? (
         <CampaignCatalogReferencePicker
           kind="offer" single offerPurpose="gift" requiredCurrency={currency} requiredSellerId={referenceConstraint.sellerId}
           request={referenceRequest} lane={referenceLane} sellerId={referenceSellerId}

@@ -18,6 +18,7 @@ import type {
   CampaignContractProfile,
 } from "../api/campaign-contract-api.ts";
 import type { PreviewCampaign } from "../approved/preview-model-campaign.ts";
+import { contractDefaultFunding, contractBenefitFundingOverride } from "../approved/preview-gift-reference-authority.ts";
 import type { PreviewFundingPlanV2 } from "../approved/preview-funding-model.ts";
 import { PREVIEW_FUNDING_MODES, previewFundingAllowedModes, previewFundingContextOf, previewFundingSplitOfPlan } from "../approved/preview-funding-model.ts";
 import type { PreviewFundingSplit } from "../approved/preview-model-money.ts";
@@ -40,26 +41,6 @@ export { fromServerContractSnapshot } from "./preview-contract-reverse.ts";
 export type { ContractReverseOptions, ReverseContractResult } from "./preview-contract-reverse.ts";
 export type { ContractMapperIssue, ContractMapperOptions, ContractMappingResult } from "./preview-contract-core.ts";
 export type { PreviewCampaignStatus } from "../approved/preview-model-campaign.ts";
-
-function legacyFundingToV2(
-  plan: PreviewCampaign["fundingPlan"],
-  ownerSellerId: string | null | undefined,
-): PreviewFundingPlanV2 | null {
-  if (!plan) return null;
-  const mode = plan.mode;
-  if (mode !== "platform" && mode !== "seller" && mode !== "partner" && mode !== "shared") return null;
-  return {
-    version: 2,
-    mode,
-    allocations: plan.allocations.map(row => ({
-      id: row.id,
-      partyType: row.partyType,
-      partyId: row.partyType === "platform" ? "platform" : row.partyType === "seller" ? row.partyId ?? ownerSellerId ?? "seller" : row.partyId,
-      shareBps: row.shareBps,
-      shareRaw: row.shareBps === null ? null : String(row.shareBps / 100),
-    })),
-  };
-}
 
 function mapFundingPlan(
   campaign: PreviewCampaign,
@@ -294,22 +275,15 @@ export function mapPreviewCampaignToContractDocument(
     if (mapped) benefits.push(mapped);
   }
 
-  const defaultPlan: PreviewFundingPlanV2 = campaign.fundingPlanV2
-    ?? legacyFundingToV2(campaign.fundingPlan, campaign.ownerSellerId)
-    ?? {
-      version: 2,
-      mode: "platform",
-      allocations: [{ id: "campaign-default-platform", partyType: "platform", partyId: "platform", shareBps: 10000, shareRaw: "100" }],
-    };
+  const defaultPlan = contractDefaultFunding(campaign);
   const fundingPlans: CampaignContractFundingPlanInput[] = [
     mapFundingPlan(campaign, defaultPlan, "campaign_default", null, options, issues),
   ];
   const overridesV2 = campaign.benefitFundingV2 ?? {};
-  const overridesLegacy = campaign.benefitFunding ?? {};
   for (const reward of campaign.rewards) {
     const benefitId = benefitIdByReward.get(reward.id);
     if (!benefitId) continue;
-    const override = overridesV2[reward.id] ?? legacyFundingToV2(overridesLegacy[reward.id], campaign.ownerSellerId);
+    const override = contractBenefitFundingOverride(campaign, reward.id);
     if (!override) continue;
     fundingPlans.push(mapFundingPlan(campaign, override, "benefit_override", benefitId, options, issues));
   }

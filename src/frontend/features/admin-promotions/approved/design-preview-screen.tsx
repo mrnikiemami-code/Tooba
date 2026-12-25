@@ -716,6 +716,7 @@ export function PromotionDesignPreviewScreen({
               {screen === "rewards" ? (
                 <PreviewBenefitsWorkspace
                   rewards={draft.rewards}
+                  fundingCampaign={draft}
                   condition={draft.condition}
                   currency={draft.currencyCode ?? ""}
                   currencyLabel={currencyLabel}

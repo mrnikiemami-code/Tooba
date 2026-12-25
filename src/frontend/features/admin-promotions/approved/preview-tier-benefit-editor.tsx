@@ -85,8 +85,9 @@ function QuantityBoundInput({
   );
 }
 
-export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyDecimals = 0, itemScope, scopeState, onChange, onInvalidChange }: {
+export function PreviewTierBenefitEditor({ reward, giftEditAccess = "none", currencyLabel = "", currencyDecimals = 0, itemScope, scopeState, onChange, onInvalidChange }: {
   reward: TierReward;
+  giftEditAccess?: import("./preview-gift-reference-authority.ts").GiftReferenceEditAccess;
   currencyLabel?: string;
   currencyDecimals?: number;
   itemScope?: PreviewItemScope;
@@ -101,7 +102,9 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
   const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: true, maximumFractionDigits: 6 }), [culture]);
   const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
-  const { giftSelectionAdapter } = useApprovedCatalog();
+  const { giftSelectionAdapter, operational } = useApprovedCatalog();
+  // Tier gift supplier identity is not yet carried by the authoritative F06 mixed-row model.
+  const mayEditGift = !operational || giftEditAccess === "all";
   const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(giftSelectionAdapter), [giftSelectionAdapter]);
   const v2 = previewTierIsV2(reward);
   const basis: PreviewTierV2Basis = previewTierV2Basis(reward);
@@ -477,7 +480,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                       <div className="space-y-1.5" data-testid="tier-gifts-section">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold text-foreground">{m.tierGiftSection}</span>
-                          <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid="tier-add-gift" onClick={() => setGiftModalOpen(true)}>{m.tierAddGift}</Button>
+                          <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid="tier-add-gift" disabled={!mayEditGift} onClick={() => setGiftModalOpen(true)}>{m.tierAddGift}</Button>
                         </div>
                         <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-[11px] text-warning" data-testid="tier-gift-pending-note">
                           {m.tierGiftPendingShort}
@@ -494,11 +497,11 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                                   </div>
                                   <label className="flex items-center gap-1">
                                     <span className="sr-only">{m.tierGiftQuantityLabel}</span>
-                                    <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 !text-center tabular-nums" aria-label={m.tierGiftQuantityLabel} data-testid="tier-gift-qty"
+                                    <Input type="text" inputMode="numeric" dir="ltr" className="!w-20 !min-h-9 !text-center tabular-nums" aria-label={m.tierGiftQuantityLabel} data-testid="tier-gift-qty" disabled={!mayEditGift}
                                       value={gift.giftQty == null ? "" : fmtInt.format(gift.giftQty)} placeholder={m.dash}
                                       onChange={(event) => { const parsed = parsePreviewTierInteger(event.target.value); if (parsed !== undefined) writeGiftQty(tier.id, offerId, parsed); }} />
                                   </label>
-                                  <Button type="button" tone="ghost" className="min-h-9 px-2 text-xs text-danger" data-testid="tier-gift-remove" onClick={() => removeGift(tier.id, offerId)}>{m.tierGiftRemove}</Button>
+                                  <Button type="button" tone="ghost" className="min-h-9 px-2 text-xs text-danger" data-testid="tier-gift-remove" disabled={!mayEditGift} onClick={() => removeGift(tier.id, offerId)}>{m.tierGiftRemove}</Button>
                                 </div>
                               );
                             })}
@@ -532,7 +535,7 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
           <Button type="button" tone="secondary" data-testid="tier-delete-cancel" onClick={() => setDeleteConfirm(null)}>{m.tierBasisSwitchCancel}</Button>
           <Button type="button" tone="danger" data-testid="tier-delete-confirm" onClick={confirmDelete}>{m.tierRemove}</Button>
         </>} />
-      {giftModalOpen ? (
+      {giftModalOpen && mayEditGift ? (
         <AppGridSelectionDialog<GiftPickerRow>
           open
           onClose={() => setGiftModalOpen(false)}

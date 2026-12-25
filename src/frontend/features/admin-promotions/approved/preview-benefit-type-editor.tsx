@@ -50,9 +50,10 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, currencyDecimals = 0, edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
+  type, reward, currency, currencyLabel, currencyDecimals = 0, giftEditAccess = "none", edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
 }: {
   type: PreviewBenefitUiType;
+  giftEditAccess?: import("./preview-gift-reference-authority.ts").GiftReferenceEditAccess;
   reward: PreviewReward;
   currency: string;
   currencyLabel: string;
@@ -125,7 +126,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "tiered" && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")) {
     return (
       <div data-testid="benefit-editor-tiered">
-        <PreviewTierBenefitEditor reward={reward} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} itemScope={itemScope} scopeState={scopeState} onInvalidChange={onMoneyInvalidChange} onChange={update} />
+        <PreviewTierBenefitEditor reward={reward} giftEditAccess={giftEditAccess} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} itemScope={itemScope} scopeState={scopeState} onInvalidChange={onMoneyInvalidChange} onChange={update} />
       </div>
     );
   }
@@ -135,7 +136,7 @@ export function PreviewBenefitTypeEditor({
     return (
       <div data-testid={`benefit-editor-${type}`}>
         {previewGiftIsV2(reward.design) ? (
-          <PreviewUnifiedGiftFields reward={reward} mode={mode} currency={currency} onChange={update} />
+          <PreviewUnifiedGiftFields reward={reward} mode={mode} currency={currency} giftEditAccess={giftEditAccess} onChange={update} />
         ) : (
           <PreviewLegacyGiftReadonly reward={reward} mode={mode} onChange={update} />
         )}

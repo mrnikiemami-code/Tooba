@@ -29,6 +29,8 @@ import { previewCombinationRowsValid, previewFixedCombinationAvailability, previ
 import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
 import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
+import { giftReferenceEditAccess, type GiftFundingCampaign } from "./preview-gift-reference-authority.ts";
+import { previewFundingContextOf } from "./preview-funding-model.ts";
 import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 type PreviewSelectionStale = {
@@ -84,9 +86,10 @@ const TYPE_DESC_KEYS = {
 const ICONS = { percentage: Percent, fixed: CircleDollarSign, "set-price": Tag, tiered: Layers, "gift-product": Gift, "gift-bundle": Gift, "gift-choice": Gift, shipping: Truck, cashback: Wallet, loyalty: Star } as const;
 
 export function PreviewBenefitsWorkspace({
-  rewards, condition, currency, currencyLabel, currencyDecimals = 0, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState, onEditorInvalidChange,
+  rewards, fundingCampaign, condition, currency, currencyLabel, currencyDecimals = 0, edition, locale, messages, onChange, onDelete, sellerId, itemScope, onItemScopeChange, scopeState, onEditorInvalidChange,
 }: {
   rewards: readonly PreviewReward[];
+  fundingCampaign?: GiftFundingCampaign;
   condition: PreviewConditionNode;
   currency: string;
   currencyLabel: string;
@@ -490,6 +493,10 @@ export function PreviewBenefitsWorkspace({
                       matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} onChange={patchDraft} onMoneyInvalidChange={setMoneyInvalid} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
                       scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
+                      giftEditAccess={!operational ? "all" : fundingCampaign && runtime.kind === "operational" && request
+                        ? giftReferenceEditAccess(fundingCampaign, dialog.draft.id,
+                          previewFundingContextOf(edition, fundingCampaign.ownerSellerId, false, true), lane, runtime.sellerId)
+                        : "none"}
                       itemScope={itemScope} sellerPreviewId={sellerId ?? null} scopeState={scopeState} />
                   )}
                 </div>
