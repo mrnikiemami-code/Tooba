@@ -15,6 +15,7 @@ export type PromotionReferenceOfferMeta = {
   saleCapable?: boolean;
   quantityPrecision?: number;
   quantityStep?: number | null;
+  giftAvailableQuantity?: number | null;
 };
 export type PromotionReferenceBundleComponent = { offerId: string; quantity: number; sellerPartyId: string };
 export type PromotionReferenceBundleMeta = {
@@ -116,6 +117,8 @@ export function mapPromotionReferencePage(payload: unknown, offer = false, exact
     if (status) offerMeta.status = status;
     if (typeof row.giftCapable === "boolean") offerMeta.giftCapable = row.giftCapable;
     if (typeof row.saleCapable === "boolean") offerMeta.saleCapable = row.saleCapable;
+    if (typeof row.giftAvailableQuantity === "number" && Number.isFinite(row.giftAvailableQuantity) && row.giftAvailableQuantity >= 0)
+      offerMeta.giftAvailableQuantity = row.giftAvailableQuantity;
     if (row.unitQuantityMetadataAvailable === true && typeof row.unitQuantityDecimalPlaces === "number"
       && Number.isSafeInteger(row.unitQuantityDecimalPlaces) && row.unitQuantityDecimalPlaces >= 0 && row.unitQuantityDecimalPlaces <= 6
       && (row.unitQuantityStep == null || (typeof row.unitQuantityStep === "number" && Number.isFinite(row.unitQuantityStep) && row.unitQuantityStep > 0))) {

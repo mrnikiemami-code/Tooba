@@ -27,7 +27,8 @@ public sealed record SellerOfferListItem(
     string? OfferRevision = null,
     bool SaleCapable = true,
     bool GiftCapable = false,
-    bool UnitQuantityMetadataAvailable = false);
+    bool UnitQuantityMetadataAvailable = false,
+    decimal? GiftAvailableQuantity = null);
 
 /// <summary>
 /// جزئیات Offer فروشنده با زمینهٔ فقط‌خواندنی Catalog.
@@ -100,6 +101,9 @@ public sealed record SellerOfferDetailPage(
 
     /// <summary>True only when quantity precision/step was read from the actual Catalog product.</summary>
     public bool UnitQuantityMetadataAvailable { get; init; }
+
+    /// <summary>Current Inventory-owned gift stock; null means unknown, not fabricated zero.</summary>
+    public decimal? GiftAvailableQuantity { get; init; }
 
     /// <summary>Whether the same Offer identity is enabled as a gift.</summary>
     public bool GiftCapable { get; init; }

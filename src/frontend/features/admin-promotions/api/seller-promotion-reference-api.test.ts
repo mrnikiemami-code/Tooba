@@ -297,3 +297,17 @@ test("F04-02 seller Offer reads reject absent owner, missing identity, and forei
     await assert.rejects(loadSellerReferencePage("offer", "", 1, undefined, "gift", page.request, { sellerId: SELLER }), /reference-unavailable/);
   }
 });
+
+test("F04-04 temporary insufficient bundle component stock stays authorized but unavailable", async () => {
+  const { request } = recorder(path => path.startsWith("/v1/seller/catalog/bundles/references")
+    ? json({ items: [bundleRow(2)], totalCount: 1 })
+    : json({ offerId: id(2), sellerPartyId: SELLER, productTitle: "Component", status: "Active",
+      giftCapable: true, saleCapable: false, giftAvailableQuantity: 0, unitQuantityMetadataAvailable: true,
+      unitQuantityDecimalPlaces: 0 }));
+  const adapter = createOperationalGiftSelectionAdapter(request, { lane: "seller", sellerId: SELLER });
+  const page = await adapter.readPage({ source: "bundle", search: "", page: 1, pageSize: 20 });
+  assert.equal(page.total, 1);
+  assert.equal(page.rows[0]?.authorization, "authorized");
+  assert.equal(page.rows[0]?.availability, "unavailable");
+  assert.equal(adapter.validateSelection(page.rows).ok, true);
+});

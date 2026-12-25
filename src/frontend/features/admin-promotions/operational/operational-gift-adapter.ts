@@ -1,8 +1,8 @@
 /**
  * Server-backed adapter for the approved unified gift editor and tiered gift picker.
  * Offer candidates come from the authoritative gift-capable Offer reference contract;
- * Bundle candidates come from versioned Catalog bundle references. Inventory availability
- * is not connected, so every candidate is honestly marked "unknown".
+ * Bundle candidates come from versioned Catalog references and exact component Offer facts.
+ * Availability is a current observation, not reservation or confirmation authority.
  */
 import {
   loadPromotionReferencePage, loadBundleReferenceRevisions, PROMOTION_REFERENCE_PAGE_SIZE,
@@ -54,7 +54,7 @@ function offerCandidateOf(row: PromotionReferenceRow): PreviewGiftOfferCandidate
     quantityStep: meta.quantityStep ?? null,
     quantityMetadataPending: meta.quantityPrecision === undefined,
     authorization: "authorized",
-    availability: "unknown",
+    availability: meta.giftAvailableQuantity == null ? "unknown" : meta.giftAvailableQuantity >= 1 ? "available" : "unavailable",
   };
 }
 
@@ -76,6 +76,15 @@ function bundleCandidateOf(row: PromotionReferenceRow, facts: ReadonlyMap<string
     && referenceIdentity(fact.price?.sellerId ?? "") === referenceIdentity(sellerId));
   const authorization = !supported ? "unauthorized" : authorized ? "authorized"
     : componentFacts.some(fact => fact?.source === "reference") ? "unauthorized" : "pending";
+  const components = bundle.components.map(component => {
+    const fact = facts.get(referenceIdentity(component.offerId));
+    const available = fact?.offer?.giftAvailableQuantity;
+    const availability = authorization !== "authorized" || available == null ? "unknown" as const
+      : available >= component.quantity ? "available" as const : "unavailable" as const;
+    return { offerId: component.offerId, quantity: component.quantity, availability };
+  });
+  const availability = components.some(component => component.availability === "unavailable") ? "unavailable"
+    : components.every(component => component.availability === "available") ? "available" : "unknown";
   return {
     kind: "bundle",
     key: previewGiftBundleKey(row.id, revision),
@@ -87,12 +96,8 @@ function bundleCandidateOf(row: PromotionReferenceRow, facts: ReadonlyMap<string
     sellerName: bundle.sellerLabel?.trim() || componentFacts.find(fact => fact?.offer?.sellerLabel && referenceIdentity(fact.price?.sellerId ?? "") === referenceIdentity(sellerId))?.offer?.sellerLabel || sellerId,
     capability: "gift-only",
     authorization,
-    availability: "unknown",
-    components: bundle.components.map((component) => ({
-      offerId: component.offerId,
-      quantity: component.quantity,
-      availability: "unknown" as const,
-    })),
+    availability,
+    components,
     provenance: { bundleRevisionRef: row.id + "@" + String(revision) },
   };
 }

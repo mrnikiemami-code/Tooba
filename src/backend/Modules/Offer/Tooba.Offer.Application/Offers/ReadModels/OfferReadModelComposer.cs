@@ -33,7 +33,7 @@ public sealed class OfferReadModelComposer(
     IOfferPriceHistoryReader priceHistory,
     IClock clock,
     ICurrentStoreCommerceContext? storeCommerce = null,
-    ICurrentCommerceContext? commerce = null)
+    ICurrentCommerceContext? commerce = null, IInventoryAvailabilityGateway? giftInventory = null)
 {
     private string? Market => storeCommerce?.Current?.Market;
     private string? Currency => storeCommerce?.Current?.DefaultCurrency;
@@ -59,6 +59,7 @@ public sealed class OfferReadModelComposer(
             }
         }
         var stocks = await inventory.GetAvailabilityAsync(offerIds, cancellationToken);
+        var giftStocks = await ReadGiftStocksAsync(offers, cancellationToken);
         var sellerNames = await parties.GetDisplayNamesAsync(
             offers.Select(x => x.SellerPartyId).Distinct().ToArray(), cancellationToken);
         return offers.Select(offer =>
@@ -82,7 +83,8 @@ public sealed class OfferReadModelComposer(
                 OfferRevision: offer.UpdatedAt.ToString("O"),
                 SaleCapable: offer.SaleCapable,
                 GiftCapable: offer.GiftCapable,
-                UnitQuantityMetadataAvailable: product is not null);
+                UnitQuantityMetadataAvailable: product is not null,
+                GiftAvailableQuantity: GiftStockOf(offer, giftStocks));
         }).ToArray();
     }
 
@@ -96,6 +98,7 @@ public sealed class OfferReadModelComposer(
                 (SalesChannel)(int)offer.Channel, Currency!, clock.UtcNow, null, null, null), cancellationToken)
             : null;
         var stocks = await inventory.GetAvailabilityAsync([offer.OfferId], cancellationToken);
+        var giftStocks = await ReadGiftStocksAsync([offer], cancellationToken);
         stocks.TryGetValue(offer.OfferId, out var stock);
         var seller = await parties.FindByIdAsync(offer.SellerPartyId, cancellationToken);
         var options = returnPolicies.Options;
@@ -163,9 +166,32 @@ public sealed class OfferReadModelComposer(
         {
             SaleCapable = offer.SaleCapable,
             UnitQuantityMetadataAvailable = product is not null,
+            GiftAvailableQuantity = GiftStockOf(offer, giftStocks),
             GiftCapable = offer.GiftCapable,
         };
     }
+
+    private async Task<IReadOnlyDictionary<Guid, InventoryAvailability>> ReadGiftStocksAsync(
+        IReadOnlyList<SellerOffer> offers, CancellationToken token)
+    {
+        var ids = offers.Where(offer => offer.GiftCapable
+            && offer.Status == Tooba.Offer.Domain.ValueObjects.OfferStatus.Active).Select(offer => offer.OfferId).ToArray();
+        if (giftInventory is null || ids.Length == 0) return new Dictionary<Guid, InventoryAvailability>();
+        try
+        {
+            return await giftInventory.GetAvailabilityBatchAsync(ids, token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // Unavailable inventory is not zero stock or permission to award. Keep authoring read-only facts.
+            return new Dictionary<Guid, InventoryAvailability>();
+        }
+    }
+
+    private static decimal? GiftStockOf(SellerOffer offer, IReadOnlyDictionary<Guid, InventoryAvailability> stocks) =>
+        offer.GiftCapable && offer.Status == Tooba.Offer.Domain.ValueObjects.OfferStatus.Active
+        && stocks.TryGetValue(offer.OfferId, out var stock) && stock is not null && stock.OfferId == offer.OfferId
+        && stock.CatalogVariantId == offer.CatalogVariantId && stock.Available >= 0m ? stock.Available : null;
 
     /// <summary>Creates the canonical seller-scoped not-found failure.</summary>
     public static Result<T> NotFound<T>() =>

@@ -36,7 +36,7 @@ function offerRow(id: string, fields: {
   productTitle?: string; variantLabel?: string; sellerLabel?: string; sellerSku?: string;
   status?: string; amount: unknown; currency?: string; sellerId: string;
   giftCapable?: boolean; saleCapable?: boolean; quantityMetadataAvailable?: boolean;
-  quantityPrecision?: unknown; quantityStep?: unknown;
+  quantityPrecision?: unknown; quantityStep?: unknown; giftAvailableQuantity?: unknown;
 }): PromotionReferenceRow {
   const label = offerLabel(fields);
   const meta: PromotionReferenceOfferMeta = {};
@@ -47,6 +47,8 @@ function offerRow(id: string, fields: {
   if (fields.status) meta.status = fields.status;
   if (fields.giftCapable !== undefined) meta.giftCapable = fields.giftCapable;
   if (fields.saleCapable !== undefined) meta.saleCapable = fields.saleCapable;
+  if (typeof fields.giftAvailableQuantity === "number" && Number.isFinite(fields.giftAvailableQuantity) && fields.giftAvailableQuantity >= 0)
+    meta.giftAvailableQuantity = fields.giftAvailableQuantity;
   if (fields.quantityMetadataAvailable === true && typeof fields.quantityPrecision === "number"
       && Number.isSafeInteger(fields.quantityPrecision) && fields.quantityPrecision >= 0 && fields.quantityPrecision <= 6
       && (fields.quantityStep == null || (typeof fields.quantityStep === "number" && Number.isFinite(fields.quantityStep) && fields.quantityStep > 0))) {
@@ -107,6 +109,7 @@ async function loadSellerOfferPage(search: string, page: number, purpose: Promot
       quantityMetadataAvailable: flag(prop(item, "unitQuantityMetadataAvailable", "UnitQuantityMetadataAvailable")),
       quantityPrecision: prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
       quantityStep: prop(item, "unitQuantityStep", "UnitQuantityStep"),
+      giftAvailableQuantity: prop(item, "giftAvailableQuantity", "GiftAvailableQuantity"),
     });
   });
   if (new Set(rows.map(row => row.id.toLowerCase())).size !== rows.length) throw new Error("reference-unavailable");
@@ -142,6 +145,7 @@ async function loadSellerOfferById(ids: readonly string[], request: PromotionRef
       quantityMetadataAvailable: flag(prop(item, "unitQuantityMetadataAvailable", "UnitQuantityMetadataAvailable")),
       quantityPrecision: prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
       quantityStep: prop(item, "unitQuantityStep", "UnitQuantityStep"),
+      giftAvailableQuantity: prop(item, "giftAvailableQuantity", "GiftAvailableQuantity"),
     }));
   }
   return { rows, total: rows.length, source: "reference" };

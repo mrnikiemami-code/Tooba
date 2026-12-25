@@ -205,6 +205,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEdit
     { id: "type", header: m.giftColTypeLabel, accessor: (row) => row.kind === "bundle" ? m.giftTypeBundle : m.giftTypeOffer, width: 110, minWidth: 80, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "variant", header: m.giftColVariant, accessor: (row) => row.variantLabel || m.dash, width: 170, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "seller", header: m.giftColSeller, accessor: (row) => catalogReferenceLabel(row.sellerName, row.sellerId, copy.contractReferenceUnavailable), width: 170, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
+    { id: "stock", header: m.giftStockColumn, accessor: row => row.availability === "available" ? m.giftStockAvailable : row.availability === "unavailable" ? m.giftStockUnavailable : m.giftStockUnknown, width: 120, minWidth: 100, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
     { id: "capability", header: m.giftCapabilityColumn, accessor: (row) => row.capability === "gift-only" ? m.tierGiftCapabilityGiftOnly : m.tierGiftCapabilityBoth, width: 150, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
   ], [m, copy]);
 
@@ -277,7 +278,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEdit
       <p className="text-xs text-muted">{m.giftValuationPerGiftHint}</p>
       {!maySelect ? <p role="note" className="text-xs text-warning">{m.giftAuthorizationError}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2" data-testid="gift-pending-note">
-        <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : operationalAdapter ? m.giftPendingInventoryNote : ((source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer) + " " + m.giftPendingInventoryNote)}</p>
+        <p role="note" className="min-w-0 flex-1 text-xs text-warning">{sampleMode ? m.giftDesignSampleNote : operationalAdapter ? m.giftStockReadNote : ((source === "bundle" ? m.giftModalPendingBundle : m.giftModalPendingOffer) + " " + m.giftPendingInventoryNote)}</p>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-border" data-testid="gift-selected-table-wrap">
