@@ -7,7 +7,7 @@
 import type { CampaignConditionNode } from "../api/campaign-condition-api.ts";
 import type { CampaignContractSnapshot } from "../api/campaign-contract-api.ts";
 import {
-  loadPromotionReferencePage,
+  loadPromotionReferencePage, loadBundleReferenceRevisions, bundleReferenceIdentity,
   type PromotionOfferPurpose,
   type PromotionPagedReferenceKind,
   type PromotionReferenceRow,
@@ -69,6 +69,14 @@ export async function loadReferenceRows(
   return map;
 }
 
+/** Exact revision metadata is keyed separately from current Catalog reference rows. */
+export async function loadHistoricalBundleRows(keys: readonly string[], request: PromotionReferenceRequest, options: ReferenceReadOptions): Promise<Map<string, PromotionReferenceRow>> {
+  try {
+    const rows = await loadBundleReferenceRevisions(keys, request, options.lane, options.sellerId);
+    return new Map(rows.map(row => [bundleReferenceIdentity(row.id, row.bundle?.bundleRevision), row]));
+  } catch { return new Map(); }
+}
+
 export function buildReferenceLookup(parts: Omit<ReferenceLookup, "labelOf">): ReferenceLookup {
   const empty = new Map<string, PromotionReferenceRow>();
   const pick = (map: Map<string, PromotionReferenceRow>, id: string): PromotionReferenceRow | undefined =>
@@ -112,15 +120,21 @@ export function collectCampaignBundleIds(campaign: PreviewCampaign): string[] {
 }
 
 export function collectContractReferences(contract: CampaignContractSnapshot, out: {
-  offers: Set<string>; products: Set<string>; bundles: Set<string>;
+  offers: Set<string>; products: Set<string>; bundles: Set<string>; bundleRevisions?: Set<string>;
 }): void {
   const document = contract.document;
   if (!document) return;
+  const addBundle = (id: string | null, revision: number | null) => {
+    if (!id || !isGuid(id)) return;
+    out.bundles.add(id);
+    const key = bundleReferenceIdentity(id, revision);
+    if (key) out.bundleRevisions?.add(key);
+  };
   for (const benefit of document.benefits) {
-    if (benefit.bundleId && isGuid(benefit.bundleId)) out.bundles.add(benefit.bundleId);
+    addBundle(benefit.bundleId, benefit.bundleRevision);
     for (const gift of benefit.giftItems) {
       if (gift.offerId && isGuid(gift.offerId)) out.offers.add(gift.offerId);
-      if (gift.bundleId && isGuid(gift.bundleId)) out.bundles.add(gift.bundleId);
+      addBundle(gift.bundleId, gift.bundleRevision);
     }
     for (const target of benefit.setPriceTargets) {
       if (isGuid(target.offerId)) out.offers.add(target.offerId);
@@ -131,7 +145,7 @@ export function collectContractReferences(contract: CampaignContractSnapshot, ou
     for (const tier of benefit.tiers) {
       for (const gift of tier.gifts) {
         if (gift.offerId && isGuid(gift.offerId)) out.offers.add(gift.offerId);
-        if (gift.bundleId && isGuid(gift.bundleId)) out.bundles.add(gift.bundleId);
+        addBundle(gift.bundleId, gift.bundleRevision);
       }
     }
   }

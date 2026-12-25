@@ -19,7 +19,7 @@ import { CampaignCatalogReferencePicker } from "../components/campaign-catalog-r
 import { useReferenceRows, offerName } from "../components/campaign-gift-rows-field.tsx";
 import { catalogReferenceLabel } from "../components/catalog-reference-display.ts";
 import { exactBundleReferenceConstraint, referenceOfferEligible } from "../api/campaign-reference-admission.ts";
-import type { PromotionReferenceRequest, PromotionReferenceRow } from "../api/condition-reference-api.ts";
+import { bundleReferenceIdentity, type PromotionReferenceRequest, type PromotionReferenceRow } from "../api/condition-reference-api.ts";
 import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
@@ -139,14 +139,17 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
   const referenceRequest: PromotionReferenceRequest | null | undefined = catalog.operational
     ? runtime.kind === "operational" ? runtime.request : null
     : sampleMode ? null : undefined;
+  const referenceLane = runtime.kind === "operational" ? runtime.lane ?? "admin" : "admin";
+  const referenceSellerId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
   const [referencePick, setReferencePick] = useState<{ key: string; request: PromotionReferenceRequest | null | undefined } | null>(null);
   const copy = partnerReferenceMessagesFor(culture);
   const referenceRows = useReferenceRows(
     items.map(item => item.referenceOfferId ?? ""),
-    items.map(item => item.kind === "bundle" ? item.bundleId ?? "" : ""), referenceRequest);
+    items.map(item => item.kind === "bundle" ? bundleReferenceIdentity(item.bundleId, item.bundleRevision) : ""),
+    referenceRequest, referenceLane, referenceSellerId);
   const referenceConstraintFor = (item: PreviewGiftItem) =>
     referenceRequest !== null && item.kind === "bundle" && item.bundleId && item.components?.length
-      ? exactBundleReferenceConstraint(referenceRows[item.bundleId.toLowerCase()], {
+      ? exactBundleReferenceConstraint(referenceRows[bundleReferenceIdentity(item.bundleId, item.bundleRevision)], {
         bundleId: item.bundleId, revision: item.bundleRevision, currency, sellerId: item.sellerId, components: item.components,
       }) : null;
   const referenceItem = referencePick && referencePick.request === referenceRequest
@@ -417,7 +420,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange
       {referenceItem && referenceConstraint ? (
         <CampaignCatalogReferencePicker
           kind="offer" single offerPurpose="gift" requiredCurrency={currency} requiredSellerId={referenceConstraint.sellerId}
-          request={referenceRequest}
+          request={referenceRequest} lane={referenceLane} sellerId={referenceSellerId}
           title={copy.contractReferenceOfferPick}
           includeIds={referenceConstraint.includeIds}
           initialSelected={referenceRows[referenceItem.referenceOfferId?.toLowerCase() ?? ""]

@@ -71,7 +71,7 @@ function mapBundleComponents(raw: unknown): PromotionReferenceBundleComponent[] 
   return components;
 }
 
-export function mapPromotionReferencePage(payload: unknown, offer = false): PromotionReferencePage {
+export function mapPromotionReferencePage(payload: unknown, offer = false, exactBundle = false): PromotionReferencePage {
   const obj = record(payload);
   if (!Array.isArray(obj.items) || obj.items.length > PROMOTION_REFERENCE_PAGE_SIZE
       || typeof obj.totalCount !== "number" || !Number.isSafeInteger(obj.totalCount)
@@ -119,7 +119,8 @@ export function mapPromotionReferencePage(payload: unknown, offer = false): Prom
       price: { amount, currency, sellerId }, offer: offerMeta,
     };
   });
-  if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error("reference-unavailable");
+  const keys = rows.map(row => exactBundle ? bundleReferenceIdentity(row.id, row.bundle?.bundleRevision) : row.id.toLowerCase());
+  if (keys.some(key => !key) || new Set(keys).size !== rows.length) throw new Error("reference-unavailable");
   return { rows, total: obj.totalCount, source: "reference" };
 }
 
@@ -197,4 +198,40 @@ export async function loadPromotionReferencePage(kind: PromotionPagedReferenceKi
   if (!response.ok) throw new Error(kind === "market" && response.status === 409 ? "market-reference-unavailable" : "reference-unavailable");
   const result = mapPromotionReferencePage(await response.json(), kind === "offer");
   return kind === "bundle" ? enrichBundleSellerLabels(result, request) : result;
+}
+
+/** Immutable bundle reference key, independent of the mutable latest revision. */
+export function bundleReferenceIdentity(id: string | null | undefined, revision: number | null | undefined): string {
+  return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    && typeof revision === "number" && Number.isSafeInteger(revision) && revision > 0
+    ? id.toLowerCase() + "@" + revision : "";
+}
+
+/** Bounded historical lookup across authorized owner routes; never substitutes latest. */
+export async function loadBundleReferenceRevisions(keys: readonly string[], request: PromotionReferenceRequest | null | undefined,
+  lane: "admin" | "seller" = "admin", sellerId?: string): Promise<PromotionReferenceRow[]> {
+  if (request === null || (lane === "seller" && !request)) throw new Error("reference-unavailable");
+  const read = request ?? defaultReferenceRequest;
+  const normalized = [...new Set(keys.map(key => key.toLowerCase()))];
+  for (const key of normalized) {
+    const [id, rev, extra] = key.split("@");
+    if (extra !== undefined || bundleReferenceIdentity(id, Number(rev)) !== key) throw new Error("reference-unavailable");
+  }
+  const result: PromotionReferenceRow[] = [];
+  for (let index = 0; index < normalized.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
+    const chunk = normalized.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
+    const params = new URLSearchParams({ page: "1", pageSize: String(PROMOTION_REFERENCE_PAGE_SIZE) });
+    chunk.forEach(key => params.append("includeRevision", key));
+    const response = await read("/v1/" + lane + "/catalog/bundles/references?" + params, { cache: "no-store" });
+    if (!response.ok) throw new Error("reference-unavailable");
+    const page = mapPromotionReferencePage(await response.json(), false, true);
+    const allowed = new Set(chunk);
+    if (page.total !== page.rows.length || page.rows.some(row =>
+      !allowed.has(bundleReferenceIdentity(row.id, row.bundle?.bundleRevision)) || !row.bundle?.sellerPartyId
+      || (lane === "seller" && sellerId && row.bundle.sellerPartyId.toLowerCase() !== sellerId.toLowerCase())))
+      throw new Error("reference-unavailable");
+    const enriched = lane === "admin" ? await enrichBundleSellerLabels(page, read) : page;
+    result.push(...enriched.rows);
+  }
+  return result;
 }

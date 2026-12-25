@@ -1,0 +1,7 @@
+# F04 implementation ledger
+
+Owner authorized direct remote implementation on `opencode/iso-agents-002` beginning at 8fd0dd1edbf9fcfe3574c2e8b6a9ea306d1fb9d2. Independent residual audit recorded at 9cbb3beec5782354e3c267eda56b492645fe032b on architect branch; preserve active F06 changes and frozen F05. No owner-local access; Graphify report is ignored/unavailable remotely and Graphify/test/DEV/build runs are NOT_RUN until executor validates exact SHA. No guards, migration, Host or main changes.
+
+## F04-01 — source correction
+
+Catalog existing paged bundle reference handler supports server-owned seller filter plus bounded exact composite revision keys; both latest/paged and historical reads are scoped before count and page. Added same owning seller reference endpoint and exact historical batch form in admin/seller endpoints. Reference reads preserve composite identity, reject invalid/foreign/substituted replies, route by authenticated lane, never use seller request on admin endpoints. Approved shared gift reference picker, gift adapter and persisted gift readback bind exact revision and captured lane/request; latest remains available for new selection, historical data no longer replaced by latest. Existing seller test extended for owner list, historical two revisions, incorrect replacement, absent transport. No claim of runtime/SQL or guard PASS. Existing unsupported price/capability/quantity/funding issues remain F04-02–08 in audit.

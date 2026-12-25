@@ -191,9 +191,11 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
         var hasInclude = request.IncludeIds is not null;
         var includeIds = request.IncludeIds ?? Array.Empty<Guid>();
 
-        var where = new StringBuilder("""
-            WHERE r.bundle_revision = (SELECT MAX(r2.bundle_revision) FROM catalog.bundle_revisions r2 WHERE r2.bundle_id = r.bundle_id)
-            """);
+        var exact = request.IncludeRevisions;
+        var where = new StringBuilder(exact is null
+            ? "WHERE r.bundle_revision = (SELECT MAX(r2.bundle_revision) FROM catalog.bundle_revisions r2 WHERE r2.bundle_id = r.bundle_id)"
+            : "WHERE EXISTS (SELECT 1 FROM unnest(@revision_ids, @revisions) AS k(bundle_id, bundle_revision) WHERE k.bundle_id = r.bundle_id AND k.bundle_revision = r.bundle_revision)");
+        if (request.SellerPartyId.HasValue) where.Append(" AND r.seller_party_id = @seller_id");
         if (hasInclude) where.Append(" AND r.bundle_id = ANY(@ids)");
         if (hasSearch)
         {
@@ -212,6 +214,12 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
             void Bind(NpgsqlCommand command)
             {
                 if (hasInclude) command.Parameters.Add(new NpgsqlParameter("ids", includeIds));
+                if (request.SellerPartyId is { } sellerId) command.Parameters.Add(new NpgsqlParameter("seller_id", sellerId));
+                if (exact is not null)
+                {
+                    command.Parameters.Add(new NpgsqlParameter("revision_ids", exact.Select(key => key.BundleId).ToArray()));
+                    command.Parameters.Add(new NpgsqlParameter("revisions", exact.Select(key => key.BundleRevision).ToArray()));
+                }
                 if (hasSearch) command.Parameters.Add(new NpgsqlParameter("like", like));
             }
 

@@ -3,6 +3,7 @@ import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
   type PromotionOfferPurpose, type PromotionReferenceRequest, type PromotionReferenceRow,
 } from "./condition-reference-api.ts";
+import { loadSellerReferencePage } from "./seller-promotion-reference-api.ts";
 
 export const referenceIdentity = (id: string): string => id.trim().toLowerCase();
 export const uniqueReferenceIds = (ids: readonly string[]): string[] =>
@@ -33,15 +34,18 @@ export function referenceOfferEligible(row: PromotionReferenceRow, restriction: 
 /** Exact reads never broaden empty input and never accept response rows outside the requested batch. */
 export async function readExactOfferReferences(
   includeIds: readonly string[], purpose: PromotionOfferPurpose, request?: PromotionReferenceRequest | null,
+  lane: "admin" | "seller" = "admin", sellerId?: string,
 ): Promise<PromotionReferenceRow[]> {
   const ids = uniqueReferenceIds(includeIds);
   if (ids.length === 0) return [];
-  if (request === null) throw new Error("reference-unavailable");
+  if (request === null || (lane === "seller" && !request)) throw new Error("reference-unavailable");
   const rows: PromotionReferenceRow[] = [];
   for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
     const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
     const allowed = new Set(chunk);
-    const page = await loadPromotionReferencePage("offer", "", 1, chunk, purpose, request);
+    const page = lane === "seller"
+      ? await loadSellerReferencePage("offer", "", 1, chunk, purpose, request!, { sellerId })
+      : await loadPromotionReferencePage("offer", "", 1, chunk, purpose, request ?? undefined);
     const seen = new Set(page.rows.map(row => referenceIdentity(row.id)));
     if (page.total !== page.rows.length || seen.size !== page.rows.length
         || [...seen].some(id => !allowed.has(id))) throw new Error("reference-unavailable");
@@ -104,11 +108,12 @@ export type BundleReferencePresentationRow = PromotionReferenceRow & {
 /** One current Catalog page, batched exact Offer reads, supplier-matched label metadata only. */
 export async function enrichBundleComponentNames(
   rows: readonly PromotionReferenceRow[], purpose: PromotionOfferPurpose, request?: PromotionReferenceRequest | null,
+  lane: "admin" | "seller" = "admin", sellerId?: string,
 ): Promise<BundleReferencePresentationRow[]> {
   const ids = uniqueReferenceIds(rows.flatMap(row => (row.bundle?.components ?? []).map(component => component.offerId)));
   if (ids.length === 0 || request === null) return [...rows];
   try {
-    const offers = await readExactOfferReferences(ids, purpose, request);
+    const offers = await readExactOfferReferences(ids, purpose, request, lane, sellerId);
     const byId = new Map(offers.map(row => [referenceIdentity(row.id), row]));
     return rows.map(row => {
       const componentNames = new Map<string, ComponentReferenceName>();

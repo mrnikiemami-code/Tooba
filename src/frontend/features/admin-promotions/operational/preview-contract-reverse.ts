@@ -27,8 +27,8 @@ export type ContractReverseOptions = {
   offerLabelOf?: (offerId: string) => string;
   variantLabelOf?: (offerId: string) => string | null;
   offerSellerOf?: (offerId: string) => { sellerId: string; sellerName: string } | null;
-  bundleLabelOf?: (bundleId: string) => string;
-  bundleSellerOf?: (bundleId: string) => { sellerId: string; sellerName: string } | null;
+  bundleLabelOf?: (bundleId: string, revision?: number) => string;
+  bundleSellerOf?: (bundleId: string, revision?: number) => { sellerId: string; sellerName: string } | null;
   bundleComponentsOf?: (bundleId: string, revision: number) => PreviewGiftBundleComponent[] | null;
   productLabelOf?: (productId: string) => string;
 };
@@ -138,7 +138,7 @@ function reverseGiftItem(
   if (row.rowKind === "bundle" && row.bundleId && row.bundleRevision) {
     const bundleId = row.bundleId;
     const revision = row.bundleRevision;
-    const meta = options.bundleSellerOf?.(bundleId) ?? null;
+    const meta = options.bundleSellerOf?.(bundleId, revision) ?? null;
     // The persisted reference Offer is the owner's explicit choice and is preserved verbatim on
     // every round trip; it is never re-derived from bundle components.
     return {
@@ -149,7 +149,7 @@ function reverseGiftItem(
       bundleRevision: revision,
       referenceOfferId: normalizeGuid(row.offerId),
       components: options.bundleComponentsOf?.(bundleId, revision) ?? [],
-      productTitle: options.bundleLabelOf?.(bundleId) ?? bundleId,
+      productTitle: options.bundleLabelOf?.(bundleId, revision) ?? bundleId,
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,

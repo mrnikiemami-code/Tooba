@@ -6,7 +6,7 @@
 import type { AdminOfferCurrencyOption } from "../../../app/admin/offers/admin-offer-api";
 import { parseOfferCurrencies } from "../../../lib/offer-workspace/currency-contract.ts";
 import {
-  PROMOTION_REFERENCE_PAGE_SIZE,
+  PROMOTION_REFERENCE_PAGE_SIZE, mapPromotionReferencePage,
   type PromotionOfferPurpose,
   type PromotionPagedReferenceKind,
   type PromotionReferenceOfferMeta,
@@ -226,7 +226,19 @@ export async function loadSellerReferencePage(kind: PromotionPagedReferenceKind,
     return ids ? unavailableRows(ids) : loadSellerVariantPage(search, page, request);
   }
   if (kind === "seller") return loadSellerSelfPage(options.sellerId, search, page, ids, request);
-  // Brand, category, market and bundle references have no seller surface; fail closed without admin calls.
+  if (kind === "bundle") {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PROMOTION_REFERENCE_PAGE_SIZE) });
+    if (search.trim()) params.set("search", search.trim());
+    ids?.forEach(id => params.append("includeId", id));
+    const response = await request("/v1/seller/catalog/bundles/references?" + params, { cache: "no-store" });
+    if (!response.ok) throw new Error("reference-unavailable");
+    const result = mapPromotionReferencePage(await response.json());
+    if (result.rows.some(row => !row.bundle?.sellerPartyId || (options.sellerId
+      && row.bundle.sellerPartyId.toLowerCase() !== options.sellerId.toLowerCase())
+      || (ids && !ids.some(id => id.toLowerCase() === row.id.toLowerCase())))) throw new Error("reference-unavailable");
+    return result;
+  }
+  // Brand, category and market references have no seller surface; fail closed without admin calls.
   return ids ? unavailableRows(ids) : emptyPage();
 }
 

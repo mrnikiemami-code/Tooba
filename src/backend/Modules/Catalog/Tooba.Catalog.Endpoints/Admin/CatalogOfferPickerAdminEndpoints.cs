@@ -1,4 +1,5 @@
 ﻿using MediatR;
+using Tooba.Catalog.Application.Bundles.Queries;
 using Tooba.Catalog.Application.References;
 using Tooba.BuildingBlocks.Localization;
 using Microsoft.AspNetCore.Builder;
@@ -34,14 +35,16 @@ public static class CatalogOfferPickerAdminEndpoints
     }
 
     private static async Task<IResult> BundleReferencesAsync(
-        string? search, int? page, int? pageSize, Guid[]? includeId,
+        string? search, int? page, int? pageSize, Guid[]? includeId, string[]? includeRevision,
         ISender sender, ApiResponseFactory api, ICatalogAdminAuthorizer auth,
         HttpContext http, CancellationToken token)
     {
         await auth.RequireAuthorizedAsync(http, token);
         return api.From(await sender.Send(
-            new Tooba.Catalog.Application.Bundles.Queries.BundleReferenceQuery(
-                search, page ?? 1, pageSize ?? 20, http.Request.Query.ContainsKey("includeId") ? includeId : null),
+            new BundleReferenceQuery(
+                search, page ?? 1, pageSize ?? 20, http.Request.Query.ContainsKey("includeId") ? includeId : null,
+                IncludeRevisions: http.Request.Query.ContainsKey("includeRevision")
+                    ? (includeRevision ?? []).Select(BundleReferenceQuery.ParseRevisionKey).ToArray() : null),
             token));
     }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadSellerOfferCurrencies, loadSellerReferencePage } from "./seller-promotion-reference-api.ts";
-import type { PromotionReferenceRequest } from "./condition-reference-api.ts";
+import { bundleReferenceIdentity, loadBundleReferenceRevisions, type PromotionReferenceRequest } from "./condition-reference-api.ts";
 
 const id = (n: number) => "10000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const SELLER = "11111111-1111-4111-8111-111111111111";
@@ -220,7 +220,7 @@ test("SELLER LANE: admin-only reference kinds fail closed without any server req
     invoked += 1;
     return json({ items: [], totalCount: 0 });
   };
-  for (const kind of ["brand", "category", "market", "bundle"] as const) {
+  for (const kind of ["brand", "category", "market"] as const) {
     assert.deepEqual(
       await loadSellerReferencePage(kind, "", 1, undefined, "gift", request),
       { rows: [], total: 0, source: "reference" },
@@ -246,4 +246,28 @@ test("SELLER LANE: currency options come from the seller-owned currencies route"
 
   const malformed = recorder(() => json({ items: [] }));
   await assert.rejects(loadSellerOfferCurrencies(malformed.request), /offer\.currency\.invalid_reference/);
+});
+
+const bundleRow = (rev: number, seller = SELLER) => ({ id: id(1), label: "Bundle", bundleRevision: rev, compositionMode: "fixed_all_of", sellerPartyId: seller, currency: "IRR", components: [{ offerId: id(2), sellerPartyId: seller, quantity: 1 }], isPublishable: true });
+
+test("F04-01 seller bundle list is owner-scoped and actual, never admin", async () => {
+  const { calls, request } = recorder(() => json({ items: [bundleRow(2)], totalCount: 1 }));
+  const result = await loadSellerReferencePage("bundle", "", 1, undefined, "gift", request, { sellerId: SELLER });
+  assert.equal(result.rows[0]?.bundle?.bundleRevision, 2);
+  assert.match(calls[0]!.path, /^\/v1\/seller\/catalog\/bundles\/references\?/);
+  const foreign = recorder(() => json({ items: [bundleRow(2, id(99))], totalCount: 1 }));
+  await assert.rejects(loadSellerReferencePage("bundle", "", 1, undefined, "gift", foreign.request, { sellerId: SELLER }), /reference-unavailable/);
+});
+
+test("F04-01 exact seller bundle read keeps two revisions of one identity and refuses a substituted revision", async () => {
+  const keys = [bundleReferenceIdentity(id(1), 1), bundleReferenceIdentity(id(1), 2)];
+  const { calls, request } = recorder(() => json({ items: [bundleRow(1), bundleRow(2)], totalCount: 2 }));
+  const rows = await loadBundleReferenceRevisions(keys, request, "seller", SELLER);
+  assert.deepEqual(rows.map(row => bundleReferenceIdentity(row.id, row.bundle?.bundleRevision)), keys);
+  const url = new URL(calls[0]!.path, "https://example.test");
+  assert.equal(url.pathname, "/v1/seller/catalog/bundles/references");
+  assert.deepEqual(url.searchParams.getAll("includeRevision"), keys);
+  const wrong = recorder(() => json({ items: [bundleRow(3)], totalCount: 1 }));
+  await assert.rejects(loadBundleReferenceRevisions(keys, wrong.request, "seller", SELLER), /reference-unavailable/);
+  await assert.rejects(loadBundleReferenceRevisions(keys, null, "seller", SELLER), /reference-unavailable/);
 });

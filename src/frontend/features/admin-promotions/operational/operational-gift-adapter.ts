@@ -5,7 +5,7 @@
  * is not connected, so every candidate is honestly marked "unknown".
  */
 import {
-  loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
+  loadPromotionReferencePage, loadBundleReferenceRevisions, PROMOTION_REFERENCE_PAGE_SIZE,
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferencePage,
   type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
@@ -122,16 +122,15 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
       if (!request) return { status: "unavailable", rows: [], code: "reference-unavailable" };
       try {
         const offerIds = keys.filter((key) => key.startsWith("offer:")).map((key) => key.slice("offer:".length)).filter(Boolean);
-        const bundleIds = [...new Set(keys
+        const bundleKeys = [...new Set(keys
           .filter((key) => key.startsWith("bundle:"))
-          .map((key) => key.slice("bundle:".length).split("@")[0] ?? "")
-          .filter(Boolean))];
+          .map((key) => key.slice("bundle:".length)))];
         const candidates = new Map<string, PreviewGiftCandidate>();
         for (const row of await loadByIds("offer", offerIds, request, options)) {
           const candidate = offerCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }
-        for (const row of await loadByIds("bundle", bundleIds, request, options)) {
+        for (const row of await loadBundleReferenceRevisions(bundleKeys, request, options.lane, options.sellerId)) {
           const candidate = bundleCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }

@@ -19,8 +19,20 @@ public static class CatalogBundleSellerEndpoints
     public static void MapCatalogBundleSellerEndpoints(this IEndpointRouteBuilder app)
     {
         var seller = app.MapGroup("/v1/seller/catalog/bundles");
+        seller.MapGet("/references", ReferencesAsync);
         seller.MapPost("/{bundleId:guid}/revisions", CreateRevisionAsync);
         seller.MapGet("/{bundleId:guid}/revisions/{bundleRevision:long}", GetRevisionAsync);
+    }
+
+    private static async Task<IResult> ReferencesAsync(string? search, int? page, int? pageSize,
+        Guid[]? includeId, string[]? includeRevision, ISender sender, ApiResponseFactory api,
+        ICatalogSellerAuthorizer auth, HttpContext http, CancellationToken token)
+    {
+        var (_, sellerPartyId) = await auth.RequireAuthorizedAsync(http, token);
+        return api.From(await sender.Send(new BundleReferenceQuery(search, page ?? 1, pageSize ?? 20,
+            http.Request.Query.ContainsKey("includeId") ? includeId : null, sellerPartyId,
+            http.Request.Query.ContainsKey("includeRevision")
+                ? (includeRevision ?? []).Select(BundleReferenceQuery.ParseRevisionKey).ToArray() : null), token));
     }
 
     private static async Task<IResult> CreateRevisionAsync(
