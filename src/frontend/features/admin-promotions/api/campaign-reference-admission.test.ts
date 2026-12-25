@@ -21,9 +21,17 @@ const restriction = { purpose: "gift" as const, includeIds: [member], sellerId: 
 test("F04: explicit empty restriction performs zero requests; missing operational transport refuses nonempty", async () => {
   let calls = 0;
   const request: PromotionReferenceRequest = async () => { calls++; return json([]); };
-  assert.deepEqual(await readExactOfferReferences([], "gift", request), []);
-  await assert.rejects(readExactOfferReferences([member], "gift", null), /reference-unavailable/);
-  assert.equal(calls, 0);
+  const originalFetch = globalThis.fetch;
+  let ambient = 0;
+  globalThis.fetch = (async () => { ambient += 1; throw new Error("ambient fetch forbidden"); }) as typeof fetch;
+  try {
+    assert.deepEqual(await readExactOfferReferences([], "gift", request), []);
+    await assert.rejects(readExactOfferReferences([member], "gift", null), /reference-unavailable/);
+    assert.equal(calls, 0);
+    assert.equal(ambient, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
   assert.equal(referenceOfferEligible(row(member), { purpose: "gift", includeIds: [] }), false);
   assert.equal(referenceOfferEligible(row(member), { purpose: "gift" }), true);
 });

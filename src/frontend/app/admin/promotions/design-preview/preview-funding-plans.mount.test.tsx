@@ -2,7 +2,7 @@ import "../../../../features/order-carrier-execution/install-jsdom-globals.ts";
 import assert from "node:assert/strict";
 import { createElement, useState } from "react";
 import test from "node:test";
-import { click, ensureDom, mount, q, qq, setInputValue, setSelectValue } from "../../../../features/order-carrier-execution/test-dom-harness.ts";
+import { click, ensureDom, mount, q, qq, setInputValue } from "../../../../features/order-carrier-execution/test-dom-harness.ts";
 import { promotionPreviewMessagesFor } from "../../../../lib/i18n/promotion-preview-messages.ts";
 import { PlanEditor } from "./preview-funding-plans.tsx";
 import {
@@ -50,17 +50,20 @@ test("funding plan editor: quiet untouched form, distinct partners with filtered
     await click(q(tree.container, '[data-testid="fund-add"]'));
     await click(q(tree.container, '[data-testid="fund-add"]'));
 
-    const partner1 = q(tree.container, '[data-testid="fund-row-fund-3-partner-party"]') as HTMLSelectElement;
-    const partner2 = q(tree.container, '[data-testid="fund-row-fund-4-partner-party"]') as HTMLSelectElement;
+    const partner1 = q(tree.container, '[data-testid="fund-row-fund-3-partner-party"]');
+    const partner2 = q(tree.container, '[data-testid="fund-row-fund-4-partner-party"]');
     assert.ok(partner1 && partner2, "two partner rows exist");
 
-    await setSelectValue(partner1, "partner-gamma");
+    await click(partner1);
+    await click(q(tree.container, '[data-testid="fund-row-fund-3-partner-party-option"][data-value="partner-gamma"]'));
 
     // 4) The second picker filters the first row's selection out (no duplicate partner identity).
-    const row2PartnerValues = Array.from(partner2.querySelectorAll("option")).map((o) => (o as HTMLOptionElement).value);
+    await click(partner2);
+    const row2PartnerValues = qq(tree.container, '[data-testid="fund-row-fund-4-partner-party-option"]')
+      .map((option) => option.getAttribute("data-value") ?? "");
     assert.equal(row2PartnerValues.includes("partner-gamma"), false, "second picker excludes the already-chosen partner");
     assert.equal(row2PartnerValues.includes("partner-delta"), true, "second picker still offers other approved partners");
-    await setSelectValue(partner2, "partner-delta");
+    await click(q(tree.container, '[data-testid="fund-row-fund-4-partner-party-option"][data-value="partner-delta"]'));
 
     // 5) Partner-only shared 60/40 (allowed without a settlement contract in this preview) sums to 100%.
     await setInputValue(q(tree.container, '[data-testid="fund-row-fund-3-partner-share"]') as HTMLInputElement, "60");
