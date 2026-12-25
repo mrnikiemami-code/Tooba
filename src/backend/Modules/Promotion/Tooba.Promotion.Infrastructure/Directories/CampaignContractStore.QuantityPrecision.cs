@@ -13,8 +13,11 @@ internal sealed partial class CampaignContractStore
             .Select(x => (int)(x.QuantityPrecision ?? 0))
             .Concat(document.Benefits.SelectMany(b => b.Caps).Where(c => c.Unit == "quantity")
                 .Select(c => (int)(c.QuantityPrecision ?? 0))).DefaultIfEmpty().Max();
-        // Integer-only authoring does not assert a fractional owner capability.
-        if (declared == 0) return;
+        // A limited physical cap needs known owner precision even when authored as a whole
+        // number or zero. Integer-only tier ranges keep their existing behavior.
+        var hasLimitedPhysicalCap = document.Benefits.SelectMany(b => b.Caps)
+            .Any(c => c.Unit == "quantity" && c.QuantityAmount is not null);
+        if (declared == 0 && !hasLimitedPhysicalCap) return;
         if (declared is < 0 or > CampaignQuantity.MaximumPrecision) throw ScopeRejected();
         var scope = await BuildPersistedScopeAsync(campaign, token, expectedCurrency: document.Currency,
             forceMatrixScope: true);

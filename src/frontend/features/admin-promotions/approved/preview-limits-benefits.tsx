@@ -9,6 +9,8 @@
  * edited value or array position, so editing/reordering/reopening keeps the same cap attached.
  */
 
+import { Button } from "../../../design-system";
+import { previewTierQuantityToScaled } from "./preview-tier-v2.ts";
 import type { PromotionLimitsFormMessages } from "../../../lib/i18n/promotion-limits-form-messages.ts";
 import { promotionLimitsFormText } from "../../../lib/i18n/promotion-limits-form-messages.ts";
 import type { PromotionPreviewMessages } from "../../../lib/i18n/promotion-preview-messages.ts";
@@ -49,7 +51,7 @@ type ApplyReward = (rewardId: string, updater: (reward: PreviewReward) => Previe
 function unitLabelOf(kind: PreviewRewardKind, m: PromotionLimitsFormMessages): string {
   if (limitsKindUsesGiftCap(kind)) return m.unitCount;
   if (limitsKindUsesPointsCap(kind)) return m.unitPoints;
-  if (limitsKindUsesUnitCap(kind)) return limitsUnitCapLabel(kind, m);
+  if (limitsKindUsesUnitCap(kind)) return `${limitsUnitCapLabel(kind, m)} / ${m.unitMoney}`;
   return m.unitMoney;
 }
 
@@ -207,17 +209,36 @@ function RewardCapCell({
   fmt: Intl.NumberFormat;
 }) {
   const id = `limit-benefit-${reward.id}`;
-  if (reward.kind === "line-target-price") {
-    const precision = quantityPrecision ?? 0;
-    return <LimitsQuantityInput id={id} label={m.capColumn} value={limitsAuthoredUnitCap(reward)} testId={`${id}-cap`}
-      precision={precision} placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
-      onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)}
-      onChange={(value) => onPatchReward(reward.id, current => withUnitCap(current, value, precision))} />;
-  }
   if (limitsKindUsesUnitCap(reward.kind)) {
-    return <LimitsCountInput id={id} label={m.capColumn} value={limitsAuthoredUnitCap(reward)} testId={`${id}-cap`}
-      placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
-      onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)} onChange={(value) => onPatchReward(reward.id, (current) => withUnitCap(current, value))} />;
+    const value = limitsAuthoredUnitCap(reward);
+    const moneyKey = `${reward.id}:money`;
+    const precision = quantityPrecision;
+    const known = precision !== null && (value === null || previewTierQuantityToScaled(value, precision, true) !== null);
+    return <div className="space-y-2">
+      {reward.kind === "line-target-price" ? (
+        <>
+          {reward.design?.specialPriceLegacyCountCap !== undefined ? <p className="text-xs text-muted">
+            {m.legacyCountCap}: {reward.design.specialPriceLegacyCountCap === null ? m.noLimit : fmt.format(reward.design.specialPriceLegacyCountCap)}
+          </p> : null}
+          {known && precision !== null ? <LimitsQuantityInput id={id} label={limitsUnitCapLabel(reward.kind, m)} value={value} testId={`${id}-cap`}
+            precision={precision} placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
+            onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)}
+            onChange={next => onPatchReward(reward.id, current => withUnitCap(current, next, precision))} /> :
+            <div className="space-y-1 text-xs" data-testid={`${id}-unavailable`}>
+              <p>{limitsUnitCapLabel(reward.kind, m)}: {value === null ? m.noLimit : String(value)}</p>
+              <p className="text-muted">{m.unitPrecisionUnavailable}</p>
+              {value !== null || invalidCaps[reward.id] != null ? <Button type="button" tone="secondary"
+                onClick={() => { onInvalidCapChange(reward.id, null); onPatchReward(reward.id, current => ({ ...current, design: { ...current.design, specialPriceQtyCap: undefined, specialPriceQtyPrecision: undefined } })); }}>{m.noLimit}</Button> : null}
+            </div>}
+        </>
+      ) : <LimitsCountInput id={id} label={limitsUnitCapLabel(reward.kind, m)} value={value} testId={`${id}-cap`}
+        placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
+        onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)} onChange={next => onPatchReward(reward.id, current => withUnitCap(current, next))} />}
+      <LimitMoneyInput id={`${id}-money`} label={m.unitMoney} value={limits.benefitCaps[reward.id]?.amount ?? null}
+        testId={`${id}-money-cap`} decimals={decimals} suffix={currencyLabel} placeholder={m.noLimit}
+        invalidText={invalidCaps[moneyKey] ?? null} onInvalidTextChange={text => onInvalidCapChange(moneyKey, text)}
+        onChange={amount => onLimits(previewSetBenefitCap(limits, reward.id, "money", amount))} />
+    </div>;
   }
   if (limitsKindUsesGiftCap(reward.kind)) {
     if (!limitsGiftCapEditable(reward)) {

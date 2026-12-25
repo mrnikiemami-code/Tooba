@@ -71,6 +71,8 @@ export type PreviewRewardDesign = {
   /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
   specialPriceQtyCap?: number | null;
   specialPriceQtyPrecision?: number;
+  /** Historical count cap on a unit SetPrice; read-only, never a quantity conversion. */
+  specialPriceLegacyCountCap?: number | null;
   giftBundleId?: string;
   giftSellerId?: string;
   choiceOptions?: Array<{ id: string; offerId: string; variantId: string; bundleId: string | null; quantity: number; available: boolean }>;

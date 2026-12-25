@@ -68,10 +68,10 @@ function applyBenefitCaps(
         issues.push({ code: "benefit.special-price-qty-cap-invalid", detail: reward.id });
       else caps.push({ benefitId: benefit.benefitId, unit: "count", capAmount: quantity });
     } else {
-      const precision = reward.design.specialPriceQtyPrecision ?? 0;
-      if (!isIntIn(precision, 0, 6) || (quantity !== null && previewTierQuantityToScaled(quantity, precision, true) === null))
+      const precision = reward.design.specialPriceQtyPrecision;
+      if (!isIntIn(precision, 0, 6) || (quantity !== null && previewTierQuantityToScaled(quantity, precision ?? 0, true) === null))
         issues.push({ code: "benefit.special-price-qty-cap-invalid", detail: reward.id });
-      else caps.push({ benefitId: benefit.benefitId, unit: "quantity", capAmount: null, quantityAmount: quantity, quantityPrecision: precision });
+      else caps.push({ benefitId: benefit.benefitId, unit: "quantity", capAmount: null, quantityAmount: quantity, quantityPrecision: precision! });
     }
   }
   benefit.caps = caps;

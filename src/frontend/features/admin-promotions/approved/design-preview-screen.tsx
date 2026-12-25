@@ -1,5 +1,4 @@
 "use client";
-
 import { useApprovedCatalog } from "./catalog-context.tsx";
 import { promotionCurrencyReferenceLabel } from "../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
@@ -71,10 +70,8 @@ import {
 } from "./preview-quantity-condition.ts";
 import type { PromotionWorkspaceController } from "./workspace-controller.ts";
 import { blankCampaign, usePreviewParticipationDerived } from "./preview-participation-derived.ts";
-
 type Tab = "basic" | "items" | "conditions" | "customers" | "rewards" | "funding" | "limits" | "simulator";
 type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
-
 const TABS: readonly Tab[] = ["basic", "items", "conditions", "customers", "rewards", "funding", "limits", "simulator"];
 type CentralMessages = ReturnType<typeof promotionPreviewMessagesFor>;
 const TAB_KEYS = {
@@ -87,7 +84,6 @@ const TAB_KEYS = {
   limits: "navLimits",
   simulator: "navSimulator",
 } as const satisfies Record<Tab, keyof CentralMessages>;
-
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
   controller,
@@ -142,8 +138,6 @@ export function PromotionDesignPreviewScreen({
     draft, edition, byRuleId: scopeResolutions.byRuleId, scopeCurrency,
     culture: registry.locale.culture, sellerPreviewId,
   });
-
-
   const applyOpened = useCallback((row: PreviewCampaign, nextMode: "edit" | "view", issues?: readonly string[], editToken?: string) => {
     const copy = previewCloneCampaign(row);
     if (!operational && ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
@@ -160,7 +154,6 @@ export function PromotionDesignPreviewScreen({
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
     setNotice([legacy, issueText].filter(Boolean).join(" • "));
   }, [ownerContext, operational, pm.legacyMultiRuleReadOnly, locale]);
-
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     applyOpened(row, nextMode);
   }, [applyOpened]);
@@ -370,6 +363,10 @@ export function PromotionDesignPreviewScreen({
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
         for (const reward of rule.rewards) {
+          if (reward.kind === "line-target-price" && reward.design?.specialPriceQtyCap != null) {
+            const support = previewTierQuantitySupport(rule.itemScope, state);
+            if (support.status !== "authoritative" || reward.design.specialPriceQtyPrecision == null || reward.design.specialPriceQtyPrecision > support.precision) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
+          }
           if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") {
             if (previewTierIsV2(reward)) {
               const quantitySupport = previewTierQuantitySupport(rule.itemScope, state);

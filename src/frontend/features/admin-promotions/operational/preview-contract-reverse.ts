@@ -306,6 +306,7 @@ function reverseReward(
         design: {
           ...(matrix ? { scopedPriceMode: "items" as const, scopedPriceBinding: benefit.setPriceScopeBinding! } : {}),
           ...(physical ? { specialPriceQtyCap: physical.quantityAmount ?? null, specialPriceQtyPrecision: physical.quantityPrecision ?? 0 } : {}),
+          ...(benefit.caps.some(c => c.unit === "count") ? { specialPriceLegacyCountCap: benefit.caps.find(c => c.unit === "count")!.capAmount } : {}),
           offerPrices: targets.map(target => ({
             targetId: target.targetId,
             offerId: target.offerId,
