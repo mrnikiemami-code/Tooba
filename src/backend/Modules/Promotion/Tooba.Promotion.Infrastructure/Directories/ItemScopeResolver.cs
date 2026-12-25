@@ -29,6 +29,9 @@ internal sealed partial class ItemScopeResolver(
     private const int SellerListTake = 20;
     private const int RosterPageSize = 8;
     private const int RosterSearchTake = 2000;
+    // The existing memory-backed initial dynamic read/paging contract must never
+    // report a partial scope. Persisted recipients use the separate streaming matcher.
+    private const int InitialDynamicMatchedLimit = 2000;
 
     private sealed record ScopeContext(string Market, string Channel, string Currency, DateTimeOffset Now);
 
@@ -453,7 +456,7 @@ internal sealed partial class ItemScopeResolver(
         bool pushdown;
         try { pushdown = TryExtractConjunction(selector, ctx, acc); }
         catch { pushdown = false; }
-        if (pushdown)
+        if (pushdown && !containsPrice)
         {
             if (acc.Impossible) return await EmptyValidAsync("dynamic", "impossible", ctx);
             var priceFilter = BasePriceFilter(ctx) with
@@ -487,35 +490,49 @@ internal sealed partial class ItemScopeResolver(
             return await FromFilterAsync(filter, seed, locale, ctx, token);
         }
 
-        // General boolean fallback (OR/NOT/mixed or attribute) over eligible active offers.
-        var baseEligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx), token);
-        var baseFilter = await RestrictToCatalogVariantsAsync(SeedOfferFilter(ownerSellerId, ctx, baseEligible), token);
-        var candidateRows = await offers.ListActiveAsync(baseFilter, token);
-        var variantIdsAll = candidateRows.Select(x => x.CatalogVariantId).Distinct().ToArray();
-        var factsList = await catalog.GetVariantFactsAsync(variantIdsAll, locale, token);
-        var facts = factsList.ToDictionary(x => x.VariantId);
-        var priceMap = await prices.GetEligiblePricesAsync(candidateRows.Select(x => x.OfferId).ToArray(), BasePriceFilter(ctx), token);
+        // Price predicates and general boolean selectors share the persisted matcher's
+        // bounded owner acquisition. The read model remains memory-backed, so reject
+        // an over-limit match explicitly instead of truncating a valid population.
+        var filterForPages = new OfferItemScopeFilter(
+            SellerIds: ownerSellerId is { } ownerForPages ? [ownerForPages] : null, Channel: ctx.Channel);
+        var matched = new List<OfferItemScopeRow>();
+        var facts = new Dictionary<Guid, CatalogItemScopeVariantFact>();
+        var matchedIds = new HashSet<Guid>();
         var issues = new List<string>();
-        var matched = candidateRows.Where(row =>
+        MatchedOutcome Rejected(string code) => new("invalid", [code], Hash("dynamic|" + code),
+            0, 0, 0, [], [], ScopeOutcomeKind.Memory, null, [], null);
+        await foreach (var rows in ActiveOfferPagesAsync(filterForPages, token))
         {
-            facts.TryGetValue(row.CatalogVariantId, out var fact);
-            priceMap.TryGetValue(row.OfferId, out var price);
-            if (containsPrice && (fact is null || price is null || price.Amount < 0 || price.Currency != ctx.Currency))
+            var priceMap = await prices.GetEligiblePricesAsync(rows.Select(x => x.OfferId).ToArray(), BasePriceFilter(ctx), token);
+            var eligible = rows.Where(row => priceMap.ContainsKey(row.OfferId)).ToArray();
+            if (eligible.Length == 0) continue;
+            var variants = eligible.Select(x => x.CatalogVariantId).Distinct().ToArray();
+            var existing = (await catalog.ResolveExistingVariantIdsAsync(variants, token)).ToHashSet();
+            if (existing.Count == 0) continue;
+            var pageFacts = (await catalog.GetVariantFactsAsync(existing.ToArray(), locale, token)).ToDictionary(x => x.VariantId);
+            if (existing.Any(id => !pageFacts.ContainsKey(id))) return Rejected("scope-dynamic-invalid");
+            foreach (var row in eligible)
             {
-                if (!issues.Contains("scope-dynamic-invalid")) issues.Add("scope-dynamic-invalid");
-                return false;
+                if (!existing.Contains(row.CatalogVariantId)) continue;
+                var fact = pageFacts[row.CatalogVariantId];
+                var price = priceMap[row.OfferId];
+                if (price is null || price.OfferId != row.OfferId || price.Amount < 0 || price.Currency != ctx.Currency)
+                    return Rejected("scope-dynamic-invalid");
+                if (!EvaluateSelector(selector, row, fact, price.Amount, ctx, issues)) continue;
+                if (!matchedIds.Add(row.OfferId) || matched.Count == InitialDynamicMatchedLimit)
+                    return Rejected("scope-unavailable");
+                matched.Add(row);
+                facts[row.CatalogVariantId] = fact;
             }
-            return EvaluateSelector(selector, row, fact, price?.Amount, ctx, issues);
-        }).ToArray();
-        if (issues.Count > 0)
-            return new MatchedOutcome("invalid", issues, Hash("dynamic|invalid"), 0, 0, 0, [], [], ScopeOutcomeKind.Memory, null, matched, facts);
+            if (issues.Count > 0) return Rejected("scope-dynamic-invalid");
+        }
         var matchedVariants = matched.Select(x => x.CatalogVariantId).Distinct().ToArray();
         var summary = await catalog.SummarizeProductsAsync(matchedVariants, locale, token);
         var precision = await catalog.GetQuantityPrecisionAsync(matchedVariants, token);
         var quantityDecimalPlaces = precision.Authoritative ? precision.MaxDecimalPlaces : null;
         var distinctSellers = matched.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).ToArray();
-        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Length + "|" + summary.Count + "|" + distinctSellers.Length + "|" + PrecisionFingerprint(quantityDecimalPlaces));
-        return new MatchedOutcome("valid", [], fingerprint, summary.Count, matched.Length, distinctSellers.Length,
+        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Count + "|" + summary.Count + "|" + distinctSellers.Length + "|" + PrecisionFingerprint(quantityDecimalPlaces));
+        return new MatchedOutcome("valid", [], fingerprint, summary.Count, matched.Count, distinctSellers.Length,
             summary.Products.Select(x => new PromotionItemScopeProduct(x.ProductId, x.Name)).ToArray(),
             distinctSellers.Take(SellerListTake).ToArray(), ScopeOutcomeKind.Memory, null, matched, facts, QuantityDecimalPlaces: quantityDecimalPlaces);
     }
@@ -582,6 +599,17 @@ internal sealed partial class ItemScopeResolver(
                 var count = await offers.CountActiveAsync(strictFilter, token);
                 return count.OfferCount;
             }
+            if (baseOutcome.Rows is { } memoryRows)
+            {
+                var count = 0;
+                foreach (var batch in memoryRows.Chunk(MatchedPageSize))
+                {
+                    var eligible = await prices.GetEligiblePricesAsync(batch.Select(row => row.OfferId).ToArray(),
+                        BasePriceFilter(ctx) with { StrictlyAbove = target }, token);
+                    count += batch.Count(row => eligible.ContainsKey(row.OfferId));
+                }
+                return count;
+            }
             var acc = new DynamicAccumulator();
             if (TryExtractConjunction(request.Scope.Dynamic!, ctx, acc))
             {
@@ -606,12 +634,6 @@ internal sealed partial class ItemScopeResolver(
                 var filter = new OfferItemScopeFilter(SellerIds: sellerInclude, ExcludeSellerIds: acc.ExcludeSellers.Count > 0 ? acc.ExcludeSellers : null, VariantIds: catalogVariants, OfferIds: eligible, Channel: ctx.Channel);
                 filter = await RestrictToCatalogVariantsAsync(filter, token);
                 return (await offers.CountActiveAsync(filter, token)).OfferCount;
-            }
-            // Memory fallback: count matched offers that also satisfy the strict price.
-            if (baseOutcome.Rows is { } memoryRows)
-            {
-                var strictIds = (await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx) with { StrictlyAbove = target }, token)).ToHashSet();
-                return memoryRows.Count(row => strictIds.Contains(row.OfferId));
             }
         }
         return 0;
