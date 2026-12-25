@@ -7,6 +7,7 @@ import type { GridColumnDef } from "../../../design-system/data-grid/types.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
+import { catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferenceRow,
@@ -81,25 +82,25 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
     const base = { sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false } as const;
     if (kind === "offer") return [
       { ...base, id: "label", header: m.refNameColumn, width: 300, minWidth: 160,
-        accessor: row => [row.offer?.productTitle, row.offer?.variantLabel].filter(Boolean).join(" · ") || row.label },
+        accessor: row => catalogReferenceLabel([row.offer?.productTitle, row.offer?.variantLabel].filter(Boolean).join(" · ") || row.label, row.id, copy.contractReferenceUnavailable) },
       { ...base, id: "seller", header: m.refSellerColumn, width: 200, minWidth: 120,
-        accessor: row => row.offer?.sellerLabel ?? row.price?.sellerId ?? m.refDash },
+        accessor: row => catalogReferenceLabel(row.offer?.sellerLabel, row.price?.sellerId, copy.contractReferenceUnavailable) },
       { ...base, id: "price", header: m.refPriceColumn, width: 140, minWidth: 90,
-        accessor: row => row.price?.amount != null ? String(row.price.amount) : m.refDash },
+        accessor: row => catalogReferenceNumber(row.price?.amount, locale.culture, m.refDash) },
       { ...base, id: "currency", header: m.refCurrencyColumn, width: 100, minWidth: 70,
         accessor: row => row.price?.currency || m.refDash },
     ];
     if (kind === "bundle") return [
       { ...base, id: "label", header: m.refNameColumn, width: 320, minWidth: 160, accessor: row => row.label },
       { ...base, id: "seller", header: m.refSellerColumn, width: 200, minWidth: 120,
-        accessor: row => row.bundle?.sellerLabel ?? row.bundle?.sellerPartyId ?? m.refDash },
+        accessor: row => catalogReferenceLabel(row.bundle?.sellerLabel, row.bundle?.sellerPartyId, copy.contractReferenceUnavailable) },
       { ...base, id: "currency", header: m.refCurrencyColumn, width: 100, minWidth: 70,
         accessor: row => row.bundle?.currency ?? m.refDash },
       { ...base, id: "components", header: m.refComponentsColumn, width: 220, minWidth: 120,
-        accessor: row => (row.bundle?.components ?? []).map(c => c.offerId.slice(0, 8) + " × " + c.quantity).join(", ") || m.refDash },
+        accessor: row => (row.bundle?.components ?? []).map(c => copy.contractReferenceUnavailable + " × " + catalogReferenceNumber(c.quantity, locale.culture, m.refDash)).join(" · ") || m.refDash },
     ];
     return [{ ...base, id: "label", header: m.refColumn, accessor: row => row.label, width: 440, minWidth: 160 }];
-  }, [kind, m]);
+  }, [kind, m, copy, locale.culture]);
   const offerValid = (row: PromotionReferenceRow) => {
     if (row.source !== "reference" || !row.price || !row.offer) return false;
     const meta = row.offer;

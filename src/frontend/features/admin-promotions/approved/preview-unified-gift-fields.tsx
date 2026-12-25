@@ -17,6 +17,7 @@ import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { CampaignCatalogReferencePicker } from "../components/campaign-catalog-reference-picker.tsx";
 import { useReferenceRows, offerName } from "../components/campaign-gift-rows-field.tsx";
+import { catalogReferenceLabel } from "../components/catalog-reference-display.ts";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
   PREVIEW_GIFT_HARNESS_LABEL,
@@ -292,7 +293,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
                         <span className="text-[10px] text-muted">{copy.contractReferenceOfferPick}</span>
                         <span className="block break-words text-[11px]">
                           {item.referenceOfferId
-                            ? (offerName(referenceRows[item.referenceOfferId.toLowerCase()]) || item.referenceOfferId)
+                            ? catalogReferenceLabel(offerName(referenceRows[item.referenceOfferId.toLowerCase()]), item.referenceOfferId, copy.contractReferenceUnavailable)
                             : m.dash}
                         </span>
                         <Button type="button" tone="secondary" className="mt-1 min-h-7 px-2 text-[11px]"
