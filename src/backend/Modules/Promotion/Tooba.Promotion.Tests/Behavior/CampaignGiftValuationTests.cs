@@ -188,13 +188,48 @@ public sealed class CampaignGiftReferenceOfferTests
                 new BundleComponent(Offer, 1m, Seller),
             ],
             false, BundleCompositionPolicy.ChooseNGateCode);
-        var chooseDraft = await store.SaveDraftAsync(new PromotionCampaignScope(chooseCampaign, Seller), 1,
+        // Unsupported composition may exist historically in Catalog, but cannot be newly
+        // admitted as a complete gift bundle in a Promotion draft.
+        await ExpectCode(() => store.SaveDraftAsync(new PromotionCampaignScope(chooseCampaign, Seller), 1,
             "Choose", Now.AddMinutes(-1), null, "IR",
-            Document(GiftBundleBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, chooseBundleId, 1, 1m)), default);
-        Assert.Contains("GATE-BUNDLE-CATALOG-CONTRACT", chooseDraft.PublishBlockers);
-        Assert.DoesNotContain("GATE-CHOOSE-N", chooseDraft.PublishBlockers);
-        await ExpectCode(() => store.ValidateExternalFactsAsync(chooseDraft.Document!, default),
+            Document(GiftBundleBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, chooseBundleId, 1, 1m)), default),
             PromotionErrorCodes.CampaignValidation);
+    }
+
+    [Fact]
+    public async Task Bundle_gift_rechecks_non_reference_component_on_save_and_confirm()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        SeedBundleFacts(facts);
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace,
+            45000m, "IRR", true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var document = Document(GiftBundleBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, BundleId, 1, 1m));
+
+        facts.GiftFacts[ComponentTwo] = new OfferGiftEligibilityFact(ComponentTwo, true, true, false, false);
+        await ExpectCode(() => store.SaveDraftAsync(scope, 1, "Bundle", Now.AddMinutes(-1), null,
+            "IR", document, default), PromotionErrorCodes.CampaignValidation);
+        Assert.Empty(await db.Set<CampaignContractRevision>().AsNoTracking().ToArrayAsync());
+
+        facts.GiftFacts[ComponentTwo] = new OfferGiftEligibilityFact(ComponentTwo, true, false, true, true);
+        facts.Offers[ComponentTwo] = OfferReference(ComponentTwo, OtherParty);
+        await ExpectCode(() => store.SaveDraftAsync(scope, 1, "Bundle", Now.AddMinutes(-1), null,
+            "IR", document, default), PromotionErrorCodes.CampaignValidation);
+        facts.Offers[ComponentTwo] = OfferReference(ComponentTwo, Seller);
+
+        var draft = await store.SaveDraftAsync(scope, 1, "Bundle", Now.AddMinutes(-1), null,
+            "IR", document, default);
+        facts.GiftFacts.Remove(ComponentTwo);
+        await ExpectCode(() => store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed",
+            null, null, default), PromotionErrorCodes.CampaignValidation);
+        Assert.Empty(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+        Assert.Empty(await db.Set<CampaignGiftCommitmentShare>().AsNoTracking().ToArrayAsync());
     }
 
     private static void SeedBundleFacts(Facts facts)

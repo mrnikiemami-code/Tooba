@@ -9,6 +9,7 @@ import {
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferencePage,
   type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
+import { readExactOfferReferences, referenceIdentity } from "../api/campaign-reference-admission.ts";
 import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
@@ -54,7 +55,7 @@ function offerCandidateOf(row: PromotionReferenceRow): PreviewGiftOfferCandidate
   };
 }
 
-function bundleCandidateOf(row: PromotionReferenceRow): PreviewGiftBundleCandidate | null {
+function bundleCandidateOf(row: PromotionReferenceRow, facts: ReadonlyMap<string, PromotionReferenceRow>): PreviewGiftBundleCandidate | null {
   const bundle = row.bundle;
   if (row.source !== "reference" || !bundle) return null;
   const revision = bundle.bundleRevision;
@@ -62,6 +63,16 @@ function bundleCandidateOf(row: PromotionReferenceRow): PreviewGiftBundleCandida
   const title = row.label.trim();
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) return null;
   if (!sellerId || !title || !Array.isArray(bundle.components) || bundle.components.length === 0) return null;
+  const componentIds = bundle.components.map(component => referenceIdentity(component.offerId));
+  const supported = bundle.compositionMode === "fixed_all_of" && bundle.isPublishable === true
+    && /^[A-Z]{3}$/.test(bundle.currency ?? "")
+    && new Set(componentIds).size === componentIds.length
+    && bundle.components.every(component => referenceIdentity(component.sellerPartyId) === referenceIdentity(sellerId));
+  const componentFacts = componentIds.map(id => facts.get(id));
+  const authorized = supported && componentFacts.every(fact => fact && offerCandidateOf(fact)
+    && referenceIdentity(fact.price?.sellerId ?? "") === referenceIdentity(sellerId));
+  const authorization = !supported ? "unauthorized" : authorized ? "authorized"
+    : componentFacts.some(fact => fact?.source === "reference") ? "unauthorized" : "pending";
   return {
     kind: "bundle",
     key: previewGiftBundleKey(row.id, revision),
@@ -72,7 +83,7 @@ function bundleCandidateOf(row: PromotionReferenceRow): PreviewGiftBundleCandida
     sellerId,
     sellerName: bundle.sellerLabel?.trim() || sellerId,
     capability: "gift-only",
-    authorization: "authorized",
+    authorization,
     availability: "unknown",
     components: bundle.components.map((component) => ({
       offerId: component.offerId,
@@ -104,6 +115,19 @@ async function loadByIds(kind: "offer" | "bundle", ids: readonly string[], reque
   return rows;
 }
 
+async function bundleCandidates(rows: readonly PromotionReferenceRow[], request: PromotionReferenceRequest,
+  options: GiftAdapterOptions): Promise<PreviewGiftBundleCandidate[]> {
+  const ids = rows.flatMap(row => row.bundle?.components?.map(component => component.offerId) ?? []);
+  let facts = new Map<string, PromotionReferenceRow>();
+  try {
+    const offers = await readExactOfferReferences(ids, "gift", request, options.lane, options.sellerId);
+    facts = new Map(offers.map(row => [referenceIdentity(row.id), row]));
+  } catch {
+    // No factual component response means pending, never an authorized bundle.
+  }
+  return rows.map(row => bundleCandidateOf(row, facts)).filter((row): row is PreviewGiftBundleCandidate => row !== null);
+}
+
 export function createOperationalGiftSelectionAdapter(request?: PromotionReferenceRequest,
   options: GiftAdapterOptions = {}): PreviewGiftSelectionAdapter {
   return {
@@ -114,11 +138,11 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
       const page = Number.isSafeInteger(query.page) && query.page >= 1 ? query.page : 1;
       const pageSize = clampPageSize(query.pageSize);
       const result = await readReferencePage(query.source, query.search, page, undefined, "gift", request, options);
-      const rows = result.rows
-        .map((row): PreviewGiftCandidate | null => query.source === "bundle" ? bundleCandidateOf(row) : offerCandidateOf(row))
-        .filter((row): row is PreviewGiftCandidate => row !== null);
+      const rows: PreviewGiftCandidate[] = query.source === "bundle"
+        ? await bundleCandidates(result.rows, request, options)
+        : result.rows.map(offerCandidateOf).filter((row): row is PreviewGiftOfferCandidate => row !== null);
       // An Offer capability page must not silently discard owner rows while retaining its count.
-      if (query.source === "offer" && rows.length !== result.rows.length) throw new Error("reference-unavailable");
+      if (rows.length !== result.rows.length) throw new Error("reference-unavailable");
       return { status: "ready", source: query.source, rows, total: result.total, page, pageSize };
     },
     resolveSelected: async (keys) => {
@@ -133,9 +157,9 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
           const candidate = offerCandidateOf(row);
           if (candidate) candidates.set(candidate.key, candidate);
         }
-        for (const row of await loadBundleReferenceRevisions(bundleKeys, request, options.lane, options.sellerId)) {
-          const candidate = bundleCandidateOf(row);
-          if (candidate) candidates.set(candidate.key, candidate);
+        const bundleRows = await loadBundleReferenceRevisions(bundleKeys, request, options.lane, options.sellerId);
+        for (const candidate of await bundleCandidates(bundleRows, request, options)) {
+          candidates.set(candidate.key, candidate);
         }
         const rows: PreviewGiftItem[] = [];
         for (const key of keys) {
