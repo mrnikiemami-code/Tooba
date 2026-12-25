@@ -17,7 +17,7 @@ export type ScopedPriceRow = {
   sellerId: string;
   version?: number;
 };
-export type ScopedBundlePrice = { bundleId: string; version: number; label: string; currentMinor: number; priceMinor: number; currency: string; sellerId: string };
+export type ScopedBundlePrice = { bundleId: string; version: number; targetId?: string; label?: string; currentMinor?: number; priceMinor: number; currency: string; sellerId?: string };
 
 export function scopedBundleIds(scope?: PreviewItemScope | null): string[] {
   return scope?.mode === "direct" ? [...new Set(scope.bundleIds ?? [])].sort() : [];
@@ -45,7 +45,7 @@ export function scopedPriceAvailable(scope?: PreviewItemScope | null, state?: It
   const count = scopedPriceTargetCount(scope, state);
   return count !== null && count >= 1 && count <= PREVIEW_MAX_PRICE_TARGETS;
 }
-export const scopedPriceKey = (row: Pick<ScopedPriceRow, "kind" | "id">): string => row.kind + ":" + row.id;
+export const scopedPriceKey = (row: Pick<ScopedPriceRow, "kind" | "id" | "version">): string => row.kind + ":" + row.id + (row.kind === "bundle" ? "@" + row.version : "");
 /** Exact major-unit wire/input token to the contract's integer minor units. Never round or infer scale. */
 export function scopedPriceMinor(token: unknown, decimalPlaces: number | undefined): number | null {
   if (!Number.isInteger(decimalPlaces) || decimalPlaces === undefined || decimalPlaces < 0 || decimalPlaces > 4
@@ -90,9 +90,10 @@ export function scopedRewardPriceMap(reward: PreviewReward, currency?: string): 
   const result: Record<string, number> = {};
   if (reward.kind === "line-target-price") {
     for (const row of reward.design?.offerPrices ?? []) if (currency === undefined || row.currency === currency) result["offer:" + row.offerId] = row.priceMinor;
-    for (const row of reward.design?.bundlePrices ?? []) if (currency === undefined || row.currency === currency) result["bundle:" + row.bundleId] = row.priceMinor;
+    for (const row of reward.design?.bundlePrices ?? []) if (currency === undefined || row.currency === currency) result[scopedPriceKey({ kind: "bundle", id: row.bundleId, version: row.version })] = row.priceMinor;
   } else if (reward.kind === "bundle-price" && reward.design?.bundleId) {
-    if (currency === undefined) result["bundle:" + reward.design.bundleId] = reward.priceMinor;
+    if (currency === undefined) result[scopedPriceKey({ kind: "bundle", id: reward.design.bundleId,
+      version: reward.design.persistedBundleRevision?.revision ?? previewBundleDefinition(reward.design.bundleId)?.version })] = reward.priceMinor;
   }
   return result;
 }
@@ -103,7 +104,8 @@ export function scopedPriceDraft(reward: PreviewReward, rows: readonly ScopedPri
     priceMinor: values[scopedPriceKey(row)] ?? 0,
   }));
   const bundles = rows.filter(row => row.kind === "bundle").map(row => ({
-    bundleId: row.id, version: row.version!, label: row.label, currentMinor: row.currentMinor, currency: row.currency, sellerId: row.sellerId,
+    bundleId: row.id, version: row.version!, targetId: reward.design?.bundlePrices?.find(prior => prior.bundleId === row.id && prior.version === row.version)?.targetId,
+    label: row.label, currentMinor: row.currentMinor, currency: row.currency, sellerId: row.sellerId,
     priceMinor: values[scopedPriceKey(row)] ?? 0,
   }));
   return { kind: "line-target-price", id: reward.id, funding: reward.funding, priceMinor: 0,
@@ -120,7 +122,7 @@ export function scopedPriceDraftMatches(reward: PreviewReward, rows: readonly Sc
   const offers = reward.design.offerPrices ?? [], bundles = reward.design.bundlePrices ?? [];
   const saved = new Map<string, { priceMinor: number; currentMinor?: number; currency?: string; sellerId?: string; version?: number }>();
   for (const row of offers) saved.set("offer:" + row.offerId, row);
-  for (const row of bundles) saved.set("bundle:" + row.bundleId, row);
+  for (const row of bundles) saved.set(scopedPriceKey({ kind: "bundle", id: row.bundleId, version: row.version }), row);
   if (saved.size !== rows.length || offers.length + bundles.length !== rows.length) return false;
   return rows.every(row => {
     const value = saved.get(scopedPriceKey(row));

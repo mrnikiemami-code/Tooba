@@ -137,7 +137,8 @@ export function collectContractReferences(contract: CampaignContractSnapshot, ou
       addBundle(gift.bundleId, gift.bundleRevision);
     }
     for (const target of benefit.setPriceTargets) {
-      if (isGuid(target.offerId)) out.offers.add(target.offerId);
+      if (target.targetKind === "bundle") addBundle(target.bundleId, target.bundleRevision);
+      else if (isGuid(target.offerId)) out.offers.add(target.offerId);
     }
     for (const item of benefit.combinationItems) {
       if (isGuid(item.productId)) out.products.add(item.productId);
@@ -154,11 +155,17 @@ export function collectContractReferences(contract: CampaignContractSnapshot, ou
 export function collectTreeReferences(trees: readonly RuleTreeRead[], out: {
   offers: Set<string>; products: Set<string>; variants: Set<string>;
   sellers: Set<string>; brands: Set<string>; categories: Set<string>; markets: Set<string>;
+  bundles?: Set<string>; bundleRevisions?: Set<string>;
 }): void {
   for (const tree of trees) {
     const nodes: CampaignConditionNode[] = [tree.root];
     for (const list of tree.children.values()) nodes.push(...list);
     for (const node of nodes) {
+      for (const bundle of node.bundleRevisions?.keys ?? []) {
+        out.bundles?.add(bundle.bundleId);
+        const key = bundleReferenceIdentity(bundle.bundleId, bundle.bundleRevision);
+        if (key) out.bundleRevisions?.add(key);
+      }
       const members = tree.members.get(node.nodeId);
       if (!members || members.length === 0) continue;
       const fact = node.predicateFact ?? node.referenceSet?.fact ?? "";

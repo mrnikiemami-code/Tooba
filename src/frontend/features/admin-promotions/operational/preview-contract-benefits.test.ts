@@ -438,3 +438,27 @@ test("F06: multiple cap units cannot be silently replaced by the last cap", () =
   assert.ok(codes(result.issues).includes("benefit.multiple-caps-unrepresentable"));
   assert.equal(result.limitsV2.benefitCaps[REWARD], undefined);
 });
+
+test("R04-02 mixed matrix preserves same bundle's distinct revisions and exact target IDs", () => {
+  const sent = forward({
+    kind: "line-target-price", id: REWARD, funding, priceMinor: 0, target: { kind: "offer", ids: [OFFER] },
+    design: { scopedPriceMode: "items",
+      offerPrices: [{ targetId: ROW_A, offerId: OFFER, priceMinor: 5000, currency: CURRENCY }],
+      bundlePrices: [{ targetId: ROW_B, bundleId: BUNDLE, version: 1, priceMinor: 6000, currency: CURRENCY },
+        { bundleId: BUNDLE, version: 2, priceMinor: 7000, currency: CURRENCY }] },
+  } as unknown as PreviewReward);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.setPriceTargets.length, 3);
+  assert.equal(sent.benefit?.setPriceTargets[1].offerId, null);
+  assert.equal(sent.benefit?.setPriceTargets[2].bundleRevision, 2);
+  const binding = "b".repeat(64);
+  const restored = fromServerContractSnapshot(snapshotFor({ ...sent.benefit!, setPriceScopeBinding: binding }));
+  const reward = restored.rewards[0] as Extract<PreviewReward, { kind: "line-target-price" }>;
+  assert.equal(reward.priceMinor, 0);
+  assert.equal(reward.design?.bundlePrices?.length, 2);
+  const next = forward(reward);
+  assert.deepEqual(next.issues, []);
+  assert.deepEqual(next.benefit?.setPriceTargets, sent.benefit?.setPriceTargets);
+  const duplicate = { ...reward, design: { ...reward.design, bundlePrices: [reward.design!.bundlePrices![0], reward.design!.bundlePrices![0]] } };
+  assert.ok(codes(forward(duplicate).issues).includes("benefit.scoped-prices-unsupported"));
+});

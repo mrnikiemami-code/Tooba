@@ -9,6 +9,7 @@ import type {
   CampaignContractGiftRowInput,
   CampaignContractSnapshot,
 } from "../api/campaign-contract-api.ts";
+import { campaignSetPriceTargetKey } from "../api/campaign-contract-api.ts";
 import type { PreviewClaimPolicy, PreviewLimits } from "../approved/preview-model-campaign.ts";
 import type { PreviewLocalizedText } from "../approved/preview-model-base.ts";
 import type { PreviewReward } from "../approved/preview-model-rewards.ts";
@@ -184,7 +185,8 @@ function representableBenefit(b: CampaignContractBenefitInput): boolean {
         || b.setPriceVariant !== "unit" || b.setPriceTargets.length < 1 || b.setPriceTargets.length > 60
         || b.setPriceTargets.some(t => !normalizeGuid(t.targetId))
         || new Set(b.setPriceTargets.map(t => normalizeGuid(t.targetId))).size !== b.setPriceTargets.length
-        || new Set(b.setPriceTargets.map(t => normalizeGuid(t.offerId))).size !== b.setPriceTargets.length) return false;
+        || b.setPriceTargets.some(t => campaignSetPriceTargetKey(t) === null)
+        || new Set(b.setPriceTargets.map(campaignSetPriceTargetKey)).size !== b.setPriceTargets.length) return false;
   }
   const positive = (value: unknown) => isIntIn(value, 1, Number.MAX_SAFE_INTEGER);
   const bps = (value: unknown) => isIntIn(value, 1, 10000);
@@ -204,7 +206,8 @@ function representableBenefit(b: CampaignContractBenefitInput): boolean {
       b.fixedMode === "repeating_combination" ? b.receiptMode === "repeating" && noRepeat
         : (b.fixedMode === "total" || b.fixedMode === "per_unit") && once);
     case "set_price": return once && (b.setPriceVariant === "unit"
-      ? b.setPriceTargets.length > 0 && b.setPriceTargets.every(t => positive(t.specialPriceMinor) && !!normalizeGuid(t.offerId))
+      ? b.setPriceTargets.length > 0 && b.setPriceTargets.every(t => positive(t.specialPriceMinor) && campaignSetPriceTargetKey(t) !== null
+          && (b.setPriceScopeMode === "items" || t.targetKind !== "bundle"))
       : b.setPriceVariant === "bundle" && positive(b.bundlePriceMinor) && !!normalizeGuid(b.bundleId)
         && positive(b.bundleRevision) && (b.bundleCompositionMode === "fixed_all_of" && b.chooseNCount === null
           || b.bundleCompositionMode === "choose_n" && positive(b.chooseNCount)));
@@ -303,22 +306,28 @@ function reverseReward(
         };
       }
       const targets = benefit.setPriceTargets;
+      const offers = targets.filter(t => t.targetKind !== "bundle");
+      const bundles = targets.filter(t => t.targetKind === "bundle");
       const matrix = benefit.setPriceScopeMode === "items";
       const physical = benefit.caps.find(c => c.unit === "quantity");
       return {
         kind: "line-target-price", id, funding,
         priceMinor: matrix ? 0 : targets[0]?.specialPriceMinor ?? 0,
-        target: matrix ? { kind: "offer", ids: targets.map(t => t.offerId) } : targetAll,
+        target: matrix ? { kind: "offer", ids: offers.map(t => t.offerId!) } : targetAll,
         design: {
           ...(matrix ? { scopedPriceMode: "items" as const, scopedPriceBinding: benefit.setPriceScopeBinding! } : {}),
           ...(physical ? { specialPriceQtyCap: physical.quantityAmount ?? null, specialPriceQtyPrecision: physical.quantityPrecision ?? 0 } : {}),
           ...(benefit.caps.some(c => c.unit === "count") ? { specialPriceLegacyCountCap: benefit.caps.find(c => c.unit === "count")!.capAmount } : {}),
-          offerPrices: targets.map(target => ({
+          offerPrices: offers.map(target => ({
             targetId: target.targetId,
-            offerId: target.offerId,
+            offerId: target.offerId!,
             priceMinor: target.specialPriceMinor,
             currency: target.currency,
           })),
+          ...(bundles.length ? { bundlePrices: bundles.map(target => ({
+            targetId: target.targetId, bundleId: target.bundleId!, version: target.bundleRevision!,
+            priceMinor: target.specialPriceMinor, currency: target.currency,
+          })) } : {}),
         },
       };
     }

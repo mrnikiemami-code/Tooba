@@ -13,6 +13,7 @@ import type {
   CampaignContractTierInput,
 } from "../api/campaign-contract-api.ts";
 import { emptyContractBenefitBase } from "../api/contract-draft.ts";
+import { readBundleRevisionKey, bundleRevisionKey } from "../api/campaign-bundle-revisions.ts";
 import type { PreviewCampaign } from "../approved/preview-model-campaign.ts";
 import type { PreviewReward } from "../approved/preview-model-rewards.ts";
 import { previewGiftMode } from "../approved/preview-model-reward-definition.ts";
@@ -434,6 +435,7 @@ export function mapBenefit(
     case "line-target-price": {
       const matrix = design?.scopedPriceMode === "items";
       const prices = design?.offerPrices ?? [];
+      const bundlePrices = design?.bundlePrices ?? [];
       const matrixIds = reward.target.kind === "offer" ? reward.target.ids.map(normalizeGuid) : [];
       const exactMatrixIds = matrixIds.length === prices.length && new Set(matrixIds).size === matrixIds.length
         && matrixIds.every(id => id !== null && prices.some(row => normalizeGuid(row.offerId) === id));
@@ -443,8 +445,8 @@ export function mapBenefit(
       base.family = "set_price";
       base.setPriceVariant = "unit";
       base.receiptMode = "once";
-      if ((!matrix && ((design?.scopedPriceScopeKey ?? "") !== "" || design?.scopedPriceBinding !== undefined))
-          || (design?.bundlePrices?.length ?? 0) > 0) {
+      if (!matrix && ((design?.scopedPriceScopeKey ?? "") !== "" || design?.scopedPriceBinding !== undefined
+          || bundlePrices.length > 0)) {
         issues.push({ code: "benefit.scoped-prices-unsupported", detail: reward.id });
       }
       if (matrix) {
@@ -454,13 +456,13 @@ export function mapBenefit(
         base.setPriceScopeMode = "items";
         base.setPriceScopeBinding = design?.scopedPriceBinding ?? null;
       }
-      if (prices.length === 0) {
+      if (prices.length + bundlePrices.length === 0) {
         issues.push({
           code: design?.offerSelection ? "benefit.set-price-selection-unresolved" : "benefit.set-price-targets-empty",
           detail: reward.id,
         });
       }
-      if (prices.length > 60) issues.push({ code: "benefit.set-price-target-limit", detail: reward.id });
+      if (prices.length + bundlePrices.length > 60) issues.push({ code: "benefit.set-price-target-limit", detail: reward.id });
       const targets: CampaignContractSetPriceTargetInput[] = [];
       const seenOffers = new Set<string>();
       for (const row of prices.slice(0, 60)) {
@@ -490,6 +492,20 @@ export function mapBenefit(
           continue;
         }
         targets.push({ targetId, offerId, specialPriceMinor: row.priceMinor, currency });
+      }
+      const seenBundles = new Set<string>();
+      for (const row of bundlePrices.slice(0, 60)) {
+        const key = readBundleRevisionKey({ bundleId: row.bundleId, bundleRevision: row.version });
+        const identity = key ? bundleRevisionKey(key) : null;
+        const targetId = identity && (row.targetId === undefined ? ids.setPriceTargetId("bundle:" + identity) : normalizeGuid(row.targetId));
+        if (!matrix || !key || !identity || !targetId || seenBundles.has(identity) || targets.some(t => t.targetId === targetId)
+            || !isIntIn(row.priceMinor, 1, Number.MAX_SAFE_INTEGER) || row.currency !== currency
+            || row.currentMinor !== undefined && !(isIntIn(row.currentMinor, 1, Number.MAX_SAFE_INTEGER) && row.priceMinor < row.currentMinor)) {
+          issues.push({ code: "benefit.scoped-prices-unsupported", detail: reward.id });
+          continue;
+        }
+        seenBundles.add(identity);
+        targets.push({ targetId, targetKind: "bundle", offerId: null, ...key, specialPriceMinor: row.priceMinor, currency });
       }
       base.setPriceTargets = targets;
       break;

@@ -1,5 +1,6 @@
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 import type { CampaignWorkspaceSaveInput } from "./campaign-workspace-api.ts";
+import { readBundleRevisionKey } from "./campaign-bundle-revisions.ts";
 
 export type CampaignContractLifecycle =
   | "draft" | "confirmed" | "published" | "active" | "expired" | "withdrawn" | "superseded";
@@ -13,8 +14,18 @@ export type CampaignContractGiftRowInput = {
   bundleRevision: number | null; quantity: number;
 };
 export type CampaignContractSetPriceTargetInput = {
-  targetId: string; offerId: string; specialPriceMinor: number; currency: string;
-};
+  targetId: string; specialPriceMinor: number; currency: string;
+} & ({ targetKind?: "offer" | null; offerId: string; bundleId?: null; bundleRevision?: null }
+  | { targetKind: "bundle"; offerId: null; bundleId: string; bundleRevision: number });
+/** Complete typed target identity; legacy null kind is an ordinary Offer. */
+export function campaignSetPriceTargetKey(target: CampaignContractSetPriceTargetInput): string | null {
+  if (target.targetKind === "bundle") {
+    const bundle = readBundleRevisionKey(target);
+    return target.offerId === null && bundle ? "bundle:" + bundle.bundleId + "@" + bundle.bundleRevision : null;
+  }
+  return (target.targetKind == null || target.targetKind === "offer") && guid(target.offerId)
+    && target.bundleId == null && target.bundleRevision == null ? "offer:" + target.offerId.toLowerCase() : null;
+}
 export type CampaignContractCombinationItemInput = {
   combinationItemId: string; productId: string; requiredQuantity: number;
 };
@@ -160,11 +171,16 @@ function readGiftRow(raw: unknown): CampaignContractGiftRowInput {
 }
 function readSetPriceTarget(raw: unknown): CampaignContractSetPriceTargetInput {
   const t = record(raw);
-  return {
-    targetId: guidOf(t.targetId), offerId: guidOf(t.offerId),
-    specialPriceMinor: int(t.specialPriceMinor) ? t.specialPriceMinor : invalid(),
-    currency: currency(t.currency) ? t.currency : invalid(),
-  };
+  const common = { targetId: guidOf(t.targetId),
+    specialPriceMinor: int(t.specialPriceMinor) && t.specialPriceMinor > 0 ? t.specialPriceMinor : invalid(),
+    currency: currency(t.currency) ? t.currency : invalid() };
+  if (t.targetKind === "bundle") {
+    const key = readBundleRevisionKey(t);
+    if (!key || t.offerId != null) return invalid();
+    return { ...common, ...key, targetKind: "bundle", offerId: null };
+  }
+  if (t.targetKind != null && t.targetKind !== "offer" || t.bundleId != null || t.bundleRevision != null) return invalid();
+  return { ...common, offerId: guidOf(t.offerId) };
 }
 function readCombinationItem(raw: unknown): CampaignContractCombinationItemInput {
   const c = record(raw);

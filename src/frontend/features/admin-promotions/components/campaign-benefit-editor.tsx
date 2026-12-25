@@ -233,7 +233,7 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
   const [bundlePickerOpen, setBundlePickerOpen] = useState(false);
   const [targetPickerId, setTargetPickerId] = useState<string | null>(null);
   const referenceRows = useReferenceRows(
-    benefit.setPriceTargets.map(target => target.offerId),
+    benefit.setPriceTargets.flatMap(target => target.offerId === null ? [] : [target.offerId]),
     benefit.setPriceVariant === "bundle" ? [benefit.bundleId ?? ""] : []);
   const referenceFor = (id: string | null | undefined) => {
     const key = id?.trim().toLowerCase();
@@ -378,10 +378,13 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
         : <div className="space-y-2">
           <p className="text-sm font-medium">{copy.contractSetPriceTargetsTitle}</p>
           {benefit.setPriceTargets.map((target, targetIndex) => {
+            if (target.targetKind === "bundle") return <div key={target.targetId} className="rounded-ds border border-border p-2 text-sm">
+              <bdi>{target.bundleId} · #{target.bundleRevision}</bdi> — <bdi>{target.specialPriceMinor} {target.currency}</bdi>
+            </div>;
             const targetRef = referenceFor(target.offerId);
             const existingTargetIds = new Set(benefit.setPriceTargets
               .filter(item => item.targetId !== target.targetId && item.offerId)
-              .map(item => item.offerId.toLowerCase()));
+              .map(item => item.offerId!.toLowerCase()));
             return <div key={target.targetId} className="space-y-2">
               <div className="grid gap-2 rounded-ds border border-border p-2 sm:grid-cols-4">
                 <div className="space-y-1">
@@ -432,7 +435,7 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
                   const picked = selected[0];
                   if (!picked) return;
                   patch({ setPriceTargets: benefit.setPriceTargets.map(item =>
-                    item.targetId === target.targetId ? { ...item, offerId: picked.id } : item) });
+                    item.targetId === target.targetId && item.targetKind !== "bundle" ? { ...item, offerId: picked.id } : item) });
                   setTargetPickerId(null);
                 }}
                 onClose={() => setTargetPickerId(null)} />}

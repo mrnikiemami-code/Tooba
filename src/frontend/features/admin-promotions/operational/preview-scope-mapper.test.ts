@@ -216,3 +216,28 @@ test("F06 B4: historical attribute retains exact source, definition and all valu
     rule: { rewards: [] }, currency: "IRR" });
   assert.equal(result.ok, false);
 });
+
+test("R04-02 exact bundle revisions round-trip as one typed Items leaf including bundle-only", () => {
+  const keys = [{ bundleId: SMALL_SET, bundleRevision: 1 }, { bundleId: SMALL_SET, bundleRevision: 2 }];
+  for (const direct of [{}, { offers: [ref(OFFER_1)] }]) {
+    const scope = { ...directScope(direct), bundleRevisions: keys };
+    const result = mapPreviewItemScope({ scope, rule: { rewards: [] }, currency: "IRR" });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    if (!result.ok) continue;
+    const leaf = result.node.children?.find(child => child.bundleRevisions);
+    assert.deepEqual(leaf?.bundleRevisions, { keys });
+    assert.equal(leaf?.targetFact, null);
+    assert.equal(leaf?.directReferenceIds, undefined);
+  }
+  const group = node({ nodeId: GROUP, groupOperator: "any" });
+  const bundleLeaf = node({ nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "predicate",
+    predicateFact: "bundle_revision", comparisonOperator: "in", bundleRevisions: { keys } });
+  const reversed = fromServerScopeNode(group, { children: new Map([[GROUP, [bundleLeaf]]]), members: new Map() });
+  assert.deepEqual(reversed.issues, []);
+  assert.deepEqual(reversed.scope.bundleRevisions, keys);
+  assert.deepEqual(reversed.scope.direct.offers, []);
+  assert.equal(mapPreviewItemScope({ scope: { ...directScope({}), bundleRevisions: [keys[0], keys[0]] },
+    rule: { rewards: [] }, currency: "IRR" }).ok, false);
+  assert.equal(mapPreviewItemScope({ scope: { ...directScope({}), bundleRevisions: Array.from({length: 61}, (_, i) =>
+    ({ bundleId: SMALL_SET, bundleRevision: i + 1 })) }, rule: { rewards: [] }, currency: "IRR" }).ok, false);
+});
