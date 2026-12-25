@@ -16,6 +16,8 @@ import {
   type HostReadSource,
 } from "./seller-api.ts";
 
+import { matchingBundleTerms, readBundleRevisionKeys, readSellerSetPriceTargets, type SellerParticipationBundleKey } from "./seller-participation-bundle-terms.ts";
+
 export interface SellerParticipationInboxRow {
   requestId: string;
   campaignId: string;
@@ -48,7 +50,10 @@ export interface SellerParticipationGiftRow {
 
 export interface SellerParticipationSetPriceTarget {
   targetId: string;
-  offerId: string;
+  targetKind: "offer" | "bundle";
+  offerId: string | null;
+  bundleId: string | null;
+  bundleRevision: number | null;
   specialPriceMinor: number;
   currency: string;
 }
@@ -218,6 +223,7 @@ export interface SellerParticipationConditionNode {
   children: SellerParticipationConditionNode[];
   productQuantities: { productId: string; requiredQuantity: number }[] | null;
   salePrice: { operator: string; threshold: string; upperThreshold: string | null; currency: string } | null;
+  bundleRevisions: SellerParticipationBundleKey[] | null;
 }
 
 export interface SellerParticipationConditionSummary {
@@ -369,7 +375,8 @@ function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
   const mode = asNullableString(readProp(item, "setPriceScopeMode", "SetPriceScopeMode"));
   const binding = asNullableString(readProp(item, "setPriceScopeBinding", "SetPriceScopeBinding"));
   const precision = precisionOf(readProp(item, "quantityPrecision", "QuantityPrecision"));
-  const complete = caps.every(cap => cap.complete) && (mode === null ? binding === null
+  const targets = readSellerSetPriceTargets(readProp(item, "setPriceTargets", "SetPriceTargets"));
+  const complete = targets !== null && caps.every(cap => cap.complete) && (mode === null ? binding === null
     : mode === "items" && binding !== null && /^[0-9a-f]{64}$/.test(binding));
   return {
     complete, setPriceScopeMode: mode, setPriceScopeBinding: binding,
@@ -409,12 +416,7 @@ function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
     loyaltyIncrementMinor: asNullableNumber(readProp(item, "loyaltyIncrementMinor", "LoyaltyIncrementMinor")),
     loyaltyPointsPerIncrement: asNullableNumber(readProp(item, "loyaltyPointsPerIncrement", "LoyaltyPointsPerIncrement")),
     giftItems: asRecords(readProp(item, "giftItems", "GiftItems")).map(mapGiftRow),
-    setPriceTargets: asRecords(readProp(item, "setPriceTargets", "SetPriceTargets")).map((target) => ({
-      targetId: asString(readProp(target, "targetId", "TargetId")),
-      offerId: asString(readProp(target, "offerId", "OfferId")),
-      specialPriceMinor: asNumber(readProp(target, "specialPriceMinor", "SpecialPriceMinor")),
-      currency: asString(readProp(target, "currency", "Currency")),
-    })),
+    setPriceTargets: targets ?? [],
     combinationItems: asRecords(readProp(item, "combinationItems", "CombinationItems")).map((combo) => ({
       combinationItemId: asString(readProp(combo, "combinationItemId", "CombinationItemId")),
       productId: asString(readProp(combo, "productId", "ProductId")),
@@ -481,6 +483,12 @@ function mapConditionNode(value: unknown, currency: string): SellerParticipation
   if (typeof memberCount !== "number" || !Number.isSafeInteger(memberCount) || memberCount < 0) return null;
   const rawQuantities = readProp(item, "productQuantities", "ProductQuantities");
   const rawPrice = readProp(item, "salePrice", "SalePrice");
+  const rawBundles = readProp(item, "bundleRevisions", "BundleRevisions");
+  const bundleRevisions = fact === "bundle_revision" ? readBundleRevisionKeys(rawBundles) : null;
+  if (fact === "bundle_revision" ? !bundleRevisions || kind !== "predicate" || operator !== "in"
+      || bundleRevisions.length !== memberCount || readProp(item, "excluding", "Excluding") === true
+      || readProp(item, "includeDescendants", "IncludeDescendants") === true
+      : rawBundles != null) return null;
   let productQuantities: SellerParticipationConditionNode["productQuantities"] = null;
   let salePrice: SellerParticipationConditionNode["salePrice"] = null;
   if (kind === "group") {
@@ -523,7 +531,7 @@ function mapConditionNode(value: unknown, currency: string): SellerParticipation
     excluding: readProp(item, "excluding", "Excluding") === true,
     includeDescendants: readProp(item, "includeDescendants", "IncludeDescendants") === true,
     children: children as SellerParticipationConditionNode[],
-    productQuantities, salePrice,
+    productQuantities, salePrice, bundleRevisions,
   };
 }
 
@@ -678,7 +686,8 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete) && safeMonetaryTerms(terms.document),
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete) && safeMonetaryTerms(terms.document)
+      && matchingBundleTerms(terms.conditions.root, terms.document.benefits, terms.currency),
     terms,
     termsStale,
   };

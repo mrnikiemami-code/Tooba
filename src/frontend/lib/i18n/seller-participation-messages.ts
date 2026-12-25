@@ -156,6 +156,7 @@ export type SellerParticipationMessages = {
   termsCouponCode: string;
   termsFunderLimits: string;
   termsScopeOffer: string;
+  termsScopeBundle: string;
   termsScopeProduct: string;
   termsScopeVariant: string;
   termsScopeBrand: string;
@@ -323,6 +324,7 @@ const fa: SellerParticipationMessages = {
   termsCouponCode: "کد کوپن",
   termsFunderLimits: "سقف تعهد تأمین‌کنندگان",
   termsScopeOffer: "پیشنهاد",
+  termsScopeBundle: "نسخهٔ بسته",
   termsScopeProduct: "کالا",
   termsScopeVariant: "تنوع",
   termsScopeBrand: "برند",
@@ -488,6 +490,7 @@ const en: SellerParticipationMessages = {
   termsCouponCode: "Coupon code",
   termsFunderLimits: "Funder commitment caps",
   termsScopeOffer: "Offer",
+  termsScopeBundle: "Bundle revision",
   termsScopeProduct: "Product",
   termsScopeVariant: "Variant",
   termsScopeBrand: "Brand",
@@ -642,6 +645,7 @@ const ru: SellerParticipationMessages = {
   termsCouponCode: "Код купона",
   termsFunderLimits: "Лимиты обязательств финансистов",
   termsScopeOffer: "Предложение",
+  termsScopeBundle: "Редакция набора",
   termsScopeProduct: "Товар",
   termsScopeVariant: "Вариант",
   termsScopeBrand: "Бренд",

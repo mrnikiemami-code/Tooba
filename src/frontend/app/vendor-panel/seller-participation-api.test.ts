@@ -204,3 +204,33 @@ test("frozen currency scale formats exact minor amounts without locale inference
   assert.equal(make(3, Number.MAX_SAFE_INTEGER + 1)?.canAccept, false);
   assert.equal(make(5, 1234)?.terms, null);
 });
+
+test("R04-02 seller letter retains exact bundle revision and mixed target obligations", () => {
+  const bundleId = "11111111-1111-4111-8111-111111111111";
+  const offerId = "22222222-2222-4222-8222-222222222222";
+  const keys = [{ bundleId, bundleRevision: 1 }, { bundleId, bundleRevision: 2 }];
+  const targets = [
+    { targetKind: "offer", targetId: "33333333-3333-4333-8333-333333333333", offerId, specialPriceMinor: 1234, currency: "USD" },
+    ...keys.map((key, i) => ({ ...key, targetKind: "bundle", targetId: `44444444-4444-4444-8444-44444444444${i}`,
+      offerId: null, specialPriceMinor: 2000 + i, currency: "USD" })),
+  ];
+  const make = (revisions: unknown, rows: unknown) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "USD", itemScope: [],
+      conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "bundle_revision",
+        memberCount: 2, bundleRevisions: revisions, children: [] } },
+      document: { benefits: [{ benefitId: "b1", family: "set_price", setPriceVariant: "unit", setPriceScopeMode: "items",
+        setPriceScopeBinding: "a".repeat(64), setPriceTargets: rows }] } },
+  });
+  const valid = make({ keys }, targets);
+  assert.equal(valid?.canAccept, true);
+  assert.deepEqual(valid?.terms?.conditions.root?.bundleRevisions, keys);
+  assert.equal(valid?.terms?.document.benefits[0].setPriceTargets[2].bundleRevision, 2);
+  assert.equal(valid?.terms?.document.benefits[0].setPriceTargets[2].specialPriceMinor, 2001);
+  assert.equal(make(null, targets)?.canAccept, false);
+  assert.equal(make({ keys: [keys[0], keys[0]] }, targets)?.canAccept, false);
+  assert.equal(make({ keys }, targets.slice(0, 2))?.canAccept, false);
+  assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], bundleRevision: 3 }])?.canAccept, false);
+  assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], offerId }])?.canAccept, false);
+  assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], specialPriceMinor: Number.MAX_SAFE_INTEGER + 1 }])?.canAccept, false);
+});

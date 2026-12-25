@@ -89,6 +89,7 @@ function partyLabel(partyType: string, m: SellerParticipationMessages): string {
 function scopeLabel(kind: string, m: SellerParticipationMessages): string {
   switch (kind) {
     case "offer_id": return m.termsScopeOffer;
+    case "bundle_revision": return m.termsScopeBundle;
     case "product_id": return m.termsScopeProduct;
     case "qualifying_product_quantities": return m.termsConditionProductQuantity;
     case "offer_sale_price": return m.termsConditionSalePrice;
@@ -246,7 +247,8 @@ function BenefitDetails({ benefit, currency, culture, m, currencyScale }: { bene
               <div key={target.targetId} className="text-sm">
                 {m.termsSpecialPrice}: {minor(target.specialPriceMinor, target.currency || currency, culture, !target.currency || target.currency === currency ? currencyScale : null)}
                 {" · "}
-                <span className="font-mono text-xs">{target.offerId}</span>
+                {target.targetKind === "bundle" ? <span>{m.termsScopeBundle} <bdi className="font-mono text-xs">{target.bundleId} · #{target.bundleRevision}</bdi></span>
+                  : <bdi className="font-mono text-xs">{target.offerId}</bdi>}
               </div>
             ))}
           </>
@@ -500,6 +502,13 @@ function ConditionNodeView({ node, m, culture, labels }: { node: SellerParticipa
           {node.productQuantities.map(row => <li key={row.productId}>
             {labels[row.productId.toLowerCase()] ?? m.termsConditionProductIdentity}
             {" · "}{m.termsQuantity}: {row.requiredQuantity.toLocaleString(culture)}
+          </li>)}
+        </ul>
+      ) : null}
+      {node.bundleRevisions ? (
+        <ul className="mt-1 space-y-1 text-sm">
+          {node.bundleRevisions.map(row => <li key={row.bundleId + "@" + row.bundleRevision}>
+            {m.termsScopeBundle} <bdi className="font-mono text-xs">{row.bundleId} · #{row.bundleRevision}</bdi>
           </li>)}
         </ul>
       ) : null}
