@@ -1,4 +1,3 @@
-using System.Globalization;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Domain.ValueObjects;
 
@@ -23,30 +22,20 @@ internal sealed partial class ItemScopeResolver
         if (node.Kind != "leaf" || node.Field != "salePrice" || node.LeafOperator is null
             || node.RefIds is { Count: > 0 } || node.Children is { Count: > 0 }
             || node.Currency is null) return false;
-        static bool Read(string? text, out decimal amount)
-        {
-            amount = 0;
-            if (string.IsNullOrEmpty(text)) return false;
-            var parts = text.Split('.');
-            if (parts.Length > 2 || parts[0].Length is < 1 or > 15
-                || parts.Length == 2 && (parts[1].Length is < 1 or > 4)
-                || parts.Any(part => part.Any(ch => ch is < '0' or > '9'))) return false;
-            return decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount);
-        }
         var fromPresent = !string.IsNullOrEmpty(node.From);
         var toPresent = !string.IsNullOrEmpty(node.To);
         decimal threshold;
         decimal? upper = null;
         if (node.LeafOperator == "between")
         {
-            if (!Read(node.From, out threshold) || !Read(node.To, out var end)) return false;
+            if (!PromotionSalePriceOperands.TryReadThreshold(node.From, out threshold) || !PromotionSalePriceOperands.TryReadThreshold(node.To, out var end)) return false;
             upper = end;
         }
         else if (node.LeafOperator is "lt" or "lte")
         {
-            if (fromPresent == toPresent || !Read(fromPresent ? node.From : node.To, out threshold)) return false;
+            if (fromPresent == toPresent || !PromotionSalePriceOperands.TryReadThreshold(fromPresent ? node.From : node.To, out threshold)) return false;
         }
-        else if (!fromPresent || toPresent || !Read(node.From, out threshold)) return false;
+        else if (!fromPresent || toPresent || !PromotionSalePriceOperands.TryReadThreshold(node.From, out threshold)) return false;
         var result = new PromotionSalePriceOperands(node.LeafOperator, threshold, upper, node.Currency);
         if (!result.IsValidFor(currency)) return false;
         operands = result;

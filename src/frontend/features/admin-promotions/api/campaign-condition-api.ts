@@ -1,5 +1,6 @@
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 import { commercialCampaignCollectionPath } from "./commercial-campaign-api.ts";
+import { parseCampaignSalePrice, type CampaignSalePriceTerm } from "./campaign-sale-price.ts";
 
 export type CampaignConditionFact =
   | "seller_party_id" | "brand_id" | "category_id" | "product_id" | "variant_id" | "offer_id";
@@ -32,6 +33,7 @@ export type CampaignConditionNodeInput = {
   includeDescendants: boolean; scalar: CampaignScalarOperands | null;
   referenceSet: CampaignReferenceSetOperands | null; qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
   productQuantities?: CampaignProductQuantityOperands | null;
+  salePrice?: CampaignSalePriceTerm | null;
 };
 export type CampaignConditionReplacementNode = CampaignConditionNodeInput & {
   directReferenceIds?: string[] | null;
@@ -51,6 +53,7 @@ export type CampaignConditionNode = {
   qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
   adoptedItemScopeSetId?: string | null;
   productQuantities?: CampaignProductQuantityOperands | null;
+  salePrice?: CampaignSalePriceTerm | null;
 };
 export type CampaignConditionNodeReceipt = { node: CampaignConditionNode; revision: number };
 export type CampaignConditionNodePage = { rows: CampaignConditionNode[]; totalCount: number; revision: number };
@@ -148,6 +151,7 @@ function readNode(raw: unknown): CampaignConditionNode {
     scalar: readScalar(n.scalar), referenceSet: readReferenceSet(n.referenceSet),
     qualifyingQuantity: readQualifyingQuantity(n.qualifyingQuantity),
     ...(n.productQuantities != null ? { productQuantities: readProductQuantities(n.productQuantities) } : {}),
+    ...(n.salePrice != null ? { salePrice: parseCampaignSalePrice(n.salePrice) ?? invalid() } : {}),
     ...(n.adoptedItemScopeSetId != null ? { adoptedItemScopeSetId: nullableGuid(n.adoptedItemScopeSetId) } : {}),
   };
 }

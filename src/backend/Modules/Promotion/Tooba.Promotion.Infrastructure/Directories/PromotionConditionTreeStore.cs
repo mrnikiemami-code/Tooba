@@ -121,7 +121,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 || input.SelectionSetRevision is not null || input.SelectionSetMemberCount is not null
                 || children.Count != 0) Invalid();
             node = PromotionConditionNode.CreateSalePrice(ids.NewId(), versionId, parent, sort,
-                salePrice, adoptionScope.Currency!, now);
+                salePrice.ToDomain(), adoptionScope.Currency!, now);
         }
         else if (input.ProductQuantities is { } quantities)
         {
@@ -391,7 +391,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
                     .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
                 x.PredicateFamily == PromotionConditionNode.SalePriceFamily
-                    ? new PromotionSalePriceOperands(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
+                    ? PromotionSalePriceTerm.FromStored(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
                     : null))
             .ToArrayAsync(token);
         rows = await ReadProductQuantitiesAsync(rows, token);
@@ -427,7 +427,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
                     .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
                 x.PredicateFamily == PromotionConditionNode.SalePriceFamily
-                    ? new PromotionSalePriceOperands(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
+                    ? PromotionSalePriceTerm.FromStored(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
                     : null))
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
         var rows = await ReadProductQuantitiesAsync([node], token);

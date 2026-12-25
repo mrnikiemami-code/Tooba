@@ -169,3 +169,29 @@ test("F04/F06: bundle-only direct scope is reported explicitly, not an empty all
   if (result.ok) return;
   assert.ok(result.issues.some(issue => issue.code === "scope.bundle-selection-unsupported"));
 });
+
+
+test("F06 B3: approved price operands round-trip without JS precision loss", () => {
+  const group = node({ nodeId: GROUP, groupOperator: "all" });
+  const leaf = node({ nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "predicate",
+    predicateFact: "offer_sale_price", comparisonOperator: "lte",
+    salePrice: { operator: "lte", threshold: "999999999999999.9999", upperThreshold: null, currency: "IRR" } });
+  const result = fromServerScopeNode(group, { children: new Map([[GROUP, [leaf]]]), members: new Map() });
+  assert.equal(result.issues.length, 0);
+  assert.equal(result.scope.mode, "dynamic");
+  const mapped = mapPreviewItemScope({ scope: result.scope, rule: { rewards: [] }, currency: "IRR" });
+  assert.equal(mapped.ok, true);
+  if (mapped.ok) assert.deepEqual(mapped.node.children?.[0]?.salePrice, leaf.salePrice);
+  assert.equal(mapPreviewItemScope({ scope: result.scope, rule: { rewards: [] }, currency: "USD" }).ok, false);
+});
+
+test("F06 B3/B4: malformed typed price and historical unknown attribute never become editable all scope", () => {
+  const group = node({ nodeId: GROUP, groupOperator: "all" });
+  const leaf = node({ nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "predicate",
+    predicateFact: "offer_sale_price", comparisonOperator: "eq",
+    salePrice: { operator: "eq", threshold: "10", upperThreshold: "20", currency: "IRR" } });
+  for (const invalid of [leaf, { ...leaf, predicateFact: "attribute", salePrice: null }]) {
+    const result = fromServerScopeNode(group, { children: new Map([[GROUP, [invalid]]]), members: new Map() });
+    assert.equal(result.issues[0]?.code, "scope.unsupported-server-scope");
+  }
+});

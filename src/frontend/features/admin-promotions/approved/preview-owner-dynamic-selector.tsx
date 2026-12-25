@@ -158,7 +158,8 @@ export function OwnerDynamicSelector({
         renderConditionLabel={(node) => promotionPreviewOwnerText(locale, labelsKeys[node.field])}
         renderConditionOperator={({ value: node, onChange: update, disabled }) => node.field === "currency" && campaignCurrency !== undefined ? null : (
           <OwnerOperatorSelect value={node.operator} options={node.field === "salePrice" ? NUMERIC_OPERATORS : SELECTION_OPERATORS}
-            locale={locale} disabled={disabled} onChange={operator => update({ ...node, operator, refs: ownerIsSingle(operator) ? node.refs.slice(0, 1) : node.refs })} />
+            locale={locale} disabled={disabled} onChange={operator => update({ ...node, operator, refs: ownerIsSingle(operator) ? node.refs.slice(0, 1) : node.refs,
+              to: node.field === "salePrice" && operator !== "between" ? "" : node.to })} />
         )}
         renderConditionEditor={({ value: node, onChange: update }) => (
           <SelectorLeafEditor

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
 
@@ -39,6 +40,18 @@ public sealed record PromotionSalePriceOperands(string Operator, decimal Thresho
             "between" => amount >= Threshold && amount <= UpperThreshold!.Value,
             _ => throw new ContractOperationException(PromotionErrorCodes.CampaignValidation),
         };
+    }
+
+    /// <summary>Parse the exact wire decimal without permitting rounding, grouping, exponent, or excess scale.</summary>
+    public static bool TryReadThreshold(string? text, out decimal amount)
+    {
+        amount = 0;
+        if (string.IsNullOrEmpty(text)) return false;
+        var parts = text.Split('.');
+        if (parts.Length > 2 || parts[0].Length is < 1 or > 15
+            || parts.Length == 2 && (parts[1].Length is < 1 or > 4)
+            || parts.Any(part => part.Any(ch => ch is < '0' or > '9'))) return false;
+        return decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount);
     }
 
     private static bool ValidAmount(decimal amount) => amount >= 0

@@ -150,7 +150,11 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant", allowSampl
   if (!ownerSelectorFields(type).includes(node.field)) return false;
   if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null, allowSample) || !validRef(node.attributeSourceProduct ?? null, allowSample))) return false;
   return node.field === "salePrice"
-    ? validRef(node.currency, allowSample) && ownerNumericValid(node.operator, node.from, node.to)
+    ? validRef(node.currency, allowSample) && /^[A-Z]{3}$/.test(node.currency?.id ?? "")
+      && node.refs.length === 0 && !node.attributeDefinition && !node.attributeSourceProduct
+      && /^\d{1,15}(?:\.\d{1,4})?$/.test(node.from)
+      && (node.operator === "between" ? /^\d{1,15}(?:\.\d{1,4})?$/.test(node.to) : node.to === "")
+      && ownerNumericValid(node.operator, node.from, node.to)
     : (SELECTION_OPERATORS as readonly OwnerOperator[]).includes(node.operator) && validRefs(node.refs, ownerIsSingle(node.operator), allowSample);
 }
 export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant" = "offer", allowSample = false): boolean {

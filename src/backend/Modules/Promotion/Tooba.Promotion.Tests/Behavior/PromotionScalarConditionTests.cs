@@ -1,4 +1,5 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -56,6 +57,17 @@ public sealed class PromotionScalarConditionTests
         Assert.Throws<ContractOperationException>(() => node.ApplyMembershipDelta(1, 0));
         Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateSalePrice(Guid.NewGuid(),
             version, root, 1, new PromotionSalePriceOperands("eq", 1, null, "USD"), "IRR", now));
+    }
+
+    [Fact]
+    public void Sale_price_wire_never_rounds_long_decimal_operands()
+    {
+        var input = new PromotionSalePriceTerm("eq", "999999999999999.9999", null, "USD");
+        Assert.Equal(input, PromotionSalePriceTerm.FromDomain(input.ToDomain()));
+        Assert.Throws<ContractOperationException>(() =>
+            new PromotionSalePriceTerm("eq", "1.00000000000000000000000000001", null, "USD").ToDomain());
+        Assert.Throws<ContractOperationException>(() =>
+            new PromotionSalePriceTerm("eq", "1", "1", "USD").ToDomain());
     }
 
     [Fact]

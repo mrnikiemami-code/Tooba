@@ -423,6 +423,7 @@ function reverseLeaf(
   labelOf: (id: string) => string,
 ): { condition: OwnerCondition; field: PreviewPredicate["field"]; operator: PreviewPredicate["operator"]; value: PreviewPredicate["value"] } | null {
   if (node.nodeKind !== "predicate" || node.groupOperator !== null) return null;
+  if (node.salePrice) return null; // Items-only predicate, never a qualifying condition.
   const typedCount = Number(node.productQuantities != null) + Number(node.qualifyingQuantity != null)
     + Number(node.referenceSet != null) + Number(node.scalar != null);
   if (typedCount > 1 || (typedCount > 0 && node.includeDescendants)) return null;
@@ -547,7 +548,7 @@ export function fromServerConditionNodeLenient(root: CampaignConditionNode, cont
         issues.push({ code: "condition.unsupported-group-operator", nodeId: node.nodeId });
       if (node.groupOperator === "not" && children.length > 1)
         issues.push({ code: "condition.not-requires-single-child", nodeId: node.nodeId });
-      if (node.scalar || node.referenceSet || node.qualifyingQuantity || node.productQuantities || node.predicateFact !== null
+      if (node.scalar || node.referenceSet || node.qualifyingQuantity || node.productQuantities || node.salePrice || node.predicateFact !== null
         || node.comparisonOperator !== null || node.includeDescendants)
         issues.push({ code: "condition.unsupported-server-predicate", nodeId: node.nodeId });
       const group: PreviewConditionGroup = {

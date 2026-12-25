@@ -1081,7 +1081,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var quantities = productQuantities?.GetValueOrDefault(node.NodeId);
             return new CampaignParticipationConditionNode("predicate", node.ComparisonOperator, excludes,
                 node.PredicateFact, node.IncludeDescendants, quantities?.Rows.Count ?? node.MemberCount,
-                Array.Empty<CampaignParticipationConditionNode>(), quantities, salePrices?.GetValueOrDefault(node.NodeId));
+                Array.Empty<CampaignParticipationConditionNode>(), quantities,
+                salePrices?.GetValueOrDefault(node.NodeId) is { } price ? PromotionSalePriceTerm.FromDomain(price) : null);
         }
         return new CampaignParticipationConditionSummary("conditions", BuildNode(root, excluding));
     }

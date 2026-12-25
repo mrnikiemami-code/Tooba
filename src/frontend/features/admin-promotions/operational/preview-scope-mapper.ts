@@ -21,6 +21,7 @@ import {
 } from "../approved/preview-model-item-scope.ts";
 import type { OwnerRef, SelectorGroup, SelectorLeaf, SelectorNode } from "../approved/preview-owner-conditions.ts";
 import { isGuid } from "./preview-ids.ts";
+import { parseCampaignSalePrice } from "../api/campaign-sale-price.ts";
 
 export type ScopeMappingIssue = { code: string; detail?: string };
 
@@ -230,6 +231,7 @@ class DynamicScopeMapper {
   readonly issues: ScopeMappingIssue[] = [];
   count = 0;
   maxDepth = 0;
+  constructor(private readonly currency: string) {}
 
   node(input: SelectorNode, depth: number): CampaignConditionReplacementNode | null {
     if (depth > 8) { this.issues.push({ code: "scope.depth-exceeded" }); return null; }
@@ -250,7 +252,18 @@ class DynamicScopeMapper {
   }
 
   private leaf(leaf: SelectorLeaf, depth: number): CampaignConditionReplacementNode | null {
-    if (leaf.field === "salePrice") { this.issues.push({ code: "scope.dynamic-sale-price-unsupported" }); return null; }
+    if (leaf.field === "salePrice") {
+      const operands = parseCampaignSalePrice({
+        operator: leaf.operator, threshold: leaf.from, upperThreshold: leaf.to || null,
+        currency: leaf.currency?.id,
+      });
+      if (!operands || operands.currency !== this.currency || leaf.currency?.source !== "reference"
+        || leaf.refs.length !== 0 || leaf.attributeDefinition || leaf.attributeSourceProduct) {
+        this.issues.push({ code: "scope-dynamic-invalid" });
+        return null;
+      }
+      return { ...emptyNode(), salePrice: operands };
+    }
     if (leaf.field === "attribute") { this.issues.push({ code: "scope.dynamic-attribute-unsupported" }); return null; }
     const operator = selectionOwnerOperator(leaf.operator);
     if (!operator) { this.issues.push({ code: "scope.dynamic-invalid-operator" }); return null; }
@@ -328,7 +341,7 @@ export function mapPreviewItemScope(input: ScopeMappingInput): ScopeMappingResul
   if (!previewItemScopeDynamicValid(scope)) {
     return { ok: false, issues: [{ code: "scope-dynamic-invalid" }] };
   }
-  const mapper = new DynamicScopeMapper();
+  const mapper = new DynamicScopeMapper(input.currency);
   const node = mapper.node(scope.dynamic, 1);
   if (!node || mapper.issues.length > 0) return { ok: false, issues: mapper.issues };
   if (mapper.count > MAX_NODES) return { ok: false, issues: [{ code: "scope.node-limit-exceeded" }] };
@@ -379,6 +392,8 @@ function reverseSelectionOperator(operator: string | null): SelectorLeaf["operat
 
 function reverseDynamicNode(node: CampaignConditionNode, context: ReverseScopeContext): SelectorNode | null {
   if (node.nodeKind === "group" || node.groupOperator !== null) {
+    if (node.salePrice || node.productQuantities || node.qualifyingQuantity || node.scalar || node.referenceSet
+      || node.predicateFact !== null || node.memberCount !== 0) return null;
     const op = node.groupOperator;
     if (op !== "all" && op !== "any" && op !== "not") return null;
     const children = context.children.get(node.nodeId) ?? [];
@@ -392,7 +407,18 @@ function reverseDynamicNode(node: CampaignConditionNode, context: ReverseScopeCo
     const group: SelectorGroup = { id: node.nodeId, kind: "group", operator: op, children: mapped };
     return group;
   }
-  if (node.qualifyingQuantity || node.scalar) return null;
+  if (node.salePrice) {
+    const price = parseCampaignSalePrice(node.salePrice);
+    if (!price || node.nodeKind !== "predicate" || node.predicateFact !== "offer_sale_price"
+      || node.comparisonOperator !== price.operator || node.includeDescendants || node.memberCount !== 0
+      || node.selectionSetId !== null || node.selectionSetRevision !== null || node.adoptedItemScopeSetId
+      || node.scalar || node.referenceSet || node.qualifyingQuantity || node.productQuantities
+      || (context.children.get(node.nodeId)?.length ?? 0) !== 0) return null;
+    return { ...previewLeaf(node.nodeId, "salePrice", price.operator, []),
+      from: price.threshold, to: price.upperThreshold ?? "",
+      currency: { id: price.currency, label: context.labelOf?.(price.currency) || price.currency, source: "reference" } };
+  }
+  if (node.qualifyingQuantity || node.scalar || node.productQuantities) return null;
   if (node.referenceSet) {
     const s = node.referenceSet;
     if (s.fact !== "market" && s.fact !== "currency") return null;
@@ -421,7 +447,8 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
   const direct = emptyDirect();
   for (const child of children) {
     if (child.nodeKind === "group" || child.groupOperator !== null || child.predicateFact === null) return null;
-    if (child.comparisonOperator !== "in" || child.includeDescendants) return null;
+    if (child.comparisonOperator !== "in" || child.includeDescendants || child.salePrice || child.productQuantities
+      || child.qualifyingQuantity || child.scalar || child.referenceSet) return null;
     const slot = child.predicateFact === "offer_id" ? "offerSet"
       : child.predicateFact === "product_id" ? "productSet"
       : child.predicateFact === "variant_id" ? "variantSet" : null;
@@ -450,6 +477,9 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
 
 /** Reverse mapping: one server scope node back to the approved rule item scope. */
 export function fromServerScopeNode(node: CampaignConditionNode, context: ReverseScopeContext): ReverseScopeResult {
+  if (node.nodeKind === "group" && (node.salePrice || node.productQuantities || node.qualifyingQuantity
+    || node.scalar || node.referenceSet || node.predicateFact !== null))
+    return { scope: previewEmptyItemScope(), issues: [{ code: "scope.unsupported-server-scope" }] };
   if (node.nodeKind === "group" && node.groupOperator === "all") {
     const children = context.children.get(node.nodeId) ?? [];
     if (children.length === 0) {
