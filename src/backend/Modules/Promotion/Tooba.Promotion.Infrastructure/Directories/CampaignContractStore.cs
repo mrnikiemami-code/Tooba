@@ -65,36 +65,66 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     }
 
     /// <summary>Promotion infrastructure public member.</summary>
-    public async Task<CampaignParticipationTerms?> GetParticipationTermsAsync(Guid campaignId,
-        long revisionNumber, CancellationToken token)
+    public Task<CampaignParticipationTerms?> GetParticipationTermsAsync(Guid campaignId,
+        long revisionNumber, CancellationToken token) =>
+        ReadParticipationTermsAsync(campaignId, revisionNumber, requireCurrentScope: false, token);
+
+    public Task<CampaignParticipationTerms?> GetCurrentParticipationTermsAsync(Guid campaignId,
+        long revisionNumber, CancellationToken token) =>
+        ReadParticipationTermsAsync(campaignId, revisionNumber, requireCurrentScope: true, token);
+
+    private async Task<CampaignParticipationTerms?> ReadParticipationTermsAsync(Guid campaignId,
+        long revisionNumber, bool requireCurrentScope, CancellationToken token)
     {
         if (campaignId == Guid.Empty || revisionNumber < 1) return null;
-        // Terms and their scope fingerprint must be read from the same snapshot. The response
-        // command already owns a serializable transaction; a standalone read owns its snapshot.
         await using var readTx = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token) : null;
         var campaign = await db.Set<CommercialCampaign>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.CampaignId == campaignId, token);
         if (campaign is null) return null;
         var revision = await db.Set<CampaignContractRevision>().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.CampaignId == campaignId && x.RevisionNumber == revisionNumber,
-                token);
-        if (revision is null || revision.SellerPartyId != campaign.SellerPartyId) return null;
+            .SingleOrDefaultAsync(x => x.CampaignId == campaignId && x.RevisionNumber == revisionNumber, token);
+        if (revision is null || revision.SellerPartyId != campaign.SellerPartyId || revision.ConfirmedAt is null)
+            return null;
         try
         {
-            var document = await ReadDocumentAsync(revision, token, verifyFingerprint: true);
-            var persisted = await BuildPersistedScopeAsync(campaign, token, materializeForRecipients: false);
+            var frozen = await db.Set<CampaignConsentScopeSnapshot>().AsNoTracking()
+                .SingleOrDefaultAsync(x => x.RevisionId == revision.RevisionId, token);
+            var current = campaign.Status == CampaignStatuses.Confirmed && campaign.ConfirmedRevision == revisionNumber
+                && revision.Lifecycle is (CampaignContractLifecycles.Confirmed
+                    or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active)
+                && campaign.ParticipationDeadline == revision.ParticipationDeadline
+                && string.Equals(campaign.ParticipationFingerprint, revision.TermsFingerprint, StringComparison.Ordinal);
+            if ((requireCurrentScope || frozen is null) && !current) return null;
+            if (frozen is not null && !string.Equals(frozen.TermsFingerprint, revision.TermsFingerprint, StringComparison.Ordinal))
+                return null;
+
+            // A current response still checks mutable live scope. A historical read verifies the
+            // original material against revision-owned economic rows, not the successor draft.
+            var scopeMaterial = requireCurrentScope || frozen is null
+                ? await BuildScopeMaterialAsync(campaignId, token) : frozen.ScopeMaterial;
+            if (requireCurrentScope && frozen is not null
+                && !string.Equals(scopeMaterial, frozen.ScopeMaterial, StringComparison.Ordinal)) return null;
+            var document = await ReadDocumentAsync(revision, token, verifyFingerprint: true,
+                verifiedScopeMaterial: scopeMaterial);
+            CampaignConsentScopeStore.Metadata metadata;
+            if (frozen is not null)
+                metadata = CampaignConsentScopeStore.ReadMetadata(frozen);
+            else
+            {
+                // Legacy current confirmations only; never manufacture historical membership.
+                var persisted = await BuildPersistedScopeAsync(campaign, token, materializeForRecipients: false);
+                metadata = new CampaignConsentScopeStore.Metadata(persisted.Groups, persisted.Conditions);
+            }
             var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
-                document, persisted.Groups, persisted.Conditions);
+                document, metadata.Groups, metadata.Conditions);
             if (readTx is not null) await readTx.CommitAsync(token);
             return terms;
         }
         catch (ContractOperationException)
         {
-            // A persisted fingerprint or scope that no longer verifies must never be presented
-            // to a seller as current consent terms.
             return null;
         }
     }

@@ -203,7 +203,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         // No arbitrary selection access: only the exact revision and fingerprint on this seller's
         // durable request. Stale historical scope is unavailable instead of using newer members.
         var terms = await TryGetTermsAsync(request.CampaignId, request.CampaignRevision, token);
-        if (terms is null || terms.RevisionId != revisionId || !IsActiveLifecycle(terms.Lifecycle)
+        if (terms is null || terms.RevisionId != revisionId
             || !string.Equals(terms.TermsFingerprint, request.TermsFingerprint, StringComparison.Ordinal)
             || !string.Equals(terms.TermsFingerprint, termsFingerprint, StringComparison.Ordinal)
             || terms.ParticipationDeadline != request.ResponseDeadline)
@@ -213,9 +213,14 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             .SingleOrDefault(x => x.SelectionSetId == selectionSetId);
         if (reference is null || reference.SetRevision != setRevision || reference.MemberCount != memberCount)
             throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
-        var rows = await db.Set<PromotionConditionMember>().AsNoTracking()
-            .Where(x => x.SelectionSetId == selectionSetId).OrderBy(x => x.ReferenceId)
-            .Skip((page - 1) * MaxPageSize).Take(MaxPageSize).Select(x => x.ReferenceId).ToArrayAsync(token);
+        var frozen = await db.Set<CampaignConsentScopeSnapshot>().AsNoTracking()
+            .AnyAsync(x => x.RevisionId == revisionId, token);
+        var members = frozen
+            ? db.Set<CampaignConsentScopeMember>().AsNoTracking()
+                .Where(x => x.RevisionId == revisionId && x.SelectionSetId == selectionSetId).Select(x => x.ReferenceId)
+            : db.Set<PromotionConditionMember>().AsNoTracking()
+                .Where(x => x.SelectionSetId == selectionSetId).Select(x => x.ReferenceId);
+        var rows = await members.OrderBy(x => x).Skip((page - 1) * MaxPageSize).Take(MaxPageSize).ToArrayAsync(token);
         var expected = Math.Max(0, Math.Min(MaxPageSize, memberCount - (page - 1) * MaxPageSize));
         if (rows.Length != expected || rows.Contains(Guid.Empty))
             throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
@@ -224,8 +229,10 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         IReadOnlyList<Guid>? sellerRelevant = null;
         try
         {
-            sellerRelevant = await resolver.ReadSellerRelevantScopeMembersAsync(sellerPartyId, terms.Market,
-                terms.Currency, kind, rows, token);
+            var campaign = await RequireCampaignAsync(new PromotionCampaignScope(request.CampaignId, null), tracked: false, token);
+            if (await IsCurrentAsync(campaign, request.CampaignRevision, request.TermsFingerprint, token))
+                sellerRelevant = await resolver.ReadSellerRelevantScopeMembersAsync(sellerPartyId, terms.Market,
+                    terms.Currency, kind, rows, token);
             if (sellerRelevant is not null && (sellerRelevant.Distinct().Count() != sellerRelevant.Count
                 || sellerRelevant.Any(id => !rows.Contains(id))))
                 sellerRelevant = null;
@@ -331,7 +338,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         if (contract is null)
             return campaign.Revision == confirmed ? confirmed : null;
         if (!IsActiveLifecycle(contract.Lifecycle)) return null;
-        var terms = await TryGetTermsAsync(campaign.CampaignId, confirmed, token);
+        var terms = await TryGetTermsAsync(campaign.CampaignId, confirmed, token, requireCurrentScope: true);
         return terms is not null
             && string.Equals(terms.TermsFingerprint, campaign.ParticipationFingerprint, StringComparison.Ordinal)
             && terms.ParticipationDeadline == campaign.ParticipationDeadline
@@ -348,18 +355,20 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             .SingleOrDefaultAsync(x => x.CampaignId == campaign.CampaignId && x.RevisionNumber == revision, token);
         if (contract is null) return campaign.Revision == revision;
         if (!IsActiveLifecycle(contract.Lifecycle)) return false;
-        var terms = await TryGetTermsAsync(campaign.CampaignId, revision, token);
+        var terms = await TryGetTermsAsync(campaign.CampaignId, revision, token, requireCurrentScope: true);
         return terms is not null && IsActiveLifecycle(terms.Lifecycle)
             && string.Equals(terms.TermsFingerprint, fingerprint, StringComparison.Ordinal)
             && terms.ParticipationDeadline == campaign.ParticipationDeadline;
     }
 
     private async Task<CampaignParticipationTerms?> TryGetTermsAsync(Guid campaignId, long revisionNumber,
-        CancellationToken token)
+        CancellationToken token, bool requireCurrentScope = false)
     {
         try
         {
-            return await contracts.GetParticipationTermsAsync(campaignId, revisionNumber, token);
+            return requireCurrentScope
+                ? await contracts.GetCurrentParticipationTermsAsync(campaignId, revisionNumber, token)
+                : await contracts.GetParticipationTermsAsync(campaignId, revisionNumber, token);
         }
         catch (ContractOperationException)
         {

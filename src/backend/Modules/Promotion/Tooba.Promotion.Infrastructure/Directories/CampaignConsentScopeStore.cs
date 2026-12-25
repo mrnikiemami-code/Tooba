@@ -73,6 +73,27 @@ internal static class CampaignConsentScopeStore
         }
     }
 
+    internal static Metadata ReadMetadata(CampaignConsentScopeSnapshot snapshot)
+    {
+        try
+        {
+            var metadata = JsonSerializer.Deserialize<Metadata>(snapshot.MetadataJson);
+            if (metadata?.Groups is null || metadata.Conditions is null
+                || metadata.Groups.Any(g => g.Ids is null || g.Ids.Any(id => id == Guid.Empty))
+                || metadata.Groups.Sum(g => g.Ids.Count) > 20) throw Conflict();
+            var references = metadata.Groups.SelectMany(g => g.Selections ?? []).ToArray();
+            if (references.Any(r => r.SelectionSetId == Guid.Empty || r.NodeId == Guid.Empty
+                    || r.SetRevision < 1 || r.MemberCount < 1)
+                || references.Select(r => r.SelectionSetId).Distinct().Count() != references.Length)
+                throw Conflict();
+            return metadata;
+        }
+        catch (JsonException)
+        {
+            throw Conflict();
+        }
+    }
+
     private static ContractOperationException Conflict() =>
         new(PromotionErrorCodes.AuthoringRevisionConflict);
 }

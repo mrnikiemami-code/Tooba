@@ -395,6 +395,14 @@ public sealed class CampaignParticipationStoreTests
         var edited = await contracts.SaveDraftAsync(scope, confirmed.Snapshot.CampaignRevision, "Consent v2",
             EffectiveFrom, EffectiveTo, "IR", Document(PercentageBenefit(Guid.NewGuid(), 2000)), default);
         Assert.Equal(2, edited.RevisionNumber);
+        // A successor replaces the mutable source members; the old letter must use the frozen copy.
+        var originalMember = await db.Set<PromotionConditionMember>().SingleAsync();
+        var originalSetId = originalMember.SelectionSetId;
+        var originalSet = await db.Set<PromotionConditionSelectionSet>().SingleAsync(x => x.SelectionSetId == originalSetId);
+        db.Remove(originalMember);
+        db.Add(PromotionConditionMember.Create(originalSet, Guid.NewGuid()));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
         var staleAccept = await Assert.ThrowsAsync<ContractOperationException>(() =>
             participation.RespondAsync(SellerA, sellerARequest.RequestId, true, default));
         Assert.Equal(PromotionErrorCodes.ParticipationResponseRejected, staleAccept.Code);
@@ -403,6 +411,16 @@ public sealed class CampaignParticipationStoreTests
         Assert.False(letter.CanAccept);
         Assert.False(letter.CanRespond);
         Assert.Equal(CampaignParticipationStatuses.Superseded, letter.Status);
+        Assert.NotNull(letter.Terms);
+        Assert.Equal(1000, letter.Terms!.Document.Benefits.Single().PercentageBps);
+        var group = Assert.Single(letter.Terms.ItemScope);
+        Assert.Equal(Offer, Assert.Single(group.Ids));
+        var reference = Assert.Single(group.Selections!);
+        var page = await participation.ReadScopePageAsync(SellerA, sellerARequest.RequestId,
+            letter.Terms.RevisionId, letter.Terms.TermsFingerprint, group.Kind, reference.SelectionSetId,
+            reference.SetRevision, reference.MemberCount, 1, default);
+        Assert.Equal(Offer, Assert.Single(page.Ids));
+        Assert.Null(page.SellerRelevantIds);
     }
 
     private static Task SeedScope(PromotionDbContext db, Guid campaignId, Guid offerId) => SeedScope(db, campaignId, [offerId]);
