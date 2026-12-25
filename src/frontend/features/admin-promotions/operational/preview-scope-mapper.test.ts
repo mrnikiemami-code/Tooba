@@ -148,3 +148,24 @@ test("F07: reverse refuses missing membership instead of silently reopening an e
   });
   assert.ok(result.issues.some(issue => issue.code === "scope.unsupported-server-scope"));
 });
+
+// F04/F06: a bundle selection must never disappear from an otherwise valid direct scope.
+test("F04/F06: direct items plus bundle fails closed until bundle scope has a lossless server contract", () => {
+  const result = mapPreviewItemScope({
+    scope: { ...directScope({ offers: [ref(OFFER_1)] }), bundleIds: [SMALL_SET] },
+    rule: { rewards: [] }, currency: "IRR",
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.ok(result.issues.some(issue => issue.code === "scope.bundle-selection-unsupported"));
+});
+
+test("F04/F06: bundle-only direct scope is reported explicitly, not an empty allowed tree", () => {
+  const result = mapPreviewItemScope({
+    scope: { ...directScope({}), bundleIds: [SMALL_SET] },
+    rule: { rewards: [] }, currency: "IRR",
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.ok(result.issues.some(issue => issue.code === "scope.bundle-selection-unsupported"));
+});

@@ -467,6 +467,10 @@ export function fromServerConditionNodeLenient(root: CampaignConditionNode, cont
       };
       return group;
     }
+    // A legacy aggregate qualifying quantity is readable but cannot be losslessly edited in the
+    // approved per-product form. Keep its value visible while marking the record read-only.
+    if (node.qualifyingQuantity)
+      issues.push({ code: "condition.qualifying-quantity-unsupported", nodeId: node.nodeId });
     const leaf = reverseLeaf(node, context.members.get(node.nodeId) ?? [], labelOf);
     if (!leaf) {
       issues.push({ code: "condition.unsupported-server-predicate", nodeId: node.nodeId });

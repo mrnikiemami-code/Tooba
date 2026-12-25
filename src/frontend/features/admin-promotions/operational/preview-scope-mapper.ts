@@ -314,6 +314,10 @@ export function mapPreviewItemScope(input: ScopeMappingInput): ScopeMappingResul
     return { ok: true, node: groupNode(), nodeCount: 1, maxDepth: 1 };
   }
   if (scope.mode === "direct") {
+    // Bundles are not represented by the current persisted condition-tree contract. Do not save
+    // a mixture of ordinary items and bundles as ordinary items only.
+    if ((scope.bundleIds?.length ?? 0) > 0)
+      return { ok: false, issues: [{ code: "scope.bundle-selection-unsupported" }] };
     const issues: ScopeMappingIssue[] = [];
     const leaves = directLeaves(scope.direct, input.members, issues);
     if (issues.length > 0) return { ok: false, issues };

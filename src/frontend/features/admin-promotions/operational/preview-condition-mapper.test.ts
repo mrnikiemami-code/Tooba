@@ -202,3 +202,22 @@ test("F06: nested group operators (all/any/not) round-trip through server node v
     assert.equal(notGroup.children.length, 1);
   }
 });
+
+// F06: a persisted aggregate quantity has no per-product identities in the existing DTO.
+// It may be displayed, but its owner must not receive a false, issue-free editable reconstruction.
+test("F06: historical qualifying quantity is readable with a blocking mapping issue", () => {
+  const leaf: CampaignConditionReplacementNode = {
+    groupOperator: null, targetFact: null, comparisonOperator: null, includeDescendants: false,
+    scalar: null, referenceSet: null, qualifyingQuantity: { referenceKind: "product_id", operator: "gte", value: 2 },
+  };
+  const server = toServer({ ...leaf, groupOperator: "all", qualifyingQuantity: null, children: [leaf] });
+  const reversed = fromServerConditionNodeLenient(server.root, server);
+  assert.ok(reversed.issues.some(issue => issue.code === "condition.qualifying-quantity-unsupported"));
+  assert.equal(reversed.tree.kind, "group");
+  if (reversed.tree.kind !== "group") return;
+  const historical = reversed.tree.children[0]!;
+  assert.equal(historical.kind, "predicate");
+  if (historical.kind !== "predicate") return;
+  assert.equal(historical.ownerCondition?.from, "2");
+  assert.equal(historical.ownerCondition?.productQuantities, null);
+});
