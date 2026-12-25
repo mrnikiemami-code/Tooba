@@ -1,3 +1,4 @@
+import { bundleCompositionLabel, componentNamesFromOffers } from "../api/campaign-reference-admission.ts";
 /**
  * Operational transport controller for the approved promotion workspace.
  * Reads and persists the real campaign through the authorized typed Host APIs and maps
@@ -242,8 +243,10 @@ function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
       if (!sellerId) return null;
       return { sellerId, sellerName: row.offer?.sellerLabel ?? lookup.labelOf(sellerId) };
     },
-    bundleLabelOf: (id, revision) => revision === undefined ? lookup.labelOf(id)
-      : lookup.bundles.get(bundleReferenceIdentity(id, revision))?.label ?? id,
+    bundleLabelOf: (id, revision) => {
+      const row = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision));
+      return row ? bundleCompositionLabel(row, componentNamesFromOffers(row, lookup.offers)) : id;
+    },
     bundleSellerOf: (id, revision) => {
       const bundle = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision))?.bundle;
       if (!bundle?.sellerPartyId) return null;
@@ -307,6 +310,12 @@ export async function loadOperationalCampaign(
       loadHistoricalBundleRows([...wanted.bundleRevisions], runtime.request, refs),
     ]);
     for (const [key, row] of historicalBundles) bundles.set(key, row);
+    // Exact persisted bundle composition supplies member identities; resolve their real labels
+    // through the same lane, in bounded batches, never a sample or first-component price.
+    const componentIds = [...new Set([...bundles.values()].flatMap(row => row.bundle?.components?.map(component => component.offerId.toLowerCase()) ?? []))]
+      .filter(id => !offers.has(id));
+    const componentOffers = await loadReferenceRows("offer", componentIds, runtime.request, "gift", refs);
+    for (const [id, row] of componentOffers) offers.set(id, row);
     const lookup = buildReferenceLookup({ offers, products, variants, sellers, brands, categories, bundles, markets });
     const directMembers = await readDirectCustomers(runtime, campaignId, customerTree);
     const finalRules = await readAllRules(conditionApi, campaignId);

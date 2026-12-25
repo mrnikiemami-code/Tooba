@@ -101,7 +101,7 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
         accessor: row => row.price?.currency || m.refDash },
     ];
     if (kind === "bundle") return [
-      { ...base, id: "label", header: m.refNameColumn, width: 320, minWidth: 160, accessor: row => row.label },
+      { ...base, id: "label", header: m.refNameColumn, width: 320, minWidth: 160, accessor: row => catalogReferenceLabel(row.compositionLabel ?? row.id, row.id, copy.contractReferenceUnavailable) },
       { ...base, id: "seller", header: m.refSellerColumn, width: 200, minWidth: 120,
         accessor: row => catalogReferenceLabel(row.bundle?.sellerLabel, row.bundle?.sellerPartyId, copy.contractReferenceUnavailable) },
       { ...base, id: "currency", header: m.refCurrencyColumn, width: 100, minWidth: 70,

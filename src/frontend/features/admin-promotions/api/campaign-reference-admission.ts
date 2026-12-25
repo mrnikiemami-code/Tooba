@@ -101,8 +101,35 @@ export function exactBundleReferenceConstraint(
 export type ComponentReferenceName = { productTitle: string; variantLabel?: string };
 export const componentReferenceKey = (offerId: string, sellerId: string): string =>
   JSON.stringify([referenceIdentity(offerId), referenceIdentity(sellerId)]);
+/** Catalog owns composition, not a synthesized marketing title. Display only actual supplier-matched
+ * component titles; a missing member label leaves the identity for the localized unavailable UI. */
+export function bundleCompositionLabel(row: PromotionReferenceRow, names: ReadonlyMap<string, ComponentReferenceName>): string {
+  const components = row.bundle?.components ?? [];
+  if (components.length === 0) return row.id;
+  const labels = components.map(component => {
+    const label = names.get(componentReferenceKey(component.offerId, component.sellerPartyId));
+    return label?.productTitle?.trim() ? [label.productTitle.trim(), label.variantLabel?.trim()].filter(Boolean).join(" · ") : null;
+  });
+  return labels.every(label => label !== null) ? labels.join(" + ") : row.id;
+}
+
+export function componentNamesFromOffers(row: PromotionReferenceRow,
+  offers: ReadonlyMap<string, PromotionReferenceRow>): Map<string, ComponentReferenceName> {
+  const names = new Map<string, ComponentReferenceName>();
+  for (const component of row.bundle?.components ?? []) {
+    const offer = offers.get(referenceIdentity(component.offerId));
+    if (offer?.source !== "reference" || !offer.offer?.productTitle?.trim()
+      || !offer.price?.sellerId || referenceIdentity(offer.price.sellerId) !== referenceIdentity(component.sellerPartyId)) continue;
+    names.set(componentReferenceKey(component.offerId, component.sellerPartyId), {
+      productTitle: offer.offer.productTitle, variantLabel: offer.offer.variantLabel,
+    });
+  }
+  return names;
+}
+
 export type BundleReferencePresentationRow = PromotionReferenceRow & {
   componentNames?: ReadonlyMap<string, ComponentReferenceName>;
+  compositionLabel?: string;
 };
 
 /** One current Catalog page, batched exact Offer reads, supplier-matched label metadata only. */
@@ -116,19 +143,11 @@ export async function enrichBundleComponentNames(
     const offers = await readExactOfferReferences(ids, purpose, request, lane, sellerId);
     const byId = new Map(offers.map(row => [referenceIdentity(row.id), row]));
     return rows.map(row => {
-      const componentNames = new Map<string, ComponentReferenceName>();
-      for (const component of row.bundle?.components ?? []) {
-        const offer = byId.get(referenceIdentity(component.offerId));
-        if (offer?.source !== "reference" || !offer.offer?.productTitle?.trim()
-            || !offer.price?.sellerId || referenceIdentity(offer.price.sellerId) !== referenceIdentity(component.sellerPartyId)) continue;
-        componentNames.set(componentReferenceKey(component.offerId, component.sellerPartyId), {
-          productTitle: offer.offer.productTitle, variantLabel: offer.offer.variantLabel,
-        });
-      }
-      return { ...row, componentNames };
+      const componentNames = componentNamesFromOffers(row, byId);
+      return { ...row, compositionLabel: bundleCompositionLabel(row, componentNames), componentNames };
     });
   } catch {
     // Non-authoritative optional label resolution must never invent a display label or modify Catalog selection.
-    return [...rows];
+    return rows.map(row => ({ ...row, label: row.id }));
   }
 }

@@ -37,3 +37,16 @@ The existing Funding tab's operational gift block is now read-only: it displays 
 ## F04-07 — owner quantity facts and whole-bundle constraints (shared F06 remainder)
 
 Offer list/detail now send actual Catalog product precision, step and an explicit metadata-available bit; missing metadata is not treated as evidence of precision zero. Admin/seller reference parsers retain the authoritative values, and operational gift candidates carry precision/step/pending through the existing selection model. Gift quantity validation checks actual step with integer-scaled arithmetic; Promotion validates direct Offer gift quantities against Catalog's exact variant/product facts on save/Confirm and enforces whole complete bundle quantities for both benefit/tier rows. Added 0.25/invalid-step and precision tests (NOT_RUN). F06 C owns shared tier mixed-row identity, mapper, six-decimal database precision and cap schema; do not regard these changes as completing the F06 persistence bridge. No migration or concurrent F06 wire rewrite added.
+
+## F04-08 — owner reference facts for F06/F09
+
+The approved bundle selector and persisted operational readback now derive display text from actual supplier-matched component product/variant names, with an explicit unavailable presentation on missing facts instead of a fabricated name or GUID/revision/mode concatenation. Exact historical component IDs are read through the same authenticated lane in bounded batches. F04-01/03/06/07 provide exact revision/composition, gift capability, owner currency and quantity facts. The scoped SetPrice matrix and mixed bundle trigger are F06 C-owned (still gated; no single-member price shortcut or parallel schema). Full registry localization/RTL and amount display consistency are F09-owned. NOT_RUN.
+
+## Remaining acceptance boundaries
+
+- F04-02: product-name/variant/SKU search before owner page/count; campaign-context pending/reference pricing surface (Confirm already uses exact context).
+- F04-04: live DEV Inventory and lifecycle proof; authoritative availability shown in authoring, fulfillment revalidation and actual award remain gated.
+- F04-05: narrowly authorized supplier assignment to platform-owned campaign depends on a real supply/consent authorization operation; no broad F02 access.
+- F04-06: exact persisted read and Funding display in source; history navigation and frozen scale policy if registry precision changes remain open.
+- F04-07/08: integrate only after F06 C and F09 owner changes reconcile, then verify exact decimal/tier/matrix and localized labels.
+- All focused tests added/updated in this remote-only implementation, mandatory guards/typecheck/build/DEV and Graphify: NOT_RUN. This is not a final acceptance or successful test run. Do not merge automatically; check actual worker/architect branch diffs and execute minimal original owner proof at exact integrated SHA.

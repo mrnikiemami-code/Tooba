@@ -9,7 +9,7 @@ import {
   type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferencePage,
   type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
-import { readExactOfferReferences, referenceIdentity } from "../api/campaign-reference-admission.ts";
+import { bundleCompositionLabel, componentNamesFromOffers, readExactOfferReferences, referenceIdentity } from "../api/campaign-reference-admission.ts";
 import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
@@ -63,7 +63,7 @@ function bundleCandidateOf(row: PromotionReferenceRow, facts: ReadonlyMap<string
   if (row.source !== "reference" || !bundle) return null;
   const revision = bundle.bundleRevision;
   const sellerId = bundle.sellerPartyId?.trim() ?? "";
-  const title = row.label.trim();
+  const title = bundleCompositionLabel(row, componentNamesFromOffers(row, facts));
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) return null;
   if (!sellerId || !title || !Array.isArray(bundle.components) || bundle.components.length === 0) return null;
   const componentIds = bundle.components.map(component => referenceIdentity(component.offerId));
@@ -84,7 +84,7 @@ function bundleCandidateOf(row: PromotionReferenceRow, facts: ReadonlyMap<string
     productTitle: title,
     variantLabel: null,
     sellerId,
-    sellerName: bundle.sellerLabel?.trim() || sellerId,
+    sellerName: bundle.sellerLabel?.trim() || componentFacts.find(fact => fact?.offer?.sellerLabel && referenceIdentity(fact.price?.sellerId ?? "") === referenceIdentity(sellerId))?.offer?.sellerLabel || sellerId,
     capability: "gift-only",
     authorization,
     availability: "unknown",
