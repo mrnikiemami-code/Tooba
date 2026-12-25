@@ -20,6 +20,18 @@ public sealed class CampaignContractRulesTests
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Physical_cap_has_an_independent_exact_amount_and_preserves_zero()
+    {
+        var id = Guid.NewGuid();
+        Assert.True(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, 2.500001m, 6)));
+        Assert.True(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, 0m, 0)));
+        Assert.True(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, null, 0)));
+        Assert.False(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", 100, 1m, 0)));
+        Assert.False(CampaignContractRules.IsValidBenefitCapShape(new(id, "money", 100, 1m, 0)));
+        Assert.False(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, 2.500001m, 5)));
+    }
+
+    [Fact]
     public void Quantity_wire_rejects_rounding_and_excess_scale()
     {
         Assert.True(CampaignQuantity.IsExact(0.000001m, 6));
@@ -27,6 +39,8 @@ public sealed class CampaignContractRulesTests
         Assert.False(CampaignQuantity.IsExact(2.500001m, 5));
         Assert.False(CampaignQuantity.IsExact(0.0000001m, 6));
         Assert.True(CampaignQuantity.IsExact(9007199254m, 6));
+        Assert.True(CampaignQuantity.IsExact(9007199254.740990m, 6));
+        Assert.False(CampaignQuantity.IsExact(9007199254.740991m, 6));
         Assert.False(CampaignQuantity.IsExact(9007199254.740992m, 6));
         Assert.Equal("2.500001", CampaignQuantity.ExactText(2.500001m));
     }

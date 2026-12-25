@@ -57,7 +57,11 @@ public sealed record TierComponentInput(Guid ComponentId, string ComponentKind, 
     long? AmountMinor);
 
 /// <summary>Authoring input for one per-benefit cap row.</summary>
-public sealed record BenefitCapInput(Guid BenefitId, string Unit, long? CapAmount);
+public sealed record BenefitCapInput(Guid BenefitId, string Unit, long? CapAmount,
+    decimal? QuantityAmount = null, short? QuantityPrecision = null)
+{
+    public string? QuantityAmountExact => QuantityAmount is { } amount ? CampaignQuantity.ExactText(amount) : null;
+}
 
 /// <summary>Authoring input for one per-tier cap row.</summary>
 public sealed record TierCapInput(Guid CapId, string TargetKind, Guid? ComponentId, Guid? TierGiftId,

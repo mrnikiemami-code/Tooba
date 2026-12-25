@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
@@ -79,8 +80,12 @@ public static class CampaignContractFingerprint
             AppendSorted(b, "ci", comboItems.Where(x => x.BenefitId == bid)
                 .Select(x => $"{x.ProductId:D}:{x.RequiredQuantity}"));
             AppendSorted(b, "sm", shippingMethods.Where(x => x.BenefitId == bid).Select(x => x.MethodCode));
-            AppendSorted(b, "bc", benefitCaps.Where(x => x.BenefitId == bid)
+            AppendSorted(b, "bc", benefitCaps.Where(x => x.BenefitId == bid && x.Unit != "quantity")
                 .Select(x => $"{x.Unit}:{x.CapAmount?.ToString(CultureInfo.InvariantCulture) ?? "-"}"));
+            // New typed cap material is bound without altering old fingerprint bytes.
+            var physicalCaps = benefitCaps.Where(x => x.BenefitId == bid && x.Unit == "quantity").ToArray();
+            if (physicalCaps.Length > 0)
+                AppendSorted(b, "bq1", physicalCaps.Select(x => $"{x.QuantityPrecision}:{(x.QuantityAmount is { } amount ? CampaignQuantity.ExactText(amount) : "-")}"));
             AppendSorted(b, "gv", valuations.Where(x => x.BenefitId == bid).Select(x =>
                 String.Join(':', x.Status, x.Authority ?? "-", x.AuthorityPartyId?.ToString("D") ?? "-",
                     x.ValuationBasis ?? "-", x.AmountMinor?.ToString(CultureInfo.InvariantCulture) ?? "-",

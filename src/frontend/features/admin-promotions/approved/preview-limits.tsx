@@ -29,6 +29,8 @@ import {
   type PreviewLimitsV2,
 } from "./preview-limits-model.ts";
 import { LimitMoneyInput, LimitsCountInput, LimitsSegment } from "./preview-limits-inputs.tsx";
+import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
+import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { PreviewLimitsBenefits } from "./preview-limits-benefits.tsx";
 import { PreviewLimitsFunders } from "./preview-limits-funders.tsx";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
@@ -42,12 +44,13 @@ const PERIODS: { value: PreviewCustomerPeriod; labelKey: keyof PromotionLimitsFo
 ];
 
 export function PreviewLimits({
-  campaign, edition, currencyLabel, currencyDecimals = 0, eligibleCount = 0, rosterQuery, invalidCaps = {}, onInvalidCapChange, onLimits, onPatchReward, onClaim, onCoupon, onConvertLegacy,
+  campaign, edition, currencyLabel, currencyDecimals = 0, scopeState, eligibleCount = 0, rosterQuery, invalidCaps = {}, onInvalidCapChange, onLimits, onPatchReward, onClaim, onCoupon, onConvertLegacy,
 }: {
   campaign: PreviewCampaign;
   edition: PreviewEdition;
   currencyLabel: string;
   currencyDecimals?: number;
+  scopeState?: ItemScopeResolutionState;
   eligibleCount?: number;
   rosterQuery?: ParticipationRosterQuery;
   invalidCaps?: Record<string, string>;
@@ -67,6 +70,7 @@ export function PreviewLimits({
   const limits = previewIsLimitsV2(campaign.limitsV2) ? campaign.limitsV2 : previewDefaultLimitsV2();
   const patch = (next: Partial<PreviewLimitsV2>) => onLimits({ ...limits, ...next });
   const resolved = previewResolveLimits(campaign);
+  const quantitySupport = previewTierQuantitySupport(undefined, scopeState);
 
   if (legacy) {
     const gaps = previewLegacyConversionGaps(campaign);
@@ -182,6 +186,7 @@ export function PreviewLimits({
       <section className="min-w-0 space-y-3 rounded-lg border border-border bg-surface p-3" data-testid="promotion-preview-limits-benefit-section" aria-labelledby="limits-benefit-heading">
         <h3 id="limits-benefit-heading" className="border-b border-border pb-1 text-sm font-bold text-foreground">{m.sectionBenefit}</h3>
         <PreviewLimitsBenefits campaign={campaign} limits={limits} currencyLabel={currencyLabel} decimals={currencyDecimals}
+          quantityPrecision={quantitySupport.status === "authoritative" ? quantitySupport.precision : null}
           invalidCaps={invalidCaps} onInvalidCapChange={(key, text) => onInvalidCapChange?.(key, text)}
           onPatchReward={onPatchReward} onLimits={onLimits} m={m} pm={pm} fmt={fmt} />
       </section>

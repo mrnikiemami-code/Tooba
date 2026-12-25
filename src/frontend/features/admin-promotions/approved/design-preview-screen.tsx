@@ -761,7 +761,7 @@ export function PromotionDesignPreviewScreen({
               ) : null}
 
               {screen === "limits" ? (
-                <PreviewLimits campaign={draft} edition={edition} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
+                <PreviewLimits campaign={draft} edition={edition} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} scopeState={activeRuleScopeState}
                   eligibleCount={resolvedParticipation?.consequence.candidateTotal ?? resolvedParticipation?.consequence.candidates.length ?? 0}
                   rosterQuery={participationRosterQuery}
                   invalidCaps={limitsInvalid} onInvalidCapChange={(key, text) => setLimitsInvalid((previous) => { const next = { ...previous }; if (text === null) delete next[key]; else next[key] = text; return next; })}

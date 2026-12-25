@@ -70,10 +70,12 @@ export type PreviewRewardDesign = {
   giftValuations?: Array<{ key: string; amountMinor: number; currency: string; authority?: "marketplace" | "supplier" }>;
   /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
   specialPriceQtyCap?: number | null;
+  specialPriceQtyPrecision?: number;
   giftBundleId?: string;
   giftSellerId?: string;
   choiceOptions?: Array<{ id: string; offerId: string; variantId: string; bundleId: string | null; quantity: number; available: boolean }>;
   bundleId?: string;
+  persistedBundleRevision?: { bundleId: string; revision: number };
   bundleMode?: "fixed" | "choose-n";
   methodMode?: "all" | "selected";
   /** Versioned next-purchase credit authoring; null expiry means no expiry, measured from release. */

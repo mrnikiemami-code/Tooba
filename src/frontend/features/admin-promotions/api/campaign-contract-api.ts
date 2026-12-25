@@ -21,7 +21,7 @@ export type CampaignContractCombinationItemInput = {
 export type CampaignContractTierComponentInput = {
   componentId: string; componentKind: string; percentageBps: number | null; amountMinor: number | null;
 };
-export type CampaignContractBenefitCapInput = { benefitId: string; unit: string; capAmount: number | null };
+export type CampaignContractBenefitCapInput = { benefitId: string; unit: string; capAmount: number | null; quantityAmount?: number | null; quantityPrecision?: number | null };
 export type CampaignContractTierCapInput = {
   capId: string; targetKind: string; componentId: string | null; tierGiftId: string | null;
   unit: string; capAmount: number | null;
@@ -182,7 +182,9 @@ function readTierComponent(raw: unknown): CampaignContractTierComponentInput {
 }
 function readBenefitCap(raw: unknown): CampaignContractBenefitCapInput {
   const c = record(raw);
-  return { benefitId: guidOf(c.benefitId), unit: stringOf(c.unit), capAmount: nullableInt(c.capAmount) };
+  return { benefitId: guidOf(c.benefitId), unit: stringOf(c.unit), capAmount: nullableInt(c.capAmount),
+    ...(c.unit === "quantity" ? { quantityAmount: nullableExactQuantity(c.quantityAmount, c.quantityAmountExact),
+      quantityPrecision: nullableInt(c.quantityPrecision) } : {}) };
 }
 function readTierCap(raw: unknown): CampaignContractTierCapInput {
   const c = record(raw);

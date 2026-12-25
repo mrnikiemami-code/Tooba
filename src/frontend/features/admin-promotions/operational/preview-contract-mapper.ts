@@ -214,7 +214,7 @@ function mapLimits(campaign: PreviewCampaign, options: ContractMapperOptions, is
       capMinor = null;
     }
     funderLimits.push({
-      limitId: contractId(campaign.id, "funder-limit", limit.key),
+      limitId: normalizeGuid(limit.limitId) ?? contractId(campaign.id, "funder-limit", limit.key),
       funderKind: limit.kind,
       partyId,
       capMinor,

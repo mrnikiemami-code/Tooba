@@ -1553,7 +1553,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             }
             var bCaps = benefitCaps.Where(x => x.BenefitId == b.BenefitId)
                 .OrderBy(x => x.Unit, StringComparer.Ordinal)
-                .Select(x => new BenefitCapInput(x.BenefitId, x.Unit, x.CapAmount)).ToArray();
+                .Select(x => new BenefitCapInput(x.BenefitId, x.Unit, x.CapAmount, x.QuantityAmount, x.QuantityPrecision)).ToArray();
             benefitRows.Add(new BenefitInput(b.BenefitId, b.Form, b.Family, b.TierBasis, b.TierMode,
                 b.QuantityPrecision, b.ReceiptMode, b.RepeatStep, b.RepeatCap, b.PercentageBps, b.AmountMinor,
                 b.FixedMode, b.SetPriceVariant, b.BundleId, b.BundleRevision, b.BundleCompositionMode,

@@ -47,6 +47,6 @@ export function idsOf(campaignId: string, rewardId: string) {
     giftRowId: (key: string) => contractId(benefitId, "gift-row", key),
     setPriceTargetId: (offerId: string) => contractId(benefitId, "set-price-target", offerId),
     combinationItemId: (productId: string) => contractId(benefitId, "combination-item", productId),
-    tierId: (tierId: string) => contractId(benefitId, "tier", tierId),
+    tierId: (tierId: string) => normalizeGuid(tierId) ?? contractId(benefitId, "tier", tierId),
   };
 }

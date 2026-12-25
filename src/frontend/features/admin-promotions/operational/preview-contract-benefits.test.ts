@@ -1,7 +1,7 @@
 /**
  * F06: every required benefit/limit family round-trips losslessly through the Promotion contract,
- * and the owner-gated shapes (exclusive tier bounds, unavailable mixed bundle price, special-price quantity
- * cap) fail closed with an explicit code instead of being silently dropped. The reverse mapper keeps
+ * and the owner-gated shapes (exclusive tier bounds, unavailable mixed bundle price) fail closed.
+ * Physical and financial caps round-trip independently. The reverse mapper keeps
  * distinct Offer and Bundle tier gift identities, never dropping them silently.
  */
 import assert from "node:assert/strict";
@@ -235,12 +235,26 @@ test("F06: matrix prices and target IDs survive reopen with no global price or b
   assert.ok(codes(mixed.issues).includes("benefit.scoped-prices-unsupported"));
 });
 
-test("F06: special-price quantity cap fails closed with an explicit code (owner-gated, not dropped)", () => {
-  const { issues } = forward({
-    kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
-    design: { specialPriceQtyCap: 5, offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }] },
-  } as unknown as PreviewReward);
-  assert.ok(codes(issues).includes("benefit.special-price-qty-cap-unsupported"), JSON.stringify(codes(issues)));
+test("F06: physical special-price cap is independent of money, with exact zero and fractional quantity", () => {
+  for (const quantity of [0, 2.500001, null]) {
+    const input = {
+      kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
+      design: { specialPriceQtyCap: quantity, specialPriceQtyPrecision: 6,
+        offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }] },
+    } as unknown as PreviewReward;
+    const sent = forward(input);
+    assert.deepEqual(sent.issues, []);
+    assert.deepEqual(sent.benefit?.caps, [{ benefitId: REWARD, unit: "quantity", capAmount: null,
+      quantityAmount: quantity, quantityPrecision: 6 }]);
+    const benefit = { ...sent.benefit!, caps: [...sent.benefit!.caps, { benefitId: REWARD, unit: "money", capAmount: 0 }] };
+    const restored = fromServerContractSnapshot(snapshotFor(benefit));
+    assert.deepEqual(restored.issues, []);
+    assert.equal(restored.rewards[0]?.design?.specialPriceQtyCap, quantity);
+    const issues: ContractMapperIssue[] = [];
+    const mapped = mapBenefit({ ...campaign(), limitsV2: restored.limitsV2 }, restored.rewards[0]!, CURRENCY, {}, issues);
+    assert.deepEqual(issues, []);
+    assert.deepEqual(mapped?.caps, [benefit.caps[1], benefit.caps[0]]);
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -387,13 +401,20 @@ test("F06: two tier bundles sharing a reference Offer preserve distinct rows and
       { rowId: ROW_A, rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE, bundleRevision: 1, quantity: 1 },
       { rowId: ROW_B, rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE2, bundleRevision: 2, quantity: 3 },
     ],
-    caps: [],
+    caps: [
+      { capId: BUNDLE, targetKind: "gift_row", componentId: null, tierGiftId: ROW_A, unit: "count", capAmount: 0 },
+      { capId: BUNDLE2, targetKind: "gift_row", componentId: null, tierGiftId: ROW_B, unit: "count", capAmount: 2 },
+    ],
   }];
   const reversed = fromServerContractSnapshot(snapshotFor(benefit), reverseOptions);
   assert.deepEqual(reversed.issues, []);
-  const again = forward(reversed.rewards[0]!);
-  assert.deepEqual(again.issues, []);
-  assert.deepEqual(again.benefit?.tiers[0]?.gifts, benefit.tiers[0]?.gifts);
+  const issues: ContractMapperIssue[] = [];
+  const reward = reversed.rewards[0]!;
+  const mapped = mapBenefit({ ...campaign(), limitsV2: reversed.limitsV2 }, reward, CURRENCY, {}, issues);
+  assert.deepEqual(issues, []);
+  assert.equal(mapped?.tiers[0]?.tierId, CAMPAIGN);
+  assert.deepEqual(mapped?.tiers[0]?.gifts, benefit.tiers[0]?.gifts);
+  assert.deepEqual(mapped?.tiers[0]?.caps, benefit.tiers[0]?.caps);
 });
 
 test("F06: unknown benefit material never becomes an editable default", () => {

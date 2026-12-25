@@ -19,7 +19,8 @@ import type { PreviewFundingAllocationV2, PreviewFundingMode, PreviewFundingPlan
 import { PREVIEW_FUNDING_MODES, previewFundingSplitOfPlan } from "../approved/preview-funding-model.ts";
 import type { PreviewFundingSplit } from "../approved/preview-model-money.ts";
 import type { PreviewCapUnit, PreviewFunderLimit, PreviewLimitsV2, PreviewTierCapSet } from "../approved/preview-limits-model.ts";
-import { previewDefaultLimitsV2, previewTierBenefitKey } from "../approved/preview-limits-model.ts";
+import { previewBenefitCapUnit, previewDefaultLimitsV2, previewTierBenefitKey } from "../approved/preview-limits-model.ts";
+import { previewTierQuantityToScaled } from "../approved/preview-tier-v2.ts";
 import { isIntIn, isFiniteNumber, normalizeGuid, type ContractMapperIssue } from "./preview-contract-core.ts";
 
 export type ContractReverseOptions = {
@@ -262,6 +263,7 @@ function reverseReward(
             fixedMode: "combination" as const,
             combinationQuantities: benefit.combinationItems.map(item => ({
               productId: item.productId,
+              combinationItemId: item.combinationItemId,
               productName: options.productLabelOf?.(item.productId) ?? item.productId,
               quantity: item.requiredQuantity,
             })),
@@ -288,18 +290,22 @@ function reverseReward(
           chooseCount: benefit.chooseNCount ?? null,
           design: {
             bundleId: benefit.bundleId ?? undefined,
+            ...(benefit.bundleId && benefit.bundleRevision ? { persistedBundleRevision: { bundleId: benefit.bundleId, revision: benefit.bundleRevision } } : {}),
+            ...(benefit.caps.some(c => c.unit === "count") ? { specialPriceQtyCap: benefit.caps.find(c => c.unit === "count")!.capAmount } : {}),
             bundleMode: benefit.bundleCompositionMode === "choose_n" ? "choose-n" : "fixed",
           },
         };
       }
       const targets = benefit.setPriceTargets;
       const matrix = benefit.setPriceScopeMode === "items";
+      const physical = benefit.caps.find(c => c.unit === "quantity");
       return {
         kind: "line-target-price", id, funding,
         priceMinor: matrix ? 0 : targets[0]?.specialPriceMinor ?? 0,
         target: matrix ? { kind: "offer", ids: targets.map(t => t.offerId) } : targetAll,
         design: {
           ...(matrix ? { scopedPriceMode: "items" as const, scopedPriceBinding: benefit.setPriceScopeBinding! } : {}),
+          ...(physical ? { specialPriceQtyCap: physical.quantityAmount ?? null, specialPriceQtyPrecision: physical.quantityPrecision ?? 0 } : {}),
           offerPrices: targets.map(target => ({
             targetId: target.targetId,
             offerId: target.offerId,
@@ -442,25 +448,37 @@ export function fromServerContractSnapshot(
       const kind: PreviewFunderLimit["kind"] = limit.funderKind === "seller" || limit.funderKind === "partner" ? limit.funderKind : "platform";
       const identityId = kind === "platform" ? null : limit.partyId;
       const key = kind === "platform" ? "platform" : kind === "seller" ? (identityId ? `seller:${identityId}` : "seller:*") : `partner:${identityId ?? ""}`;
-      return { key, kind, identityId, capMinor: limit.capMinor };
+      return { key, limitId: limit.limitId, kind, identityId, capMinor: limit.capMinor };
     });
     limitsV2.funderLimits = funderLimits;
   }
 
   for (const benefit of document?.benefits ?? []) {
     const rewardId = benefit.benefitId;
-    if (benefit.caps.length > 1) {
-      // The current approved model cannot represent more than one cap per benefit (F06-C).
-      issues.push({ code: "benefit.multiple-caps-unrepresentable", detail: rewardId });
-    } else {
-      for (const cap of benefit.caps) {
-        const unit = reverseCapUnit(cap.unit);
-        if (!unit || !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER)) {
+    const seenUnits = new Set<string>();
+    for (const cap of benefit.caps) {
+      if (seenUnits.has(cap.unit)) { issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId }); continue; }
+      seenUnits.add(cap.unit);
+      if (cap.unit === "quantity") {
+        if (benefit.family !== "set_price" || benefit.setPriceVariant !== "unit"
+            || cap.capAmount !== null || !isIntIn(cap.quantityPrecision, 0, 6)
+            || (cap.quantityAmount != null && previewTierQuantityToScaled(cap.quantityAmount, cap.quantityPrecision ?? 0, true) === null))
           issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
-          continue;
-        }
-        limitsV2.benefitCaps[rewardId] = { unit, amount: cap.capAmount };
+        continue; // Mapped into the approved special-price quantity control.
       }
+      const unit = reverseCapUnit(cap.unit);
+      if (benefit.family === "set_price" && benefit.setPriceVariant === "bundle" && unit === "count") {
+        if (cap.capAmount !== null && !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER))
+          issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
+        continue;
+      }
+      const reward = rewards.find(r => r.id === rewardId);
+      if (!unit || !reward || unit !== previewBenefitCapUnit(reward.kind) || (cap.capAmount !== null && !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER))
+          || (limitsV2.benefitCaps[rewardId] !== undefined)) {
+        issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
+        continue;
+      }
+      limitsV2.benefitCaps[rewardId] = { unit, amount: cap.capAmount };
     }
     if (benefit.form === "tiered") {
       const perTier: Record<string, PreviewTierCapSet> = {};
@@ -469,16 +487,17 @@ export function fromServerContractSnapshot(
         const set: PreviewTierCapSet = { benefitCaps: {}, aggregateMinor: null };
         for (const cap of tier.caps) {
           const unit = reverseCapUnit(cap.unit);
-          if (!unit || !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER)) {
+          if (!unit || (cap.capAmount !== null && !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER))) {
             issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
             continue;
           }
           if (cap.targetKind === "aggregate") {
-            if (unit !== "money" || set.aggregateMinor !== null) {
+            if (unit !== "money" || set.aggregateCapId || tier.components.length < 2) {
               issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
               continue;
             }
             set.aggregateMinor = cap.capAmount;
+            set.aggregateCapId = cap.capId;
             continue;
           }
           if (cap.targetKind === "component") {
@@ -494,7 +513,7 @@ export function fromServerContractSnapshot(
               issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
               continue;
             }
-            set.benefitCaps[key] = { unit, amount: cap.capAmount };
+            set.benefitCaps[key] = { unit, amount: cap.capAmount, capId: cap.capId };
             continue;
           }
           if (cap.targetKind === "gift_row") {
@@ -511,7 +530,7 @@ export function fromServerContractSnapshot(
               issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
               continue;
             }
-            set.benefitCaps[key] = { unit, amount: cap.capAmount };
+            set.benefitCaps[key] = { unit, amount: cap.capAmount, capId: cap.capId };
             continue;
           }
           issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });

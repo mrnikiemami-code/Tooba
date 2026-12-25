@@ -322,9 +322,12 @@ public static class CampaignContractRules
                             .Distinct().Count() != tier.Gifts.Count(g => g.RowKind == "bundle"))
                         Invalid();
                     var capIds = new HashSet<Guid>();
+                    var capKeys = new HashSet<(string, Guid?, Guid?, string)>();
                     foreach (var cap in tier.Caps ?? [])
                     {
-                        if (!capIds.Add(cap.CapId)) Invalid();
+                        if (cap.CapId == Guid.Empty || !capIds.Add(cap.CapId)
+                            || !capKeys.Add((cap.TargetKind, cap.ComponentId, cap.TierGiftId, cap.Unit))
+                            || cap.CapAmount is < 0 or > 9007199254740991L) Invalid();
                         if (cap.TargetKind == "component")
                         {
                             if (cap.ComponentId is null || !componentIds.Contains(cap.ComponentId.Value)
@@ -345,7 +348,8 @@ public static class CampaignContractRules
                 }
             }
             else Invalid();
-            if (caps.Any(c => c.BenefitId != b.BenefitId)
+            if (caps.Any(c => c.BenefitId != b.BenefitId || !IsValidBenefitCapShape(c)
+                    || !IsBenefitCapApplicable(b, c.Unit))
                 || caps.Select(c => c.Unit).Distinct(StringComparer.Ordinal).Count() != caps.Count)
                 Invalid();
         }
@@ -400,6 +404,29 @@ public static class CampaignContractRules
             if (tier.Gifts.Any(g => g.RowId == Guid.Empty)) Invalid();
         }
     }
+
+    /// <summary>Accept only the typed cap column appropriate to the unit; null and zero are distinct.</summary>
+    public static bool IsValidBenefitCapShape(BenefitCapInput cap)
+    {
+        if (cap.Unit == "quantity")
+            return cap.CapAmount is null && cap.QuantityPrecision is >= 0 and <= CampaignQuantity.MaximumPrecision
+                && (cap.QuantityAmount is null || CampaignQuantity.IsExact(cap.QuantityAmount.Value, cap.QuantityPrecision.Value, allowZero: true));
+        return (cap.Unit is "money" or "count" or "points") && cap.CapAmount is not (< 0 or > 9007199254740991L)
+            && cap.QuantityAmount is null && cap.QuantityPrecision is null;
+    }
+
+    private static bool IsBenefitCapApplicable(BenefitInput benefit, string unit) =>
+        benefit.Form == Tiered
+            ? unit == "money"
+            : benefit.Family switch
+            {
+                "gift_product" or "gift_bundle" or "gift_choice" => unit == "count",
+                "loyalty_points" => unit == "points",
+                "set_price" when benefit.SetPriceVariant == "unit" => unit is "money" or "quantity",
+                "set_price" when benefit.SetPriceVariant == "bundle" => unit is "money" or "count",
+                "percentage_off" or "fixed_amount_off" or "shipping_discount" or "cashback" => unit == "money",
+                _ => false
+            };
 
     /// <summary>Publish blockers derived from content against the frozen S11 owner gates.</summary>
     public static IReadOnlyList<string> PublishBlockers(CampaignContractDocument document)

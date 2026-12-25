@@ -10,7 +10,9 @@ internal sealed partial class CampaignContractStore
         CampaignContractDocument document, CancellationToken token)
     {
         var declared = document.Benefits.Where(x => x.Form == "tiered" && x.TierBasis == "quantity")
-            .Select(x => (int)(x.QuantityPrecision ?? 0)).DefaultIfEmpty().Max();
+            .Select(x => (int)(x.QuantityPrecision ?? 0))
+            .Concat(document.Benefits.SelectMany(b => b.Caps).Where(c => c.Unit == "quantity")
+                .Select(c => (int)(c.QuantityPrecision ?? 0))).DefaultIfEmpty().Max();
         // Integer-only authoring does not assert a fractional owner capability.
         if (declared == 0) return;
         if (declared is < 0 or > CampaignQuantity.MaximumPrecision) throw ScopeRejected();

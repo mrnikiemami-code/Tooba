@@ -446,10 +446,12 @@ internal static class CampaignContractMapping
         {
             b.ToTable("campaign_benefit_caps", t =>
             {
-                t.HasCheckConstraint("ck_benefit_caps_unit", "unit IN ('money','count','points')");
+                t.HasCheckConstraint("ck_benefit_caps_unit", "unit IN ('money','count','points','quantity')");
+                t.HasCheckConstraint("ck_benefit_caps_quantity", "(unit = 'quantity' AND cap_amount IS NULL AND quantity_precision IS NOT NULL AND quantity_precision BETWEEN 0 AND 6 AND (quantity_amount IS NULL OR (quantity_amount >= 0 AND quantity_amount = trunc(quantity_amount, quantity_precision)))) OR (unit <> 'quantity' AND quantity_amount IS NULL AND quantity_precision IS NULL)");
                 t.HasCheckConstraint("ck_benefit_caps_amount", "cap_amount IS NULL OR cap_amount >= 0");
             });
             b.HasKey(x => new { x.BenefitId, x.Unit }).HasName("pk_campaign_benefit_caps");
+            b.Property(x => x.QuantityAmount).HasPrecision(20, 6);
             b.Property(x => x.Unit).HasMaxLength(8).IsRequired();
             b.HasIndex(x => new { x.RevisionId, x.BenefitId, x.Unit }).IsUnique().HasDatabaseName("ux_benefit_caps_revision_benefit");
             b.HasIndex(x => x.RevisionId).HasDatabaseName("ix_benefit_caps_revision");

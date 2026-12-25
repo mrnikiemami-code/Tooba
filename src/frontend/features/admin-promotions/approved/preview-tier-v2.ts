@@ -66,8 +66,8 @@ export function previewNormalizeQuantityDigits(text: string): string {
 }
 
 /** Exact decimal-string → scaled integer at the given precision; positive values only. */
-export function previewTierQuantityToScaled(value: unknown, precision: number): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+export function previewTierQuantityToScaled(value: unknown, precision: number, allowZero = false): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0) || value >= 1e14) return null;
   if (!Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) return null;
   const text = String(value);
   const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
@@ -75,7 +75,7 @@ export function previewTierQuantityToScaled(value: unknown, precision: number): 
   const fraction = match[2] ?? "";
   if (fraction.length > precision) return null;
   const scaled = Number(match[1] + fraction.padEnd(precision, "0"));
-  return Number.isSafeInteger(scaled) && scaled >= 1 ? scaled : null;
+  return Number.isSafeInteger(scaled) && scaled >= (allowZero ? 0 : 1) ? scaled : null;
 }
 
 /** Any finite non-negative quantity converted to quantum units (rounds values finer than the quantum). */
@@ -96,7 +96,7 @@ export type PreviewTierQuantityInput =
   | { kind: "invalid" };
 
 /** Locale-tolerant raw decimal parser: localized digits and decimal separators are preserved while typing. */
-export function previewParseTierQuantityInput(raw: string, precision: number): PreviewTierQuantityInput {
+export function previewParseTierQuantityInput(raw: string, precision: number, allowZero = false): PreviewTierQuantityInput {
   const normalized = previewNormalizeQuantityDigits(raw).trim();
   if (normalized === "") return { kind: "empty" };
   if (!Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) return { kind: "invalid" };
@@ -117,9 +117,9 @@ export function previewParseTierQuantityInput(raw: string, precision: number): P
   if (fractionPart.length > precision) return { kind: "invalid" };
   const digits = (integerPart === "" ? "0" : integerPart) + fractionPart.padEnd(precision, "0");
   const scaled = Number(digits);
-  if (!Number.isSafeInteger(scaled) || scaled < 1) return { kind: "invalid" };
+  if (!Number.isSafeInteger(scaled) || scaled < (allowZero ? 0 : 1)) return { kind: "invalid" };
   const value = scaled / 10 ** precision;
-  if (previewTierQuantityToScaled(value, precision) !== scaled) return { kind: "invalid" };
+  if (previewTierQuantityToScaled(value, precision, allowZero) !== scaled) return { kind: "invalid" };
   return { kind: "valid", value, scaled };
 }
 

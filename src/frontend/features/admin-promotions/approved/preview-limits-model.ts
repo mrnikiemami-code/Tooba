@@ -17,6 +17,8 @@ export type PreviewCapUnit = "money" | "count" | "points";
 
 export type PreviewBenefitCap = {
   unit: PreviewCapUnit;
+  /** Server-owned tier cap identity; absent for new rows. */
+  capId?: string;
   /** null یعنی «بدون محدودیت»؛ صفر یعنی «هیچ ظرفیتی». */
   amount: number | null;
 };
@@ -34,6 +36,7 @@ export type PreviewTierCapSet = {
   benefitCaps: Record<string, PreviewBenefitCap>;
   /** سقف جمعیِ واحدِ پولی برای پله؛ فقط وقتی چند نتیجهٔ پولی دارد. */
   aggregateMinor: number | null;
+  aggregateCapId?: string;
 };
 
 export type PreviewFunderKind = "platform" | "partner" | "seller";
@@ -41,6 +44,7 @@ export type PreviewFunderKind = "platform" | "partner" | "seller";
 export type PreviewFunderLimit = {
   /** کلید پایدار: "platform" | "partner:<id>" | "seller:*" | "seller:<id>" */
   key: string;
+  limitId?: string;
   kind: PreviewFunderKind;
   identityId: string | null;
   /** حداکثر سهم تأمین‌شده در کل کمپین؛ null یعنی بدون محدودیت. */
@@ -252,7 +256,8 @@ export function previewFunderLimitOf(limits: PreviewLimitsV2, kind: PreviewFunde
 export function previewUpsertFunderLimit(limits: PreviewLimitsV2, kind: PreviewFunderKind, identityId: string | null, capMinor: number | null): PreviewLimitsV2 {
   const key = previewFunderKey(kind, identityId);
   const next = limits.funderLimits.filter((row) => row.key !== key);
-  next.push({ key, kind, identityId, capMinor });
+  const existing = limits.funderLimits.find(row => row.key === key);
+  next.push({ ...existing, key, kind, identityId, capMinor });
   return { ...limits, funderLimits: next };
 }
 
@@ -275,15 +280,17 @@ export function previewSetTierBenefitCap(limits: PreviewLimitsV2, rewardId: stri
   const set = limits.tierCaps[rewardId]?.[tierId] ?? { benefitCaps: {}, aggregateMinor: null };
   const benefitCaps = { ...set.benefitCaps };
   const legacyKind = previewLegacyTierKeyKind(tierId, benefitKey);
+  const existing = benefitCaps[benefitKey];
   if (amount === null) {
-    delete benefitCaps[benefitKey];
+    if (existing?.capId) benefitCaps[benefitKey] = { ...existing, unit, amount };
+    else delete benefitCaps[benefitKey];
     // Clearing the authoritative cap must also clear its unambiguous legacy alias, never resurrect it.
     if (legacyKind === null) {
       const stableKind = benefitKey === `${tierId}:percentage` ? "percentage" : benefitKey === `${tierId}:fixed` ? "fixed" : null;
       if (stableKind) for (const key of Object.keys(benefitCaps)) if (previewLegacyTierKeyKind(tierId, key) === stableKind) delete benefitCaps[key];
     }
   } else {
-    benefitCaps[benefitKey] = { unit, amount };
+    benefitCaps[benefitKey] = { ...existing, unit, amount };
     const stableKind = benefitKey === `${tierId}:percentage` ? "percentage" : benefitKey === `${tierId}:fixed` ? "fixed" : null;
     if (stableKind) {
       for (const key of Object.keys(benefitCaps)) {
@@ -302,7 +309,7 @@ export function previewSetTierAggregate(limits: PreviewLimitsV2, rewardId: strin
 
 function withTierCapSet(limits: PreviewLimitsV2, rewardId: string, tierId: string, set: PreviewTierCapSet): PreviewLimitsV2 {
   const perReward = { ...(limits.tierCaps[rewardId] ?? {}) };
-  const empty = Object.keys(set.benefitCaps).length === 0 && set.aggregateMinor === null;
+  const empty = Object.keys(set.benefitCaps).length === 0 && set.aggregateMinor === null && !set.aggregateCapId;
   if (empty) delete perReward[tierId];
   else perReward[tierId] = set;
   const tierCaps = { ...limits.tierCaps };

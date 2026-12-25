@@ -654,6 +654,15 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("cap_amount");
 
+                    b.Property<decimal?>("QuantityAmount")
+                        .HasPrecision(20, 6)
+                        .HasColumnType("numeric(20,6)")
+                        .HasColumnName("quantity_amount");
+
+                    b.Property<short?>("QuantityPrecision")
+                        .HasColumnType("smallint")
+                        .HasColumnName("quantity_precision");
+
                     b.Property<Guid>("RevisionId")
                         .HasColumnType("uuid")
                         .HasColumnName("revision_id");
@@ -672,7 +681,9 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_benefit_caps_amount", "cap_amount IS NULL OR cap_amount >= 0");
 
-                            t.HasCheckConstraint("ck_benefit_caps_unit", "unit IN ('money','count','points')");
+                            t.HasCheckConstraint("ck_benefit_caps_quantity", "(unit = 'quantity' AND cap_amount IS NULL AND quantity_precision IS NOT NULL AND quantity_precision BETWEEN 0 AND 6 AND (quantity_amount IS NULL OR (quantity_amount >= 0 AND quantity_amount = trunc(quantity_amount, quantity_precision)))) OR (unit <> 'quantity' AND quantity_amount IS NULL AND quantity_precision IS NULL)");
+
+                            t.HasCheckConstraint("ck_benefit_caps_unit", "unit IN ('money','count','points','quantity')");
                         });
                 });
 

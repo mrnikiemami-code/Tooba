@@ -20,6 +20,7 @@ import { previewTierV2Basis, previewTierV2Components, previewTierIsV2 } from "./
 import {
   LimitMoneyInput,
   LimitsCountInput,
+  LimitsQuantityInput,
   limitsAuthoredGiftCap,
   limitsAuthoredUnitCap,
   limitsBenefitLabel,
@@ -66,9 +67,9 @@ function withMoneyCap(reward: PreviewReward, amount: number | null): PreviewRewa
   }
 }
 
-function withUnitCap(reward: PreviewReward, amount: number | null): PreviewReward {
+function withUnitCap(reward: PreviewReward, amount: number | null, precision = 0): PreviewReward {
   if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") return reward;
-  return { ...reward, design: { ...reward.design, specialPriceQtyCap: amount } };
+  return { ...reward, design: { ...reward.design, specialPriceQtyCap: amount, ...(reward.kind === "line-target-price" ? { specialPriceQtyPrecision: precision } : {}) } };
 }
 
 function withGiftCap(reward: PreviewReward, amount: number | null): PreviewReward {
@@ -191,12 +192,13 @@ function fieldSlug(value: string): string {
 }
 
 function RewardCapCell({
-  reward, limits, decimals, currencyLabel, invalidCaps, onInvalidCapChange, onPatchReward, onLimits, m, fmt,
+  reward, limits, decimals, currencyLabel, quantityPrecision, invalidCaps, onInvalidCapChange, onPatchReward, onLimits, m, fmt,
 }: {
   reward: PreviewReward;
   limits: PreviewLimitsV2;
   decimals: number;
   currencyLabel: string;
+  quantityPrecision: number | null;
   invalidCaps: Record<string, string>;
   onInvalidCapChange: (key: string, text: string | null) => void;
   onPatchReward: ApplyReward;
@@ -205,6 +207,13 @@ function RewardCapCell({
   fmt: Intl.NumberFormat;
 }) {
   const id = `limit-benefit-${reward.id}`;
+  if (reward.kind === "line-target-price") {
+    const precision = quantityPrecision ?? 0;
+    return <LimitsQuantityInput id={id} label={m.capColumn} value={limitsAuthoredUnitCap(reward)} testId={`${id}-cap`}
+      precision={precision} placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
+      onInvalidTextChange={(text) => onInvalidCapChange(reward.id, text)}
+      onChange={(value) => onPatchReward(reward.id, current => withUnitCap(current, value, precision))} />;
+  }
   if (limitsKindUsesUnitCap(reward.kind)) {
     return <LimitsCountInput id={id} label={m.capColumn} value={limitsAuthoredUnitCap(reward)} testId={`${id}-cap`}
       placeholder={m.noLimit} invalidText={invalidCaps[reward.id] ?? null} errorText={m.countInvalid}
@@ -238,12 +247,13 @@ function RewardCapCell({
 }
 
 export function PreviewLimitsBenefits({
-  campaign, limits, currencyLabel, decimals, invalidCaps, onInvalidCapChange, onPatchReward, onLimits, m, pm, fmt,
+  campaign, limits, currencyLabel, decimals, quantityPrecision = null, invalidCaps, onInvalidCapChange, onPatchReward, onLimits, m, pm, fmt,
 }: {
   campaign: PreviewCampaign;
   limits: PreviewLimitsV2;
   currencyLabel: string;
   decimals: number;
+  quantityPrecision?: number | null;
   invalidCaps: Record<string, string>;
   onInvalidCapChange: (key: string, text: string | null) => void;
   onPatchReward: ApplyReward;
@@ -277,7 +287,7 @@ export function PreviewLimitsBenefits({
                   <td className="py-2 pe-2 align-middle text-foreground">{limitsBenefitLabel(row.reward, pm, fmt, currencyLabel)}</td>
                   <td className="py-2 pe-2 align-middle text-xs text-muted">{unitLabelOf(row.reward.kind, m)}</td>
                   <td className="py-2 align-middle">
-                    <RewardCapCell reward={row.reward} limits={limits} decimals={decimals} currencyLabel={currencyLabel}
+                    <RewardCapCell reward={row.reward} limits={limits} decimals={decimals} currencyLabel={currencyLabel} quantityPrecision={quantityPrecision}
                       invalidCaps={invalidCaps} onInvalidCapChange={onInvalidCapChange} onPatchReward={onPatchReward}
                       onLimits={onLimits} m={m} fmt={fmt} />
                   </td>

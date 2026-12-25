@@ -1,4 +1,5 @@
 "use client";
+import { previewParseTierQuantityInput } from "./preview-tier-v2.ts";
 
 /** OWNER-LIMITS-FORM-FINAL — shared inputs for the four-section limits form (design preview only). */
 
@@ -43,6 +44,30 @@ export function LimitMoneyInput({ id, label, value, testId, decimals, suffix, pl
         ariaLabel={label} placeholder={placeholder} suffix={suffix || undefined}
         invalidText={invalidText ?? null} onInvalidTextChange={onInvalidTextChange}
         onChange={(next, valid) => { if (valid) onChange(next); }} />
+    </Field>
+  );
+}
+
+/** Physical quantity cap uses the same exact decimal parser as tier boundaries, with explicit zero allowed. */
+export function LimitsQuantityInput({ id, label, value, testId, placeholder, precision, invalidText, onInvalidTextChange, errorText, onChange }: {
+  id: string; label: string; value: number | null; testId: string; placeholder: string; precision: number;
+  invalidText: string | null; onInvalidTextChange: (text: string | null) => void; errorText: string;
+  onChange: (value: number | null) => void;
+}) {
+  const registry = useRegistryLocale();
+  return (
+    <Field id={id} label={label}>
+      <MoneyInput value={value} culture={registry.locale.culture} decimalPlaces={precision} testId={testId}
+        ariaLabel={label} placeholder={placeholder} invalidText={invalidText} onInvalidTextChange={onInvalidTextChange}
+        onChange={(_next, valid, canonical) => {
+          if (!valid) return;
+          const parsed = previewParseTierQuantityInput(canonical, precision, true);
+          if (parsed.kind === "empty" || parsed.kind === "valid") {
+            onInvalidTextChange(null);
+            onChange(parsed.kind === "valid" ? parsed.value : null);
+          } else onInvalidTextChange(canonical);
+        }} />
+      {invalidText !== null ? <p className="mt-1 text-xs text-danger">{errorText}</p> : null}
     </Field>
   );
 }
