@@ -84,7 +84,8 @@ async function loadSellerOfferPage(search: string, page: number, purpose: Promot
   const rows = payload.items.map(raw => {
     const item = record(raw);
     const id = text(prop(item, "offerId", "OfferId"));
-    if (!id) throw new Error("reference-unavailable");
+    const owner = text(prop(item, "sellerPartyId", "SellerPartyId"));
+    if (!id || !owner || (sellerId && owner.toLowerCase() !== sellerId.trim().toLowerCase())) throw new Error("reference-unavailable");
     return offerRow(id, {
       productTitle: text(prop(item, "productTitle", "ProductTitle")),
       variantLabel: text(prop(item, "variantLabel", "VariantLabel")),
@@ -93,12 +94,12 @@ async function loadSellerOfferPage(search: string, page: number, purpose: Promot
       status: text(prop(item, "status", "Status")),
       amount: prop(item, "amount", "Amount"),
       currency: text(prop(item, "currency", "Currency")),
-      sellerId: text(prop(item, "sellerPartyId", "SellerPartyId")) ?? sellerId?.trim() ?? "",
+      sellerId: owner,
       giftCapable: flag(prop(item, "giftCapable", "GiftCapable")),
       saleCapable: flag(prop(item, "saleCapable", "SaleCapable")),
     });
   });
-  if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error("reference-unavailable");
+  if (new Set(rows.map(row => row.id.toLowerCase())).size !== rows.length) throw new Error("reference-unavailable");
   return { rows, total: payload.totalCount, source: "reference" };
 }
 
@@ -114,8 +115,10 @@ async function loadSellerOfferById(ids: readonly string[], request: PromotionRef
     if (!response.ok) throw new Error("reference-unavailable");
     const item = record(await response.json());
     const offerId = text(prop(item, "offerId", "OfferId"));
-    if (offerId && offerId.toLowerCase() !== id.toLowerCase()) throw new Error("reference-unavailable");
-    rows.push(offerRow(offerId ?? id, {
+    const owner = text(prop(item, "sellerPartyId", "SellerPartyId"));
+    if (!offerId || offerId.toLowerCase() !== id.toLowerCase() || !owner
+        || (sellerId && owner.toLowerCase() !== sellerId.trim().toLowerCase())) throw new Error("reference-unavailable");
+    rows.push(offerRow(offerId, {
       productTitle: text(prop(item, "productTitle", "ProductTitle")),
       variantLabel: text(prop(item, "variantLabel", "VariantLabel")),
       sellerLabel: text(prop(item, "sellerDisplayName", "SellerDisplayName")),
@@ -123,7 +126,7 @@ async function loadSellerOfferById(ids: readonly string[], request: PromotionRef
       status: text(prop(item, "status", "Status")),
       amount: prop(item, "amount", "Amount"),
       currency: text(prop(item, "currency", "Currency")),
-      sellerId: text(prop(item, "sellerPartyId", "SellerPartyId")) ?? sellerId?.trim() ?? "",
+      sellerId: owner,
       giftCapable: flag(prop(item, "giftCapable", "GiftCapable")),
       saleCapable: flag(prop(item, "saleCapable", "SaleCapable")),
     }));

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createOperationalGiftSelectionAdapter } from "../operational/operational-gift-adapter.ts";
 import { loadSellerOfferCurrencies, loadSellerReferencePage } from "./seller-promotion-reference-api.ts";
 import { bundleReferenceIdentity, loadBundleReferenceRevisions, type PromotionReferenceRequest } from "./condition-reference-api.ts";
 
@@ -89,7 +90,7 @@ test("SELLER LANE: offer page fails closed on invalid input, malformed payloads 
 test("SELLER LANE: offer resolution reads the seller offer item route and keeps missing offers unavailable", async () => {
   const { calls, request } = recorder((path) => {
     if (path === "/v1/seller/offers/" + id(1)) {
-      return json({ offerId: id(1), productTitle: "هدیه", amount: 5000, currency: "IRR" });
+      return json({ offerId: id(1), productTitle: "هدیه", amount: 5000, currency: "IRR", sellerPartyId: SELLER });
     }
     if (path === "/v1/seller/offers/" + id(2)) return json({ errorCode: "promotion.missing" }, 404);
     return json({ errorCode: "seller.authorization.denied" }, 403);
@@ -270,4 +271,29 @@ test("F04-01 exact seller bundle read keeps two revisions of one identity and re
   const wrong = recorder(() => json({ items: [bundleRow(3)], totalCount: 1 }));
   await assert.rejects(loadBundleReferenceRevisions(keys, wrong.request, "seller", SELLER), /reference-unavailable/);
   await assert.rejects(loadBundleReferenceRevisions(keys, null, "seller", SELLER), /reference-unavailable/);
+});
+
+test("F04-02 gift-only Offer without a default price stays on the candidate page", async () => {
+  const { request } = recorder(() => json({ items: [{
+    offerId: id(1), sellerPartyId: SELLER, productTitle: "هدیه",
+    status: "Active", giftCapable: true, saleCapable: false, amount: null, currency: "",
+  }], totalCount: 1 }));
+  const adapter = createOperationalGiftSelectionAdapter(request, { lane: "seller", sellerId: SELLER });
+  const page = await adapter.readPage({ source: "offer", page: 1, pageSize: 20, search: "" });
+  assert.equal(page.total, 1);
+  assert.equal(page.rows[0]?.key, "offer:" + id(1));
+  assert.equal(page.rows[0]?.capability, "gift-only");
+});
+
+test("F04-02 seller Offer reads reject absent owner, missing identity, and foreign owner", async () => {
+  for (const payload of [
+    { productTitle: "A", sellerPartyId: SELLER },
+    { offerId: id(1), productTitle: "A" },
+    { offerId: id(1), productTitle: "A", sellerPartyId: id(99) },
+  ]) {
+    const exact = recorder(() => json(payload));
+    await assert.rejects(loadSellerReferencePage("offer", "", 1, [id(1)], "gift", exact.request, { sellerId: SELLER }), /reference-unavailable/);
+    const page = recorder(() => json({ items: [payload], totalCount: 1 }));
+    await assert.rejects(loadSellerReferencePage("offer", "", 1, undefined, "gift", page.request, { sellerId: SELLER }), /reference-unavailable/);
+  }
 });

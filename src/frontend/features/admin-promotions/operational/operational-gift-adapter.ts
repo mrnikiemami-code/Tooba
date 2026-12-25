@@ -34,9 +34,10 @@ function offerCandidateOf(row: PromotionReferenceRow): PreviewGiftOfferCandidate
   if (row.source !== "reference" || !row.offer || !row.price) return null;
   const meta = row.offer;
   if ((meta.status ?? "").toLowerCase() !== "active" || meta.giftCapable !== true) return null;
-  const { amount, currency, sellerId } = row.price;
-  if (amount === null || !Number.isFinite(amount) || amount <= 0) return null;
-  if (!/^[A-Z]{3}$/.test(currency) || !sellerId.trim()) return null;
+  // The owner’s gift capability is independent of a price in the store default context.
+  // Confirmation resolves authoritative campaign-context valuation separately.
+  const { sellerId } = row.price;
+  if (!sellerId.trim()) return null;
   const productTitle = meta.productTitle?.trim() || row.label.trim();
   if (!productTitle) return null;
   return {
@@ -116,6 +117,8 @@ export function createOperationalGiftSelectionAdapter(request?: PromotionReferen
       const rows = result.rows
         .map((row): PreviewGiftCandidate | null => query.source === "bundle" ? bundleCandidateOf(row) : offerCandidateOf(row))
         .filter((row): row is PreviewGiftCandidate => row !== null);
+      // An Offer capability page must not silently discard owner rows while retaining its count.
+      if (query.source === "offer" && rows.length !== result.rows.length) throw new Error("reference-unavailable");
       return { status: "ready", source: query.source, rows, total: result.total, page, pageSize };
     },
     resolveSelected: async (keys) => {
