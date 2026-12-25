@@ -15,6 +15,7 @@ import {
 import { PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
 import { previewAlignSelectorCurrency, previewSelectorCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerVariantAttribute } from "./preview-owner-variant-attribute.tsx";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
 import { OwnerCurrencyPicker, OwnerNumericBounds, OwnerOperatorSelect, type Locale } from "./preview-owner-condition-controls.tsx";
 import {
@@ -22,6 +23,8 @@ import {
   ownerNewSelectorLeaf,
   ownerIsSingle,
   ownerSelectorStats,
+  ownerSelectorHasAttribute,
+  ownerSelectorSummary,
   NUMERIC_OPERATORS,
   SELECTION_OPERATORS,
   type SelectorNode,
@@ -138,9 +141,17 @@ export function OwnerDynamicSelector({
   onChange: (value: SelectorGroup) => void;
 }) {
   const registry = useRegistryLocale();
-
+  const runtime = usePromotionPartnerRuntime();
   const campaignCurrency=usePreviewCampaignCurrency();
   const currentCount = ownerSelectorStats(value).count;
+  // Only the design preview supports the historical variant attribute selector.
+  // Preserve the original refs without resolving them into a different field or allowing edits.
+  if (runtime.kind === "operational" && (type === "variant" || ownerSelectorHasAttribute(value))) {
+    return <div className="space-y-2">
+      <p role="alert" className="text-sm text-muted">{promotionPreviewOwnerText(locale, "operationalMappingIssues")}</p>
+      <p className="text-sm">{ownerSelectorSummary(value, locale)}</p>
+    </div>;
+  }
   const appValue = selectorToAppGroup(value);
 
   return (

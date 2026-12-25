@@ -205,11 +205,23 @@ export function ownerConditionClone(value: OwnerCondition): OwnerCondition {
   return structuredClone(value);
 }
 const opSummaryKeys = { eq: "operatorSummaryEq", ne: "operatorSummaryNe", any: "operatorSummaryAny", all: "operatorSummaryAll", none: "operatorSummaryNone", gt: "operatorSummaryGt", gte: "operatorSummaryGte", lt: "operatorSummaryLt", lte: "operatorSummaryLte", between: "operatorSummaryBetween" } as const;
+/** Historical attribute selectors carry original reference identities; labels are display only. */
+export function ownerSelectorHasAttribute(node: SelectorNode): boolean {
+  return node.kind === "leaf" ? node.field === "attribute" : node.children.some(ownerSelectorHasAttribute);
+}
 export function ownerSelectorSummary(node:SelectorNode,locale: string):string {
 
   if(node.kind==="group") return (node.operator==="all"?"AND":node.operator==="any"?"OR":"NOT")+" ("+node.children.map(child=>ownerSelectorSummary(child,locale)).join("؛ ")+")";
   const fieldsKeys = { product: "selectorSummaryProduct", variant: "selectorSummaryVariant", brand: "selectorSummaryBrand", category: "selectorSummaryCategory", seller: "selectorSummarySeller", market: "selectorSummaryMarket", currency: "selectorSummaryCurrency", attribute: "selectorSummaryAttribute", salePrice: "selectorSummarySalePrice" } as const;
-  return [promotionPreviewOwnerText(locale, fieldsKeys[node.field]),node.attributeDefinition?.label,promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
+  if (node.field === "attribute") {
+    const label = (ref: OwnerRef | null | undefined) => ref?.label
+      && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref.label)
+      ? ref.label : promotionPreviewOwnerText(locale, "unknownValue");
+    return [promotionPreviewOwnerText(locale, fieldsKeys.attribute), label(node.attributeSourceProduct),
+      label(node.attributeDefinition), promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),
+      node.refs.map(label).join("؛ ")].filter(Boolean).join(" ");
+  }
+  return [promotionPreviewOwnerText(locale, fieldsKeys[node.field]),promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
 }
 function referenceSummary(refs:readonly OwnerRef[],locale: string):string {
   const n=refs.length;

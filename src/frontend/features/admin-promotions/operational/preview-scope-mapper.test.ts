@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CampaignConditionNode } from "../api/campaign-condition-api.ts";
-import type { OwnerRef } from "../approved/preview-owner-conditions.ts";
+import { ownerSelectorFields, ownerSelectorHasAttribute, ownerSelectorSummary, type OwnerRef, type SelectorGroup } from "../approved/preview-owner-conditions.ts";
 import type { PreviewItemScope } from "../approved/preview-model-item-scope.ts";
 import {
   MAX_INLINE_SCOPE_SET_MEMBERS,
@@ -194,4 +194,25 @@ test("F06 B3/B4: malformed typed price and historical unknown attribute never be
     const result = fromServerScopeNode(group, { children: new Map([[GROUP, [invalid]]]), members: new Map() });
     assert.equal(result.issues[0]?.code, "scope.unsupported-server-scope");
   }
+});
+
+
+test("F06 B4: historical attribute retains exact source, definition and all value references", () => {
+  const source = { ...ref(OFFER_1), label: "Source product" };
+  const definition = { ...ref(OFFER_2), label: "Attribute definition" };
+  const values = [{ ...ref(OFFER_3), label: "Value one" }, { ...ref(SMALL_SET), label: "Value two" },
+    { ...ref(LARGE_SET), label: "Value three" }];
+  const group: SelectorGroup = { id: GROUP, kind: "group", operator: "all", children: [
+    { id: LEAF, kind: "leaf", field: "attribute", operator: "any", refs: values, from: "", to: "",
+      currency: null, attributeDefinition: definition, attributeSourceProduct: source },
+  ] };
+  const before = structuredClone(group);
+  assert.equal(ownerSelectorFields("offer").includes("attribute"), false);
+  assert.equal(ownerSelectorHasAttribute(group), true);
+  const summary = ownerSelectorSummary(group, "en");
+  for (const label of [source.label, definition.label, ...values.map(value => value.label)]) assert.ok(summary.includes(label));
+  assert.deepEqual(group, before);
+  const result = mapPreviewItemScope({ scope: { ...directScope({}), mode: "dynamic", dynamic: group },
+    rule: { rewards: [] }, currency: "IRR" });
+  assert.equal(result.ok, false);
 });

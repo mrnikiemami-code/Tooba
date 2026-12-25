@@ -10,6 +10,7 @@ import { previewQuantityConditionAvailable, previewQuantityRowsMatchScope } from
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBounds, type Locale } from "./preview-owner-condition-controls.tsx";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { PreviewOwnerOfferSelector } from "./preview-owner-offer-selector.tsx";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
@@ -26,6 +27,7 @@ type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;
 export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange,quantityState,onRepairQuantity}:Props) {
 
   const registry=useRegistryLocale();
+  const operational = usePromotionPartnerRuntime().kind === "operational";
   const pm=promotionPreviewMessagesFor(registry.locale.culture);
   const family=ownerMeta(value.type)[4];
   const quantityFormat = new Intl.NumberFormat(registry.locale.culture, { useGrouping: false });
@@ -62,7 +64,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>
       <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{promotionPreviewOwnerText(locale, "direct")}</Button>
-      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{promotionPreviewOwnerText(locale, "dynamic")}</Button>
+      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.type==="variant"&&operational||value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{promotionPreviewOwnerText(locale, "dynamic")}</Button>
     </div>:null}
     {family==="reference"?(value.type==="currency"&&campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewOwnerCurrencyMismatch(value,campaignCurrency)} repair={()=>onChange(previewAlignConditionCurrency(value,campaignCurrency))}/>:dynamic&&value.mode==="dynamic"?
       <OwnerDynamicSelector value={value.selector} type={value.type as "offer"|"variant"} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={selector=>patch({selector})}/>:
