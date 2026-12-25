@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  admittedOfferSelection, exactBundleReferenceConstraint, readExactOfferReferences, referenceOfferEligible,
+} from "./campaign-reference-admission.ts";
+import type { PromotionReferenceRequest, PromotionReferenceRow } from "./condition-reference-api.ts";
+
+const makeId = (n: number) => "10000000-0000-0000-0000-" + String(n).padStart(12, "0");
+const member = makeId(1), other = makeId(2), seller = makeId(30), foreign = makeId(31), bundleId = makeId(40);
+const raw = (id: string, sellerId = seller, currency = "IRR", status = "active") => ({
+  offerId: id, productTitle: "Product", variantLabel: "Standard", sellerDisplayName: "Supplier",
+  sellerPartyId: sellerId, currency, amount: 1250, giftCapable: true, saleCapable: false, status,
+});
+const row = (id: string, sellerId = seller, currency = "IRR"): PromotionReferenceRow => ({
+  id, label: "Product", source: "reference", price: { amount: 1250, currency, sellerId },
+  offer: { status: "active", giftCapable: true },
+});
+const json = (items: unknown[], totalCount = items.length) => new Response(JSON.stringify({ items, totalCount }));
+const restriction = { purpose: "gift" as const, includeIds: [member], sellerId: seller, currency: "IRR" };
+
+test("F04: explicit empty restriction performs zero requests; missing operational transport refuses nonempty", async () => {
+  let calls = 0;
+  const request: PromotionReferenceRequest = async () => { calls++; return json([]); };
+  assert.deepEqual(await readExactOfferReferences([], "gift", request), []);
+  await assert.rejects(readExactOfferReferences([member], "gift", null), /reference-unavailable/);
+  assert.equal(calls, 0);
+  assert.equal(referenceOfferEligible(row(member), { purpose: "gift", includeIds: [] }), false);
+  assert.equal(referenceOfferEligible(row(member), { purpose: "gift" }), true);
+});
+
+test("F04: exact member reads remain bounded to 20 identities and de-duplicate case-insensitively", async () => {
+  const ids = ["10000000-0000-0000-0000-00000000000a", ...Array.from({ length: 20 }, (_, i) => makeId(i + 1))].sort();
+  const calls: string[][] = [];
+  const request: PromotionReferenceRequest = async path => {
+    const url = new URL(path, "https://local.invalid");
+    assert.equal(url.pathname, "/v1/admin/offers/references");
+    const batch = url.searchParams.getAll("includeId");
+    calls.push(batch);
+    return json(batch.map(id => raw(id)));
+  };
+  const result = await readExactOfferReferences([...ids, "10000000-0000-0000-0000-00000000000A"], "gift", request);
+  assert.deepEqual(calls.map(batch => batch.length), [20, 1]);
+  assert.deepEqual(result.map(r => r.id), ids);
+});
+
+test("F04: unrelated/duplicate or truncated exact responses reject rather than broaden selection", async () => {
+  for (const request of [
+    async () => json([raw(other)]),
+    async () => json([raw(member), raw(member)]),
+    async () => json([raw(member)], 2),
+    async () => new Response("{}", { status: 403 }),
+  ]) await assert.rejects(readExactOfferReferences([member], "gift", request), /reference-unavailable/);
+  // Missing/unavailable member is not fabricated from the requested ID.
+  assert.deepEqual(await readExactOfferReferences([member], "gift", async () => json([])), []);
+});
+
+test("F04: reference admission uses current rows, exact seller/currency/member, active gift capability", () => {
+  const chosen = row(member);
+  assert.deepEqual(admittedOfferSelection([chosen], [chosen], restriction), [chosen]);
+  assert.equal(admittedOfferSelection([chosen], null, restriction), null);
+  assert.equal(admittedOfferSelection([chosen], [row(other)], restriction), null);
+  for (const invalid of [
+    row(member, foreign), row(member, seller, "USD"),
+    { ...chosen, offer: { status: "inactive", giftCapable: true } },
+    { ...chosen, offer: { status: "active", giftCapable: false, saleCapable: true } },
+    { ...chosen, price: { amount: 0, currency: "IRR", sellerId: seller } },
+  ]) assert.equal(admittedOfferSelection([chosen], [invalid], restriction), null);
+  const fresh = { ...chosen, label: "Fresh label" };
+  assert.deepEqual(admittedOfferSelection([chosen], [fresh], restriction), [fresh]);
+});
+
+test("F04: exact bundle revision/supplier/currency/composition is required; other suppliers never admitted", () => {
+  const components = [
+    { offerId: member, quantity: 1, sellerPartyId: seller },
+    { offerId: other, quantity: 2, sellerPartyId: foreign },
+  ];
+  const catalog: PromotionReferenceRow = { id: bundleId, label: "Bundle", source: "reference", bundle: {
+    bundleRevision: 2, sellerPartyId: seller, currency: "IRR", components,
+  } };
+  const expected = { bundleId, revision: 2, sellerId: seller, currency: "IRR", components: [...components].reverse() };
+  assert.deepEqual(exactBundleReferenceConstraint(catalog, expected), { sellerId: seller, includeIds: [member] });
+  for (const mismatch of [
+    { ...expected, bundleId: makeId(99) }, { ...expected, revision: 1 }, { ...expected, currency: "USD" },
+    { ...expected, sellerId: foreign }, { ...expected, components: [{ ...components[0]!, quantity: 3 }, components[1]!] },
+  ]) assert.equal(exactBundleReferenceConstraint(catalog, mismatch), null);
+  assert.equal(exactBundleReferenceConstraint(undefined, expected), null);
+});

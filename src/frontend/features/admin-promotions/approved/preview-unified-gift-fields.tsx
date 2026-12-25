@@ -18,6 +18,9 @@ import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference
 import { CampaignCatalogReferencePicker } from "../components/campaign-catalog-reference-picker.tsx";
 import { useReferenceRows, offerName } from "../components/campaign-gift-rows-field.tsx";
 import { catalogReferenceLabel } from "../components/catalog-reference-display.ts";
+import { exactBundleReferenceConstraint, referenceOfferEligible } from "../api/campaign-reference-admission.ts";
+import type { PromotionReferenceRequest, PromotionReferenceRow } from "../api/condition-reference-api.ts";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import {
   PREVIEW_GIFT_CANDIDATE_PAGE_SIZE,
   PREVIEW_GIFT_HARNESS_LABEL,
@@ -117,9 +120,10 @@ function mergeErrorMessage(code: string, m: ReturnType<typeof promotionPreviewMe
   }
 }
 
-export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
+export function PreviewUnifiedGiftFields({ reward, mode, currency = "", onChange }: {
   reward: GiftReward;
   mode: "all" | "choice";
+  currency?: string;
   onChange: (reward: PreviewReward) => void;
 }) {
   const registry = useRegistryLocale();
@@ -127,6 +131,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const m = promotionPreviewMessagesFor(culture);
   const fmtInt = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false }), [culture]);
   const catalog = useApprovedCatalog();
+  const runtime = usePromotionPartnerRuntime();
   const operationalAdapter = catalog.giftSelectionAdapter;
   const realAdapter = useMemo(() => operationalAdapter ?? createGiftSelectionAdapter(), [operationalAdapter]);
   const items = reward.design?.giftItems ?? [];
@@ -144,11 +149,22 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
   const [source, setSource] = useState<PreviewGiftSource>("offer");
   const [modalSource, setModalSource] = useState<PreviewGiftSource | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [referencePick, setReferencePick] = useState<{ key: string; includeIds: readonly string[] } | null>(null);
+  const referenceRequest: PromotionReferenceRequest | null | undefined = catalog.operational
+    ? runtime.kind === "operational" ? runtime.request : null
+    : sampleMode ? null : undefined;
+  const [referencePick, setReferencePick] = useState<{ key: string; request: PromotionReferenceRequest | null | undefined } | null>(null);
   const copy = partnerReferenceMessagesFor(culture);
   const referenceRows = useReferenceRows(
     items.map(item => item.referenceOfferId ?? ""),
-    items.map(item => item.kind === "bundle" ? item.bundleId ?? "" : ""));
+    items.map(item => item.kind === "bundle" ? item.bundleId ?? "" : ""), referenceRequest);
+  const referenceConstraintFor = (item: PreviewGiftItem) =>
+    referenceRequest !== null && item.kind === "bundle" && item.bundleId && item.components?.length
+      ? exactBundleReferenceConstraint(referenceRows[item.bundleId.toLowerCase()], {
+        bundleId: item.bundleId, revision: item.bundleRevision, currency, sellerId: item.sellerId, components: item.components,
+      }) : null;
+  const referenceItem = referencePick && referencePick.request === referenceRequest
+    ? items.find(item => item.key === referencePick.key && item.kind === "bundle") : undefined;
+  const referenceConstraint = referenceItem ? referenceConstraintFor(referenceItem) : null;
   const pageState = previewGiftSelectedPageOf(items, page);
   const repeatEnabled = mode === "all" && reward.design?.repeatEnabled === true;
 
@@ -177,8 +193,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
     commit({ giftItems: nextItems });
   };
 
-  const setBundleReferenceOffer = (key: string, offerId: string) => {
-    updateItems(items.map(item => item.key === key && item.kind === "bundle" ? { ...item, referenceOfferId: offerId } : item));
+  const setBundleReferenceOffer = (key: string, picked: PromotionReferenceRow) => {
+    const item = items.find(row => row.key === key && row.kind === "bundle");
+    const constraint = item ? referenceConstraintFor(item) : null;
+    if (!item || !constraint || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds })) return;
+    updateItems(items.map(row => row.key === key && row.kind === "bundle" ? { ...row, referenceOfferId: picked.id } : row));
     setReferencePick(null);
   };
 
@@ -281,6 +300,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
               </tr>
             ) : pageState.rows.map((item, rowIndex) => {
               const index = (pageState.page - 1) * 8 + rowIndex;
+              const constraint = item.kind === "bundle" ? referenceConstraintFor(item) : null;
               const variant = item.kind === "bundle"
                 ? (item.variantLabel ? item.variantLabel : `${m.spVersion} ${fmtInt.format(item.bundleRevision ?? 0)}`)
                 : (item.variantLabel || m.dash);
@@ -297,10 +317,11 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
                             : m.dash}
                         </span>
                         <Button type="button" tone="secondary" className="mt-1 min-h-7 px-2 text-[11px]"
-                          data-testid={`gift-reference-offer-${index}`}
-                          onClick={() => setReferencePick({ key: item.key, includeIds: (item.components ?? []).map(component => component.offerId) })}>
+                          data-testid={`gift-reference-offer-${index}`} disabled={!constraint}
+                          onClick={() => setReferencePick({ key: item.key, request: referenceRequest })}>
                           {item.referenceOfferId ? copy.contractChange : copy.contractReferenceOfferPick}
                         </Button>
+                        {!constraint ? <span className="block text-xs text-muted">{copy.contractReferenceUnavailable}</span> : null}
                       </span>
                     ) : null}
                   </td>
@@ -406,15 +427,16 @@ export function PreviewUnifiedGiftFields({ reward, mode, onChange }: {
         />
       ) : null}
 
-      {referencePick !== null ? (
+      {referenceItem && referenceConstraint ? (
         <CampaignCatalogReferencePicker
-          kind="offer" single offerPurpose="gift" disabled={false}
+          kind="offer" single offerPurpose="gift" requiredCurrency={currency} requiredSellerId={referenceConstraint.sellerId}
+          request={referenceRequest}
           title={copy.contractReferenceOfferPick}
-          includeIds={referencePick.includeIds}
-          initialSelected={referenceRows[items.find(item => item.key === referencePick.key)?.referenceOfferId?.toLowerCase() ?? ""]
-            ? [referenceRows[items.find(item => item.key === referencePick.key)!.referenceOfferId!.toLowerCase()]!]
+          includeIds={referenceConstraint.includeIds}
+          initialSelected={referenceRows[referenceItem.referenceOfferId?.toLowerCase() ?? ""]
+            ? [referenceRows[referenceItem.referenceOfferId!.toLowerCase()]!]
             : undefined}
-          onConfirm={selected => { const picked = selected[0]; if (picked) setBundleReferenceOffer(referencePick.key, picked.id); else setReferencePick(null); }}
+          onConfirm={selected => { const picked = selected[0]; if (picked) setBundleReferenceOffer(referenceItem.key, picked); }}
           onClose={() => setReferencePick(null)} />
       ) : null}
     </div>

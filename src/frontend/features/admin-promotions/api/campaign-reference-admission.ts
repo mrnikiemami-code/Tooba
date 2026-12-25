@@ -1,0 +1,94 @@
+/** Exact reference read/admission for the existing Catalog/Offer picker. Server save remains authoritative. */
+import {
+  loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
+  type PromotionOfferPurpose, type PromotionReferenceRequest, type PromotionReferenceRow,
+} from "./condition-reference-api.ts";
+
+export const referenceIdentity = (id: string): string => id.trim().toLowerCase();
+export const uniqueReferenceIds = (ids: readonly string[]): string[] =>
+  [...new Set(ids.map(referenceIdentity).filter(Boolean))].sort();
+
+export type OfferReferenceRestriction = {
+  purpose: PromotionOfferPurpose;
+  includeIds?: readonly string[];
+  currency?: string;
+  sellerId?: string;
+};
+
+/** Undefined means normal search; an explicit empty member list cannot admit any row. */
+export function referenceOfferEligible(row: PromotionReferenceRow, restriction: OfferReferenceRestriction): boolean {
+  if (row.source !== "reference" || !row.price || !row.offer || !referenceIdentity(row.id)) return false;
+  if (restriction.includeIds !== undefined
+      && !restriction.includeIds.some(id => referenceIdentity(id) === referenceIdentity(row.id))) return false;
+  if ((row.offer.status ?? "").toLowerCase() !== "active") return false;
+  if (restriction.purpose === "gift" ? row.offer.giftCapable !== true : row.offer.saleCapable !== true) return false;
+  const { amount, currency, sellerId } = row.price;
+  return amount !== null && Number.isFinite(amount) && amount > 0
+    && /^[A-Z]{3}$/.test(currency) && (!restriction.currency || currency === restriction.currency)
+    && Boolean(referenceIdentity(sellerId))
+    && (restriction.sellerId === undefined || (Boolean(referenceIdentity(restriction.sellerId))
+      && referenceIdentity(sellerId) === referenceIdentity(restriction.sellerId)));
+}
+
+/** Exact reads never broaden empty input and never accept response rows outside the requested batch. */
+export async function readExactOfferReferences(
+  includeIds: readonly string[], purpose: PromotionOfferPurpose, request?: PromotionReferenceRequest | null,
+): Promise<PromotionReferenceRow[]> {
+  const ids = uniqueReferenceIds(includeIds);
+  if (ids.length === 0) return [];
+  if (request === null) throw new Error("reference-unavailable");
+  const rows: PromotionReferenceRow[] = [];
+  for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
+    const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
+    const allowed = new Set(chunk);
+    const page = await loadPromotionReferencePage("offer", "", 1, chunk, purpose, request);
+    const seen = new Set(page.rows.map(row => referenceIdentity(row.id)));
+    if (page.total !== page.rows.length || seen.size !== page.rows.length
+        || [...seen].some(id => !allowed.has(id))) throw new Error("reference-unavailable");
+    rows.push(...page.rows);
+  }
+  return rows;
+}
+
+/** Never confirm stale preselected metadata: resolve each chosen identity against the current exact read. */
+export function admittedOfferSelection(
+  selected: readonly PromotionReferenceRow[], admitted: readonly PromotionReferenceRow[] | null,
+  restriction: OfferReferenceRestriction,
+): PromotionReferenceRow[] | null {
+  if (!admitted || selected.length === 0) return null;
+  const byId = new Map(admitted.map(row => [referenceIdentity(row.id), row]));
+  const ids = selected.map(row => referenceIdentity(row.id));
+  if (new Set(ids).size !== ids.length) return null;
+  const rows: PromotionReferenceRow[] = [];
+  for (const id of ids) {
+    const row = byId.get(id);
+    if (!row || !referenceOfferEligible(row, restriction)) return null;
+    rows.push(row);
+  }
+  return rows;
+}
+
+type Member = { offerId: string; quantity: number };
+const composition = (components: readonly Member[]): string =>
+  JSON.stringify(components.map(component => JSON.stringify([referenceIdentity(component.offerId), component.quantity])).sort());
+
+/** Catalog references describe the current revision. Never substitute it for an older selected revision. */
+export function exactBundleReferenceConstraint(
+  row: PromotionReferenceRow | undefined,
+  expected: { bundleId: string; revision: number | null | undefined; currency: string; sellerId?: string; components?: readonly Member[] },
+): { sellerId: string; includeIds: string[] } | null {
+  const bundle = row?.bundle;
+  if (!row || row.source !== "reference" || !bundle || !expected.bundleId.trim()
+      || referenceIdentity(row.id) !== referenceIdentity(expected.bundleId)
+      || typeof expected.revision !== "number" || !Number.isSafeInteger(expected.revision) || expected.revision < 1
+      || bundle.bundleRevision !== expected.revision || !/^[A-Z]{3}$/.test(expected.currency) || bundle.currency !== expected.currency
+      || !bundle.sellerPartyId?.trim() || (expected.sellerId !== undefined
+        && referenceIdentity(bundle.sellerPartyId) !== referenceIdentity(expected.sellerId))
+      || !Array.isArray(bundle.components) || bundle.components.length === 0) return null;
+  if (expected.components !== undefined && composition(bundle.components) !== composition(expected.components)) return null;
+  const sellerId = bundle.sellerPartyId;
+  const includeIds = uniqueReferenceIds(bundle.components.filter(component =>
+    referenceIdentity(component.sellerPartyId) === referenceIdentity(sellerId)
+      && Number.isFinite(component.quantity) && component.quantity > 0).map(component => component.offerId));
+  return includeIds.length > 0 ? { sellerId, includeIds } : null;
+}

@@ -10,8 +10,9 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { catalogReferenceLabel, catalogReferenceNumber } from "./catalog-reference-display.ts";
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
-  type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferenceRow,
+  type PromotionOfferPurpose, type PromotionPagedReferenceKind, type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
+import { admittedOfferSelection, readExactOfferReferences, referenceOfferEligible, uniqueReferenceIds } from "../api/campaign-reference-admission.ts";
 
 export type CampaignCatalogReferencePickerProps = {
   kind: PromotionPagedReferenceKind;
@@ -22,6 +23,9 @@ export type CampaignCatalogReferencePickerProps = {
   disabled?: boolean;
   offerPurpose?: PromotionOfferPurpose;
   requiredCurrency?: string;
+  requiredSellerId?: string;
+  /** Explicit null is an unavailable actor-scoped transport, not permission to use legacy credentials. */
+  request?: PromotionReferenceRequest | null;
   /** Restricts Offer selection to this bounded candidate set (bundle member Offers). */
   includeIds?: readonly string[];
   /** Preselects a previously committed row so the dialog shows it when reopened. */
@@ -33,51 +37,51 @@ export type CampaignCatalogReferencePickerProps = {
 /** Central AppGridSelectionDialog adapter over the real Catalog/Party/Offer reference APIs. */
 export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePickerProps) {
   const { kind, title, single = false, maximum = single ? 1 : 20, existingIds, disabled = false,
-    offerPurpose = "gift", requiredCurrency, includeIds, initialSelected, onConfirm, onClose } = props;
+    offerPurpose = "gift", requiredCurrency, requiredSellerId, request, includeIds, initialSelected, onConfirm, onClose } = props;
   const { locale } = useRegistryLocale();
   const m = promotionReferenceMessagesFor(locale.culture);
   const copy = partnerReferenceMessagesFor(locale.culture);
-  const [failed, setFailed] = useState(false);
-  const includeKey = kind === "offer" && includeIds?.length
-    ? offerPurpose + "|" + includeIds.map(id => id.toLowerCase()).join(",")
-    : "";
-  const includedRef = useRef<{ key: string; promise: Promise<PromotionReferenceRow[]> } | null>(null);
+  const restricted = kind === "offer" && includeIds !== undefined;
+  const includeKey = restricted ? JSON.stringify([offerPurpose, uniqueReferenceIds(includeIds ?? []), requiredCurrency, requiredSellerId]) : "";
+  const queryKey = JSON.stringify([kind, offerPurpose, includeKey, requiredCurrency, requiredSellerId]);
+  const [failure, setFailure] = useState<{ key: string; request: PromotionReferenceRequest | null | undefined } | null>(null);
+  const failed = failure !== null && failure.key === queryKey && failure.request === request;
+  const includedRef = useRef<{ key: string; request: PromotionReferenceRequest | null | undefined; promise: Promise<PromotionReferenceRow[]>; rows: PromotionReferenceRow[] | null } | null>(null);
   const loadIncluded = useCallback(async (): Promise<PromotionReferenceRow[]> => {
-    if (includedRef.current?.key === includeKey) return includedRef.current.promise;
-    const ids = [...(includeIds ?? [])];
-    const promise = (async () => {
-      const collected: PromotionReferenceRow[] = [];
-      for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
-        const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
-        const result = await loadPromotionReferencePage("offer", "", 1, chunk, offerPurpose);
-        collected.push(...result.rows);
-      }
-      return collected;
-    })();
-    includedRef.current = { key: includeKey, promise };
-    promise.catch(() => {
-      if (includedRef.current?.key === includeKey) includedRef.current = null;
+    const cached = includedRef.current;
+    if (cached?.key === includeKey && cached.request === request) return cached.promise;
+    const entry = {
+      key: includeKey, request, rows: null as PromotionReferenceRow[] | null,
+      promise: readExactOfferReferences(includeIds ?? [], offerPurpose, request),
+    };
+    includedRef.current = entry;
+    void entry.promise.then(rows => { entry.rows = rows; }, () => {
+      if (includedRef.current === entry) includedRef.current = null;
     });
-    return promise;
-  }, [includeIds, includeKey, offerPurpose]);
+    return entry.promise;
+  }, [includeIds, includeKey, offerPurpose, request]);
   const queryAdapter = useCallback(async (q: GridServerQuery) => {
-    if (q.pageSize !== PROMOTION_REFERENCE_PAGE_SIZE || Object.keys(q.filters ?? {}).length
+    if (!Number.isSafeInteger(q.page) || q.page < 1 || q.page > 100000 || (q.search ?? "").trim().length > 200
+        || q.pageSize !== PROMOTION_REFERENCE_PAGE_SIZE || Object.keys(q.filters ?? {}).length
         || q.advancedFilter?.conditions.length) throw new Error(m.refInvalidPage);
     try {
-      setFailed(false);
-      if (includeKey) {
-        const all = await loadIncluded();
+      setFailure(null);
+      if (request === null) throw new Error(m.refLoadFailed);
+      if (restricted) {
+        const all = (await loadIncluded()).filter(row => referenceOfferEligible(row, {
+          purpose: offerPurpose, includeIds, currency: requiredCurrency, sellerId: requiredSellerId,
+        }));
         const term = (q.search ?? "").trim().toLowerCase();
         const filtered = term ? all.filter(row => row.label.toLowerCase().includes(term)) : all;
         const start = (q.page - 1) * PROMOTION_REFERENCE_PAGE_SIZE;
         return { rows: filtered.slice(start, start + PROMOTION_REFERENCE_PAGE_SIZE), total: filtered.length };
       }
-      return await loadPromotionReferencePage(kind, q.search ?? "", q.page, undefined, offerPurpose);
+      return await loadPromotionReferencePage(kind, q.search ?? "", q.page, undefined, offerPurpose, request);
     } catch (error) {
-      setFailed(true);
+      setFailure({ key: queryKey, request });
       throw error;
     }
-  }, [includeKey, kind, loadIncluded, m.refInvalidPage, offerPurpose]);
+  }, [restricted, kind, loadIncluded, m.refInvalidPage, m.refLoadFailed, offerPurpose, request, queryKey, includeIds, requiredCurrency, requiredSellerId]);
   const columns = useMemo<GridColumnDef<PromotionReferenceRow>[]>(() => {
     const base = { sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false } as const;
     if (kind === "offer") return [
@@ -101,16 +105,16 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
     ];
     return [{ ...base, id: "label", header: m.refColumn, accessor: row => row.label, width: 440, minWidth: 160 }];
   }, [kind, m, copy, locale.culture]);
-  const offerValid = (row: PromotionReferenceRow) => {
-    if (row.source !== "reference" || !row.price || !row.offer) return false;
-    const meta = row.offer;
-    if ((meta.status ?? "").toLowerCase() !== "active") return false;
-    if (offerPurpose === "gift" ? meta.giftCapable !== true : meta.saleCapable !== true) return false;
-    const { amount, currency, sellerId } = row.price;
-    return amount !== null && Number.isFinite(amount) && amount > 0
-      && /^[A-Z]{3}$/.test(currency)
-      && (!requiredCurrency || currency === requiredCurrency)
-      && sellerId.length > 0;
+  const offerRestriction = { purpose: offerPurpose, includeIds: restricted ? includeIds : undefined, currency: requiredCurrency, sellerId: requiredSellerId };
+  const offerValid = (row: PromotionReferenceRow) => referenceOfferEligible(row, offerRestriction);
+  const initialRows = useMemo(() => restricted ? initialSelected?.filter(row => referenceOfferEligible(row, {
+    purpose: offerPurpose, includeIds, currency: requiredCurrency, sellerId: requiredSellerId,
+  })) : initialSelected, [restricted, initialSelected, offerPurpose, includeIds, requiredCurrency, requiredSellerId]);
+  const admitted = (rows: readonly PromotionReferenceRow[]): PromotionReferenceRow[] | null => {
+    if (!restricted) return [...rows];
+    const current = includedRef.current;
+    return current?.key === includeKey && current.request === request
+      ? admittedOfferSelection(rows, current.rows, offerRestriction) : null;
   };
   const bundleValid = (row: PromotionReferenceRow) => {
     const bundle = row.bundle;
@@ -127,11 +131,14 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
     : kind === "bundle" ? m.refBundleInvalid : m.refFix;
   const allowed = (ids: readonly string[]) => ids.length > 0 && ids.length <= maximum
     && new Set(ids).size === ids.length && ids.every(id => !existingIds?.has(id.toLowerCase()));
-  const validateSelection = (rows: readonly PromotionReferenceRow[]) =>
-    allowed(rows.map(row => row.id.toLowerCase())) && rows.every(rowValid) ? null : invalidMessage;
+  const validateSelection = (rows: readonly PromotionReferenceRow[]) => {
+    const current = admitted(rows);
+    return request !== null && current && allowed(current.map(row => row.id.toLowerCase())) && current.every(rowValid) ? null : invalidMessage;
+  };
   const confirm = (rows: readonly PromotionReferenceRow[]) => {
     if (disabled || validateSelection(rows) !== null) return;
-    onConfirm([...rows]);
+    const current = admitted(rows);
+    if (current) onConfirm(current);
   };
   const titleText = title ?? (kind === "offer" ? copy.contractOfferPickerTitle
     : kind === "bundle" ? copy.contractBundlePickerTitle : copy.contractProductPickerTitle);
@@ -146,7 +153,7 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       description={copy.contractReferencePickerDescription}
       columns={columns}
       queryAdapter={queryAdapter}
-      initialSelected={initialSelected}
+      initialSelected={initialRows}
       direction={locale.direction}
       culture={locale.culture}
       locale={locale.languageId === "fa" ? "fa" : "en"}
@@ -161,7 +168,7 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       rowNoun={{ fa: m.refRowNoun, en: m.refRowNoun }}
       pickerOptions={{ pageSize: PROMOTION_REFERENCE_PAGE_SIZE, single, searchDebounceMs: 300 }}
       validateSelection={rows => validateSelection(rows)}
-      boundedMatching={maximum > 1 && !includeKey ? {
+      boundedMatching={maximum > 1 && !restricted ? {
         maximum,
         label: copy.contractReferenceSelectAllMatching,
         limitLabel: m.refRefineSearch,

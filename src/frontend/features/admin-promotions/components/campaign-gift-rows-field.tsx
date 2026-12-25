@@ -7,10 +7,11 @@ import type { PartnerReferenceMessages } from "../../../lib/i18n/partner-referen
 import type { CampaignContractGiftRowInput } from "../api/campaign-contract-api.ts";
 import {
   loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE,
-  type PromotionReferenceRow,
+  type PromotionReferenceRow, type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
 import { contractGiftRowKinds, newContractGiftRow } from "../api/contract-draft.ts";
 import { CampaignCatalogReferencePicker } from "./campaign-catalog-reference-picker.tsx";
+import { exactBundleReferenceConstraint, referenceOfferEligible, referenceIdentity } from "../api/campaign-reference-admission.ts";
 
 const SELECTED_GIFT_PAGE_SIZE = 8;
 
@@ -29,41 +30,41 @@ export const bundleMemberOfferIds = (row?: PromotionReferenceRow): string[] =>
       && component.sellerPartyId.toLowerCase() === row.bundle.sellerPartyId.toLowerCase())
     .map(component => component.offerId);
 
-/** Bounded Offer/Bundle metadata cache for labels, seller, price and currency; failures keep the stored ID. */
-export function useReferenceRows(offerIds: readonly string[], bundleIds: readonly string[]): Record<string, PromotionReferenceRow> {
-  const [rows, setRows] = useState<Record<string, PromotionReferenceRow>>({});
-  const offerKey = [...new Set(offerIds.map(id => id.trim().toLowerCase()).filter(Boolean))].sort().join(",");
-  const bundleKey = [...new Set(bundleIds.map(id => id.trim().toLowerCase()).filter(Boolean))].sort().join(",");
+/** Bounded actor/identity-scoped metadata read. An unavailable request or stale snapshot is never displayed. */
+export function useReferenceRows(offerIds: readonly string[], bundleIds: readonly string[], request?: PromotionReferenceRequest | null): Record<string, PromotionReferenceRow> {
+  type Snapshot = { request: PromotionReferenceRequest | null | undefined; offerKey: string; bundleKey: string; rows: Record<string, PromotionReferenceRow> };
+  const [loaded, setLoaded] = useState<Snapshot | null>(null);
+  const offerKey = [...new Set(offerIds.map(referenceIdentity).filter(Boolean))].sort().join(",");
+  const bundleKey = [...new Set(bundleIds.map(referenceIdentity).filter(Boolean))].sort().join(",");
   useEffect(() => {
-    if (!offerKey && !bundleKey) return;
+    if (request === null || (!offerKey && !bundleKey)) return;
     let cancelled = false;
     void (async () => {
-      const loaded: PromotionReferenceRow[] = [];
-      const offers = offerKey ? offerKey.split(",") : [];
-      const bundles = bundleKey ? bundleKey.split(",") : [];
-      const groups = [["offer", offers], ["bundle", bundles]] as const;
+      const rows: Record<string, PromotionReferenceRow> = {};
+      const groups = [["offer", offerKey ? offerKey.split(",") : []], ["bundle", bundleKey ? bundleKey.split(",") : []]] as const;
       for (const [kind, ids] of groups) {
+        const groupRows: PromotionReferenceRow[] = [];
         try {
           for (let index = 0; index < ids.length; index += PROMOTION_REFERENCE_PAGE_SIZE) {
-            const result = await loadPromotionReferencePage(kind, "", 1, ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE));
-            loaded.push(...result.rows);
+            const chunk = ids.slice(index, index + PROMOTION_REFERENCE_PAGE_SIZE);
+            const allowed = new Set(chunk);
+            const result = await loadPromotionReferencePage(kind, "", 1, chunk, "gift", request);
+            const identities = result.rows.map(row => referenceIdentity(row.id));
+            if (new Set(identities).size !== identities.length || identities.some(id => !allowed.has(id))) throw new Error("reference-unavailable");
+            groupRows.push(...result.rows);
           }
-        } catch { /* keep stored ID when the reference cannot be reread */ }
+          groupRows.forEach(row => { rows[referenceIdentity(row.id)] = row; });
+        } catch { /* an unavailable group cannot replace stored identities with fabricated labels */ }
       }
-      if (!cancelled && loaded.length > 0) {
-        setRows(previous => {
-          const next = { ...previous };
-          loaded.forEach(row => { next[row.id.toLowerCase()] = row; });
-          return next;
-        });
-      }
+      if (!cancelled) setLoaded({ request, offerKey, bundleKey, rows });
     })();
     return () => { cancelled = true; };
-  }, [offerKey, bundleKey]);
-  return rows;
+  }, [offerKey, bundleKey, request]);
+  return request !== null && loaded !== null && loaded.request === request && loaded.offerKey === offerKey && loaded.bundleKey === bundleKey ? loaded.rows : {};
 }
 
-type GiftPickerRequest = { rowId: string; mode: "offer" | "bundle" | "reference-offer"; includeIds?: readonly string[] };
+type GiftPickerRequest = { rowId: string; mode: "offer" | "bundle" }
+  | { rowId: string; mode: "reference-offer"; bundleId: string; revision: number; sellerId: string; includeIds: readonly string[] };
 
 export function GiftRowsField(props: {
   rows: CampaignContractGiftRowInput[];
@@ -112,17 +113,14 @@ export function GiftRowsField(props: {
         : { rowId: row.rowId, rowKind: "offer", offerId: "", bundleId: null, bundleRevision: null, quantity: row.quantity }
       : row));
   };
-  const openReferenceOfferPicker = async (rowId: string, bundleId: string) => {
-    let bundleRow = referenceFor(bundleId);
-    if (!bundleRow?.bundle?.components) {
-      try {
-        const fetched = await loadPromotionReferencePage("bundle", "", 1, [bundleId]);
-        bundleRow = fetched.rows[0] ?? bundleRow;
-      } catch { /* fall through to unavailable */ }
-    }
-    const includeIds = bundleMemberOfferIds(bundleRow);
-    if (includeIds.length === 0) return;
-    setPicker({ rowId, mode: "reference-offer", includeIds });
+  const referenceConstraintFor = (row: CampaignContractGiftRowInput) =>
+    row.rowKind === "bundle" && row.bundleId
+      ? exactBundleReferenceConstraint(referenceFor(row.bundleId), { bundleId: row.bundleId, revision: row.bundleRevision, currency })
+      : null;
+  const openReferenceOfferPicker = (row: CampaignContractGiftRowInput) => {
+    const constraint = referenceConstraintFor(row);
+    if (!constraint || !row.bundleId || !row.bundleRevision) return;
+    setPicker({ rowId: row.rowId, mode: "reference-offer", bundleId: row.bundleId, revision: row.bundleRevision, ...constraint });
   };
   const selectedCount = m.refSelectedCount
     .replace("{count}", String(rows.length)).replace("{limit}", String(maxRows));
@@ -151,18 +149,15 @@ export function GiftRowsField(props: {
               const offerRef = referenceFor(row.offerId);
               const bundleRef = isBundle ? referenceFor(row.bundleId) : undefined;
               const referenceOfferRef = isBundle ? offerRef : undefined;
-              const memberIds = bundleMemberOfferIds(bundleRef);
+              const constraint = referenceConstraintFor(row);
               const offerIssue = !isBundle && offerRef && (
                 (offerRef.offer?.status ?? "").toLowerCase() !== "active" || offerRef.offer?.giftCapable !== true
                 || !(offerRef.price && offerRef.price.amount !== null && offerRef.price.amount > 0)
                 || !/^[A-Z]{3}$/.test(offerRef.price.currency)
                 || (Boolean(currency) && offerRef.price.currency !== currency));
-              const bundleIssue = isBundle && bundleRef && (
-                !/^[A-Z]{3}$/.test(bundleRef.bundle?.currency ?? "")
-                || (Boolean(currency) && bundleRef.bundle?.currency !== currency)
-                || !bundleRef.bundle?.sellerPartyId || memberIds.length === 0);
-              const referenceIssue = isBundle && referenceOfferRef && bundleRef && memberIds.length > 0
-                && !memberIds.some(id => id.toLowerCase() === (row.offerId ?? "").toLowerCase());
+              const bundleIssue = isBundle && Boolean(row.bundleId) && !constraint;
+              const referenceIssue = isBundle && referenceOfferRef && constraint
+                && !referenceOfferEligible(referenceOfferRef, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds });
               return <tr key={row.rowId} className="border-t border-border align-top"
                 data-testid={"gift-selected-row-" + i} data-gift-kind={row.rowKind}>
                 <td className="px-2 py-1.5">
@@ -170,22 +165,22 @@ export function GiftRowsField(props: {
                     ? <div className="space-y-1">
                       <p className="font-medium break-words">{bundleRef?.label || row.bundleId || m.refDash}</p>
                       {bundleRef?.bundle && <p className="text-[11px] text-muted">
-                        rev {bundleRef.bundle.bundleRevision ?? row.bundleRevision ?? 1} · {optionLabel(bundleRef.bundle.compositionMode ?? null)}
+                        rev {row.bundleRevision ?? m.refDash}{constraint ? " · " + optionLabel(bundleRef.bundle.compositionMode ?? null) : ""}
                       </p>}
                       <Button type="button" tone="secondary" disabled={busy} data-testid={"gift-bundle-pick-" + i}
                         onClick={() => setPicker({ rowId: row.rowId, mode: "bundle" })}>
                         {row.bundleId ? copy.contractChange : copy.contractSelectBundle}
                       </Button>
-                      {bundleIssue && <p role="alert" className="text-[11px] text-danger">{m.refBundleInvalid}</p>}
+                      {bundleIssue && <p role="alert" className="text-[11px] text-danger">{bundleRef ? m.refBundleInvalid : copy.contractReferenceUnavailable}</p>}
                       <div className="space-y-1 rounded-ds border border-border p-1.5">
                         <p className="text-[11px] text-muted">{copy.contractReferenceOfferPick}</p>
                         <p className="break-words">{offerName(referenceOfferRef) || row.offerId || m.refDash}</p>
                         {referenceOfferRef && <p className="text-[11px] text-muted">
                           {offerSeller(referenceOfferRef) || m.refDash} · {offerPrice(referenceOfferRef) || m.refDash} {offerCurrency(referenceOfferRef) || m.refDash}
                         </p>}
-                        <Button type="button" tone="secondary" disabled={busy || !row.bundleId}
+                        <Button type="button" tone="secondary" disabled={busy || !constraint}
                           data-testid={"gift-reference-offer-pick-" + i}
-                          onClick={() => void openReferenceOfferPicker(row.rowId, row.bundleId ?? "")}>
+                          onClick={() => openReferenceOfferPicker(row)}>
                           {row.offerId ? copy.contractChange : copy.contractReferenceOfferPick}
                         </Button>
                         {referenceIssue && <p role="alert" className="text-[11px] text-danger">{m.refReferenceOfferInvalid}</p>}
@@ -285,15 +280,18 @@ export function GiftRowsField(props: {
           }}
           onClose={() => setPicker(null)} />;
       }
+      if (picker.mode !== "reference-offer" || row.bundleId !== picker.bundleId || row.bundleRevision !== picker.revision) return null;
+      const constraint = referenceConstraintFor(row);
+      if (!constraint || referenceIdentity(constraint.sellerId) !== referenceIdentity(picker.sellerId)) return null;
       const current = referenceFor(row.offerId);
       return <CampaignCatalogReferencePicker
-        kind="offer" single offerPurpose="gift" requiredCurrency={currency} disabled={busy}
+        kind="offer" single offerPurpose="gift" requiredCurrency={currency} requiredSellerId={constraint.sellerId} disabled={busy}
         title={copy.contractReferenceOfferPick}
-        includeIds={picker.includeIds}
+        includeIds={constraint.includeIds}
         initialSelected={current ? [current] : undefined}
         onConfirm={selected => {
           const picked = selected[0];
-          if (!picked) return;
+          if (!picked || !referenceOfferEligible(picked, { purpose: "gift", currency, sellerId: constraint.sellerId, includeIds: constraint.includeIds })) return;
           update(row.rowId, { offerId: picked.id });
           setPicker(null);
         }}

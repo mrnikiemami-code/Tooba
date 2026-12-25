@@ -137,7 +137,7 @@ export function PreviewBenefitTypeEditor({
     return (
       <div data-testid={`benefit-editor-${type}`}>
         {previewGiftIsV2(reward.design) ? (
-          <PreviewUnifiedGiftFields reward={reward} mode={mode} onChange={update} />
+          <PreviewUnifiedGiftFields reward={reward} mode={mode} currency={currency} onChange={update} />
         ) : (
           <PreviewLegacyGiftReadonly reward={reward} mode={mode} onChange={update} />
         )}
