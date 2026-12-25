@@ -144,6 +144,31 @@ public sealed class CampaignParticipationStoreTests
         Assert.Equal(PromotionErrorCodes.ParticipationTermsUnavailable, contained.Code);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Large_direct_scope_batches_preserve_exact_union_or_intersection(bool approvedUnion)
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        Guid Member(int i) => new(i, 0, 0, new byte[8]);
+        var first = Enumerable.Range(1, 250).Select(Member).ToArray();
+        var second = Enumerable.Range(201, 250).Select(Member).ToArray();
+        await SeedScope(db, campaignId, first, second, approvedUnion);
+        var resolver = new ScopeResolver { Sellers = [SellerA, SellerA, SellerB] };
+        var store = Store(db, new Facts(), resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await store.SaveDraftAsync(scope, 1, "Consent", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        await store.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var actual = resolver.ReceivedDirectOffers.SelectMany(x => x).ToArray();
+        var expected = approvedUnion ? first.Union(second) : first.Intersect(second);
+        Assert.Equal(expected.OrderBy(x => x), actual.OrderBy(x => x));
+        Assert.All(resolver.ReceivedDirectOffers, batch => Assert.InRange(batch.Length, 1, 200));
+        Assert.Equal(approvedUnion ? 3 : 1, resolver.ReceivedDirectOffers.Count);
+        Assert.Equal(2, await db.Set<CampaignParticipationRequest>().CountAsync());
+    }
+
     [Fact]
     public async Task Large_letter_uses_selection_identity_and_bounded_pages_with_exact_request_authority()
     {
@@ -177,6 +202,7 @@ public sealed class CampaignParticipationStoreTests
             var result = await Read(SellerA, terms.RevisionId, terms.TermsFingerprint, group.Kind,
                 reference.SelectionSetId, reference.SetRevision, 41, page);
             Assert.Equal(page == 3 ? 1 : 20, result.Ids.Count);
+            Assert.Equal(result.Ids.Take(1), result.SellerRelevantIds);
             actual.AddRange(result.Ids);
         }
         Assert.Equal(members.OrderBy(x => x), actual.OrderBy(x => x));
@@ -306,7 +332,8 @@ public sealed class CampaignParticipationStoreTests
 
     private static Task SeedScope(PromotionDbContext db, Guid campaignId, Guid offerId) => SeedScope(db, campaignId, [offerId]);
 
-    private static async Task SeedScope(PromotionDbContext db, Guid campaignId, IReadOnlyList<Guid> offerIds)
+    private static async Task SeedScope(PromotionDbContext db, Guid campaignId, IReadOnlyList<Guid> offerIds,
+        IReadOnlyList<Guid>? second = null, bool approvedUnion = false)
     {
         var campaign = CommercialCampaign.CreateDraft(campaignId, null, "Consent", EffectiveFrom, EffectiveTo, Now, "IR");
         db.Add(campaign);
@@ -317,13 +344,24 @@ public sealed class CampaignParticipationStoreTests
         db.Add(version);
         var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, null, 0, "all", Now);
         db.Add(root);
-        var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, root, 0, "offer_id",
-            "in", false, Now);
-        node.ApplyMembershipDelta(offerIds.Count, 0);
-        db.Add(node);
-        var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now);
-        db.Add(set);
-        db.AddRange(offerIds.Select(offerId => PromotionConditionMember.Create(set, offerId)));
+        var parent = root;
+        if (approvedUnion)
+        {
+            parent = PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, root, 0, "any", Now);
+            db.AddRange(parent, PromotionConditionNode.CreateGroup(Guid.NewGuid(), versionId, root, 1, "all", Now));
+        }
+        AddLeaf(offerIds, 0);
+        if (second is not null) AddLeaf(second, 1);
+        void AddLeaf(IReadOnlyList<Guid> values, int order)
+        {
+            var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, parent, order, "offer_id",
+                "in", false, Now);
+            node.ApplyMembershipDelta(values.Count, 0);
+            db.Add(node);
+            var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, Now);
+            db.Add(set);
+            db.AddRange(values.Select(offerId => PromotionConditionMember.Create(set, offerId)));
+        }
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
     }
@@ -468,12 +506,17 @@ public sealed class CampaignParticipationStoreTests
         public List<Guid> Sellers { get; set; } = [];
         public int Calls { get; private set; }
         public PromotionItemScopeSpec? LastScope { get; private set; }
+        public List<Guid[]> ReceivedDirectOffers { get; } = [];
+        public Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,
+            string kind, IReadOnlyList<Guid> ids, CancellationToken token)
+            => Task.FromResult<IReadOnlyList<Guid>?>(ids.Take(1).ToArray());
 
         public Task<IReadOnlyList<Guid>> ListAllEligibleSellerIdsAsync(Guid? ownerSellerId, string currency,
             PromotionItemScopeSpec scope, CancellationToken token)
         {
             Calls++;
             LastScope = scope;
+            if (scope.Direct?.OfferIds is { } offers) ReceivedDirectOffers.Add(offers.ToArray());
             return Task.FromResult<IReadOnlyList<Guid>>(Sellers.ToArray());
         }
 

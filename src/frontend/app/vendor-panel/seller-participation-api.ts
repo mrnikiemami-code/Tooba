@@ -194,6 +194,7 @@ export interface SellerParticipationScopePage {
   page: number;
   pageSize: number;
   ids: string[];
+  sellerRelevantIds: string[] | null;
 }
 
 export interface SellerParticipationConditionNode {
@@ -635,7 +636,10 @@ export async function loadSellerParticipationScopePage(sellerPartyId: string, re
       || raw.length !== Math.min(20, selection.memberCount - (page - 1) * 20)
       || raw.some(id => typeof id !== "string" || !scopeGuid(id)) || new Set(raw).size !== raw.length)
     throw new Error("invalid-scope-page");
-  return { page, pageSize: 20, ids: raw as string[] };
+  const relevant = get("sellerRelevantIds", "SellerRelevantIds");
+  if (relevant != null && (!Array.isArray(relevant) || new Set(relevant).size !== relevant.length
+      || relevant.some(id => typeof id !== "string" || !raw.includes(id)))) throw new Error("invalid-scope-page");
+  return { page, pageSize: 20, ids: raw as string[], sellerRelevantIds: relevant == null ? null : relevant as string[] };
 }
 
 /** پاسخ به درخواست مشارکت (تأیید/رد) فقط توسط گیرندهٔ احرازشده. */

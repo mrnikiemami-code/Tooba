@@ -18,6 +18,7 @@ import type {
   SellerParticipationLimits,
   SellerParticipationScopeGroup,
   SellerParticipationScopeReference,
+  SellerParticipationScopePage,
   SellerParticipationTerms,
   SellerParticipationTier,
   SellerParticipationTierCap,
@@ -394,7 +395,7 @@ function ScopeMemberPage({ sellerPartyId, requestId, terms, kind, selection, cul
 }) {
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ page: number; ids: string[] } | null>(null);
+  const [result, setResult] = useState<SellerParticipationScopePage | null>(null);
   const [failed, setFailed] = useState(false);
   const pages = Math.ceil(selection.memberCount / 20);
   useEffect(() => {
@@ -411,7 +412,13 @@ function ScopeMemberPage({ sellerPartyId, requestId, terms, kind, selection, cul
     {failed ? <div role="alert" className="text-sm text-muted">{m.loadFailed}{" "}
       <Button type="button" tone="secondary" onClick={() => setAttempt(n => n + 1)}>{m.retry}</Button>
     </div> : result?.page === page
-      ? <p className="break-all font-mono text-xs text-gray-600">{result.ids.join(", ")}</p>
+      ? <div className="space-y-2">
+        <p className="text-xs font-medium">{m.termsScopeSellerRelevant}</p>
+        {result.sellerRelevantIds === null ? <p className="text-xs text-muted">{m.sourceError}</p>
+          : <p className="break-all font-mono text-xs text-gray-600">{result.sellerRelevantIds.length > 0 ? result.sellerRelevantIds.join(", ") : "—"}</p>}
+        <p className="text-xs font-medium">{m.termsScopeAuthoredPage}</p>
+        <p className="break-all font-mono text-xs text-gray-600">{result.ids.join(", ")}</p>
+      </div>
       : <p role="status" className="text-sm text-muted">{m.sourceLoading}</p>}
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" tone="secondary" disabled={page <= 1} onClick={() => setPage(n => n - 1)}>{m.previous}</Button>
@@ -433,7 +440,7 @@ function ScopeDetails({ groups, terms, sellerPartyId, requestId, culture, m }: {
         <li key={group.kind}>
           <p className="text-sm font-medium">{scopeLabel(group.kind, m)}</p>
           {group.ids.length > 0 ? <p className="mt-0.5 break-all font-mono text-xs text-gray-600">{group.ids.join(", ")}</p> : null}
-          {group.ids.length === 0 && group.selections?.map(selection => (
+          {group.selections?.map(selection => (
             <div key={selection.selectionSetId} className="mt-2">
               <Button type="button" tone="secondary" disabled={!sellerPartyId || !requestId}
                 onClick={() => setSelected(current => current === selection.selectionSetId ? null : selection.selectionSetId)}>

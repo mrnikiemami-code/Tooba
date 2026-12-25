@@ -262,6 +262,96 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
 
     [CampaignCustomerProviderFact]
     [Trait("Evidence", "PromotionPostgres")]
+    public async Task F07_half_million_authored_members_return_only_exact_seller_letter_pages()
+    {
+        const int count = 500_000;
+        // Reuse the existing confirmed-DEV preflight and test-owned campaign. All scale
+        // rows and seeded letter remain in a serializable transaction which is rolled back.
+        await using var f = await Fixture.CreateAsync(1);
+        await using var writer = f.Open();
+        var now = new DateTimeOffset(2026, 12, 25, 0, 0, 0, TimeSpan.Zero);
+        var from = now.AddDays(10);
+        var deadline = now.AddDays(2);
+        await using var tx = await writer.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
+        writer.ActiveCampaignWorkspaceTransaction = tx;
+        try
+        {
+            var campaign = await writer.Set<CommercialCampaign>().SingleAsync(x => x.CampaignId == f.CampaignId, Ct);
+            var rule = campaign.CreateRuleDraft(Guid.NewGuid(), "F07 provider", now);
+            var version = PromotionVersion.CreateDraft(Guid.NewGuid(), rule.PromotionId, 1, now);
+            var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version.PromotionVersionId, null, 0, "all", now);
+            var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), version.PromotionVersionId,
+                root, 0, "offer_id", "in", false, now);
+            node.ApplyMembershipDelta(count, 0);
+            var set = PromotionConditionSelectionSet.Create(Guid.NewGuid(), node, now);
+            writer.AddRange(rule, version, root, node, set);
+            await writer.SaveChangesAsync(Ct);
+            // Deterministic test reference values, all owned by the new condition set. No external
+            // Offer rows are created; this proves the Promotion provider's read path, not live eligibility.
+            var inserted = await writer.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO promotion.promotion_condition_members (selection_set_id, reference_id)
+                SELECT {set.SelectionSetId}, lpad(to_hex(n), 32, '0')::uuid
+                FROM generate_series(1, {count}) AS n
+                """, Ct);
+            Assert.Equal(count, inserted);
+            writer.ChangeTracker.Clear();
+
+            var contracts = CampaignContractStoreTests.WorkspaceContractStore(writer);
+            var scope = new PromotionCampaignScope(f.CampaignId, f.Grant.SellerPartyId);
+            var document = CampaignContractStoreTests.WorkspaceDocument() with { ParticipationDeadline = deadline };
+            var saved = await contracts.SaveDraftAsync(scope, 1, "F07 provider", from, null, "IR", document, Ct);
+            // Seed a confirmed revision/request using domain methods inside the rollback-only fixture.
+            // Actual confirmation is exercised separately by the regular behavior tests.
+            var revision = await writer.Set<CampaignContractRevision>().SingleAsync(x => x.RevisionId == saved.RevisionId, Ct);
+            campaign = await writer.Set<CommercialCampaign>().SingleAsync(x => x.CampaignId == f.CampaignId, Ct);
+            revision.TransitionTo("confirmed", now);
+            campaign.ConfirmContract(saved.CampaignRevision, revision.RevisionNumber, deadline, revision.TermsFingerprint, now);
+            var request = CampaignParticipationRequest.Create(Guid.NewGuid(), f.CampaignId, revision.RevisionNumber,
+                f.Grant.SellerPartyId, ["selling"], deadline, revision.TermsFingerprint, revision.Name, from, null, now);
+            writer.Add(request);
+            await writer.SaveChangesAsync(Ct);
+            writer.ChangeTracker.Clear();
+            var timer = Stopwatch.StartNew();
+            var terms = Assert.IsType<CampaignParticipationTerms>(await contracts.GetParticipationTermsAsync(
+                f.CampaignId, revision.RevisionNumber, Ct));
+            var group = Assert.Single(terms.ItemScope);
+            Assert.Empty(group.Ids);
+            var reference = Assert.Single(group.Selections!);
+            Assert.Equal(count, reference.MemberCount);
+            output.WriteLine($"F07 real Promotion PostgreSQL summary: {count} members, zero inline IDs, {timer.ElapsedMilliseconds} ms");
+
+            var store = new CampaignParticipationStore(writer, new FixedClock(now), new WorkspaceTestIds(),
+                new TestGuard(), new CampaignContractStoreTests.ScopeResolver(), contracts);
+            Task<SellerParticipationScopePage> Read(Guid sellerId, long setRevision, int members, int page) =>
+                store.ReadScopePageAsync(sellerId, request.RequestId, revision.RevisionId, revision.TermsFingerprint,
+                    group.Kind, reference.SelectionSetId, setRevision, members, page, Ct);
+            timer.Restart();
+            var first = await Read(f.Grant.SellerPartyId, reference.SetRevision, count, 1);
+            var last = await Read(f.Grant.SellerPartyId, reference.SetRevision, count, 25000);
+            Assert.Equal(20, first.Ids.Count);
+            Assert.Equal(20, last.Ids.Count);
+            Guid Reference(int n) => Guid.Parse(n.ToString("x").PadLeft(32, '0'));
+            Assert.Equal(Enumerable.Range(1, 20).Select(Reference), first.Ids);
+            Assert.Equal(Enumerable.Range(count - 19, 20).Select(Reference), last.Ids);
+            var foreign = await Assert.ThrowsAsync<ContractOperationException>(() => Read(Guid.NewGuid(), reference.SetRevision, count, 1));
+            Assert.Equal(PromotionErrorCodes.ParticipationRequestMissing, foreign.Code);
+            await Assert.ThrowsAsync<ContractOperationException>(() => Read(f.Grant.SellerPartyId, reference.SetRevision + 1, count, 1));
+            await Assert.ThrowsAsync<ContractOperationException>(() => Read(f.Grant.SellerPartyId, reference.SetRevision, count - 1, 1));
+            output.WriteLine($"F07 first/last exact 20-row pages and negative checks: {timer.ElapsedMilliseconds} ms");
+        }
+        finally
+        {
+            writer.ActiveCampaignWorkspaceTransaction = null;
+            await tx.RollbackAsync(Ct);
+            writer.ChangeTracker.Clear();
+        }
+        await using var independent = f.Open();
+        Assert.False(await independent.Promotions.AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+        Assert.False(await independent.Set<CampaignContractRevision>().AnyAsync(x => x.CampaignId == f.CampaignId, Ct));
+    }
+
+    [CampaignCustomerProviderFact]
+    [Trait("Evidence", "PromotionPostgres")]
     public async Task Fifteen_thousand_selected_are_staged_paged_and_committed()
     {
         await ScaleAsync(15_000);

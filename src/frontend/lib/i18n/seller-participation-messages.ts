@@ -54,6 +54,8 @@ export type SellerParticipationMessages = {
   termsConditionNot: string;
   termsConditionRule: string;
   termsConditionMembers: string;
+  termsScopeSellerRelevant: string;
+  termsScopeAuthoredPage: string;
   termsConditionIncluded: string;
   termsConditionExcluded: string;
   termsConditionIncludeDescendants: string;
@@ -201,6 +203,8 @@ const fa: SellerParticipationMessages = {
   termsConditionNot: "شرط زیر نباید برقرار باشد (نه)",
   termsConditionRule: "شرط",
   termsConditionMembers: "تعداد اعضا",
+  termsScopeSellerRelevant: "اعضای مرتبط با فروشنده در حال حاضر",
+  termsScopeAuthoredPage: "صفحهٔ دامنهٔ ثبت‌شده قرارداد",
   termsConditionIncluded: "مشمول",
   termsConditionExcluded: "غیرمشمول",
   termsConditionIncludeDescendants: "شامل زیرمجموعه‌ها",
@@ -346,6 +350,8 @@ const en: SellerParticipationMessages = {
   termsConditionNot: "The following condition must not match (NOT)",
   termsConditionRule: "Condition",
   termsConditionMembers: "Member count",
+  termsScopeSellerRelevant: "Currently relevant to this seller",
+  termsScopeAuthoredPage: "Authored contract scope page",
   termsConditionIncluded: "Included",
   termsConditionExcluded: "Excluded",
   termsConditionIncludeDescendants: "Includes descendants",
@@ -480,6 +486,8 @@ const ru: SellerParticipationMessages = {
   termsConditionNot: "Следующее условие не должно выполняться (НЕ)",
   termsConditionRule: "Условие",
   termsConditionMembers: "Число участников",
+  termsScopeSellerRelevant: "Актуальные для этого продавца",
+  termsScopeAuthoredPage: "Страница зафиксированной области договора",
   termsConditionIncluded: "Включено",
   termsConditionExcluded: "Исключено",
   termsConditionIncludeDescendants: "Включая подкатегории",

@@ -81,6 +81,22 @@ public interface IPromotionItemScopeResolver
     Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(PromotionItemScopeSellerRosterRequest request, CancellationToken token);
     /// <summary>Complete exact distinct eligible seller set for the authored scope (confirmation recipient snapshot).</summary>
     Task<IReadOnlyList<Guid>> ListAllEligibleSellerIdsAsync(Guid? ownerSellerId, string currency, PromotionItemScopeSpec scope, CancellationToken token);
+    /// <summary>Exact union of bounded direct authored member batches. Every batch must be admitted; no partial result.</summary>
+    async Task<IReadOnlyList<Guid>> ListEligibleSellersFromDirectBatchesAsync(Guid? ownerSellerId, string currency,
+        IAsyncEnumerable<PromotionItemScopeDirect> batches, CancellationToken token)
+    {
+        var sellers = new HashSet<Guid>();
+        await foreach (var batch in batches.WithCancellation(token))
+            sellers.UnionWith(await ListAllEligibleSellerIdsAsync(ownerSellerId, currency,
+                new PromotionItemScopeSpec("direct", batch, null), token));
+        return sellers.OrderBy(x => x).ToArray();
+    }
+
+    /// <summary>Current seller-specific relevance of a bounded authored member page, not frozen consent or availability.</summary>
+    Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,
+        string kind, IReadOnlyList<Guid> ids, CancellationToken token) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
     Task<PromotionItemScopeResult> ResolvePriceEligibilityAsync(PromotionItemScopeEligibilityRequest request, CancellationToken token);
     Task<PromotionItemScopeSelectionCandidatePage> QuerySelectionCandidatesAsync(
         Guid? ownerSellerId, string currency, string kind, IReadOnlyList<string> searchTerms, int page, int pageSize, string locale, CancellationToken token);

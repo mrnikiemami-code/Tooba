@@ -30,7 +30,7 @@ public sealed record CampaignParticipationScopeGroup(string Kind, IReadOnlyList<
 
 /// <summary>One page of authored scope members of the exact seller-letter revision.</summary>
 public sealed record SellerParticipationScopePage(Guid RevisionId, string TermsFingerprint, string Kind,
-    Guid SelectionSetId, long SetRevision, int MemberCount, int Page, int PageSize, IReadOnlyList<Guid> Ids);
+    Guid SelectionSetId, long SetRevision, int MemberCount, int Page, int PageSize, IReadOnlyList<Guid> Ids, IReadOnlyList<Guid>? SellerRelevantIds = null);
 
 /// <summary>Readable condition tree node exposed to sellers so inclusion/exclusion logic is explicit.</summary>
 public sealed record CampaignParticipationConditionNode(

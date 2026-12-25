@@ -198,7 +198,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
             || memberCount is < 1 or > PromotionConditionSelectionSet.MaximumStaticMembers
             || page is < 1 or > 25000 || string.IsNullOrWhiteSpace(termsFingerprint) || string.IsNullOrWhiteSpace(kind))
             Invalid();
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var request = await RequireOwnedRequestAsync(sellerPartyId, requestId, tracked: false, token);
         // No arbitrary selection access: only the exact revision and fingerprint on this seller's
         // durable request. Stale historical scope is unavailable instead of using newer members.
@@ -219,9 +219,24 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         var expected = Math.Max(0, Math.Min(MaxPageSize, memberCount - (page - 1) * MaxPageSize));
         if (rows.Length != expected || rows.Contains(Guid.Empty))
             throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+        // Current seller relevance is additive to the exact immutable authored page. An owner
+        // directory failure is not a false empty match and cannot change consent/fingerprint.
+        IReadOnlyList<Guid>? sellerRelevant = null;
+        try
+        {
+            sellerRelevant = await resolver.ReadSellerRelevantScopeMembersAsync(sellerPartyId, terms.Market,
+                terms.Currency, kind, rows, token);
+            if (sellerRelevant is not null && (sellerRelevant.Distinct().Count() != sellerRelevant.Count
+                || sellerRelevant.Any(id => !rows.Contains(id))))
+                sellerRelevant = null;
+        }
+        catch (ContractOperationException)
+        {
+            sellerRelevant = null;
+        }
         await tx.CommitAsync(token);
         return new SellerParticipationScopePage(revisionId, termsFingerprint, kind, selectionSetId, setRevision,
-            memberCount, page, MaxPageSize, rows);
+            memberCount, page, MaxPageSize, rows, sellerRelevant);
     }
 
     public async Task<SellerParticipationLetter> RespondAsync(Guid sellerPartyId, Guid requestId, bool accept, CancellationToken token)
