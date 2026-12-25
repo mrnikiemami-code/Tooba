@@ -20,7 +20,7 @@ import { PREVIEW_FUNDING_MODES, previewFundingSplitOfPlan } from "../approved/pr
 import type { PreviewFundingSplit } from "../approved/preview-model-money.ts";
 import type { PreviewCapUnit, PreviewFunderLimit, PreviewLimitsV2, PreviewTierCapSet } from "../approved/preview-limits-model.ts";
 import { previewDefaultLimitsV2, previewTierBenefitKey } from "../approved/preview-limits-model.ts";
-import { normalizeGuid, type ContractMapperIssue } from "./preview-contract-core.ts";
+import { isIntIn, isFiniteNumber, normalizeGuid, type ContractMapperIssue } from "./preview-contract-core.ts";
 
 export type ContractReverseOptions = {
   ownerSellerId?: string | null;
@@ -70,7 +70,8 @@ export function reverseFundingPlan(plan: CampaignContractFundingPlanInput, owner
   return { version: 2, mode, allocations };
 }
 
-const reverseCapUnit = (unit: string): PreviewCapUnit => (unit === "count" ? "count" : unit === "points" ? "points" : "money");
+const reverseCapUnit = (unit: string): PreviewCapUnit | null =>
+  unit === "count" || unit === "points" || unit === "money" ? unit : null;
 
 function reverseMoneyCap(benefit: CampaignContractBenefitInput): number | null {
   const cap = benefit.caps.find(entry => entry.unit === "money");
@@ -80,14 +81,16 @@ function reverseMoneyCap(benefit: CampaignContractBenefitInput): number | null {
 function reverseTierRow(basis: "quantity" | "spend", tier: CampaignContractDocument["benefits"][number]["tiers"][number], issues: ContractMapperIssue[]): PreviewTierRow {
   const benefits: PreviewTierBenefit[] = [];
   for (const component of tier.components) {
-    if (component.componentKind === "percentage") {
+    if (component.componentKind === "percentage" && isIntIn(component.percentageBps, 1, 10000)) {
       benefits.push({
         kind: "percentage", percentageBps: component.percentageBps ?? 0, amountMinor: null, giftOfferId: null, giftQty: null,
       });
-    } else {
+    } else if (component.componentKind === "fixed" && isIntIn(component.amountMinor, 1, Number.MAX_SAFE_INTEGER)) {
       benefits.push({
         kind: "fixed", percentageBps: null, amountMinor: component.amountMinor ?? 0, giftOfferId: null, giftQty: null,
       });
+    } else {
+      issues.push({ code: "tier.component-unsupported", detail: component.componentId });
     }
   }
   for (const gift of tier.gifts) {
@@ -160,6 +163,49 @@ function reverseGiftItem(
   return null;
 }
 
+/** Guard fields that the approved editor would otherwise default or discard on save. */
+function representableBenefit(b: CampaignContractBenefitInput): boolean {
+  const positive = (value: unknown) => isIntIn(value, 1, Number.MAX_SAFE_INTEGER);
+  const bps = (value: unknown) => isIntIn(value, 1, 10000);
+  const noRepeat = b.repeatStep === null && b.repeatCap === null;
+  if (b.form === "tiered") {
+    return b.family === null && b.receiptMode === null && noRepeat
+      && (b.tierMode === "final" || b.tierMode === "cumulative")
+      && (b.tierBasis === "quantity" ? isIntIn(b.quantityPrecision, 0, 6)
+        : b.tierBasis === "spend" && b.quantityPrecision === null)
+      && b.tiers.length > 0 && b.tiers.every(t => t.basis === b.tierBasis);
+  }
+  if (b.form !== "single") return false;
+  const once = b.receiptMode === "once" && noRepeat;
+  switch (b.family) {
+    case "percentage_off": return once && isIntIn(b.percentageBps, 0, 10000);
+    case "fixed_amount_off": return positive(b.amountMinor) && (
+      b.fixedMode === "repeating_combination" ? b.receiptMode === "repeating" && noRepeat
+        : (b.fixedMode === "total" || b.fixedMode === "per_unit") && once);
+    case "set_price": return once && (b.setPriceVariant === "unit"
+      ? b.setPriceTargets.length > 0 && b.setPriceTargets.every(t => positive(t.specialPriceMinor) && !!normalizeGuid(t.offerId))
+      : b.setPriceVariant === "bundle" && positive(b.bundlePriceMinor) && !!normalizeGuid(b.bundleId)
+        && positive(b.bundleRevision) && (b.bundleCompositionMode === "fixed_all_of" && b.chooseNCount === null
+          || b.bundleCompositionMode === "choose_n" && positive(b.chooseNCount)));
+    case "gift_choice": return once && b.chooseCount === 1;
+    case "gift_product":
+    case "gift_bundle": return once || (b.receiptMode === "repeating"
+      && isFiniteNumber(b.repeatStep) && b.repeatStep > 0 && (b.repeatCap === null || positive(b.repeatCap)));
+    case "shipping_discount": return once
+      && (b.shippingMethodScope === "all_authorized" && b.shippingMethods.length === 0
+        || b.shippingMethodScope === "selected" && b.shippingMethods.length > 0)
+      && (b.shippingDiscountKind === "free" || b.shippingDiscountKind === "percentage" && bps(b.shippingPercentageBps)
+        || b.shippingDiscountKind === "fixed" && positive(b.shippingAmountMinor));
+    case "cashback": return once && b.creditVersion === 2
+      && (b.creditKind === "fixed" && positive(b.creditAmountMinor) || b.creditKind === "percentage" && bps(b.creditPercentageBps))
+      && (b.creditExpiryKind === "never" && b.creditExpiryDays === null || b.creditExpiryKind === "days" && positive(b.creditExpiryDays));
+    case "loyalty_points": return once && b.loyaltyVersion === 2
+      && (b.loyaltyAwardMode === "fixed" && positive(b.loyaltyFixedPoints)
+        || b.loyaltyAwardMode === "per_spend_increment" && positive(b.loyaltyIncrementMinor) && positive(b.loyaltyPointsPerIncrement));
+    default: return false;
+  }
+}
+
 function reverseReward(
   benefit: CampaignContractBenefitInput,
   split: PreviewFundingSplit,
@@ -167,12 +213,13 @@ function reverseReward(
   issues: ContractMapperIssue[],
 ): PreviewReward | null {
   const id = benefit.benefitId;
+  if (!representableBenefit(benefit)) {
+    issues.push({ code: "benefit.material-unrepresentable", detail: id });
+    return null;
+  }
   const funding = { ...split };
   const targetAll = { kind: "all" as const };
   if (benefit.form === "tiered") {
-    if (benefit.family !== null) {
-      issues.push({ code: "benefit.tiered-family-unexpected", detail: id });
-    }
     const basis: "quantity" | "spend" = benefit.tierBasis === "spend" ? "spend" : "quantity";
     const tiers = benefit.tiers.map(tier => reverseTierRow(basis, tier, issues));
     const mode = benefit.tierMode === "cumulative" ? "marginal" as const : "all-units" as const;
@@ -381,8 +428,18 @@ export function fromServerContractSnapshot(
 
   for (const benefit of document?.benefits ?? []) {
     const rewardId = benefit.benefitId;
-    for (const cap of benefit.caps) {
-      limitsV2.benefitCaps[rewardId] = { unit: reverseCapUnit(cap.unit), amount: cap.capAmount };
+    if (benefit.caps.length > 1) {
+      // The current approved model cannot represent more than one cap per benefit (F06-C).
+      issues.push({ code: "benefit.multiple-caps-unrepresentable", detail: rewardId });
+    } else {
+      for (const cap of benefit.caps) {
+        const unit = reverseCapUnit(cap.unit);
+        if (!unit || !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER)) {
+          issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
+          continue;
+        }
+        limitsV2.benefitCaps[rewardId] = { unit, amount: cap.capAmount };
+      }
     }
     if (benefit.form === "tiered") {
       const perTier: Record<string, PreviewTierCapSet> = {};
@@ -390,7 +447,16 @@ export function fromServerContractSnapshot(
         if (tier.caps.length === 0) continue;
         const set: PreviewTierCapSet = { benefitCaps: {}, aggregateMinor: null };
         for (const cap of tier.caps) {
+          const unit = reverseCapUnit(cap.unit);
+          if (!unit || !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER)) {
+            issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
+            continue;
+          }
           if (cap.targetKind === "aggregate") {
+            if (unit !== "money" || set.aggregateMinor !== null) {
+              issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
+              continue;
+            }
             set.aggregateMinor = cap.capAmount;
             continue;
           }
@@ -403,7 +469,11 @@ export function fromServerContractSnapshot(
             const key = previewTierBenefitKey(tier.tierId, {
               kind: component.componentKind, percentageBps: component.percentageBps, amountMinor: component.amountMinor,
             });
-            set.benefitCaps[key] = { unit: reverseCapUnit(cap.unit), amount: cap.capAmount };
+            if (Object.prototype.hasOwnProperty.call(set.benefitCaps, key)) {
+              issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
+              continue;
+            }
+            set.benefitCaps[key] = { unit, amount: cap.capAmount };
             continue;
           }
           if (cap.targetKind === "gift_row") {
@@ -415,8 +485,14 @@ export function fromServerContractSnapshot(
             const key = previewTierBenefitKey(tier.tierId, {
               kind: "gift-pack", giftOfferId: row.offerId, giftQty: row.quantity,
             });
-            set.benefitCaps[key] = { unit: reverseCapUnit(cap.unit), amount: cap.capAmount };
+            if (Object.prototype.hasOwnProperty.call(set.benefitCaps, key)) {
+              issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
+              continue;
+            }
+            set.benefitCaps[key] = { unit, amount: cap.capAmount };
+            continue;
           }
+          issues.push({ code: "tier.cap-unrepresentable", detail: cap.capId });
         }
         perTier[tier.tierId] = set;
       }

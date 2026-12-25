@@ -354,6 +354,7 @@ test("F06: a bundle tier gift in a server contract is flagged fail-closed on rev
   benefit.family = null;
   benefit.tierBasis = "quantity";
   benefit.tierMode = "final";
+  benefit.receiptMode = null;
   benefit.quantityPrecision = 0;
   benefit.tiers = [{
     tierId: "tt", basis: "quantity", quantityFrom: 1, quantityTo: 3, spendFromMinor: null, spendToMinor: null,
@@ -363,4 +364,26 @@ test("F06: a bundle tier gift in a server contract is flagged fail-closed on rev
   }];
   const reversed = fromServerContractSnapshot(snapshotFor(benefit));
   assert.ok(codes(reversed.issues).includes("tier.bundle-gift-unsupported"), JSON.stringify(reversed.issues));
+});
+
+test("F06: unknown benefit material never becomes an editable default", () => {
+  const valid = forward({ kind: "shipping", id: REWARD, funding, mode: "free",
+    percentageBps: null, amountMinor: null, targetMethods: [], design: { methodMode: "all" } } as unknown as PreviewReward).benefit!;
+  for (const patch of [{ shippingDiscountKind: "unknown" }, { shippingMethodScope: "unknown" }, { receiptMode: "repeating" }]) {
+    const result = fromServerContractSnapshot(snapshotFor({ ...valid, ...patch }));
+    assert.ok(codes(result.issues).includes("benefit.material-unrepresentable"));
+    assert.equal(result.rewards.length, 0);
+  }
+});
+
+test("F06: multiple cap units cannot be silently replaced by the last cap", () => {
+  const benefit = emptyContractBenefitBase(REWARD);
+  benefit.percentageBps = 1000;
+  benefit.caps = [
+    { benefitId: REWARD, unit: "money", capAmount: 4000 },
+    { benefitId: REWARD, unit: "count", capAmount: 2 },
+  ];
+  const result = fromServerContractSnapshot(snapshotFor(benefit));
+  assert.ok(codes(result.issues).includes("benefit.multiple-caps-unrepresentable"));
+  assert.equal(result.limitsV2.benefitCaps[REWARD], undefined);
 });
