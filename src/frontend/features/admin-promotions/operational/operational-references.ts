@@ -13,6 +13,7 @@ import {
   type PromotionReferenceRow,
   type PromotionReferenceRequest,
 } from "../api/condition-reference-api.ts";
+import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import type { PreviewCampaign } from "../approved/preview-model-campaign.ts";
 import { isGuid } from "./preview-ids.ts";
 import type { RuleTreeRead } from "./preview-rule-tree-mapper.ts";
@@ -29,14 +30,18 @@ export type ReferenceLookup = {
   labelOf(id: string): string;
 };
 
+export type ReferenceReadOptions = { lane?: "admin" | "seller"; sellerId?: string; locale?: string };
+
 export async function loadReferenceRows(
   kind: PromotionPagedReferenceKind,
   ids: readonly string[],
   request: PromotionReferenceRequest,
   purpose: PromotionOfferPurpose = "gift",
+  options: ReferenceReadOptions = {},
 ): Promise<Map<string, PromotionReferenceRow>> {
   const map = new Map<string, PromotionReferenceRow>();
   const isMarket = kind === "market";
+  const lane = options.lane ?? "admin";
   const unique = [...new Set(
     ids
       .map(id => id.trim())
@@ -46,7 +51,10 @@ export async function loadReferenceRows(
   for (let index = 0; index < unique.length; index += 20) {
     const chunk = unique.slice(index, index + 20);
     try {
-      const page = await loadPromotionReferencePage(kind, "", 1, chunk, purpose, request);
+      const page = lane === "seller"
+        ? await loadSellerReferencePage(kind, "", 1, chunk, purpose, request,
+            { sellerId: options.sellerId, locale: options.locale })
+        : await loadPromotionReferencePage(kind, "", 1, chunk, purpose, request);
       for (const row of page.rows) {
         const key = row.id.trim();
         if (isMarket) {

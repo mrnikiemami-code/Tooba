@@ -8,7 +8,7 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { previewEffectiveFunding, previewFundingAllocationId, previewFundingAllowedModes, previewFundingModeParty, previewNewFundingPlanV2, previewParseShareBps, previewFundingPartnerBreakdown, previewFundingSplitOfPlan, previewPartnerIdsExcept, previewSelectablePartners, previewValidateFundingPlan, type PreviewFundingAllocationV2, type PreviewFundingContext, type PreviewFundingIssueCode, type PreviewFundingPlanV2, type PreviewFundingPartyType, type PreviewFundingMode } from "./preview-funding-model.ts";
-import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { PartnerSearchSelect } from "../components/partner-search-select.tsx";
 import type { PreviewCampaign } from "./preview-model.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -45,6 +45,7 @@ export function PlanEditor({
   // sample directory. Only the design preview (non-operational) may offer sample partners.
   const partnerRuntime = usePromotionPartnerRuntime();
   const operational = partnerRuntime.kind === "operational";
+  const lane = operationalLane(partnerRuntime);
   const partnerCopy = partnerReferenceMessagesFor(registry.locale.culture);
   const serverPartnerRequest = partnerRuntime.kind === "operational" ? partnerRuntime.request : null;
   const [pendingMode, setPendingMode] = useState<PreviewFundingMode | null>(null);
@@ -166,15 +167,16 @@ export function PlanEditor({
                     <td className="px-1.5 py-1.5">
                       {row.partyType === "partner" ? (
                         operational ? (
-                          serverPartnerRequest ? (
+                          lane === "admin" && serverPartnerRequest ? (
                             <PartnerSearchSelect request={serverPartnerRequest} value={row.partyId ?? ""}
                               culture={registry.locale.culture} label={messages.fundingColName}
                               excludeIds={usedByOthers}
                               testId={`${testId}-row-${row.id}-party`}
                               onChange={id => updateRow(row.id, { partyId: id || null })} />
                           ) : (
-                            // Operational transport still loading or unreachable: fail closed with a
-                            // disabled picker and localized copy — never leak sample partners.
+                            // Operational transport still loading, unreachable, or a seller lane with no
+                            // partner registry surface: fail closed with a disabled picker and localized
+                            // copy — never leak sample partners or call an admin-only partner route.
                             <SearchableSelect value="" label={messages.fundingColName}
                               placeholder={partnerCopy.partnerUnavailable} searchLabel={messages.fundingPartnerSearch}
                               emptyLabel={partnerCopy.partnerUnavailable} disabled fitViewport

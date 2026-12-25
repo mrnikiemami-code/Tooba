@@ -4,6 +4,7 @@ import { queryAdminOffersGrid, loadAdminOfferCurrencies } from "../../../app/adm
 import { loadOneLevelCatalog } from "../../../app/admin/shipping-services/flat-method-catalog-api.ts";
 import { loadPromotionReferencePage, PROMOTION_REFERENCE_PAGE_SIZE } from "../index.ts";
 import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
+import { loadSellerOfferCurrencies, loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import { getProductVariantEditorState } from "../../../app/admin/catalog-attribute-api";
 import { loadPaymentMethods } from "../../admin-payment-methods";
 import type { OwnerRef, ReferenceKind } from "./preview-owner-conditions.ts";
@@ -16,10 +17,28 @@ const localPage = (rows: OwnerRef[], query: string, page: number, source: Refere
   return { rows: matches.slice((page - 1) * REFERENCE_PAGE_SIZE, page * REFERENCE_PAGE_SIZE), total: matches.length, source };
 };
 
-export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: string, languageId?: string, sellerId?: string, request?: PromotionReferenceRequest): Promise<ReferencePage> {
+export async function queryOwnerReferences(kind: ReferenceKind, query: string, page: number, locale: string, languageId?: string, sellerId?: string, request?: PromotionReferenceRequest, lane: "admin" | "seller" = "admin"): Promise<ReferencePage> {
   const grid = { page, pageSize: REFERENCE_PAGE_SIZE, search: query, sorts: [], filters: {} };
   // sellerId identifies the separate condition scope; reference listing does not prove that seller's entitlement.
   void sellerId;
+  if (lane === "seller") {
+    if (!request) throw new Error("reference-unavailable");
+    if (kind === "offer") {
+      const pageRows = await loadSellerReferencePage("offer", query, page, undefined, "gift", request, { sellerId });
+      return { rows: pageRows.rows.map(row => ref(row.id, row.label, { price: row.price, offer: row.offer })), total: pageRows.total, source: "reference" };
+    }
+    if (kind === "seller" || kind === "brand" || kind === "category" || kind === "product" || kind === "variant" || kind === "market") {
+      const pageRows = await loadSellerReferencePage(kind, query, page, undefined, "gift", request, { sellerId, locale });
+      return { rows: pageRows.rows, total: pageRows.total, source: "reference" };
+    }
+    if (kind === "currency") {
+      const rows = await loadSellerOfferCurrencies(request);
+      if (!rows.length) throw new Error("reference-unavailable");
+      return localPage(rows.map(row => ref(row.code, promotionCurrencyReferenceLabel(locale, row) + " · " + row.code)), query, page, "reference");
+    }
+    if (kind !== "weekday") throw new Error("reference-unavailable");
+    return localPage(promotionWeekdayReferences(locale).map(row => ref(row.id, row.label)), query, page, "reference");
+  }
   if (kind === "offer") {
     const result = await queryAdminOffersGrid(grid);
     if (result.source !== "host") throw new Error("reference-unavailable");
@@ -70,7 +89,9 @@ export async function queryOwnerReferences(kind: ReferenceKind, query: string, p
 }
 
 /** A source product is only used to browse canonical axis definitions/options, not as a hidden predicate. */
-export async function loadOwnerVariantAxes(productId:string, culture:string) {
+export async function loadOwnerVariantAxes(productId:string, culture:string, options:{lane?:"admin"|"seller"}={}) {
+  // Variant attribute axes are an administrator catalog surface; a seller lane fails closed.
+  if (options.lane === "seller") throw new Error("reference-unavailable");
   const result=await getProductVariantEditorState(productId,culture);
   if(result.state!=="ok" || !result.data) throw new Error("reference-unavailable");
   return result.data.axes.map(axis=>({
@@ -82,10 +103,22 @@ export async function loadOwnerVariantAxes(productId:string, culture:string) {
 type PagedKind="seller"|"brand"|"category"|"product"|"variant";
 const pagedKinds=new Set<ReferenceKind>(["seller","brand","category","product","variant"]);
 /** Resolve only the visible selected page in one owning query; no full-set request or N+1. */
-export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale: string,languageId?:string,options?:readonly OwnerRef[],request?:PromotionReferenceRequest):Promise<OwnerRef[]>{
+export async function resolveOwnerReferencePage(kind:ReferenceKind,ids:readonly string[],locale: string,languageId?:string,options?:readonly OwnerRef[],request?:PromotionReferenceRequest,lane:"admin"|"seller"="admin",sellerId?:string):Promise<OwnerRef[]>{
   if(ids.length===0)return [];
   if(ids.length>REFERENCE_PAGE_SIZE||new Set(ids).size!==ids.length)throw new Error("reference-unavailable");
   if(options)return options.filter(row=>ids.includes(row.id));
+  if(lane==="seller"){
+    if(!request)throw new Error("reference-unavailable");
+    if(kind==="offer")return (await loadSellerReferencePage("offer","",1,ids,"gift",request,{sellerId})).rows.map(row=>ref(row.id,row.label,{price:row.price,offer:row.offer}));
+    if(kind==="seller"||kind==="brand"||kind==="category"||kind==="product"||kind==="variant"||kind==="market")return (await loadSellerReferencePage(kind,"",1,ids,"gift",request,{sellerId,locale})).rows;
+    if(kind==="weekday")return promotionWeekdayReferences(locale).map(row=>ref(row.id,row.label)).filter(row=>ids.includes(row.id));
+    if(kind==="currency"){
+      const rows=await loadSellerOfferCurrencies(request);
+      if(!rows.length)throw new Error("reference-unavailable");
+      return rows.filter(row=>ids.includes(row.code)).map(row=>ref(row.code,promotionCurrencyReferenceLabel(locale,row)+" · "+row.code));
+    }
+    throw new Error("reference-unavailable");
+  }
   if(pagedKinds.has(kind))return (await loadPromotionReferencePage(kind as PagedKind,"",1,ids,"gift",request)).rows;
   if(kind==="offer")return (await loadPromotionReferencePage("offer","",1,ids,"gift",request)).rows.map(row=>ref(row.id,row.label,{price:row.price,offer:row.offer}));
   // Small reference catalogs are already read through their owning adapters.

@@ -1,7 +1,10 @@
 import type { GridFilterValue, GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
 
-export type BenefitOfferSelectionScope = { kind: "platform" } | { kind: "seller"; sellerPartyId: string };
+export type BenefitOfferSelectionScope =
+  | { kind: "platform" }
+  | { kind: "seller"; sellerPartyId: string }
+  | { kind: "seller-self" };
 
 export type BenefitOfferSelectionQuery = {
   page: number;
@@ -78,6 +81,7 @@ const record = (value: unknown): Record<string, unknown> => {
 };
 
 export function benefitOfferSelectionBase(scope: BenefitOfferSelectionScope): string {
+  if (scope.kind === "seller-self") return "/v1/seller/promotion-benefit-offer-selections";
   return scope.kind === "seller"
     ? "/v1/admin/promotion-benefit-offer-selections/seller/" + scope.sellerPartyId
     : "/v1/admin/promotion-benefit-offer-selections";

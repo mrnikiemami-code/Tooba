@@ -4,26 +4,29 @@ import { itemScopeSpecFor, type ItemScopeResolutionState } from "./preview-item-
 import { PREVIEW_MAX_PRICE_TARGETS, scopedBundleIds, scopedBundleRows, scopedHasOrdinarySelection, scopedPriceAvailable, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 import { queryItemScopeMatched, resolveItemScope } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
+import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
+import type { PromotionPartnerLane } from "./partner-runtime-context.tsx";
 
 /** Stable, commercial scope key; display names and the price input are not part of request identity. */
 export function scopedPriceScopeKey(scope: PreviewItemScope | undefined, currency: string, sellerId?: string | null): string {
   return JSON.stringify({ scope: itemScopeSpecFor(scope), bundles: scopedBundleIds(scope), currency, sellerId: sellerId ?? null });
 }
-export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { state?: ItemScopeResolutionState; signal?: AbortSignal } = {}): Promise<ScopedPriceRow[]> {
+export async function readScopedPriceRows(scope: PreviewItemScope | undefined, currency: string, locale: string, sellerId?: string | null, options: { state?: ItemScopeResolutionState; signal?: AbortSignal; request?: PromotionReferenceRequest | null; lane?: PromotionPartnerLane } = {}): Promise<ScopedPriceRow[]> {
   if (!scope || !currency) throw new Error("scope-unavailable");
   const bundles = scopedBundleRows(scope, currency, sellerId);
   if (!scopedHasOrdinarySelection(scope)) {
     if (bundles.length < 1 || bundles.length > PREVIEW_MAX_PRICE_TARGETS) throw new Error("scope-limit");
     return bundles;
   }
-  const authority = await resolvePreviewSelectionScope(sellerId ?? null);
+  const authority = await resolvePreviewSelectionScope(sellerId ?? null, options.lane ?? "admin");
   if (!authority || options.signal?.aborted) throw new Error("scope-unavailable");
   const spec = itemScopeSpecFor(scope);
-  const result = options.state?.status === "ready" ? options.state.result : await resolveItemScope(authority, { scope: spec, currency, locale }, { signal: options.signal });
+  const request = options.request ?? undefined;
+  const result = options.state?.status === "ready" ? options.state.result : await resolveItemScope(authority, { scope: spec, currency, locale }, { signal: options.signal, request });
   if (!scopedPriceAvailable(scope, { status: "ready", result })) throw new Error("scope-limit");
   if (result.offerCount === 0) return bundles;
   const pages = await Promise.all(Array.from({ length: Math.ceil(result.offerCount / 20) }, (_, i) =>
-    queryItemScopeMatched(authority, { scope: spec, currency, locale, page: i + 1 }, { signal: options.signal })));
+    queryItemScopeMatched(authority, { scope: spec, currency, locale, page: i + 1 }, { signal: options.signal, request })));
   if (pages.some(p => p.status !== "valid" || p.totalCount !== result.offerCount || p.fingerprint !== result.fingerprint)) throw new Error("scope-changed");
   const matched = pages.flatMap(p => p.rows);
   if (matched.length !== result.offerCount || new Set(matched.map(row => row.offerId)).size !== matched.length

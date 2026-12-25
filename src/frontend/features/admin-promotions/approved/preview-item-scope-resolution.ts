@@ -11,11 +11,13 @@ import {
 } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
 import { loadPromotionReferencePage } from "../index.ts";
+import type { PromotionReferenceRequest } from "../api/condition-reference-api.ts";
+import { loadSellerReferencePage } from "../api/seller-promotion-reference-api.ts";
 import {
   createPartnerReferenceApi, currentPartnerSnapshot, isPartnerPartyId, partnerReferenceLabel,
   partnerResolveBatches, type PartnerRequestSnapshot,
 } from "../api/partner-reference-api.ts";
-import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
+import { operationalLane, usePromotionPartnerRuntime, type PromotionPartnerLane } from "./partner-runtime-context.tsx";
 import type { ParticipationRosterQuery } from "./preview-funding-participation.tsx";
 
 export type ItemScopeResolutionState =
@@ -86,15 +88,17 @@ export function buildParticipationRosterQuery(
   currency: string,
   locale: string,
   sellerPreviewId?: string | null,
+  options: { request?: PromotionReferenceRequest | null; lane?: PromotionPartnerLane } = {},
 ): ParticipationRosterQuery | undefined {
   if (spec.mode === "none") return undefined;
+  const lane = options.lane ?? "admin";
   return async ({ search, page, pageSize }) => {
     void pageSize; // the owning module fixes the roster page size (8 rows)
-    const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+    const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null, lane);
     if (!scope) throw new ItemScopeRequestError(0, "scope-unavailable");
     const result = await queryItemScopeSellerRoster(scope, {
       currency, locale, scope: spec, search: search || undefined, page,
-    });
+    }, { request: options.request ?? undefined });
     if (result.status !== "valid") throw new ItemScopeRequestError(0, result.status);
     return {
       rows: result.rows.map((row) => ({ sellerId: row.sellerId, displayName: row.displayName, roles: row.roles })),
@@ -110,6 +114,9 @@ export function useCampaignItemScopeResolutions(
   sellerPreviewId?: string | null,
   retryToken = 0,
 ): { legacy: boolean; byRuleId: ScopeResolutionMap } {
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const request = runtime.kind === "operational" ? runtime.request : null;
   const rules = Array.isArray(campaign.rules) ? campaign.rules : null;
   type Entry = { key: string; state: ItemScopeResolutionState };
   const requests = (rules ?? []).map(rule => {
@@ -120,7 +127,7 @@ export function useCampaignItemScopeResolutions(
     // The retry token is part of the request identity so a user-initiated retry re-issues the read
     // for an otherwise unchanged spec (a failed request is never silently stuck).
     return { id: rule.id, spec, configured: spec.mode !== "none" && !emptyDirect,
-      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, retry: retryToken }) };
+      key: JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, lane, retry: retryToken }) };
   });
   const specsKey = JSON.stringify(requests.map(row => [row.id, row.key]));
   const cache = useRef<Record<string, Entry>>({});
@@ -147,12 +154,12 @@ export function useCampaignItemScopeResolutions(
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+          const scope = await resolvePreviewSelectionScope(sellerPreviewId ?? null, lane);
           if (!alive) return;
           if (!scope) { for (const row of pending) publish(row.id, row.key, { status: "unavailable" }); return; }
           await Promise.all(pending.map(async row => {
             try {
-              const result = await resolveItemScope(scope, { currency, locale, scope: row.spec }, { signal: controller.signal });
+              const result = await resolveItemScope(scope, { currency, locale, scope: row.spec }, { signal: controller.signal, request: request ?? undefined });
               publish(row.id, row.key, { status: "ready", result });
             } catch (error) {
               if (controller.signal.aborted) return;
@@ -167,7 +174,7 @@ export function useCampaignItemScopeResolutions(
     return () => { alive = false; controller.abort(); window.clearTimeout(timer); };
     // The serialized commercial key, not reward values or render identities, owns the read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specsKey]);
+  }, [specsKey, request]);
   const byRuleId = useMemo<ScopeResolutionMap>(() => {
     const result: ScopeResolutionMap = {};
     for (const row of requests) {
@@ -195,8 +202,11 @@ export function useSetPriceEligibility(
   price: number,
   enabled: boolean,
 ): PriceEligibilityState {
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const request = runtime.kind === "operational" ? runtime.request : null;
   const spec = itemScopeSpecFor(scope);
-  const key = JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, price });
+  const key = JSON.stringify({ spec, currency, locale, seller: sellerPreviewId ?? null, lane, price });
   const [state, setState] = useState<PriceEligibilityState>({ status: "idle" });
   const sequence = useRef(0);
   useEffect(() => {
@@ -209,13 +219,13 @@ export function useSetPriceEligibility(
     setState({ status: "loading" });
     const timer = window.setTimeout(() => {
       void (async () => {
-        const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+        const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null, lane);
         if (id !== sequence.current) return;
         if (!scopeRef) { setState({ status: "unavailable" }); return; }
         try {
           const result = await resolveItemScope(scopeRef, {
             currency, locale, scope: spec, strictlyAbovePrice: price,
-          }, { signal: controller.signal });
+          }, { signal: controller.signal, request: request ?? undefined });
           if (id !== sequence.current) return;
           setState({
             status: "ready",
@@ -232,7 +242,7 @@ export function useSetPriceEligibility(
     return () => { controller.abort(); window.clearTimeout(timer); };
     // Serialized key owns the request identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, enabled]);
+  }, [key, enabled, request]);
   return state;
 }
 
@@ -243,15 +253,16 @@ export async function checkSetPriceEligibility(
   locale: string,
   sellerPreviewId: string | null | undefined,
   price: number,
+  options: { request?: PromotionReferenceRequest | null; lane?: PromotionPartnerLane } = {},
 ): Promise<{ ok: boolean; code: string }> {
   if (specModeNone(scope)) return { ok: false, code: "scope-missing" };
   if (!Number.isSafeInteger(price) || price <= 0) return { ok: false, code: "setprice-price-invalid" };
-  const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null);
+  const scopeRef = await resolvePreviewSelectionScope(sellerPreviewId ?? null, options.lane ?? "admin");
   if (!scopeRef) return { ok: false, code: "scope-unavailable" };
   try {
     const result = await resolveItemScope(scopeRef, {
       currency, locale, scope: itemScopeSpecFor(scope), strictlyAbovePrice: price,
-    });
+    }, { request: options.request ?? undefined });
     if (result.status !== "valid") return { ok: false, code: "scope-invalid-reference" };
     if ((result.eligibleOfferCount ?? 0) <= 0) return { ok: false, code: "setprice-no-eligible-offers" };
     return { ok: true, code: "" };
@@ -268,20 +279,26 @@ function specModeNone(scope: PreviewItemScope | undefined | null): boolean {
 export function useSellerDisplayNames(sellerIds: readonly string[], culture?: string): Record<string, string> {
   const runtime = usePromotionPartnerRuntime();
   const request = runtime.kind === "operational" ? runtime.request : null;
+  const lane = operationalLane(runtime);
+  const sellerId = runtime.kind === "operational" ? runtime.sellerId ?? undefined : undefined;
   const idsKey = [...new Set(sellerIds.filter(isItemScopeGuid).map(id => id.toLowerCase()))].slice(0, 20).join(",");
-  const key = JSON.stringify([idsKey, culture ?? ""]);
+  const key = JSON.stringify([idsKey, culture ?? "", lane]);
   const [snapshot, setSnapshot] = useState<{ request: NonNullable<typeof request>; key: string; value: Record<string, string> } | null>(null);
   useEffect(() => {
     if (!request || !idsKey) { setSnapshot(null); return; }
+    if (lane === "seller" && !sellerId) { setSnapshot(null); return; }
     let alive = true;
-    void loadPromotionReferencePage("seller", "", 1, idsKey.split(","), "gift", request).then(page => {
+    const load = lane === "seller"
+      ? loadSellerReferencePage("seller", "", 1, idsKey.split(","), "gift", request, { sellerId })
+      : loadPromotionReferencePage("seller", "", 1, idsKey.split(","), "gift", request);
+    void load.then(page => {
       if (!alive) return;
       const value: Record<string, string> = {};
       for (const row of page.rows) value[row.id.toLowerCase()] = row.label;
       setSnapshot({ request, key, value });
     }).catch(() => { if (alive) setSnapshot(null); });
     return () => { alive = false; };
-  }, [request, idsKey, key]);
+  }, [request, idsKey, key, lane, sellerId]);
   return snapshot && snapshot.request === request && snapshot.key === key ? snapshot.value : {};
 }
 
@@ -298,11 +315,13 @@ export function useSellerDisplayNames(sellerIds: readonly string[], culture?: st
 export function usePartnerDisplayNames(partnerIds: readonly string[], culture?: string): Record<string, string> {
   const runtime = usePromotionPartnerRuntime();
   const request = runtime.kind === "operational" ? runtime.request : null;
+  const lane = operationalLane(runtime);
   const idsKey = [...new Set(partnerIds.filter(isPartnerPartyId).map(id => id.toLowerCase()))].join(",");
   const scopeKey = JSON.stringify([idsKey, culture ?? ""]);
   const [snapshot, setSnapshot] = useState<PartnerRequestSnapshot<Record<string, string>> | null>(null);
   useEffect(() => {
-    if (!request || !idsKey) { setSnapshot(null); return; }
+    // The partner registry is an administrator surface; a seller lane never calls it.
+    if (!request || !idsKey || lane === "seller") { setSnapshot(null); return; }
     let alive = true;
     const api = createPartnerReferenceApi(request);
     const batches = partnerResolveBatches(idsKey.split(","));
@@ -313,7 +332,7 @@ export function usePartnerDisplayNames(partnerIds: readonly string[], culture?: 
       setSnapshot({ request, key: scopeKey, value: names });
     }).catch(() => { if (alive) setSnapshot(null); });
     return () => { alive = false; };
-  }, [idsKey, scopeKey, request]);
+  }, [idsKey, scopeKey, request, lane]);
   // Render-time identity check: old names are hidden before effects run when the actor or ids change.
-  return currentPartnerSnapshot(snapshot, request, scopeKey) ?? {};
+  return lane === "seller" ? {} : currentPartnerSnapshot(snapshot, request, scopeKey) ?? {};
 }

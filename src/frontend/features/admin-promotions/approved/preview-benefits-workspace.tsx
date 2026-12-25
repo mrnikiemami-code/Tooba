@@ -28,6 +28,7 @@ import { previewCombinationRowsValid, previewFixedCombinationAvailability, previ
 import { previewTierQuantitySupport } from "./preview-tier-v2.ts";
 import { BenefitOfferSelectionApiError, createBenefitOfferSelectionApi, type BenefitOfferSelectionRevalidation, type BenefitOfferSelectionScope } from "../index.ts";
 import { resolvePreviewSelectionScope } from "../index.ts";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 type PreviewSelectionStale = {
   draft: PreviewReward;
@@ -102,6 +103,9 @@ export function PreviewBenefitsWorkspace({
 }) {
   const { PREVIEW_OFFERS } = useApprovedCatalog();
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const request = runtime.kind === "operational" ? runtime.request : null;
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const culture = registry.locale.culture;
   const scopeManaged = itemScope !== undefined && onItemScopeChange !== undefined;
@@ -354,7 +358,7 @@ export function PreviewBenefitsWorkspace({
       if (!validateDraft(draft)) return;
       setSaving(true);
       try {
-        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null);
+        const rows = await readScopedPriceRows(itemScope, currency, culture, sellerId ?? null, { request, lane });
         if (!scopedPriceDraftMatches(draft, rows, scopedPriceScopeKey(itemScope, currency, sellerId))) {
           setBlocked(m.spScopeChanged);
           return;
@@ -368,7 +372,7 @@ export function PreviewBenefitsWorkspace({
     if (!stale || saving) return;
     setSaving(true);
     try {
-      const api = createBenefitOfferSelectionApi(stale.scope);
+      const api = createBenefitOfferSelectionApi(stale.scope, request ?? undefined);
       const updatedSet = await api.removeInvalid(stale.selection.selectionSetId, stale.selection.setRevision, stale.price, crypto.randomUUID());
       const baseScope = stale.itemScope ?? itemScope;
       if (!baseScope || !onItemScopeChange) { setStale(null); setBlocked(m.spSelectionError); return; }

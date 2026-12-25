@@ -11,6 +11,7 @@ import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.t
 import { previewBundleDefinition } from "./preview-model-set-price.ts";
 import { scopedPriceAvailable, scopedPriceDraft, scopedPriceKey, scopedPriceValid, scopedRewardPriceMap, type ScopedPriceRow } from "./preview-scoped-price-model.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 const PAGE_SIZE = 20;
 type Loaded = { key: string; rows: ScopedPriceRow[] | null; failed: boolean };
@@ -20,12 +21,15 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
 }) {
   const { PREVIEW_SELLERS } = useApprovedCatalog();
   const registry = useRegistryLocale();
+  const runtime = usePromotionPartnerRuntime();
+  const lane = operationalLane(runtime);
+  const request = runtime.kind === "operational" ? runtime.request : null;
   const m = promotionPreviewMessagesFor(registry.locale.culture);
   const fmt = new Intl.NumberFormat(registry.locale.culture);
   const scopeKey = scopedPriceScopeKey(scope, currency, sellerId);
   const available = scopedPriceAvailable(scope, scopeState);
   const fingerprint = scopeState?.status === "ready" ? scopeState.result.fingerprint : "";
-  const loadKey = JSON.stringify([scopeKey, fingerprint, registry.locale.culture]);
+  const loadKey = JSON.stringify([scopeKey, fingerprint, registry.locale.culture, lane]);
   const [loaded, setLoaded] = useState<Loaded>({ key: "", rows: null, failed: false });
   const [groupPrice, setGroupPrice] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -44,7 +48,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
     if (!available) return;
     const controller = new AbortController();
     let alive = true;
-    void readScopedPriceRows(scope, currency, registry.locale.culture, sellerId, { state: scopeState, signal: controller.signal }).then(rows => {
+    void readScopedPriceRows(scope, currency, registry.locale.culture, sellerId, { state: scopeState, signal: controller.signal, request, lane }).then(rows => {
       if (alive) setLoaded({ key: loadKey, rows, failed: false });
     }).catch(() => {
       if (alive) setLoaded({ key: loadKey, rows: null, failed: true });
@@ -52,7 +56,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
     return () => { alive = false; controller.abort(); };
     // Only commercial scope identity and culture control the read; price keystrokes and paging never reload rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadKey, available]);
+  }, [loadKey, available, request]);
   if (!available) return <p role="status" className="text-sm text-muted">{m.spScopeLimit60}</p>;
   if (loaded.key !== loadKey || !loaded.rows) return <p role="status" className="text-sm text-muted">{loaded.key === loadKey && loaded.failed ? m.scopeUnavailable : m.itemsLoading}</p>;
   const rows = loaded.rows;

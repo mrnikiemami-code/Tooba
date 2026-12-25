@@ -7,21 +7,23 @@ import {OwnerReferencePicker} from "./preview-owner-reference-picker.tsx";
 import {loadOwnerVariantAxes} from "./preview-owner-reference-api.ts";
 import {ownerIsSingle,type SelectorLeaf,type OwnerRef} from "./preview-owner-conditions.ts";
 import type {Locale} from "./preview-owner-condition-controls.tsx";
+import { operationalLane, usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 
 type Axis=Awaited<ReturnType<typeof loadOwnerVariantAxes>>[number];
 export function OwnerVariantAttribute({value,locale,onChange}:{value:SelectorLeaf;locale:Locale;onChange:(next:SelectorLeaf)=>void}){
 
   const culture=useRegistryLocale().locale.culture;
+  const lane=operationalLane(usePromotionPartnerRuntime());
   const product=value.attributeSourceProduct;
   const [result,setResult]=useState<{key:string;axes?:Axis[];error?:boolean}|null>(null);
   const [attempt,setAttempt]=useState(0);
-  const key=JSON.stringify([product?.id,culture,attempt]);
+  const key=JSON.stringify([product?.id,culture,lane,attempt]);
   useEffect(()=>{
     if(!product?.id)return;
     let active=true;
-    void loadOwnerVariantAxes(product.id,culture).then(axes=>{if(active)setResult({key,axes});}).catch(()=>{if(active)setResult({key,error:true});});
+    void loadOwnerVariantAxes(product.id,culture,{lane}).then(axes=>{if(active)setResult({key,axes});}).catch(()=>{if(active)setResult({key,error:true});});
     return()=>{active=false;};
-  },[product?.id,culture,key]);
+  },[product?.id,culture,key,lane]);
   const loaded=result?.key===key?result:null;
   const axis=loaded?.axes?.find(row=>row.definition.id===value.attributeDefinition?.id);
   const options=(rows:OwnerRef[])=>rows.map(row=>({value:row.id,label:row.label,searchText:row.label}));
