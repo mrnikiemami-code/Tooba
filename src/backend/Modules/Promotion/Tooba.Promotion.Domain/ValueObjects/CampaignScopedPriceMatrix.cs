@@ -58,5 +58,25 @@ public static class CampaignScopedPriceMatrix
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()))).ToLowerInvariant();
     }
 
+    /// <summary>Keep historic explicit targets distinct; only a single unit SetPrice may carry an Items matrix.</summary>
+    public static void RequireShape(BenefitInput benefit, bool requireBinding)
+    {
+        if (benefit.SetPriceScopeMode is null)
+        {
+            if (benefit.SetPriceScopeBinding is not null) throw Invalid();
+            return;
+        }
+        if (benefit.SetPriceScopeMode != "items" || benefit.Form != "single" || benefit.Family != "set_price"
+            || benefit.SetPriceVariant != "unit" || benefit.SetPriceTargets is not { Count: >= 1 and <= MaximumOffers })
+            throw Invalid();
+        if (benefit.SetPriceScopeBinding is null)
+        {
+            if (requireBinding) throw Invalid();
+        }
+        else if (benefit.SetPriceScopeBinding.Length != 64
+            || benefit.SetPriceScopeBinding.Any(ch => ch is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+            throw Invalid();
+    }
+
     private static ContractOperationException Invalid() => new(PromotionErrorCodes.CampaignValidation);
 }

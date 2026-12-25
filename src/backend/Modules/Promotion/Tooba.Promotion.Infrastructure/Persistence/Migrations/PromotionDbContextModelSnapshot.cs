@@ -497,6 +497,16 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("revision_id");
 
+                    b.Property<string>("SetPriceScopeBinding")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("set_price_scope_binding");
+
+                    b.Property<string>("SetPriceScopeMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("set_price_scope_mode");
+
                     b.Property<string>("SetPriceVariant")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -610,6 +620,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_cb_repeat_cap", "repeat_cap IS NULL OR repeat_cap >= 1");
 
                             t.HasCheckConstraint("ck_cb_repeat_step", "repeat_step IS NULL OR repeat_step > 0");
+
+                            t.HasCheckConstraint("ck_cb_scoped_price_matrix", "(set_price_scope_mode IS NULL AND set_price_scope_binding IS NULL) OR (set_price_scope_mode IS NOT NULL AND set_price_scope_mode = 'items' AND set_price_scope_binding IS NOT NULL AND set_price_scope_binding ~ '^[a-f0-9]{64}$' AND form = 'single' AND family IS NOT NULL AND family = 'set_price' AND set_price_variant IS NOT NULL AND set_price_variant = 'unit')");
 
                             t.HasCheckConstraint("ck_cb_set_price_variant", "set_price_variant IS NULL OR set_price_variant IN ('unit','bundle')");
 

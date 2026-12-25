@@ -197,6 +197,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             if (latest is not { IsDraft: true })
                 normalized = CampaignContractRevisionIdentity.Clone(normalized, ids.NewId);
             await RequireTypedConditionScopeAsync(campaign, normalized.Currency, token);
+            normalized = await RequireScopedPriceMatrixAsync(campaign, normalized, confirming: false, token);
             var scopeMaterial = await BuildScopeMaterialAsync(campaign.CampaignId, token);
 
             var targetRevisionId = latest switch
@@ -417,6 +418,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                         || deadline <= now || deadline >= revision.EffectiveFrom))
                     throw new ContractOperationException(PromotionErrorCodes.CampaignConfirmRejected);
                 var qualificationScope = await RequireTypedConditionScopeAsync(campaign, revision.Currency, token);
+                await RequireScopedPriceMatrixAsync(campaign, document, confirming: true, token);
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
                 if (RequiresSellerParticipation(campaign))
                 {
@@ -689,18 +691,23 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     }
 
     private async Task<PersistedScope> BuildPersistedScopeAsync(CommercialCampaign campaign,
-        CancellationToken token, bool materializeForRecipients = true, string? expectedCurrency = null)
+        CancellationToken token, bool materializeForRecipients = true, string? expectedCurrency = null,
+        bool forceMatrixScope = false)
     {
         var rules = await db.Promotions.AsNoTracking()
             .Where(x => x.CampaignId == campaign.CampaignId && x.RuleSchemaVersion == 1)
             .OrderBy(x => x.PromotionId).ToArrayAsync(token);
         if (rules.Length == 0)
+        {
+            if (forceMatrixScope) throw ScopeRejected();
             return AllItemsScope();
+        }
+        if (forceMatrixScope && rules.Length != 1) throw ScopeRejected();
         var ruleIds = rules.Select(x => x.PromotionId).ToArray();
         var draftVersionIds = await db.Set<PromotionVersion>().AsNoTracking()
             .Where(x => ruleIds.Contains(x.PromotionId) && x.State == "draft")
             .Select(x => x.PromotionVersionId).ToArrayAsync(token);
-        if (draftVersionIds.Length == 0) throw ScopeRejected();
+        if (draftVersionIds.Length == 0 || forceMatrixScope && draftVersionIds.Length != 1) throw ScopeRejected();
         var nodes = await db.Set<PromotionConditionNode>().AsNoTracking()
             .Where(x => draftVersionIds.Contains(x.PromotionVersionId))
             .OrderBy(x => x.Depth).ThenBy(x => x.SortOrder).ThenBy(x => x.NodeId).ToArrayAsync(token);
@@ -730,6 +737,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         var approvedEnvelope = root.GroupOperator == "all" && top.Length == 2
             && top[0].SortOrder == 0 && top[1].SortOrder == 1
             && top[0].NodeKind == "group" && top[1].NodeKind == "group";
+        if (forceMatrixScope && !approvedEnvelope) throw ScopeRejected();
         var scopeRoot = approvedEnvelope ? top[0] : root;
         var scopeChildren = childrenByParent.GetValueOrDefault(scopeRoot.NodeId) ?? [];
         var productNodes = nodes.Where(x => x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily).ToArray();
@@ -782,8 +790,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             && targetNodes.All(x => x.PredicateFact == "offer_id");
         // All large authored membership stays in Promotion. Direct conditions stream the
         // union/intersection; general boolean predicates use exact membership probes.
-        var streamDirect = materializeForRecipients && !includeInline && (approvedDirect || legacyDirect);
-        var probeDynamic = materializeForRecipients && (priceNodes.Length > 0 || !includeInline && !streamDirect);
+        var streamDirect = materializeForRecipients && (!includeInline || forceMatrixScope) && (approvedDirect || legacyDirect);
+        var probeDynamic = materializeForRecipients && (priceNodes.Length > 0 || (!includeInline || forceMatrixScope) && !streamDirect);
         var loadIds = includeInline;
         var members = !loadIds || setIds.Length == 0
             ? Array.Empty<PromotionConditionMember>()
@@ -1550,7 +1558,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 b.CreditKind, b.CreditPercentageBps, b.CreditAmountMinor, b.CreditExpiryKind,
                 b.CreditExpiryDays, b.LoyaltyVersion, b.LoyaltyAwardMode, b.LoyaltyFixedPoints,
                 b.LoyaltyIncrementMinor, b.LoyaltyPointsPerIncrement, bGifts, bTargets, bCombos, bShipping,
-                bTiers, bCaps));
+                bTiers, bCaps, b.SetPriceScopeMode, b.SetPriceScopeBinding));
         }
         var planRows = new List<FundingPlanInput>();
         foreach (var plan in plans.OrderBy(x => x.PlanScope == "campaign_default" ? 0 : 1)

@@ -71,6 +71,9 @@ public static class CampaignContractFingerprint
                 benefit.LoyaltyFixedPoints, benefit.LoyaltyIncrementMinor, benefit.LoyaltyPointsPerIncrement)).Append('\n');
             AppendSorted(b, "g", giftItems.Where(x => x.BenefitId == bid)
                 .Select(x => $"{x.RowKind}:{x.OfferId?.ToString("D") ?? "-"}:{x.BundleId?.ToString("D") ?? "-"}:{x.BundleRevision?.ToString(CultureInfo.InvariantCulture) ?? "-"}:{N(x.Quantity)}"));
+            // Preserve historical fingerprint bytes for benefits without an Items matrix.
+            if (benefit.SetPriceScopeMode is not null)
+                b.Append("spm1|").Append(Fields(benefit.SetPriceScopeMode, benefit.SetPriceScopeBinding)).Append('\n');
             AppendSorted(b, "sp", setPriceTargets.Where(x => x.BenefitId == bid)
                 .Select(x => $"{x.OfferId:D}:{x.SpecialPriceMinor}:{x.Currency}"));
             AppendSorted(b, "ci", comboItems.Where(x => x.BenefitId == bid)

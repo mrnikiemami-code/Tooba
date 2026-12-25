@@ -83,6 +83,7 @@ internal static class CampaignContractMapping
                 t.HasCheckConstraint("ck_cb_percentage_bps", "percentage_bps IS NULL OR percentage_bps BETWEEN 0 AND 10000");
                 t.HasCheckConstraint("ck_cb_amount_minor", "amount_minor IS NULL OR amount_minor > 0");
                 t.HasCheckConstraint("ck_cb_fixed_mode", "fixed_mode IS NULL OR fixed_mode IN ('total','per_unit','repeating_combination')");
+                t.HasCheckConstraint("ck_cb_scoped_price_matrix", "(set_price_scope_mode IS NULL AND set_price_scope_binding IS NULL) OR (set_price_scope_mode IS NOT NULL AND set_price_scope_mode = 'items' AND set_price_scope_binding IS NOT NULL AND set_price_scope_binding ~ '^[a-f0-9]{64}$' AND form = 'single' AND family IS NOT NULL AND family = 'set_price' AND set_price_variant IS NOT NULL AND set_price_variant = 'unit')");
                 t.HasCheckConstraint("ck_cb_set_price_variant", "set_price_variant IS NULL OR set_price_variant IN ('unit','bundle')");
                 t.HasCheckConstraint("ck_cb_bundle_id", "bundle_id IS NULL OR bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid");
                 t.HasCheckConstraint("ck_cb_bundle_revision", "bundle_revision IS NULL OR bundle_revision >= 1");
@@ -119,6 +120,8 @@ internal static class CampaignContractMapping
             b.Property(x => x.RepeatStep).HasPrecision(18, 4);
             b.Property(x => x.FixedMode).HasMaxLength(24);
             b.Property(x => x.SetPriceVariant).HasMaxLength(16);
+            b.Property(x => x.SetPriceScopeMode).HasMaxLength(16);
+            b.Property(x => x.SetPriceScopeBinding).HasMaxLength(64);
             b.Property(x => x.BundleCompositionMode).HasMaxLength(16);
             b.Property(x => x.ShippingDiscountKind).HasMaxLength(16);
             b.Property(x => x.ShippingMethodScope).HasMaxLength(16);

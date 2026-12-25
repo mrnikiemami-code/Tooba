@@ -194,6 +194,28 @@ public sealed class CampaignContractRulesTests
         Assert.Matches("^[0-9a-f]{64}$", before);
     }
 
+    [Fact]
+    public void Items_price_matrix_requires_canonical_binding_at_row_creation()
+    {
+        var legacy = PercentageBenefit(Guid.NewGuid()) with
+        {
+            Family = "set_price", PercentageBps = null, SetPriceVariant = "unit",
+            SetPriceTargets = [new SetPriceTargetInput(Guid.NewGuid(), Offer, 50, "IRR")]
+        };
+        CampaignScopedPriceMatrix.RequireShape(legacy, requireBinding: true);
+        var matrix = legacy with { SetPriceScopeMode = "items" };
+        CampaignScopedPriceMatrix.RequireShape(matrix, requireBinding: false);
+        Assert.Throws<ContractOperationException>(() => CampaignBenefit.Create(Guid.NewGuid(), 0, matrix, Now));
+        var bound = matrix with { SetPriceScopeBinding = new string('a', 64) };
+        var row = CampaignBenefit.Create(Guid.NewGuid(), 0, bound, Now);
+        Assert.Equal("items", row.SetPriceScopeMode);
+        Assert.Equal(bound.SetPriceScopeBinding, row.SetPriceScopeBinding);
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireShape(
+            bound with { Family = "percentage_off" }, requireBinding: true));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireShape(
+            bound with { SetPriceScopeMode = null }, requireBinding: true));
+    }
+
     private static string Fingerprint(CampaignContractRevision revision, Guid revisionId, Guid benefitId, int bps)
     {
         var benefit = CampaignBenefit.Create(revisionId, 0, PercentageBenefit(benefitId, bps), Now);

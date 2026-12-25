@@ -24,7 +24,8 @@ public sealed record BenefitInput(
     IReadOnlyList<CombinationItemInput> CombinationItems,
     IReadOnlyList<string> ShippingMethods,
     IReadOnlyList<TierInput> Tiers,
-    IReadOnlyList<BenefitCapInput> Caps);
+    IReadOnlyList<BenefitCapInput> Caps,
+    string? SetPriceScopeMode = null, string? SetPriceScopeBinding = null);
 
 /// <summary>Authoring input for a typed Offer or Bundle gift row bound to a reference Offer.</summary>
 public sealed record GiftRowInput(Guid RowId, string RowKind, Guid? OfferId, Guid? BundleId,

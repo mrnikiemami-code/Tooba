@@ -169,6 +169,7 @@ public static class CampaignContractRules
         var benefitIds = benefits.Select(b => b.BenefitId).ToHashSet();
         foreach (var b in benefits)
         {
+            CampaignScopedPriceMatrix.RequireShape(b, requireBinding: false);
             var gifts = b.GiftItems ?? [];
             var targets = b.SetPriceTargets ?? [];
             var combos = b.CombinationItems ?? [];

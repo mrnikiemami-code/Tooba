@@ -43,6 +43,10 @@ public sealed class CampaignBenefit
     public string? FixedMode { get; private set; }
     /// <summary>unit | bundle for SetPrice.</summary>
     public string? SetPriceVariant { get; private set; }
+    /// <summary>Items-bound exact Offer matrix; null denotes the legacy explicit-target shape.</summary>
+    public string? SetPriceScopeMode { get; private set; }
+    /// <summary>Owner-derived exact market, currency and eligible Offer identity binding.</summary>
+    public string? SetPriceScopeBinding { get; private set; }
     /// <summary>Catalog-owned bundle identity for SetPrice bundle variant.</summary>
     public Guid? BundleId { get; private set; }
     /// <summary>Immutable Catalog bundle revision.</summary>
@@ -112,6 +116,7 @@ public sealed class CampaignBenefit
         if (input.PercentageBps is (< 0 or > 10000) || input.AmountMinor is <= 0) throw Invalid();
         if (input.FixedMode is not (null or "total" or "per_unit" or "repeating_combination")) throw Invalid();
         if (input.SetPriceVariant is not (null or "unit" or "bundle")) throw Invalid();
+        CampaignScopedPriceMatrix.RequireShape(input, requireBinding: true);
         if (input.BundleId == Guid.Empty || input.BundleRevision is < 1) throw Invalid();
         if (input.BundleCompositionMode is not (null or "fixed_all_of" or "choose_n")) throw Invalid();
         if (input.ChooseNCount is < 1 || input.BundlePriceMinor is <= 0 || input.ChooseCount is < 1) throw Invalid();
@@ -141,6 +146,7 @@ public sealed class CampaignBenefit
             QuantityPrecision = input.QuantityPrecision, ReceiptMode = input.ReceiptMode,
             RepeatStep = input.RepeatStep, RepeatCap = input.RepeatCap, PercentageBps = input.PercentageBps,
             AmountMinor = input.AmountMinor, FixedMode = input.FixedMode, SetPriceVariant = input.SetPriceVariant,
+            SetPriceScopeMode = input.SetPriceScopeMode, SetPriceScopeBinding = input.SetPriceScopeBinding,
             BundleId = input.BundleId, BundleRevision = input.BundleRevision,
             BundleCompositionMode = input.BundleCompositionMode, ChooseNCount = input.ChooseNCount,
             BundlePriceMinor = input.BundlePriceMinor, ChooseCount = input.ChooseCount,
