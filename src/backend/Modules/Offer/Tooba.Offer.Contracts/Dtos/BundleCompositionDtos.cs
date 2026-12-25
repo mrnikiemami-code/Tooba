@@ -82,6 +82,15 @@ public sealed record BundleAvailabilityFact(
 /// <summary>Stable key for one immutable bundle revision.</summary>
 public sealed record BundleRevisionKey(Guid BundleId, long BundleRevision);
 
+/// <summary>Exact bundle sale-readiness lookup, with an already-authorized owning seller and sales channel.</summary>
+public sealed record BundleSaleReadinessRequest(
+    IReadOnlyCollection<BundleRevisionKey> Keys, Guid SellerPartyId, string Currency, SalesChannel Channel);
+
+/// <summary>Independent sale capability and live stock fact; never an effective bundle price.</summary>
+public sealed record BundleSaleReadinessFact(
+    BundleRevisionKey Key, bool SaleCapable, bool Available, decimal MaximumCompleteBundleUnits,
+    string? CompositionFingerprint, string? ReasonCode = null);
+
 /// <summary>Single source of publishability/gating rules for bundle composition modes.</summary>
 public static class BundleCompositionPolicy
 {

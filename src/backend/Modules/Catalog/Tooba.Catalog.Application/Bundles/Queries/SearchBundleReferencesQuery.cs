@@ -36,7 +36,9 @@ public sealed record BundleReferenceRow(
     Guid SellerPartyId,
     string Currency,
     IReadOnlyList<BundleReferenceComponentRow>? Components = null,
-    bool IsPublishable = false);
+    bool IsPublishable = false,
+    string? CompositionFingerprint = null,
+    string? GateCode = null);
 
 /// <summary>Exact page and total count for bundle reference search.</summary>
 public sealed record BundleReferencePage(IReadOnlyList<BundleReferenceRow> Items, int TotalCount);

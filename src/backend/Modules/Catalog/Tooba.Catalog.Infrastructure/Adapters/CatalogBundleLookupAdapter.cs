@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Tooba.Catalog.Application.Bundles.Models;
 using Tooba.Catalog.Infrastructure.Persistence;
 using Tooba.Inventory.Contracts.Availability;
 using Tooba.Offer.Contracts.Dtos;
@@ -54,7 +55,8 @@ public sealed class BundleComponentRow
 public sealed class CatalogBundleLookupAdapter(
     CatalogDbContext db,
     IInventoryAvailabilityGateway inventory,
-    IOfferLookupGateway offers) : IOfferBundleLookup
+    IOfferLookupGateway offers,
+    IOfferGiftEligibilityLookup? capabilities = null) : IOfferBundleLookup
 {
     /// <summary>Persisted mode token for fixed all-of composition.</summary>
     public const string FixedAllOfToken = "fixed_all_of";
@@ -68,38 +70,9 @@ public sealed class CatalogBundleLookupAdapter(
         long bundleRevision,
         CancellationToken cancellationToken)
     {
-        if (bundleId == Guid.Empty || bundleRevision < 1)
-        {
-            return null;
-        }
-
-        var revisions = await db.Database.SqlQuery<BundleRevisionRow>($"""
-            SELECT r.bundle_id, r.bundle_revision,
-                   r.composition_mode, r.seller_party_id,
-                   r.currency, r.composition_fingerprint
-            FROM catalog.bundle_revisions r
-            WHERE r.bundle_id = {bundleId} AND r.bundle_revision = {bundleRevision}
-            """).ToListAsync(cancellationToken);
-        var revision = revisions.SingleOrDefault();
-        if (revision is null)
-        {
-            return null;
-        }
-
-        var mode = ParseMode(revision.CompositionMode);
-        if (mode is null)
-        {
-            return null;
-        }
-
-        var componentRows = await db.Database.SqlQuery<BundleComponentRow>($"""
-            SELECT c.bundle_id, c.bundle_revision,
-                   c.offer_id, c.quantity, c.seller_party_id
-            FROM catalog.bundle_components c
-            WHERE c.bundle_id = {bundleId} AND c.bundle_revision = {bundleRevision}
-            ORDER BY c.sort_order ASC, c.offer_id ASC
-            """).ToListAsync(cancellationToken);
-        return Build(revision, mode.Value, componentRows);
+        var key = new BundleRevisionKey(bundleId, bundleRevision);
+        var definitions = await FindBundlesBatchAsync([key], cancellationToken);
+        return definitions.GetValueOrDefault(key);
     }
 
     /// <inheritdoc />
@@ -108,58 +81,79 @@ public sealed class CatalogBundleLookupAdapter(
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
-        if (keys is null || keys.Count == 0)
+        if (keys is null || keys.Count == 0) return result;
+        foreach (var batch in keys.Where(k => k is not null && k.BundleId != Guid.Empty && k.BundleRevision >= 1)
+                     .Distinct().Chunk(60))
         {
-            return result;
-        }
-
-        var wanted = keys
-            .Where(k => k.BundleId != Guid.Empty && k.BundleRevision >= 1)
-            .Distinct()
-            .ToList();
-        if (wanted.Count == 0)
-        {
-            return result;
-        }
-
-        var bundleIds = wanted.Select(k => k.BundleId).Distinct().ToArray();
-        var revisionRows = await db.Database.SqlQuery<BundleRevisionRow>($"""
-            SELECT r.bundle_id, r.bundle_revision,
-                   r.composition_mode, r.seller_party_id,
-                   r.currency, r.composition_fingerprint
-            FROM catalog.bundle_revisions r
-            WHERE r.bundle_id = ANY({bundleIds})
-            """).ToListAsync(cancellationToken);
-        var keySet = wanted.ToHashSet();
-        var matched = revisionRows
-            .Where(r => keySet.Contains(new BundleRevisionKey(r.BundleId, r.BundleRevision)))
-            .ToList();
-        if (matched.Count == 0)
-        {
-            return result;
-        }
-
-        var componentRows = await db.Database.SqlQuery<BundleComponentRow>($"""
-            SELECT c.bundle_id, c.bundle_revision,
-                   c.offer_id, c.quantity, c.seller_party_id
-            FROM catalog.bundle_components c
-            WHERE c.bundle_id = ANY({bundleIds})
-            ORDER BY c.sort_order ASC, c.offer_id ASC
-            """).ToListAsync(cancellationToken);
-        foreach (var row in matched)
-        {
-            var mode = ParseMode(row.CompositionMode);
-            if (mode is null)
+            var bundleIds = batch.Select(k => k.BundleId).ToArray();
+            var revisions = batch.Select(k => k.BundleRevision).ToArray();
+            var rows = await db.Database.SqlQuery<BundleRevisionRow>($"""
+                SELECT r.bundle_id, r.bundle_revision, r.composition_mode, r.seller_party_id,
+                       r.currency, r.composition_fingerprint
+                FROM catalog.bundle_revisions r
+                JOIN unnest({bundleIds}, {revisions}) AS k(bundle_id, bundle_revision)
+                  ON k.bundle_id = r.bundle_id AND k.bundle_revision = r.bundle_revision
+                """).ToListAsync(cancellationToken);
+            var componentRows = await db.Database.SqlQuery<BundleComponentRow>($"""
+                SELECT c.bundle_id, c.bundle_revision, c.offer_id, c.quantity, c.seller_party_id
+                FROM catalog.bundle_components c
+                JOIN unnest({bundleIds}, {revisions}) AS k(bundle_id, bundle_revision)
+                  ON k.bundle_id = c.bundle_id AND k.bundle_revision = c.bundle_revision
+                ORDER BY c.sort_order ASC, c.offer_id ASC
+                """).ToListAsync(cancellationToken);
+            var grouped = componentRows.ToLookup(c => new BundleRevisionKey(c.BundleId, c.BundleRevision));
+            var wanted = batch.ToHashSet();
+            foreach (var group in rows.GroupBy(r => new BundleRevisionKey(r.BundleId, r.BundleRevision)))
             {
-                continue;
+                if (!wanted.Contains(group.Key) || group.Count() != 1) continue;
+                var row = group.Single();
+                if (ParseMode(row.CompositionMode) is not { } mode) continue;
+                var definition = Build(row, mode, grouped[group.Key].ToList());
+                if (definition is not null) result[group.Key] = definition;
             }
-
-            var components = componentRows
-                .Where(c => c.BundleId == row.BundleId && c.BundleRevision == row.BundleRevision)
-                .ToList();
-            result[new BundleRevisionKey(row.BundleId, row.BundleRevision)] = Build(row, mode.Value, components);
         }
+        return result;
+    }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleReadinessFact>> GetSaleReadinessBatchAsync(
+        BundleSaleReadinessRequest request, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<BundleRevisionKey, BundleSaleReadinessFact>();
+        if (!BundleSaleReadinessPolicy.IsValidRequest(request)) return result;
+        var definitions = await FindBundlesBatchAsync(request.Keys, cancellationToken);
+        var eligibleDefinitions = definitions.Values.Where(d => d.IsPublishable && d.SellerPartyId == request.SellerPartyId
+            && d.Currency == request.Currency && d.Components.All(c => c.SellerPartyId == request.SellerPartyId));
+        var identities = eligibleDefinitions.SelectMany(d => d.Components).Select(c => c.OfferId).Distinct();
+        var offerFacts = new Dictionary<Guid, OfferReference>();
+        var capabilityFacts = new Dictionary<Guid, OfferGiftEligibilityFact>();
+        var stockFacts = new Dictionary<Guid, InventoryAvailability>();
+        var failed = capabilities is null;
+        if (!failed)
+        {
+            try
+            {
+                foreach (var ids in identities.Chunk(200))
+                {
+                    foreach (var pair in await offers.FindOffersBatchAsync(ids, cancellationToken))
+                        if (ids.Contains(pair.Key)) offerFacts.Add(pair.Key, pair.Value);
+                    foreach (var pair in await capabilities!.GetOfferGiftEligibilityBatchAsync(ids, cancellationToken))
+                        if (ids.Contains(pair.Key)) capabilityFacts.Add(pair.Key, pair.Value);
+                    foreach (var pair in await inventory.GetAvailabilityBatchAsync(ids, cancellationToken))
+                        if (ids.Contains(pair.Key)) stockFacts.Add(pair.Key, pair.Value);
+                }
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                failed = true;
+            }
+        }
+        foreach (var key in request.Keys)
+        {
+            result[key] = failed
+                ? new BundleSaleReadinessFact(key, false, false, 0m, null, OfferBundleContractReasons.SourceUnavailable)
+                : BundleSaleReadinessPolicy.Evaluate(request, key, definitions.GetValueOrDefault(key), offerFacts, capabilityFacts, stockFacts);
+        }
         return result;
     }
 
@@ -242,18 +236,20 @@ public sealed class CatalogBundleLookupAdapter(
         _ => null,
     };
 
-    private static BundleDefinitionReference Build(
+    private static BundleDefinitionReference? Build(
         BundleRevisionRow row,
         BundleCompositionMode mode,
-        IReadOnlyList<BundleComponentRow> components) =>
-        new(
-            row.BundleId,
-            row.BundleRevision,
-            mode,
-            row.SellerPartyId,
-            (row.Currency ?? string.Empty).Trim().ToUpperInvariant(),
-            row.CompositionFingerprint,
-            components.Select(c => new BundleComponent(c.OfferId, c.Quantity, c.SellerPartyId)).ToList(),
-            BundleCompositionPolicy.IsPublishable(mode),
-            BundleCompositionPolicy.BlockingGateCode(mode));
+        IReadOnlyList<BundleComponentRow> components)
+    {
+        if (components.Any(c => c.BundleId != row.BundleId || c.BundleRevision != row.BundleRevision)) return null;
+        var model = new BundleRevisionWriteModel(row.BundleId, row.BundleRevision, row.CompositionMode,
+            row.SellerPartyId, row.Currency, row.CompositionFingerprint,
+            components.Select(c => new BundleComponentWriteModel(c.OfferId, c.Quantity, c.SellerPartyId)).ToList());
+        if (!BundleCompositionFingerprint.HasValidShape(model, row.CompositionMode, row.Currency)
+            || !string.Equals(row.CompositionFingerprint, BundleCompositionFingerprint.Compute(model, row.CompositionMode, row.Currency), StringComparison.Ordinal))
+            return null;
+        return new BundleDefinitionReference(row.BundleId, row.BundleRevision, mode, row.SellerPartyId, row.Currency,
+            row.CompositionFingerprint, components.Select(c => new BundleComponent(c.OfferId, c.Quantity, c.SellerPartyId)).ToList(),
+            BundleCompositionPolicy.IsPublishable(mode), BundleCompositionPolicy.BlockingGateCode(mode));
+    }
 }

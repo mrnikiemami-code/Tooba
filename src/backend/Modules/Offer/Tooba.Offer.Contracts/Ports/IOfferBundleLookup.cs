@@ -27,6 +27,16 @@ public interface IOfferBundleLookup
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Reads sale readiness for 1–60 distinct exact revisions and one authorized seller/currency/channel.
+    /// Invalid requests return no facts; unavailable legacy implementations fail closed.
+    /// This is not a price quote or authorization to publish.
+    /// </summary>
+    Task<IReadOnlyDictionary<BundleRevisionKey, BundleSaleReadinessFact>> GetSaleReadinessBatchAsync(
+        BundleSaleReadinessRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<BundleRevisionKey, BundleSaleReadinessFact>>(
+            new Dictionary<BundleRevisionKey, BundleSaleReadinessFact>());
+
+    /// <summary>
     /// Authoritative availability fact for a fixed all-of bundle revision. Missing or gated
     /// definitions return null; unavailable stock returns a non-available fact with a reason code.
     /// </summary>
