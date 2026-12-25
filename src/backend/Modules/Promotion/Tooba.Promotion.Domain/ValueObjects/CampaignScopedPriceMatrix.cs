@@ -8,6 +8,13 @@ namespace Tooba.Promotion.Domain.ValueObjects;
 /// <summary>Offer-owner and Pricing-owner facts, in exact campaign-currency minor units.</summary>
 public sealed record ScopedPriceOfferFact(Guid OfferId, Guid SellerId, long BasePriceMinor, string Currency);
 
+/// <summary>An immutable bundle scope identity; a reference Offer is never its identity.</summary>
+public sealed record ScopedBundleKey(Guid BundleId, long BundleRevision);
+
+/// <summary>Independently proved Offer/Inventory readiness and Pricing-owned whole bundle price.</summary>
+public sealed record ScopedPriceBundleFact(ScopedBundleKey Key, Guid SellerId, long BasePriceMinor,
+    string Currency, Guid PriceId, string CompositionFingerprint);
+
 /// <summary>Exact matrix admission. The browser cannot supply authoritative membership or price facts.</summary>
 public static class CampaignScopedPriceMatrix
 {

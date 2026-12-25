@@ -20,7 +20,12 @@ internal sealed partial class ItemScopeResolver
         var scale = allowed[0].DecimalPlaces;
         var modes = (scope.Spec is null ? 0 : 1) + (scope.DirectBatches is null ? 0 : 1)
             + (scope.StoredSelector is null ? 0 : 1);
-        if (modes != 1 || (scope.StoredSelector is null) != (scope.Probe is null)) Invalid();
+        var bundleKeys = scope.BundleRevisions ?? [];
+        if (modes != 1 && !(modes == 0 && bundleKeys.Count > 0)
+            || (scope.StoredSelector is null) != (scope.Probe is null)) Invalid();
+        var bundleFacts = await ReadExactBundlePriceFactsAsync(ownerSellerId, ctx, scale, bundleKeys, token);
+        if (bundleFacts is null) return new(false, []);
+        if (modes == 0) return new(true, [], bundleFacts);
 
         var facts = new Dictionary<Guid, ScopedPriceOfferFact>();
         bool Add(Guid offerId, Guid sellerId, decimal? amount, string? code)
@@ -31,7 +36,7 @@ internal sealed partial class ItemScopeResolver
             var fact = new ScopedPriceOfferFact(offerId, sellerId, minor, ctx.Currency);
             if (facts.TryGetValue(offerId, out var prior) && prior != fact) Invalid();
             facts[offerId] = fact;
-            return facts.Count <= CampaignScopedPriceMatrix.MaximumOffers;
+            return facts.Count + bundleFacts.Count <= CampaignScopedPriceMatrix.MaximumOffers;
         }
 
         Task<bool> Visit(IReadOnlyList<OfferItemScopeRow> rows, IReadOnlyDictionary<Guid, PriceItemScopeValue> eligible)
@@ -72,6 +77,6 @@ internal sealed partial class ItemScopeResolver
         }
         else return new(false, []); // Persisted direct/dynamic must use their bounded canonical representations.
 
-        return new(finished, finished ? facts.Values.OrderBy(x => x.OfferId).ToArray() : []);
+        return new(finished, finished ? facts.Values.OrderBy(x => x.OfferId).ToArray() : [], finished ? bundleFacts : []);
     }
 }

@@ -23,7 +23,8 @@ internal sealed partial class ItemScopeResolver(
     IPriceItemScopeQueryGateway prices,
     IPartyLookup parties,
     ICatalogOfferReadGateway offerRead,
-    IPromotionItemScopeSelectionStore selections, ICurrencyReferenceReader? currencies = null) : IPromotionItemScopeResolver
+    IPromotionItemScopeSelectionStore selections, ICurrencyReferenceReader? currencies = null,
+    IOfferBundleLookup? bundleLookup = null, IBundlePriceLookupGateway? bundlePrices = null) : IPromotionItemScopeResolver
 {
     private const int MatchedPageSize = 20;
     private const int SellerListTake = 20;

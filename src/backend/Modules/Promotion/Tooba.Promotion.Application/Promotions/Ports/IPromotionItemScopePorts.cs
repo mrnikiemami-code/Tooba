@@ -95,10 +95,11 @@ public interface IPromotionStoredScopeProbe
 /// <summary>Internal eligibility proof over exactly the persisted Items scope; incomplete is never authority.</summary>
 public sealed record PromotionQualificationScope(PromotionItemScopeSpec? Spec,
     IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches, PromotionStoredScopeSelector? StoredSelector,
-    IPromotionStoredScopeProbe? Probe);
+    IPromotionStoredScopeProbe? Probe, IReadOnlyList<ScopedBundleKey>? BundleRevisions = null);
 public sealed record PromotionQualificationProducts(bool Complete, IReadOnlyList<Guid> ProductIds);
 /// <summary>Complete bounded price facts for the entire persisted paid scope, not a candidate page.</summary>
-public sealed record PromotionScopedPriceProof(bool Complete, IReadOnlyList<ScopedPriceOfferFact> Offers);
+public sealed record PromotionScopedPriceProof(bool Complete, IReadOnlyList<ScopedPriceOfferFact> Offers,
+    IReadOnlyList<ScopedPriceBundleFact>? Bundles = null);
 
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver

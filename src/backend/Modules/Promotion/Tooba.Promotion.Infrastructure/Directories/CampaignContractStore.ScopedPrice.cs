@@ -20,6 +20,9 @@ internal sealed partial class CampaignContractStore
         var proof = await scopeResolver.ReadScopedPriceOffersAsync(campaign.SellerPartyId, campaign.Market,
             document.Currency, new(scope.Spec, scope.DirectBatches, scope.StoredSelector,
                 scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups)), token);
+        // Typed bundle membership is not yet persisted in the Items tree/target rows.
+        // Never silently admit an Offer-only subset of a mixed proof during the migration.
+        if (proof.Bundles is { Count: > 0 }) throw ScopeRejected();
         var benefits = new List<BenefitInput>(document.Benefits.Count);
         foreach (var benefit in document.Benefits)
         {
