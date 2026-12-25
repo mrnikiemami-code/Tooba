@@ -28,6 +28,12 @@ export type PreviewGiftMergeResult =
   | { ok: true; items: PreviewGiftItem[]; added: number; retained: number; removed: number }
   | { ok: false; code: PreviewGiftMergeErrorCode; limit?: number; key?: string };
 
+/** Revision identity covers the complete member/quantity multiset, not refreshed availability or labels. */
+function bundleCompositionIdentity(item: PreviewGiftItem): string {
+  return JSON.stringify((item.components ?? []).map(component =>
+    JSON.stringify([component.offerId.toLowerCase(), component.quantity])).sort());
+}
+
 /**
  * Confirm from the central modal replaces the committed selection: retained keys keep their
  * existing quantities, new keys default to 1 (choice mode always fixes quantity 1), and >20 is
@@ -60,9 +66,28 @@ export function previewGiftMergeSelection(
     }
     const previous = existingByKey.get(candidate.key);
     const quantity = mode === "choice" ? 1 : previous?.quantity ?? 1;
-    const item = previewGiftItemFromCandidate(candidate, quantity, options.fixtureAllowed === true);
+    let item = previewGiftItemFromCandidate(candidate, quantity, options.fixtureAllowed === true);
     if (!item) return { ok: false, code: "gift-candidate-invalid", key: candidate.key };
-    if (!previous) added += 1;
+    if (previous) {
+      // The modal refreshes catalog metadata, not the persisted row or the owner's reference choice.
+      // A bundle key includes its revision; an actual revision change is a new selection.
+      if (previewGiftItemKey(previous) !== candidate.key || previous.sellerId.toLowerCase() !== item.sellerId.toLowerCase())
+        return { ok: false, code: "gift-candidate-invalid", key: candidate.key };
+      if (item.kind === "bundle" && bundleCompositionIdentity(previous) !== bundleCompositionIdentity(item))
+        return { ok: false, code: "gift-candidate-invalid", key: candidate.key };
+      const { referenceOfferId: _candidateReference, ...refreshed } = item;
+      item = {
+        ...refreshed,
+        ...(previous.rowId !== undefined ? { rowId: previous.rowId } : {}),
+        ...(item.kind === "bundle" && previous.referenceOfferId !== undefined ? { referenceOfferId: previous.referenceOfferId } : {}),
+      };
+    } else {
+      added += 1;
+    }
+    const reference = item.referenceOfferId;
+    if (item.kind === "bundle" && reference
+        && !item.components?.some(component => component.offerId.toLowerCase() === reference.toLowerCase()))
+      return { ok: false, code: "gift-candidate-invalid", key: candidate.key };
     next.push(item);
   }
   // Preserve committed order for retained rows, then append new rows in modal order.
