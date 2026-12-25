@@ -7,7 +7,7 @@ import { loadSellerParticipationScopePage } from "../seller-participation-api";
 import type { RegistryLocaleDefinition } from "../../../lib/i18n/registry-locale-model";
 import {
   formatSellerParticipationDate,
-  sellerParticipationMessagesFor,
+  formatSellerParticipationMinor as minor,
   type SellerParticipationMessages,
 } from "../../../lib/i18n/seller-participation-messages";
 import type {
@@ -41,15 +41,6 @@ function bps(value: number | null | undefined, culture: string): string {
 function qty(value: number | null | undefined, culture: string): string {
   if (value == null) return "—";
   return new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(value);
-}
-
-// The frozen document has minor units but no frozen currency scale. Never guess
-// the economic commitment from the browser's currency table.
-function minor(value: number | null | undefined, currency: string, culture: string): string {
-  if (value == null) return "—";
-  const m = sellerParticipationMessagesFor(culture);
-  if (!Number.isSafeInteger(value)) return m.termsConditionMissing;
-  return `${value.toLocaleString(culture)} ${currency} (${m.termsMinorUnits})`;
 }
 
 function exactQuantity(value: number | null, echo: string | null, culture: string): string {
@@ -145,7 +136,7 @@ function GiftRows({ rows, currency, culture, m }: { rows: SellerParticipationGif
   );
 }
 
-function Caps({ caps, currency, culture, m }: { caps: SellerParticipationBenefitCap[]; currency: string; culture: string; m: SellerParticipationMessages }) {
+function Caps({ caps, currency, culture, m, currencyScale }: { caps: SellerParticipationBenefitCap[]; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
   if (caps.length === 0) return null;
   return (
     <div className="mt-2">
@@ -156,7 +147,7 @@ function Caps({ caps, currency, culture, m }: { caps: SellerParticipationBenefit
             {cap.unit === "money" ? m.termsMoneyCap : cap.unit === "quantity" ? m.termsQuantityCap : cap.unit === "points" ? m.termsPointsCap : m.termsCountCap}:{" "}
             {!cap.complete ? m.termsConditionMissing : cap.unit === "quantity"
               ? cap.quantityAmount === null ? m.termsUnlimited : cap.quantityAmountExact
-              : cap.capAmount === null ? m.termsUnlimited : cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
+              : cap.capAmount === null ? m.termsUnlimited : cap.unit === "money" ? minor(cap.capAmount, currency, culture, currencyScale) : qty(cap.capAmount, culture)}
           </li>
         ))}
       </ul>
@@ -164,7 +155,7 @@ function Caps({ caps, currency, culture, m }: { caps: SellerParticipationBenefit
   );
 }
 
-function TierCaps({ caps, currency, culture, m }: { caps: SellerParticipationTierCap[]; currency: string; culture: string; m: SellerParticipationMessages }) {
+function TierCaps({ caps, currency, culture, m, currencyScale }: { caps: SellerParticipationTierCap[]; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
   if (caps.length === 0) return null;
   return (
     <div className="mt-1">
@@ -173,9 +164,9 @@ function TierCaps({ caps, currency, culture, m }: { caps: SellerParticipationTie
         {caps.map((cap) => (
           <li key={cap.capId} className="text-sm">
             {cap.unit === "money" ? m.termsMoneyCap : cap.unit === "points" ? m.termsPointsCap : m.termsCountCap}:{" "}
-            {cap.capAmount === null ? m.termsUnlimited : cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
-            {" · "}{cap.targetKind === "gift" ? m.termsTierGifts : m.termsComponents}
-            {" · "}<bdi className="font-mono text-xs">{cap.tierGiftId ?? cap.componentId ?? "—"}</bdi>
+            {cap.capAmount === null ? m.termsUnlimited : cap.unit === "money" ? minor(cap.capAmount, currency, culture, currencyScale) : qty(cap.capAmount, culture)}
+            {" · "}{cap.targetKind === "gift_row" ? m.termsTierGifts : cap.targetKind === "aggregate" ? m.termsAggregateCap : m.termsComponents}
+            {cap.targetKind !== "aggregate" ? <>{" · "}<bdi className="font-mono text-xs">{cap.tierGiftId ?? cap.componentId ?? "—"}</bdi></> : null}
           </li>
         ))}
       </ul>
@@ -183,9 +174,9 @@ function TierCaps({ caps, currency, culture, m }: { caps: SellerParticipationTie
   );
 }
 
-function TierDetails({ tier, currency, culture, m }: { tier: SellerParticipationTier; currency: string; culture: string; m: SellerParticipationMessages }) {
+function TierDetails({ tier, currency, culture, m, currencyScale }: { tier: SellerParticipationTier; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
   const range = tier.basis === "spend"
-    ? `${minor(tier.spendFromMinor, currency, culture)} — ${tier.spendToMinor != null ? minor(tier.spendToMinor, currency, culture) : "∞"}`
+    ? `${minor(tier.spendFromMinor, currency, culture, currencyScale)} — ${tier.spendToMinor != null ? minor(tier.spendToMinor, currency, culture, currencyScale) : "∞"}`
     : `${exactQuantity(tier.quantityFrom, tier.quantityFromExact, culture)} — ${tier.quantityTo != null ? exactQuantity(tier.quantityTo, tier.quantityToExact, culture) : "∞"}`;
   return (
     <li className="rounded-lg border border-gray-100 p-2">
@@ -202,7 +193,7 @@ function TierDetails({ tier, currency, culture, m }: { tier: SellerParticipation
               <li key={component.componentId} className="text-sm">
                 {component.componentKind === "percentage"
                   ? `${m.termsPercent}: ${bps(component.percentageBps, culture)}`
-                  : `${m.termsAmount}: ${minor(component.amountMinor, currency, culture)}`}
+                  : `${m.termsAmount}: ${minor(component.amountMinor, currency, culture, currencyScale)}`}
               </li>
             ))}
           </ul>
@@ -214,12 +205,12 @@ function TierDetails({ tier, currency, culture, m }: { tier: SellerParticipation
           <GiftRows rows={tier.gifts} currency={currency} culture={culture} m={m} />
         </div>
       ) : null}
-      <TierCaps caps={tier.caps} currency={currency} culture={culture} m={m} />
+      <TierCaps caps={tier.caps} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
     </li>
   );
 }
 
-function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerParticipationBenefit; currency: string; culture: string; m: SellerParticipationMessages }) {
+function BenefitDetails({ benefit, currency, culture, m, currencyScale }: { benefit: SellerParticipationBenefit; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
   const tiered = benefit.form === "tiered";
   return (
     <li className="rounded-xl border border-gray-100 bg-gray-50/50 p-3">
@@ -237,7 +228,7 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
         ) : null}
         {benefit.family === "fixed_amount_off" ? (
           <>
-            <Row label={m.termsAmount}>{minor(benefit.amountMinor ?? benefit.tiers[0]?.components[0]?.amountMinor, currency, culture)}</Row>
+            <Row label={m.termsAmount}>{minor(benefit.amountMinor ?? benefit.tiers[0]?.components[0]?.amountMinor, currency, culture, currencyScale)}</Row>
             {benefit.fixedMode ? (
               <Row label={m.termsComponents}>
                 {benefit.fixedMode === "per_unit" ? m.termsFixedPerUnit : benefit.fixedMode === "repeating_combination" ? m.termsFixedRepeatingCombination : m.termsFixedTotal}
@@ -250,10 +241,10 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
         {benefit.family === "set_price" ? (
           <>
             {benefit.setPriceScopeMode === "items" ? <Row label={m.termsSpecialPrice}>{m.termsItemsMatrix}</Row> : null}
-            {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture)}</Row> : null}
+            {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture, currencyScale)}</Row> : null}
             {benefit.setPriceTargets.map((target) => (
               <div key={target.targetId} className="text-sm">
-                {m.termsSpecialPrice}: {minor(target.specialPriceMinor, target.currency || currency, culture)}
+                {m.termsSpecialPrice}: {minor(target.specialPriceMinor, target.currency || currency, culture, !target.currency || target.currency === currency ? currencyScale : null)}
                 {" · "}
                 <span className="font-mono text-xs">{target.offerId}</span>
               </div>
@@ -271,7 +262,7 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
             {benefit.family === "gift_choice" ? (
               <>
                 <Row label={m.termsChooseCount}>{qty(benefit.chooseNCount ?? benefit.chooseCount, culture)}</Row>
-                {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture)}</Row> : null}
+                {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture, currencyScale)}</Row> : null}
               </>
             ) : null}
             <GiftRows rows={benefit.giftItems} currency={currency} culture={culture} m={m} />
@@ -281,7 +272,7 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
           <>
             {benefit.shippingDiscountKind === "free" ? <Row label={m.termsShippingFree}>✓</Row> : null}
             {benefit.shippingDiscountKind === "percentage" ? <Row label={m.termsShippingPercentage}>{bps(benefit.shippingPercentageBps, culture)}</Row> : null}
-            {benefit.shippingDiscountKind === "fixed" ? <Row label={m.termsShippingFixed}>{minor(benefit.shippingAmountMinor, currency, culture)}</Row> : null}
+            {benefit.shippingDiscountKind === "fixed" ? <Row label={m.termsShippingFixed}>{minor(benefit.shippingAmountMinor, currency, culture, currencyScale)}</Row> : null}
             <Row label={m.termsShippingMethods}>
               {benefit.shippingMethodScope === "all" ? m.termsShippingScopeAll : m.termsShippingScopeSelected}
             </Row>
@@ -298,7 +289,7 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
               <Row label={m.termsCreditPercentage}>{bps(benefit.creditPercentageBps, culture)}</Row>
             ) : null}
             {benefit.creditKind === "fixed" || benefit.creditAmountMinor != null ? (
-              <Row label={m.termsCreditFixed}>{minor(benefit.creditAmountMinor, currency, culture)}</Row>
+              <Row label={m.termsCreditFixed}>{minor(benefit.creditAmountMinor, currency, culture, currencyScale)}</Row>
             ) : null}
             {benefit.creditExpiryDays != null ? (
               <Row label={m.termsCreditExpiryDays}>{qty(benefit.creditExpiryDays, culture)}</Row>
@@ -311,7 +302,7 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
               <Row label={m.termsLoyaltyFixed}>{qty(benefit.loyaltyFixedPoints, culture)}</Row>
             ) : null}
             {benefit.loyaltyIncrementMinor != null ? (
-              <Row label={m.termsLoyaltyIncrement}>{minor(benefit.loyaltyIncrementMinor, currency, culture)}</Row>
+              <Row label={m.termsLoyaltyIncrement}>{minor(benefit.loyaltyIncrementMinor, currency, culture, currencyScale)}</Row>
             ) : null}
             {benefit.loyaltyPointsPerIncrement != null ? (
               <Row label={m.termsLoyaltyPointsPerIncrement}>{qty(benefit.loyaltyPointsPerIncrement, culture)}</Row>
@@ -342,21 +333,21 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
           </p>
           <ul className="space-y-2">
             {benefit.tiers.map((tier) => (
-              <TierDetails key={tier.tierId} tier={tier} currency={currency} culture={culture} m={m} />
+              <TierDetails key={tier.tierId} tier={tier} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
             ))}
           </ul>
         </div>
       ) : null}
-      <Caps caps={benefit.caps} currency={currency} culture={culture} m={m} />
+      <Caps caps={benefit.caps} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
     </li>
   );
 }
 
-function LimitsDetails({ limits, currency, culture, m }: { limits: SellerParticipationLimits; currency: string; culture: string; m: SellerParticipationMessages }) {
+function LimitsDetails({ limits, currency, culture, m, currencyScale }: { limits: SellerParticipationLimits; currency: string; culture: string; m: SellerParticipationMessages; currencyScale: number | null }) {
   return (
     <dl className="space-y-1">
       <Row label={m.termsBudgetLimited}>
-        {limits.budgetMode === "unlimited" ? m.termsBudgetUnlimited : minor(limits.budgetCapMinor, currency, culture)}
+        {limits.budgetMode === "unlimited" ? m.termsBudgetUnlimited : minor(limits.budgetCapMinor, currency, culture, currencyScale)}
       </Row>
       {limits.maxCampaignOrders != null ? <Row label={m.termsMaxOrders}>{qty(limits.maxCampaignOrders, culture)}</Row> : null}
       {limits.maxUsesPerCustomer != null ? (
@@ -365,7 +356,7 @@ function LimitsDetails({ limits, currency, culture, m }: { limits: SellerPartici
         </Row>
       ) : null}
       {limits.maxMonetaryPerOrderMinor != null ? (
-        <Row label={m.termsMaxPerOrder}>{minor(limits.maxMonetaryPerOrderMinor, currency, culture)}</Row>
+        <Row label={m.termsMaxPerOrder}>{minor(limits.maxMonetaryPerOrderMinor, currency, culture, currencyScale)}</Row>
       ) : null}
       <Row label={limits.claimPolicy === "code" ? m.termsClaimCode : m.termsClaimAuto}>
         {limits.claimPolicy === "code" && limits.couponCode ? <span className="font-mono">{limits.couponCode}</span> : "✓"}
@@ -379,7 +370,7 @@ function LimitsDetails({ limits, currency, culture, m }: { limits: SellerPartici
                 {partyLabel(limit.funderKind, m)}
                 {limit.partyId ? <span className="font-mono text-xs"> · {limit.partyId}</span> : null}
                 {" · "}
-                {minor(limit.capMinor, currency, culture)}
+                {minor(limit.capMinor, currency, culture, currencyScale)}
               </li>
             ))}
           </ul>
@@ -545,6 +536,7 @@ function ConditionsDetails({ conditions, m, culture }: { conditions: SellerParti
 
 export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, requestId }: Props) {
   const currency = terms.currency || terms.document.currency;
+  const currencyScale = terms.currencyDecimalPlaces ?? null;
   const culture = locale.culture;
   return (
     <section
@@ -573,7 +565,7 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
         ) : (
           <ul className="mt-2 space-y-2">
             {terms.document.benefits.map((benefit) => (
-              <BenefitDetails key={benefit.benefitId} benefit={benefit} currency={currency} culture={culture} m={m} />
+              <BenefitDetails key={benefit.benefitId} benefit={benefit} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
             ))}
           </ul>
         )}
@@ -615,7 +607,7 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
         <div className="mt-4">
           <h4 className="text-sm font-semibold text-gray-800">{m.termsLimits}</h4>
           <div className="mt-2">
-            <LimitsDetails limits={terms.document.limits} currency={currency} culture={culture} m={m} />
+            <LimitsDetails limits={terms.document.limits} currency={currency} currencyScale={currencyScale} culture={culture} m={m} />
           </div>
         </div>
       ) : null}

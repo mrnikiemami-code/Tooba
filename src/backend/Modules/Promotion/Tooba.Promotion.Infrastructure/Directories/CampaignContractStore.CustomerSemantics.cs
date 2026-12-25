@@ -45,7 +45,7 @@ internal sealed partial class CampaignContractStore
     // PrepareGiftCommitments returns rows in existing benefit/tier/gift authoring order. Compare
     // exact verified obligation and funding amounts, not generated commitment/allocation IDs.
     private static string CompareFrozenCommitmentTerms(string authored,
-        IReadOnlyList<CampaignGiftCommitment> commitments, IReadOnlyList<CampaignGiftCommitmentShare> shares)
+        IReadOnlyList<CampaignGiftCommitment> commitments, IReadOnlyList<CampaignGiftCommitmentShare> shares, int? currencyScale)
     {
         var byCommitment = shares.ToLookup(s => s.CommitmentId);
         var rows = commitments.Select(row => new
@@ -60,6 +60,6 @@ internal sealed partial class CampaignContractStore
             }).ToArray(),
         }).ToArray();
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            "frozen-terms-semantic-v1|" + authored + "|" + JsonSerializer.Serialize(rows)))).ToLowerInvariant();
+            "frozen-terms-semantic-v1|" + authored + "|" + (currencyScale?.ToString(CultureInfo.InvariantCulture) ?? "-") + "|" + JsonSerializer.Serialize(rows)))).ToLowerInvariant();
     }
 }

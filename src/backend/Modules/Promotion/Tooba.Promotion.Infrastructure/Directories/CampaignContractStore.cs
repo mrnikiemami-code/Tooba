@@ -123,7 +123,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
-                document, metadata.Groups, metadata.Conditions, metadata.ConditionSemanticFingerprint, metadata.SemanticTermsFingerprint);
+                document, metadata.Groups, metadata.Conditions, metadata.ConditionSemanticFingerprint, metadata.SemanticTermsFingerprint,
+                metadata.CurrencyDecimalPlaces);
             if (readTx is not null) await readTx.CommitAsync(token);
             return terms;
         }
@@ -414,6 +415,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             string? conditionSemanticFingerprint = null;
             string? semanticScope = null;
             string? semanticTermsFingerprint = null;
+            int? frozenCurrencyScale = null;
             if (nextStatus == CampaignContractLifecycles.Confirmed && RequiresSellerParticipation(campaign))
             {
                 var ruleSemantics = await ReadConditionSemanticFingerprintAsync(campaign.CampaignId, token);
@@ -439,8 +441,11 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 var references = await ValidateFrozenReferencesAsync(revision, document, token);
                 (giftCommitments, giftCommitmentShares) = await PrepareGiftCommitmentsAsync(revision,
                     campaign, document, references, now, token);
+                if (RequiresSellerParticipation(campaign))
+                    frozenCurrencyScale = giftCommitments.FirstOrDefault()?.CurrencyDecimalPlaces
+                        ?? await ReadActiveCurrencyScaleAsync(revision.Currency, token);
                 if (semanticTermsFingerprint is not null)
-                    semanticTermsFingerprint = CompareFrozenCommitmentTerms(semanticTermsFingerprint, giftCommitments, giftCommitmentShares);
+                    semanticTermsFingerprint = CompareFrozenCommitmentTerms(semanticTermsFingerprint, giftCommitments, giftCommitmentShares, frozenCurrencyScale);
                 if (RequiresSellerParticipation(campaign))
                 {
                     var responseDeadline = revision.ParticipationDeadline!.Value;
@@ -449,7 +454,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                         references, persistedScope, token);
                     var frozenConditions = await FreezeConditionProductLabelsAsync(persistedScope.Conditions, token);
                     await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
-                        persistedScope.Groups, frozenConditions, token, conditionSemanticFingerprint, semanticTermsFingerprint);
+                        persistedScope.Groups, frozenConditions, token, conditionSemanticFingerprint, semanticTermsFingerprint, frozenCurrencyScale);
                     // Confirmation binds consent to the frozen contract revision number, deadline, terms
                     // fingerprint and the server-resolved recipient set; the browser supplies none of them.
                     campaign.ConfirmContract(expectedRevision, revision.RevisionNumber, responseDeadline,
@@ -1788,11 +1793,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             throw ConfirmRejected();
 
         // Read the active scale from the Pricing-owned registry, never locale/ISO guesses.
-        if (currencyReferences is null) throw ConfirmRejected();
-        var configured = await currencyReferences.ListActiveAsync(token);
-        var matched = configured.Where(row => string.Equals(row.Code, currency, StringComparison.Ordinal)).ToArray();
-        if (matched.Length != 1 || matched[0].DecimalPlaces is < 0 or > 4) throw ConfirmRejected();
-        var decimalPlaces = matched[0].DecimalPlaces;
+        var decimalPlaces = await ReadActiveCurrencyScaleAsync(currency, token) ?? throw ConfirmRejected();
 
         var quotes = new Dictionary<Guid, PriceQuote>();
         var byChannel = new Dictionary<SalesChannel, SortedSet<Guid>>();
@@ -1862,6 +1863,15 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             }
         }
         return (headers, shares);
+    }
+
+    private async Task<int?> ReadActiveCurrencyScaleAsync(string currency, CancellationToken token)
+    {
+        if (currencyReferences is null) return null;
+        var configured = await currencyReferences.ListActiveAsync(token);
+        var matched = configured.Where(row => string.Equals(row.Code, currency, StringComparison.Ordinal)).ToArray();
+        return matched.Length == 1 && matched[0].DecimalPlaces is >= 0 and <= 4
+            ? matched[0].DecimalPlaces : null;
     }
 
     private static long ToMinorUnits(decimal amount, int decimalPlaces)

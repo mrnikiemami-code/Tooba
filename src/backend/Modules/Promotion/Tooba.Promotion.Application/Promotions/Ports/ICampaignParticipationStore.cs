@@ -65,7 +65,7 @@ public sealed record CampaignParticipationTerms(
     string TermsFingerprint, CampaignContractDocument Document,
     IReadOnlyList<CampaignParticipationScopeGroup> ItemScope,
     CampaignParticipationConditionSummary Conditions, string? ConditionSemanticFingerprint = null,
-    string? SemanticTermsFingerprint = null);
+    string? SemanticTermsFingerprint = null, int? CurrencyDecimalPlaces = null);
 
 /// <summary>One seller inbox row for the authenticated recipient.</summary>
 public sealed record SellerParticipationInboxRow(

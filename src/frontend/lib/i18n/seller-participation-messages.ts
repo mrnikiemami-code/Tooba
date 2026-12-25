@@ -121,6 +121,7 @@ export type SellerParticipationMessages = {
   termsComponents: string;
   termsTierGifts: string;
   termsTierCaps: string;
+  termsAggregateCap: string;
   termsCreditPercentage: string;
   termsCreditFixed: string;
   termsCreditExpiryDays: string;
@@ -287,6 +288,7 @@ const fa: SellerParticipationMessages = {
   termsComponents: "اجزا",
   termsTierGifts: "هدایای پله",
   termsTierCaps: "سقف پله",
+  termsAggregateCap: "سقف تجمیعی",
   termsCreditPercentage: "بازگشت نقدی درصدی",
   termsCreditFixed: "بازگشت نقدی مبلغ ثابت",
   termsCreditExpiryDays: "اعتبار (روز)",
@@ -451,6 +453,7 @@ const en: SellerParticipationMessages = {
   termsComponents: "Components",
   termsTierGifts: "Tier gifts",
   termsTierCaps: "Tier caps",
+  termsAggregateCap: "Aggregate cap",
   termsCreditPercentage: "Percentage cashback",
   termsCreditFixed: "Fixed cashback",
   termsCreditExpiryDays: "Validity (days)",
@@ -604,6 +607,7 @@ const ru: SellerParticipationMessages = {
   termsComponents: "Компоненты",
   termsTierGifts: "Подарки ступени",
   termsTierCaps: "Лимиты ступени",
+  termsAggregateCap: "Совокупный лимит",
   termsCreditPercentage: "Процентный кешбэк",
   termsCreditFixed: "Фиксированный кешбэк",
   termsCreditExpiryDays: "Срок действия (дней)",
@@ -690,4 +694,22 @@ export function formatSellerParticipationDate(
     year: "numeric", month: "2-digit", day: "2-digit",
     ...(includeTime ? { hour: "2-digit", minute: "2-digit", timeZoneName: "short" } as const : {}),
   }).format(date);
+}
+
+/** Exact minor-unit display using the frozen scale; never infer scale from browser currency tables. */
+export function formatSellerParticipationMinor(value: number | null | undefined, currency: string,
+  culture: string, scale: number | null = null): string {
+  if (value == null) return "—";
+  const m = sellerParticipationMessagesFor(culture);
+  if (!Number.isSafeInteger(value) || value < 0) return m.termsConditionMissing;
+  if (scale === null || !Number.isSafeInteger(scale) || scale < 0 || scale > 4)
+    return `${value.toLocaleString(culture)} ${currency} (${m.termsMinorUnits})`;
+  if (scale === 0) return `${value.toLocaleString(culture)} ${currency}`;
+  const digits = String(value).padStart(scale + 1, "0");
+  const whole = Number(digits.slice(0, -scale));
+  const digitFormat = new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat(culture, { minimumFractionDigits: 1 })
+    .formatToParts(1.1).find(part => part.type === "decimal")?.value ?? ".";
+  const fraction = [...digits.slice(-scale)].map(digit => digitFormat.format(Number(digit))).join("");
+  return `${whole.toLocaleString(culture)}${decimal}${fraction} ${currency}`;
 }

@@ -228,6 +228,8 @@ export interface SellerParticipationConditionSummary {
 }
 
 export interface SellerParticipationTerms {
+  /** Scale frozen by Pricing at confirmation; absent for historical letters. */
+  currencyDecimalPlaces?: number | null;
   revisionId: string;
   revisionNumber: number;
   lifecycle: string;
@@ -583,7 +585,10 @@ function mapTerms(value: unknown): SellerParticipationTerms | null {
     scope.push({ kind, ids, selections });
   }
   if (scope.reduce((sum, group) => sum + group.ids.length, 0) > 20) return null;
+  const scale = readProp(item, "currencyDecimalPlaces", "CurrencyDecimalPlaces");
+  if (scale != null && (typeof scale !== "number" || !Number.isSafeInteger(scale) || scale < 0 || scale > 4)) return null;
   return {
+    currencyDecimalPlaces: typeof scale === "number" ? scale : null,
     revisionId: asString(readProp(item, "revisionId", "RevisionId")),
     revisionNumber: asNumber(readProp(item, "revisionNumber", "RevisionNumber")),
     lifecycle: asString(readProp(item, "lifecycle", "Lifecycle")),
@@ -643,6 +648,23 @@ export function mapSellerParticipationInbox(payload: unknown): SellerParticipati
   };
 }
 
+// A number already rounded by JSON cannot be represented as exact money. Block
+// acceptance when an authored monetary field is outside the safe wire range.
+function safeMonetaryTerms(document: SellerParticipationTermsDocument): boolean {
+  const safe = (value: number | null) => value === null || (Number.isSafeInteger(value) && value >= 0);
+  const cap = (item: { unit: string; capAmount: number | null }) => item.unit !== "money" || safe(item.capAmount);
+  const benefits = document.benefits.every(benefit =>
+    [benefit.amountMinor, benefit.bundlePriceMinor, benefit.shippingAmountMinor,
+      benefit.creditAmountMinor, benefit.loyaltyIncrementMinor].every(safe)
+    && benefit.setPriceTargets.every(target => safe(target.specialPriceMinor))
+    && benefit.caps.every(cap)
+    && benefit.tiers.every(tier => [tier.spendFromMinor, tier.spendToMinor].every(safe)
+      && tier.components.every(component => safe(component.amountMinor)) && tier.caps.every(cap)));
+  const limits = document.limits;
+  return benefits && (limits === null || (safe(limits.budgetCapMinor) && safe(limits.maxMonetaryPerOrderMinor)
+    && limits.funderLimits.every(limit => safe(limit.capMinor))));
+}
+
 export function mapSellerParticipationLetter(payload: unknown): SellerParticipationLetter | null {
   if (!payload || typeof payload !== "object") return null;
   const item = payload as Record<string, unknown>;
@@ -656,7 +678,7 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete),
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete) && safeMonetaryTerms(terms.document),
     terms,
     termsStale,
   };

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { formatSellerParticipationMinor } from "../../lib/i18n/seller-participation-messages.ts";
 import {
   formatParticipationRole,
   formatParticipationStatus,
@@ -185,4 +186,21 @@ test("F06 separate physical and money caps preserve exact quantity, zero, unlimi
   assert.equal(make(null, null)?.canAccept, true);
   assert.equal(make(2.500001, "2.500002")?.canAccept, false);
   assert.equal(make(0, "0", "invalid")?.canAccept, false);
+});
+
+test("frozen currency scale formats exact minor amounts without locale inference", () => {
+  assert.equal(formatSellerParticipationMinor(1234, "KWD", "en-US", 3), "1.234 KWD");
+  assert.equal(formatSellerParticipationMinor(9007199254740991, "USD", "en-US", 2), "90,071,992,547,409.91 USD");
+  assert.equal(formatSellerParticipationMinor(1234, "IRR", "en-US", 0), "1,234 IRR");
+  assert.match(formatSellerParticipationMinor(1234, "KWD", "en-US"), /stored minor units/);
+  const make = (scale: number, capAmount: number) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "KWD", currencyDecimalPlaces: scale,
+      itemScope: [], conditions: { mode: "all_items" },
+      document: { benefits: [{ benefitId: "b1", caps: [{ benefitId: "b1", unit: "money", capAmount }] }] } },
+  });
+  assert.equal(make(3, 1234)?.terms?.currencyDecimalPlaces, 3);
+  assert.equal(make(3, 1234)?.canAccept, true);
+  assert.equal(make(3, Number.MAX_SAFE_INTEGER + 1)?.canAccept, false);
+  assert.equal(make(5, 1234)?.terms, null);
 });

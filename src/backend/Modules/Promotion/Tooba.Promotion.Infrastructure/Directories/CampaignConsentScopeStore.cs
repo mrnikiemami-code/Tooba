@@ -16,12 +16,13 @@ internal static class CampaignConsentScopeStore
     internal sealed record Metadata(IReadOnlyList<CampaignParticipationScopeGroup> Groups,
         CampaignParticipationConditionSummary Conditions,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ConditionSemanticFingerprint = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SemanticTermsFingerprint = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SemanticTermsFingerprint = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CurrencyDecimalPlaces = null);
 
     internal static async Task FreezeAsync(PromotionDbContext db, CampaignContractRevision revision,
         string scopeMaterial, IReadOnlyList<CampaignParticipationScopeGroup> groups,
         CampaignParticipationConditionSummary conditions, CancellationToken token, string? conditionSemanticFingerprint = null,
-        string? semanticTermsFingerprint = null)
+        string? semanticTermsFingerprint = null, int? currencyDecimalPlaces = null)
     {
         if (db.Database.IsRelational() && db.Database.CurrentTransaction is null) throw Conflict();
         if (groups.Sum(g => g.Ids.Count) > 20
@@ -33,7 +34,7 @@ internal static class CampaignConsentScopeStore
         if (!HasCompleteConditions(conditions, scopeMaterial, revision.Currency)) throw Conflict();
         var revisionId = revision.RevisionId;
         var header = CampaignConsentScopeSnapshot.Create(revisionId, revision.TermsFingerprint,
-            scopeMaterial, JsonSerializer.Serialize(new Metadata(groups, conditions, conditionSemanticFingerprint, semanticTermsFingerprint)));
+            scopeMaterial, JsonSerializer.Serialize(new Metadata(groups, conditions, conditionSemanticFingerprint, semanticTermsFingerprint, currencyDecimalPlaces)));
         db.Add(header);
         await db.SaveChangesAsync(token);
 
