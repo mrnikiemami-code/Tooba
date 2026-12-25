@@ -119,6 +119,12 @@ public sealed class CampaignParticipationStoreTests
             .OrderBy(x => x.SellerPartyId).ToArrayAsync();
         Assert.Equal(2, requests.Length);
         Assert.Equal([SellerA, SellerB], requests.Select(x => x.SellerPartyId).OrderBy(x => x).ToArray());
+        var frozen = await db.Set<CampaignConsentScopeSnapshot>().AsNoTracking().SingleAsync();
+        Assert.Equal(draft.RevisionId!.Value, frozen.RevisionId);
+        Assert.Equal(confirmed.Snapshot.TermsFingerprint, frozen.TermsFingerprint);
+        var frozenMember = await db.Set<CampaignConsentScopeMember>().AsNoTracking().SingleAsync();
+        Assert.Equal(frozen.RevisionId, frozenMember.RevisionId);
+        Assert.Equal(Offer, frozenMember.ReferenceId);
         Assert.All(requests, request =>
         {
             Assert.Equal(draft.RevisionNumber, request.CampaignRevision);

@@ -373,7 +373,9 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             var now = Canonical(clock.UtcNow);
             var advancingTerms = nextStatus is CampaignContractLifecycles.Confirmed
                 or CampaignContractLifecycles.Published or CampaignContractLifecycles.Active;
-            var document = await ReadDocumentAsync(revision, token, verifyFingerprint: advancingTerms);
+            var verifiedScopeMaterial = advancingTerms ? await BuildScopeMaterialAsync(revision.CampaignId, token) : null;
+            var document = await ReadDocumentAsync(revision, token, verifyFingerprint: advancingTerms,
+                verifiedScopeMaterial: verifiedScopeMaterial);
             var participationConfirmation = false;
             List<CampaignGiftCommitment>? giftCommitments = null;
             List<CampaignGiftCommitmentShare>? giftCommitmentShares = null;
@@ -387,8 +389,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 if (RequiresSellerParticipation(campaign))
                 {
                     var responseDeadline = revision.ParticipationDeadline!.Value;
+                    var persistedScope = await BuildPersistedScopeAsync(campaign, token);
                     var recipients = await ResolveParticipationRecipientsAsync(campaign, revision, document,
-                        references, token);
+                        references, persistedScope, token);
+                    await CampaignConsentScopeStore.FreezeAsync(db, revision, verifiedScopeMaterial!,
+                        persistedScope.Groups, persistedScope.Conditions, token);
                     // Confirmation binds consent to the frozen contract revision number, deadline, terms
                     // fingerprint and the server-resolved recipient set; the browser supplies none of them.
                     campaign.ConfirmContract(expectedRevision, revision.RevisionNumber, responseDeadline,
@@ -618,9 +623,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     // gift suppliers; a browser-supplied recipient list or scope digest is never trusted.
     private async Task<SortedDictionary<Guid, SortedSet<string>>> ResolveParticipationRecipientsAsync(
         CommercialCampaign campaign, CampaignContractRevision revision, CampaignContractDocument document,
-        ResolvedReferences references, CancellationToken token)
+        ResolvedReferences references, PersistedScope persisted, CancellationToken token)
     {
-        var persisted = await BuildPersistedScopeAsync(campaign, token);
         IReadOnlyList<Guid> selling;
         try
         {
@@ -1140,7 +1144,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     }
 
     private async Task<CampaignContractDocument> ReadDocumentAsync(CampaignContractRevision revision,
-        CancellationToken token, bool verifyFingerprint = false)
+        CancellationToken token, bool verifyFingerprint = false, string? verifiedScopeMaterial = null)
     {
         var revisionId = revision.RevisionId;
         var benefits = await db.Set<CampaignBenefit>().AsNoTracking().Where(x => x.RevisionId == revisionId)
@@ -1180,7 +1184,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             .Where(x => x.RevisionId == revisionId).OrderBy(x => x.LimitId).ToArrayAsync(token);
         if (verifyFingerprint)
         {
-            var scopeMaterial = await BuildScopeMaterialAsync(revision.CampaignId, token);
+            var scopeMaterial = verifiedScopeMaterial ?? await BuildScopeMaterialAsync(revision.CampaignId, token);
             var current = CampaignContractFingerprint.Compute(scopeMaterial, revision, benefits, giftItems,
                 targetItems, comboItems, shippingMethods, tiers, tierComponents, tierGifts, plans, allocations,
                 valuations, limits, benefitCaps, tierCaps, funderLimits);

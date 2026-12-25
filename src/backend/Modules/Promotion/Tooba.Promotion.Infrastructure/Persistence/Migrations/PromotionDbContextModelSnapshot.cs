@@ -1067,6 +1067,26 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignConsentScopeMember", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<Guid>("SelectionSetId").HasColumnType("uuid").HasColumnName("selection_set_id");
+                    b.Property<Guid>("ReferenceId").HasColumnType("uuid").HasColumnName("reference_id");
+                    b.HasKey("RevisionId", "SelectionSetId", "ReferenceId").HasName("pk_campaign_consent_scope_members");
+                    b.ToTable("campaign_consent_scope_members", "promotion");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignConsentScopeSnapshot", b =>
+                {
+                    b.Property<Guid>("RevisionId").HasColumnType("uuid").HasColumnName("revision_id");
+                    b.Property<string>("TermsFingerprint").IsRequired().HasMaxLength(64)
+                        .HasColumnType("character varying(64)").HasColumnName("terms_fingerprint");
+                    b.Property<string>("ScopeMaterial").IsRequired().HasColumnType("text").HasColumnName("scope_material");
+                    b.Property<string>("MetadataJson").IsRequired().HasColumnType("text").HasColumnName("metadata_json");
+                    b.HasKey("RevisionId").HasName("pk_campaign_consent_scope_snapshots");
+                    b.ToTable("campaign_consent_scope_snapshots", "promotion");
+                });
+
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", b =>
                 {
                     b.Property<Guid>("RevisionId")
@@ -3282,6 +3302,20 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tier_gifts_tier");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignConsentScopeMember", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignConsentScopeSnapshot", null)
+                        .WithMany().HasForeignKey("RevisionId").OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired().HasConstraintName("fk_consent_members_snapshot");
+                });
+
+            modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignConsentScopeSnapshot", b =>
+                {
+                    b.HasOne("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", null)
+                        .WithMany().HasForeignKey("RevisionId").OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired().HasConstraintName("fk_consent_scope_revision");
                 });
 
             modelBuilder.Entity("Tooba.Promotion.Domain.Aggregates.CampaignContractRevision", b =>
