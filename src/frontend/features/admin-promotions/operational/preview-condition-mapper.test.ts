@@ -51,8 +51,10 @@ function toServer(replacement: CampaignConditionReplacementNode): {
     if (node.directReferenceIds && node.directReferenceIds.length > 0) members.set(nodeId, [...node.directReferenceIds]);
     return {
       nodeId, parentNodeId: parentId, depth, sortOrder: 0,
-      nodeKind: node.groupOperator !== null ? "group" : "leaf",
-      groupOperator: node.groupOperator, predicateFact: node.targetFact, comparisonOperator: node.comparisonOperator,
+      nodeKind: node.groupOperator !== null ? "group" : "predicate",
+      groupOperator: node.groupOperator,
+      predicateFact: node.qualifyingQuantity ? "qualifying_quantity" : node.scalar?.fact ?? node.referenceSet?.fact ?? node.targetFact,
+      comparisonOperator: node.qualifyingQuantity?.operator ?? node.scalar?.operator ?? node.referenceSet?.operator ?? node.comparisonOperator,
       includeDescendants: node.includeDescendants, memberCount: node.directReferenceIds?.length ?? 0,
       selectionSetId: null, selectionSetRevision: null, scalar: node.scalar, referenceSet: node.referenceSet,
       qualifyingQuantity: node.qualifyingQuantity,
@@ -208,7 +210,7 @@ test("F06: nested group operators (all/any/not) round-trip through server node v
 test("F06: historical qualifying quantity is readable with a blocking mapping issue", () => {
   const leaf: CampaignConditionReplacementNode = {
     groupOperator: null, targetFact: null, comparisonOperator: null, includeDescendants: false,
-    scalar: null, referenceSet: null, qualifyingQuantity: { referenceKind: "product_id", operator: "gte", value: 2 },
+    scalar: null, referenceSet: null, qualifyingQuantity: { referenceKind: "variant_id", operator: "lt", value: 2 },
   };
   const server = toServer({ ...leaf, groupOperator: "all", qualifyingQuantity: null, children: [leaf] });
   const reversed = fromServerConditionNodeLenient(server.root, server);
@@ -219,6 +221,8 @@ test("F06: historical qualifying quantity is readable with a blocking mapping is
   assert.equal(historical.kind, "predicate");
   if (historical.kind !== "predicate") return;
   assert.equal(historical.ownerCondition?.from, "2");
+  assert.equal(historical.ownerCondition?.operator, "lt");
+  assert.equal(historical.ownerCondition?.itemKind, "variant");
   assert.equal(historical.ownerCondition?.productQuantities, null);
 });
 
@@ -229,5 +233,45 @@ test("F08: a sample-tagged GUID is never admitted to the operational Offer condi
     }))]));
     assert.equal(mapped.ok, false);
     if (!mapped.ok) assert.ok(mapped.issues.some(issue => issue.code === "condition.invalid-target"));
+  }
+});
+
+test("F06: malformed groups, leaf discriminators and operands cannot become editable defaults", () => {
+  const mapped = mapPreviewConditionTree(rootGroup([predicate("p", condition("cartLines", { operator: "gte", from: "3" }))]));
+  assert.ok(mapped.ok);
+  if (!mapped.ok) return;
+  for (const change of [
+    (server: ReturnType<typeof toServer>) => { server.root.groupOperator = "future"; },
+    (server: ReturnType<typeof toServer>) => { server.children.get(ROOT)![0]!.nodeKind = "future"; },
+    (server: ReturnType<typeof toServer>) => { const row = server.children.get(ROOT)![0]!; row.scalar!.operator = "future"; row.comparisonOperator = "future"; },
+    (server: ReturnType<typeof toServer>) => { server.children.get(ROOT)![0]!.scalar!.upperValue = 4; },
+    (server: ReturnType<typeof toServer>) => { server.children.get(ROOT)![0]!.scalar!.historyWindow = "future"; },
+  ]) {
+    const server = toServer(structuredClone(mapped.root));
+    change(server);
+    assert.ok(fromServerConditionNodeLenient(server.root, server).issues.length > 0);
+  }
+});
+
+test("F06: seller first purchase and minute-aligned CLR clocks preserve exact scope and time", () => {
+  const mapped = mapPreviewConditionTree(rootGroup([
+    predicate("seller", condition("firstPurchase", { scope: "seller", seller: ref(OFFER_A), operator: "eq" })),
+    predicate("clock", condition("clock", { startTime: "08:30", endTime: "17:15", operator: "between" })),
+  ]));
+  assert.ok(mapped.ok);
+  if (!mapped.ok) return;
+  assert.equal(mapped.root.children?.[0]?.scalar?.sellerId, OFFER_A);
+  const server = toServer(mapped.root);
+  const clock = server.children.get(ROOT)![1]!.scalar!;
+  clock.timeFrom = "08:30:00";
+  clock.timeTo = "17:15:00";
+  const reversed = fromServerConditionNodeLenient(server.root, server);
+  assert.deepEqual(reversed.issues, []);
+  const again = mapPreviewConditionTree(reversed.tree);
+  assert.ok(again.ok);
+  if (again.ok) {
+    assert.equal(again.root.children?.[0]?.scalar?.sellerId, OFFER_A);
+    assert.equal(again.root.children?.[1]?.scalar?.timeFrom, "08:30");
+    assert.equal(again.root.children?.[1]?.scalar?.timeTo, "17:15");
   }
 });

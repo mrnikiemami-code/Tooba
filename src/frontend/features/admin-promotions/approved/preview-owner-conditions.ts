@@ -221,14 +221,15 @@ export function ownerConditionSummary(value: OwnerCondition, locale: string): st
   const quantityKind=family==="quantity"?(value.type==="qualifyingQuantity"
     ? (Array.isArray(value.productQuantities)
       ? value.productQuantities.map(row => `${row.productName || row.productId}: ${row.quantity ?? (promotionPreviewOwnerText(locale, "unknownValue"))}`).join(" · ")
-      : (promotionPreviewOwnerText(locale, "needsRepairLegacyCondition")))
+      : [promotionPreviewOwnerText(locale, "needsRepairLegacyCondition"),
+          promotionPreviewOwnerText(locale, value.itemKind === "variant" ? "variant2" : "product")].join(" · "))
     : (value.itemKind==="product"?(promotionPreviewOwnerText(locale, "product")):(promotionPreviewOwnerText(locale, "variant2")))):"";
   const references=referenceSummary(value.refs,locale);
   let detail="";
   if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);
   else if(value.type==="clock") detail=[value.startTime,value.endTime].filter(Boolean).join(" – ");
   else if(family==="reference") detail=references;
-  else if(value.type!=="qualifyingQuantity"&&value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
+  else if((value.type!=="qualifyingQuantity"||!Array.isArray(value.productQuantities))&&value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
   const descendants=value.type==="category"&&value.includeDescendants?(promotionPreviewOwnerText(locale, "includingDescendants")):"";
   return [label,scope,history,quantityKind,family==="quantity"&&!value.usesItemScope?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
 }
