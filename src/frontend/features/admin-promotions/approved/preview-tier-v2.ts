@@ -255,8 +255,8 @@ export function previewRepairTierToV2(reward: Extract<PreviewReward, { kind: "qu
           benefits.push({ kind: "percentage", percentageBps: benefit.percentageBps, amountMinor: null, giftOfferId: null, giftQty: null });
         } else if (benefit.kind === "fixed" && benefit.amountMinor !== null && benefit.amountMinor > 0) {
           benefits.push({ kind: "fixed", percentageBps: null, amountMinor: benefit.amountMinor, giftOfferId: null, giftQty: null });
-        } else if (benefit.kind === "gift-pack" && benefit.giftOfferId) {
-          benefits.push({ ...benefit, giftMeta: { ...(benefit.giftMeta ?? { productTitle: benefit.giftOfferId, variantLabel: "", sellerName: "", capability: "pending", authorization: "pending" }) } });
+        } else if (benefit.kind === "gift-pack" && (benefit.giftOfferId || benefit.giftBundleId)) {
+          benefits.push({ ...benefit, giftMeta: { ...(benefit.giftMeta ?? { productTitle: "", variantLabel: "", sellerName: "", capability: "pending", authorization: "pending" }) } });
         }
       }
     } else {

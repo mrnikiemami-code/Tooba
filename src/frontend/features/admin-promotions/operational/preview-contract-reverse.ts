@@ -13,7 +13,7 @@ import type { PreviewClaimPolicy, PreviewLimits } from "../approved/preview-mode
 import type { PreviewLocalizedText } from "../approved/preview-model-base.ts";
 import type { PreviewReward } from "../approved/preview-model-rewards.ts";
 import type { PreviewGiftItem } from "../approved/preview-gift-candidates-base.ts";
-import { previewGiftBundleKey, previewGiftOfferKey, type PreviewGiftBundleComponent } from "../approved/preview-gift-candidates-base.ts";
+import { previewGiftBundleKey, previewGiftOfferKey, type PreviewGiftBundleComponent, type PreviewGiftAuthorization } from "../approved/preview-gift-candidates-base.ts";
 import type { PreviewTierBenefit, PreviewTierRow } from "../approved/preview-model-tiers.ts";
 import type { PreviewFundingAllocationV2, PreviewFundingMode, PreviewFundingPlanV2, PreviewFundingPartyType } from "../approved/preview-funding-model.ts";
 import { PREVIEW_FUNDING_MODES, previewFundingSplitOfPlan } from "../approved/preview-funding-model.ts";
@@ -29,6 +29,8 @@ export type ContractReverseOptions = {
   variantLabelOf?: (offerId: string) => string | null;
   offerQuantityPolicyOf?: (offerId: string) => { quantityPrecision?: number; quantityStep?: number | null } | null;
   offerSellerOf?: (offerId: string) => { sellerId: string; sellerName: string } | null;
+  giftOfferAuthorityOf?: (offerId: string) => PreviewGiftAuthorization;
+  giftBundleAuthorityOf?: (bundleId: string, revision: number, offerId: string | null) => PreviewGiftAuthorization;
   bundleLabelOf?: (bundleId: string, revision?: number) => string;
   bundleSellerOf?: (bundleId: string, revision?: number) => { sellerId: string; sellerName: string } | null;
   bundleComponentsOf?: (bundleId: string, revision: number) => PreviewGiftBundleComponent[] | null;
@@ -105,7 +107,7 @@ function reverseTierRow(basis: "quantity" | "spend", tier: CampaignContractDocum
         giftQuantityMetadataPending: item.quantityMetadataPending, giftSellerId: item.sellerId,
         giftBundleComponents: item.components, giftProvenance: item.provenance,
         giftMeta: { productTitle: item.productTitle, variantLabel: item.variantLabel ?? "",
-          sellerName: item.sellerName, capability: item.capability, authorization: "authorized" },
+          sellerName: item.sellerName, capability: item.capability, authorization: item.authorization === "authorized" ? "authorized" : "pending" },
       });
     } else {
       issues.push({ code: "tier.gift-row-unrepresentable", detail: gift.rowId });
@@ -138,15 +140,15 @@ function reverseGiftItem(
       key: previewGiftOfferKey(offerId),
       rowId: row.rowId,
       offerId,
-      productTitle: options.offerLabelOf?.(offerId) ?? offerId,
+      productTitle: options.offerLabelOf?.(offerId) ?? "",
       variantLabel: options.variantLabelOf?.(offerId) ?? "",
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,
       ...(options.offerQuantityPolicyOf ? { quantityPrecision: quantity?.quantityPrecision ?? null,
-        quantityStep: quantity?.quantityStep ?? null, quantityMetadataPending: quantity?.quantityPrecision === undefined } : {}),
+        quantityStep: quantity?.quantityStep ?? null, quantityMetadataPending: quantity?.quantityPrecision == null } : {}),
       capability: "gift-only",
-      authorization: "authorized",
+      authorization: options.giftOfferAuthorityOf?.(offerId) ?? "authorized",
     };
   }
   if (row.rowKind === "bundle" && row.bundleId && row.bundleRevision) {
@@ -163,12 +165,12 @@ function reverseGiftItem(
       bundleRevision: revision,
       referenceOfferId: normalizeGuid(row.offerId),
       components: options.bundleComponentsOf?.(bundleId, revision) ?? [],
-      productTitle: options.bundleLabelOf?.(bundleId, revision) ?? bundleId,
+      productTitle: options.bundleLabelOf?.(bundleId, revision) ?? "",
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,
       capability: "gift-only",
-      authorization: "authorized",
+      authorization: options.giftBundleAuthorityOf?.(bundleId, revision, normalizeGuid(row.offerId)) ?? "authorized",
     };
   }
   return null;

@@ -1,4 +1,4 @@
-import { bundleCompositionLabel, componentNamesFromOffers } from "../api/campaign-reference-admission.ts";
+import { bundleCompositionLabel, componentNamesFromOffers, referenceOfferEligible, supportedGiftBundle } from "../api/campaign-reference-admission.ts";
 import { bundleReferenceIdentity } from "../api/condition-reference-api.ts";
 /**
  * Operational transport controller for the approved promotion workspace.
@@ -231,7 +231,7 @@ async function readDirectCustomers(
   return result;
 }
 
-function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
+function buildReverseOptions(lookup: ReferenceLookup, currency: string): ContractReverseOptions {
   return {
     offerLabelOf: id => lookup.labelOf(id),
     variantLabelOf: id => lookup.offers.get(id.toLowerCase())?.offer?.variantLabel ?? null,
@@ -245,9 +245,28 @@ function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
       if (!sellerId) return null;
       return { sellerId, sellerName: row.offer?.sellerLabel ?? lookup.labelOf(sellerId) };
     },
+    giftOfferAuthorityOf: id => {
+      const row = lookup.offers.get(id.toLowerCase());
+      if (!row || row.source !== "reference") return "pending";
+      return referenceOfferEligible(row, { purpose: "gift", allowPendingValuation: true }) ? "authorized" : "unauthorized";
+    },
+    giftBundleAuthorityOf: (id, revision, referenceOfferId) => {
+      const row = lookup.bundles.get(bundleReferenceIdentity(id, revision));
+      const bundle = row?.bundle;
+      if (!row || !bundle || row.source !== "reference") return "pending";
+      const components = bundle.components ?? [];
+      if (bundle.bundleRevision !== revision || bundle.currency !== currency || !supportedGiftBundle(row)
+          || !referenceOfferId || !components.some(component =>
+            component.offerId.toLowerCase() === referenceOfferId.toLowerCase())) return "unauthorized";
+      const facts = components.map(component => lookup.offers.get(component.offerId.toLowerCase()));
+      if (facts.some(fact => !fact || fact.source !== "reference")) return "pending";
+      return facts.every(fact => fact && referenceOfferEligible(fact, {
+        purpose: "gift", sellerId: bundle.sellerPartyId, allowPendingValuation: true,
+      })) ? "authorized" : "unauthorized";
+    },
     bundleLabelOf: (id, revision) => {
       const row = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision));
-      return row ? bundleCompositionLabel(row, componentNamesFromOffers(row, lookup.offers)) : id;
+      return row ? bundleCompositionLabel(row, componentNamesFromOffers(row, lookup.offers)) : "";
     },
     bundleSellerOf: (id, revision) => {
       const bundle = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision))?.bundle;
@@ -332,7 +351,7 @@ export async function loadOperationalCampaign(
       rules: rulePage.rules.map((rule, index) => ({ rule, tree: trees[index] ?? null })),
       customerTree,
       directMembers,
-      reverse: buildReverseOptions(lookup),
+      reverse: buildReverseOptions(lookup, contract.document?.currency ?? ""),
       labelOf: lookup.labelOf,
     });
     return { campaign: assembled.campaign, issues: assembled.issues.map(issue => issue.code),
