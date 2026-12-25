@@ -336,7 +336,7 @@ public sealed class CampaignBenefitGiftItem
     }
 }
 
-/// <summary>Explicit Offer special-price target for SetPrice unit variant.</summary>
+/// <summary>Explicit Offer or exact bundle-revision special-price target for SetPrice unit variant.</summary>
 public sealed class CampaignBenefitSetPriceTarget
 {
     private CampaignBenefitSetPriceTarget() { }
@@ -346,8 +346,14 @@ public sealed class CampaignBenefitSetPriceTarget
     public Guid RevisionId { get; private set; }
     /// <summary>Owning SetPrice benefit.</summary>
     public Guid BenefitId { get; private set; }
-    /// <summary>Explicit priceable Offer identity.</summary>
-    public Guid OfferId { get; private set; }
+    /// <summary>Explicit priceable Offer identity; absent for a bundle.</summary>
+    public Guid? OfferId { get; private set; }
+    /// <summary>Null is the historical ordinary Offer shape.</summary>
+    public string? TargetKind { get; private set; }
+    /// <summary>Exact priceable bundle identity.</summary>
+    public Guid? BundleId { get; private set; }
+    /// <summary>Exact immutable bundle revision.</summary>
+    public long? BundleRevision { get; private set; }
     /// <summary>Special price strictly below current price in minor units.</summary>
     public long SpecialPriceMinor { get; private set; }
     /// <summary>ISO 4217 currency of the special price.</summary>
@@ -361,12 +367,13 @@ public sealed class CampaignBenefitSetPriceTarget
     {
         var currency = (input.Currency ?? "").Trim().ToUpperInvariant();
         if (revisionId == Guid.Empty || benefitId == Guid.Empty || input.TargetId == Guid.Empty
-            || input.OfferId == Guid.Empty || input.SpecialPriceMinor <= 0 || targetOrder < 0
+            || !CampaignScopedPriceMatrix.HasValidTargetKey(input) || input.SpecialPriceMinor <= 0 || targetOrder < 0
             || currency.Length != 3 || currency.Any(c => c is < 'A' or > 'Z'))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return new CampaignBenefitSetPriceTarget
         {
             TargetId = input.TargetId, RevisionId = revisionId, BenefitId = benefitId, OfferId = input.OfferId,
+            TargetKind = input.TargetKind, BundleId = input.BundleId, BundleRevision = input.BundleRevision,
             SpecialPriceMinor = input.SpecialPriceMinor, Currency = currency, TargetOrder = targetOrder,
         };
     }

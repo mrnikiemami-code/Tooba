@@ -79,7 +79,9 @@ public static class CampaignContractFingerprint
             if (benefit.SetPriceScopeMode is not null)
                 b.Append("spm1|").Append(Fields(benefit.SetPriceScopeMode, semanticComparison ? null : benefit.SetPriceScopeBinding)).Append('\n');
             AppendSorted(b, "sp", setPriceTargets.Where(x => x.BenefitId == bid)
-                .Select(x => $"{x.OfferId:D}:{x.SpecialPriceMinor}:{x.Currency}"));
+                .Select(x => x.TargetKind == "bundle"
+                    ? $"bundle:{x.BundleId:D}:{x.BundleRevision}:{x.SpecialPriceMinor}:{x.Currency}"
+                    : $"{x.OfferId:D}:{x.SpecialPriceMinor}:{x.Currency}"));
             AppendSorted(b, "ci", comboItems.Where(x => x.BenefitId == bid)
                 .Select(x => $"{x.ProductId:D}:{x.RequiredQuantity}"));
             AppendSorted(b, "sm", shippingMethods.Where(x => x.BenefitId == bid).Select(x => x.MethodCode));

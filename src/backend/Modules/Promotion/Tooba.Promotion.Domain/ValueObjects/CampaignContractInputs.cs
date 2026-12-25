@@ -40,7 +40,8 @@ public sealed record GiftRowInput(Guid RowId, string RowKind, Guid? OfferId, Gui
 }
 
 /// <summary>Authoring input for an explicit SetPrice unit target.</summary>
-public sealed record SetPriceTargetInput(Guid TargetId, Guid OfferId, long SpecialPriceMinor, string Currency);
+public sealed record SetPriceTargetInput(Guid TargetId, Guid? OfferId, long SpecialPriceMinor, string Currency,
+    string? TargetKind = null, Guid? BundleId = null, long? BundleRevision = null);
 
 /// <summary>Authoring input for one repeating-combination product requirement.</summary>
 public sealed record CombinationItemInput(Guid CombinationItemId, Guid ProductId, int RequiredQuantity);

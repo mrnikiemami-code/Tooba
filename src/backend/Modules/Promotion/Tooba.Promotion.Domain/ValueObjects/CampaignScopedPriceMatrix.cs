@@ -37,31 +37,71 @@ public static class CampaignScopedPriceMatrix
         return minor / factor == amount;
     }
 
-    /// <summary>Require exactly the complete eligible set, positive prices strictly below the actual current Offer prices,
-    /// and a stable server-derived binding to the authoritative scope keys (not client state or row order).</summary>
+    /// <summary>Legacy null kind is an Offer. A bundle is only an exact revision, never a reference Offer.</summary>
+    public static bool HasValidTargetKey(SetPriceTargetInput t) =>
+        t.TargetKind is null or "offer"
+            ? t.OfferId is { } offer && offer != Guid.Empty && t.BundleId is null && t.BundleRevision is null
+            : t.TargetKind == "bundle" && t.OfferId is null && t.BundleId is { } bundle
+                && bundle != Guid.Empty && t.BundleRevision is > 0;
+
+    /// <summary>Canonical target identity independent of row order and revision-owned row id.</summary>
+    public static (string Kind, Guid Id, long Revision) TargetKey(SetPriceTargetInput t) =>
+        t.TargetKind == "bundle" ? ("bundle", t.BundleId.GetValueOrDefault(), t.BundleRevision.GetValueOrDefault())
+            : ("offer", t.OfferId.GetValueOrDefault(), 0);
+
+    /// <summary>Require the complete eligible set and a positive price below its authoritative current
+    /// whole-item price. Legacy Offer-only binding bytes remain unchanged.</summary>
     public static string RequireExactTargets(bool complete, IReadOnlyList<ScopedPriceOfferFact> facts,
-        IReadOnlyList<SetPriceTargetInput> targets, string? market, string currency, Guid? ownerSellerId)
+        IReadOnlyList<SetPriceTargetInput> targets, string? market, string currency, Guid? ownerSellerId,
+        IReadOnlyList<ScopedPriceBundleFact>? bundleFacts = null)
     {
+        var bundles = bundleFacts ?? [];
+        var count = facts.Count + bundles.Count;
         if (!complete || market is null || market.Length is < 1 or > 16 || market.Trim() != market
             || currency is not { Length: 3 } || currency.Any(ch => ch is < 'A' or > 'Z')
-            || ownerSellerId == Guid.Empty || facts.Count is < 1 or > MaximumOffers || targets.Count != facts.Count
+            || ownerSellerId == Guid.Empty || count is < 1 or > MaximumOffers || targets.Count != count
             || facts.Any(x => x is null || x.OfferId == Guid.Empty || x.SellerId == Guid.Empty
                 || x.Currency != currency || x.BasePriceMinor < 0 || ownerSellerId is { } owner && x.SellerId != owner)
             || facts.Select(x => x.OfferId).Distinct().Count() != facts.Count
-            || targets.Any(x => x is null || x.TargetId == Guid.Empty || x.OfferId == Guid.Empty
+            || bundles.Any(x => x is null || x.Key is null || x.Key.BundleId == Guid.Empty || x.Key.BundleRevision < 1
+                || x.PriceId == Guid.Empty || x.SellerId == Guid.Empty || x.Currency != currency
+                || x.BasePriceMinor is <= 0 or > MaximumSafeMinor || ownerSellerId is { } owner && x.SellerId != owner
+                || x.CompositionFingerprint is not { Length: 64 }
+                || x.CompositionFingerprint.Any(ch => ch is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+            || bundles.Select(x => x.Key).Distinct().Count() != bundles.Count
+            || targets.Any(x => x is null || x.TargetId == Guid.Empty || !HasValidTargetKey(x)
                 || x.Currency != currency || x.SpecialPriceMinor is <= 0 or > MaximumSafeMinor)
             || targets.Select(x => x.TargetId).Distinct().Count() != targets.Count
-            || targets.Select(x => x.OfferId).Distinct().Count() != targets.Count) throw Invalid();
+            || targets.Select(TargetKey).Distinct().Count() != targets.Count) throw Invalid();
 
         var byOffer = facts.ToDictionary(x => x.OfferId);
+        var byBundle = bundles.ToDictionary(x => x.Key);
         foreach (var target in targets)
-            if (!byOffer.TryGetValue(target.OfferId, out var fact) || target.SpecialPriceMinor >= fact.BasePriceMinor)
+        {
+            if (target.TargetKind == "bundle")
+            {
+                var key = new ScopedBundleKey(target.BundleId!.Value, target.BundleRevision!.Value);
+                if (!byBundle.TryGetValue(key, out var bundle) || target.SpecialPriceMinor >= bundle.BasePriceMinor)
+                    throw Invalid();
+            }
+            else if (!byOffer.TryGetValue(target.OfferId!.Value, out var offer) || target.SpecialPriceMinor >= offer.BasePriceMinor)
                 throw Invalid();
+        }
 
-        var canonical = new StringBuilder("scoped-price-v1|").Append(market.Length).Append(':').Append(market)
+        // v1 must remain byte-for-byte identical for every historical Offer-only matrix.
+        var canonical = new StringBuilder(bundles.Count == 0 ? "scoped-price-v1|" : "scoped-price-v2|")
+            .Append(market.Length).Append(':').Append(market)
             .Append('|').Append(currency).Append('|').Append(ownerSellerId?.ToString("D") ?? "-");
         foreach (var row in facts.OrderBy(x => x.OfferId))
-            canonical.Append('|').Append(row.OfferId.ToString("D")).Append(':').Append(row.SellerId.ToString("D"));
+        {
+            if (bundles.Count > 0) canonical.Append("|offer:");
+            else canonical.Append('|');
+            canonical.Append(row.OfferId.ToString("D")).Append(':').Append(row.SellerId.ToString("D"));
+        }
+        foreach (var row in bundles.OrderBy(x => x.Key.BundleId).ThenBy(x => x.Key.BundleRevision))
+            canonical.Append("|bundle:").Append(row.Key.BundleId.ToString("D")).Append(':')
+                .Append(row.Key.BundleRevision.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(':')
+                .Append(row.SellerId.ToString("D")).Append(':').Append(row.CompositionFingerprint);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()))).ToLowerInvariant();
     }
 
@@ -70,7 +110,8 @@ public static class CampaignScopedPriceMatrix
     {
         if (benefit.SetPriceScopeMode is null)
         {
-            if (benefit.SetPriceScopeBinding is not null) throw Invalid();
+            if (benefit.SetPriceScopeBinding is not null || benefit.SetPriceTargets?.Any(x => x?.TargetKind == "bundle") == true)
+                throw Invalid();
             return;
         }
         if (benefit.SetPriceScopeMode != "items" || benefit.Form != "single" || benefit.Family != "set_price"

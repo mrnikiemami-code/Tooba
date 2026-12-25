@@ -167,13 +167,16 @@ internal static class CampaignContractMapping
             {
                 t.HasCheckConstraint("ck_sp_targets_price", "special_price_minor > 0");
                 t.HasCheckConstraint("ck_sp_targets_currency", "currency ~ '^[A-Z]{3}$'");
-                t.HasCheckConstraint("ck_sp_targets_offer", "offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                t.HasCheckConstraint("ck_sp_targets_offer", "((target_kind IS NULL OR target_kind = 'offer') AND offer_id IS NOT NULL AND offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND bundle_id IS NULL AND bundle_revision IS NULL) OR (target_kind IS NOT NULL AND target_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid AND bundle_revision IS NOT NULL AND bundle_revision > 0)");
                 t.HasCheckConstraint("ck_sp_targets_order", "target_order >= 0");
             });
             b.HasKey(x => x.TargetId).HasName("pk_campaign_benefit_set_price_targets");
             b.Property(x => x.TargetId).ValueGeneratedNever();
             b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            b.Property(x => x.TargetKind).HasMaxLength(8);
             b.HasIndex(x => new { x.BenefitId, x.OfferId }).IsUnique().HasDatabaseName("ux_sp_targets_benefit_offer");
+            b.HasIndex(x => new { x.BenefitId, x.BundleId, x.BundleRevision }).IsUnique()
+                .HasDatabaseName("ux_sp_targets_benefit_bundle");
             b.HasIndex(x => new { x.RevisionId, x.BenefitId, x.TargetOrder }).HasDatabaseName("ix_sp_targets_benefit");
             b.HasOne<CampaignBenefit>().WithMany().HasForeignKey(x => x.BenefitId)
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_sp_targets_benefit");

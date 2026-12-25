@@ -203,9 +203,10 @@ public static class CampaignContractRules
                 || gifts.Where(g => g.RowKind == "bundle").Select(g => (g.BundleId, g.BundleRevision)).Distinct().Count()
                     != gifts.Count(g => g.RowKind == "bundle"))
                 Invalid();
-            if (targets.Any(t => t.TargetId == Guid.Empty || t.OfferId == Guid.Empty || t.SpecialPriceMinor <= 0)
+            if (targets.Any(t => t.TargetId == Guid.Empty || !CampaignScopedPriceMatrix.HasValidTargetKey(t)
+                    || t.SpecialPriceMinor <= 0 || t.TargetKind == "bundle" && b.SetPriceScopeMode != "items")
                 || targets.Select(t => t.TargetId).Distinct().Count() != targets.Count
-                || targets.Select(t => t.OfferId).Distinct().Count() != targets.Count)
+                || targets.Select(CampaignScopedPriceMatrix.TargetKey).Distinct().Count() != targets.Count)
                 Invalid();
             if (targets.Any(t => t.Currency is null || t.Currency.Trim().ToUpperInvariant().Length != 3
                 || t.Currency.Trim().ToUpperInvariant().Any(c => c is < 'A' or > 'Z')))

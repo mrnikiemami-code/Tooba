@@ -568,7 +568,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             }
         }
 
-        var targetOfferIds = document.Benefits.SelectMany(b => b.SetPriceTargets).Select(t => t.OfferId).ToHashSet();
+        var targetOfferIds = document.Benefits.SelectMany(b => b.SetPriceTargets)
+            .Where(t => t.OfferId.HasValue).Select(t => t.OfferId!.Value).ToHashSet();
         var allOfferIds = giftOfferIds.Concat(targetOfferIds).Distinct().ToArray();
         var offerSuppliers = new Dictionary<Guid, Guid>();
         var giftReferenceOffers = new Dictionary<Guid, OfferReference>();
@@ -1592,7 +1593,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 .Select(x => new GiftRowInput(x.GiftItemId, x.RowKind, x.OfferId, x.BundleId, x.BundleRevision,
                     x.Quantity)).ToArray();
             var bTargets = targetItems.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.TargetOrder)
-                .Select(x => new SetPriceTargetInput(x.TargetId, x.OfferId, x.SpecialPriceMinor, x.Currency))
+                .Select(x => new SetPriceTargetInput(x.TargetId, x.OfferId, x.SpecialPriceMinor, x.Currency,
+                    x.TargetKind, x.BundleId, x.BundleRevision))
                 .ToArray();
             var bCombos = comboItems.Where(x => x.BenefitId == b.BenefitId).OrderBy(x => x.ItemOrder)
                 .Select(x => new CombinationItemInput(x.CombinationItemId, x.ProductId, x.RequiredQuantity))

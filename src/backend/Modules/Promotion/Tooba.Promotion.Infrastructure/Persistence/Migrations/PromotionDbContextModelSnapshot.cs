@@ -828,9 +828,22 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
-                    b.Property<Guid>("OfferId")
+                    b.Property<Guid?>("OfferId")
                         .HasColumnType("uuid")
                         .HasColumnName("offer_id");
+
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bundle_id");
+
+                    b.Property<long?>("BundleRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bundle_revision");
+
+                    b.Property<string>("TargetKind")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("target_kind");
 
                     b.Property<Guid>("RevisionId")
                         .HasColumnType("uuid")
@@ -851,6 +864,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_sp_targets_benefit_offer");
 
+                    b.HasIndex("BenefitId", "BundleId", "BundleRevision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_sp_targets_benefit_bundle");
+
                     b.HasIndex("RevisionId", "BenefitId", "TargetOrder")
                         .HasDatabaseName("ix_sp_targets_benefit");
 
@@ -858,7 +875,7 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_sp_targets_currency", "currency ~ '^[A-Z]{3}$'");
 
-                            t.HasCheckConstraint("ck_sp_targets_offer", "offer_id <> '00000000-0000-0000-0000-000000000000'::uuid");
+                            t.HasCheckConstraint("ck_sp_targets_offer", "((target_kind IS NULL OR target_kind = 'offer') AND offer_id IS NOT NULL AND offer_id <> '00000000-0000-0000-0000-000000000000'::uuid AND bundle_id IS NULL AND bundle_revision IS NULL) OR (target_kind IS NOT NULL AND target_kind = 'bundle' AND offer_id IS NULL AND bundle_id IS NOT NULL AND bundle_id <> '00000000-0000-0000-0000-000000000000'::uuid AND bundle_revision IS NOT NULL AND bundle_revision > 0)");
 
                             t.HasCheckConstraint("ck_sp_targets_order", "target_order >= 0");
 
