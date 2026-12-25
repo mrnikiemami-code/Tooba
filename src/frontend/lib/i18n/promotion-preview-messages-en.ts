@@ -689,7 +689,6 @@ export const en: PromotionPreviewMessages = {
   giftLegacyRepairCancel: "Cancel",
   giftSummaryAll: "{count} selected gift items · all are granted to the customer",
   giftSummaryChoice: "{count} allowed options · the customer chooses one product or complete bundle",
-
   /* ——— OWNER-PARTICIPATION-FUNDING-FINAL ——— */
   fundingCampaignTitle: "Campaign funding",
   fundingBudgetStripTitle: "Budget (read-only)",
@@ -797,5 +796,4 @@ export const en: PromotionPreviewMessages = {
   fundingSimLiveDraft: "Live draft funding (effective model)",
   fundingSimLiveBlocked: "Activation is blocked; the effective share is not computed.",
   fundingSimLiveNone: "No v2 funding plan is authored; the legacy split is retained.",
-
 };

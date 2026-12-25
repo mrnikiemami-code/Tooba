@@ -16,6 +16,8 @@ import {
   type HostReadSource,
 } from "./seller-api.ts";
 
+import { matchingBundleTerms, readBundleRevisionKeys, readSellerSetPriceTargets, type SellerParticipationBundleKey } from "./seller-participation-bundle-terms.ts";
+
 export interface SellerParticipationInboxRow {
   requestId: string;
   campaignId: string;
@@ -43,11 +45,15 @@ export interface SellerParticipationGiftRow {
   bundleId: string | null;
   bundleRevision: number | null;
   quantity: number;
+  quantityExact: string | null;
 }
 
 export interface SellerParticipationSetPriceTarget {
   targetId: string;
-  offerId: string;
+  targetKind: "offer" | "bundle";
+  offerId: string | null;
+  bundleId: string | null;
+  bundleRevision: number | null;
   specialPriceMinor: number;
   currency: string;
 }
@@ -69,6 +75,10 @@ export interface SellerParticipationBenefitCap {
   benefitId: string;
   unit: string;
   capAmount: number | null;
+  quantityAmount: number | null;
+  quantityAmountExact: string | null;
+  quantityPrecision: number | null;
+  complete: boolean;
 }
 
 export interface SellerParticipationTierCap {
@@ -85,6 +95,8 @@ export interface SellerParticipationTier {
   basis: string;
   quantityFrom: number | null;
   quantityTo: number | null;
+  quantityFromExact: string | null;
+  quantityToExact: string | null;
   spendFromMinor: number | null;
   spendToMinor: number | null;
   components: SellerParticipationTierComponent[];
@@ -98,7 +110,11 @@ export interface SellerParticipationBenefit {
   family: string;
   tierBasis: string | null;
   tierMode: string | null;
-  quantityPrecision: string | null;
+  quantityPrecision: number | null;
+  repeatStepExact: string | null;
+  setPriceScopeMode: string | null;
+  setPriceScopeBinding: string | null;
+  complete: boolean;
   receiptMode: string | null;
   repeatStep: number | null;
   repeatCap: number | null;
@@ -205,14 +221,21 @@ export interface SellerParticipationConditionNode {
   includeDescendants: boolean;
   memberCount: number;
   children: SellerParticipationConditionNode[];
+  productQuantities: { productId: string; requiredQuantity: number }[] | null;
+  salePrice: { operator: string; threshold: string; upperThreshold: string | null; currency: string } | null;
+  bundleRevisions: SellerParticipationBundleKey[] | null;
 }
 
 export interface SellerParticipationConditionSummary {
   mode: string;
   root: SellerParticipationConditionNode | null;
+  complete: boolean;
+  productLabels: Record<string, Record<string, string>>;
 }
 
 export interface SellerParticipationTerms {
+  /** Scale frozen by Pricing at confirmation; absent for historical letters. */
+  currencyDecimalPlaces?: number | null;
   revisionId: string;
   revisionNumber: number;
   lifecycle: string;
@@ -263,6 +286,23 @@ function asStringArray(value: unknown): string[] {
   return value.map((item) => asString(item)).filter((item) => item.length > 0);
 }
 
+// Exact readbacks are authoritative; the existing number remains for old letters.
+function quantityEcho(item: Record<string, unknown>, key: string, precision?: number): string | null {
+  const pascal = key[0].toUpperCase() + key.slice(1);
+  const value = readProp(item, key, pascal);
+  const echo = readProp(item, key + "Exact", pascal + "Exact");
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  if (typeof echo !== "string" || !/^\d{1,14}(\.\d{1,6})?$/.test(echo) || Number(echo) !== value) return null;
+  const [whole, fraction = ""] = echo.split(".");
+  const scale = precision ?? fraction.length;
+  if (fraction.length > scale || BigInt(whole + fraction.padEnd(scale, "0")) > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return echo;
+}
+
+function precisionOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6 ? value : null;
+}
+
 function mapGiftRow(item: Record<string, unknown>): SellerParticipationGiftRow {
   return {
     rowId: asString(readProp(item, "rowId", "RowId")),
@@ -271,6 +311,7 @@ function mapGiftRow(item: Record<string, unknown>): SellerParticipationGiftRow {
     bundleId: asNullableString(readProp(item, "bundleId", "BundleId")),
     bundleRevision: asNullableNumber(readProp(item, "bundleRevision", "BundleRevision")),
     quantity: asNumber(readProp(item, "quantity", "Quantity")),
+    quantityExact: quantityEcho(item, "quantity"),
   };
 }
 
@@ -300,6 +341,8 @@ function mapTier(item: Record<string, unknown>): SellerParticipationTier {
     basis: asString(readProp(item, "basis", "Basis")),
     quantityFrom: asNullableNumber(readProp(item, "quantityFrom", "QuantityFrom")),
     quantityTo: asNullableNumber(readProp(item, "quantityTo", "QuantityTo")),
+    quantityFromExact: quantityEcho(item, "quantityFrom"),
+    quantityToExact: quantityEcho(item, "quantityTo"),
     spendFromMinor: asNullableNumber(readProp(item, "spendFromMinor", "SpendFromMinor")),
     spendToMinor: asNullableNumber(readProp(item, "spendToMinor", "SpendToMinor")),
     components: asRecords(readProp(item, "components", "Components")).map(mapTierComponent),
@@ -309,21 +352,41 @@ function mapTier(item: Record<string, unknown>): SellerParticipationTier {
 }
 
 function mapBenefitCap(item: Record<string, unknown>): SellerParticipationBenefitCap {
+  const unit = asString(readProp(item, "unit", "Unit"));
+  const rawAmount = readProp(item, "capAmount", "CapAmount");
+  const rawQuantity = readProp(item, "quantityAmount", "QuantityAmount");
+  const rawPrecision = readProp(item, "quantityPrecision", "QuantityPrecision");
+  const quantityPrecision = precisionOf(rawPrecision);
+  const quantityAmountExact = quantityPrecision === null ? null : quantityEcho(item, "quantityAmount", quantityPrecision);
+  const complete = unit === "quantity"
+    ? rawAmount == null && quantityPrecision !== null && (rawQuantity == null
+        ? readProp(item, "quantityAmountExact", "QuantityAmountExact") == null : quantityAmountExact !== null)
+    : ["money", "count", "points"].includes(unit) && rawQuantity == null && rawPrecision == null
+      && (rawAmount == null || (typeof rawAmount === "number" && Number.isSafeInteger(rawAmount) && rawAmount >= 0));
   return {
-    benefitId: asString(readProp(item, "benefitId", "BenefitId")),
-    unit: asString(readProp(item, "unit", "Unit")),
-    capAmount: asNullableNumber(readProp(item, "capAmount", "CapAmount")),
+    benefitId: asString(readProp(item, "benefitId", "BenefitId")), unit,
+    capAmount: asNullableNumber(rawAmount), quantityAmount: asNullableNumber(rawQuantity),
+    quantityAmountExact, quantityPrecision, complete,
   };
 }
 
 function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
+  const caps = asRecords(readProp(item, "caps", "Caps")).map(mapBenefitCap);
+  const mode = asNullableString(readProp(item, "setPriceScopeMode", "SetPriceScopeMode"));
+  const binding = asNullableString(readProp(item, "setPriceScopeBinding", "SetPriceScopeBinding"));
+  const precision = precisionOf(readProp(item, "quantityPrecision", "QuantityPrecision"));
+  const targets = readSellerSetPriceTargets(readProp(item, "setPriceTargets", "SetPriceTargets"));
+  const complete = targets !== null && caps.every(cap => cap.complete) && (mode === null ? binding === null
+    : mode === "items" && binding !== null && /^[0-9a-f]{64}$/.test(binding));
   return {
+    complete, setPriceScopeMode: mode, setPriceScopeBinding: binding,
     benefitId: asString(readProp(item, "benefitId", "BenefitId")),
     form: asString(readProp(item, "form", "Form")),
     family: asString(readProp(item, "family", "Family")),
     tierBasis: asNullableString(readProp(item, "tierBasis", "TierBasis")),
     tierMode: asNullableString(readProp(item, "tierMode", "TierMode")),
-    quantityPrecision: asNullableString(readProp(item, "quantityPrecision", "QuantityPrecision")),
+    quantityPrecision: precision,
+    repeatStepExact: quantityEcho(item, "repeatStep"),
     receiptMode: asNullableString(readProp(item, "receiptMode", "ReceiptMode")),
     repeatStep: asNullableNumber(readProp(item, "repeatStep", "RepeatStep")),
     repeatCap: asNullableNumber(readProp(item, "repeatCap", "RepeatCap")),
@@ -353,12 +416,7 @@ function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
     loyaltyIncrementMinor: asNullableNumber(readProp(item, "loyaltyIncrementMinor", "LoyaltyIncrementMinor")),
     loyaltyPointsPerIncrement: asNullableNumber(readProp(item, "loyaltyPointsPerIncrement", "LoyaltyPointsPerIncrement")),
     giftItems: asRecords(readProp(item, "giftItems", "GiftItems")).map(mapGiftRow),
-    setPriceTargets: asRecords(readProp(item, "setPriceTargets", "SetPriceTargets")).map((target) => ({
-      targetId: asString(readProp(target, "targetId", "TargetId")),
-      offerId: asString(readProp(target, "offerId", "OfferId")),
-      specialPriceMinor: asNumber(readProp(target, "specialPriceMinor", "SpecialPriceMinor")),
-      currency: asString(readProp(target, "currency", "Currency")),
-    })),
+    setPriceTargets: targets ?? [],
     combinationItems: asRecords(readProp(item, "combinationItems", "CombinationItems")).map((combo) => ({
       combinationItemId: asString(readProp(combo, "combinationItemId", "CombinationItemId")),
       productId: asString(readProp(combo, "productId", "ProductId")),
@@ -366,7 +424,7 @@ function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
     })),
     shippingMethods: asStringArray(readProp(item, "shippingMethods", "ShippingMethods")),
     tiers: asRecords(readProp(item, "tiers", "Tiers")).map(mapTier),
-    caps: asRecords(readProp(item, "caps", "Caps")).map(mapBenefitCap),
+    caps,
   };
 }
 
@@ -410,35 +468,96 @@ function mapLimits(value: unknown): SellerParticipationLimits | null {
   };
 }
 
-function mapConditionNode(value: unknown): SellerParticipationConditionNode | null {
+function mapConditionNode(value: unknown, currency: string): SellerParticipationConditionNode | null {
   const item = asRecord(value);
   if (!item) return null;
   const kind = asString(readProp(item, "kind", "Kind"));
   if (kind !== "group" && kind !== "predicate") return null;
-  const children = asRecords(readProp(item, "children", "Children"))
-    .map(mapConditionNode)
-    .filter((child): child is SellerParticipationConditionNode => child != null);
+  const rawChildren = readProp(item, "children", "Children");
+  if (!Array.isArray(rawChildren)) return null;
+  const children = rawChildren.map(child => mapConditionNode(child, currency));
+  if (children.some(child => child === null)) return null;
+  const operator = asNullableString(readProp(item, "operator", "Operator"));
+  const fact = asNullableString(readProp(item, "fact", "Fact"));
+  const memberCount = readProp(item, "memberCount", "MemberCount");
+  if (typeof memberCount !== "number" || !Number.isSafeInteger(memberCount) || memberCount < 0) return null;
+  const rawQuantities = readProp(item, "productQuantities", "ProductQuantities");
+  const rawPrice = readProp(item, "salePrice", "SalePrice");
+  const rawBundles = readProp(item, "bundleRevisions", "BundleRevisions");
+  const bundleRevisions = fact === "bundle_revision" ? readBundleRevisionKeys(rawBundles) : null;
+  if (fact === "bundle_revision" ? !bundleRevisions || kind !== "predicate" || operator !== "in"
+      || bundleRevisions.length !== memberCount || readProp(item, "excluding", "Excluding") === true
+      || readProp(item, "includeDescendants", "IncludeDescendants") === true
+      : rawBundles != null) return null;
+  let productQuantities: SellerParticipationConditionNode["productQuantities"] = null;
+  let salePrice: SellerParticipationConditionNode["salePrice"] = null;
+  if (kind === "group") {
+    if (!["all", "any", "not"].includes(operator ?? "") || fact != null
+      || (operator !== "all" && children.length === 0) || (operator === "not" && children.length !== 1)) return null;
+  } else if (!fact || !operator || children.length !== 0) return null;
+  if (fact === "qualifying_product_quantities") {
+    const record = asRecord(rawQuantities);
+    const rows = record && readProp(record, "rows", "Rows");
+    if (kind !== "predicate" || operator !== "gte" || !Array.isArray(rows)
+      || rows.length < 1 || rows.length > 40 || rows.length !== memberCount) return null;
+    productQuantities = [];
+    for (const row of rows) {
+      const entry = asRecord(row);
+      if (!entry) return null;
+      const productId = readProp(entry, "productId", "ProductId");
+      const requiredQuantity = readProp(entry, "requiredQuantity", "RequiredQuantity");
+      if (typeof productId !== "string" || !scopeGuid(productId) || typeof requiredQuantity !== "number"
+        || !Number.isSafeInteger(requiredQuantity) || requiredQuantity < 1 || requiredQuantity > 2147483647
+        || productQuantities.some(existing => existing.productId.toLowerCase() === productId.toLowerCase())) return null;
+      productQuantities.push({ productId, requiredQuantity });
+    }
+  } else if (rawQuantities != null) return null;
+  if (fact === "offer_sale_price") {
+    const price = asRecord(rawPrice);
+    if (!price || kind !== "predicate") return null;
+    const op = readProp(price, "operator", "Operator");
+    const threshold = readProp(price, "threshold", "Threshold");
+    const upper = readProp(price, "upperThreshold", "UpperThreshold");
+    const priceCurrency = readProp(price, "currency", "Currency");
+    const exact = (v: unknown): v is string => typeof v === "string" && /^\d{1,15}(\.\d{1,4})?$/.test(v);
+    const scaled = (v: string) => { const [whole, fraction = ""] = v.split("."); return BigInt(whole + fraction.padEnd(4, "0")); };
+    if (typeof op !== "string" || op !== operator || !["eq", "ne", "gt", "gte", "lt", "lte", "between"].includes(op)
+      || !exact(threshold) || typeof priceCurrency !== "string" || !/^[A-Z]{3}$/.test(priceCurrency) || priceCurrency !== currency) return null;
+    if (op === "between" ? !exact(upper) || scaled(upper) < scaled(threshold) : upper != null) return null;
+    salePrice = { operator: op, threshold, upperThreshold: typeof upper === "string" ? upper : null, currency: priceCurrency };
+  } else if (rawPrice != null) return null;
   return {
-    kind,
-    operator: asNullableString(readProp(item, "operator", "Operator")),
+    kind, operator, fact, memberCount,
     excluding: readProp(item, "excluding", "Excluding") === true,
-    fact: asNullableString(readProp(item, "fact", "Fact")),
     includeDescendants: readProp(item, "includeDescendants", "IncludeDescendants") === true,
-    memberCount: Math.max(0, asNumber(readProp(item, "memberCount", "MemberCount"))),
-    children,
+    children: children as SellerParticipationConditionNode[],
+    productQuantities, salePrice, bundleRevisions,
   };
 }
 
-function mapConditions(
-  value: unknown,
-  scope: SellerParticipationScopeGroup[],
-): SellerParticipationConditionSummary {
+function mapConditions(value: unknown, scope: SellerParticipationScopeGroup[], currency: string): SellerParticipationConditionSummary {
   const item = asRecord(value);
-  if (!item) {
-    return { mode: scope.length === 0 ? "all_items" : "conditions", root: null };
+  if (!item) return { mode: "unavailable", root: null, complete: false, productLabels: {} };
+  const mode = asString(readProp(item, "mode", "Mode"));
+  const rawRoot = readProp(item, "root", "Root");
+  if (mode === "all_items" && rawRoot == null && scope.length === 0) return { mode, root: null, complete: true, productLabels: {} };
+  const root = mode === "conditions" ? mapConditionNode(rawRoot, currency) : null;
+  const productIds = new Set<string>();
+  const visit = (node: SellerParticipationConditionNode) => {
+    node.productQuantities?.forEach(row => productIds.add(row.productId.toLowerCase()));
+    node.children.forEach(visit);
+  };
+  if (root) visit(root);
+  const productLabels: Record<string, Record<string, string>> = {};
+  const rawLabels = asRecord(readProp(item, "productLabels", "ProductLabels"));
+  for (const [culture, value] of Object.entries(rawLabels ?? {}).slice(0, 32)) {
+    const raw = asRecord(value);
+    if (!raw || !/^[a-zA-Z0-9-]{1,32}$/.test(culture)) continue;
+    const rows = Object.entries(raw).map(([id, title]) => [id.toLowerCase(), title] as const);
+    if (rows.length === productIds.size && rows.every(([id, title]) => productIds.has(id) && typeof title === "string" && title.trim()))
+      productLabels[culture.toLowerCase()] = Object.fromEntries(rows) as Record<string, string>;
   }
-  const mode = asString(readProp(item, "mode", "Mode")) || (scope.length === 0 ? "all_items" : "conditions");
-  return { mode, root: mapConditionNode(readProp(item, "root", "Root")) };
+  return { mode, root, complete: root !== null && (productIds.size === 0 || Object.keys(productLabels).length > 0), productLabels };
 }
 
 const scopeGuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -474,7 +593,10 @@ function mapTerms(value: unknown): SellerParticipationTerms | null {
     scope.push({ kind, ids, selections });
   }
   if (scope.reduce((sum, group) => sum + group.ids.length, 0) > 20) return null;
+  const scale = readProp(item, "currencyDecimalPlaces", "CurrencyDecimalPlaces");
+  if (scale != null && (typeof scale !== "number" || !Number.isSafeInteger(scale) || scale < 0 || scale > 4)) return null;
   return {
+    currencyDecimalPlaces: typeof scale === "number" ? scale : null,
     revisionId: asString(readProp(item, "revisionId", "RevisionId")),
     revisionNumber: asNumber(readProp(item, "revisionNumber", "RevisionNumber")),
     lifecycle: asString(readProp(item, "lifecycle", "Lifecycle")),
@@ -492,7 +614,7 @@ function mapTerms(value: unknown): SellerParticipationTerms | null {
       limits: mapLimits(readProp(document ?? {}, "limits", "Limits")),
     },
     itemScope: scope,
-    conditions: mapConditions(readProp(item, "conditions", "Conditions"), scope),
+    conditions: mapConditions(readProp(item, "conditions", "Conditions"), scope, asString(readProp(item, "currency", "Currency"))),
   };
 }
 
@@ -534,6 +656,23 @@ export function mapSellerParticipationInbox(payload: unknown): SellerParticipati
   };
 }
 
+// A number already rounded by JSON cannot be represented as exact money. Block
+// acceptance when an authored monetary field is outside the safe wire range.
+function safeMonetaryTerms(document: SellerParticipationTermsDocument): boolean {
+  const safe = (value: number | null) => value === null || (Number.isSafeInteger(value) && value >= 0);
+  const cap = (item: { unit: string; capAmount: number | null }) => item.unit !== "money" || safe(item.capAmount);
+  const benefits = document.benefits.every(benefit =>
+    [benefit.amountMinor, benefit.bundlePriceMinor, benefit.shippingAmountMinor,
+      benefit.creditAmountMinor, benefit.loyaltyIncrementMinor].every(safe)
+    && benefit.setPriceTargets.every(target => safe(target.specialPriceMinor))
+    && benefit.caps.every(cap)
+    && benefit.tiers.every(tier => [tier.spendFromMinor, tier.spendToMinor].every(safe)
+      && tier.components.every(component => safe(component.amountMinor)) && tier.caps.every(cap)));
+  const limits = document.limits;
+  return benefits && (limits === null || (safe(limits.budgetCapMinor) && safe(limits.maxMonetaryPerOrderMinor)
+    && limits.funderLimits.every(limit => safe(limit.capMinor))));
+}
+
 export function mapSellerParticipationLetter(payload: unknown): SellerParticipationLetter | null {
   if (!payload || typeof payload !== "object") return null;
   const item = payload as Record<string, unknown>;
@@ -547,7 +686,8 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null,
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete) && safeMonetaryTerms(terms.document)
+      && matchingBundleTerms(terms.conditions.root, terms.document.benefits, terms.currency),
     terms,
     termsStale,
   };

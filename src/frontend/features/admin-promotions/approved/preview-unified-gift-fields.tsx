@@ -108,11 +108,13 @@ function mergeErrorMessage(code: string, m: ReturnType<typeof promotionPreviewMe
   }
 }
 
-export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEditAccess = "none", onChange }: {
+export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEditAccess = "none", tierMode = false, onChange }: {
   reward: GiftReward;
   mode: "all" | "choice";
   currency?: string;
   giftEditAccess?: GiftReferenceEditAccess;
+  /** Tier reward controls repetition; share only the gift selection, quantity and reference fields. */
+  tierMode?: boolean;
   onChange: (reward: PreviewReward) => void;
 }) {
   const registry = useRegistryLocale();
@@ -268,7 +270,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEdit
               </label>
             ))}
           </div>
-          <Button type="button" tone="secondary" className="min-h-8 px-3 text-xs" data-testid="gift-select-open" disabled={!maySelect}
+          <Button type="button" tone="secondary" className="min-h-8 px-3 text-xs" data-testid={tierMode ? "tier-add-gift" : "gift-select-open"} disabled={!maySelect}
             onClick={() => { setModalError(null); setModalSource(source); }}>
             {m.giftSelectButton}
           </Button>
@@ -361,7 +363,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEdit
         </div>
       ) : null}
 
-      {mode === "choice" ? (
+      {tierMode ? null : mode === "choice" ? (
         <p role="note" className="text-[11px] text-muted" data-testid="gift-choice-fixed-note">{m.giftChoiceFixedNote}</p>
       ) : (
         <div className="space-y-2" data-testid="gift-repeat-section">
@@ -414,7 +416,7 @@ export function PreviewUnifiedGiftFields({ reward, mode, currency = "", giftEdit
           culture={culture}
           direction={registry.locale.direction}
           gridId="promotion-gift-item-selector"
-          testId="promotion-gift-selection-dialog"
+          testId={tierMode ? "tier-gift-picker" : "promotion-gift-selection-dialog"}
           allLabel={m.giftHeader}
           selectedLabel={m.giftModalSelectedLabel}
           confirmLabel={m.giftModalConfirm}

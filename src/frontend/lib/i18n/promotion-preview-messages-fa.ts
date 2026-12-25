@@ -688,7 +688,6 @@ export const fa = {
   giftLegacyRepairCancel: "انصراف",
   giftSummaryAll: "{count} هدیهٔ انتخاب‌شده · همه به مشتری اعطا می‌شوند",
   giftSummaryChoice: "{count} گزینهٔ مجاز · مشتری یک کالا یا بستهٔ کامل انتخاب می‌کند",
-
   /* ——— OWNER-PARTICIPATION-FUNDING-FINAL ——— */
   fundingCampaignTitle: "تأمین مالی کمپین",
   fundingBudgetStripTitle: "بودجه (فقط‌خواندنی)",
@@ -796,5 +795,4 @@ export const fa = {
   fundingSimLiveDraft: "تأمین مالی پیش‌نویس زنده (طبق مدل مؤثر)",
   fundingSimLiveBlocked: "فعال‌سازی مسدود است؛ سهم مؤثر محاسبه نمی‌شود.",
   fundingSimLiveNone: "هیچ برنامهٔ تأمین مالی v2 نوشته نشده؛ تقسیم قدیمی حفظ می‌شود.",
-
 } as const;

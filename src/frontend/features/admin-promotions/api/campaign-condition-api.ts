@@ -1,5 +1,7 @@
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 import { commercialCampaignCollectionPath } from "./commercial-campaign-api.ts";
+import { parseCampaignSalePrice, type CampaignSalePriceTerm } from "./campaign-sale-price.ts";
+import { readBundleRevisionOperands, type CampaignBundleRevisionOperands } from "./campaign-bundle-revisions.ts";
 
 export type CampaignConditionFact =
   | "seller_party_id" | "brand_id" | "category_id" | "product_id" | "variant_id" | "offer_id";
@@ -24,12 +26,18 @@ export type CampaignReferenceSetOperands = {
 export type CampaignQualifyingQuantityOperands = {
   referenceKind: string; operator: string; value: number; upperValue?: number | null;
 };
+export type CampaignProductQuantityOperands = {
+  rows: { productId: string; requiredQuantity: number }[];
+};
 export type CampaignConditionNodeInput = {
   groupOperator: string | null; targetFact: string | null; comparisonOperator: string | null;
   includeDescendants: boolean; scalar: CampaignScalarOperands | null;
   referenceSet: CampaignReferenceSetOperands | null; qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
+  productQuantities?: CampaignProductQuantityOperands | null;
+  salePrice?: CampaignSalePriceTerm | null;
 };
 export type CampaignConditionReplacementNode = CampaignConditionNodeInput & {
+  bundleRevisions?: CampaignBundleRevisionOperands | null;
   directReferenceIds?: string[] | null;
   children?: CampaignConditionReplacementNode[] | null;
   // A committed server-owned item-scope selection set may be adopted by reference instead of inlining
@@ -46,6 +54,9 @@ export type CampaignConditionNode = {
   scalar: CampaignScalarOperands | null; referenceSet: CampaignReferenceSetOperands | null;
   qualifyingQuantity: CampaignQualifyingQuantityOperands | null;
   adoptedItemScopeSetId?: string | null;
+  bundleRevisions?: CampaignBundleRevisionOperands | null;
+  productQuantities?: CampaignProductQuantityOperands | null;
+  salePrice?: CampaignSalePriceTerm | null;
 };
 export type CampaignConditionNodeReceipt = { node: CampaignConditionNode; revision: number };
 export type CampaignConditionNodePage = { rows: CampaignConditionNode[]; totalCount: number; revision: number };
@@ -120,8 +131,26 @@ function readQualifyingQuantity(raw: unknown): CampaignQualifyingQuantityOperand
   if (value === null) return invalid();
   return { referenceKind: str(q.referenceKind), operator: str(q.operator), value, upperValue: nullableNumber(q.upperValue) };
 }
+function readProductQuantities(raw: unknown): CampaignProductQuantityOperands {
+  const rows = array(record(raw).rows);
+  if (rows.length < 1 || rows.length > 40) return invalid();
+  const values = rows.map(value => {
+    const row = record(value);
+    const requiredQuantity = int(row.requiredQuantity);
+    if (requiredQuantity < 1 || requiredQuantity > 2147483647) return invalid();
+    return { productId: guidOf(row.productId), requiredQuantity };
+  });
+  if (new Set(values.map(row => row.productId)).size !== values.length) return invalid();
+  return { rows: values };
+}
 function readNode(raw: unknown): CampaignConditionNode {
   const n = record(raw);
+  const bundleRevisions = n.bundleRevisions == null ? null : readBundleRevisionOperands(n.bundleRevisions);
+  if (n.predicateFact === "bundle_revision" ? !bundleRevisions || n.nodeKind !== "predicate"
+      || n.comparisonOperator !== "in" || n.groupOperator != null || n.includeDescendants !== false
+      || n.memberCount !== 0 || n.selectionSetId != null || n.selectionSetRevision != null
+      || n.scalar != null || n.referenceSet != null || n.qualifyingQuantity != null || n.productQuantities != null || n.salePrice != null
+      : n.bundleRevisions != null) return invalid();
   return {
     nodeId: guidOf(n.nodeId), parentNodeId: nullableGuid(n.parentNodeId), depth: int(n.depth),
     sortOrder: int(n.sortOrder), nodeKind: str(n.nodeKind), groupOperator: nullableStr(n.groupOperator),
@@ -130,6 +159,9 @@ function readNode(raw: unknown): CampaignConditionNode {
     selectionSetId: nullableGuid(n.selectionSetId), selectionSetRevision: nullableInt(n.selectionSetRevision),
     scalar: readScalar(n.scalar), referenceSet: readReferenceSet(n.referenceSet),
     qualifyingQuantity: readQualifyingQuantity(n.qualifyingQuantity),
+    ...(bundleRevisions ? { bundleRevisions } : {}),
+    ...(n.productQuantities != null ? { productQuantities: readProductQuantities(n.productQuantities) } : {}),
+    ...(n.salePrice != null ? { salePrice: parseCampaignSalePrice(n.salePrice) ?? invalid() } : {}),
     ...(n.adoptedItemScopeSetId != null ? { adoptedItemScopeSetId: nullableGuid(n.adoptedItemScopeSetId) } : {}),
   };
 }
@@ -194,7 +226,7 @@ export function createCampaignConditionApi(owner: CampaignCustomerOwner, request
   const put = (path: string, body: unknown) => send(path, { method: "PUT", headers, body: JSON.stringify(body) });
   const validateReplacementNode = (node: CampaignConditionReplacementNode, depth: number, budget: { count: number }): void => {
     if (!node || typeof node !== "object" || depth > 9) throw new RangeError("invalid-condition-tree");
-    if (++budget.count > 256) throw new RangeError("invalid-condition-tree");
+    if (++budget.count > 256 || node.bundleRevisions != null) throw new RangeError("invalid-condition-tree");
     if (node.directReferenceIds != null) {
       if (!Array.isArray(node.directReferenceIds) || node.directReferenceIds.some(id => !guid(id))
           || new Set(node.directReferenceIds).size !== node.directReferenceIds.length)

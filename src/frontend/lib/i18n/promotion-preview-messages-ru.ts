@@ -689,7 +689,6 @@ export const ru: PromotionPreviewMessages = {
   giftLegacyRepairCancel: "Отмена",
   giftSummaryAll: "{count} выбранных подарков · все выдаются клиенту",
   giftSummaryChoice: "{count} разрешённых опций · клиент выбирает один товар или полный набор",
-
   /* ——— OWNER-PARTICIPATION-FUNDING-FINAL ——— */
   fundingCampaignTitle: "Финансирование кампании",
   fundingBudgetStripTitle: "Бюджет (только чтение)",
@@ -797,5 +796,4 @@ export const ru: PromotionPreviewMessages = {
   fundingSimLiveDraft: "Финансирование черновика (действующая модель)",
   fundingSimLiveBlocked: "Активация заблокирована; действующая доля не вычисляется.",
   fundingSimLiveNone: "План финансирования v2 не задан; сохраняется прежнее разделение.",
-
 };

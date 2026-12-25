@@ -2,6 +2,7 @@
 import { previewCloneReward } from "./preview-model-campaign.ts";
 import { previewBenefitDesignIssues } from "./preview-model-final-preview.ts";
 import type { PreviewBenefitDesignIssue } from "./preview-model-final-preview.ts";
+import { scopedPriceRestored } from "./preview-scoped-price-model.ts";
 import { previewBundleApplicableNormal, previewBundleDefinition, previewBundleSupported } from "./preview-model-set-price.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewTierRow } from "./preview-model-tiers.ts";
@@ -128,7 +129,7 @@ export type PreviewBenefitIssueCode =
   | "gift-items-empty" | "gift-items-limit" | "gift-items-invalid" | "gift-quantity-invalid" | "gift-authorization-invalid" | "gift-repeat-invalid" | "gift-choice-invalid"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
-export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean; quantitySupport?: PreviewTierV2QuantitySupport };
+export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean; quantitySupport?: PreviewTierV2QuantitySupport; giftContractAvailable?: boolean };
 
 const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
@@ -180,16 +181,17 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
       break;
     case "line-target-price": {
       const rows = reward.design?.offerPrices ?? [];
-      if (reward.design?.scopedPriceScopeKey) {
+      if (reward.design?.scopedPriceScopeKey || reward.design?.scopedPriceMode === "items") {
+        const restored = scopedPriceRestored(reward);
         const bundles = reward.design.bundlePrices ?? [];
         const ids = reward.target.kind === "offer" ? reward.target.ids : [];
-        if (rows.length + bundles.length < 1 || rows.length + bundles.length > 60 || ids.length !== rows.length || new Set(ids).size !== ids.length || new Set(rows.map(r => r.offerId)).size !== rows.length || rows.some(r => !ids.includes(r.offerId)) || new Set(bundles.map(r => r.bundleId)).size !== bundles.length) issues.add("price-row-mismatch");
+        if (rows.length + bundles.length < 1 || rows.length + bundles.length > 60 || ids.length !== rows.length || new Set(ids).size !== ids.length || new Set(rows.map(r => r.offerId)).size !== rows.length || rows.some(r => !ids.includes(r.offerId)) || new Set(bundles.map(r => r.bundleId + "@" + r.version)).size !== bundles.length) issues.add("price-row-mismatch");
         for (const row of [...rows, ...bundles]) {
           if (!Number.isSafeInteger(row.priceMinor) || row.priceMinor <= 0) issues.add("price-no-offers");
-          if (!Number.isSafeInteger(row.currentMinor) || (row.currentMinor ?? 0) <= 0) issues.add("price-current-missing");
-          if (row.priceMinor >= (row.currentMinor ?? 0)) issues.add("price-exceeds-current");
+          if ((!restored || row.currentMinor !== undefined) && (!Number.isSafeInteger(row.currentMinor) || (row.currentMinor ?? 0) <= 0)) issues.add("price-current-missing");
+          if (row.currentMinor !== undefined && row.priceMinor >= row.currentMinor) issues.add("price-exceeds-current");
           if (context.currency !== undefined && (!context.currency || row.currency !== context.currency)) issues.add("price-currency");
-          if (context.sellerId && row.sellerId !== context.sellerId) issues.add("price-seller-scope");
+          if (context.sellerId && (!restored || row.sellerId !== undefined) && row.sellerId !== context.sellerId) issues.add("price-seller-scope");
         }
         if (reward.design.specialPriceQtyCap != null && (!Number.isSafeInteger(reward.design.specialPriceQtyCap) || reward.design.specialPriceQtyCap <= 0)) issues.add("price-cap-invalid");
         break;
@@ -248,7 +250,7 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
     case "quantity-tier":
     case "spend-tier": {
       if (previewTierIsV2(reward)) {
-        for (const issue of previewTierV2Issues(reward, false, context.quantitySupport)) {
+        for (const issue of previewTierV2Issues(reward, context.giftContractAvailable === true, context.quantitySupport)) {
           if (issue === "tier-v2-empty") issues.add("tier-empty");
           else if (issue === "tier-v2-quantity-pending" || issue === "tier-v2-quantity-unavailable") issues.add("tier-quantity-pending");
           else if (issue === "tier-v2-quantity-precision") issues.add("tier-bounds");
@@ -359,7 +361,10 @@ export function previewCloneBenefitsForCampaign(rewards: readonly PreviewReward[
   const cloned = rewards.map((reward, index) => {
     const id = `${campaignId}-b${index + 1}`;
     idMap[reward.id] = id;
-    return { ...structuredClone(previewCloneReward(reward)), id };
+    const copy = { ...structuredClone(previewCloneReward(reward)), id };
+    if (copy.kind === "line-target-price" && copy.design?.offerPrices)
+      copy.design = { ...copy.design, scopedPriceBinding: undefined, offerPrices: copy.design.offerPrices.map(row => ({ ...row, targetId: undefined })) };
+    return copy;
   });
   return { rewards: cloned, idMap };
 }

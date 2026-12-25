@@ -20,6 +20,32 @@ public sealed class CampaignContractRulesTests
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Physical_cap_has_an_independent_exact_amount_and_preserves_zero()
+    {
+        var id = Guid.NewGuid();
+        Assert.True(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, 2.500001m, 6)));
+        Assert.True(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, 0m, 0)));
+        Assert.True(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, null, 0)));
+        Assert.False(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", 100, 1m, 0)));
+        Assert.False(CampaignContractRules.IsValidBenefitCapShape(new(id, "money", 100, 1m, 0)));
+        Assert.False(CampaignContractRules.IsValidBenefitCapShape(new(id, "quantity", null, 2.500001m, 5)));
+    }
+
+    [Fact]
+    public void Quantity_wire_rejects_rounding_and_excess_scale()
+    {
+        Assert.True(CampaignQuantity.IsExact(0.000001m, 6));
+        Assert.True(CampaignQuantity.IsExact(2.500001m, 6));
+        Assert.False(CampaignQuantity.IsExact(2.500001m, 5));
+        Assert.False(CampaignQuantity.IsExact(0.0000001m, 6));
+        Assert.True(CampaignQuantity.IsExact(9007199254m, 6));
+        Assert.True(CampaignQuantity.IsExact(9007199254.740990m, 6));
+        Assert.False(CampaignQuantity.IsExact(9007199254.740991m, 6));
+        Assert.False(CampaignQuantity.IsExact(9007199254.740992m, 6));
+        Assert.Equal("2.500001", CampaignQuantity.ExactText(2.500001m));
+    }
+
+    [Fact]
     public void Lifecycle_matrix_matches_frozen_guard()
     {
         Assert.True(CampaignContractLifecycles.IsAllowedTransition("draft", "confirmed"));
@@ -194,6 +220,28 @@ public sealed class CampaignContractRulesTests
         Assert.Matches("^[0-9a-f]{64}$", before);
     }
 
+    [Fact]
+    public void Items_price_matrix_requires_canonical_binding_at_row_creation()
+    {
+        var legacy = PercentageBenefit(Guid.NewGuid()) with
+        {
+            Family = "set_price", PercentageBps = null, SetPriceVariant = "unit",
+            SetPriceTargets = [new SetPriceTargetInput(Guid.NewGuid(), Offer, 50, "IRR")]
+        };
+        CampaignScopedPriceMatrix.RequireShape(legacy, requireBinding: true);
+        var matrix = legacy with { SetPriceScopeMode = "items" };
+        CampaignScopedPriceMatrix.RequireShape(matrix, requireBinding: false);
+        Assert.Throws<ContractOperationException>(() => CampaignBenefit.Create(Guid.NewGuid(), 0, matrix, Now));
+        var bound = matrix with { SetPriceScopeBinding = new string('a', 64) };
+        var row = CampaignBenefit.Create(Guid.NewGuid(), 0, bound, Now);
+        Assert.Equal("items", row.SetPriceScopeMode);
+        Assert.Equal(bound.SetPriceScopeBinding, row.SetPriceScopeBinding);
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireShape(
+            bound with { Family = "percentage_off" }, requireBinding: true));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireShape(
+            bound with { SetPriceScopeMode = null }, requireBinding: true));
+    }
+
     private static string Fingerprint(CampaignContractRevision revision, Guid revisionId, Guid benefitId, int bps)
     {
         var benefit = CampaignBenefit.Create(revisionId, 0, PercentageBenefit(benefitId, bps), Now);
@@ -242,4 +290,41 @@ public sealed class CampaignContractRulesTests
 
     private static LimitsInput Limits(string claimPolicy, string? coupon) =>
         new("limited", 1_000_000, 100, 2, "campaign", 500_000, claimPolicy, coupon, []);
+}
+
+public sealed class CampaignScopedPriceMatrixTests
+{
+    [Fact]
+    public void Currency_scale_is_exact_and_not_inferred()
+    {
+        Assert.True(CampaignScopedPriceMatrix.TryToMinor(12.34m, 2, out var usd));
+        Assert.Equal(1234L, usd);
+        Assert.True(CampaignScopedPriceMatrix.TryToMinor(120000m, 0, out var irr));
+        Assert.Equal(120000L, irr);
+        Assert.False(CampaignScopedPriceMatrix.TryToMinor(12.345m, 2, out _));
+        Assert.False(CampaignScopedPriceMatrix.TryToMinor(1.5m, 0, out _));
+        Assert.False(CampaignScopedPriceMatrix.TryToMinor(decimal.MaxValue, 4, out _));
+    }
+
+    [Fact]
+    public void Matrix_must_be_exact_and_binding_ignores_row_order()
+    {
+        var seller = Guid.NewGuid();
+        var facts = Enumerable.Range(0, 60).Select(_ =>
+            new ScopedPriceOfferFact(Guid.NewGuid(), seller, 1000, "USD")).ToArray();
+        var rows = facts.Select((fact, i) => new SetPriceTargetInput(Guid.NewGuid(), fact.OfferId, 100 + i, "USD")).ToArray();
+        var binding = CampaignScopedPriceMatrix.RequireExactTargets(true, facts, rows, "IR", "USD", seller);
+        Assert.Equal(binding, CampaignScopedPriceMatrix.RequireExactTargets(true, facts.Reverse().ToArray(),
+            rows.Reverse().ToArray(), "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(false, facts, rows, "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts, rows[..59], "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts,
+            rows[..59].Append(rows[0]).ToArray(), "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts,
+            rows[..59].Append(rows[59] with { SpecialPriceMinor = 1000 }).ToArray(), "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts, rows, "IR", "IRR", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true,
+            facts.Append(new ScopedPriceOfferFact(Guid.NewGuid(), seller, 1000, "USD")).ToArray(),
+            rows, "IR", "USD", seller));
+    }
 }

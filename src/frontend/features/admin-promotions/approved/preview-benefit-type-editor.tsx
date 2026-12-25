@@ -50,7 +50,7 @@ function PercentField({ id, label, bps, onChange }: { id: string; label: string;
 }
 
 export function PreviewBenefitTypeEditor({
-  type, reward, currency, currencyLabel, currencyDecimals = 0, giftEditAccess = "none", edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
+  type, reward, currency, currencyLabel, currencyDecimals = 0, currencyScaleReady = false, giftEditAccess = "none", edition, matchedAvailable, locale, messages, onChange, sellerId, scopeManaged = false, scopeStatusText = "", legacyReadonly = false, itemScope, sellerPreviewId, scopeState, onMoneyInvalidChange,
 }: {
   type: PreviewBenefitUiType;
   giftEditAccess?: import("./preview-gift-reference-authority.ts").GiftReferenceEditAccess;
@@ -58,6 +58,7 @@ export function PreviewBenefitTypeEditor({
   currency: string;
   currencyLabel: string;
   currencyDecimals?: number;
+  currencyScaleReady?: boolean;
   sellerId?: string;
   edition: PreviewEdition;
   matchedAvailable: boolean;
@@ -117,7 +118,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "set-price" && (reward.kind === "line-target-price" || reward.kind === "bundle-price")) {
     return (
       <div className="space-y-3" data-testid="benefit-editor-set-price">
-        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} sellerId={sellerId} locale={locale} onInvalidChange={onMoneyInvalidChange} onChange={update}
+        <PreviewSetPriceFields reward={reward} currency={currency} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} currencyScaleReady={currencyScaleReady} sellerId={sellerId} locale={locale} onInvalidChange={onMoneyInvalidChange} onChange={update}
           scopeManaged={scopeManaged} scopeStatusText={scopeStatusText} legacyReadonly={legacyReadonly} itemScope={itemScope} sellerPreviewId={sellerPreviewId} scopeState={scopeState} />
       </div>
     );
@@ -126,7 +127,7 @@ export function PreviewBenefitTypeEditor({
   if (type === "tiered" && (reward.kind === "quantity-tier" || reward.kind === "spend-tier")) {
     return (
       <div data-testid="benefit-editor-tiered">
-        <PreviewTierBenefitEditor reward={reward} giftEditAccess={giftEditAccess} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} itemScope={itemScope} scopeState={scopeState} onInvalidChange={onMoneyInvalidChange} onChange={update} />
+        <PreviewTierBenefitEditor reward={reward} currency={currency} giftEditAccess={giftEditAccess} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} itemScope={itemScope} scopeState={scopeState} onInvalidChange={onMoneyInvalidChange} onChange={update} />
       </div>
     );
   }

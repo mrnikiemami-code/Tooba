@@ -59,6 +59,15 @@ export type SellerParticipationMessages = {
   termsConditionIncluded: string;
   termsConditionExcluded: string;
   termsConditionIncludeDescendants: string;
+  termsConditionProductQuantity: string;
+  termsConditionSalePrice: string;
+  termsConditionProductIdentity: string;
+  termsConditionMissing: string;
+  termsOperatorGt: string;
+  termsOperatorGte: string;
+  termsOperatorLt: string;
+  termsOperatorLte: string;
+  termsOperatorBetween: string;
   termsOperatorIn: string;
   termsOperatorNotIn: string;
   termsOperatorEq: string;
@@ -101,9 +110,18 @@ export type SellerParticipationMessages = {
   termsShippingMethods: string;
   termsCaps: string;
   termsCapAmount: string;
+  termsMinorUnits: string;
+  termsMoneyCap: string;
+  termsQuantityCap: string;
+  termsPointsCap: string;
+  termsCountCap: string;
+  termsUnlimited: string;
+  termsItemsMatrix: string;
+  termsQuantityPrecision: string;
   termsComponents: string;
   termsTierGifts: string;
   termsTierCaps: string;
+  termsAggregateCap: string;
   termsCreditPercentage: string;
   termsCreditFixed: string;
   termsCreditExpiryDays: string;
@@ -138,6 +156,7 @@ export type SellerParticipationMessages = {
   termsCouponCode: string;
   termsFunderLimits: string;
   termsScopeOffer: string;
+  termsScopeBundle: string;
   termsScopeProduct: string;
   termsScopeVariant: string;
   termsScopeBrand: string;
@@ -208,6 +227,15 @@ const fa: SellerParticipationMessages = {
   termsConditionIncluded: "مشمول",
   termsConditionExcluded: "غیرمشمول",
   termsConditionIncludeDescendants: "شامل زیرمجموعه‌ها",
+  termsConditionProductQuantity: "حداقل تعداد هر کالا",
+  termsConditionSalePrice: "قیمت فروش",
+  termsConditionProductIdentity: "نام کالا در نامه ثبت نشده است",
+  termsConditionMissing: "جزئیات شرط ناقص یا در دسترس نیست؛ تأیید مجاز نیست.",
+  termsOperatorGt: "بزرگ‌تر از",
+  termsOperatorGte: "بزرگ‌تر یا مساوی",
+  termsOperatorLt: "کوچک‌تر از",
+  termsOperatorLte: "کوچک‌تر یا مساوی",
+  termsOperatorBetween: "بین دو مقدار (شامل حدود)",
   termsOperatorIn: "در فهرست",
   termsOperatorNotIn: "خارج از فهرست",
   termsOperatorEq: "برابر",
@@ -250,9 +278,18 @@ const fa: SellerParticipationMessages = {
   termsShippingMethods: "روش‌های ارسال",
   termsCaps: "سقف مزیت",
   termsCapAmount: "سقف",
+  termsMinorUnits: "واحد خرد ثبت‌شده ارز",
+  termsMoneyCap: "سقف مالی",
+  termsQuantityCap: "سقف مقدار فیزیکی",
+  termsPointsCap: "سقف امتیاز",
+  termsCountCap: "سقف تعداد",
+  termsUnlimited: "نامحدود",
+  termsItemsMatrix: "ماتریس قیمت براساس کالاهای مشمول",
+  termsQuantityPrecision: "دقت اعشار مقدار",
   termsComponents: "اجزا",
   termsTierGifts: "هدایای پله",
   termsTierCaps: "سقف پله",
+  termsAggregateCap: "سقف تجمیعی",
   termsCreditPercentage: "بازگشت نقدی درصدی",
   termsCreditFixed: "بازگشت نقدی مبلغ ثابت",
   termsCreditExpiryDays: "اعتبار (روز)",
@@ -287,6 +324,7 @@ const fa: SellerParticipationMessages = {
   termsCouponCode: "کد کوپن",
   termsFunderLimits: "سقف تعهد تأمین‌کنندگان",
   termsScopeOffer: "پیشنهاد",
+  termsScopeBundle: "نسخهٔ بسته",
   termsScopeProduct: "کالا",
   termsScopeVariant: "تنوع",
   termsScopeBrand: "برند",
@@ -355,6 +393,15 @@ const en: SellerParticipationMessages = {
   termsConditionIncluded: "Included",
   termsConditionExcluded: "Excluded",
   termsConditionIncludeDescendants: "Includes descendants",
+  termsConditionProductQuantity: "Minimum quantity per product",
+  termsConditionSalePrice: "Sale price",
+  termsConditionProductIdentity: "Product name not recorded in letter",
+  termsConditionMissing: "Condition details are incomplete or unavailable; acceptance is blocked.",
+  termsOperatorGt: "Greater than",
+  termsOperatorGte: "At least",
+  termsOperatorLt: "Less than",
+  termsOperatorLte: "At most",
+  termsOperatorBetween: "Between (inclusive)",
   termsOperatorIn: "In list",
   termsOperatorNotIn: "Not in list",
   termsOperatorEq: "Equals",
@@ -397,9 +444,18 @@ const en: SellerParticipationMessages = {
   termsShippingMethods: "Shipping methods",
   termsCaps: "Benefit caps",
   termsCapAmount: "Cap",
+  termsMinorUnits: "stored minor units",
+  termsMoneyCap: "Monetary cap",
+  termsQuantityCap: "Physical quantity cap",
+  termsPointsCap: "Points cap",
+  termsCountCap: "Count cap",
+  termsUnlimited: "Unlimited",
+  termsItemsMatrix: "Price matrix bound to eligible items",
+  termsQuantityPrecision: "Quantity decimal precision",
   termsComponents: "Components",
   termsTierGifts: "Tier gifts",
   termsTierCaps: "Tier caps",
+  termsAggregateCap: "Aggregate cap",
   termsCreditPercentage: "Percentage cashback",
   termsCreditFixed: "Fixed cashback",
   termsCreditExpiryDays: "Validity (days)",
@@ -434,6 +490,7 @@ const en: SellerParticipationMessages = {
   termsCouponCode: "Coupon code",
   termsFunderLimits: "Funder commitment caps",
   termsScopeOffer: "Offer",
+  termsScopeBundle: "Bundle revision",
   termsScopeProduct: "Product",
   termsScopeVariant: "Variant",
   termsScopeBrand: "Brand",
@@ -491,6 +548,15 @@ const ru: SellerParticipationMessages = {
   termsConditionIncluded: "Включено",
   termsConditionExcluded: "Исключено",
   termsConditionIncludeDescendants: "Включая подкатегории",
+  termsConditionProductQuantity: "Минимальное количество каждого товара",
+  termsConditionSalePrice: "Цена продажи",
+  termsConditionProductIdentity: "Название товара не записано в письме",
+  termsConditionMissing: "Условия неполны или недоступны; принятие заблокировано.",
+  termsOperatorGt: "Больше",
+  termsOperatorGte: "Не меньше",
+  termsOperatorLt: "Меньше",
+  termsOperatorLte: "Не больше",
+  termsOperatorBetween: "Между (включительно)",
   termsOperatorIn: "В списке",
   termsOperatorNotIn: "Не в списке",
   termsOperatorEq: "Равно",
@@ -533,9 +599,18 @@ const ru: SellerParticipationMessages = {
   termsShippingMethods: "Способы доставки",
   termsCaps: "Лимиты льготы",
   termsCapAmount: "Лимит",
+  termsMinorUnits: "сохранённые минимальные единицы валюты",
+  termsMoneyCap: "Денежный лимит",
+  termsQuantityCap: "Лимит количества",
+  termsPointsCap: "Лимит баллов",
+  termsCountCap: "Лимит числа",
+  termsUnlimited: "Без ограничений",
+  termsItemsMatrix: "Матрица цен для подходящих товаров",
+  termsQuantityPrecision: "Точность количества",
   termsComponents: "Компоненты",
   termsTierGifts: "Подарки ступени",
   termsTierCaps: "Лимиты ступени",
+  termsAggregateCap: "Совокупный лимит",
   termsCreditPercentage: "Процентный кешбэк",
   termsCreditFixed: "Фиксированный кешбэк",
   termsCreditExpiryDays: "Срок действия (дней)",
@@ -570,6 +645,7 @@ const ru: SellerParticipationMessages = {
   termsCouponCode: "Код купона",
   termsFunderLimits: "Лимиты обязательств финансистов",
   termsScopeOffer: "Предложение",
+  termsScopeBundle: "Редакция набора",
   termsScopeProduct: "Товар",
   termsScopeVariant: "Вариант",
   termsScopeBrand: "Бренд",
@@ -622,4 +698,22 @@ export function formatSellerParticipationDate(
     year: "numeric", month: "2-digit", day: "2-digit",
     ...(includeTime ? { hour: "2-digit", minute: "2-digit", timeZoneName: "short" } as const : {}),
   }).format(date);
+}
+
+/** Exact minor-unit display using the frozen scale; never infer scale from browser currency tables. */
+export function formatSellerParticipationMinor(value: number | null | undefined, currency: string,
+  culture: string, scale: number | null = null): string {
+  if (value == null) return "—";
+  const m = sellerParticipationMessagesFor(culture);
+  if (!Number.isSafeInteger(value) || value < 0) return m.termsConditionMissing;
+  if (scale === null || !Number.isSafeInteger(scale) || scale < 0 || scale > 4)
+    return `${value.toLocaleString(culture)} ${currency} (${m.termsMinorUnits})`;
+  if (scale === 0) return `${value.toLocaleString(culture)} ${currency}`;
+  const digits = String(value).padStart(scale + 1, "0");
+  const whole = Number(digits.slice(0, -scale));
+  const digitFormat = new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat(culture, { minimumFractionDigits: 1 })
+    .formatToParts(1.1).find(part => part.type === "decimal")?.value ?? ".";
+  const fraction = [...digits.slice(-scale)].map(digit => digitFormat.format(Number(digit))).join("");
+  return `${whole.toLocaleString(culture)}${decimal}${fraction} ${currency}`;
 }

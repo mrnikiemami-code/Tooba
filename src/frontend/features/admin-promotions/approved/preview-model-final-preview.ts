@@ -3,6 +3,7 @@
  * benefit targets, price bases, shared catalog bundle, gifts, funding allocations and limits.
  * No production calculation, persistence, reservation or financial effect.
  */
+import { scopedPriceRestored } from "./preview-scoped-price-model.ts";
 import { previewAllocate } from "./preview-model-money.ts";
 import type { PreviewReward, PreviewRewardDesign } from "./preview-model-rewards.ts";
 import { PREVIEW_OFFERS } from "./catalog.ts";
@@ -319,7 +320,8 @@ export function previewBenefitDesignIssues(reward: PreviewReward, completeForDis
   if ((reward.kind === "line-percentage" || reward.kind === "line-fixed" || reward.kind === "deferred-credit") &&
       previewRewardTargetMode(reward) === "selected" && !reward.design?.targetSelectionPreview && "target" in reward && (reward.target.kind === "all" || (reward.target as { ids?: string[] }).ids?.length === 0))
     issues.add("target-incomplete");
-  if (reward.kind === "line-target-price" && (reward.design?.offerPrices ?? []).some((row) => row.priceMinor > (row.currentMinor ?? 0)))
+  if (reward.kind === "line-target-price" && [...(reward.design?.offerPrices ?? []), ...(reward.design?.bundlePrices ?? [])].some((row) =>
+      (!scopedPriceRestored(reward) || row.currentMinor !== undefined) && row.priceMinor > (row.currentMinor ?? 0)))
     issues.add("price-increase");
   if (!unifiedGift && reward.kind === "gift-line" && (reward.giftMode === "choice" || (reward.design?.choiceOptions?.length ?? 0) > 0)
       && previewGiftChoiceIssues(reward.design?.choiceOptions ?? [], reward.chooseCount ?? 1).length > 0) issues.add("gift-choice");

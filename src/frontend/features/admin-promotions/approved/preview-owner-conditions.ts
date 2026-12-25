@@ -150,7 +150,11 @@ function selectorValid(node: SelectorNode, type: "offer" | "variant", allowSampl
   if (!ownerSelectorFields(type).includes(node.field)) return false;
   if (node.field === "attribute" && (!validRef(node.attributeDefinition ?? null, allowSample) || !validRef(node.attributeSourceProduct ?? null, allowSample))) return false;
   return node.field === "salePrice"
-    ? validRef(node.currency, allowSample) && ownerNumericValid(node.operator, node.from, node.to)
+    ? validRef(node.currency, allowSample) && /^[A-Z]{3}$/.test(node.currency?.id ?? "")
+      && node.refs.length === 0 && !node.attributeDefinition && !node.attributeSourceProduct
+      && /^\d{1,15}(?:\.\d{1,4})?$/.test(node.from)
+      && (node.operator === "between" ? /^\d{1,15}(?:\.\d{1,4})?$/.test(node.to) : node.to === "")
+      && ownerNumericValid(node.operator, node.from, node.to)
     : (SELECTION_OPERATORS as readonly OwnerOperator[]).includes(node.operator) && validRefs(node.refs, ownerIsSingle(node.operator), allowSample);
 }
 export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant" = "offer", allowSample = false): boolean {
@@ -159,6 +163,7 @@ export function ownerSelectorValid(node: SelectorNode, type: "offer" | "variant"
 }
 export const OWNER_PRODUCT_QUANTITY_LIMIT = 40;
 export const OWNER_PRODUCT_QUANTITY_PAGE_SIZE = 10;
+export const OWNER_PRODUCT_QUANTITY_MAX_VALUE = 2147483647;
 
 export function ownerProductQuantitiesValid(rows: readonly OwnerProductQuantity[] | null | undefined): boolean {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > OWNER_PRODUCT_QUANTITY_LIMIT) return false;
@@ -166,7 +171,7 @@ export function ownerProductQuantitiesValid(rows: readonly OwnerProductQuantity[
   for (const row of rows) {
     if (!row || typeof row.productId !== "string" || !row.productId.trim() || seen.has(row.productId)) return false;
     seen.add(row.productId);
-    if (typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1) return false;
+    if (typeof row.quantity !== "number" || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || row.quantity > OWNER_PRODUCT_QUANTITY_MAX_VALUE) return false;
   }
   return true;
 }
@@ -200,11 +205,23 @@ export function ownerConditionClone(value: OwnerCondition): OwnerCondition {
   return structuredClone(value);
 }
 const opSummaryKeys = { eq: "operatorSummaryEq", ne: "operatorSummaryNe", any: "operatorSummaryAny", all: "operatorSummaryAll", none: "operatorSummaryNone", gt: "operatorSummaryGt", gte: "operatorSummaryGte", lt: "operatorSummaryLt", lte: "operatorSummaryLte", between: "operatorSummaryBetween" } as const;
+/** Historical attribute selectors carry original reference identities; labels are display only. */
+export function ownerSelectorHasAttribute(node: SelectorNode): boolean {
+  return node.kind === "leaf" ? node.field === "attribute" : node.children.some(ownerSelectorHasAttribute);
+}
 export function ownerSelectorSummary(node:SelectorNode,locale: string):string {
 
   if(node.kind==="group") return (node.operator==="all"?"AND":node.operator==="any"?"OR":"NOT")+" ("+node.children.map(child=>ownerSelectorSummary(child,locale)).join("؛ ")+")";
   const fieldsKeys = { product: "selectorSummaryProduct", variant: "selectorSummaryVariant", brand: "selectorSummaryBrand", category: "selectorSummaryCategory", seller: "selectorSummarySeller", market: "selectorSummaryMarket", currency: "selectorSummaryCurrency", attribute: "selectorSummaryAttribute", salePrice: "selectorSummarySalePrice" } as const;
-  return [promotionPreviewOwnerText(locale, fieldsKeys[node.field]),node.attributeDefinition?.label,promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
+  if (node.field === "attribute") {
+    const label = (ref: OwnerRef | null | undefined) => ref?.label
+      && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref.label)
+      ? ref.label : promotionPreviewOwnerText(locale, "unknownValue");
+    return [promotionPreviewOwnerText(locale, fieldsKeys.attribute), label(node.attributeSourceProduct),
+      label(node.attributeDefinition), promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),
+      node.refs.map(label).join("؛ ")].filter(Boolean).join(" ");
+  }
+  return [promotionPreviewOwnerText(locale, fieldsKeys[node.field]),promotionPreviewOwnerText(locale, opSummaryKeys[node.operator]),node.field==="salePrice"?[node.from,node.operator==="between"?node.to:"",node.currency?.label].filter(Boolean).join(" – "):referenceSummary(node.refs,locale)].filter(Boolean).join(" ");
 }
 function referenceSummary(refs:readonly OwnerRef[],locale: string):string {
   const n=refs.length;
@@ -220,15 +237,16 @@ export function ownerConditionSummary(value: OwnerCondition, locale: string): st
   const history=family==="history"?value.history==="all"?(promotionPreviewOwnerText(locale, "allHistory")):value.history==="days"?value.days+(promotionPreviewOwnerText(locale, "pastDays")):[value.dateFrom,value.dateTo].join(" – "):"";
   const quantityKind=family==="quantity"?(value.type==="qualifyingQuantity"
     ? (Array.isArray(value.productQuantities)
-      ? value.productQuantities.map(row => `${row.productName || row.productId}: ${row.quantity ?? (promotionPreviewOwnerText(locale, "unknownValue"))}`).join(" · ")
-      : (promotionPreviewOwnerText(locale, "needsRepairLegacyCondition")))
+      ? value.productQuantities.map(row => `${row.productName || promotionPreviewOwnerText(locale, "unknownValue")}: ${row.quantity ?? (promotionPreviewOwnerText(locale, "unknownValue"))}`).join(" · ")
+      : [promotionPreviewOwnerText(locale, "needsRepairLegacyCondition"),
+          promotionPreviewOwnerText(locale, value.itemKind === "variant" ? "variant2" : "product")].join(" · "))
     : (value.itemKind==="product"?(promotionPreviewOwnerText(locale, "product")):(promotionPreviewOwnerText(locale, "variant2")))):"";
   const references=referenceSummary(value.refs,locale);
   let detail="";
   if(value.mode==="dynamic"&&(value.type==="offer"||value.type==="variant")) detail=ownerSelectorSummary(value.selector,locale);
   else if(value.type==="clock") detail=[value.startTime,value.endTime].filter(Boolean).join(" – ");
   else if(family==="reference") detail=references;
-  else if(value.type!=="qualifyingQuantity"&&value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
+  else if((value.type!=="qualifyingQuantity"||!Array.isArray(value.productQuantities))&&value.from) detail=[value.from,value.operator==="between"?value.to:"",value.currency?.label,value.type==="cartWeight"?value.weightUnit:""].filter(Boolean).join(" – ");
   const descendants=value.type==="category"&&value.includeDescendants?(promotionPreviewOwnerText(locale, "includingDescendants")):"";
   return [label,scope,history,quantityKind,family==="quantity"&&!value.usesItemScope?references:"",operator,detail,descendants].filter(Boolean).join(" · ");
 }

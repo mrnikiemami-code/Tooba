@@ -1,8 +1,8 @@
 /**
  * F06: every required benefit/limit family round-trips losslessly through the Promotion contract,
- * and the owner-gated shapes (exclusive tier bounds, scoped special price, special-price quantity
- * cap) fail closed with an explicit code instead of being silently dropped. The reverse mapper keeps
- * offer tier gifts and flags bundle tier gifts, never dropping them silently.
+ * and the owner-gated shapes (exclusive tier bounds, unavailable mixed bundle price) fail closed.
+ * Physical and financial caps round-trip independently. The reverse mapper keeps
+ * distinct Offer and Bundle tier gift identities, never dropping them silently.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -97,15 +97,37 @@ test("F06: set-price unit benefit round-trips every offer target with its specia
 });
 
 test("F06: shipping discount round-trips kind and selected methods", () => {
-  const { reward } = roundTrip({
+  const input = {
     kind: "shipping", id: REWARD, funding, mode: "percentage", percentageBps: 2000, amountMinor: null,
     targetMethods: ["post", "tipax"], design: { methodMode: "selected" },
-  } as unknown as PreviewReward);
+  } as unknown as PreviewReward;
+  const sent = forward(input);
+  assert.equal(sent.issues.length, 0);
+  assert.equal(sent.benefit?.shippingMethodScope, "selected");
+  const { reward } = roundTrip(input);
   assert.equal(reward.kind, "shipping");
   const shipping = reward as Extract<PreviewReward, { kind: "shipping" }>;
   assert.equal(shipping.mode, "percentage");
   assert.equal(shipping.percentageBps, 2000);
   assert.deepEqual([...shipping.targetMethods].sort(), ["post", "tipax"]);
+});
+
+test("F06: all-authorized shipping uses the exact server discriminator, not stale selected methods", () => {
+  const input = {
+    kind: "shipping", id: REWARD, funding, mode: "free", percentageBps: null, amountMinor: null,
+    targetMethods: ["post"], design: { methodMode: "all" },
+  } as unknown as PreviewReward;
+  const sent = forward(input);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.shippingMethodScope, "all_authorized");
+  assert.deepEqual(sent.benefit?.shippingMethods, []);
+  const { reward, issues } = roundTrip(input);
+  assert.deepEqual(issues, []);
+  assert.equal(reward.kind, "shipping");
+  if (reward.kind === "shipping") {
+    assert.equal(reward.design?.methodMode, "all");
+    assert.deepEqual(reward.targetMethods, []);
+  }
 });
 
 test("F06: cashback (deferred-credit) round-trips amount and expiry", () => {
@@ -141,10 +163,17 @@ test("F06: tiered quantity benefit round-trips components AND keeps the offer ti
       { kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: OFFER, giftQty: 2 },
     ],
   };
-  const { reward, issues } = roundTrip({
+  const input = {
     kind: "quantity-tier", id: REWARD, funding, mode: "final", target: { kind: "all" },
     tiers: [tier], design: { tierVersion: 2, quantityPrecision: 0 },
-  } as unknown as PreviewReward);
+  } as unknown as PreviewReward;
+  const sent = forward(input);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.form, "tiered");
+  assert.equal(sent.benefit?.receiptMode, null);
+  assert.equal(sent.benefit?.repeatStep, null);
+  assert.equal(sent.benefit?.repeatCap, null);
+  const { reward, issues } = roundTrip(input);
   assert.equal(issues.length, 0, JSON.stringify(issues));
   assert.equal(reward.kind, "quantity-tier");
   const tiers = (reward as Extract<PreviewReward, { kind: "quantity-tier" }>).tiers;
@@ -174,7 +203,7 @@ test("F06: exclusive tier bounds fail closed with explicit codes (no silent drop
   assert.ok(found.includes("benefit.tier-upper-bound-exclusive-unsupported"), JSON.stringify(found));
 });
 
-test("F06: scoped special price fails closed with an explicit code (owner-gated, not dropped)", () => {
+test("F06: an ambiguous legacy UI scope key without explicit matrix mode fails closed", () => {
   const { issues } = forward({
     kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
     design: { scopedPriceScopeKey: "scope-x", offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }] },
@@ -182,12 +211,50 @@ test("F06: scoped special price fails closed with an explicit code (owner-gated,
   assert.ok(codes(issues).includes("benefit.scoped-prices-unsupported"), JSON.stringify(codes(issues)));
 });
 
-test("F06: special-price quantity cap fails closed with an explicit code (owner-gated, not dropped)", () => {
-  const { issues } = forward({
-    kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
-    design: { specialPriceQtyCap: 5, offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }] },
+test("F06: matrix prices and target IDs survive reopen with no global price or browser binding", () => {
+  const sent = forward({
+    kind: "line-target-price", id: REWARD, funding, priceMinor: 0, target: { kind: "offer", ids: [OFFER, OFFER2] },
+    design: { scopedPriceMode: "items", scopedPriceScopeKey: "ephemeral",
+      offerPrices: [{ targetId: ROW_A, offerId: OFFER, priceMinor: 5000, currency: CURRENCY },
+        { targetId: ROW_B, offerId: OFFER2, priceMinor: 7000, currency: CURRENCY }] },
   } as unknown as PreviewReward);
-  assert.ok(codes(issues).includes("benefit.special-price-qty-cap-unsupported"), JSON.stringify(codes(issues)));
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.setPriceScopeMode, "items");
+  assert.equal(sent.benefit?.setPriceScopeBinding, null);
+  const binding = "a".repeat(64);
+  const restored = fromServerContractSnapshot(snapshotFor({ ...sent.benefit!, setPriceScopeBinding: binding }));
+  const reward = restored.rewards[0] as Extract<PreviewReward, { kind: "line-target-price" }>;
+  assert.equal(reward.priceMinor, 0);
+  assert.equal(reward.design?.scopedPriceScopeKey, undefined);
+  assert.equal(reward.design?.scopedPriceBinding, binding);
+  const next = forward(reward);
+  assert.deepEqual(next.issues, []);
+  assert.deepEqual(next.benefit?.setPriceTargets, sent.benefit?.setPriceTargets);
+  assert.equal(next.benefit?.setPriceScopeBinding, binding);
+  const mixed = forward({ ...reward, design: { ...reward.design, bundlePrices: [{ bundleId: BUNDLE }] } } as unknown as PreviewReward);
+  assert.ok(codes(mixed.issues).includes("benefit.scoped-prices-unsupported"));
+});
+
+test("F06: physical special-price cap is independent of money, with exact zero and fractional quantity", () => {
+  for (const quantity of [0, 2.500001, null]) {
+    const input = {
+      kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
+      design: { specialPriceQtyCap: quantity, specialPriceQtyPrecision: 6,
+        offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }] },
+    } as unknown as PreviewReward;
+    const sent = forward(input);
+    assert.deepEqual(sent.issues, []);
+    assert.deepEqual(sent.benefit?.caps, [{ benefitId: REWARD, unit: "quantity", capAmount: null,
+      quantityAmount: quantity, quantityPrecision: 6 }]);
+    const benefit = { ...sent.benefit!, caps: [...sent.benefit!.caps, { benefitId: REWARD, unit: "money", capAmount: 0 }] };
+    const restored = fromServerContractSnapshot(snapshotFor(benefit));
+    assert.deepEqual(restored.issues, []);
+    assert.equal(restored.rewards[0]?.design?.specialPriceQtyCap, quantity);
+    const issues: ContractMapperIssue[] = [];
+    const mapped = mapBenefit({ ...campaign(), limitsV2: restored.limitsV2 }, restored.rewards[0]!, CURRENCY, {}, issues);
+    assert.deepEqual(issues, []);
+    assert.deepEqual(mapped?.caps, [benefit.caps[1], benefit.caps[0]]);
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -319,19 +386,90 @@ test("F04: tier gift row identity (giftRowId) survives forward and reverse", () 
   assert.equal(giftBenefit.giftRowId, ROW_B);
 });
 
-test("F06: a bundle tier gift in a server contract is flagged fail-closed on reverse (never silently dropped)", () => {
+test("F06: two tier bundles sharing a reference Offer preserve distinct rows and quantities", () => {
   const benefit = emptyContractBenefitBase(REWARD);
   benefit.form = "tiered";
   benefit.family = null;
   benefit.tierBasis = "quantity";
   benefit.tierMode = "final";
+  benefit.receiptMode = null;
   benefit.quantityPrecision = 0;
   benefit.tiers = [{
-    tierId: "tt", basis: "quantity", quantityFrom: 1, quantityTo: 3, spendFromMinor: null, spendToMinor: null,
-    components: [{ componentId: "cc", componentKind: "percentage", percentageBps: 1000, amountMinor: null }],
-    gifts: [{ rowId: "gg", rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE, bundleRevision: 1, quantity: 1 }],
-    caps: [],
+    tierId: CAMPAIGN, basis: "quantity", quantityFrom: 1, quantityTo: 3, spendFromMinor: null, spendToMinor: null,
+    components: [],
+    gifts: [
+      { rowId: ROW_A, rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE, bundleRevision: 1, quantity: 1 },
+      { rowId: ROW_B, rowKind: "bundle", offerId: OFFER, bundleId: BUNDLE2, bundleRevision: 2, quantity: 3 },
+    ],
+    caps: [
+      { capId: BUNDLE, targetKind: "gift_row", componentId: null, tierGiftId: ROW_A, unit: "count", capAmount: 0 },
+      { capId: BUNDLE2, targetKind: "gift_row", componentId: null, tierGiftId: ROW_B, unit: "count", capAmount: 2 },
+    ],
   }];
-  const reversed = fromServerContractSnapshot(snapshotFor(benefit));
-  assert.ok(codes(reversed.issues).includes("tier.bundle-gift-unsupported"), JSON.stringify(reversed.issues));
+  const reversed = fromServerContractSnapshot(snapshotFor(benefit), reverseOptions);
+  assert.deepEqual(reversed.issues, []);
+  const issues: ContractMapperIssue[] = [];
+  const reward = reversed.rewards[0]!;
+  const mapped = mapBenefit({ ...campaign(), limitsV2: reversed.limitsV2 }, reward, CURRENCY, {}, issues);
+  assert.deepEqual(issues, []);
+  assert.equal(mapped?.tiers[0]?.tierId, CAMPAIGN);
+  assert.deepEqual(mapped?.tiers[0]?.gifts, benefit.tiers[0]?.gifts);
+  assert.deepEqual(mapped?.tiers[0]?.caps, benefit.tiers[0]?.caps);
+});
+
+test("F06: unknown benefit material never becomes an editable default", () => {
+  const valid = forward({ kind: "shipping", id: REWARD, funding, mode: "free",
+    percentageBps: null, amountMinor: null, targetMethods: [], design: { methodMode: "all" } } as unknown as PreviewReward).benefit!;
+  for (const patch of [{ shippingDiscountKind: "unknown" }, { shippingMethodScope: "unknown" }, { receiptMode: "repeating" }]) {
+    const result = fromServerContractSnapshot(snapshotFor({ ...valid, ...patch }));
+    assert.ok(codes(result.issues).includes("benefit.material-unrepresentable"));
+    assert.equal(result.rewards.length, 0);
+  }
+});
+
+test("F06: multiple cap units cannot be silently replaced by the last cap", () => {
+  const benefit = emptyContractBenefitBase(REWARD);
+  benefit.percentageBps = 1000;
+  benefit.caps = [
+    { benefitId: REWARD, unit: "money", capAmount: 4000 },
+    { benefitId: REWARD, unit: "count", capAmount: 2 },
+  ];
+  const result = fromServerContractSnapshot(snapshotFor(benefit));
+  assert.ok(codes(result.issues).includes("benefit.multiple-caps-unrepresentable"));
+  assert.equal(result.limitsV2.benefitCaps[REWARD], undefined);
+});
+
+test("R04-02 mixed matrix preserves same bundle's distinct revisions and exact target IDs", () => {
+  const sent = forward({
+    kind: "line-target-price", id: REWARD, funding, priceMinor: 0, target: { kind: "offer", ids: [OFFER] },
+    design: { scopedPriceMode: "items",
+      offerPrices: [{ targetId: ROW_A, offerId: OFFER, priceMinor: 5000, currency: CURRENCY }],
+      bundlePrices: [{ targetId: ROW_B, bundleId: BUNDLE, version: 1, priceMinor: 6000, currency: CURRENCY },
+        { bundleId: BUNDLE, version: 2, priceMinor: 7000, currency: CURRENCY }] },
+  } as unknown as PreviewReward);
+  assert.deepEqual(sent.issues, []);
+  assert.equal(sent.benefit?.setPriceTargets.length, 3);
+  assert.equal(sent.benefit?.setPriceTargets[1].offerId, null);
+  assert.equal(sent.benefit?.setPriceTargets[2].bundleRevision, 2);
+  const binding = "b".repeat(64);
+  const restored = fromServerContractSnapshot(snapshotFor({ ...sent.benefit!, setPriceScopeBinding: binding }));
+  const reward = restored.rewards[0] as Extract<PreviewReward, { kind: "line-target-price" }>;
+  assert.equal(reward.priceMinor, 0);
+  assert.equal(reward.design?.bundlePrices?.length, 2);
+  const next = forward(reward);
+  assert.deepEqual(next.issues, []);
+  assert.deepEqual(next.benefit?.setPriceTargets, sent.benefit?.setPriceTargets);
+  const duplicate = { ...reward, design: { ...reward.design, bundlePrices: [reward.design!.bundlePrices![0], reward.design!.bundlePrices![0]] } };
+  assert.ok(codes(forward(duplicate).issues).includes("benefit.scoped-prices-unsupported"));
+});
+
+test("F06 C: historical count and exact physical cap remain independent of money on reopen", () => {
+  const sent = forward({ kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
+    design: { offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }],
+      specialPriceQtyCap: 2.500001, specialPriceQtyPrecision: 6, specialPriceLegacyCountCap: 0 } } as unknown as PreviewReward);
+  assert.deepEqual(sent.issues, []);
+  const restored = fromServerContractSnapshot(snapshotFor(sent.benefit!));
+  assert.deepEqual(restored.issues, []);
+  assert.equal(restored.rewards[0]?.design?.specialPriceLegacyCountCap, 0);
+  assert.deepEqual(forward(restored.rewards[0]!).benefit?.caps, sent.benefit?.caps);
 });

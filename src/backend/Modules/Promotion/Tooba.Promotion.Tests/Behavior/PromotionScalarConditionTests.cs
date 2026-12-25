@@ -1,4 +1,5 @@
 using Tooba.BuildingBlocks;
+using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
 using Tooba.Promotion.Domain.ValueObjects;
@@ -37,6 +38,36 @@ public sealed class PromotionScalarConditionTests
             Assert.False(node.IsDirectTarget);
             Assert.Throws<ContractOperationException>(() => node.ApplyMembershipDelta(1, 0));
         }
+    }
+
+    [Fact]
+    public void Sale_price_is_distinct_from_cart_amount_and_memberships()
+    {
+        var version = Guid.NewGuid();
+        var now = DateTimeOffset.UnixEpoch;
+        var root = PromotionConditionNode.CreateGroup(Guid.NewGuid(), version, null, 0, "all", now);
+        var node = PromotionConditionNode.CreateSalePrice(Guid.NewGuid(), version, root, 0,
+            new PromotionSalePriceOperands("between", 12.25m, 20.125m, "USD"), "USD", now);
+        Assert.Equal(PromotionConditionNode.SalePriceFamily, node.PredicateFamily);
+        Assert.Equal(PromotionConditionNode.SalePriceFact, node.PredicateFact);
+        Assert.Equal(12.25m, node.ValueAmount);
+        Assert.Equal(20.125m, node.ValueAmountUpper);
+        Assert.Equal("USD", node.ValueCurrency);
+        Assert.False(node.IsMembershipPredicate);
+        Assert.Throws<ContractOperationException>(() => node.ApplyMembershipDelta(1, 0));
+        Assert.Throws<ContractOperationException>(() => PromotionConditionNode.CreateSalePrice(Guid.NewGuid(),
+            version, root, 1, new PromotionSalePriceOperands("eq", 1, null, "USD"), "IRR", now));
+    }
+
+    [Fact]
+    public void Sale_price_wire_never_rounds_long_decimal_operands()
+    {
+        var input = new PromotionSalePriceTerm("eq", "999999999999999.9999", null, "USD");
+        Assert.Equal(input, PromotionSalePriceTerm.FromDomain(input.ToDomain()));
+        Assert.Throws<ContractOperationException>(() =>
+            new PromotionSalePriceTerm("eq", "1.00000000000000000000000000001", null, "USD").ToDomain());
+        Assert.Throws<ContractOperationException>(() =>
+            new PromotionSalePriceTerm("eq", "1", "1", "USD").ToDomain());
     }
 
     [Fact]

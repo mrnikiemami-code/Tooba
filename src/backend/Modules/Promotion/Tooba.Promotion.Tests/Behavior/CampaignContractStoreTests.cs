@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
-using Tooba.Catalog.Contracts.Ports;
+using Tooba.Catalog.Contracts;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -611,7 +611,7 @@ public sealed class CampaignContractStoreTests
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
             facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver(),
-            new LanguageRegistry(), currencyReferences: facts, catalogQuantity: facts);
+            new LanguageRegistry(), giftQuantityPolicies: facts, currencyReferences: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
@@ -692,21 +692,21 @@ public sealed class CampaignContractStoreTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader, ICatalogOfferReadGateway
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader, ICatalogCartQuantityPolicyGateway
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
         public Dictionary<Guid, OfferGiftAvailabilityFact> GiftAvailability { get; } = [];
         public Dictionary<Guid, OfferReference> Offers { get; } = [];
         public Dictionary<Guid, PriceQuote> Prices { get; } = [];
-        public int QuantityPrecision { get; set; }
-        public decimal? QuantityStep { get; set; }
 
-        public Task<IReadOnlyDictionary<Guid, CatalogOfferPresentation>> GetOfferPresentationsAsync(
-            IReadOnlyCollection<Guid> catalogVariantIds, CancellationToken cancellationToken, string? locale = null) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, CatalogOfferPresentation>>(catalogVariantIds.ToDictionary(id => id,
-                id => new CatalogOfferPresentation(id, id, "Test product", null, "unit", null, null,
-                    UnitQuantityDecimalPlaces: QuantityPrecision, UnitQuantityStep: QuantityStep)));
+        public int? QuantityPrecision { get; set; } = 0;
+        public decimal? QuantityStep { get; set; } = 1m;
+
+        public Task<EffectiveQuantityPolicy?> GetEffectiveQuantityPolicyForVariantAsync(Guid variantId, CancellationToken cancellationToken) =>
+            Task.FromResult<EffectiveQuantityPolicy?>(QuantityPrecision is { } precision
+                ? new EffectiveQuantityPolicy(variantId, variantId, "unit", "Unit", "unit", precision, QuantityStep, QuantityRoundingMode.Nearest)
+                : null);
 
         public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
 
@@ -715,6 +715,7 @@ public sealed class CampaignContractStoreTests
 
         public Task<bool> IsActiveAsync(string code, CancellationToken cancellationToken) =>
             Task.FromResult(Currencies.Any(currency => currency.Code == code));
+
 
         public ICommercialPartnerRegistry PartnersRegistry => this;
         public IOfferGiftEligibilityLookup GiftLookup => this;

@@ -81,16 +81,21 @@ public sealed class CampaignBenefitCap
     public string Unit { get; private set; } = "";
     /// <summary>Cap amount; null means unlimited, 0 means zero capacity.</summary>
     public long? CapAmount { get; private set; }
+    /// <summary>Physical quantity only; never a money or count amount.</summary>
+    public decimal? QuantityAmount { get; private set; }
+    /// <summary>Declared exact physical scale, revalidated against the paid scope on save/confirm.</summary>
+    public short? QuantityPrecision { get; private set; }
 
     /// <summary>Creates one per-benefit cap row.</summary>
     public static CampaignBenefitCap Create(Guid revisionId, BenefitCapInput input)
     {
         if (revisionId == Guid.Empty || input.BenefitId == Guid.Empty
-            || input.Unit is not ("money" or "count" or "points") || input.CapAmount is < 0)
+            || !CampaignContractRules.IsValidBenefitCapShape(input))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return new CampaignBenefitCap
         {
             RevisionId = revisionId, BenefitId = input.BenefitId, Unit = input.Unit, CapAmount = input.CapAmount,
+            QuantityAmount = input.QuantityAmount, QuantityPrecision = input.QuantityPrecision,
         };
     }
 }

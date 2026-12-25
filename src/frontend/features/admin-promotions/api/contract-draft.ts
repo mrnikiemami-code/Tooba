@@ -1,3 +1,4 @@
+import { campaignSetPriceTargetKey } from "./campaign-contract-api.ts";
 import type {
   CampaignContractBenefitInput, CampaignContractDocument, CampaignContractFundingAllocationInput,
   CampaignContractFundingPlanInput, CampaignContractGiftRowInput,
@@ -59,6 +60,7 @@ export function emptyContractBenefitBase(benefitId = crypto.randomUUID()): Campa
     benefitId, form: "single", family: "percentage_off", tierBasis: null, tierMode: null,
     quantityPrecision: null, receiptMode: "once", repeatStep: null, repeatCap: null,
     percentageBps: null, amountMinor: null, fixedMode: null, setPriceVariant: null,
+    setPriceScopeMode: null, setPriceScopeBinding: null,
     bundleId: null, bundleRevision: null, bundleCompositionMode: null,
     chooseNCount: null, bundlePriceMinor: null, chooseCount: null, shippingDiscountKind: null,
     shippingMethodScope: null, shippingPercentageBps: null, shippingAmountMinor: null,
@@ -190,9 +192,9 @@ function normalizeBenefit(benefit: CampaignContractBenefitInput): CampaignContra
       bundleId: row.rowKind === "bundle" ? optionalGuid(row.bundleId) : null,
       bundleRevision: row.rowKind === "bundle" ? row.bundleRevision : null,
     })),
-    setPriceTargets: benefit.setPriceTargets.map(target => ({
-      ...target, offerId: target.offerId.trim(), currency: target.currency.trim().toUpperCase(),
-    })),
+    setPriceTargets: benefit.setPriceTargets.map(target => target.targetKind === "bundle"
+      ? { ...target, bundleId: target.bundleId.trim(), currency: target.currency.trim().toUpperCase() }
+      : { ...target, offerId: target.offerId.trim(), currency: target.currency.trim().toUpperCase() }),
     shippingMethods: benefit.shippingMethods.map(code => code.trim()).filter(code => code.length > 0),
     tiers: benefit.tiers.map(tier => ({
       ...tier,
@@ -384,12 +386,13 @@ function validateBenefit(benefit: CampaignContractBenefitInput, documentCurrency
   if (new Set(gifts.filter(g => g.rowKind === "bundle").map(g => g.bundleId + ":" + g.bundleRevision)).size
       !== gifts.filter(g => g.rowKind === "bundle").length) return false;
   for (const t of targets) {
-    if (!isGuid(t.targetId) || !isGuid(t.offerId) || !isInt(t.specialPriceMinor) || t.specialPriceMinor <= 0
+    if (!isGuid(t.targetId) || campaignSetPriceTargetKey(t) === null || t.targetKind === "bundle" && benefit.setPriceScopeMode !== "items"
+        || !isInt(t.specialPriceMinor) || t.specialPriceMinor <= 0
         || !isCurrency(t.currency)) return false;
     if (t.currency.trim().toUpperCase() !== documentCurrency) return false;
   }
   if (new Set(targets.map(t => t.targetId)).size !== targets.length
-      || new Set(targets.map(t => t.offerId)).size !== targets.length) return false;
+      || new Set(targets.map(campaignSetPriceTargetKey)).size !== targets.length) return false;
   if (combos.some(c => !isGuid(c.combinationItemId) || !isGuid(c.productId)
       || !isIntIn(c.requiredQuantity, 1, Number.MAX_SAFE_INTEGER))) return false;
   if (new Set(combos.map(c => c.combinationItemId)).size !== combos.length

@@ -1,6 +1,7 @@
 import { CampaignCustomerApiError, campaignCustomerTreePath, type CampaignCustomerOwner } from "./campaign-customer-selection-api.ts";
 import { readGiftCommitments, type CampaignGiftCommitment } from "./campaign-gift-commitment-api.ts";
 import type { CampaignWorkspaceSaveInput } from "./campaign-workspace-api.ts";
+import { readBundleRevisionKey } from "./campaign-bundle-revisions.ts";
 
 export type CampaignContractLifecycle =
   | "draft" | "confirmed" | "published" | "active" | "expired" | "withdrawn" | "superseded";
@@ -14,15 +15,25 @@ export type CampaignContractGiftRowInput = {
   bundleRevision: number | null; quantity: number;
 };
 export type CampaignContractSetPriceTargetInput = {
-  targetId: string; offerId: string; specialPriceMinor: number; currency: string;
-};
+  targetId: string; specialPriceMinor: number; currency: string;
+} & ({ targetKind?: "offer" | null; offerId: string; bundleId?: null; bundleRevision?: null }
+  | { targetKind: "bundle"; offerId: null; bundleId: string; bundleRevision: number });
+/** Complete typed target identity; legacy null kind is an ordinary Offer. */
+export function campaignSetPriceTargetKey(target: CampaignContractSetPriceTargetInput): string | null {
+  if (target.targetKind === "bundle") {
+    const bundle = readBundleRevisionKey(target);
+    return target.offerId === null && bundle ? "bundle:" + bundle.bundleId + "@" + bundle.bundleRevision : null;
+  }
+  return (target.targetKind == null || target.targetKind === "offer") && guid(target.offerId)
+    && target.bundleId == null && target.bundleRevision == null ? "offer:" + target.offerId.toLowerCase() : null;
+}
 export type CampaignContractCombinationItemInput = {
   combinationItemId: string; productId: string; requiredQuantity: number;
 };
 export type CampaignContractTierComponentInput = {
   componentId: string; componentKind: string; percentageBps: number | null; amountMinor: number | null;
 };
-export type CampaignContractBenefitCapInput = { benefitId: string; unit: string; capAmount: number | null };
+export type CampaignContractBenefitCapInput = { benefitId: string; unit: string; capAmount: number | null; quantityAmount?: number | null; quantityPrecision?: number | null };
 export type CampaignContractTierCapInput = {
   capId: string; targetKind: string; componentId: string | null; tierGiftId: string | null;
   unit: string; capAmount: number | null;
@@ -44,6 +55,7 @@ export type CampaignContractBenefitInput = {
   creditPercentageBps: number | null; creditAmountMinor: number | null; creditExpiryKind: string | null;
   creditExpiryDays: number | null; loyaltyVersion: number | null; loyaltyAwardMode: string | null;
   loyaltyFixedPoints: number | null; loyaltyIncrementMinor: number | null; loyaltyPointsPerIncrement: number | null;
+  setPriceScopeMode?: string | null; setPriceScopeBinding?: string | null;
   giftItems: CampaignContractGiftRowInput[]; setPriceTargets: CampaignContractSetPriceTargetInput[];
   combinationItems: CampaignContractCombinationItemInput[]; shippingMethods: string[];
   tiers: CampaignContractTierInput[]; caps: CampaignContractBenefitCapInput[];
@@ -117,6 +129,14 @@ const stringOf = (v: unknown): string => str(v) ? v : invalid();
 const nullableString = (v: unknown): string | null => v == null ? null : stringOf(v);
 const nullableInt = (v: unknown): number | null => v == null ? null : int(v) ? v : invalid();
 const nullableNum = (v: unknown): number | null => v == null ? null : num(v) ? v : invalid();
+// A server exact echo detects historical decimals that the numeric JSON parser cannot represent.
+// Keep such a document out of the writable editor instead of saving a rounded value.
+const nullableExactQuantity = (v: unknown, exact: unknown): number | null => {
+  const value = nullableNum(v);
+  if (exact === undefined || (value === null && exact === null)) return value;
+  if (value === null || typeof exact !== "string" || String(value) !== exact) return invalid();
+  return value;
+};
 const nullableInstant = (v: unknown): string | null => v == null ? null : instant(v) ? v : invalid();
 const array = (v: unknown): unknown[] => Array.isArray(v) ? v : invalid();
 const localeKey = /^[A-Za-z0-9_-]{1,32}$/;
@@ -148,16 +168,21 @@ function readGiftRow(raw: unknown): CampaignContractGiftRowInput {
   return {
     rowId: guidOf(g.rowId), rowKind: stringOf(g.rowKind), offerId: nullableGuid(g.offerId),
     bundleId: nullableGuid(g.bundleId), bundleRevision: nullableInt(g.bundleRevision),
-    quantity: num(g.quantity) ? g.quantity : invalid(),
+    quantity: nullableExactQuantity(g.quantity, g.quantityExact) ?? invalid(),
   };
 }
 function readSetPriceTarget(raw: unknown): CampaignContractSetPriceTargetInput {
   const t = record(raw);
-  return {
-    targetId: guidOf(t.targetId), offerId: guidOf(t.offerId),
-    specialPriceMinor: int(t.specialPriceMinor) ? t.specialPriceMinor : invalid(),
-    currency: currency(t.currency) ? t.currency : invalid(),
-  };
+  const common = { targetId: guidOf(t.targetId),
+    specialPriceMinor: int(t.specialPriceMinor) && t.specialPriceMinor > 0 ? t.specialPriceMinor : invalid(),
+    currency: currency(t.currency) ? t.currency : invalid() };
+  if (t.targetKind === "bundle") {
+    const key = readBundleRevisionKey(t);
+    if (!key || t.offerId != null) return invalid();
+    return { ...common, ...key, targetKind: "bundle", offerId: null };
+  }
+  if (t.targetKind != null && t.targetKind !== "offer" || t.bundleId != null || t.bundleRevision != null) return invalid();
+  return { ...common, offerId: guidOf(t.offerId) };
 }
 function readCombinationItem(raw: unknown): CampaignContractCombinationItemInput {
   const c = record(raw);
@@ -175,7 +200,9 @@ function readTierComponent(raw: unknown): CampaignContractTierComponentInput {
 }
 function readBenefitCap(raw: unknown): CampaignContractBenefitCapInput {
   const c = record(raw);
-  return { benefitId: guidOf(c.benefitId), unit: stringOf(c.unit), capAmount: nullableInt(c.capAmount) };
+  return { benefitId: guidOf(c.benefitId), unit: stringOf(c.unit), capAmount: nullableInt(c.capAmount),
+    ...(c.unit === "quantity" ? { quantityAmount: nullableExactQuantity(c.quantityAmount, c.quantityAmountExact),
+      quantityPrecision: nullableInt(c.quantityPrecision) } : {}) };
 }
 function readTierCap(raw: unknown): CampaignContractTierCapInput {
   const c = record(raw);
@@ -187,8 +214,8 @@ function readTierCap(raw: unknown): CampaignContractTierCapInput {
 function readTier(raw: unknown): CampaignContractTierInput {
   const t = record(raw);
   return {
-    tierId: guidOf(t.tierId), basis: stringOf(t.basis), quantityFrom: nullableNum(t.quantityFrom),
-    quantityTo: nullableNum(t.quantityTo), spendFromMinor: nullableInt(t.spendFromMinor),
+    tierId: guidOf(t.tierId), basis: stringOf(t.basis), quantityFrom: nullableExactQuantity(t.quantityFrom, t.quantityFromExact),
+    quantityTo: nullableExactQuantity(t.quantityTo, t.quantityToExact), spendFromMinor: nullableInt(t.spendFromMinor),
     spendToMinor: nullableInt(t.spendToMinor), components: array(t.components).map(readTierComponent),
     gifts: array(t.gifts).map(readGiftRow), caps: array(t.caps).map(readTierCap),
   };
@@ -199,9 +226,10 @@ function readBenefit(raw: unknown): CampaignContractBenefitInput {
     benefitId: guidOf(b.benefitId), form: stringOf(b.form), family: nullableString(b.family),
     tierBasis: nullableString(b.tierBasis), tierMode: nullableString(b.tierMode),
     quantityPrecision: nullableInt(b.quantityPrecision), receiptMode: nullableString(b.receiptMode),
-    repeatStep: nullableNum(b.repeatStep), repeatCap: nullableInt(b.repeatCap),
+    repeatStep: nullableExactQuantity(b.repeatStep, b.repeatStepExact), repeatCap: nullableInt(b.repeatCap),
     percentageBps: nullableInt(b.percentageBps), amountMinor: nullableInt(b.amountMinor),
     fixedMode: nullableString(b.fixedMode), setPriceVariant: nullableString(b.setPriceVariant),
+    setPriceScopeMode: nullableString(b.setPriceScopeMode), setPriceScopeBinding: nullableString(b.setPriceScopeBinding),
     bundleId: nullableGuid(b.bundleId), bundleRevision: nullableInt(b.bundleRevision),
     bundleCompositionMode: nullableString(b.bundleCompositionMode), chooseNCount: nullableInt(b.chooseNCount),
     bundlePriceMinor: nullableInt(b.bundlePriceMinor), chooseCount: nullableInt(b.chooseCount),

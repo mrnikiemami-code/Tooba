@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CampaignConditionNode } from "../api/campaign-condition-api.ts";
-import type { OwnerRef } from "../approved/preview-owner-conditions.ts";
+import { ownerSelectorFields, ownerSelectorHasAttribute, ownerSelectorSummary, type OwnerRef, type SelectorGroup } from "../approved/preview-owner-conditions.ts";
 import type { PreviewItemScope } from "../approved/preview-model-item-scope.ts";
 import {
   MAX_INLINE_SCOPE_SET_MEMBERS,
@@ -168,4 +168,76 @@ test("F04/F06: bundle-only direct scope is reported explicitly, not an empty all
   assert.equal(result.ok, false);
   if (result.ok) return;
   assert.ok(result.issues.some(issue => issue.code === "scope.bundle-selection-unsupported"));
+});
+
+
+test("F06 B3: approved price operands round-trip without JS precision loss", () => {
+  const group = node({ nodeId: GROUP, groupOperator: "all" });
+  const leaf = node({ nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "predicate",
+    predicateFact: "offer_sale_price", comparisonOperator: "lte",
+    salePrice: { operator: "lte", threshold: "999999999999999.9999", upperThreshold: null, currency: "IRR" } });
+  const result = fromServerScopeNode(group, { children: new Map([[GROUP, [leaf]]]), members: new Map() });
+  assert.equal(result.issues.length, 0);
+  assert.equal(result.scope.mode, "dynamic");
+  const mapped = mapPreviewItemScope({ scope: result.scope, rule: { rewards: [] }, currency: "IRR" });
+  assert.equal(mapped.ok, true);
+  if (mapped.ok) assert.deepEqual(mapped.node.children?.[0]?.salePrice, leaf.salePrice);
+  assert.equal(mapPreviewItemScope({ scope: result.scope, rule: { rewards: [] }, currency: "USD" }).ok, false);
+});
+
+test("F06 B3/B4: malformed typed price and historical unknown attribute never become editable all scope", () => {
+  const group = node({ nodeId: GROUP, groupOperator: "all" });
+  const leaf = node({ nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "predicate",
+    predicateFact: "offer_sale_price", comparisonOperator: "eq",
+    salePrice: { operator: "eq", threshold: "10", upperThreshold: "20", currency: "IRR" } });
+  for (const invalid of [leaf, { ...leaf, predicateFact: "attribute", salePrice: null }]) {
+    const result = fromServerScopeNode(group, { children: new Map([[GROUP, [invalid]]]), members: new Map() });
+    assert.equal(result.issues[0]?.code, "scope.unsupported-server-scope");
+  }
+});
+
+
+test("F06 B4: historical attribute retains exact source, definition and all value references", () => {
+  const source = { ...ref(OFFER_1), label: "Source product" };
+  const definition = { ...ref(OFFER_2), label: "Attribute definition" };
+  const values = [{ ...ref(OFFER_3), label: "Value one" }, { ...ref(SMALL_SET), label: "Value two" },
+    { ...ref(LARGE_SET), label: "Value three" }];
+  const group: SelectorGroup = { id: GROUP, kind: "group", operator: "all", children: [
+    { id: LEAF, kind: "leaf", field: "attribute", operator: "any", refs: values, from: "", to: "",
+      currency: null, attributeDefinition: definition, attributeSourceProduct: source },
+  ] };
+  const before = structuredClone(group);
+  assert.equal(ownerSelectorFields("offer").includes("attribute"), false);
+  assert.equal(ownerSelectorHasAttribute(group), true);
+  const summary = ownerSelectorSummary(group, "en");
+  for (const label of [source.label, definition.label, ...values.map(value => value.label)]) assert.ok(summary.includes(label));
+  assert.deepEqual(group, before);
+  const result = mapPreviewItemScope({ scope: { ...directScope({}), mode: "dynamic", dynamic: group },
+    rule: { rewards: [] }, currency: "IRR" });
+  assert.equal(result.ok, false);
+});
+
+test("R04-02 exact bundle revisions round-trip as one typed Items leaf including bundle-only", () => {
+  const keys = [{ bundleId: SMALL_SET, bundleRevision: 1 }, { bundleId: SMALL_SET, bundleRevision: 2 }];
+  for (const direct of [{}, { offers: [ref(OFFER_1)] }]) {
+    const scope = { ...directScope(direct), bundleRevisions: keys };
+    const result = mapPreviewItemScope({ scope, rule: { rewards: [] }, currency: "IRR" });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    if (!result.ok) continue;
+    const leaf = result.node.children?.find(child => child.bundleRevisions);
+    assert.deepEqual(leaf?.bundleRevisions, { keys });
+    assert.equal(leaf?.targetFact, null);
+    assert.equal(leaf?.directReferenceIds, undefined);
+  }
+  const group = node({ nodeId: GROUP, groupOperator: "any" });
+  const bundleLeaf = node({ nodeId: LEAF, parentNodeId: GROUP, depth: 2, nodeKind: "predicate",
+    predicateFact: "bundle_revision", comparisonOperator: "in", bundleRevisions: { keys } });
+  const reversed = fromServerScopeNode(group, { children: new Map([[GROUP, [bundleLeaf]]]), members: new Map() });
+  assert.deepEqual(reversed.issues, []);
+  assert.deepEqual(reversed.scope.bundleRevisions, keys);
+  assert.deepEqual(reversed.scope.direct.offers, []);
+  assert.equal(mapPreviewItemScope({ scope: { ...directScope({}), bundleRevisions: [keys[0], keys[0]] },
+    rule: { rewards: [] }, currency: "IRR" }).ok, false);
+  assert.equal(mapPreviewItemScope({ scope: { ...directScope({}), bundleRevisions: Array.from({length: 61}, (_, i) =>
+    ({ bundleId: SMALL_SET, bundleRevision: i + 1 })) }, rule: { rewards: [] }, currency: "IRR" }).ok, false);
 });

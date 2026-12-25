@@ -1,5 +1,4 @@
 "use client";
-
 import { useApprovedCatalog } from "./catalog-context.tsx";
 import { promotionCurrencyReferenceLabel } from "../../../lib/i18n/promotion-resource-resolver.ts";
 import { promotionPreviewOwnerText } from "../../../lib/i18n/promotion-preview-owner-messages.ts";
@@ -53,7 +52,7 @@ import { useCampaignItemScopeResolutions, buildParticipationRosterQuery, itemSco
 import { previewCombinationRowsValid, previewFixedCombinationAvailability, previewFixedLegacyAggregate, previewSyncCombinationRows } from "./preview-fixed-combination.ts";
 import { previewTierIsV2, previewTierQuantitySupport, previewTierV2Issues } from "./preview-tier-v2.ts";
 import { previewGiftIsV2, previewGiftV2Issues } from "./preview-gift-candidates.ts";
-import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds } from "./preview-scoped-price-model.ts";
+import { scopedPriceAvailable, scopedPriceTargetCount, scopedBundleIds, scopedBundleKeys, scopedBundleMatrixMatches, scopedPriceRestored } from "./preview-scoped-price-model.ts";
 import { scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
   previewParticipationConsequence,
@@ -71,10 +70,8 @@ import {
 } from "./preview-quantity-condition.ts";
 import type { PromotionWorkspaceController } from "./workspace-controller.ts";
 import { blankCampaign, usePreviewParticipationDerived } from "./preview-participation-derived.ts";
-
 type Tab = "basic" | "items" | "conditions" | "customers" | "rewards" | "funding" | "limits" | "simulator";
 type Screen = "campaigns" | "templates" | "offer-discounts" | Tab;
-
 const TABS: readonly Tab[] = ["basic", "items", "conditions", "customers", "rewards", "funding", "limits", "simulator"];
 type CentralMessages = ReturnType<typeof promotionPreviewMessagesFor>;
 const TAB_KEYS = {
@@ -87,7 +84,6 @@ const TAB_KEYS = {
   limits: "navLimits",
   simulator: "navSimulator",
 } as const satisfies Record<Tab, keyof CentralMessages>;
-
 export function PromotionDesignPreviewScreen({
   ownerContext = {kind:"marketplace-admin"},
   controller,
@@ -142,8 +138,6 @@ export function PromotionDesignPreviewScreen({
     draft, edition, byRuleId: scopeResolutions.byRuleId, scopeCurrency,
     culture: registry.locale.culture, sellerPreviewId,
   });
-
-
   const applyOpened = useCallback((row: PreviewCampaign, nextMode: "edit" | "view", issues?: readonly string[], editToken?: string) => {
     const copy = previewCloneCampaign(row);
     if (!operational && ownerContext.kind !== "marketplace-admin") copy.ownerSellerId = ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : null;
@@ -160,7 +154,6 @@ export function PromotionDesignPreviewScreen({
     const legacy = historicalMultiple ? pm.legacyMultiRuleReadOnly : "";
     setNotice([legacy, issueText].filter(Boolean).join(" • "));
   }, [ownerContext, operational, pm.legacyMultiRuleReadOnly, locale]);
-
   const open = useCallback((row: PreviewCampaign, nextMode: "edit" | "view") => {
     applyOpened(row, nextMode);
   }, [applyOpened]);
@@ -369,11 +362,16 @@ export function PromotionDesignPreviewScreen({
         errors.push(...previewConditionValidationMessages(rule.condition, edition === "single-store", m));
         const state = scopeResolutions.byRuleId[rule.id];
         if (scopedBundleIds(rule.itemScope).length > 0) errors.push(`${name}: ${pm.spBundlePreviewOnly}`);
+        if (scopedBundleKeys(rule.itemScope).length && !rule.rewards.some(reward => scopedBundleMatrixMatches(rule.itemScope, reward))) errors.push(`${name}: ${pm.spScopeChanged}`);
         for (const reward of rule.rewards) {
+          if (reward.kind === "line-target-price" && reward.design?.specialPriceQtyCap != null) {
+            const support = previewTierQuantitySupport(rule.itemScope, state);
+            if (support.status !== "authoritative" || reward.design.specialPriceQtyPrecision == null || reward.design.specialPriceQtyPrecision > support.precision) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
+          }
           if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") {
             if (previewTierIsV2(reward)) {
               const quantitySupport = previewTierQuantitySupport(rule.itemScope, state);
-              const tierIssues = previewTierV2Issues(reward, false, quantitySupport);
+              const tierIssues = previewTierV2Issues(reward, Boolean(operational && catalog.giftSelectionAdapter && !catalog.giftSelectionAdapter.labelledFixture), quantitySupport);
               if (tierIssues.includes("tier-v2-quantity-pending")) errors.push(`${name}: ${pm.tierV2QuantityPendingError}`);
               if (tierIssues.includes("tier-v2-quantity-unavailable")) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
               if (tierIssues.includes("tier-v2-quantity-precision")) errors.push(`${name}: ${pm.tierV2QuantityBoundsError}`);
@@ -424,8 +422,8 @@ export function PromotionDesignPreviewScreen({
             }
           }
           if (reward.kind !== "line-target-price" && reward.kind !== "bundle-price") continue;
-          if (!scopedPriceAvailable(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeLimit60}`);
-          else if (reward.kind !== "line-target-price" || reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
+          if (!scopedPriceAvailable(rule.itemScope, state, !operational)) errors.push(`${name}: ${pm.spScopeLimit60}`);
+          else if (reward.kind !== "line-target-price" || !scopedBundleMatrixMatches(rule.itemScope, reward) || (!scopedPriceRestored(reward) && reward.design?.scopedPriceScopeKey !== scopedPriceScopeKey(rule.itemScope, draft.currencyCode ?? "", sellerPreviewId ?? null)) || (reward.design?.offerPrices?.length ?? 0) + (reward.design?.bundlePrices?.length ?? 0) !== scopedPriceTargetCount(rule.itemScope, state)) errors.push(`${name}: ${pm.spScopeChanged}`);
         }
         if (!state || state.status === "loading") continue;
         if (state.status === "unconfigured") {
@@ -715,12 +713,11 @@ export function PromotionDesignPreviewScreen({
 
               {screen === "rewards" ? (
                 <PreviewBenefitsWorkspace
-                  rewards={draft.rewards}
-                  fundingCampaign={draft}
+                  rewards={draft.rewards} fundingCampaign={draft}
                   condition={draft.condition}
                   currency={draft.currencyCode ?? ""}
                   currencyLabel={currencyLabel}
-                  currencyDecimals={currencyDecimals}
+                  currencyDecimals={currencyDecimals} currencyScaleReady={!operational || (currencyStatus === "ready" && Number.isInteger(currencyReference?.decimalPlaces))}
                   sellerId={ownerContext.kind === "marketplace-seller" ? ownerContext.sellerId : draft.ownerSellerId ?? undefined}
                   edition={edition}
                   locale={locale}
@@ -762,7 +759,7 @@ export function PromotionDesignPreviewScreen({
               ) : null}
 
               {screen === "limits" ? (
-                <PreviewLimits campaign={draft} edition={edition} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals}
+                <PreviewLimits campaign={draft} edition={edition} currencyLabel={currencyLabel} currencyDecimals={currencyDecimals} scopeState={activeRuleScopeState}
                   eligibleCount={resolvedParticipation?.consequence.candidateTotal ?? resolvedParticipation?.consequence.candidates.length ?? 0}
                   rosterQuery={participationRosterQuery}
                   invalidCaps={limitsInvalid} onInvalidCapChange={(key, text) => setLimitsInvalid((previous) => { const next = { ...previous }; if (text === null) delete next[key]; else next[key] = text; return next; })}
@@ -798,3 +795,4 @@ export function PromotionDesignPreviewScreen({
     </div>
   );
 }
+

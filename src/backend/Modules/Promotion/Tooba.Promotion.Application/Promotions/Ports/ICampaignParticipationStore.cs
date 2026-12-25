@@ -43,11 +43,19 @@ public sealed record SellerParticipationScopePage(Guid RevisionId, string TermsF
 /// <summary>Readable condition tree node exposed to sellers so inclusion/exclusion logic is explicit.</summary>
 public sealed record CampaignParticipationConditionNode(
     string Kind, string? Operator, bool Excluding, string? Fact, bool IncludeDescendants,
-    int MemberCount, IReadOnlyList<CampaignParticipationConditionNode> Children);
+    int MemberCount, IReadOnlyList<CampaignParticipationConditionNode> Children,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PromotionProductQuantityOperands? ProductQuantities = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PromotionSalePriceTerm? SalePrice = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PromotionBundleRevisionOperands? BundleRevisions = null);
 
 /// <summary>Campaign scope mode for sellers: "all_items" or a persisted condition tree.</summary>
 public sealed record CampaignParticipationConditionSummary(
-    string Mode, CampaignParticipationConditionNode? Root);
+    string Mode, CampaignParticipationConditionNode? Root,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, IReadOnlyDictionary<Guid, string>>? ProductLabels = null);
 
 /// <summary>
 /// Complete immutable economic terms of the frozen S11 contract revision bound to a participation
@@ -58,7 +66,8 @@ public sealed record CampaignParticipationTerms(
     DateTimeOffset EffectiveFrom, DateTimeOffset? EffectiveTo, DateTimeOffset? ParticipationDeadline,
     string TermsFingerprint, CampaignContractDocument Document,
     IReadOnlyList<CampaignParticipationScopeGroup> ItemScope,
-    CampaignParticipationConditionSummary Conditions);
+    CampaignParticipationConditionSummary Conditions, string? ConditionSemanticFingerprint = null,
+    string? SemanticTermsFingerprint = null, int? CurrencyDecimalPlaces = null);
 
 /// <summary>One seller inbox row for the authenticated recipient.</summary>
 public sealed record SellerParticipationInboxRow(

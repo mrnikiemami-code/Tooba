@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { formatSellerParticipationMinor } from "../../lib/i18n/seller-participation-messages.ts";
 import {
   formatParticipationRole,
   formatParticipationStatus,
@@ -130,7 +131,8 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   };
   const makeLetter = (itemScope: unknown) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
-    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: {} },
+    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: {},
+      conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "offer_id", memberCount: 500000, children: [] } } },
   });
   const group = { kind: "offer_id", ids: [], selections: [selection] };
   const letter = makeLetter([group]);
@@ -140,4 +142,95 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   assert.equal(makeLetter([{ ...group, selections: [{ ...selection, setRevision: 0 }] }])?.canAccept, false);
   assert.equal(makeLetter([{ ...group, selections: [{ ...selection, memberCount: 500001 }] }])?.terms, null);
   assert.equal(makeLetter([{ ...group, ids: Array(21).fill("id") }])?.terms, null);
+});
+
+test("F06 frozen typed condition values survive and missing or invalid operands block acceptance", () => {
+  const productId = "10000000-0000-4000-8000-000000000001";
+  const quantity = { kind: "predicate", operator: "gte", fact: "qualifying_product_quantities", memberCount: 1, children: [],
+    productQuantities: { rows: [{ productId, requiredQuantity: 8 }] } };
+  const price = { kind: "predicate", operator: "between", fact: "offer_sale_price", memberCount: 0, children: [],
+    salePrice: { operator: "between", threshold: "900719925474099.0001", upperThreshold: "900719925474099.0002", currency: "IRR" } };
+  const map = (children: unknown[]) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], document: {},
+      conditions: { mode: "conditions", productLabels: { "en-US": { [productId]: "Product A" } }, root: { kind: "group", operator: "all", memberCount: 1, children } } },
+  });
+  const valid = map([quantity, price]);
+  assert.equal(valid?.canAccept, true);
+  assert.equal(valid?.terms?.conditions.productLabels["en-us"][productId], "Product A");
+  assert.deepEqual(valid?.terms?.conditions.root?.children[0].productQuantities, quantity.productQuantities.rows);
+  assert.deepEqual(valid?.terms?.conditions.root?.children[1].salePrice, price.salePrice);
+  assert.equal(map([{ ...quantity, productQuantities: null }, price])?.canAccept, false);
+  assert.equal(map([quantity, { ...price, salePrice: { ...price.salePrice, upperThreshold: "900719925474099.0000" } }])?.canAccept, false);
+  assert.equal(map([quantity, null])?.canAccept, false);
+  assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope: [], document: {} } })?.canAccept, false);
+});
+
+test("F06 separate physical and money caps preserve exact quantity, zero, unlimited and scope binding", () => {
+  const make = (amount: number | null, echo: string | null, binding = "a".repeat(64)) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], conditions: { mode: "all_items" },
+      document: { benefits: [{ benefitId: "b1", family: "set_price", quantityPrecision: 6, setPriceScopeMode: "items",
+        setPriceScopeBinding: binding, caps: [
+          { benefitId: "b1", unit: "money", capAmount: 0 },
+          { benefitId: "b1", unit: "quantity", quantityAmount: amount, quantityAmountExact: echo, quantityPrecision: 6 },
+        ] }] } },
+  });
+  const valid = make(2.500001, "2.500001");
+  assert.equal(valid?.canAccept, true);
+  assert.equal(valid?.terms?.document.benefits[0].quantityPrecision, 6);
+  assert.equal(valid?.terms?.document.benefits[0].caps[1].quantityAmountExact, "2.500001");
+  assert.equal(valid?.terms?.document.benefits[0].caps[0].capAmount, 0);
+  assert.equal(make(0, "0")?.canAccept, true);
+  assert.equal(make(null, null)?.canAccept, true);
+  assert.equal(make(2.500001, "2.500002")?.canAccept, false);
+  assert.equal(make(0, "0", "invalid")?.canAccept, false);
+});
+
+test("frozen currency scale formats exact minor amounts without locale inference", () => {
+  assert.equal(formatSellerParticipationMinor(1234, "KWD", "en-US", 3), "1.234 KWD");
+  assert.equal(formatSellerParticipationMinor(9007199254740991, "USD", "en-US", 2), "90,071,992,547,409.91 USD");
+  assert.equal(formatSellerParticipationMinor(1234, "IRR", "en-US", 0), "1,234 IRR");
+  assert.match(formatSellerParticipationMinor(1234, "KWD", "en-US"), /stored minor units/);
+  const make = (scale: number, capAmount: number) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "KWD", currencyDecimalPlaces: scale,
+      itemScope: [], conditions: { mode: "all_items" },
+      document: { benefits: [{ benefitId: "b1", caps: [{ benefitId: "b1", unit: "money", capAmount }] }] } },
+  });
+  assert.equal(make(3, 1234)?.terms?.currencyDecimalPlaces, 3);
+  assert.equal(make(3, 1234)?.canAccept, true);
+  assert.equal(make(3, Number.MAX_SAFE_INTEGER + 1)?.canAccept, false);
+  assert.equal(make(5, 1234)?.terms, null);
+});
+
+test("R04-02 seller letter retains exact bundle revision and mixed target obligations", () => {
+  const bundleId = "11111111-1111-4111-8111-111111111111";
+  const offerId = "22222222-2222-4222-8222-222222222222";
+  const keys = [{ bundleId, bundleRevision: 1 }, { bundleId, bundleRevision: 2 }];
+  const targets = [
+    { targetKind: "offer", targetId: "33333333-3333-4333-8333-333333333333", offerId, specialPriceMinor: 1234, currency: "USD" },
+    ...keys.map((key, i) => ({ ...key, targetKind: "bundle", targetId: `44444444-4444-4444-8444-44444444444${i}`,
+      offerId: null, specialPriceMinor: 2000 + i, currency: "USD" })),
+  ];
+  const make = (revisions: unknown, rows: unknown) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "USD", itemScope: [],
+      conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "bundle_revision",
+        memberCount: 2, bundleRevisions: revisions, children: [] } },
+      document: { benefits: [{ benefitId: "b1", family: "set_price", setPriceVariant: "unit", setPriceScopeMode: "items",
+        setPriceScopeBinding: "a".repeat(64), setPriceTargets: rows }] } },
+  });
+  const valid = make({ keys }, targets);
+  assert.equal(valid?.canAccept, true);
+  assert.deepEqual(valid?.terms?.conditions.root?.bundleRevisions, keys);
+  assert.equal(valid?.terms?.document.benefits[0].setPriceTargets[2].bundleRevision, 2);
+  assert.equal(valid?.terms?.document.benefits[0].setPriceTargets[2].specialPriceMinor, 2001);
+  assert.equal(make(null, targets)?.canAccept, false);
+  assert.equal(make({ keys: [keys[0], keys[0]] }, targets)?.canAccept, false);
+  assert.equal(make({ keys }, targets.slice(0, 2))?.canAccept, false);
+  assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], bundleRevision: 3 }])?.canAccept, false);
+  assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], offerId }])?.canAccept, false);
+  assert.equal(make({ keys }, [...targets.slice(0, 2), { ...targets[2], specialPriceMinor: Number.MAX_SAFE_INTEGER + 1 }])?.canAccept, false);
 });

@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
-using Tooba.Catalog.Contracts.Ports;
+using Tooba.Catalog.Contracts;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -310,9 +310,13 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Equal(0L, commitment.CustomerChargeMinor);
         Assert.Equal(scale, commitment.CurrencyDecimalPlaces);
         facts.Currencies.Clear();
-        var frozen = Assert.Single((await store.GetAsync(scope, default, draft.RevisionId)).GiftCommitments!);
+        db.ChangeTracker.Clear();
+        var frozen = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
         Assert.Equal(scale, frozen.CurrencyDecimalPlaces);
-        Assert.Equal(expectedMinor.ToString(System.Globalization.CultureInfo.InvariantCulture), frozen.UnitPriceMinor);
+        Assert.Equal(expectedMinor, frozen.UnitPriceMinor);
+        var exact = Assert.Single((await store.GetAsync(scope, default, draft.RevisionId)).GiftCommitments!);
+        Assert.Equal(scale, exact.CurrencyDecimalPlaces);
+        Assert.Equal(expectedMinor.ToString(System.Globalization.CultureInfo.InvariantCulture), exact.UnitPriceMinor);
     }
 
     [Fact]
@@ -339,6 +343,34 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Empty(await db.Set<CampaignGiftCommitmentShare>().AsNoTracking().ToArrayAsync());
     }
 
+    [Theory]
+    [InlineData("0.000001", 1L)]
+    [InlineData("2.500001", 2500001L)]
+    public async Task Exact_six_digit_gift_quantity_survives_independent_document_and_commitment_read(
+        string quantityText, long expectedTotal)
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var quantity = decimal.Parse(quantityText, System.Globalization.CultureInfo.InvariantCulture);
+        var facts = new Facts { QuantityPrecision = 6, QuantityStep = 0.000001m };
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 1000000m, "IRR", true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var document = Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, quantity));
+        var draft = await store.SaveDraftAsync(scope, 1, "Exact gift", Now.AddMinutes(-1), null, "IR", document, default);
+        db.ChangeTracker.Clear();
+        Assert.Equal(quantity, Assert.Single(Assert.Single((await store.GetAsync(scope, default)).Document!.Benefits).GiftItems).Quantity);
+        await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+        db.ChangeTracker.Clear();
+        var frozen = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal(quantity, frozen.Quantity);
+        Assert.Equal(expectedTotal, frozen.TotalMinor);
+        Assert.Equal(0, frozen.CurrencyDecimalPlaces);
+    }
+
     [Fact]
     public async Task Offer_quantity_respects_authoritative_product_precision_and_step()
     {
@@ -353,10 +385,30 @@ public sealed class CampaignGiftReferenceOfferTests
         foreach (var invalidQuantity in new[] { 0.1m, 0.251m })
             await ExpectCode(() => store.SaveDraftAsync(scope, 1, "Quantity", Now.AddMinutes(-1), null, "IR",
                 Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, invalidQuantity)), default),
-                PromotionErrorCodes.CampaignValidation);
+                PromotionErrorCodes.CampaignConfirmRejected);
         var draft = await store.SaveDraftAsync(scope, 1, "Quantity", Now.AddMinutes(-1), null, "IR",
             Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 0.25m)), default);
         Assert.Equal(0.25m, draft.Document!.Benefits.Single().GiftItems.Single().Quantity);
+    }
+
+    [Fact]
+    public async Task Whole_gift_without_owner_policy_and_fraction_off_step_are_rejected()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts { QuantityPrecision = null };
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        await ExpectCode(() => store.SaveDraftAsync(scope, 1, "Unknown", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)), default), PromotionErrorCodes.CampaignConfirmRejected);
+        facts.QuantityPrecision = 2;
+        facts.QuantityStep = 0.25m;
+        await ExpectCode(() => store.SaveDraftAsync(scope, 1, "Off step", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 0.26m)), default), PromotionErrorCodes.CampaignConfirmRejected);
+        Assert.Empty(await db.Set<CampaignContractRevision>().AsNoTracking().ToArrayAsync());
     }
 
     private static void SeedBundleFacts(Facts facts)
@@ -398,7 +450,7 @@ public sealed class CampaignGiftReferenceOfferTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts, facts, facts, facts, facts,
-            new ScopeResolver(), new LanguageRegistry(), currencyReferences: facts, catalogQuantity: facts);
+            new ScopeResolver(), new LanguageRegistry(), giftQuantityPolicies: facts, currencyReferences: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         DocumentWith([benefit], [plan ?? SellerPlan()]);
@@ -464,7 +516,7 @@ public sealed class CampaignGiftReferenceOfferTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader, ICatalogOfferReadGateway
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader, ICatalogCartQuantityPolicyGateway
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
@@ -473,14 +525,14 @@ public sealed class CampaignGiftReferenceOfferTests
         public Dictionary<BundleRevisionKey, BundleDefinitionReference> Bundles { get; } = [];
         public Dictionary<BundleRevisionKey, BundleAvailabilityFact> BundleAvailability { get; } = [];
         public Dictionary<Guid, PriceQuote> Prices { get; } = [];
-        public int QuantityPrecision { get; set; }
-        public decimal? QuantityStep { get; set; }
 
-        public Task<IReadOnlyDictionary<Guid, CatalogOfferPresentation>> GetOfferPresentationsAsync(
-            IReadOnlyCollection<Guid> catalogVariantIds, CancellationToken cancellationToken, string? locale = null) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, CatalogOfferPresentation>>(catalogVariantIds.ToDictionary(id => id,
-                id => new CatalogOfferPresentation(id, id, "Test product", null, "unit", null, null,
-                    UnitQuantityDecimalPlaces: QuantityPrecision, UnitQuantityStep: QuantityStep)));
+        public int? QuantityPrecision { get; set; } = 0;
+        public decimal? QuantityStep { get; set; } = 1m;
+
+        public Task<EffectiveQuantityPolicy?> GetEffectiveQuantityPolicyForVariantAsync(Guid variantId, CancellationToken cancellationToken) =>
+            Task.FromResult<EffectiveQuantityPolicy?>(QuantityPrecision is { } precision
+                ? new EffectiveQuantityPolicy(variantId, variantId, "unit", "Unit", "unit", precision, QuantityStep, QuantityRoundingMode.Nearest)
+                : null);
 
         public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
 
@@ -489,6 +541,7 @@ public sealed class CampaignGiftReferenceOfferTests
 
         public Task<bool> IsActiveAsync(string code, CancellationToken cancellationToken) =>
             Task.FromResult(Currencies.Any(currency => currency.Code == code));
+
 
         public Task<CommercialPartnerReference?> FindEligibleAsync(Guid partyId, CancellationToken cancellationToken) =>
             Task.FromResult(Partners.TryGetValue(partyId, out var found) && found.IsEligible ? found : null);

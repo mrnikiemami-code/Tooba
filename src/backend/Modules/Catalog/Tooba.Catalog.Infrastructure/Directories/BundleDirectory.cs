@@ -23,8 +23,6 @@ namespace Tooba.Catalog.Infrastructure.Directories;
 /// </summary>
 public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Application.Bundles.Queries.IBundleReferencesReader
 {
-    private const int MaxComponents = 200;
-
     private readonly CatalogDbContext _db;
     private readonly ICatalogUseCaseGuard _guard;
     private readonly IOfferLookupGateway _offers;
@@ -50,40 +48,10 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
     {
         await _guard.EnsureCanMutateAsync(cancellationToken);
 
-        if (model.BundleId == Guid.Empty
-            || model.BundleRevision < 1
-            || model.SellerPartyId == Guid.Empty
-            || model.Components is null
-            || model.Components.Count == 0
-            || model.Components.Count > MaxComponents)
-        {
-            return Invalid<BundleRevisionView>();
-        }
-
         var token = NormalizeModeToken(model.CompositionMode);
-        if (token is null)
-        {
-            return Invalid<BundleRevisionView>();
-        }
-
         var currency = (model.Currency ?? string.Empty).Trim().ToUpperInvariant();
-        if (currency.Length != 3 || !currency.All(char.IsLetter))
-        {
+        if (token is null || !BundleCompositionFingerprint.HasValidShape(model, token, currency))
             return Invalid<BundleRevisionView>();
-        }
-
-        var seenOffers = new HashSet<Guid>();
-        foreach (var component in model.Components)
-        {
-            if (component.OfferId == Guid.Empty
-                || component.SellerPartyId == Guid.Empty
-                || component.Quantity <= 0m
-                || decimal.Round(component.Quantity, 6) != component.Quantity
-                || !seenOffers.Add(component.OfferId))
-            {
-                return Invalid<BundleRevisionView>();
-            }
-        }
 
         var offerIds = model.Components.Select(c => c.OfferId).ToArray();
         var offerRefs = await _offers.FindOffersBatchAsync(offerIds, cancellationToken);
@@ -91,6 +59,7 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
         {
             if (!offerRefs.TryGetValue(component.OfferId, out var offer)
                 || offer is null
+                || offer.OfferId != component.OfferId
                 || offer.Status != OfferStatus.Active
                 || offer.SellerPartyId != component.SellerPartyId)
             {
@@ -98,9 +67,6 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
                     new SemanticError(CatalogErrorCodes.ReferenceRequestInvalid));
             }
         }
-
-        if (!model.Components.Any(c => c.SellerPartyId == model.SellerPartyId))
-            return Invalid<BundleRevisionView>();
 
         var fingerprint = BundleCompositionFingerprint.Compute(model, token, currency);
         if (!string.IsNullOrWhiteSpace(model.CompositionFingerprint)
@@ -162,7 +128,7 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
         CancellationToken cancellationToken)
     {
         var definition = await _bundleLookup.FindBundleAsync(bundleId, bundleRevision, cancellationToken);
-        if (definition is null)
+        if (definition is null || definition.BundleId != bundleId || definition.BundleRevision != bundleRevision)
         {
             return Invalid<BundleRevisionView>();
         }
@@ -262,18 +228,27 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
                         bundleRevision,
                         compositionMode,
                         sellerPartyId,
-                        currency));
+                        currency,
+                        CompositionFingerprint: reader.GetString(5)));
                 }
             }
 
             if (rows.Count > 0)
             {
                 var keys = rows.Select(row => new BundleRevisionKey(row.Id, row.BundleRevision)).ToArray();
-                var definitions = await _bundleLookup.FindBundlesBatchAsync(keys, token);
+                var definitions = await _bundleLookup.FindBundlesBatchAsync(keys, token)
+                    ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
                 for (var index = 0; index < rows.Count; index++)
                 {
-                    if (!definitions.TryGetValue(keys[index], out var definition) || definition is null)
+                    if (!definitions.TryGetValue(keys[index], out var definition) || definition is null
+                        || definition.BundleId != rows[index].Id || definition.BundleRevision != rows[index].BundleRevision
+                        || definition.SellerPartyId != rows[index].SellerPartyId || definition.Currency != rows[index].Currency
+                        || definition.CompositionMode != CatalogBundleLookupAdapter.ParseMode(rows[index].CompositionMode)
+                        || !string.Equals(definition.CompositionFingerprint, rows[index].CompositionFingerprint, StringComparison.Ordinal))
+                    {
+                        rows[index] = rows[index] with { CompositionFingerprint = null, GateCode = OfferBundleContractReasons.SourceUnavailable };
                         continue;
+                    }
                     rows[index] = rows[index] with
                     {
                         Components = definition.Components
@@ -281,6 +256,8 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
                                 component.OfferId, component.Quantity, component.SellerPartyId))
                             .ToList(),
                         IsPublishable = definition.IsPublishable,
+                        CompositionFingerprint = definition.CompositionFingerprint,
+                        GateCode = definition.GateCode,
                     };
                 }
             }

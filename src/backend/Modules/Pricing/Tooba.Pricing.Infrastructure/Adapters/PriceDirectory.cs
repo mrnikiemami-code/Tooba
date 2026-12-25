@@ -32,7 +32,7 @@ public sealed class OpenPricingUseCaseGuard : IPricingUseCaseGuard
 /// <summary>
 /// Authored-price writer and reader. Offer is reached only through <see cref="IOfferLookupGateway"/>.
 /// </summary>
-public sealed class PriceDirectory : IPriceDirectory, IPriceLookupGateway, ISellerOfferPricingGateway, IPriceQueryGateway, IOfferPriceHistoryReader
+public sealed partial class PriceDirectory : IPriceDirectory, IPriceLookupGateway, ISellerOfferPricingGateway, IPriceQueryGateway, IOfferPriceHistoryReader, IBundlePriceDirectory, IBundlePriceLookupGateway
 {
     private readonly PricingDbContext _db;
     private readonly IPricingUseCaseGuard _guard;
@@ -42,6 +42,7 @@ public sealed class PriceDirectory : IPriceDirectory, IPriceLookupGateway, ISell
     private readonly IModuleCallTracer _tracer;
     private readonly ICurrentStoreCommerceContext? _storeCommerce;
     private readonly ICurrencyReferenceReader? _currencyReference;
+    private readonly IOfferBundleLookup? _bundles;
 
     /// <summary>Binds the directory to the Pricing schema and the Offer lookup contract.</summary>
     public PriceDirectory(
@@ -52,7 +53,8 @@ public sealed class PriceDirectory : IPriceDirectory, IPriceLookupGateway, ISell
         IIdGenerator? ids = null,
         IModuleCallTracer? tracer = null,
         ICurrentStoreCommerceContext? storeCommerce = null,
-        ICurrencyReferenceReader? currencyReference = null)
+        ICurrencyReferenceReader? currencyReference = null,
+        IOfferBundleLookup? bundles = null)
     {
         _db = db;
         _guard = guard;
@@ -62,6 +64,7 @@ public sealed class PriceDirectory : IPriceDirectory, IPriceLookupGateway, ISell
         _tracer = tracer ?? new ModuleCallTracer();
         _storeCommerce = storeCommerce;
         _currencyReference = currencyReference;
+        _bundles = bundles;
     }
 
     /// <inheritdoc />

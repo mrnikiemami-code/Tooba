@@ -17,7 +17,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
     IPromotionDirectReferenceAdmission directAdmission, IPromotionItemScopeSelectionStore? itemScopes = null) : IPromotionConditionTreeStore
 {
     private sealed record Adoption(Guid ConditionSetId, Guid SourceSetId, int MemberCount, string Market);
-    private sealed record AdoptionScope(Guid? OwnerSellerId, string? Market, string? Currency);
+    private sealed record AdoptionScope(Guid? OwnerSellerId, string? Market, string? Currency, bool Workspace);
 
 /// <summary>Replaces the complete draft tree atomically; only draft versions are mutable.</summary>
     public async Task<PromotionConditionTreeSnapshot> ReplaceAsync(PromotionMembershipScope scope, Guid versionId,
@@ -43,17 +43,19 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     .OrderByDescending(x => x.RevisionNumber).Select(x => x.Currency).FirstOrDefaultAsync(token)
                 : null;
             var workspace = db.ActiveCampaignWorkspaceTransaction is not null;
+            if (!workspace && await HasWorkspaceOnlyConditionsAsync(versionId, token)) Invalid();
             var adoptionScope = new AdoptionScope(owner.SellerPartyId,
                 campaign?.Market ?? (workspace ? input.WorkspaceMarket : null),
-                workspace ? input.WorkspaceCurrency : currency);
+                workspace ? input.WorkspaceCurrency : currency, workspace && campaign is not null);
             var now = clock.UtcNow;
             var nodes = new List<PromotionConditionNode>();
             var sets = new List<PromotionConditionSelectionSet>();
             var members = new List<PromotionConditionMember>();
+            var productQuantities = new List<PromotionConditionProductQuantity>();
             var adoptions = new List<Adoption>();
             if (input.Root.GroupOperator is null) Invalid();
             await BuildReplacementAsync(versionId, null, 0, input.Root, adoptionScope, input.Locale.Trim(), now,
-                nodes, sets, members, adoptions, token);
+                nodes, sets, members, productQuantities, adoptions, token);
             version.AdvanceRevision(expectedRevision, now);
             version.RequireConditionNodeCapacity(0, nodes.Count);
 
@@ -67,13 +69,16 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             db.Set<PromotionConditionNode>().AddRange(nodes);
             db.Set<PromotionConditionSelectionSet>().AddRange(sets);
             db.Set<PromotionConditionMember>().AddRange(members);
+            db.Set<PromotionConditionProductQuantity>().AddRange(productQuantities);
             await db.SaveChangesAsync(token);
             // Adopted server-owned sets copy their members inside the same transaction via one set-based
             // insert; a 500k-member scope is never enumerated in memory nor sent by the browser.
             foreach (var adoption in adoptions)
                 await CopyItemScopeMembersAsync(adoption, token);
             await tx.CommitAsync(token);
-            return new(nodes[0].NodeId, nodes.Count, version.Revision, adoptions.FirstOrDefault()?.Market);
+            return new(nodes[0].NodeId, nodes.Count, version.Revision, adoptions.FirstOrDefault()?.Market
+                ?? (nodes.Any(n => n.PredicateFamily is PromotionConditionNode.SalePriceFamily or PromotionConditionNode.ProductQuantityFamily or PromotionConditionNode.BundleRevisionFamily)
+                    ? adoptionScope.Market : null));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -99,13 +104,50 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
     private async Task BuildReplacementAsync(Guid versionId, PromotionConditionNode? parent, int sort,
         PromotionConditionReplacementNode input, AdoptionScope adoptionScope, string locale, DateTimeOffset now,
         List<PromotionConditionNode> nodes, List<PromotionConditionSelectionSet> sets,
-        List<PromotionConditionMember> members, List<Adoption> adoptions, CancellationToken token)
+        List<PromotionConditionMember> members, List<PromotionConditionProductQuantity> productQuantities,
+        List<Adoption> adoptions, CancellationToken token)
     {
         var ownerSellerId = adoptionScope.OwnerSellerId;
         if (input is null || nodes.Count >= PromotionVersion.MaxConditionNodes) Invalid();
         var children = input.Children ?? Array.Empty<PromotionConditionReplacementNode>();
         PromotionConditionNode node;
-        if (input.QualifyingQuantity is { } qualifying)
+        if (input.BundleRevisions is { } bundles)
+        {
+            if (!adoptionScope.Workspace || parent is null || adoptionScope.Currency is null || adoptionScope.Market is null
+                || input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
+                || input.IncludeDescendants || input.Scalar is not null || input.ReferenceSet is not null
+                || input.QualifyingQuantity is not null || input.ProductQuantities is not null || input.SalePrice is not null
+                || input.DirectReferenceIds is not null || input.SelectionSetId is not null
+                || input.SelectionSetRevision is not null || input.SelectionSetMemberCount is not null
+                || children.Count != 0) Invalid();
+            node = PromotionConditionNode.CreateBundleRevisions(ids.NewId(), versionId, parent, sort, bundles, now);
+        }
+        else if (input.SalePrice is { } salePrice)
+        {
+            if (!adoptionScope.Workspace || parent is null || adoptionScope.Currency is null || adoptionScope.Market is null
+                || input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
+                || input.IncludeDescendants || input.Scalar is not null || input.ReferenceSet is not null
+                || input.QualifyingQuantity is not null || input.ProductQuantities is not null
+                || input.DirectReferenceIds is not null || input.SelectionSetId is not null
+                || input.SelectionSetRevision is not null || input.SelectionSetMemberCount is not null
+                || children.Count != 0) Invalid();
+            node = PromotionConditionNode.CreateSalePrice(ids.NewId(), versionId, parent, sort,
+                salePrice.ToDomain(), adoptionScope.Currency!, now);
+        }
+        else if (input.ProductQuantities is { } quantities)
+        {
+            // Only the workspace transaction reaches the authoritative contract admission after
+            // replacing the Items tree. A standalone replace cannot introduce this material.
+            if (!adoptionScope.Workspace || parent is null || input.GroupOperator is not null
+                || input.TargetFact is not null || input.ComparisonOperator is not null || input.IncludeDescendants
+                || input.Scalar is not null || input.ReferenceSet is not null || input.QualifyingQuantity is not null
+                || input.DirectReferenceIds is not null || input.SelectionSetId is not null
+                || input.SelectionSetRevision is not null || input.SelectionSetMemberCount is not null
+                || children.Count != 0) Invalid();
+            node = PromotionConditionNode.CreateProductQuantities(ids.NewId(), versionId, parent, sort, quantities, now);
+            productQuantities.AddRange(PromotionConditionProductQuantity.CreateRows(node, quantities));
+        }
+        else if (input.QualifyingQuantity is { } qualifying)
         {
             if (input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
                 || input.IncludeDescendants || input.Scalar is not null || input.ReferenceSet is not null
@@ -141,7 +183,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             nodes.Add(node);
             for (var i = 0; i < children.Count; i++)
                 await BuildReplacementAsync(versionId, node, i, children[i], adoptionScope, locale, now, nodes, sets,
-                    members, adoptions, token);
+                    members, productQuantities, adoptions, token);
             return;
         }
         else
@@ -246,6 +288,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         Guid versionId, Guid parentId, long expectedRevision, PromotionConditionNodeInput input, CancellationToken token)
     {
         await guard.EnsureCanMutateAsync(token);
+        if (input?.ProductQuantities is not null || input?.SalePrice is not null) Invalid();
         if (db.ChangeTracker.HasChanges() || input is null) Invalid();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
@@ -254,6 +297,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         try
         {
             version = await RequireVersionAsync(scope, versionId, true, token);
+            if (await HasWorkspaceOnlyConditionsAsync(versionId, token)) Invalid();
             var parent = await RequireParentAsync(versionId, parentId, token);
             var now = clock.UtcNow;
             // Serialize all writers on the same version before examining sibling order/cardinality.
@@ -356,8 +400,14 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
                         x.ValueAmount!.Value, x.ValueAmountUpper) : null,
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
-                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault()))
+                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
+                x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                    ? PromotionSalePriceTerm.FromStored(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
+                    : null,
+                x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily
+                    ? PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes) : null))
             .ToArrayAsync(token);
+        rows = await ReadProductQuantitiesAsync(rows, token);
         await tx.CommitAsync(token);
         return new(rows, total, version.Revision);
     }
@@ -388,11 +438,45 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     ? new PromotionQualifyingQuantityOperands(x.ReferenceKind!, x.ComparisonOperator!,
                         x.ValueAmount!.Value, x.ValueAmountUpper) : null,
                 db.Set<PromotionConditionSelectionSet>().Where(s => s.NodeId == x.NodeId)
-                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault()))
+                    .Select(s => s.AdoptedItemScopeSetId).FirstOrDefault(), null,
+                x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                    ? PromotionSalePriceTerm.FromStored(x.ComparisonOperator!, x.ValueAmount!.Value, x.ValueAmountUpper, x.ValueCurrency!)
+                    : null,
+                x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily
+                    ? PromotionBundleRevisionOperands.FromCodes(x.ReferenceCodes) : null))
             .SingleOrDefaultAsync(token) ?? throw new ContractOperationException(PromotionErrorCodes.Missing);
+        var rows = await ReadProductQuantitiesAsync([node], token);
         await tx.CommitAsync(token);
-        return node;
+        return rows[0];
     }
+
+    private async Task<PromotionConditionNodeView[]> ReadProductQuantitiesAsync(
+        PromotionConditionNodeView[] rows, CancellationToken token)
+    {
+        var ids = rows.Where(x => x.PredicateFact == PromotionConditionNode.ProductQuantityFact)
+            .Select(x => x.NodeId).ToArray();
+        if (ids.Length == 0) return rows;
+        // Node pages contain at most 20 nodes, each with at most 40 typed operands.
+        var values = await db.Set<PromotionConditionProductQuantity>().AsNoTracking()
+            .Where(x => ids.Contains(x.NodeId)).OrderBy(x => x.NodeId).ThenBy(x => x.ProductId)
+            .Take(ids.Length * PromotionProductQuantityOperands.MaximumProducts + 1).ToArrayAsync(token);
+        if (values.Length > ids.Length * PromotionProductQuantityOperands.MaximumProducts) Invalid();
+        var byNode = values.ToLookup(x => x.NodeId);
+        return rows.Select(row =>
+        {
+            if (!ids.Contains(row.NodeId)) return row;
+            var operands = new PromotionProductQuantityOperands(byNode[row.NodeId]
+                .Select(x => new PromotionProductQuantity(x.ProductId, x.RequiredQuantity)).ToArray());
+            operands.RequireValid();
+            return row with { ProductQuantities = operands };
+        }).ToArray();
+    }
+
+    private Task<bool> HasWorkspaceOnlyConditionsAsync(Guid versionId, CancellationToken token) =>
+        db.Set<PromotionConditionNode>().AsNoTracking().AnyAsync(x => x.PromotionVersionId == versionId
+            && (x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
+                || x.PredicateFamily == PromotionConditionNode.SalePriceFamily
+                || x.PredicateFamily == PromotionConditionNode.BundleRevisionFamily), token);
 
     private async Task<PromotionVersion> RequireVersionAsync(PromotionMembershipScope scope, Guid versionId,
         bool tracked, CancellationToken token)

@@ -234,7 +234,7 @@ function UnitCommonPriceScoped({reward,currency,currencyLabel,locale,onChange,it
   </div>;
 }
 
-export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDecimals=0,sellerId,locale,onChange,onInvalidChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId,scopeState}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;currencyDecimals?:number;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState;onInvalidChange?:(invalid:boolean)=>void}) {
+export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDecimals=0,currencyScaleReady=false,sellerId,locale,onChange,onInvalidChange,scopeManaged=false,scopeStatusText="",legacyReadonly=false,itemScope,sellerPreviewId,scopeState}:{reward:PreviewReward;currency:string;currencyLabel:string;sellerId?:string;locale:PreviewLocale;currencyDecimals?:number;currencyScaleReady?:boolean;onChange:(reward:PreviewReward)=>void;scopeManaged?:boolean;scopeStatusText?:string;legacyReadonly?:boolean;itemScope?:PreviewItemScope;sellerPreviewId?:string|null;scopeState?:ItemScopeResolutionState;onInvalidChange?:(invalid:boolean)=>void}) {
   const { PREVIEW_OFFERS, operational } = useApprovedCatalog();
   const registry=useRegistryLocale();
   const active=registry.locale;
@@ -243,7 +243,7 @@ export function PreviewSetPriceFields({reward,currency,currencyLabel,currencyDec
   const fmt=new Intl.NumberFormat(active.culture);
   const money=(n:number)=>`${fmt.format(n)}${currencyLabel?" "+currencyLabel:""}`;
   if(reward.kind!=="line-target-price"&&reward.kind!=="bundle-price")return null;
-  if(scopeManaged)return <PreviewScopedPriceEditor reward={reward} scope={itemScope} scopeState={scopeState} currency={currency} currencyLabel={currencyLabel} decimalPlaces={currencyDecimals} sellerId={sellerPreviewId ?? sellerId ?? null} onInvalidChange={onInvalidChange} onChange={onChange}/>;
+  if(scopeManaged)return <PreviewScopedPriceEditor reward={reward} scope={itemScope} scopeState={scopeState} currency={currency} currencyLabel={currencyLabel} decimalPlaces={currencyDecimals} currencyScaleReady={currencyScaleReady} sellerId={sellerPreviewId ?? sellerId ?? null} onInvalidChange={onInvalidChange} onChange={onChange}/>;
   if(operational&&reward.kind==="bundle-price")return <p role="note" className="text-sm text-muted">{m.spOperationalBundleUnavailable}</p>;
   const mode=reward.kind==="bundle-price"?"bundle":"unit";
   const labelOf=(id:string)=>resolveRegistryFixtureLabel(PREVIEW_OFFERS.find(o=>o.id===id)?.labels,registry,m.dash);

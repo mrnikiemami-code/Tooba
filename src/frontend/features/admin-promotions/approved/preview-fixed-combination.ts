@@ -12,7 +12,7 @@ import type { SelectorNode } from "./preview-owner-conditions.ts";
 export const PREVIEW_FIXED_COMBINATION_MAX_PRODUCTS = 50;
 export const PREVIEW_FIXED_COMBINATION_PAGE_SIZE = 8;
 export type PreviewFixedMode = "once" | "per-unit" | "combination";
-export type PreviewCombinationRow = { productId: string; productName: string; quantity: number | null };
+export type PreviewCombinationRow = { combinationItemId?: string; productId: string; productName: string; quantity: number | null };
 export type PreviewCombinationProduct = { productId: string; productName: string };
 
 export type PreviewFixedCombinationAvailability =
@@ -72,7 +72,7 @@ export function previewSyncCombinationRows(
   const byProduct = new Map((existing ?? []).map((row) => [row.productId, row]));
   return products.map((product) => {
     const old = byProduct.get(product.productId);
-    return { productId: product.productId, productName: product.productName, quantity: old?.quantity ?? null };
+    return { ...old, productId: product.productId, productName: product.productName, quantity: old?.quantity ?? null };
   });
 }
 

@@ -1,5 +1,6 @@
 using Tooba.BuildingBlocks;
 using Tooba.Promotion.Contracts.Errors;
+using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Aggregates;
 
@@ -66,7 +67,7 @@ public sealed class CampaignGiftCommitment
         if (commitmentId == Guid.Empty || revisionId == Guid.Empty || benefitId == Guid.Empty
             || giftItemId == Guid.Empty || tierGiftId == Guid.Empty || referenceOfferId == Guid.Empty
             || bundleId == Guid.Empty || supplierPartyId == Guid.Empty || planId == Guid.Empty
-            || priceId == Guid.Empty || quantity <= 0 || unitPriceMinor <= 0 || totalMinor <= 0
+            || priceId == Guid.Empty || !CampaignQuantity.IsExactAtAnyScale(quantity, rowKind == "bundle" ? 0 : 6) || unitPriceMinor <= 0 || totalMinor <= 0
             || committedAt == default || currencyDecimalPlaces is < 0 or > 4)
             throw Invalid();
         if ((giftItemId is not null) == (tierGiftId is not null)) throw Invalid();

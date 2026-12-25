@@ -11,6 +11,7 @@ import type {
   CampaignConditionReplacementNode,
   CampaignReferenceSetOperands,
 } from "../api/campaign-condition-api.ts";
+import { readBundleRevisionOperands, type CampaignBundleRevisionKey } from "../api/campaign-bundle-revisions.ts";
 import type { PreviewReward } from "../approved/preview-model-rewards.ts";
 import {
   previewEmptyItemScope,
@@ -21,6 +22,7 @@ import {
 } from "../approved/preview-model-item-scope.ts";
 import type { OwnerRef, SelectorGroup, SelectorLeaf, SelectorNode } from "../approved/preview-owner-conditions.ts";
 import { isGuid } from "./preview-ids.ts";
+import { parseCampaignSalePrice } from "../api/campaign-sale-price.ts";
 
 export type ScopeMappingIssue = { code: string; detail?: string };
 
@@ -166,7 +168,7 @@ function unionIds(groups: readonly (readonly string[])[]): string[] {
  * single server-owned adoption leaf so a 500k-member scope is never downloaded or flattened into the
  * browser or condition leaves. A source that cannot be expressed as one leaf fails closed.
  */
-function directLeaves(direct: PreviewItemScope["direct"], members: ScopeSetMembers | null | undefined, issues: ScopeMappingIssue[]): CampaignConditionReplacementNode[] {
+function directLeaves(direct: PreviewItemScope["direct"], members: ScopeSetMembers | null | undefined, issues: ScopeMappingIssue[], allowBundleOnly = false): CampaignConditionReplacementNode[] {
   const sources: Array<{ fact: string; key: keyof ScopeSetMembers; ids: string[]; ref: PreviewItemScopeSelectionRef | null }> = [
     { fact: "offer_id", key: "offerSet", ids: authoritativeIds(direct.offers, issues), ref: toSelectionRef(direct.offerSet) },
     { fact: "offer_id", key: "serverSelection", ids: [], ref: toSelectionRef(direct.serverSelection) },
@@ -202,7 +204,7 @@ function directLeaves(direct: PreviewItemScope["direct"], members: ScopeSetMembe
     const ids = unionIds([inline, ...inlineSetIds]);
     for (const part of chunk(ids, MAX_REFS_PER_LEAF)) leaves.push(targetLeaf(fact, "in", part));
   }
-  if (leaves.length === 0 && !issues.some(issue => issue.code === "scope-empty" || issue.code === "scope-invalid-reference"
+  if (!allowBundleOnly && leaves.length === 0 && !issues.some(issue => issue.code === "scope-empty" || issue.code === "scope-invalid-reference"
       || issue.code === "scope.reference-not-authoritative-guid" || issue.code === "scope.members-unresolved"
       || issue.code === "scope.mixed-set-and-inline")) {
     issues.push({ code: "scope-empty" });
@@ -230,6 +232,7 @@ class DynamicScopeMapper {
   readonly issues: ScopeMappingIssue[] = [];
   count = 0;
   maxDepth = 0;
+  constructor(private readonly currency: string) {}
 
   node(input: SelectorNode, depth: number): CampaignConditionReplacementNode | null {
     if (depth > 8) { this.issues.push({ code: "scope.depth-exceeded" }); return null; }
@@ -250,7 +253,18 @@ class DynamicScopeMapper {
   }
 
   private leaf(leaf: SelectorLeaf, depth: number): CampaignConditionReplacementNode | null {
-    if (leaf.field === "salePrice") { this.issues.push({ code: "scope.dynamic-sale-price-unsupported" }); return null; }
+    if (leaf.field === "salePrice") {
+      const operands = parseCampaignSalePrice({
+        operator: leaf.operator, threshold: leaf.from, upperThreshold: leaf.to || null,
+        currency: leaf.currency?.id,
+      });
+      if (!operands || operands.currency !== this.currency || leaf.currency?.source !== "reference"
+        || leaf.refs.length !== 0 || leaf.attributeDefinition || leaf.attributeSourceProduct) {
+        this.issues.push({ code: "scope-dynamic-invalid" });
+        return null;
+      }
+      return { ...emptyNode(), salePrice: operands };
+    }
     if (leaf.field === "attribute") { this.issues.push({ code: "scope.dynamic-attribute-unsupported" }); return null; }
     const operator = selectionOwnerOperator(leaf.operator);
     if (!operator) { this.issues.push({ code: "scope.dynamic-invalid-operator" }); return null; }
@@ -305,6 +319,8 @@ class DynamicScopeMapper {
 /** Forward mapping: approved rule item scope to one server condition-tree node. */
 export function mapPreviewItemScope(input: ScopeMappingInput): ScopeMappingResult {
   const { scope } = input;
+  if (scope.bundleRevisions?.length && scope.mode !== "direct")
+    return { ok: false, issues: [{ code: "scope.bundle-selection-unsupported" }] };
   const previewIssues = previewItemScopeIssues(scope, input.rule, { currency: input.currency, ownerSellerId: input.ownerSellerId });
   if (scope.mode === "none") {
     if (previewIssues.length > 0) return { ok: false, issues: previewIssues.map(code => ({ code })) };
@@ -314,12 +330,16 @@ export function mapPreviewItemScope(input: ScopeMappingInput): ScopeMappingResul
     return { ok: true, node: groupNode(), nodeCount: 1, maxDepth: 1 };
   }
   if (scope.mode === "direct") {
-    // Bundles are not represented by the current persisted condition-tree contract. Do not save
-    // a mixture of ordinary items and bundles as ordinary items only.
+    // Fixture-only IDs are never accepted by operational authoring.
     if ((scope.bundleIds?.length ?? 0) > 0)
       return { ok: false, issues: [{ code: "scope.bundle-selection-unsupported" }] };
     const issues: ScopeMappingIssue[] = [];
-    const leaves = directLeaves(scope.direct, input.members, issues);
+    const leaves = directLeaves(scope.direct, input.members, issues, (scope.bundleRevisions?.length ?? 0) > 0);
+    if (scope.bundleRevisions?.length) {
+      const operands = readBundleRevisionOperands({ keys: scope.bundleRevisions });
+      if (!operands) return { ok: false, issues: [{ code: "scope.bundle-selection-unsupported" }] };
+      leaves.push({ ...emptyNode(), bundleRevisions: operands });
+    }
     if (issues.length > 0) return { ok: false, issues };
     const nodeCount = 1 + leaves.reduce((sum, node) => sum + nodeTotal(node), 0);
     if (nodeCount > MAX_NODES) return { ok: false, issues: [{ code: "scope.node-limit-exceeded" }] };
@@ -328,7 +348,7 @@ export function mapPreviewItemScope(input: ScopeMappingInput): ScopeMappingResul
   if (!previewItemScopeDynamicValid(scope)) {
     return { ok: false, issues: [{ code: "scope-dynamic-invalid" }] };
   }
-  const mapper = new DynamicScopeMapper();
+  const mapper = new DynamicScopeMapper(input.currency);
   const node = mapper.node(scope.dynamic, 1);
   if (!node || mapper.issues.length > 0) return { ok: false, issues: mapper.issues };
   if (mapper.count > MAX_NODES) return { ok: false, issues: [{ code: "scope.node-limit-exceeded" }] };
@@ -378,7 +398,10 @@ function reverseSelectionOperator(operator: string | null): SelectorLeaf["operat
 }
 
 function reverseDynamicNode(node: CampaignConditionNode, context: ReverseScopeContext): SelectorNode | null {
+  if (node.bundleRevisions != null || node.predicateFact === "bundle_revision") return null;
   if (node.nodeKind === "group" || node.groupOperator !== null) {
+    if (node.salePrice || node.productQuantities || node.qualifyingQuantity || node.scalar || node.referenceSet
+      || node.predicateFact !== null || node.memberCount !== 0) return null;
     const op = node.groupOperator;
     if (op !== "all" && op !== "any" && op !== "not") return null;
     const children = context.children.get(node.nodeId) ?? [];
@@ -392,7 +415,18 @@ function reverseDynamicNode(node: CampaignConditionNode, context: ReverseScopeCo
     const group: SelectorGroup = { id: node.nodeId, kind: "group", operator: op, children: mapped };
     return group;
   }
-  if (node.qualifyingQuantity || node.scalar) return null;
+  if (node.salePrice) {
+    const price = parseCampaignSalePrice(node.salePrice);
+    if (!price || node.nodeKind !== "predicate" || node.predicateFact !== "offer_sale_price"
+      || node.comparisonOperator !== price.operator || node.includeDescendants || node.memberCount !== 0
+      || node.selectionSetId !== null || node.selectionSetRevision !== null || node.adoptedItemScopeSetId
+      || node.scalar || node.referenceSet || node.qualifyingQuantity || node.productQuantities
+      || (context.children.get(node.nodeId)?.length ?? 0) !== 0) return null;
+    return { ...previewLeaf(node.nodeId, "salePrice", price.operator, []),
+      from: price.threshold, to: price.upperThreshold ?? "",
+      currency: { id: price.currency, label: context.labelOf?.(price.currency) || price.currency, source: "reference" } };
+  }
+  if (node.qualifyingQuantity || node.scalar || node.productQuantities) return null;
   if (node.referenceSet) {
     const s = node.referenceSet;
     if (s.fact !== "market" && s.fact !== "currency") return null;
@@ -419,9 +453,20 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
   if (node.nodeKind !== "group" || node.groupOperator !== "any") return null;
   const children = context.children.get(node.nodeId) ?? [];
   const direct = emptyDirect();
+  let bundleRevisions: CampaignBundleRevisionKey[] | undefined;
   for (const child of children) {
     if (child.nodeKind === "group" || child.groupOperator !== null || child.predicateFact === null) return null;
-    if (child.comparisonOperator !== "in" || child.includeDescendants) return null;
+    if (child.comparisonOperator !== "in" || child.includeDescendants || child.salePrice || child.productQuantities
+      || child.qualifyingQuantity || child.scalar || child.referenceSet) return null;
+    if (child.predicateFact === "bundle_revision") {
+      const operands = readBundleRevisionOperands(child.bundleRevisions);
+      if (bundleRevisions || !operands || child.memberCount !== 0 || child.selectionSetId != null
+        || child.selectionSetRevision != null || child.adoptedItemScopeSetId != null
+        || (context.children.get(child.nodeId)?.length ?? 0) > 0) return null;
+      bundleRevisions = operands.keys;
+      continue;
+    }
+    if (child.bundleRevisions != null) return null;
     const slot = child.predicateFact === "offer_id" ? "offerSet"
       : child.predicateFact === "product_id" ? "productSet"
       : child.predicateFact === "variant_id" ? "variantSet" : null;
@@ -444,12 +489,16 @@ function directScopeOf(node: CampaignConditionNode, context: ReverseScopeContext
   return {
     mode: "direct",
     direct,
+    ...(bundleRevisions ? { bundleRevisions } : {}),
     dynamic: { id: "item-scope-root", kind: "group", operator: "all", children: [] },
   };
 }
 
 /** Reverse mapping: one server scope node back to the approved rule item scope. */
 export function fromServerScopeNode(node: CampaignConditionNode, context: ReverseScopeContext): ReverseScopeResult {
+  if (node.nodeKind === "group" && (node.bundleRevisions || node.salePrice || node.productQuantities || node.qualifyingQuantity
+    || node.scalar || node.referenceSet || node.predicateFact !== null))
+    return { scope: previewEmptyItemScope(), issues: [{ code: "scope.unsupported-server-scope" }] };
   if (node.nodeKind === "group" && node.groupOperator === "all") {
     const children = context.children.get(node.nodeId) ?? [];
     if (children.length === 0) {

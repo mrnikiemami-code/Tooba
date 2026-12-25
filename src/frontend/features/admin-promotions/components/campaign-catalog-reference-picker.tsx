@@ -131,7 +131,8 @@ export function CampaignCatalogReferencePicker(props: CampaignCatalogReferencePi
       && Boolean(bundle.sellerPartyId)
       && (lane !== "seller" || !sellerId || bundle.sellerPartyId?.toLowerCase() === sellerId.toLowerCase())
       && Array.isArray(bundle.components) && bundle.components.length > 0
-      && (offerPurpose !== "gift" || supportedGiftBundle(row));
+      && (!requiredSellerId || bundle.sellerPartyId?.toLowerCase() === requiredSellerId.toLowerCase())
+      && (offerPurpose !== "gift" && offerPurpose !== "sale" || supportedGiftBundle(row));
   };
   const rowValid = (row: PromotionReferenceRow) => kind === "offer" ? offerValid(row)
     : kind === "bundle" ? bundleValid(row) : true;

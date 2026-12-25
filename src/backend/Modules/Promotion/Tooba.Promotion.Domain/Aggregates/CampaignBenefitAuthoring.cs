@@ -43,6 +43,10 @@ public sealed class CampaignBenefit
     public string? FixedMode { get; private set; }
     /// <summary>unit | bundle for SetPrice.</summary>
     public string? SetPriceVariant { get; private set; }
+    /// <summary>Items-bound exact Offer matrix; null denotes the legacy explicit-target shape.</summary>
+    public string? SetPriceScopeMode { get; private set; }
+    /// <summary>Owner-derived exact market, currency and eligible Offer identity binding.</summary>
+    public string? SetPriceScopeBinding { get; private set; }
     /// <summary>Catalog-owned bundle identity for SetPrice bundle variant.</summary>
     public Guid? BundleId { get; private set; }
     /// <summary>Immutable Catalog bundle revision.</summary>
@@ -104,14 +108,15 @@ public sealed class CampaignBenefit
             || input.TierBasis is not ("quantity" or "spend")
             || input.TierMode is not ("final" or "cumulative")
             || (input.TierBasis == "quantity"
-                ? input.QuantityPrecision is not (>= 0 and <= 9)
+                ? input.QuantityPrecision is not (>= 0 and <= 6)
                 : input.QuantityPrecision is not null)))
             throw Invalid();
         if (input.ReceiptMode is not (null or "once" or "repeating")) throw Invalid();
-        if (input.RepeatStep is <= 0 || input.RepeatCap is < 1) throw Invalid();
+        if (input.RepeatStep is { } step && !CampaignQuantity.IsExactAtAnyScale(step, 6) || input.RepeatCap is < 1) throw Invalid();
         if (input.PercentageBps is (< 0 or > 10000) || input.AmountMinor is <= 0) throw Invalid();
         if (input.FixedMode is not (null or "total" or "per_unit" or "repeating_combination")) throw Invalid();
         if (input.SetPriceVariant is not (null or "unit" or "bundle")) throw Invalid();
+        CampaignScopedPriceMatrix.RequireShape(input, requireBinding: true);
         if (input.BundleId == Guid.Empty || input.BundleRevision is < 1) throw Invalid();
         if (input.BundleCompositionMode is not (null or "fixed_all_of" or "choose_n")) throw Invalid();
         if (input.ChooseNCount is < 1 || input.BundlePriceMinor is <= 0 || input.ChooseCount is < 1) throw Invalid();
@@ -141,6 +146,7 @@ public sealed class CampaignBenefit
             QuantityPrecision = input.QuantityPrecision, ReceiptMode = input.ReceiptMode,
             RepeatStep = input.RepeatStep, RepeatCap = input.RepeatCap, PercentageBps = input.PercentageBps,
             AmountMinor = input.AmountMinor, FixedMode = input.FixedMode, SetPriceVariant = input.SetPriceVariant,
+            SetPriceScopeMode = input.SetPriceScopeMode, SetPriceScopeBinding = input.SetPriceScopeBinding,
             BundleId = input.BundleId, BundleRevision = input.BundleRevision,
             BundleCompositionMode = input.BundleCompositionMode, ChooseNCount = input.ChooseNCount,
             BundlePriceMinor = input.BundlePriceMinor, ChooseCount = input.ChooseCount,
@@ -310,7 +316,7 @@ public sealed class CampaignBenefitGiftItem
         GiftRowInput input, Guid? supplierPartyId)
     {
         if (revisionId == Guid.Empty || benefitId == Guid.Empty || input.RowId == Guid.Empty || rowOrder < 0
-            || input.Quantity <= 0 || supplierPartyId == Guid.Empty)
+            || !CampaignQuantity.IsExactAtAnyScale(input.Quantity, input.RowKind == "bundle" ? 0 : 6) || supplierPartyId == Guid.Empty)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         var offer = input.RowKind == "offer";
         var bundle = input.RowKind == "bundle";
@@ -330,7 +336,7 @@ public sealed class CampaignBenefitGiftItem
     }
 }
 
-/// <summary>Explicit Offer special-price target for SetPrice unit variant.</summary>
+/// <summary>Explicit Offer or exact bundle-revision special-price target for SetPrice unit variant.</summary>
 public sealed class CampaignBenefitSetPriceTarget
 {
     private CampaignBenefitSetPriceTarget() { }
@@ -340,8 +346,14 @@ public sealed class CampaignBenefitSetPriceTarget
     public Guid RevisionId { get; private set; }
     /// <summary>Owning SetPrice benefit.</summary>
     public Guid BenefitId { get; private set; }
-    /// <summary>Explicit priceable Offer identity.</summary>
-    public Guid OfferId { get; private set; }
+    /// <summary>Explicit priceable Offer identity; absent for a bundle.</summary>
+    public Guid? OfferId { get; private set; }
+    /// <summary>Null is the historical ordinary Offer shape.</summary>
+    public string? TargetKind { get; private set; }
+    /// <summary>Exact priceable bundle identity.</summary>
+    public Guid? BundleId { get; private set; }
+    /// <summary>Exact immutable bundle revision.</summary>
+    public long? BundleRevision { get; private set; }
     /// <summary>Special price strictly below current price in minor units.</summary>
     public long SpecialPriceMinor { get; private set; }
     /// <summary>ISO 4217 currency of the special price.</summary>
@@ -355,12 +367,13 @@ public sealed class CampaignBenefitSetPriceTarget
     {
         var currency = (input.Currency ?? "").Trim().ToUpperInvariant();
         if (revisionId == Guid.Empty || benefitId == Guid.Empty || input.TargetId == Guid.Empty
-            || input.OfferId == Guid.Empty || input.SpecialPriceMinor <= 0 || targetOrder < 0
+            || !CampaignScopedPriceMatrix.HasValidTargetKey(input) || input.SpecialPriceMinor <= 0 || targetOrder < 0
             || currency.Length != 3 || currency.Any(c => c is < 'A' or > 'Z'))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         return new CampaignBenefitSetPriceTarget
         {
             TargetId = input.TargetId, RevisionId = revisionId, BenefitId = benefitId, OfferId = input.OfferId,
+            TargetKind = input.TargetKind, BundleId = input.BundleId, BundleRevision = input.BundleRevision,
             SpecialPriceMinor = input.SpecialPriceMinor, Currency = currency, TargetOrder = targetOrder,
         };
     }
@@ -457,7 +470,9 @@ public sealed class CampaignBenefitTier
         if (input.Basis == "quantity")
         {
             if (input.QuantityFrom is null || input.QuantityTo is null || input.QuantityFrom <= 0
-                || input.QuantityTo < input.QuantityFrom || input.SpendFromMinor is not null
+                || input.QuantityTo < input.QuantityFrom
+                || !CampaignQuantity.IsExactAtAnyScale(input.QuantityFrom.Value, 6)
+                || !CampaignQuantity.IsExactAtAnyScale(input.QuantityTo.Value, 6) || input.SpendFromMinor is not null
                 || input.SpendToMinor is not null)
                 throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         }
@@ -546,7 +561,7 @@ public sealed class CampaignBenefitTierGift
     public static CampaignBenefitTierGift Create(Guid revisionId, Guid tierId, int giftOrder, GiftRowInput input)
     {
         if (revisionId == Guid.Empty || tierId == Guid.Empty || input.RowId == Guid.Empty || giftOrder < 0
-            || input.Quantity <= 0)
+            || !CampaignQuantity.IsExactAtAnyScale(input.Quantity, input.RowKind == "bundle" ? 0 : 6))
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
         var offer = input.RowKind == "offer";
         var bundle = input.RowKind == "bundle";

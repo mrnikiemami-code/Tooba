@@ -54,11 +54,14 @@ export type PreviewRewardDesign = {
   /** Canonical common-price selection: server-owned set reference (never embedded IDs). */
   offerSelection?: { selectionSetId: string; setRevision: number; memberCount: number; currency: string; specialPriceMinor: number } | null;
   offerPrices?: Array<{
-    offerId: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string;
+    offerId: string; targetId?: string; priceMinor: number; currentMinor?: number; currency?: string; label?: string; sellerId?: string;
     productTitle?: string; variantLabel?: string; sellerLabel?: string;
   }>;
   /** Bounded owner-authored special-price table; bundle rows are design-only until the catalog contract is connected. */
   scopedPriceScopeKey?: string;
+  /** Explicit persisted matrix mode and immutable server binding, not the locally derived UI scope key. */
+  scopedPriceMode?: "items";
+  scopedPriceBinding?: string;
   bundlePrices?: import("./preview-scoped-price-model.ts").ScopedBundlePrice[];
   /** Approved gift economic valuation (Funding tab authority only; preview). */
   giftValuationMinor?: number | null;
@@ -67,10 +70,14 @@ export type PreviewRewardDesign = {
   giftValuations?: Array<{ key: string; amountMinor: number; currency: string; authority?: "marketplace" | "supplier" }>;
   /** Authored in Limits only: max special-priced units (unit mode) or complete bundles (bundle mode). */
   specialPriceQtyCap?: number | null;
+  specialPriceQtyPrecision?: number;
+  /** Historical count cap on a unit SetPrice; read-only, never a quantity conversion. */
+  specialPriceLegacyCountCap?: number | null;
   giftBundleId?: string;
   giftSellerId?: string;
   choiceOptions?: Array<{ id: string; offerId: string; variantId: string; bundleId: string | null; quantity: number; available: boolean }>;
   bundleId?: string;
+  persistedBundleRevision?: { bundleId: string; revision: number };
   bundleMode?: "fixed" | "choose-n";
   methodMode?: "all" | "selected";
   /** Versioned next-purchase credit authoring; null expiry means no expiry, measured from release. */

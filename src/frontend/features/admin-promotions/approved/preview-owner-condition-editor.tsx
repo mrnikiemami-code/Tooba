@@ -6,14 +6,15 @@ import type { PreviewOwnerContext } from "./preview-basic.tsx";
 import { PreviewInheritedCurrency, usePreviewCampaignCurrency } from "./preview-currency-context.tsx";
 import { previewAlignConditionCurrency, previewOwnerCurrencyMismatch } from "./preview-currency-model.ts";
 import { OwnerReferencePicker } from "./preview-owner-reference-picker.tsx";
-import { previewQuantityConditionAvailable } from "./preview-quantity-condition.ts";
+import { previewQuantityConditionAvailable, previewQuantityRowsMatchScope } from "./preview-quantity-condition.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
 import { OwnerCurrencyPicker, OwnerDateInput, OwnerDecimalInput, OwnerNumericBounds, type Locale } from "./preview-owner-condition-controls.tsx";
 import { OwnerDynamicSelector } from "./preview-owner-dynamic-selector.tsx";
+import { usePromotionPartnerRuntime } from "./partner-runtime-context.tsx";
 import { PreviewOwnerOfferSelector } from "./preview-owner-offer-selector.tsx";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
-import { OWNER_CONDITIONS, OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_PAGE_SIZE, ownerMeta, ownerConditionLabel, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
+import { OWNER_CONDITIONS, OWNER_PRODUCT_QUANTITY_LIMIT, OWNER_PRODUCT_QUANTITY_PAGE_SIZE, OWNER_PRODUCT_QUANTITY_MAX_VALUE, ownerMeta, ownerConditionLabel, ownerHasScope, ownerIsSingle, type OwnerCondition, type OwnerConditionType, type ReferenceKind } from "./preview-owner-conditions.ts";
 
 const ITEM_IDENTIFYING_TYPES: ReadonlySet<string> = new Set(["offer", "variant", "brand", "category", "seller", "market"]);
 
@@ -26,6 +27,7 @@ type Props={value:OwnerCondition;locale:Locale;ownerContext:PreviewOwnerContext;
 export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaining,onChange,quantityState,onRepairQuantity}:Props) {
 
   const registry=useRegistryLocale();
+  const operational = usePromotionPartnerRuntime().kind === "operational";
   const pm=promotionPreviewMessagesFor(registry.locale.culture);
   const family=ownerMeta(value.type)[4];
   const quantityFormat = new Intl.NumberFormat(registry.locale.culture, { useGrouping: false });
@@ -62,7 +64,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     {dynamic?<div className="flex flex-wrap items-center gap-2" role="group" aria-label={modeLabel}>
       <span className="text-sm text-muted">{modeLabel}</span>
       <Button type="button" tone={value.mode==="direct"?"primary":"secondary"} aria-pressed={value.mode==="direct"} onClick={()=>patch({mode:"direct"})}>{promotionPreviewOwnerText(locale, "direct")}</Button>
-      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{promotionPreviewOwnerText(locale, "dynamic")}</Button>
+      <Button type="button" tone={value.mode==="dynamic"?"primary":"secondary"} aria-pressed={value.mode==="dynamic"} disabled={value.type==="variant"&&operational||value.mode!=="dynamic"&&(remaining<=0||maxDepth<1)} onClick={()=>patch({mode:"dynamic"})}>{promotionPreviewOwnerText(locale, "dynamic")}</Button>
     </div>:null}
     {family==="reference"?(value.type==="currency"&&campaignCurrency!==undefined?<PreviewInheritedCurrency code={campaignCurrency} mismatch={previewOwnerCurrencyMismatch(value,campaignCurrency)} repair={()=>onChange(previewAlignConditionCurrency(value,campaignCurrency))}/>:dynamic&&value.mode==="dynamic"?
       <OwnerDynamicSelector value={value.selector} type={value.type as "offer"|"variant"} locale={locale} maxDepth={maxDepth} remaining={remaining} onChange={selector=>patch({selector})}/>:
@@ -90,6 +92,9 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
     {family==="quantity"?<div className="space-y-2" data-testid="owner-quantity-scope">
       {value.type==="qualifyingQuantity"?<>
         {Array.isArray(value.productQuantities)&&value.operator==="gte"?<>
+          {previewQuantityConditionAvailable(quantityState ?? null) && !previewQuantityRowsMatchScope(quantityRows, quantityState)
+            ? <div className="space-y-2"><p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{pm.quantityRowsOutOfSync}</p>
+              {onRepairQuantity ? <Button type="button" tone="secondary" className="min-h-9 px-2 text-xs" data-testid="owner-quantity-repair" onClick={onRepairQuantity}>{pm.quantityRepairAction}</Button> : null}</div> : null}
           {quantityRows.length > OWNER_PRODUCT_QUANTITY_LIMIT || (!previewQuantityConditionAvailable(quantityState ?? null) && quantityState !== undefined)
             ? <p role={quantityScopePending ? "status" : "alert"} className={`rounded-lg border px-3 py-2 text-sm ${quantityScopePending ? "border-border bg-secondary/30 text-muted" : "border-danger/40 bg-danger/5 text-danger font-medium"}`} data-testid="owner-quantity-blocked">{quantityScopeMessage}</p>
             : <div className="w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface" data-testid="owner-quantity-products" data-page={currentQuantityPage + 1} data-pages={quantityPages}>
@@ -100,7 +105,7 @@ export function OwnerConditionEditor({value,locale,ownerContext,maxDepth,remaini
                   <span className="min-w-0 break-words text-sm">{row.productName || pm.quantityUnknownProduct}</span>
                   <Input type="text" inputMode="numeric" dir="ltr" className="!w-full !min-h-9 text-center tabular-nums" aria-label={row.productName || pm.quantityUnknownProduct} data-testid={"owner-quantity-input-"+row.productId}
                     value={row.quantity===null||row.quantity===undefined?"":quantityFormat.format(row.quantity)} placeholder="—"
-                    onChange={event=>{const digits=event.target.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));if(!/^\d*$/.test(digits))return;const n=digits===""?null:Number(digits);if(n!==null&&!Number.isSafeInteger(n))return;patch({productQuantities:value.productQuantities!.map(item=>item.productId===row.productId?{...item,quantity:n}:item)});}}/>
+                    onChange={event=>{const digits=event.target.value.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));if(!/^\d*$/.test(digits))return;const n=digits===""?null:Number(digits);if(n!==null&&(!Number.isSafeInteger(n)||n>OWNER_PRODUCT_QUANTITY_MAX_VALUE))return;patch({productQuantities:value.productQuantities!.map(item=>item.productId===row.productId?{...item,quantity:n}:item)});}}/>
                 </div>)}
                 {quantityPages > 1 ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/20 px-3 py-2" data-testid="owner-quantity-pagination">
                   <span className="text-xs text-muted tabular-nums">{promotionPreviewText(pm.fixedCombinationProductCount, { count: quantityFormat.format(quantityRows.length) })}</span>

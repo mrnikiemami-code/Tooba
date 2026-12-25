@@ -1,4 +1,5 @@
 #pragma warning disable CS1591
+using Tooba.Promotion.Domain.ValueObjects;
 namespace Tooba.Promotion.Application.Promotions.Ports;
 
 /// <summary>Committed server-owned selection reference for one direct item-scope kind.</summary>
@@ -10,7 +11,7 @@ public sealed record PromotionItemScopeDirect(
     IReadOnlyList<Guid>? VariantIds,
     PromotionItemScopeSelectionRef? OfferSet,
     PromotionItemScopeSelectionRef? ProductSet,
-    PromotionItemScopeSelectionRef? VariantSet);
+    PromotionItemScopeSelectionRef? VariantSet, IReadOnlyList<ScopedBundleKey>? BundleRevisions = null);
 
 public sealed record PromotionItemScopeSelector(
     string Kind,
@@ -30,6 +31,10 @@ public sealed record PromotionItemScopeResolveRequest(
 
 public sealed record PromotionItemScopeProduct(Guid ProductId, string Name);
 
+/// <summary>Verified whole-bundle base price in campaign minor units. Never derived from a component.</summary>
+public sealed record PromotionItemScopeBundlePrice(Guid BundleId, long BundleRevision, Guid SellerId, long BasePriceMinor,
+    string Currency, Guid PriceId, string CompositionFingerprint);
+
 public sealed record PromotionItemScopeResult(
     string Status,
     IReadOnlyList<string> IssueCodes,
@@ -41,14 +46,18 @@ public sealed record PromotionItemScopeResult(
     IReadOnlyList<Guid> SellerIds,
     int? EligibleOfferCount,
     int? IneligibleOfferCount,
-    int? QuantityDecimalPlaces = null);
+    int? QuantityDecimalPlaces = null, IReadOnlyList<PromotionItemScopeBundlePrice>? BundlePrices = null);
 
 public sealed record PromotionItemScopeMatchedRequest(
     Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope, string? Search, int Page);
 
 public sealed record PromotionItemScopeMatchedRow(
     Guid OfferId, Guid ProductId, string ProductTitle, string? VariantLabel,
-    Guid SellerId, string SellerName, string? SellerSku, decimal Amount, string Currency);
+    Guid SellerId, string SellerName, string? SellerSku, decimal Amount, string Currency)
+{
+    /// <summary>Exact major-unit amount for consumers that must convert to integer minor units without JSON number rounding.</summary>
+    public string AmountExact => Amount.ToString("0.############################", System.Globalization.CultureInfo.InvariantCulture);
+}
 
 public sealed record PromotionItemScopeMatchedResult(
     string Status, IReadOnlyList<string> IssueCodes, string Fingerprint,
@@ -77,7 +86,7 @@ public sealed record PromotionItemScopeSellerRosterResult(
 /// copied identities, never browser-authored item-scope source references.</summary>
 public sealed record PromotionStoredScopeSelector(string Kind, string? Operator, string? Field,
     string? LeafOperator, Guid? SelectionSetId, IReadOnlyList<string>? Codes,
-    IReadOnlyList<PromotionStoredScopeSelector>? Children);
+    IReadOnlyList<PromotionStoredScopeSelector>? Children, PromotionSalePriceOperands? Price = null);
 
 /// <summary>Probe exact stored set membership within the owning Promotion transaction.</summary>
 public interface IPromotionStoredScopeProbe
@@ -87,10 +96,42 @@ public interface IPromotionStoredScopeProbe
         CancellationToken token);
 }
 
+/// <summary>Internal eligibility proof over exactly the persisted Items scope; incomplete is never authority.</summary>
+public sealed record PromotionQualificationScope(PromotionItemScopeSpec? Spec,
+    IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches, PromotionStoredScopeSelector? StoredSelector,
+    IPromotionStoredScopeProbe? Probe, IReadOnlyList<ScopedBundleKey>? BundleRevisions = null);
+public sealed record PromotionQualificationProducts(bool Complete, IReadOnlyList<Guid> ProductIds);
+/// <summary>Complete bounded price facts for the entire persisted paid scope, not a candidate page.</summary>
+public sealed record PromotionScopedPriceProof(bool Complete, IReadOnlyList<ScopedPriceOfferFact> Offers,
+    IReadOnlyList<ScopedPriceBundleFact>? Bundles = null);
+
+/// <summary>Read-only exact bundle price preview for the authorized Items picker/matrix, never a save grant.</summary>
+public sealed record PromotionBundlePriceReadRequest(Guid? OwnerSellerId, string Currency, IReadOnlyList<ScopedBundleKey>? BundleRevisions);
+public sealed record PromotionBundlePriceReadRow(Guid BundleId, long BundleRevision, Guid SellerId, long BasePriceMinor, string Currency);
+public sealed record PromotionBundlePriceReadResult(bool Complete, IReadOnlyList<PromotionBundlePriceReadRow> Rows);
+
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver
 {
     Task<PromotionItemScopeResult> ResolveAsync(PromotionItemScopeResolveRequest request, CancellationToken token);
+    /// <summary>Exact distinct eligible products, bounded by the owner qualification limit.</summary>
+    Task<PromotionQualificationProducts> ReadQualificationProductsAsync(Guid? ownerSellerId, string? market,
+        string currency, PromotionQualificationScope scope, CancellationToken token) =>
+        Task.FromResult(new PromotionQualificationProducts(false, []));
+    /// <summary>Catalog-owned display names for the already proved bounded qualification product IDs.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ReadQualificationProductNamesAsync(IReadOnlyCollection<Guid> productIds,
+        string culture, CancellationToken token) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+            new Dictionary<Guid, string>());
+    /// <summary>Returns complete exact Offer price membership or incomplete, stopping on the 61st unique Offer.</summary>
+    Task<PromotionScopedPriceProof> ReadScopedPriceOffersAsync(Guid? ownerSellerId, string? market, string currency,
+        PromotionQualificationScope scope, CancellationToken token) =>
+        Task.FromResult(new PromotionScopedPriceProof(false, []));
+    /// <summary>Current exact whole-pack prices, restricted by the trusted owner and commerce context.</summary>
+    Task<PromotionBundlePriceReadResult> ReadBundlePricesAsync(PromotionBundlePriceReadRequest request, CancellationToken token) =>
+        Task.FromResult(new PromotionBundlePriceReadResult(false, []));
+    /// <summary>Maximum authoritative effective decimal places across the complete eligible paid scope.</summary>
+    Task<int?> ReadQuantityPrecisionAsync(Guid? ownerSellerId, string? market, string currency,
+        PromotionQualificationScope scope, CancellationToken token) => Task.FromResult<int?>(null);
     Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token);
     Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(PromotionItemScopeSellerRosterRequest request, CancellationToken token);
     /// <summary>Complete exact distinct eligible seller set for the authored scope (confirmation recipient snapshot).</summary>
@@ -110,6 +151,11 @@ public interface IPromotionItemScopeResolver
     Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId, string currency,
         PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token) =>
         throw new NotSupportedException("Stored dynamic scope requires the owning resolver.");
+
+    /// <summary>Validate exact stored dynamic shape and owner market before accepting typed price terms.</summary>
+    Task RequireStoredSalePriceScopeAsync(string? market, string currency, PromotionStoredScopeSelector selector,
+        IPromotionStoredScopeProbe probe, CancellationToken token) =>
+        throw new NotSupportedException("Stored price scope requires the owning resolver.");
 
     /// <summary>Current seller-specific relevance of a bounded authored member page, not frozen consent or availability.</summary>
     Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,

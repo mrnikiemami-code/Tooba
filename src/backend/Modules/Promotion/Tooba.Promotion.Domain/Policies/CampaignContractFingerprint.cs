@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Tooba.Promotion.Domain.Aggregates;
+using Tooba.Promotion.Domain.ValueObjects;
 
 namespace Tooba.Promotion.Domain.Policies;
 
@@ -11,7 +12,9 @@ namespace Tooba.Promotion.Domain.Policies;
 /// </summary>
 public static class CampaignContractFingerprint
 {
-    /// <summary>Computes the canonical lowercase SHA-256 material-terms fingerprint.</summary>
+    /// <summary>Computes the canonical lowercase SHA-256 material-terms fingerprint. The optional
+    /// semantic comparison requires an independently proved semantic scope material; never use it
+    /// to validate historical consent or substitute for the original frozen fingerprint.</summary>
     public static string Compute(string scopeMaterial, CampaignContractRevision revision,
         IReadOnlyList<CampaignBenefit> benefits,
         IReadOnlyList<CampaignBenefitGiftItem> giftItems,
@@ -27,10 +30,11 @@ public static class CampaignContractFingerprint
         CampaignLimits? limits,
         IReadOnlyList<CampaignBenefitCap> benefitCaps,
         IReadOnlyList<CampaignTierCap> tierCaps,
-        IReadOnlyList<CampaignFunderLimit> funderLimits)
+        IReadOnlyList<CampaignFunderLimit> funderLimits, bool semanticComparison = false)
     {
         var b = new StringBuilder();
-        b.Append("h|").Append(revision.CampaignId.ToString("D")).Append('|').Append(revision.Name).Append('|')
+        if (semanticComparison) b.Append("terms-semantic-v1|");
+        b.Append("h|").Append(revision.CampaignId.ToString("D")).Append('|').Append(semanticComparison ? "-" : revision.Name).Append('|')
             .Append(revision.SellerPartyId?.ToString("D") ?? "-").Append('|').Append(revision.Market ?? "-")
             .Append('|').Append(revision.Currency).Append('|').Append(revision.EffectiveFrom.UtcTicks)
             .Append('|').Append(revision.EffectiveTo?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "-")
@@ -38,10 +42,10 @@ public static class CampaignContractFingerprint
             .Append('|');
         // Profile rows were added after revisions were already frozen; emitting them only when set keeps
         // every previously persisted fingerprint verifiable.
-        if (revision.LocalizedNamesJson is not null || revision.Description is not null
+        if ((!semanticComparison && (revision.LocalizedNamesJson is not null || revision.Description is not null))
             || revision.CombinableWithCampaigns)
-            b.Append("p=").Append(revision.LocalizedNamesJson ?? "-").Append('|')
-                .Append(revision.Description ?? "-").Append('|')
+            b.Append("p=").Append(semanticComparison ? "-" : revision.LocalizedNamesJson ?? "-").Append('|')
+                .Append(semanticComparison ? "-" : revision.Description ?? "-").Append('|')
                 .Append(revision.CombinableWithCampaigns ? "1" : "0").Append('|');
         b.Append("scope=").Append(scopeMaterial).Append('\n');
 
@@ -71,13 +75,22 @@ public static class CampaignContractFingerprint
                 benefit.LoyaltyFixedPoints, benefit.LoyaltyIncrementMinor, benefit.LoyaltyPointsPerIncrement)).Append('\n');
             AppendSorted(b, "g", giftItems.Where(x => x.BenefitId == bid)
                 .Select(x => $"{x.RowKind}:{x.OfferId?.ToString("D") ?? "-"}:{x.BundleId?.ToString("D") ?? "-"}:{x.BundleRevision?.ToString(CultureInfo.InvariantCulture) ?? "-"}:{N(x.Quantity)}"));
+            // Preserve historical fingerprint bytes for benefits without an Items matrix.
+            if (benefit.SetPriceScopeMode is not null)
+                b.Append("spm1|").Append(Fields(benefit.SetPriceScopeMode, semanticComparison ? null : benefit.SetPriceScopeBinding)).Append('\n');
             AppendSorted(b, "sp", setPriceTargets.Where(x => x.BenefitId == bid)
-                .Select(x => $"{x.OfferId:D}:{x.SpecialPriceMinor}:{x.Currency}"));
+                .Select(x => x.TargetKind == "bundle"
+                    ? $"bundle:{x.BundleId:D}:{x.BundleRevision}:{x.SpecialPriceMinor}:{x.Currency}"
+                    : $"{x.OfferId:D}:{x.SpecialPriceMinor}:{x.Currency}"));
             AppendSorted(b, "ci", comboItems.Where(x => x.BenefitId == bid)
                 .Select(x => $"{x.ProductId:D}:{x.RequiredQuantity}"));
             AppendSorted(b, "sm", shippingMethods.Where(x => x.BenefitId == bid).Select(x => x.MethodCode));
-            AppendSorted(b, "bc", benefitCaps.Where(x => x.BenefitId == bid)
+            AppendSorted(b, "bc", benefitCaps.Where(x => x.BenefitId == bid && x.Unit != "quantity")
                 .Select(x => $"{x.Unit}:{x.CapAmount?.ToString(CultureInfo.InvariantCulture) ?? "-"}"));
+            // New typed cap material is bound without altering old fingerprint bytes.
+            var physicalCaps = benefitCaps.Where(x => x.BenefitId == bid && x.Unit == "quantity").ToArray();
+            if (physicalCaps.Length > 0)
+                AppendSorted(b, "bq1", physicalCaps.Select(x => $"{x.QuantityPrecision}:{(x.QuantityAmount is { } amount ? CampaignQuantity.ExactText(amount) : "-")}"));
             AppendSorted(b, "gv", valuations.Where(x => x.BenefitId == bid).Select(x =>
                 String.Join(':', x.Status, x.Authority ?? "-", x.AuthorityPartyId?.ToString("D") ?? "-",
                     x.ValuationBasis ?? "-", x.AmountMinor?.ToString(CultureInfo.InvariantCulture) ?? "-",

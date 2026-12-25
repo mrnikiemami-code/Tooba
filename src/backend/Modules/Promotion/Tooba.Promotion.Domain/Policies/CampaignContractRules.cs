@@ -99,6 +99,7 @@ public static class CampaignContractRules
     {
         if (unitValueMinor <= 0 || awardedQuantity <= 0) Invalid();
         if (basis is not ("per_unit" or "per_package")) Invalid();
+        if (awardedQuantity > (long.MaxValue + 0.5m) / unitValueMinor) Invalid();
         var value = decimal.Round(unitValueMinor * awardedQuantity, 0, MidpointRounding.AwayFromZero);
         if (value > long.MaxValue) Invalid();
         return (long)value;
@@ -169,6 +170,8 @@ public static class CampaignContractRules
         var benefitIds = benefits.Select(b => b.BenefitId).ToHashSet();
         foreach (var b in benefits)
         {
+            CampaignScopedPriceMatrix.RequireShape(b, requireBinding: false);
+            if (b.RepeatStep is { } step && !CampaignQuantity.IsExactAtAnyScale(step, 6)) Invalid();
             var gifts = b.GiftItems ?? [];
             var targets = b.SetPriceTargets ?? [];
             var combos = b.CombinationItems ?? [];
@@ -193,16 +196,17 @@ public static class CampaignContractRules
                         || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                 }
                 else Invalid();
-                if (g.Quantity <= 0 || (g.RowKind == "bundle" && g.Quantity != decimal.Truncate(g.Quantity))) Invalid();
+                if (!CampaignQuantity.IsExactAtAnyScale(g.Quantity, g.RowKind == "bundle" ? 0 : 6)) Invalid();
             }
             if (gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                     != gifts.Count(g => g.RowKind == "offer")
                 || gifts.Where(g => g.RowKind == "bundle").Select(g => (g.BundleId, g.BundleRevision)).Distinct().Count()
                     != gifts.Count(g => g.RowKind == "bundle"))
                 Invalid();
-            if (targets.Any(t => t.TargetId == Guid.Empty || t.OfferId == Guid.Empty || t.SpecialPriceMinor <= 0)
+            if (targets.Any(t => t.TargetId == Guid.Empty || !CampaignScopedPriceMatrix.HasValidTargetKey(t)
+                    || t.SpecialPriceMinor <= 0 || t.TargetKind == "bundle" && b.SetPriceScopeMode != "items")
                 || targets.Select(t => t.TargetId).Distinct().Count() != targets.Count
-                || targets.Select(t => t.OfferId).Distinct().Count() != targets.Count)
+                || targets.Select(CampaignScopedPriceMatrix.TargetKey).Distinct().Count() != targets.Count)
                 Invalid();
             if (targets.Any(t => t.Currency is null || t.Currency.Trim().ToUpperInvariant().Length != 3
                 || t.Currency.Trim().ToUpperInvariant().Any(c => c is < 'A' or > 'Z')))
@@ -275,7 +279,8 @@ public static class CampaignContractRules
             else if (b.Form == Tiered)
             {
                 if (gifts.Count > 0 || targets.Count > 0 || combos.Count > 0 || shipping.Count > 0) Invalid();
-                ValidateTiers(tiers, b.TierBasis ?? "");
+                if (b.TierBasis == "quantity" && b.QuantityPrecision is not (>= 0 and <= 6)) Invalid();
+                ValidateTiers(tiers, b.TierBasis ?? "", b.QuantityPrecision);
                 foreach (var tier in tiers)
                 {
                     var componentIds = new HashSet<Guid>();
@@ -294,6 +299,7 @@ public static class CampaignContractRules
                         }
                         else Invalid();
                     }
+                    if (tier.Gifts.Count > 20) Invalid();
                     var tierGiftRowIds = new HashSet<Guid>();
                     foreach (var g in tier.Gifts)
                     {
@@ -309,7 +315,7 @@ public static class CampaignContractRules
                                 || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                         }
                         else Invalid();
-                        if (g.Quantity <= 0 || (g.RowKind == "bundle" && g.Quantity != decimal.Truncate(g.Quantity))) Invalid();
+                        if (!CampaignQuantity.IsExactAtAnyScale(g.Quantity, g.RowKind == "bundle" ? 0 : 6)) Invalid();
                     }
                     if (tier.Gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                             != tier.Gifts.Count(g => g.RowKind == "offer")
@@ -317,9 +323,12 @@ public static class CampaignContractRules
                             .Distinct().Count() != tier.Gifts.Count(g => g.RowKind == "bundle"))
                         Invalid();
                     var capIds = new HashSet<Guid>();
+                    var capKeys = new HashSet<(string, Guid?, Guid?, string)>();
                     foreach (var cap in tier.Caps ?? [])
                     {
-                        if (!capIds.Add(cap.CapId)) Invalid();
+                        if (cap.CapId == Guid.Empty || !capIds.Add(cap.CapId)
+                            || !capKeys.Add((cap.TargetKind, cap.ComponentId, cap.TierGiftId, cap.Unit))
+                            || cap.CapAmount is < 0 or > 9007199254740991L) Invalid();
                         if (cap.TargetKind == "component")
                         {
                             if (cap.ComponentId is null || !componentIds.Contains(cap.ComponentId.Value)
@@ -340,7 +349,8 @@ public static class CampaignContractRules
                 }
             }
             else Invalid();
-            if (caps.Any(c => c.BenefitId != b.BenefitId)
+            if (caps.Any(c => c.BenefitId != b.BenefitId || !IsValidBenefitCapShape(c)
+                    || !IsBenefitCapApplicable(b, c.Unit))
                 || caps.Select(c => c.Unit).Distinct(StringComparer.Ordinal).Count() != caps.Count)
                 Invalid();
         }
@@ -375,7 +385,7 @@ public static class CampaignContractRules
     }
 
     /// <summary>Inclusive tier bounds must be ordered and never overlap within one benefit.</summary>
-    public static void ValidateTiers(IReadOnlyList<TierInput> tiers, string benefitBasis)
+    public static void ValidateTiers(IReadOnlyList<TierInput> tiers, string benefitBasis, short? quantityPrecision = null)
     {
         if (tiers.Count == 0) Invalid();
         decimal previousTo = -1m;
@@ -385,6 +395,9 @@ public static class CampaignContractRules
             var from = tier.Basis == "quantity" ? tier.QuantityFrom : tier.SpendFromMinor;
             var to = tier.Basis == "quantity" ? tier.QuantityTo : tier.SpendToMinor;
             if (from is null || to is null || from <= 0 || to < from) Invalid();
+            if (benefitBasis == "quantity" && (!CampaignQuantity.IsExact(from.Value, quantityPrecision ?? 6)
+                || !CampaignQuantity.IsExact(to.Value, quantityPrecision ?? 6))) Invalid();
+            if (benefitBasis == "spend" && to.Value > 9007199254740991m) Invalid();
             if (from.Value <= previousTo) Invalid();
             previousTo = to.Value;
             if (tier.Components.Count == 0 && tier.Gifts.Count == 0) Invalid();
@@ -392,6 +405,29 @@ public static class CampaignContractRules
             if (tier.Gifts.Any(g => g.RowId == Guid.Empty)) Invalid();
         }
     }
+
+    /// <summary>Accept only the typed cap column appropriate to the unit; null and zero are distinct.</summary>
+    public static bool IsValidBenefitCapShape(BenefitCapInput cap)
+    {
+        if (cap.Unit == "quantity")
+            return cap.CapAmount is null && cap.QuantityPrecision is >= 0 and <= CampaignQuantity.MaximumPrecision
+                && (cap.QuantityAmount is null || CampaignQuantity.IsExact(cap.QuantityAmount.Value, cap.QuantityPrecision.Value, allowZero: true));
+        return (cap.Unit is "money" or "count" or "points") && cap.CapAmount is not (< 0 or > 9007199254740991L)
+            && cap.QuantityAmount is null && cap.QuantityPrecision is null;
+    }
+
+    private static bool IsBenefitCapApplicable(BenefitInput benefit, string unit) =>
+        benefit.Form == Tiered
+            ? unit == "money"
+            : benefit.Family switch
+            {
+                "gift_product" or "gift_bundle" or "gift_choice" => unit == "count",
+                "loyalty_points" => unit == "points",
+                "set_price" when benefit.SetPriceVariant == "unit" => unit is "money" or "quantity",
+                "set_price" when benefit.SetPriceVariant == "bundle" => unit is "money" or "count",
+                "percentage_off" or "fixed_amount_off" or "shipping_discount" or "cashback" => unit == "money",
+                _ => false
+            };
 
     /// <summary>Publish blockers derived from content against the frozen S11 owner gates.</summary>
     public static IReadOnlyList<string> PublishBlockers(CampaignContractDocument document)

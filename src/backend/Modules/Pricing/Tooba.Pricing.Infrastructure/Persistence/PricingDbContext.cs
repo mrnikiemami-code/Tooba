@@ -30,6 +30,9 @@ public sealed class PricingDbContext : DbContext
     /// </summary>
     public DbSet<AuthoredPrice> Prices => Set<AuthoredPrice>();
 
+    /// <summary>Independent authored base prices for exact immutable bundle revisions.</summary>
+    public DbSet<AuthoredBundlePrice> BundlePrices => Set<AuthoredBundlePrice>();
+
     /// <summary>
     /// Outbox همین ماژول.
     /// </summary>
@@ -43,6 +46,7 @@ public sealed class PricingDbContext : DbContext
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new AuthoredPriceConfiguration());
+        modelBuilder.ApplyConfiguration(new AuthoredBundlePriceConfiguration());
         modelBuilder.ApplyConfiguration(new PriceChangeFactConfiguration());
         OutboxMessageMapping.Map(modelBuilder, Schema);
     }

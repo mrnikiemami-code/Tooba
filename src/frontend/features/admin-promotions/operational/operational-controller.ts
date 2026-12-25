@@ -1,10 +1,10 @@
-import { bundleCompositionLabel, componentNamesFromOffers } from "../api/campaign-reference-admission.ts";
+import { bundleCompositionLabel, componentNamesFromOffers, referenceOfferEligible, supportedGiftBundle } from "../api/campaign-reference-admission.ts";
+import { bundleReferenceIdentity } from "../api/condition-reference-api.ts";
 /**
  * Operational transport controller for the approved promotion workspace.
  * Reads and persists the real campaign through the authorized typed Host APIs and maps
  * between server snapshots and the owner-approved authoring model. No fixture data.
  */
-import { bundleReferenceIdentity } from "../api/condition-reference-api.ts";
 import {
   createCampaignConditionApi,
   type CampaignConditionApi,
@@ -42,6 +42,7 @@ import { previewEmptyCustomerTarget } from "../approved/preview-model-customers.
 import { previewEmptyItemScope } from "../approved/preview-model-item-scope.ts";
 import type { PreviewEdition } from "../approved/preview-model-final-preview.ts";
 import { isGuid } from "./preview-ids.ts";
+import { matchesOperationalBundleReadback } from "./operational-bundle-readback.ts";
 import { assembleOperationalCampaign, previewStatusOfLifecycle } from "./preview-campaign-assembler.ts";
 import { mapPreviewCampaignToContractDocument, type ContractReverseOptions } from "./preview-contract-mapper.ts";
 import { mapPreviewCustomerTarget, type DirectCustomerCriterion } from "./preview-customer-mapper.ts";
@@ -231,21 +232,42 @@ async function readDirectCustomers(
   return result;
 }
 
-function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
+function buildReverseOptions(lookup: ReferenceLookup, currency: string): ContractReverseOptions {
   return {
     offerLabelOf: id => lookup.labelOf(id),
     variantLabelOf: id => lookup.offers.get(id.toLowerCase())?.offer?.variantLabel ?? null,
-    offerQuantityOf: id => { const offer = lookup.offers.get(id.toLowerCase())?.offer;
-      return offer?.quantityPrecision !== undefined ? { precision: offer.quantityPrecision, step: offer.quantityStep ?? null } : null; },
+    offerQuantityPolicyOf: id => {
+      const offer = lookup.offers.get(id.toLowerCase())?.offer;
+      return offer?.quantityPrecision !== undefined ? { quantityPrecision: offer.quantityPrecision, quantityStep: offer.quantityStep ?? null } : null;
+    },
     offerSellerOf: id => {
       const row = lookup.offers.get(id.toLowerCase());
       const sellerId = row?.price?.sellerId;
       if (!sellerId) return null;
       return { sellerId, sellerName: row.offer?.sellerLabel ?? lookup.labelOf(sellerId) };
     },
+    giftOfferAuthorityOf: id => {
+      const row = lookup.offers.get(id.toLowerCase());
+      if (!row || row.source !== "reference") return "pending";
+      return referenceOfferEligible(row, { purpose: "gift", allowPendingValuation: true }) ? "authorized" : "unauthorized";
+    },
+    giftBundleAuthorityOf: (id, revision, referenceOfferId) => {
+      const row = lookup.bundles.get(bundleReferenceIdentity(id, revision));
+      const bundle = row?.bundle;
+      if (!row || !bundle || row.source !== "reference") return "pending";
+      const components = bundle.components ?? [];
+      if (bundle.bundleRevision !== revision || bundle.currency !== currency || !supportedGiftBundle(row)
+          || !referenceOfferId || !components.some(component =>
+            component.offerId.toLowerCase() === referenceOfferId.toLowerCase())) return "unauthorized";
+      const facts = components.map(component => lookup.offers.get(component.offerId.toLowerCase()));
+      if (facts.some(fact => !fact || fact.source !== "reference")) return "pending";
+      return facts.every(fact => fact && referenceOfferEligible(fact, {
+        purpose: "gift", sellerId: bundle.sellerPartyId, allowPendingValuation: true,
+      })) ? "authorized" : "unauthorized";
+    },
     bundleLabelOf: (id, revision) => {
       const row = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision));
-      return row ? bundleCompositionLabel(row, componentNamesFromOffers(row, lookup.offers)) : id;
+      return row ? bundleCompositionLabel(row, componentNamesFromOffers(row, lookup.offers)) : "";
     },
     bundleSellerOf: (id, revision) => {
       const bundle = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision))?.bundle;
@@ -310,8 +332,6 @@ export async function loadOperationalCampaign(
       loadHistoricalBundleRows([...wanted.bundleRevisions], runtime.request, refs),
     ]);
     for (const [key, row] of historicalBundles) bundles.set(key, row);
-    // Exact persisted bundle composition supplies member identities; resolve their real labels
-    // through the same lane, in bounded batches, never a sample or first-component price.
     const componentIds = [...new Set([...bundles.values()].flatMap(row => row.bundle?.components?.map(component => component.offerId.toLowerCase()) ?? []))]
       .filter(id => !offers.has(id));
     const componentOffers = await loadReferenceRows("offer", componentIds, runtime.request, "gift", refs);
@@ -332,7 +352,7 @@ export async function loadOperationalCampaign(
       rules: rulePage.rules.map((rule, index) => ({ rule, tree: trees[index] ?? null })),
       customerTree,
       directMembers,
-      reverse: buildReverseOptions(lookup),
+      reverse: buildReverseOptions(lookup, contract.document?.currency ?? ""),
       labelOf: lookup.labelOf,
     });
     return { campaign: assembled.campaign, issues: assembled.issues.map(issue => issue.code),
@@ -564,6 +584,8 @@ export async function saveOperationalCampaign(
     });
     const reread = await loadOperationalCampaign(runtime, campaignId);
     if (reread.campaign && reread.campaign.version !== saved.campaignRevision)
+      return { campaign: reread.campaign, issues: [...reread.issues, "contract.stale"], writeCommitted: true };
+    if (!matchesOperationalBundleReadback(campaign, mappedContract.document, reread.campaign, reread.opened?.contract.document ?? null))
       return { campaign: reread.campaign, issues: [...reread.issues, "contract.stale"], writeCommitted: true };
     return { ...reread, writeCommitted: true };
   } catch (error) {

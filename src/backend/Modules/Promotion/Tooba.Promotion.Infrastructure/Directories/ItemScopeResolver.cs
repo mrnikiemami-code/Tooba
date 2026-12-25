@@ -9,12 +9,13 @@ using Tooba.Pricing.Contracts.Ports;
 using Tooba.Promotion.Application.Promotions.Ports;
 using Tooba.Promotion.Contracts.Errors;
 using Tooba.Promotion.Domain.Aggregates;
+using System.Globalization;
 using Tooba.StoreContext.Contracts.Current;
 
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Single server-side item-scope resolver: counts, matched rows, candidates and seller derivation.</summary>
-internal sealed class ItemScopeResolver(
+internal sealed partial class ItemScopeResolver(
     ICurrentStoreCommerceContext storeContext,
     IClock clock,
     ICatalogItemScopeQuery catalog,
@@ -22,12 +23,16 @@ internal sealed class ItemScopeResolver(
     IPriceItemScopeQueryGateway prices,
     IPartyLookup parties,
     ICatalogOfferReadGateway offerRead,
-    IPromotionItemScopeSelectionStore selections) : IPromotionItemScopeResolver
+    IPromotionItemScopeSelectionStore selections, ICurrencyReferenceReader? currencies = null,
+    IOfferBundleLookup? bundleLookup = null, IBundlePriceLookupGateway? bundlePrices = null) : IPromotionItemScopeResolver
 {
     private const int MatchedPageSize = 20;
     private const int SellerListTake = 20;
     private const int RosterPageSize = 8;
     private const int RosterSearchTake = 2000;
+    // The existing memory-backed initial dynamic read/paging contract must never
+    // report a partial scope. Persisted recipients use the separate streaming matcher.
+    private const int InitialDynamicMatchedLimit = 2000;
 
     private sealed record ScopeContext(string Market, string Channel, string Currency, DateTimeOffset Now);
 
@@ -181,13 +186,6 @@ internal sealed class ItemScopeResolver(
         }
     }
 
-    private static bool TryParseDecimal(string? raw, out decimal value)
-    {
-        value = 0;
-        if (string.IsNullOrWhiteSpace(raw)) return false;
-        return decimal.TryParse(raw.Trim(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out value);
-    }
-
     private bool TryExtractConjunction(PromotionItemScopeSelector node, ScopeContext ctx, DynamicAccumulator acc)
     {
         if (node.Kind == "group")
@@ -229,41 +227,28 @@ internal sealed class ItemScopeResolver(
                 return true;
             case "salePrice":
             {
+                if (!TryReadSalePrice(node, ctx.Currency, out var parsed) || parsed is null) return false;
                 acc.PriceUsed = true;
-                if (!string.IsNullOrWhiteSpace(node.Currency) && !string.Equals(node.Currency.Trim(), ctx.Currency, StringComparison.OrdinalIgnoreCase))
+                var threshold = parsed.Threshold;
+                switch (parsed.Operator)
                 {
-                    acc.Impossible = true;
-                    return true;
-                }
-                decimal? from = null, to = null;
-                if (!string.IsNullOrWhiteSpace(node.From) && !TryParseDecimal(node.From, out var parsedFrom)) return false;
-                if (!string.IsNullOrWhiteSpace(node.From)) from = decimal.Parse(node.From.Trim(), System.Globalization.CultureInfo.InvariantCulture);
-                if (!string.IsNullOrWhiteSpace(node.To) && !TryParseDecimal(node.To, out var parsedTo)) return false;
-                if (!string.IsNullOrWhiteSpace(node.To)) to = decimal.Parse(node.To.Trim(), System.Globalization.CultureInfo.InvariantCulture);
-                switch (op)
-                {
-                    case "gte": acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from ?? acc.Min.Value); return from is not null;
-                    case "gt": acc.StrictlyAbove = acc.StrictlyAbove is null ? from : Math.Max(acc.StrictlyAbove.Value, from ?? acc.StrictlyAbove.Value); return from is not null;
-                    case "lte": acc.Max = acc.Max is null ? to : Math.Min(acc.Max.Value, to ?? acc.Max.Value); return to is not null;
-                    case "lt": acc.StrictlyBelow = acc.StrictlyBelow is null ? to : Math.Min(acc.StrictlyBelow.Value, to ?? acc.StrictlyBelow.Value); return to is not null;
+                    case "gte": acc.Min = Math.Max(acc.Min ?? threshold, threshold); return true;
+                    case "gt": acc.StrictlyAbove = Math.Max(acc.StrictlyAbove ?? threshold, threshold); return true;
+                    case "lte": acc.Max = Math.Min(acc.Max ?? threshold, threshold); return true;
+                    case "lt": acc.StrictlyBelow = Math.Min(acc.StrictlyBelow ?? threshold, threshold); return true;
                     case "between":
-                        if (from is null || to is null) return false;
-                        acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from.Value);
-                        acc.Max = acc.Max is null ? to : Math.Min(acc.Max.Value, to.Value);
+                        acc.Min = Math.Max(acc.Min ?? threshold, threshold);
+                        acc.Max = Math.Min(acc.Max ?? parsed.UpperThreshold!.Value, parsed.UpperThreshold!.Value);
                         return true;
                     case "eq":
-                        if (from is null) return false;
-                        acc.Min = acc.Min is null ? from : Math.Max(acc.Min.Value, from.Value);
-                        acc.Max = acc.Max is null ? from : Math.Min(acc.Max.Value, from.Value);
+                        acc.Min = Math.Max(acc.Min ?? threshold, threshold);
+                        acc.Max = Math.Min(acc.Max ?? threshold, threshold);
                         return acc.Min <= acc.Max;
                     case "ne":
-                        if (from is null) return false;
-                        acc.ExcludeExactCount += 1;
-                        if (acc.ExcludeExactCount > 1) return false;
-                        acc.ExcludeExact = from;
+                        if (++acc.ExcludeExactCount > 1) return false;
+                        acc.ExcludeExact = threshold;
                         return true;
-                    default:
-                        return false;
+                    default: return false;
                 }
             }
             default:
@@ -322,25 +307,8 @@ internal sealed class ItemScopeResolver(
             case "market": return ConstantSelectionMatches(op, node.RefIds, ctx.Market);
             case "currency": return ConstantSelectionMatches(op, node.RefIds, ctx.Currency);
             case "salePrice":
-            {
-                if (price is null) return false;
-                if (!string.IsNullOrWhiteSpace(node.Currency) && !string.Equals(node.Currency.Trim(), ctx.Currency, StringComparison.OrdinalIgnoreCase)) return false;
-                decimal? from = null, to = null;
-                if (!string.IsNullOrWhiteSpace(node.From)) { if (!TryParseDecimal(node.From, out var f)) return false; from = f; }
-                if (!string.IsNullOrWhiteSpace(node.To)) { if (!TryParseDecimal(node.To, out var t)) return false; to = t; }
-                var amount = price.Value;
-                return op switch
-                {
-                    "gte" => from is not null && amount >= from.Value,
-                    "gt" => from is not null && amount > from.Value,
-                    "lte" => to is not null && amount <= to.Value,
-                    "lt" => to is not null && amount < to.Value,
-                    "between" => from is not null && to is not null && amount >= from.Value && amount <= to.Value,
-                    "eq" => from is not null && amount == from.Value,
-                    "ne" => from is not null && amount != from.Value,
-                    _ => false,
-                };
-            }
+                return price is decimal amount && TryReadSalePrice(node, ctx.Currency, out var operands)
+                    && operands!.Matches(amount, ctx.Currency);
             case "attribute":
                 if (!issues.Contains("scope-dynamic-invalid")) issues.Add("scope-dynamic-invalid");
                 return false;
@@ -363,7 +331,7 @@ internal sealed class ItemScopeResolver(
         OfferItemScopeFilter? Filter,
         IReadOnlyList<OfferItemScopeRow>? Rows,
         IReadOnlyDictionary<Guid, CatalogItemScopeVariantFact>? Facts,
-        int? QuantityDecimalPlaces = null);
+        int? QuantityDecimalPlaces = null, IReadOnlyList<PromotionItemScopeBundlePrice>? BundlePrices = null);
 
     private static string PrecisionFingerprint(int? precision) => "q" + (precision?.ToString() ?? "unknown");
 
@@ -374,6 +342,8 @@ internal sealed class ItemScopeResolver(
     private async Task<MatchedOutcome> BuildOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSpec scope, string locale, CancellationToken token)
     {
         var mode = (scope.Mode ?? "").Trim().ToLowerInvariant();
+        if (scope.Direct?.BundleRevisions is not null)
+            return await BuildMixedBundleOutcomeAsync(ownerSellerId, ctx, scope, locale, token);
         if (mode == "none") return new MatchedOutcome("invalid", ["scope-missing"], Hash("none"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
         if (mode == "all")
         {
@@ -483,12 +453,13 @@ internal sealed class ItemScopeResolver(
 
     private async Task<MatchedOutcome> BuildDynamicOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSelector? selector, string locale, CancellationToken token)
     {
-        if (selector is null) return new MatchedOutcome("invalid", ["scope-dynamic-invalid"], Hash("dynamic-empty"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
+        if (selector is null || !ValidateDynamicSelector(selector, ctx.Currency, out var containsPrice))
+            return new MatchedOutcome("invalid", ["scope-dynamic-invalid"], Hash("dynamic-invalid"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
         var acc = new DynamicAccumulator();
         bool pushdown;
         try { pushdown = TryExtractConjunction(selector, ctx, acc); }
         catch { pushdown = false; }
-        if (pushdown)
+        if (pushdown && !containsPrice)
         {
             if (acc.Impossible) return await EmptyValidAsync("dynamic", "impossible", ctx);
             var priceFilter = BasePriceFilter(ctx) with
@@ -522,30 +493,49 @@ internal sealed class ItemScopeResolver(
             return await FromFilterAsync(filter, seed, locale, ctx, token);
         }
 
-        // General boolean fallback (OR/NOT/mixed or attribute) over eligible active offers.
-        var baseEligible = await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx), token);
-        var baseFilter = await RestrictToCatalogVariantsAsync(SeedOfferFilter(ownerSellerId, ctx, baseEligible), token);
-        var candidateRows = await offers.ListActiveAsync(baseFilter, token);
-        var variantIdsAll = candidateRows.Select(x => x.CatalogVariantId).Distinct().ToArray();
-        var factsList = await catalog.GetVariantFactsAsync(variantIdsAll, locale, token);
-        var facts = factsList.ToDictionary(x => x.VariantId);
-        var priceMap = await prices.GetEligiblePricesAsync(candidateRows.Select(x => x.OfferId).ToArray(), BasePriceFilter(ctx), token);
+        // Price predicates and general boolean selectors share the persisted matcher's
+        // bounded owner acquisition. The read model remains memory-backed, so reject
+        // an over-limit match explicitly instead of truncating a valid population.
+        var filterForPages = new OfferItemScopeFilter(
+            SellerIds: ownerSellerId is { } ownerForPages ? [ownerForPages] : null, Channel: ctx.Channel);
+        var matched = new List<OfferItemScopeRow>();
+        var facts = new Dictionary<Guid, CatalogItemScopeVariantFact>();
+        var matchedIds = new HashSet<Guid>();
         var issues = new List<string>();
-        var matched = candidateRows.Where(row =>
+        MatchedOutcome Rejected(string code) => new("invalid", [code], Hash("dynamic|" + code),
+            0, 0, 0, [], [], ScopeOutcomeKind.Memory, null, [], null);
+        await foreach (var rows in ActiveOfferPagesAsync(filterForPages, token))
         {
-            facts.TryGetValue(row.CatalogVariantId, out var fact);
-            priceMap.TryGetValue(row.OfferId, out var price);
-            return EvaluateSelector(selector, row, fact, price?.Amount, ctx, issues);
-        }).ToArray();
-        if (issues.Count > 0)
-            return new MatchedOutcome("invalid", issues, Hash("dynamic|invalid"), 0, 0, 0, [], [], ScopeOutcomeKind.Memory, null, matched, facts);
+            var priceMap = await prices.GetEligiblePricesAsync(rows.Select(x => x.OfferId).ToArray(), BasePriceFilter(ctx), token);
+            var eligible = rows.Where(row => priceMap.ContainsKey(row.OfferId)).ToArray();
+            if (eligible.Length == 0) continue;
+            var variants = eligible.Select(x => x.CatalogVariantId).Distinct().ToArray();
+            var existing = (await catalog.ResolveExistingVariantIdsAsync(variants, token)).ToHashSet();
+            if (existing.Count == 0) continue;
+            var pageFacts = (await catalog.GetVariantFactsAsync(existing.ToArray(), locale, token)).ToDictionary(x => x.VariantId);
+            if (existing.Any(id => !pageFacts.ContainsKey(id))) return Rejected("scope-dynamic-invalid");
+            foreach (var row in eligible)
+            {
+                if (!existing.Contains(row.CatalogVariantId)) continue;
+                var fact = pageFacts[row.CatalogVariantId];
+                var price = priceMap[row.OfferId];
+                if (price is null || price.OfferId != row.OfferId || price.Amount < 0 || price.Currency != ctx.Currency)
+                    return Rejected("scope-dynamic-invalid");
+                if (!EvaluateSelector(selector, row, fact, price.Amount, ctx, issues)) continue;
+                if (!matchedIds.Add(row.OfferId) || matched.Count == InitialDynamicMatchedLimit)
+                    return Rejected("scope-unavailable");
+                matched.Add(row);
+                facts[row.CatalogVariantId] = fact;
+            }
+            if (issues.Count > 0) return Rejected("scope-dynamic-invalid");
+        }
         var matchedVariants = matched.Select(x => x.CatalogVariantId).Distinct().ToArray();
         var summary = await catalog.SummarizeProductsAsync(matchedVariants, locale, token);
         var precision = await catalog.GetQuantityPrecisionAsync(matchedVariants, token);
         var quantityDecimalPlaces = precision.Authoritative ? precision.MaxDecimalPlaces : null;
         var distinctSellers = matched.Select(x => x.SellerPartyId).Distinct().OrderBy(x => x).ToArray();
-        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Length + "|" + summary.Count + "|" + distinctSellers.Length + "|" + PrecisionFingerprint(quantityDecimalPlaces));
-        return new MatchedOutcome("valid", [], fingerprint, summary.Count, matched.Length, distinctSellers.Length,
+        var fingerprint = Hash("dynamic-memory|" + (ownerSellerId?.ToString() ?? "-") + "|" + SelectorCanonical(selector) + "|" + matched.Count + "|" + summary.Count + "|" + distinctSellers.Length + "|" + PrecisionFingerprint(quantityDecimalPlaces));
+        return new MatchedOutcome("valid", [], fingerprint, summary.Count, matched.Count, distinctSellers.Length,
             summary.Products.Select(x => new PromotionItemScopeProduct(x.ProductId, x.Name)).ToArray(),
             distinctSellers.Take(SellerListTake).ToArray(), ScopeOutcomeKind.Memory, null, matched, facts, QuantityDecimalPlaces: quantityDecimalPlaces);
     }
@@ -557,7 +547,11 @@ internal sealed class ItemScopeResolver(
         {
             builder.Append('(').Append(n.Kind).Append(':').Append(n.Operator ?? "").Append(':').Append(n.Field ?? "").Append(':').Append(n.LeafOperator ?? "").Append(':');
             builder.Append(string.Join(',', (n.RefIds ?? []).Select(r => r.Trim().ToLowerInvariant()).OrderBy(r => r, StringComparer.Ordinal)));
-            builder.Append(':').Append(n.From ?? "").Append(':').Append(n.To ?? "").Append(':').Append(n.Currency ?? "");
+            if (n.Field == "salePrice" && n.Currency is { } currency && TryReadSalePrice(n, currency, out var price))
+                builder.Append(':').Append(price!.Threshold.ToString("G29", CultureInfo.InvariantCulture))
+                    .Append(':').Append(price.UpperThreshold?.ToString("G29", CultureInfo.InvariantCulture) ?? "").Append(':').Append(currency);
+            else
+                builder.Append(':').Append(n.From ?? "").Append(':').Append(n.To ?? "").Append(':').Append(n.Currency ?? "");
             foreach (var child in n.Children ?? []) Walk(child);
             builder.Append(')');
         }
@@ -573,13 +567,15 @@ internal sealed class ItemScopeResolver(
         int? eligibleCount = null; int? ineligibleCount = null;
         if (outcome.Status == "valid" && request.StrictlyAbovePrice is { } target)
         {
+            if (outcome.BundlePrices is { Count: > 0 }) Invalid(); // Items matrix only; never treat a bundle as a component Offer.
             var strictOutcome = await ResolveStrictAsync(request, target, ctx, locale, outcome, token);
             eligibleCount = strictOutcome;
             ineligibleCount = Math.Max(0, outcome.OfferCount - strictOutcome);
         }
         return new PromotionItemScopeResult(outcome.Status, outcome.Issues, outcome.Fingerprint,
             outcome.ProductCount, outcome.OfferCount, outcome.SellerCount, outcome.Products, outcome.SellerIds,
-            eligibleCount, ineligibleCount, outcome.Status == "valid" ? outcome.QuantityDecimalPlaces : null);
+            eligibleCount, ineligibleCount, outcome.Status == "valid" ? outcome.QuantityDecimalPlaces : null,
+            outcome.BundlePrices);
     }
 
     private async Task<int> ResolveStrictAsync(PromotionItemScopeResolveRequest request, decimal target, ScopeContext ctx, string locale, MatchedOutcome baseOutcome, CancellationToken token)
@@ -608,6 +604,17 @@ internal sealed class ItemScopeResolver(
                 var count = await offers.CountActiveAsync(strictFilter, token);
                 return count.OfferCount;
             }
+            if (baseOutcome.Rows is { } memoryRows)
+            {
+                var count = 0;
+                foreach (var batch in memoryRows.Chunk(MatchedPageSize))
+                {
+                    var eligible = await prices.GetEligiblePricesAsync(batch.Select(row => row.OfferId).ToArray(),
+                        BasePriceFilter(ctx) with { StrictlyAbove = target }, token);
+                    count += batch.Count(row => eligible.ContainsKey(row.OfferId));
+                }
+                return count;
+            }
             var acc = new DynamicAccumulator();
             if (TryExtractConjunction(request.Scope.Dynamic!, ctx, acc))
             {
@@ -632,12 +639,6 @@ internal sealed class ItemScopeResolver(
                 var filter = new OfferItemScopeFilter(SellerIds: sellerInclude, ExcludeSellerIds: acc.ExcludeSellers.Count > 0 ? acc.ExcludeSellers : null, VariantIds: catalogVariants, OfferIds: eligible, Channel: ctx.Channel);
                 filter = await RestrictToCatalogVariantsAsync(filter, token);
                 return (await offers.CountActiveAsync(filter, token)).OfferCount;
-            }
-            // Memory fallback: count matched offers that also satisfy the strict price.
-            if (baseOutcome.Rows is { } memoryRows)
-            {
-                var strictIds = (await prices.ListEligibleOfferIdsAsync(BasePriceFilter(ctx) with { StrictlyAbove = target }, token)).ToHashSet();
-                return memoryRows.Count(row => strictIds.Contains(row.OfferId));
             }
         }
         return 0;
@@ -725,7 +726,13 @@ internal sealed class ItemScopeResolver(
         var restricted = string.IsNullOrEmpty(term) ? null : await SearchSellerIdsForRosterAsync(term, token);
         IReadOnlyList<Guid> sellerIds;
         int total;
-        if (outcome.Kind == ScopeOutcomeKind.Filter && outcome.Filter is not null)
+        if (outcome.BundlePrices is { Count: > 0 })
+        {
+            var ids = outcome.SellerIds.Where(id => restricted is null || restricted.Contains(id)).OrderBy(id => id).ToArray();
+            total = ids.Length;
+            sellerIds = ids.Skip((request.Page - 1) * rosterPageSize).Take(rosterPageSize).ToArray();
+        }
+        else if (outcome.Kind == ScopeOutcomeKind.Filter && outcome.Filter is not null)
         {
             var page = await offers.QueryDistinctSellerIdsPagedAsync(outcome.Filter, restricted, request.Page, rosterPageSize, token);
             sellerIds = page.SellerIds;
@@ -776,6 +783,7 @@ internal sealed class ItemScopeResolver(
         var outcome = await BuildOutcomeAsync(ownerSellerId, ctx, scope, "fa-IR", token);
         if (outcome.Status != "valid")
             throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
+        if (outcome.BundlePrices is { Count: > 0 }) return outcome.SellerIds;
         // The recipient snapshot must be the exact distinct population the resolver evaluated, never the
         // legacy 20-capped SellerIds. Filter-kind outcomes enumerate the authoritative base filter; the
         // rare memory-kind fallback derives the full set from the already-materialized matched rows.
@@ -791,8 +799,20 @@ internal sealed class ItemScopeResolver(
     public async Task<IReadOnlyList<Guid>> ListEligibleSellersFromDirectBatchesAsync(Guid? ownerSellerId, string currency,
         IAsyncEnumerable<PromotionItemScopeDirect> batches, CancellationToken token)
     {
-        var ctx = Context(currency);
         var sellerIds = new HashSet<Guid>();
+        await VisitDirectEligibleRowsAsync(ownerSellerId, Context(currency), batches, (rows, _) =>
+        {
+            sellerIds.UnionWith(rows.Select(x => x.SellerPartyId));
+            return Task.FromResult(true);
+        }, token);
+        return sellerIds.OrderBy(x => x).ToArray();
+    }
+
+    // Reuse the existing F07 bounded direct admission and candidate pages for qualification.
+    private async Task<bool> VisitDirectEligibleRowsAsync(Guid? ownerSellerId, ScopeContext ctx,
+        IAsyncEnumerable<PromotionItemScopeDirect> batches,
+        Func<IReadOnlyList<OfferItemScopeRow>, IReadOnlyDictionary<Guid, PriceItemScopeValue>, Task<bool>> visit, CancellationToken token)
+    {
         var owner = ownerSellerId is { } seller ? new[] { seller } : null;
         await foreach (var batch in batches.WithCancellation(token))
         {
@@ -814,7 +834,7 @@ internal sealed class ItemScopeResolver(
                     .Distinct().ToArray(), token)).ToHashSet();
                 var admitted = rows.Where(x => eligible.ContainsKey(x.OfferId) && existing.Contains(x.CatalogVariantId)).ToArray();
                 if (!admitted.Select(x => x.OfferId).ToHashSet().SetEquals(offerIds)) Invalid();
-                sellerIds.UnionWith(admitted.Select(x => x.SellerPartyId));
+                if (!await visit(admitted, eligible)) return false;
             }
             if (productIds.Count > 0)
             {
@@ -822,27 +842,28 @@ internal sealed class ItemScopeResolver(
                 if (!existing.ToHashSet().SetEquals(productIds)) Invalid();
                 var variants = await catalog.ResolveProductVariantIdsAsync(existing.ToArray(), token);
                 foreach (var chunk in variants.Distinct().Chunk(200))
-                    await CollectVariantSellersAsync(chunk);
+                    if (!await VisitVariantRowsAsync(chunk)) return false;
             }
             if (variantIds.Count > 0)
             {
                 var existing = await catalog.ResolveExistingVariantIdsAsync(variantIds.ToArray(), token);
                 if (!existing.ToHashSet().SetEquals(variantIds)) Invalid();
-                await CollectVariantSellersAsync(existing.ToArray());
+                if (!await VisitVariantRowsAsync(existing.ToArray())) return false;
             }
         }
-        return sellerIds.OrderBy(x => x).ToArray();
+        return true;
 
-        async Task CollectVariantSellersAsync(IReadOnlyCollection<Guid> variants)
+        async Task<bool> VisitVariantRowsAsync(IReadOnlyCollection<Guid> variants)
         {
-            if (variants.Count == 0) return;
+            if (variants.Count == 0) return true;
             var filter = new OfferItemScopeFilter(SellerIds: owner, VariantIds: variants, Channel: ctx.Channel);
             await foreach (var rows in ActiveOfferPagesAsync(filter, token))
             {
                 var eligible = await prices.GetEligiblePricesAsync(rows.Select(x => x.OfferId).ToArray(),
                     BasePriceFilter(ctx), token);
-                sellerIds.UnionWith(rows.Where(x => eligible.ContainsKey(x.OfferId)).Select(x => x.SellerPartyId));
+                if (!await visit(rows.Where(x => eligible.ContainsKey(x.OfferId)).ToArray(), eligible)) return false;
             }
+            return true;
         }
     }
 
@@ -851,9 +872,21 @@ internal sealed class ItemScopeResolver(
     public async Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId,
         string currency, PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token)
     {
-        var ctx = Context(currency);
-        var matcher = await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
         var sellerIds = new HashSet<Guid>();
+        await VisitStoredDynamicAsync(ownerSellerId, Context(currency), selector, probe, candidate =>
+        {
+            sellerIds.Add(candidate.SellerId);
+            return true;
+        }, token);
+        return sellerIds.OrderBy(x => x).ToArray();
+    }
+
+    private async Task<bool> VisitStoredDynamicAsync(Guid? ownerSellerId, ScopeContext ctx,
+        PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe,
+        Func<StoredScopeCandidate, bool> visit, CancellationToken token,
+        Func<IReadOnlyList<StoredScopeCandidate>, Task<bool>>? visitPage = null)
+    {
+        var matcher = await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
         var filter = new OfferItemScopeFilter(SellerIds: ownerSellerId is { } owner ? [owner] : null,
             Channel: ctx.Channel);
         await foreach (var rows in ActiveOfferPagesAsync(filter, token))
@@ -870,17 +903,25 @@ internal sealed class ItemScopeResolver(
             var candidates = eligible.Where(row => existing.Contains(row.CatalogVariantId)).Select(row =>
             {
                 var fact = facts[row.CatalogVariantId];
+                var price = eligiblePrices[row.OfferId];
+                if (price is null || price.OfferId != row.OfferId) throw StoredScopeMatcher.Invalid();
                 return new StoredScopeCandidate(fact.ProductId, row.CatalogVariantId, fact.BrandId,
-                    row.SellerPartyId, fact.CategoryIds);
+                    row.SellerPartyId, fact.CategoryIds, price.Amount, price.Currency, row.OfferId);
             }).ToArray();
             var keys = candidates.SelectMany(x => x.CategoryIds.Concat(new[] {
                 x.ProductId, x.VariantId, x.SellerId, x.BrandId ?? Guid.Empty
             })).Where(x => x != Guid.Empty).Distinct().ToArray();
             var matched = await probe.ReadMatchesAsync(keys, token);
-            foreach (var candidate in candidates)
-                if (matcher.Matches(candidate, matched)) sellerIds.Add(candidate.SellerId);
+            if (visitPage is not null)
+            {
+                if (!await visitPage(candidates.Where(candidate => matcher.Matches(candidate, matched)).ToArray()))
+                    return false;
+            }
+            else
+                foreach (var candidate in candidates)
+                    if (matcher.Matches(candidate, matched) && !visit(candidate)) return false;
         }
-        return sellerIds.OrderBy(x => x).ToArray();
+        return true;
     }
 
     private async IAsyncEnumerable<IReadOnlyList<OfferItemScopeRow>> ActiveOfferPagesAsync(

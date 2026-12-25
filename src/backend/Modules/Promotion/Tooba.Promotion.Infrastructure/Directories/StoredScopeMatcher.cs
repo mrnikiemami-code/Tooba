@@ -6,7 +6,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>One bounded Offer/Catalog fact used for stored-scope membership checks.</summary>
 internal sealed record StoredScopeCandidate(Guid ProductId, Guid VariantId, Guid? BrandId,
-    Guid SellerId, IReadOnlyList<Guid> CategoryIds)
+    Guid SellerId, IReadOnlyList<Guid> CategoryIds, decimal? SalePrice = null, string? SalePriceCurrency = null, Guid OfferId = default)
 {
     internal IReadOnlyList<Guid> Values(string field) => field switch
     {
@@ -31,14 +31,16 @@ internal sealed class StoredScopeMatcher
     private readonly IReadOnlyList<PromotionStoredScopeSelector>? conjunction;
     private readonly string market;
     private readonly string currency;
+    private readonly bool containsPrice;
 
     private StoredScopeMatcher(PromotionStoredScopeSelector root, IReadOnlyList<PromotionStoredScopeSelector>? conjunction,
-        string market, string currency)
+        string market, string currency, bool containsPrice)
     {
         this.root = root;
         this.conjunction = conjunction;
         this.market = market;
         this.currency = currency;
+        this.containsPrice = containsPrice;
     }
 
     internal static ContractOperationException Invalid() => new(PromotionErrorCodes.BenefitSelectionInvalid);
@@ -48,17 +50,27 @@ internal sealed class StoredScopeMatcher
     {
         var leaves = new List<PromotionStoredScopeSelector>();
         var allOnly = true;
-        void Visit(PromotionStoredScopeSelector node)
+        var count = 0;
+        void Visit(PromotionStoredScopeSelector node, int depth)
         {
+            if (++count > 256 || depth > 8 || node is null) throw Invalid();
             if (node.Kind == "group")
             {
-                if (node.Children is not { Count: > 0 } || node.Operator is not ("all" or "any" or "not")
+                if (node.Price is not null || node.Children is not { Count: > 0 } || node.Operator is not ("all" or "any" or "not")
                     || node.Operator == "not" && node.Children.Count != 1) throw Invalid();
                 if (node.Operator != "all") allOnly = false;
-                foreach (var child in node.Children) Visit(child);
+                foreach (var child in node.Children) Visit(child, depth + 1);
                 return;
             }
-            if (node.Kind != "leaf" || node.LeafOperator is not ("any" or "none" or "eq" or "ne"))
+            if (node.Kind != "leaf" || node.Children is { Count: > 0 }) throw Invalid();
+            if (node.Field == "salePrice")
+            {
+                if (node.Price is not { } price || node.SelectionSetId is not null || node.Codes is not null
+                    || node.LeafOperator != price.Operator || !price.IsValidFor(currency)) throw Invalid();
+                leaves.Add(node);
+                return;
+            }
+            if (node.Price is not null || node.LeafOperator is not ("any" or "none" or "eq" or "ne"))
                 throw Invalid();
             if (node.Field is "market" or "currency")
             {
@@ -71,7 +83,7 @@ internal sealed class StoredScopeMatcher
                 throw Invalid();
             leaves.Add(node);
         }
-        Visit(root);
+        Visit(root, 1);
         if (allOnly)
         {
             foreach (var group in leaves.Where(x => x.SelectionSetId is not null && Positive(x))
@@ -87,13 +99,15 @@ internal sealed class StoredScopeMatcher
                 }
             }
         }
-        return new StoredScopeMatcher(root, allOnly ? leaves : null, market, currency);
+        return new StoredScopeMatcher(root, allOnly ? leaves : null, market, currency, leaves.Any(x => x.Price is not null));
     }
 
     private static bool Positive(PromotionStoredScopeSelector node) => node.LeafOperator is "any" or "eq";
 
     internal bool Matches(StoredScopeCandidate candidate, IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> matches)
     {
+        if (containsPrice && (candidate.SalePrice is null or < 0 || candidate.SalePriceCurrency != currency))
+            throw Invalid(); // Missing authoritative price must never turn NOT or OR into eligibility.
         bool Member(PromotionStoredScopeSelector leaf, Guid value) =>
             leaf.SelectionSetId is { } id && matches.TryGetValue(id, out var values) && values.Contains(value);
         bool ContextMatches(PromotionStoredScopeSelector leaf) => ItemScopeResolver.ConstantSelectionMatches(
@@ -109,6 +123,7 @@ internal sealed class StoredScopeMatcher
                     "not" => !Boolean(node.Children!.Single()),
                     _ => throw Invalid(),
                 };
+            if (node.Price is { } price) return price.Matches(candidate.SalePrice!.Value, candidate.SalePriceCurrency!);
             if (node.Field is "market" or "currency") return ContextMatches(node);
             var values = candidate.Values(node.Field!);
             // General evaluator uses SelectionLeafMatches, which rejects a null brand even
@@ -119,7 +134,7 @@ internal sealed class StoredScopeMatcher
         }
 
         if (conjunction is null) return Boolean(root);
-        if (conjunction.Where(x => x.SelectionSetId is null).Any(x => !ContextMatches(x))) return false;
+        if (conjunction.Where(x => x.SelectionSetId is null).Any(x => !Boolean(x))) return false;
         foreach (var group in conjunction.Where(x => x.SelectionSetId is not null).GroupBy(x => x.Field))
         {
             var values = candidate.Values(group.Key!);

@@ -68,7 +68,9 @@ public sealed class SaveCampaignWorkspaceCommandHandler(ICampaignWorkspaceTransa
         // The owning contract sees the condition and audience changes inside this same transaction,
         // including scope fingerprints and authoritative financial validation. Any fault rolls them all back.
         return await contracts.SaveDraftAsync(scope.Campaign, revision, input.Name, input.EffectiveFrom,
-            input.EffectiveTo, input.Market ?? tree.ItemScopeMarket ?? before.Market, input.Document, token, input.Profile);
+            input.EffectiveTo, input.Market ?? tree.ItemScopeMarket ?? before.Market
+                ?? (input.Document.Benefits?.Any(x => x?.SetPriceScopeMode == "items" || x?.QuantityPrecision is > 0 || x?.Caps?.Any(c => c?.QuantityPrecision is > 0) == true) == true ? grant.Market : null),
+            input.Document, token, input.Profile);
     }
 
     private async Task<long> SaveCustomersAsync(CampaignCustomerEditScope scope, CampaignCustomerDirectoryGrant grant,

@@ -3,6 +3,7 @@
  * The Items tab owns every item-identifying selection. One explicit scope per stable RuleId;
  * empty is invalid and never interpreted as "all". No browser expansion Product x Seller.
  */
+import { readBundleRevisionOperands, type CampaignBundleRevisionKey } from "../api/campaign-bundle-revisions.ts";
 import type { OwnerRef, SelectorGroup, SelectorLeaf, SelectorNode } from "./preview-owner-conditions.ts";
 import { ownerSelectorValid } from "./preview-owner-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -39,6 +40,8 @@ export type PreviewItemScope = {
   dynamic: SelectorGroup;
   /** Preview-only catalog bundle identities, explicitly selected in Items; never mixed into live Offer counts. */
   bundleIds?: string[];
+  /** Operational exact catalog revisions, never populated from design fixture IDs. */
+  bundleRevisions?: CampaignBundleRevisionKey[];
 };
 
 export type PreviewItemOfferFacts = {
@@ -226,7 +229,8 @@ export function previewItemScopeIssues(
     if (requires) issues.add("scope-missing");
   } else if (scope.mode === "direct") {
     if (invalidRef) issues.add("scope-invalid-reference");
-    if (explicitValidCount === 0 && !hasCommittedSet) issues.add("scope-empty");
+    if (scope.bundleRevisions?.length && !readBundleRevisionOperands({ keys: scope.bundleRevisions })) issues.add("scope-invalid-reference");
+    if (explicitValidCount === 0 && !hasCommittedSet && !scope.bundleRevisions?.length && !scope.bundleIds?.length) issues.add("scope-empty");
   } else if (scope.mode === "dynamic") {
     if (!previewItemScopeDynamicValid(scope)) issues.add("scope-dynamic-invalid");
   }

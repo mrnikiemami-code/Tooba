@@ -5,7 +5,7 @@
  * percentage/fixed optional and at most one each plus zero or more explicit gift Offers. Legacy tier
  * rewards (no tierVersion 2) keep the historical evaluator unchanged.
  */
-import type { PreviewTierBenefit, PreviewTierRow } from "./preview-model-tiers.ts";
+import { previewTierGiftKey, type PreviewTierBenefit, type PreviewTierRow } from "./preview-model-tiers.ts";
 import { previewApplyRate } from "./preview-model-money.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
@@ -66,8 +66,8 @@ export function previewNormalizeQuantityDigits(text: string): string {
 }
 
 /** Exact decimal-string → scaled integer at the given precision; positive values only. */
-export function previewTierQuantityToScaled(value: unknown, precision: number): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+export function previewTierQuantityToScaled(value: unknown, precision: number, allowZero = false): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (!allowZero && value === 0) || value >= 1e14) return null;
   if (!Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) return null;
   const text = String(value);
   const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
@@ -75,7 +75,7 @@ export function previewTierQuantityToScaled(value: unknown, precision: number): 
   const fraction = match[2] ?? "";
   if (fraction.length > precision) return null;
   const scaled = Number(match[1] + fraction.padEnd(precision, "0"));
-  return Number.isSafeInteger(scaled) && scaled >= 1 ? scaled : null;
+  return Number.isSafeInteger(scaled) && scaled >= (allowZero ? 0 : 1) ? scaled : null;
 }
 
 /** Any finite non-negative quantity converted to quantum units (rounds values finer than the quantum). */
@@ -96,7 +96,7 @@ export type PreviewTierQuantityInput =
   | { kind: "invalid" };
 
 /** Locale-tolerant raw decimal parser: localized digits and decimal separators are preserved while typing. */
-export function previewParseTierQuantityInput(raw: string, precision: number): PreviewTierQuantityInput {
+export function previewParseTierQuantityInput(raw: string, precision: number, allowZero = false): PreviewTierQuantityInput {
   const normalized = previewNormalizeQuantityDigits(raw).trim();
   if (normalized === "") return { kind: "empty" };
   if (!Number.isSafeInteger(precision) || precision < 0 || precision > PREVIEW_TIER_QUANTITY_MAX_DECIMALS) return { kind: "invalid" };
@@ -117,8 +117,10 @@ export function previewParseTierQuantityInput(raw: string, precision: number): P
   if (fractionPart.length > precision) return { kind: "invalid" };
   const digits = (integerPart === "" ? "0" : integerPart) + fractionPart.padEnd(precision, "0");
   const scaled = Number(digits);
-  if (!Number.isSafeInteger(scaled) || scaled < 1) return { kind: "invalid" };
-  return { kind: "valid", value: scaled / 10 ** precision, scaled };
+  if (!Number.isSafeInteger(scaled) || scaled < (allowZero ? 0 : 1)) return { kind: "invalid" };
+  const value = scaled / 10 ** precision;
+  if (previewTierQuantityToScaled(value, precision, allowZero) !== scaled) return { kind: "invalid" };
+  return { kind: "valid", value, scaled };
 }
 
 export type PreviewTierV2GiftAward = {
@@ -253,8 +255,8 @@ export function previewRepairTierToV2(reward: Extract<PreviewReward, { kind: "qu
           benefits.push({ kind: "percentage", percentageBps: benefit.percentageBps, amountMinor: null, giftOfferId: null, giftQty: null });
         } else if (benefit.kind === "fixed" && benefit.amountMinor !== null && benefit.amountMinor > 0) {
           benefits.push({ kind: "fixed", percentageBps: null, amountMinor: benefit.amountMinor, giftOfferId: null, giftQty: null });
-        } else if (benefit.kind === "gift-pack" && benefit.giftOfferId) {
-          benefits.push({ ...benefit, giftMeta: { ...(benefit.giftMeta ?? { productTitle: benefit.giftOfferId, variantLabel: "", sellerName: "", capability: "pending", authorization: "pending" }) } });
+        } else if (benefit.kind === "gift-pack" && (benefit.giftOfferId || benefit.giftBundleId)) {
+          benefits.push({ ...benefit, giftMeta: { ...(benefit.giftMeta ?? { productTitle: "", variantLabel: "", sellerName: "", capability: "pending", authorization: "pending" }) } });
         }
       }
     } else {
@@ -333,11 +335,17 @@ export function previewTierV2Issues(
         if (positiveSafeInt(benefit.amountMinor)) validBenefit = true;
         else issues.add("tier-v2-benefit-invalid");
       } else if (benefit.kind === "gift-pack") {
-        const offerId = (benefit.giftOfferId ?? "").trim();
-        if (!offerId || !positiveSafeInt(benefit.giftQty)) issues.add("tier-v2-gift-invalid");
-        else if (giftIds.has(offerId)) issues.add("tier-v2-gift-invalid");
+        const key = previewTierGiftKey(benefit);
+        const precision = benefit.giftBundleId ? 0 : benefit.giftQuantityPrecision ?? 0;
+        const quantity = previewTierQuantityToScaled(benefit.giftQty, precision);
+        const step = benefit.giftQuantityStep == null ? null : previewTierQuantityToScaled(benefit.giftQuantityStep, precision);
+        if (benefit.giftQuantityMetadataPending || benefit.giftFixtureLabel) issues.add("tier-v2-gift-pending");
+        if (!benefit.giftOfferId || !key || quantity === null
+            || (benefit.giftQuantityStep != null && (step === null || quantity % step !== 0))
+            || (benefit.giftBundleId && !positiveSafeInt(benefit.giftBundleRevision))) issues.add("tier-v2-gift-invalid");
+        else if (giftIds.has(key)) issues.add("tier-v2-gift-invalid");
         else {
-          giftIds.add(offerId);
+          giftIds.add(key);
           const authorization = benefit.giftMeta?.authorization;
           if (authorization === "authorized" && giftContractAvailable) validBenefit = true;
           else issues.add("tier-v2-gift-pending");
@@ -347,7 +355,7 @@ export function previewTierV2Issues(
         if (benefit.giftOfferId && benefit.giftQty && benefit.giftQty > 0) issues.add("tier-v2-gift-pending");
       }
     }
-    if (percentageCount > 1 || fixedCount > 1) issues.add("tier-v2-benefit-invalid");
+    if (percentageCount > 1 || fixedCount > 1 || giftIds.size > 20) issues.add("tier-v2-benefit-invalid");
     if (!validBenefit) issues.add("tier-v2-benefit-empty");
   }
   for (let i = 0; i < reward.tiers.length; i += 1) {
