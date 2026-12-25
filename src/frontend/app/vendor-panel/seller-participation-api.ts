@@ -43,6 +43,7 @@ export interface SellerParticipationGiftRow {
   bundleId: string | null;
   bundleRevision: number | null;
   quantity: number;
+  quantityExact: string | null;
 }
 
 export interface SellerParticipationSetPriceTarget {
@@ -69,6 +70,10 @@ export interface SellerParticipationBenefitCap {
   benefitId: string;
   unit: string;
   capAmount: number | null;
+  quantityAmount: number | null;
+  quantityAmountExact: string | null;
+  quantityPrecision: number | null;
+  complete: boolean;
 }
 
 export interface SellerParticipationTierCap {
@@ -85,6 +90,8 @@ export interface SellerParticipationTier {
   basis: string;
   quantityFrom: number | null;
   quantityTo: number | null;
+  quantityFromExact: string | null;
+  quantityToExact: string | null;
   spendFromMinor: number | null;
   spendToMinor: number | null;
   components: SellerParticipationTierComponent[];
@@ -98,7 +105,11 @@ export interface SellerParticipationBenefit {
   family: string;
   tierBasis: string | null;
   tierMode: string | null;
-  quantityPrecision: string | null;
+  quantityPrecision: number | null;
+  repeatStepExact: string | null;
+  setPriceScopeMode: string | null;
+  setPriceScopeBinding: string | null;
+  complete: boolean;
   receiptMode: string | null;
   repeatStep: number | null;
   repeatCap: number | null;
@@ -266,6 +277,23 @@ function asStringArray(value: unknown): string[] {
   return value.map((item) => asString(item)).filter((item) => item.length > 0);
 }
 
+// Exact readbacks are authoritative; the existing number remains for old letters.
+function quantityEcho(item: Record<string, unknown>, key: string, precision?: number): string | null {
+  const pascal = key[0].toUpperCase() + key.slice(1);
+  const value = readProp(item, key, pascal);
+  const echo = readProp(item, key + "Exact", pascal + "Exact");
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  if (typeof echo !== "string" || !/^\d{1,14}(\.\d{1,6})?$/.test(echo) || Number(echo) !== value) return null;
+  const [whole, fraction = ""] = echo.split(".");
+  const scale = precision ?? fraction.length;
+  if (fraction.length > scale || BigInt(whole + fraction.padEnd(scale, "0")) > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return echo;
+}
+
+function precisionOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6 ? value : null;
+}
+
 function mapGiftRow(item: Record<string, unknown>): SellerParticipationGiftRow {
   return {
     rowId: asString(readProp(item, "rowId", "RowId")),
@@ -274,6 +302,7 @@ function mapGiftRow(item: Record<string, unknown>): SellerParticipationGiftRow {
     bundleId: asNullableString(readProp(item, "bundleId", "BundleId")),
     bundleRevision: asNullableNumber(readProp(item, "bundleRevision", "BundleRevision")),
     quantity: asNumber(readProp(item, "quantity", "Quantity")),
+    quantityExact: quantityEcho(item, "quantity"),
   };
 }
 
@@ -303,6 +332,8 @@ function mapTier(item: Record<string, unknown>): SellerParticipationTier {
     basis: asString(readProp(item, "basis", "Basis")),
     quantityFrom: asNullableNumber(readProp(item, "quantityFrom", "QuantityFrom")),
     quantityTo: asNullableNumber(readProp(item, "quantityTo", "QuantityTo")),
+    quantityFromExact: quantityEcho(item, "quantityFrom"),
+    quantityToExact: quantityEcho(item, "quantityTo"),
     spendFromMinor: asNullableNumber(readProp(item, "spendFromMinor", "SpendFromMinor")),
     spendToMinor: asNullableNumber(readProp(item, "spendToMinor", "SpendToMinor")),
     components: asRecords(readProp(item, "components", "Components")).map(mapTierComponent),
@@ -312,21 +343,40 @@ function mapTier(item: Record<string, unknown>): SellerParticipationTier {
 }
 
 function mapBenefitCap(item: Record<string, unknown>): SellerParticipationBenefitCap {
+  const unit = asString(readProp(item, "unit", "Unit"));
+  const rawAmount = readProp(item, "capAmount", "CapAmount");
+  const rawQuantity = readProp(item, "quantityAmount", "QuantityAmount");
+  const rawPrecision = readProp(item, "quantityPrecision", "QuantityPrecision");
+  const quantityPrecision = precisionOf(rawPrecision);
+  const quantityAmountExact = quantityPrecision === null ? null : quantityEcho(item, "quantityAmount", quantityPrecision);
+  const complete = unit === "quantity"
+    ? rawAmount == null && quantityPrecision !== null && (rawQuantity == null
+        ? readProp(item, "quantityAmountExact", "QuantityAmountExact") == null : quantityAmountExact !== null)
+    : ["money", "count", "points"].includes(unit) && rawQuantity == null && rawPrecision == null
+      && (rawAmount == null || (typeof rawAmount === "number" && Number.isSafeInteger(rawAmount) && rawAmount >= 0));
   return {
-    benefitId: asString(readProp(item, "benefitId", "BenefitId")),
-    unit: asString(readProp(item, "unit", "Unit")),
-    capAmount: asNullableNumber(readProp(item, "capAmount", "CapAmount")),
+    benefitId: asString(readProp(item, "benefitId", "BenefitId")), unit,
+    capAmount: asNullableNumber(rawAmount), quantityAmount: asNullableNumber(rawQuantity),
+    quantityAmountExact, quantityPrecision, complete,
   };
 }
 
 function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
+  const caps = asRecords(readProp(item, "caps", "Caps")).map(mapBenefitCap);
+  const mode = asNullableString(readProp(item, "setPriceScopeMode", "SetPriceScopeMode"));
+  const binding = asNullableString(readProp(item, "setPriceScopeBinding", "SetPriceScopeBinding"));
+  const precision = precisionOf(readProp(item, "quantityPrecision", "QuantityPrecision"));
+  const complete = caps.every(cap => cap.complete) && (mode === null ? binding === null
+    : mode === "items" && binding !== null && /^[0-9a-f]{64}$/.test(binding));
   return {
+    complete, setPriceScopeMode: mode, setPriceScopeBinding: binding,
     benefitId: asString(readProp(item, "benefitId", "BenefitId")),
     form: asString(readProp(item, "form", "Form")),
     family: asString(readProp(item, "family", "Family")),
     tierBasis: asNullableString(readProp(item, "tierBasis", "TierBasis")),
     tierMode: asNullableString(readProp(item, "tierMode", "TierMode")),
-    quantityPrecision: asNullableString(readProp(item, "quantityPrecision", "QuantityPrecision")),
+    quantityPrecision: precision,
+    repeatStepExact: quantityEcho(item, "repeatStep"),
     receiptMode: asNullableString(readProp(item, "receiptMode", "ReceiptMode")),
     repeatStep: asNullableNumber(readProp(item, "repeatStep", "RepeatStep")),
     repeatCap: asNullableNumber(readProp(item, "repeatCap", "RepeatCap")),
@@ -369,7 +419,7 @@ function mapBenefit(item: Record<string, unknown>): SellerParticipationBenefit {
     })),
     shippingMethods: asStringArray(readProp(item, "shippingMethods", "ShippingMethods")),
     tiers: asRecords(readProp(item, "tiers", "Tiers")).map(mapTier),
-    caps: asRecords(readProp(item, "caps", "Caps")).map(mapBenefitCap),
+    caps,
   };
 }
 
@@ -590,7 +640,7 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete,
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete && terms.document.benefits.every(benefit => benefit.complete),
     terms,
     termsStale,
   };

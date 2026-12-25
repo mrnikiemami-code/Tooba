@@ -110,6 +110,14 @@ export type SellerParticipationMessages = {
   termsShippingMethods: string;
   termsCaps: string;
   termsCapAmount: string;
+  termsMinorUnits: string;
+  termsMoneyCap: string;
+  termsQuantityCap: string;
+  termsPointsCap: string;
+  termsCountCap: string;
+  termsUnlimited: string;
+  termsItemsMatrix: string;
+  termsQuantityPrecision: string;
   termsComponents: string;
   termsTierGifts: string;
   termsTierCaps: string;
@@ -268,6 +276,14 @@ const fa: SellerParticipationMessages = {
   termsShippingMethods: "روش‌های ارسال",
   termsCaps: "سقف مزیت",
   termsCapAmount: "سقف",
+  termsMinorUnits: "واحد خرد ثبت‌شده ارز",
+  termsMoneyCap: "سقف مالی",
+  termsQuantityCap: "سقف مقدار فیزیکی",
+  termsPointsCap: "سقف امتیاز",
+  termsCountCap: "سقف تعداد",
+  termsUnlimited: "نامحدود",
+  termsItemsMatrix: "ماتریس قیمت براساس کالاهای مشمول",
+  termsQuantityPrecision: "دقت اعشار مقدار",
   termsComponents: "اجزا",
   termsTierGifts: "هدایای پله",
   termsTierCaps: "سقف پله",
@@ -424,6 +440,14 @@ const en: SellerParticipationMessages = {
   termsShippingMethods: "Shipping methods",
   termsCaps: "Benefit caps",
   termsCapAmount: "Cap",
+  termsMinorUnits: "stored minor units",
+  termsMoneyCap: "Monetary cap",
+  termsQuantityCap: "Physical quantity cap",
+  termsPointsCap: "Points cap",
+  termsCountCap: "Count cap",
+  termsUnlimited: "Unlimited",
+  termsItemsMatrix: "Price matrix bound to eligible items",
+  termsQuantityPrecision: "Quantity decimal precision",
   termsComponents: "Components",
   termsTierGifts: "Tier gifts",
   termsTierCaps: "Tier caps",
@@ -569,6 +593,14 @@ const ru: SellerParticipationMessages = {
   termsShippingMethods: "Способы доставки",
   termsCaps: "Лимиты льготы",
   termsCapAmount: "Лимит",
+  termsMinorUnits: "сохранённые минимальные единицы валюты",
+  termsMoneyCap: "Денежный лимит",
+  termsQuantityCap: "Лимит количества",
+  termsPointsCap: "Лимит баллов",
+  termsCountCap: "Лимит числа",
+  termsUnlimited: "Без ограничений",
+  termsItemsMatrix: "Матрица цен для подходящих товаров",
+  termsQuantityPrecision: "Точность количества",
   termsComponents: "Компоненты",
   termsTierGifts: "Подарки ступени",
   termsTierCaps: "Лимиты ступени",

@@ -7,6 +7,7 @@ import { loadSellerParticipationScopePage } from "../seller-participation-api";
 import type { RegistryLocaleDefinition } from "../../../lib/i18n/registry-locale-model";
 import {
   formatSellerParticipationDate,
+  sellerParticipationMessagesFor,
   type SellerParticipationMessages,
 } from "../../../lib/i18n/seller-participation-messages";
 import type {
@@ -42,28 +43,18 @@ function qty(value: number | null | undefined, culture: string): string {
   return new Intl.NumberFormat(culture, { maximumFractionDigits: 6 }).format(value);
 }
 
-function currencyDigits(currency: string): number {
-  try {
-    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
-
+// The frozen document has minor units but no frozen currency scale. Never guess
+// the economic commitment from the browser's currency table.
 function minor(value: number | null | undefined, currency: string, culture: string): string {
   if (value == null) return "—";
-  const digits = currencyDigits(currency);
-  const amount = value / 10 ** digits;
-  try {
-    return new Intl.NumberFormat(culture, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: digits,
-    }).format(amount);
-  } catch {
-    return `${amount.toLocaleString(culture)} ${currency}`;
-  }
+  const m = sellerParticipationMessagesFor(culture);
+  if (!Number.isSafeInteger(value)) return m.termsConditionMissing;
+  return `${value.toLocaleString(culture)} ${currency} (${m.termsMinorUnits})`;
+}
+
+function exactQuantity(value: number | null, echo: string | null, culture: string): string {
+  if (echo !== null) return echo;
+  return qty(value, culture);
 }
 
 function familyLabel(family: string, m: SellerParticipationMessages): string {
@@ -147,7 +138,7 @@ function GiftRows({ rows, currency, culture, m }: { rows: SellerParticipationGif
           <span className="font-mono text-xs">{row.rowKind === "bundle" ? row.bundleId : row.offerId}</span>
           {row.rowKind === "bundle" && row.bundleRevision != null ? ` · #${qty(row.bundleRevision, culture)}` : null}
           {" · "}
-          {m.termsQuantity}: {qty(row.quantity, culture)}
+          {m.termsQuantity}: {exactQuantity(row.quantity, row.quantityExact, culture)}
         </li>
       ))}
     </ul>
@@ -162,7 +153,10 @@ function Caps({ caps, currency, culture, m }: { caps: SellerParticipationBenefit
       <ul className="mt-1 space-y-1">
         {caps.map((cap) => (
           <li key={`${cap.benefitId}-${cap.unit}`} className="text-sm">
-            {m.termsCapAmount}: {cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
+            {cap.unit === "money" ? m.termsMoneyCap : cap.unit === "quantity" ? m.termsQuantityCap : cap.unit === "points" ? m.termsPointsCap : m.termsCountCap}:{" "}
+            {!cap.complete ? m.termsConditionMissing : cap.unit === "quantity"
+              ? cap.quantityAmount === null ? m.termsUnlimited : cap.quantityAmountExact
+              : cap.capAmount === null ? m.termsUnlimited : cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
           </li>
         ))}
       </ul>
@@ -178,9 +172,10 @@ function TierCaps({ caps, currency, culture, m }: { caps: SellerParticipationTie
       <ul className="mt-1 space-y-1">
         {caps.map((cap) => (
           <li key={cap.capId} className="text-sm">
-            {cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
-            {" · "}
-            {cap.targetKind}
+            {cap.unit === "money" ? m.termsMoneyCap : cap.unit === "points" ? m.termsPointsCap : m.termsCountCap}:{" "}
+            {cap.capAmount === null ? m.termsUnlimited : cap.unit === "money" ? minor(cap.capAmount, currency, culture) : qty(cap.capAmount, culture)}
+            {" · "}{cap.targetKind === "gift" ? m.termsTierGifts : m.termsComponents}
+            {" · "}<bdi className="font-mono text-xs">{cap.tierGiftId ?? cap.componentId ?? "—"}</bdi>
           </li>
         ))}
       </ul>
@@ -191,7 +186,7 @@ function TierCaps({ caps, currency, culture, m }: { caps: SellerParticipationTie
 function TierDetails({ tier, currency, culture, m }: { tier: SellerParticipationTier; currency: string; culture: string; m: SellerParticipationMessages }) {
   const range = tier.basis === "spend"
     ? `${minor(tier.spendFromMinor, currency, culture)} — ${tier.spendToMinor != null ? minor(tier.spendToMinor, currency, culture) : "∞"}`
-    : `${qty(tier.quantityFrom, culture)} — ${tier.quantityTo != null ? qty(tier.quantityTo, culture) : "∞"}`;
+    : `${exactQuantity(tier.quantityFrom, tier.quantityFromExact, culture)} — ${tier.quantityTo != null ? exactQuantity(tier.quantityTo, tier.quantityToExact, culture) : "∞"}`;
   return (
     <li className="rounded-lg border border-gray-100 p-2">
       <div className="text-sm font-medium">
@@ -235,6 +230,8 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
         </span>
       </div>
       <dl className="mt-2 space-y-1">
+        {!benefit.complete ? <p role="alert" className="text-sm text-muted">{m.termsConditionMissing}</p> : null}
+        {benefit.quantityPrecision !== null ? <Row label={m.termsQuantityPrecision}>{benefit.quantityPrecision.toLocaleString(culture)}</Row> : null}
         {benefit.family === "percentage_off" ? (
           <Row label={m.termsPercent}>{bps(benefit.percentageBps ?? benefit.tiers[0]?.components[0]?.percentageBps, culture)}</Row>
         ) : null}
@@ -246,12 +243,13 @@ function BenefitDetails({ benefit, currency, culture, m }: { benefit: SellerPart
                 {benefit.fixedMode === "per_unit" ? m.termsFixedPerUnit : benefit.fixedMode === "repeating_combination" ? m.termsFixedRepeatingCombination : m.termsFixedTotal}
               </Row>
             ) : null}
-            {benefit.repeatStep != null ? <Row label={m.termsQuantity}>{qty(benefit.repeatStep, culture)}</Row> : null}
+            {benefit.repeatStep != null ? <Row label={m.termsQuantity}>{exactQuantity(benefit.repeatStep, benefit.repeatStepExact, culture)}</Row> : null}
             {benefit.repeatCap != null ? <Row label={m.termsCapAmount}>{qty(benefit.repeatCap, culture)}</Row> : null}
           </>
         ) : null}
         {benefit.family === "set_price" ? (
           <>
+            {benefit.setPriceScopeMode === "items" ? <Row label={m.termsSpecialPrice}>{m.termsItemsMatrix}</Row> : null}
             {benefit.bundlePriceMinor != null ? <Row label={m.termsBundlePrice}>{minor(benefit.bundlePriceMinor, currency, culture)}</Row> : null}
             {benefit.setPriceTargets.map((target) => (
               <div key={target.targetId} className="text-sm">

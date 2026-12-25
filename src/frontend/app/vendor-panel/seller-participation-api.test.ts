@@ -164,3 +164,24 @@ test("F06 frozen typed condition values survive and missing or invalid operands 
   assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true,
     terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope: [], document: {} } })?.canAccept, false);
 });
+
+test("F06 separate physical and money caps preserve exact quantity, zero, unlimited and scope binding", () => {
+  const make = (amount: number | null, echo: string | null, binding = "a".repeat(64)) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], conditions: { mode: "all_items" },
+      document: { benefits: [{ benefitId: "b1", family: "set_price", quantityPrecision: 6, setPriceScopeMode: "items",
+        setPriceScopeBinding: binding, caps: [
+          { benefitId: "b1", unit: "money", capAmount: 0 },
+          { benefitId: "b1", unit: "quantity", quantityAmount: amount, quantityAmountExact: echo, quantityPrecision: 6 },
+        ] }] } },
+  });
+  const valid = make(2.500001, "2.500001");
+  assert.equal(valid?.canAccept, true);
+  assert.equal(valid?.terms?.document.benefits[0].quantityPrecision, 6);
+  assert.equal(valid?.terms?.document.benefits[0].caps[1].quantityAmountExact, "2.500001");
+  assert.equal(valid?.terms?.document.benefits[0].caps[0].capAmount, 0);
+  assert.equal(make(0, "0")?.canAccept, true);
+  assert.equal(make(null, null)?.canAccept, true);
+  assert.equal(make(2.500001, "2.500002")?.canAccept, false);
+  assert.equal(make(0, "0", "invalid")?.canAccept, false);
+});
