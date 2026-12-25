@@ -108,6 +108,8 @@ function scopeLabel(kind: string, m: SellerParticipationMessages): string {
   switch (kind) {
     case "offer_id": return m.termsScopeOffer;
     case "product_id": return m.termsScopeProduct;
+    case "qualifying_product_quantities": return m.termsConditionProductQuantity;
+    case "offer_sale_price": return m.termsConditionSalePrice;
     case "variant_id": return m.termsScopeVariant;
     case "brand_id": return m.termsScopeBrand;
     case "category_id": return m.termsScopeCategory;
@@ -463,7 +465,12 @@ function conditionOperatorLabel(operator: string | null, m: SellerParticipationM
     case "in": return m.termsOperatorIn;
     case "not_in": return m.termsOperatorNotIn;
     case "eq": return m.termsOperatorEq;
-    case "neq": return m.termsOperatorNeq;
+    case "neq": case "ne": return m.termsOperatorNeq;
+    case "gt": return m.termsOperatorGt;
+    case "gte": return m.termsOperatorGte;
+    case "lt": return m.termsOperatorLt;
+    case "lte": return m.termsOperatorLte;
+    case "between": return m.termsOperatorBetween;
     case "all_of": return m.termsOperatorAllOf;
     default: return operator ?? "—";
   }
@@ -478,7 +485,7 @@ function conditionGroupLabel(operator: string | null, m: SellerParticipationMess
   }
 }
 
-function ConditionNodeView({ node, m }: { node: SellerParticipationConditionNode; m: SellerParticipationMessages }) {
+function ConditionNodeView({ node, m, culture }: { node: SellerParticipationConditionNode; m: SellerParticipationMessages; culture: string }) {
   const isGroup = node.kind === "group";
   const title = isGroup
     ? conditionGroupLabel(node.operator, m)
@@ -499,10 +506,23 @@ function ConditionNodeView({ node, m }: { node: SellerParticipationConditionNode
           {node.includeDescendants ? ` · ${m.termsConditionIncludeDescendants}` : ""}
         </p>
       ) : null}
+      {node.productQuantities ? (
+        <ul className="mt-1 space-y-1 text-sm">
+          {node.productQuantities.map(row => <li key={row.productId}>
+            {m.termsConditionProductIdentity}: <bdi className="break-all font-mono text-xs">{row.productId}</bdi>
+            {" · "}{m.termsQuantity}: {row.requiredQuantity.toLocaleString(culture)}
+          </li>)}
+        </ul>
+      ) : null}
+      {node.salePrice ? (
+        <p className="mt-1 text-sm tabular-nums">
+          <bdi>{node.salePrice.threshold}{node.salePrice.upperThreshold !== null ? " – " + node.salePrice.upperThreshold : ""} {node.salePrice.currency}</bdi>
+        </p>
+      ) : null}
       {node.children.length > 0 ? (
         <ul className="mt-2 space-y-2">
           {node.children.map((child, index) => (
-            <ConditionNodeView key={`${child.kind}-${child.fact ?? "group"}-${index}`} node={child} m={m} />
+            <ConditionNodeView key={`${child.kind}-${child.fact ?? "group"}-${index}`} node={child} m={m} culture={culture} />
           ))}
         </ul>
       ) : null}
@@ -510,14 +530,15 @@ function ConditionNodeView({ node, m }: { node: SellerParticipationConditionNode
   );
 }
 
-function ConditionsDetails({ conditions, m }: { conditions: SellerParticipationConditionSummary; m: SellerParticipationMessages }) {
+function ConditionsDetails({ conditions, m, culture }: { conditions: SellerParticipationConditionSummary; m: SellerParticipationMessages; culture: string }) {
+  if (!conditions.complete) return <p role="alert" className="text-sm text-muted">{m.termsConditionMissing}</p>;
   if (conditions.mode === "all_items") {
     return <p className="text-sm text-gray-700">{m.termsConditionsAllItems}</p>;
   }
   if (conditions.root == null) return <p className="text-sm text-muted">—</p>;
   return (
     <ul className="space-y-2">
-      <ConditionNodeView node={conditions.root} m={m} />
+      <ConditionNodeView node={conditions.root} m={m} culture={culture} />
     </ul>
   );
 }
@@ -602,7 +623,7 @@ export function ParticipationTermsPanel({ terms, locale, m, sellerPartyId, reque
       <div className="mt-4">
         <h4 className="text-sm font-semibold text-gray-800">{m.termsConditions}</h4>
         <div className="mt-2" data-testid="seller-participation-conditions">
-          <ConditionsDetails conditions={terms.conditions} m={m} />
+          <ConditionsDetails conditions={terms.conditions} m={m} culture={culture} />
         </div>
       </div>
 

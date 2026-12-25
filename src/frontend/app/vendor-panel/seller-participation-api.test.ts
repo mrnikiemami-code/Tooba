@@ -130,7 +130,8 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   };
   const makeLetter = (itemScope: unknown) => mapSellerParticipationLetter({
     requestId: "r1", canRespond: true, canAccept: true,
-    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: {} },
+    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope, document: {},
+      conditions: { mode: "conditions", root: { kind: "predicate", operator: "in", fact: "offer_id", memberCount: 500000, children: [] } } },
   });
   const group = { kind: "offer_id", ids: [], selections: [selection] };
   const letter = makeLetter([group]);
@@ -140,4 +141,26 @@ test("F07 large seller letter is metadata only; malformed snapshot identity bloc
   assert.equal(makeLetter([{ ...group, selections: [{ ...selection, setRevision: 0 }] }])?.canAccept, false);
   assert.equal(makeLetter([{ ...group, selections: [{ ...selection, memberCount: 500001 }] }])?.terms, null);
   assert.equal(makeLetter([{ ...group, ids: Array(21).fill("id") }])?.terms, null);
+});
+
+test("F06 frozen typed condition values survive and missing or invalid operands block acceptance", () => {
+  const productId = "10000000-0000-4000-8000-000000000001";
+  const quantity = { kind: "predicate", operator: "gte", fact: "qualifying_product_quantities", memberCount: 1, children: [],
+    productQuantities: { rows: [{ productId, requiredQuantity: 8 }] } };
+  const price = { kind: "predicate", operator: "between", fact: "offer_sale_price", memberCount: 0, children: [],
+    salePrice: { operator: "between", threshold: "900719925474099.0001", upperThreshold: "900719925474099.0002", currency: "IRR" } };
+  const map = (children: unknown[]) => mapSellerParticipationLetter({
+    requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", currency: "IRR", itemScope: [], document: {},
+      conditions: { mode: "conditions", root: { kind: "group", operator: "all", memberCount: 1, children } } },
+  });
+  const valid = map([quantity, price]);
+  assert.equal(valid?.canAccept, true);
+  assert.deepEqual(valid?.terms?.conditions.root?.children[0].productQuantities, quantity.productQuantities.rows);
+  assert.deepEqual(valid?.terms?.conditions.root?.children[1].salePrice, price.salePrice);
+  assert.equal(map([{ ...quantity, productQuantities: null }, price])?.canAccept, false);
+  assert.equal(map([quantity, { ...price, salePrice: { ...price.salePrice, upperThreshold: "900719925474099.0000" } }])?.canAccept, false);
+  assert.equal(map([quantity, null])?.canAccept, false);
+  assert.equal(mapSellerParticipationLetter({ requestId: "r1", canRespond: true, canAccept: true,
+    terms: { revisionId: "rev1", termsFingerprint: "fp", itemScope: [], document: {} } })?.canAccept, false);
 });

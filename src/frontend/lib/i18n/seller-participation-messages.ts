@@ -59,6 +59,15 @@ export type SellerParticipationMessages = {
   termsConditionIncluded: string;
   termsConditionExcluded: string;
   termsConditionIncludeDescendants: string;
+  termsConditionProductQuantity: string;
+  termsConditionSalePrice: string;
+  termsConditionProductIdentity: string;
+  termsConditionMissing: string;
+  termsOperatorGt: string;
+  termsOperatorGte: string;
+  termsOperatorLt: string;
+  termsOperatorLte: string;
+  termsOperatorBetween: string;
   termsOperatorIn: string;
   termsOperatorNotIn: string;
   termsOperatorEq: string;
@@ -208,6 +217,15 @@ const fa: SellerParticipationMessages = {
   termsConditionIncluded: "مشمول",
   termsConditionExcluded: "غیرمشمول",
   termsConditionIncludeDescendants: "شامل زیرمجموعه‌ها",
+  termsConditionProductQuantity: "حداقل تعداد هر کالا",
+  termsConditionSalePrice: "قیمت فروش",
+  termsConditionProductIdentity: "شناسه کالا (نام در نامه ثبت نشده است)",
+  termsConditionMissing: "جزئیات شرط ناقص یا در دسترس نیست؛ تأیید مجاز نیست.",
+  termsOperatorGt: "بزرگ‌تر از",
+  termsOperatorGte: "بزرگ‌تر یا مساوی",
+  termsOperatorLt: "کوچک‌تر از",
+  termsOperatorLte: "کوچک‌تر یا مساوی",
+  termsOperatorBetween: "بین دو مقدار (شامل حدود)",
   termsOperatorIn: "در فهرست",
   termsOperatorNotIn: "خارج از فهرست",
   termsOperatorEq: "برابر",
@@ -355,6 +373,15 @@ const en: SellerParticipationMessages = {
   termsConditionIncluded: "Included",
   termsConditionExcluded: "Excluded",
   termsConditionIncludeDescendants: "Includes descendants",
+  termsConditionProductQuantity: "Minimum quantity per product",
+  termsConditionSalePrice: "Sale price",
+  termsConditionProductIdentity: "Product ID (name not recorded in letter)",
+  termsConditionMissing: "Condition details are incomplete or unavailable; acceptance is blocked.",
+  termsOperatorGt: "Greater than",
+  termsOperatorGte: "At least",
+  termsOperatorLt: "Less than",
+  termsOperatorLte: "At most",
+  termsOperatorBetween: "Between (inclusive)",
   termsOperatorIn: "In list",
   termsOperatorNotIn: "Not in list",
   termsOperatorEq: "Equals",
@@ -491,6 +518,15 @@ const ru: SellerParticipationMessages = {
   termsConditionIncluded: "Включено",
   termsConditionExcluded: "Исключено",
   termsConditionIncludeDescendants: "Включая подкатегории",
+  termsConditionProductQuantity: "Минимальное количество каждого товара",
+  termsConditionSalePrice: "Цена продажи",
+  termsConditionProductIdentity: "ID товара (название не записано в письме)",
+  termsConditionMissing: "Условия неполны или недоступны; принятие заблокировано.",
+  termsOperatorGt: "Больше",
+  termsOperatorGte: "Не меньше",
+  termsOperatorLt: "Меньше",
+  termsOperatorLte: "Не больше",
+  termsOperatorBetween: "Между (включительно)",
   termsOperatorIn: "В списке",
   termsOperatorNotIn: "Не в списке",
   termsOperatorEq: "Равно",

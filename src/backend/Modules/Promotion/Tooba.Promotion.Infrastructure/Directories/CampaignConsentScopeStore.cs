@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Tooba.BuildingBlocks;
@@ -25,6 +26,7 @@ internal static class CampaignConsentScopeStore
         var references = groups.SelectMany(g => (g.Selections ?? []).Select(s => (g.Kind, Reference: s))).ToArray();
         if (references.Select(r => r.Reference.SelectionSetId).Distinct().Count() != references.Length)
             throw Conflict();
+        if (!HasCompleteConditions(conditions, scopeMaterial, revision.Currency)) throw Conflict();
         var revisionId = revision.RevisionId;
         var header = CampaignConsentScopeSnapshot.Create(revisionId, revision.TermsFingerprint,
             scopeMaterial, JsonSerializer.Serialize(new Metadata(groups, conditions)));
@@ -91,6 +93,63 @@ internal static class CampaignConsentScopeStore
         catch (JsonException)
         {
             throw Conflict();
+        }
+    }
+
+    // The original hashed scope material is never rewritten. Verify the typed summary against
+    // its version-tagged operands before any new agreement; old historical reads stay available.
+    internal static bool HasCompleteConditions(CampaignParticipationConditionSummary conditions,
+        string scopeMaterial, string currency)
+    {
+        var quantities = new List<string>();
+        var prices = new List<string>();
+        string Dec(decimal? amount) => amount?.ToString("0.############################", CultureInfo.InvariantCulture) ?? "-";
+        bool Visit(CampaignParticipationConditionNode node)
+        {
+            if (node.Children is null || node.MemberCount < 0) return false;
+            if (node.Kind == "group")
+                return node.ProductQuantities is null && node.SalePrice is null && node.Fact is null
+                    && node.Operator is ("all" or "any" or "not") && node.Children.Count > 0
+                    && (node.Operator != "not" || node.Children.Count == 1)
+                    && node.Children.All(child => child is not null && Visit(child));
+            if (node.Kind != "predicate" || node.Children.Count != 0 || node.Fact is null || node.Operator is null)
+                return false;
+            if (node.Fact == PromotionConditionNode.ProductQuantityFact)
+            {
+                if (node.ProductQuantities is not { } operands || node.Operator != "gte" || node.SalePrice is not null)
+                    return false;
+                operands.RequireValid();
+                if (operands.Rows.Count != node.MemberCount) return false;
+                quantities.Add(string.Join(";", operands.Rows.Select(row =>
+                    row.ProductId.ToString("D") + "|" + row.RequiredQuantity.ToString(CultureInfo.InvariantCulture))
+                    .OrderBy(x => x, StringComparer.Ordinal)));
+            }
+            else if (node.Fact == PromotionConditionNode.SalePriceFact)
+            {
+                if (node.SalePrice is not { } term || node.ProductQuantities is not null) return false;
+                var price = term.ToDomain();
+                if (!price.IsValidFor(currency) || price.Operator != node.Operator) return false;
+                prices.Add(string.Join("|", price.Operator, Dec(price.Threshold), Dec(price.UpperThreshold), price.Currency));
+            }
+            else if (node.ProductQuantities is not null || node.SalePrice is not null) return false;
+            return true;
+        }
+        try
+        {
+            if (conditions.Mode == "all_items" ? conditions.Root is not null
+                : conditions.Mode != "conditions" || conditions.Root is null || !Visit(conditions.Root)) return false;
+            var lines = scopeMaterial.Split('\n').Select(line => line.Split('|')).ToArray();
+            var expectedQuantities = lines.Where(x => x.Length == 4 && x[0] == "pq1")
+                .GroupBy(x => x[1]).Select(group => string.Join(";", group.Select(x => x[2] + "|" + x[3])
+                    .OrderBy(x => x, StringComparer.Ordinal))).OrderBy(x => x, StringComparer.Ordinal);
+            var expectedPrices = lines.Where(x => x.Length == 6 && x[0] == "sp1")
+                .Select(x => string.Join("|", x.Skip(2))).OrderBy(x => x, StringComparer.Ordinal);
+            return quantities.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedQuantities)
+                && prices.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(expectedPrices);
+        }
+        catch (ContractOperationException)
+        {
+            return false;
         }
     }
 

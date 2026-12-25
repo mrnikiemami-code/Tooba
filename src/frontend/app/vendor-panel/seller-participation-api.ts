@@ -205,11 +205,14 @@ export interface SellerParticipationConditionNode {
   includeDescendants: boolean;
   memberCount: number;
   children: SellerParticipationConditionNode[];
+  productQuantities: { productId: string; requiredQuantity: number }[] | null;
+  salePrice: { operator: string; threshold: string; upperThreshold: string | null; currency: string } | null;
 }
 
 export interface SellerParticipationConditionSummary {
   mode: string;
   root: SellerParticipationConditionNode | null;
+  complete: boolean;
 }
 
 export interface SellerParticipationTerms {
@@ -410,35 +413,75 @@ function mapLimits(value: unknown): SellerParticipationLimits | null {
   };
 }
 
-function mapConditionNode(value: unknown): SellerParticipationConditionNode | null {
+function mapConditionNode(value: unknown, currency: string): SellerParticipationConditionNode | null {
   const item = asRecord(value);
   if (!item) return null;
   const kind = asString(readProp(item, "kind", "Kind"));
   if (kind !== "group" && kind !== "predicate") return null;
-  const children = asRecords(readProp(item, "children", "Children"))
-    .map(mapConditionNode)
-    .filter((child): child is SellerParticipationConditionNode => child != null);
+  const rawChildren = readProp(item, "children", "Children");
+  if (!Array.isArray(rawChildren)) return null;
+  const children = rawChildren.map(child => mapConditionNode(child, currency));
+  if (children.some(child => child === null)) return null;
+  const operator = asNullableString(readProp(item, "operator", "Operator"));
+  const fact = asNullableString(readProp(item, "fact", "Fact"));
+  const memberCount = readProp(item, "memberCount", "MemberCount");
+  if (typeof memberCount !== "number" || !Number.isSafeInteger(memberCount) || memberCount < 0) return null;
+  const rawQuantities = readProp(item, "productQuantities", "ProductQuantities");
+  const rawPrice = readProp(item, "salePrice", "SalePrice");
+  let productQuantities: SellerParticipationConditionNode["productQuantities"] = null;
+  let salePrice: SellerParticipationConditionNode["salePrice"] = null;
+  if (kind === "group") {
+    if (!["all", "any", "not"].includes(operator ?? "") || fact != null
+      || children.length === 0 || (operator === "not" && children.length !== 1)) return null;
+  } else if (!fact || !operator || children.length !== 0) return null;
+  if (fact === "qualifying_product_quantities") {
+    const record = asRecord(rawQuantities);
+    const rows = record && readProp(record, "rows", "Rows");
+    if (kind !== "predicate" || operator !== "gte" || !Array.isArray(rows)
+      || rows.length < 1 || rows.length > 40 || rows.length !== memberCount) return null;
+    productQuantities = [];
+    for (const row of rows) {
+      const entry = asRecord(row);
+      if (!entry) return null;
+      const productId = readProp(entry, "productId", "ProductId");
+      const requiredQuantity = readProp(entry, "requiredQuantity", "RequiredQuantity");
+      if (typeof productId !== "string" || !scopeGuid(productId) || typeof requiredQuantity !== "number"
+        || !Number.isSafeInteger(requiredQuantity) || requiredQuantity < 1 || requiredQuantity > 2147483647
+        || productQuantities.some(existing => existing.productId.toLowerCase() === productId.toLowerCase())) return null;
+      productQuantities.push({ productId, requiredQuantity });
+    }
+  } else if (rawQuantities != null) return null;
+  if (fact === "offer_sale_price") {
+    const price = asRecord(rawPrice);
+    if (!price || kind !== "predicate") return null;
+    const op = readProp(price, "operator", "Operator");
+    const threshold = readProp(price, "threshold", "Threshold");
+    const upper = readProp(price, "upperThreshold", "UpperThreshold");
+    const priceCurrency = readProp(price, "currency", "Currency");
+    const exact = (v: unknown): v is string => typeof v === "string" && /^\d{1,15}(\.\d{1,4})?$/.test(v);
+    const scaled = (v: string) => { const [whole, fraction = ""] = v.split("."); return BigInt(whole + fraction.padEnd(4, "0")); };
+    if (typeof op !== "string" || op !== operator || !["eq", "ne", "gt", "gte", "lt", "lte", "between"].includes(op)
+      || !exact(threshold) || typeof priceCurrency !== "string" || !/^[A-Z]{3}$/.test(priceCurrency) || priceCurrency !== currency) return null;
+    if (op === "between" ? !exact(upper) || scaled(upper) < scaled(threshold) : upper != null) return null;
+    salePrice = { operator: op, threshold, upperThreshold: typeof upper === "string" ? upper : null, currency: priceCurrency };
+  } else if (rawPrice != null) return null;
   return {
-    kind,
-    operator: asNullableString(readProp(item, "operator", "Operator")),
+    kind, operator, fact, memberCount,
     excluding: readProp(item, "excluding", "Excluding") === true,
-    fact: asNullableString(readProp(item, "fact", "Fact")),
     includeDescendants: readProp(item, "includeDescendants", "IncludeDescendants") === true,
-    memberCount: Math.max(0, asNumber(readProp(item, "memberCount", "MemberCount"))),
-    children,
+    children: children as SellerParticipationConditionNode[],
+    productQuantities, salePrice,
   };
 }
 
-function mapConditions(
-  value: unknown,
-  scope: SellerParticipationScopeGroup[],
-): SellerParticipationConditionSummary {
+function mapConditions(value: unknown, scope: SellerParticipationScopeGroup[], currency: string): SellerParticipationConditionSummary {
   const item = asRecord(value);
-  if (!item) {
-    return { mode: scope.length === 0 ? "all_items" : "conditions", root: null };
-  }
-  const mode = asString(readProp(item, "mode", "Mode")) || (scope.length === 0 ? "all_items" : "conditions");
-  return { mode, root: mapConditionNode(readProp(item, "root", "Root")) };
+  if (!item) return { mode: "unavailable", root: null, complete: false };
+  const mode = asString(readProp(item, "mode", "Mode"));
+  const rawRoot = readProp(item, "root", "Root");
+  if (mode === "all_items" && rawRoot == null && scope.length === 0) return { mode, root: null, complete: true };
+  const root = mode === "conditions" ? mapConditionNode(rawRoot, currency) : null;
+  return { mode, root, complete: root !== null };
 }
 
 const scopeGuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -492,7 +535,7 @@ function mapTerms(value: unknown): SellerParticipationTerms | null {
       limits: mapLimits(readProp(document ?? {}, "limits", "Limits")),
     },
     itemScope: scope,
-    conditions: mapConditions(readProp(item, "conditions", "Conditions"), scope),
+    conditions: mapConditions(readProp(item, "conditions", "Conditions"), scope, asString(readProp(item, "currency", "Currency"))),
   };
 }
 
@@ -547,7 +590,7 @@ export function mapSellerParticipationLetter(payload: unknown): SellerParticipat
   return {
     ...row,
     canRespond,
-    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null,
+    canAccept: canRespond && readProp(item, "canAccept", "CanAccept") === true && terms !== null && terms.conditions.complete,
     terms,
     termsStale,
   };

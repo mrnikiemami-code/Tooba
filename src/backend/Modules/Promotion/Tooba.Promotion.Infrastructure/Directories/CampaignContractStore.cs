@@ -117,6 +117,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 var persisted = await BuildPersistedScopeAsync(campaign, token, materializeForRecipients: false, expectedCurrency: revision.Currency);
                 metadata = new CampaignConsentScopeStore.Metadata(persisted.Groups, persisted.Conditions);
             }
+            if (requireCurrentScope && !CampaignConsentScopeStore.HasCompleteConditions(
+                metadata.Conditions, scopeMaterial, revision.Currency)) return null;
             var terms = new CampaignParticipationTerms(revision.RevisionId, revision.RevisionNumber,
                 revision.Lifecycle, revision.Currency, revision.Market, revision.EffectiveFrom,
                 revision.EffectiveTo, revision.ParticipationDeadline, revision.TermsFingerprint,
