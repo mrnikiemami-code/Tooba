@@ -297,7 +297,8 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
             writer.ChangeTracker.Clear();
 
             var contracts = CampaignContractStoreTests.WorkspaceContractStore(writer);
-            var scope = new PromotionCampaignScope(f.CampaignId, f.Grant.SellerPartyId);
+            var sellerId = Assert.IsType<Guid>(f.Grant.SellerPartyId);
+            var scope = new PromotionCampaignScope(f.CampaignId, sellerId);
             var document = CampaignContractStoreTests.WorkspaceDocument() with { ParticipationDeadline = deadline };
             var saved = await contracts.SaveDraftAsync(scope, 1, "F07 provider", from, null, "IR", document, Ct);
             // Seed a confirmed revision/request using domain methods inside the rollback-only fixture.
@@ -307,7 +308,7 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
             revision.TransitionTo("confirmed", now);
             campaign.ConfirmContract(saved.CampaignRevision, revision.RevisionNumber, deadline, revision.TermsFingerprint, now);
             var request = CampaignParticipationRequest.Create(Guid.NewGuid(), f.CampaignId, revision.RevisionNumber,
-                f.Grant.SellerPartyId, ["selling"], deadline, revision.TermsFingerprint, revision.Name, from, null, now);
+                sellerId, ["selling"], deadline, revision.TermsFingerprint, revision.Name, from, null, now);
             writer.Add(request);
             await writer.SaveChangesAsync(Ct);
             writer.ChangeTracker.Clear();
@@ -326,8 +327,8 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
                 store.ReadScopePageAsync(sellerId, request.RequestId, revision.RevisionId, revision.TermsFingerprint,
                     group.Kind, reference.SelectionSetId, setRevision, members, page, Ct);
             timer.Restart();
-            var first = await Read(f.Grant.SellerPartyId, reference.SetRevision, count, 1);
-            var last = await Read(f.Grant.SellerPartyId, reference.SetRevision, count, 25000);
+            var first = await Read(sellerId, reference.SetRevision, count, 1);
+            var last = await Read(sellerId, reference.SetRevision, count, 25000);
             Assert.Equal(20, first.Ids.Count);
             Assert.Equal(20, last.Ids.Count);
             Guid Reference(int n) => Guid.Parse(n.ToString("x").PadLeft(32, '0'));
@@ -335,8 +336,8 @@ public sealed class CampaignCustomerProviderTests(ITestOutputHelper output)
             Assert.Equal(Enumerable.Range(count - 19, 20).Select(Reference), last.Ids);
             var foreign = await Assert.ThrowsAsync<ContractOperationException>(() => Read(Guid.NewGuid(), reference.SetRevision, count, 1));
             Assert.Equal(PromotionErrorCodes.ParticipationRequestMissing, foreign.Code);
-            await Assert.ThrowsAsync<ContractOperationException>(() => Read(f.Grant.SellerPartyId, reference.SetRevision + 1, count, 1));
-            await Assert.ThrowsAsync<ContractOperationException>(() => Read(f.Grant.SellerPartyId, reference.SetRevision, count - 1, 1));
+            await Assert.ThrowsAsync<ContractOperationException>(() => Read(sellerId, reference.SetRevision + 1, count, 1));
+            await Assert.ThrowsAsync<ContractOperationException>(() => Read(sellerId, reference.SetRevision, count - 1, 1));
             output.WriteLine($"F07 first/last exact 20-row pages and negative checks: {timer.ElapsedMilliseconds} ms");
         }
         finally
