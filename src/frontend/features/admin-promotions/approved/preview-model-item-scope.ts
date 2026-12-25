@@ -3,7 +3,7 @@
  * The Items tab owns every item-identifying selection. One explicit scope per stable RuleId;
  * empty is invalid and never interpreted as "all". No browser expansion Product x Seller.
  */
-import type { CampaignBundleRevisionKey } from "../api/campaign-bundle-revisions.ts";
+import { readBundleRevisionOperands, type CampaignBundleRevisionKey } from "../api/campaign-bundle-revisions.ts";
 import type { OwnerRef, SelectorGroup, SelectorLeaf, SelectorNode } from "./preview-owner-conditions.ts";
 import { ownerSelectorValid } from "./preview-owner-conditions.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
@@ -229,6 +229,7 @@ export function previewItemScopeIssues(
     if (requires) issues.add("scope-missing");
   } else if (scope.mode === "direct") {
     if (invalidRef) issues.add("scope-invalid-reference");
+    if (scope.bundleRevisions?.length && !readBundleRevisionOperands({ keys: scope.bundleRevisions })) issues.add("scope-invalid-reference");
     if (explicitValidCount === 0 && !hasCommittedSet && !scope.bundleRevisions?.length && !scope.bundleIds?.length) issues.add("scope-empty");
   } else if (scope.mode === "dynamic") {
     if (!previewItemScopeDynamicValid(scope)) issues.add("scope-dynamic-invalid");

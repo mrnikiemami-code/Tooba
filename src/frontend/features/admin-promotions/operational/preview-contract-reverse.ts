@@ -472,30 +472,35 @@ export function fromServerContractSnapshot(
   for (const benefit of document?.benefits ?? []) {
     const rewardId = benefit.benefitId;
     const seenUnits = new Set<string>();
+    let ordinaryCap: { unit: PreviewCapUnit; amount: number | null } | undefined;
+    let invalidCaps = false;
+    const rejectCap = () => { invalidCaps = true; issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId }); };
     for (const cap of benefit.caps) {
-      if (seenUnits.has(cap.unit)) { issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId }); continue; }
+      if (seenUnits.has(cap.unit)) { rejectCap(); continue; }
       seenUnits.add(cap.unit);
       if (cap.unit === "quantity") {
         if (benefit.family !== "set_price" || benefit.setPriceVariant !== "unit"
             || cap.capAmount !== null || !isIntIn(cap.quantityPrecision, 0, 6)
             || (cap.quantityAmount != null && previewTierQuantityToScaled(cap.quantityAmount, cap.quantityPrecision ?? 0, true) === null))
-          issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
+          rejectCap();
         continue; // Mapped into the approved special-price quantity control.
       }
       const unit = reverseCapUnit(cap.unit);
-      if (benefit.family === "set_price" && benefit.setPriceVariant === "bundle" && unit === "count") {
+      if (benefit.family === "set_price" && unit === "count") {
         if (cap.capAmount !== null && !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER))
-          issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
+          rejectCap();
         continue;
       }
       const reward = rewards.find(r => r.id === rewardId);
       if (!unit || !reward || unit !== previewBenefitCapUnit(reward.kind) || (cap.capAmount !== null && !isIntIn(cap.capAmount, 0, Number.MAX_SAFE_INTEGER))
-          || (limitsV2.benefitCaps[rewardId] !== undefined)) {
-        issues.push({ code: "benefit.cap-unrepresentable", detail: rewardId });
+          || ordinaryCap !== undefined) {
+        rejectCap();
         continue;
       }
-      limitsV2.benefitCaps[rewardId] = { unit, amount: cap.capAmount };
+      ordinaryCap = { unit, amount: cap.capAmount };
     }
+    if (invalidCaps && benefit.caps.length > 1) issues.push({ code: "benefit.multiple-caps-unrepresentable", detail: rewardId });
+    if (!invalidCaps && ordinaryCap) limitsV2.benefitCaps[rewardId] = ordinaryCap;
     if (benefit.form === "tiered") {
       const perTier: Record<string, PreviewTierCapSet> = {};
       for (const tier of benefit.tiers) {

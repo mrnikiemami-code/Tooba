@@ -17,7 +17,7 @@ import type { PreviewMessages } from "./preview-i18n.ts";
 import type { PreviewBenefitUiType } from "./preview-model-benefits-v2.ts";
 import { previewItemScopeIssues, type PreviewItemScope, type PreviewItemScopeIssueCode } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
-import { scopedBundlesSupported, scopedPriceAvailable, scopedPriceDraftMatches, scopedPriceDraft, scopedPriceRestored, scopedPriceMinor, scopedPriceMajorToken, scopedRewardPriceMap } from "./preview-scoped-price-model.ts";
+import { scopedBundlesSupported, scopedPriceAvailable, scopedPriceTargetCount, scopedPriceDraftMatches, scopedPriceDraft, scopedPriceRestored, scopedPriceMinor, scopedPriceMajorToken, scopedRewardPriceMap } from "./preview-scoped-price-model.ts";
 import { formatMoneyInput } from "../../../lib/i18n/money-input.ts";
 import { readScopedPriceRows, scopedPriceScopeKey } from "./preview-scoped-price-data.ts";
 import {
@@ -503,7 +503,7 @@ export function PreviewBenefitsWorkspace({
                     <PreviewBenefitTypeEditor type={dialog.type} reward={dialog.draft} currency={currency} currencyLabel={currencyLabel} edition={edition}
                       matchedAvailable={matchedAvailable} locale={locale} messages={messages} currencyDecimals={currencyDecimals} currencyScaleReady={scaleAvailable} onChange={patchDraft} onMoneyInvalidChange={setMoneyInvalid} sellerId={sellerId}
                       scopeManaged={scopeManaged} legacyReadonly={legacyReadonly}
-                      scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(itemScope?.direct.serverSelection?.memberCount ?? 0) }) : ""}
+                      scopeStatusText={scopeManaged ? promotionPreviewText(m.benefitsSetPriceScopeStatus, { count: fmt.format(scopedPriceTargetCount(itemScope, scopeState) ?? 0) }) : ""}
                       giftEditAccess={!operational ? "all" : fundingCampaign && runtime.kind === "operational" && request
                         ? giftReferenceEditAccess(fundingCampaign, dialog.draft.id,
                           previewFundingContextOf(edition, fundingCampaign.ownerSellerId, false, true), lane, runtime.sellerId) : "none"}

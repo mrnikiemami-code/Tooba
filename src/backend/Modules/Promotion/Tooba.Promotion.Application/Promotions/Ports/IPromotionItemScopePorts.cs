@@ -11,7 +11,7 @@ public sealed record PromotionItemScopeDirect(
     IReadOnlyList<Guid>? VariantIds,
     PromotionItemScopeSelectionRef? OfferSet,
     PromotionItemScopeSelectionRef? ProductSet,
-    PromotionItemScopeSelectionRef? VariantSet);
+    PromotionItemScopeSelectionRef? VariantSet, IReadOnlyList<ScopedBundleKey>? BundleRevisions = null);
 
 public sealed record PromotionItemScopeSelector(
     string Kind,
@@ -31,6 +31,10 @@ public sealed record PromotionItemScopeResolveRequest(
 
 public sealed record PromotionItemScopeProduct(Guid ProductId, string Name);
 
+/// <summary>Verified whole-bundle base price in campaign minor units. Never derived from a component.</summary>
+public sealed record PromotionItemScopeBundlePrice(Guid BundleId, long BundleRevision, Guid SellerId, long BasePriceMinor,
+    string Currency, Guid PriceId, string CompositionFingerprint);
+
 public sealed record PromotionItemScopeResult(
     string Status,
     IReadOnlyList<string> IssueCodes,
@@ -42,7 +46,7 @@ public sealed record PromotionItemScopeResult(
     IReadOnlyList<Guid> SellerIds,
     int? EligibleOfferCount,
     int? IneligibleOfferCount,
-    int? QuantityDecimalPlaces = null);
+    int? QuantityDecimalPlaces = null, IReadOnlyList<PromotionItemScopeBundlePrice>? BundlePrices = null);
 
 public sealed record PromotionItemScopeMatchedRequest(
     Guid? OwnerSellerId, string Currency, string Locale, PromotionItemScopeSpec Scope, string? Search, int Page);

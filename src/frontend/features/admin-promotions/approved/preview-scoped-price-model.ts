@@ -1,4 +1,5 @@
 /** Owner UAT-02: a special-price row is an actual Offer or a versioned bundle, never a catalog product alone. */
+import { parsePaidBundleKeys } from "../api/campaign-bundle-revisions.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
@@ -31,14 +32,19 @@ export function scopedHasOrdinarySelection(scope?: PreviewItemScope | null): boo
 }
 export function scopedPriceTargetCount(scope?: PreviewItemScope | null, state?: ItemScopeResolutionState): number | null {
   if (!scope || scope.mode === "none") return null;
-  const bundles = scopedBundleIds(scope).length;
+  const paid = scope.bundleRevisions?.length ?? 0;
+  const bundles = scopedBundleIds(scope).length + paid;
+  if (paid > 0 && (state?.status !== "ready" || state.result.status !== "valid"
+      || state.result.bundlePrices?.length !== paid)) return null;
   if (!scopedHasOrdinarySelection(scope)) return bundles;
   if (state?.status !== "ready" || state.result.status !== "valid") return null;
   return state.result.offerCount + bundles;
 }
-/** A real operational selection cannot be represented by the design-only bundle catalog. */
+/** Keep real revisions and design-only fixtures strictly separate. */
 export function scopedBundlesSupported(scope: PreviewItemScope | null | undefined, allowPreviewBundles: boolean): boolean {
-  return allowPreviewBundles || scopedBundleIds(scope).length === 0;
+  const paid = scope?.bundleRevisions?.length ?? 0;
+  return allowPreviewBundles ? paid === 0 : scopedBundleIds(scope).length === 0
+    && (paid === 0 || scope?.mode === "direct" && !!parsePaidBundleKeys(scope.bundleRevisions));
 }
 export function scopedPriceAvailable(scope?: PreviewItemScope | null, state?: ItemScopeResolutionState, allowPreviewBundles = true): boolean {
   if (!scopedBundlesSupported(scope, allowPreviewBundles)) return false;

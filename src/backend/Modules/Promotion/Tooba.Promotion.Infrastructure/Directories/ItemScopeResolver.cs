@@ -331,7 +331,7 @@ internal sealed partial class ItemScopeResolver(
         OfferItemScopeFilter? Filter,
         IReadOnlyList<OfferItemScopeRow>? Rows,
         IReadOnlyDictionary<Guid, CatalogItemScopeVariantFact>? Facts,
-        int? QuantityDecimalPlaces = null);
+        int? QuantityDecimalPlaces = null, IReadOnlyList<PromotionItemScopeBundlePrice>? BundlePrices = null);
 
     private static string PrecisionFingerprint(int? precision) => "q" + (precision?.ToString() ?? "unknown");
 
@@ -342,6 +342,8 @@ internal sealed partial class ItemScopeResolver(
     private async Task<MatchedOutcome> BuildOutcomeAsync(Guid? ownerSellerId, ScopeContext ctx, PromotionItemScopeSpec scope, string locale, CancellationToken token)
     {
         var mode = (scope.Mode ?? "").Trim().ToLowerInvariant();
+        if (scope.Direct?.BundleRevisions is not null)
+            return await BuildMixedBundleOutcomeAsync(ownerSellerId, ctx, scope, locale, token);
         if (mode == "none") return new MatchedOutcome("invalid", ["scope-missing"], Hash("none"), 0, 0, 0, [], [], ScopeOutcomeKind.Filter, null, null, null);
         if (mode == "all")
         {
@@ -565,13 +567,15 @@ internal sealed partial class ItemScopeResolver(
         int? eligibleCount = null; int? ineligibleCount = null;
         if (outcome.Status == "valid" && request.StrictlyAbovePrice is { } target)
         {
+            if (outcome.BundlePrices is { Count: > 0 }) Invalid(); // Items matrix only; never treat a bundle as a component Offer.
             var strictOutcome = await ResolveStrictAsync(request, target, ctx, locale, outcome, token);
             eligibleCount = strictOutcome;
             ineligibleCount = Math.Max(0, outcome.OfferCount - strictOutcome);
         }
         return new PromotionItemScopeResult(outcome.Status, outcome.Issues, outcome.Fingerprint,
             outcome.ProductCount, outcome.OfferCount, outcome.SellerCount, outcome.Products, outcome.SellerIds,
-            eligibleCount, ineligibleCount, outcome.Status == "valid" ? outcome.QuantityDecimalPlaces : null);
+            eligibleCount, ineligibleCount, outcome.Status == "valid" ? outcome.QuantityDecimalPlaces : null,
+            outcome.BundlePrices);
     }
 
     private async Task<int> ResolveStrictAsync(PromotionItemScopeResolveRequest request, decimal target, ScopeContext ctx, string locale, MatchedOutcome baseOutcome, CancellationToken token)
@@ -722,7 +726,13 @@ internal sealed partial class ItemScopeResolver(
         var restricted = string.IsNullOrEmpty(term) ? null : await SearchSellerIdsForRosterAsync(term, token);
         IReadOnlyList<Guid> sellerIds;
         int total;
-        if (outcome.Kind == ScopeOutcomeKind.Filter && outcome.Filter is not null)
+        if (outcome.BundlePrices is { Count: > 0 })
+        {
+            var ids = outcome.SellerIds.Where(id => restricted is null || restricted.Contains(id)).OrderBy(id => id).ToArray();
+            total = ids.Length;
+            sellerIds = ids.Skip((request.Page - 1) * rosterPageSize).Take(rosterPageSize).ToArray();
+        }
+        else if (outcome.Kind == ScopeOutcomeKind.Filter && outcome.Filter is not null)
         {
             var page = await offers.QueryDistinctSellerIdsPagedAsync(outcome.Filter, restricted, request.Page, rosterPageSize, token);
             sellerIds = page.SellerIds;
@@ -773,6 +783,7 @@ internal sealed partial class ItemScopeResolver(
         var outcome = await BuildOutcomeAsync(ownerSellerId, ctx, scope, "fa-IR", token);
         if (outcome.Status != "valid")
             throw new ContractOperationException(PromotionErrorCodes.BenefitSelectionInvalid);
+        if (outcome.BundlePrices is { Count: > 0 }) return outcome.SellerIds;
         // The recipient snapshot must be the exact distinct population the resolver evaluated, never the
         // legacy 20-capped SellerIds. Filter-kind outcomes enumerate the authoritative base filter; the
         // rare memory-kind fallback derives the full set from the already-materialized matched rows.

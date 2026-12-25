@@ -62,6 +62,7 @@ export function itemScopeSpecFor(scope: PreviewItemScope | undefined | null): It
         offerSet: ref(direct.offerSet),
         productSet: ref(direct.productSet),
         variantSet: ref(direct.variantSet),
+        ...(scope.bundleRevisions?.length ? { bundleRevisions: scope.bundleRevisions } : {}),
       },
     };
   }
@@ -95,7 +96,8 @@ export function useCampaignItemScopeResolutions(
     const spec = itemScopeSpecForRule(rule);
     const direct = spec.direct;
     const emptyDirect = spec.mode === "direct" && !((direct?.offerIds?.length ?? 0) + (direct?.productIds?.length ?? 0) + (direct?.variantIds?.length ?? 0)
-      + (direct?.offerSet?.memberCount ?? 0) + (direct?.productSet?.memberCount ?? 0) + (direct?.variantSet?.memberCount ?? 0));
+      + (direct?.offerSet?.memberCount ?? 0) + (direct?.productSet?.memberCount ?? 0) + (direct?.variantSet?.memberCount ?? 0)
+      + (direct?.bundleRevisions?.length ?? 0));
     // The retry token is part of the request identity so a user-initiated retry re-issues the read
     // for an otherwise unchanged spec (a failed request is never silently stuck).
     return { id: rule.id, spec, configured: spec.mode !== "none" && !emptyDirect,

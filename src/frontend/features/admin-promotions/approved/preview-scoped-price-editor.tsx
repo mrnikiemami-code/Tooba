@@ -82,11 +82,11 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const pageRows = rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
-  const rowLabel = (row: ScopedPriceRow) => row.kind === "bundle"
+  const rowLabel = (row: ScopedPriceRow) => row.kind === "bundle" && !operational
     ? resolveRegistryFixtureLabel(previewBundleDefinition(row.id)?.labels, registry, row.label)
-    : row.label;
+    : row.label || m.scopeUnavailable;
   const sellerLabel = (row: ScopedPriceRow) => {
-    if (row.kind === "bundle") {
+    if (row.kind === "bundle" && !operational) {
       const seller = PREVIEW_SELLERS.find((entry) => entry.id === row.sellerId);
       return resolveRegistryFixtureLabel(seller?.labels, registry, m.dash);
     }
@@ -109,7 +109,7 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
       <Button type="button" disabled={groupInvalid !== null || groupPrice === null || groupPrice <= 0} onClick={applyGroup} data-testid="sp-group-apply">{m.spApplyGroupPrice}</Button>
       <span className="ms-auto text-xs text-muted" data-testid="sp-total-count">{promotionPreviewText(m.spTotal, { count: fmt.format(rows.length) })}</span>
     </div>
-    {rows.some(row => row.kind === "bundle") ? <p className="text-xs text-muted">{m.spBundlePreviewOnly}</p> : null}
+    {!operational && rows.some(row => row.kind === "bundle") ? <p className="text-xs text-muted">{m.spBundlePreviewOnly}</p> : null}
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full min-w-[560px] text-start text-sm">
         <thead className="bg-secondary/30">
@@ -129,14 +129,14 @@ export function PreviewScopedPriceEditor({ reward, scope, scopeState, currency, 
           const inputMajor = value > 0 ? scopedPriceInputMajor(value, decimalPlaces) : null;
           return <tr key={key} className="border-t border-border" data-testid={"sp-price-row-" + row.kind} data-row-key={key}>
             <td className="min-w-36 p-2"><div className="font-semibold break-words">{rowLabel(row)}</div>{row.kind === "bundle" ? <div className="text-xs text-muted">{m.spBundle}</div> : null}</td>
-            <td className="min-w-24 p-2 text-xs text-muted break-words">{row.kind === "bundle" ? m.dash : (row.variant || m.dash)}</td>
+            <td className="min-w-24 p-2 text-xs text-muted break-words">{row.kind === "bundle" ? <bdi dir="ltr">v{row.version}</bdi> : (row.variant || m.dash)}</td>
             <td className="min-w-24 p-2 text-xs text-muted break-words">{sellerLabel(row)}</td>
             <td className="whitespace-nowrap p-2 tabular-nums">{money(row.currentMinor)}</td>
             <td className="min-w-32 p-2">
               <div className="max-w-40">
                 {value > 0 && inputMajor === null ? <span className="text-xs text-danger">{money(value)}</span> : null}
                 <MoneyInput value={inputMajor} culture={registry.locale.culture} decimalPlaces={decimalPlaces}
-                  testId={"sp-row-price-" + globalIndex} ariaLabel={m.spSpecial + " " + rowLabel(row)} placeholder="0"
+                  testId={"sp-row-price-" + globalIndex} ariaLabel={m.spSpecial + " " + rowLabel(row) + (row.kind === "bundle" ? " v" + row.version : "")} placeholder="0"
                   invalidText={rowInvalid[key] ?? null}
                   onInvalidTextChange={(text) => setRowInvalid((previous) => {
                     const next = { ...previous };

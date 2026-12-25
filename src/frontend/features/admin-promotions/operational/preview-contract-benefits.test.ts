@@ -462,3 +462,14 @@ test("R04-02 mixed matrix preserves same bundle's distinct revisions and exact t
   const duplicate = { ...reward, design: { ...reward.design, bundlePrices: [reward.design!.bundlePrices![0], reward.design!.bundlePrices![0]] } };
   assert.ok(codes(forward(duplicate).issues).includes("benefit.scoped-prices-unsupported"));
 });
+
+test("F06 C: historical count and exact physical cap remain independent of money on reopen", () => {
+  const sent = forward({ kind: "line-target-price", id: REWARD, funding, priceMinor: 5000, target: { kind: "all" },
+    design: { offerPrices: [{ offerId: OFFER, priceMinor: 5000, currency: CURRENCY }],
+      specialPriceQtyCap: 2.500001, specialPriceQtyPrecision: 6, specialPriceLegacyCountCap: 0 } } as unknown as PreviewReward);
+  assert.deepEqual(sent.issues, []);
+  const restored = fromServerContractSnapshot(snapshotFor(sent.benefit!));
+  assert.deepEqual(restored.issues, []);
+  assert.equal(restored.rewards[0]?.design?.specialPriceLegacyCountCap, 0);
+  assert.deepEqual(forward(restored.rewards[0]!).benefit?.caps, sent.benefit?.caps);
+});

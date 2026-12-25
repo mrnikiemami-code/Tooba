@@ -2,6 +2,7 @@ import { bundleRevisionKey, readBundleRevisionKey, readBundleRevisionOperands, t
 /** Server-side item-scope resolver + server-owned direct selection transport (bounded requests only). */
 import type { GridFilterValue, GridServerQuery } from "../../../design-system/data-grid/types.ts";
 import { ADMIN_ACTOR_STORAGE_KEY, ADMIN_DEV_ACTOR_HEADER, adminRequestHeaders } from "../../../lib/admin/admin-result.ts";
+import { paidBundleIdentity, parsePaidBundleKeys, type PaidBundleKey } from "./campaign-bundle-revisions.ts";
 import type { BenefitOfferSelectionScope } from "./benefit-offer-selection-api.ts";
 
 export type ItemScopeApiError = { status: number; code: string };
@@ -25,6 +26,7 @@ export type ItemScopeDirectPayload = {
   offerSet?: ItemScopeSelectionRef | null;
   productSet?: ItemScopeSelectionRef | null;
   variantSet?: ItemScopeSelectionRef | null;
+  bundleRevisions?: PaidBundleKey[];
 };
 export type ItemScopeSelectorPayload = {
   kind: string;
@@ -40,6 +42,7 @@ export type ItemScopeSelectorPayload = {
 export type ItemScopeSpecPayload = { mode: string; direct?: ItemScopeDirectPayload | null; dynamic?: ItemScopeSelectorPayload | null };
 
 export type ItemScopeProduct = { productId: string; name: string };
+export type ItemScopeBundlePrice = PaidBundleKey & { sellerId: string; basePriceMinor: number; currency: string; priceId: string; compositionFingerprint: string };
 export type ItemScopeResolveResult = {
   status: "valid" | "invalid" | string;
   issueCodes: string[];
@@ -53,6 +56,7 @@ export type ItemScopeResolveResult = {
   ineligibleOfferCount: number | null;
   /** Authoritative max quantity decimal places over the full eligible paid scope; null when unknown/unavailable. */
   quantityDecimalPlaces: number | null;
+  bundlePrices?: ItemScopeBundlePrice[];
 };
 export type ItemScopeMatchedRow = {
   offerId: string;
@@ -163,6 +167,18 @@ function readResolve(value: unknown): ItemScopeResolveResult {
   const quantityDecimalPlaces = typeof rawPrecision === "number" && Number.isSafeInteger(rawPrecision) && rawPrecision >= 0 && rawPrecision <= 6
     ? rawPrecision
     : null;
+  const bundlePrices = data.bundlePrices == null ? undefined : (() => {
+    if (!Array.isArray(data.bundlePrices) || !parsePaidBundleKeys(data.bundlePrices)) throw new ItemScopeRequestError(0, "admin.invalid-response");
+    return data.bundlePrices.map(raw => {
+      const row = record(raw);
+      if (!isItemScopeGuid(row.bundleId) || typeof row.bundleRevision !== "number" || !isItemScopeGuid(row.sellerId)
+          || !isItemScopeGuid(row.priceId) || typeof row.currency !== "string" || !/^[A-Z]{3}$/.test(row.currency)
+          || typeof row.compositionFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(row.compositionFingerprint)
+          || int(row.basePriceMinor) <= 0) throw new ItemScopeRequestError(0, "admin.invalid-response");
+      return { bundleId: row.bundleId.toLowerCase(), bundleRevision: row.bundleRevision, sellerId: row.sellerId.toLowerCase(),
+        basePriceMinor: int(row.basePriceMinor), currency: row.currency, priceId: row.priceId, compositionFingerprint: row.compositionFingerprint };
+    });
+  })();
   return {
     status: data.status,
     issueCodes: Array.isArray(data.issueCodes) ? data.issueCodes.map(String) : [],
@@ -178,6 +194,7 @@ function readResolve(value: unknown): ItemScopeResolveResult {
     eligibleOfferCount: data.eligibleOfferCount === null || data.eligibleOfferCount === undefined ? null : int(data.eligibleOfferCount),
     ineligibleOfferCount: data.ineligibleOfferCount === null || data.ineligibleOfferCount === undefined ? null : int(data.ineligibleOfferCount),
     quantityDecimalPlaces,
+    ...(bundlePrices ? { bundlePrices } : {}),
   };
 }
 
@@ -220,7 +237,17 @@ export async function resolveItemScope(
     method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify(payload), signal: options.signal,
   });
-  return readResolve(await readJson(response));
+  const result = readResolve(await readJson(response));
+  const requested = payload.scope.direct?.bundleRevisions;
+  if (result.status === "valid" && requested !== undefined) {
+    const keys = parsePaidBundleKeys(requested);
+    const actual = result.bundlePrices ?? [];
+    if (!keys || keys.length !== actual.length || result.offerCount + actual.length > 60
+        || keys.some(key => !actual.some(row => paidBundleIdentity(row.bundleId, row.bundleRevision) === paidBundleIdentity(key.bundleId, key.bundleRevision)
+          && row.currency === payload.currency && (scope.kind !== "seller" || row.sellerId === scope.sellerPartyId.toLowerCase()))))
+      throw new ItemScopeRequestError(0, "admin.invalid-response");
+  } else if (result.bundlePrices?.length) throw new ItemScopeRequestError(0, "admin.invalid-response");
+  return result;
 }
 
 export type ItemScopeBundlePriceRow = CampaignBundleRevisionKey & { sellerId: string; basePriceMinor: number; currency: string };

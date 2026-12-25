@@ -240,6 +240,9 @@ export function CampaignBenefitEditor(props: CampaignBenefitEditorProps) {
     return key ? referenceRows[key] : undefined;
   };
   const bundleRef = benefit.bundleId ? referenceFor(benefit.bundleId) : undefined;
+  // The approved Items workspace owns scoped matrices. The legacy editor must never replace their typed rows.
+  if (benefit.setPriceScopeMode === "items" || benefit.setPriceTargets.some(target => target.targetKind === "bundle"))
+    return <p role="note" className="text-sm text-muted">{copy.contractReferenceUnavailable}</p>;
 
   const changeFamily = (family: string) => {
     const replacement = benefit.form === "tiered"

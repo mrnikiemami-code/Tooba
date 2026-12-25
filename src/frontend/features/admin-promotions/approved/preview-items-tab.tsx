@@ -15,6 +15,7 @@ import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { useApprovedCatalog } from "./catalog-context.tsx";
 import { resolveRegistryFixtureLabel } from "../../../lib/i18n/registry-locale-model.ts";
 import { PREVIEW_SET_PRICE_BUNDLES, previewBundleSupported } from "./preview-model-set-price.ts";
+import { PreviewPaidBundlesSelection } from "./preview-paid-bundles-selection.tsx";
 import { scopedHasOrdinarySelection } from "./preview-scoped-price-model.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { promotionReferenceMessagesFor } from "../../../lib/i18n/messages.ts";
@@ -355,7 +356,8 @@ export function PreviewItemsTab({
     );
   }
   const scope = rule.itemScope ?? previewEmptyItemScope();
-  const setMode = (mode: PreviewItemScope["mode"]) => onChangeScope({ ...scope, mode });
+  const setMode = (mode: PreviewItemScope["mode"]) => onChangeScope({ ...scope, mode,
+    ...(mode !== "direct" ? { bundleRevisions: undefined } : {}) });
   const directCount = (kind: SelectionKind) => {
     if (kind === "offer") return scope.direct.offerSet?.memberCount ?? scope.direct.offers.length;
     if (kind === "product") return scope.direct.productSet?.memberCount ?? scope.direct.products.length;
@@ -373,7 +375,7 @@ export function PreviewItemsTab({
     <Button type="button" tone={scope.mode === mode ? "primary" : "secondary"} aria-pressed={scope.mode === mode}
       className={`min-h-10 border px-4 text-sm font-semibold ${scope.mode === mode ? "border-primary" : "border-border bg-surface text-foreground hover:border-primary"}`} data-testid={`items-mode-${mode}`} onClick={() => setMode(mode)}>{label}</Button>
   );
-  const ordinaryEmpty = scope.mode === "direct" && !scopedHasOrdinarySelection(scope);
+  const ordinaryEmpty = scope.mode === "direct" && !scopedHasOrdinarySelection(scope) && !(scope.bundleRevisions?.length);
   const readyValid = scopeState?.status === "ready" && scopeState.result.status === "valid";
   const unavailable = scopeState?.status === "unavailable" || (scopeState?.status === "ready" && scopeState.result.status !== "valid");
   const selectButton = (kind: SelectionKind, label: string) => (
@@ -399,8 +401,8 @@ export function PreviewItemsTab({
             {selectButton("offer", pm.itemsSelectOffers)}
             {selectButton("product", pm.itemsSelectProducts)}
             {selectButton("variant", pm.itemsSelectVariants)}
-            <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" disabled={operational} aria-describedby={operational ? "items-bundle-unavailable" : undefined} onClick={() => setBundlePicker(true)}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>
-            {operational ? <p id="items-bundle-unavailable" role="note" className="basis-full text-xs text-muted">{pm.spOperationalBundleUnavailable}</p> : null}
+            {operational ? <PreviewPaidBundlesSelection scope={scope} currency={currency} sellerId={sellerPreviewId} onChange={onChangeScope} /> :
+              <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-4 text-sm font-semibold text-foreground hover:border-primary" data-testid="items-select-bundle" onClick={() => setBundlePicker(true)}>{pm.itemsSelectBundles} ({formatCount(scope.bundleIds?.length ?? 0, registry.locale.culture)})</Button>}
           </div>
         ) : null}
         {scope.mode === "dynamic" ? (
@@ -433,7 +435,7 @@ export function PreviewItemsTab({
               {ordinaryEmpty ? "" : scopeState?.status === "loading" || !scopeState ? pm.itemsLoading : unavailable ? pm.scopeUnavailable : ""}
             </span>
             <Button type="button" tone="secondary" className="min-h-10 border border-primary/50 bg-surface px-3 text-sm font-semibold text-foreground" data-testid="items-view"
-              disabled={!readyValid} onClick={() => setViewOpen(true)}>{pm.itemsViewAction}</Button>
+              disabled={!readyValid || (scopeState?.status === "ready" && scopeState.result.offerCount === 0)} onClick={() => setViewOpen(true)}>{pm.itemsViewAction}</Button>
           </div>
         </div>
       ) : null}

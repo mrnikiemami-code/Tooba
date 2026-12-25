@@ -76,7 +76,7 @@ public static class ItemScopeEndpoints
                 r is null || r.SelectionSetId == Guid.Empty ? null : new PromotionItemScopeSelectionRef(r.SelectionSetId, r.SetRevision, r.MemberCount);
             direct = new PromotionItemScopeDirect(
                 d.OfferIds, d.ProductIds, d.VariantIds,
-                Ref(d.OfferSet), Ref(d.ProductSet), Ref(d.VariantSet));
+                Ref(d.OfferSet), Ref(d.ProductSet), Ref(d.VariantSet), d.BundleRevisions);
         }
         PromotionItemScopeSelector? dynamic = null;
         if (body.Dynamic is { } node) dynamic = ToSelector(node);
@@ -288,7 +288,8 @@ public static class ItemScopeEndpoints
 
 public sealed record ItemScopeSelectionRefBody(Guid SelectionSetId, long SetRevision, int MemberCount);
 public sealed record ItemScopeDirectBody(Guid[]? OfferIds, Guid[]? ProductIds, Guid[]? VariantIds,
-    ItemScopeSelectionRefBody? OfferSet, ItemScopeSelectionRefBody? ProductSet, ItemScopeSelectionRefBody? VariantSet);
+    ItemScopeSelectionRefBody? OfferSet, ItemScopeSelectionRefBody? ProductSet, ItemScopeSelectionRefBody? VariantSet,
+    ScopedBundleKey[]? BundleRevisions = null);
 public sealed record ItemScopeSelectorBody(string? Kind, string? Operator, string? Field, string? LeafOperator,
     string[]? RefIds, string? From, string? To, string? Currency, ItemScopeSelectorBody[]? Children);
 public sealed record ItemScopeSpecBody(string? Mode, ItemScopeDirectBody? Direct, ItemScopeSelectorBody? Dynamic);

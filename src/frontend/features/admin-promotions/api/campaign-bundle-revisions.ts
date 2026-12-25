@@ -24,3 +24,13 @@ export function readBundleRevisionOperands(value: unknown): CampaignBundleRevisi
   }
   return { keys };
 }
+
+/** Canonical ordered keys for scope request fingerprints. */
+export type PaidBundleKey = CampaignBundleRevisionKey;
+export function paidBundleIdentity(id: unknown, revision: unknown): string {
+  const key = readBundleRevisionKey({ bundleId: id, bundleRevision: revision });
+  return key ? bundleRevisionKey(key) : "";
+}
+export function parsePaidBundleKeys(raw: unknown): CampaignBundleRevisionKey[] | null {
+  return readBundleRevisionOperands({ keys: raw })?.keys.sort((a, b) => a.bundleId.localeCompare(b.bundleId) || a.bundleRevision - b.bundleRevision) ?? null;
+}

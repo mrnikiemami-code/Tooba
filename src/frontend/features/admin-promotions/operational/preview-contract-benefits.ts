@@ -75,6 +75,11 @@ function applyBenefitCaps(
       else caps.push({ benefitId: benefit.benefitId, unit: "quantity", capAmount: null, quantityAmount: quantity, quantityPrecision: precision! });
     }
   }
+  if (reward.kind === "line-target-price" && reward.design?.specialPriceLegacyCountCap !== undefined) {
+    const count = reward.design.specialPriceLegacyCountCap;
+    if (count !== null && !isIntIn(count, 0, Number.MAX_SAFE_INTEGER)) issues.push({ code: "benefit.cap-amount-invalid", detail: reward.id });
+    else caps.push({ benefitId: benefit.benefitId, unit: "count", capAmount: count });
+  }
   benefit.caps = caps;
 }
 

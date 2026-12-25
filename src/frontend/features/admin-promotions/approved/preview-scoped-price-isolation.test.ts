@@ -56,3 +56,22 @@ test("F06: restored matrix uses fresh display facts without rewriting authored p
   assert.equal(scopedPriceDraftMatches(reward, [{ ...row, currentMinor: 1200 }], "fresh"), false);
   assert.equal(scopedPriceDraftMatches(reward, [{ ...row, id: "other" }], "fresh"), false);
 });
+
+test("F06 C: exact real bundle revisions require proof, never sample prices, and preserve row identity", () => {
+  const bundleId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const scope: PreviewItemScope = { ...previewEmptyItemScope(), mode: "direct",
+    bundleRevisions: [{ bundleId, bundleRevision: 1 }, { bundleId, bundleRevision: 2 }] };
+  assert.equal(scopedBundlesSupported(scope, false), true);
+  assert.equal(scopedBundlesSupported(scope, true), false);
+  assert.deepEqual(scopedBundleRows(scope, "USD", null, false), []);
+  assert.equal(scopedPriceAvailable(scope, undefined, false), false);
+  const rows: ScopedPriceRow[] = [1, 2].map(version => ({
+    kind: "bundle", id: bundleId, version, label: "Bundle", detail: "", currentMinor: 1000,
+    currency: "USD", sellerId: "seller",
+  }));
+  const reward = { kind: "line-target-price", id: "benefit", priceMinor: 0, target: { kind: "offer", ids: [] },
+    design: { scopedPriceMode: "items", scopedPriceBinding: "a".repeat(64), offerPrices: [],
+      bundlePrices: [{ bundleId, version: 1, priceMinor: 200, currency: "USD" }, { bundleId, version: 2, priceMinor: 300, currency: "USD" }] } } as unknown as PreviewReward;
+  assert.equal(scopedPriceDraftMatches(reward, rows, "new"), true);
+  assert.equal(scopedPriceDraftMatches(reward, [rows[0]!, { ...rows[1]!, version: 3 }], "new"), false);
+});

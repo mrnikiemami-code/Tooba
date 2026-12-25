@@ -185,7 +185,7 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
         const restored = scopedPriceRestored(reward);
         const bundles = reward.design.bundlePrices ?? [];
         const ids = reward.target.kind === "offer" ? reward.target.ids : [];
-        if (rows.length + bundles.length < 1 || rows.length + bundles.length > 60 || ids.length !== rows.length || new Set(ids).size !== ids.length || new Set(rows.map(r => r.offerId)).size !== rows.length || rows.some(r => !ids.includes(r.offerId)) || new Set(bundles.map(r => r.bundleId)).size !== bundles.length) issues.add("price-row-mismatch");
+        if (rows.length + bundles.length < 1 || rows.length + bundles.length > 60 || ids.length !== rows.length || new Set(ids).size !== ids.length || new Set(rows.map(r => r.offerId)).size !== rows.length || rows.some(r => !ids.includes(r.offerId)) || new Set(bundles.map(r => r.bundleId + "@" + r.version)).size !== bundles.length) issues.add("price-row-mismatch");
         for (const row of [...rows, ...bundles]) {
           if (!Number.isSafeInteger(row.priceMinor) || row.priceMinor <= 0) issues.add("price-no-offers");
           if ((!restored || row.currentMinor !== undefined) && (!Number.isSafeInteger(row.currentMinor) || (row.currentMinor ?? 0) <= 0)) issues.add("price-current-missing");
