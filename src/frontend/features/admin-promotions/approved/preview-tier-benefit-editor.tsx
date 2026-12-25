@@ -7,16 +7,14 @@
  */
 import { useApprovedCatalog } from "./catalog-context.tsx";
 import { useEffect, useMemo, useState } from "react";
-import { AppGridSelectionDialog, Badge, Button, Field, Input, MessageBox, MoneyInput } from "../../../design-system";
-import type { GridColumnDef } from "../../../design-system/data-grid/types";
-import { legacyResourceLocaleForCulture } from "../../../lib/i18n/locale.ts";
+import { Badge, Button, Field, Input, MessageBox, MoneyInput } from "../../../design-system";
 import { useRegistryLocale } from "../../../lib/i18n/locale-context.tsx";
 import { formatMoneyInput } from "../../../lib/i18n/money-input.ts";
 import { promotionPreviewMessagesFor, promotionPreviewText } from "../../../lib/i18n/promotion-preview-messages.ts";
 import { partnerReferenceMessagesFor } from "../../../lib/i18n/partner-reference-messages.ts";
 import { catalogReferenceLabel } from "../components/catalog-reference-display.ts";
 import type { PreviewReward } from "./preview-model-rewards.ts";
-import { previewTierGiftKey, type PreviewTierBenefit, type PreviewTierRow } from "./preview-model-tiers.ts";
+import { type PreviewTierBenefit, type PreviewTierRow } from "./preview-model-tiers.ts";
 import {
   PREVIEW_TIER_V2_VERSION,
   previewNewTierV2,
@@ -38,11 +36,12 @@ import {
 } from "./preview-tier-v2.ts";
 import type { PreviewItemScope } from "./preview-model-item-scope.ts";
 import type { ItemScopeResolutionState } from "./preview-item-scope-resolution.ts";
-import { createGiftOfferSelectionAdapter, type PreviewGiftOfferCandidate } from "./preview-gift-offer-adapter.ts";
+import { PreviewUnifiedGiftFields } from "./preview-unified-gift-fields.tsx";
+import { tierGiftItems, withTierGiftItems } from "./preview-tier-gift-bridge.ts";
+import type { GiftReferenceEditAccess } from "./preview-gift-reference-authority.ts";
 import { parsePreviewTierPercentageBps } from "./preview-numeric-input.ts";
 
 type TierReward = Extract<PreviewReward, { kind: "quantity-tier" | "spend-tier" }>;
-type GiftPickerRow = PreviewGiftOfferCandidate & { id: string };
 
 function newTierId(rewardId: string): string {
   const unique = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -85,8 +84,10 @@ function QuantityBoundInput({
   );
 }
 
-export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyDecimals = 0, itemScope, scopeState, onChange, onInvalidChange }: {
+export function PreviewTierBenefitEditor({ reward, currency = "", currencyLabel = "", currencyDecimals = 0, giftEditAccess = "none", itemScope, scopeState, onChange, onInvalidChange }: {
   reward: TierReward;
+  currency?: string;
+  giftEditAccess?: GiftReferenceEditAccess;
   currencyLabel?: string;
   currencyDecimals?: number;
   itemScope?: PreviewItemScope;
@@ -102,7 +103,6 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const fmtQty = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: true, maximumFractionDigits: 6 }), [culture]);
   const fmtPercent = useMemo(() => new Intl.NumberFormat(culture, { useGrouping: false, maximumFractionDigits: 2 }), [culture]);
   const { giftSelectionAdapter } = useApprovedCatalog();
-  const giftAdapter = useMemo(() => createGiftOfferSelectionAdapter(giftSelectionAdapter), [giftSelectionAdapter]);
   const v2 = previewTierIsV2(reward);
   const basis: PreviewTierV2Basis = previewTierV2Basis(reward);
   const tiers = reward.tiers;
@@ -116,7 +116,6 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
   const [basisConfirm, setBasisConfirm] = useState<PreviewTierV2Basis | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [legacyRepairConfirm, setLegacyRepairConfirm] = useState(false);
-  const [giftModalOpen, setGiftModalOpen] = useState(false);
   const [invalidFields, setInvalidFields] = useState<Record<string, string>>({});
   const [legacyInfo, setLegacyInfo] = useState<string | null>(null);
 
@@ -201,15 +200,6 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
     const fixed = amountMinor === null ? null : { ...(tier.benefits ?? []).find(b => b.kind === "fixed"), kind: "fixed" as const, percentageBps: null, amountMinor, giftOfferId: null, giftQty: null };
     return { ...tier, benefits: [percentage, fixed, ...gifts].filter(Boolean) as PreviewTierBenefit[] };
   });
-  const writeGiftQty = (tierId: string, offerId: string, qty: number | null) => patchTier(tierId, (tier) => ({
-    ...tier,
-    benefits: (tier.benefits ?? []).map((benefit) => benefit.kind === "gift-pack" && previewTierGiftKey(benefit) === offerId ? { ...benefit, giftQty: qty } : benefit),
-  }));
-  const removeGift = (tierId: string, offerId: string) => patchTier(tierId, (tier) => ({
-    ...tier,
-    benefits: (tier.benefits ?? []).filter((benefit) => !(benefit.kind === "gift-pack" && previewTierGiftKey(benefit) === offerId)),
-  }));
-
   const startEdit = (tier: PreviewTierRow, original: PreviewTierRow | null) => {
     setLocalError(null);
     setExpandedId(tier.id);
@@ -329,18 +319,6 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
       }
     }
     return parts.length ? parts.join(" · ") : m.dash;
-  };
-
-  const giftColumns: GridColumnDef<GiftPickerRow>[] = [
-    { id: "product", header: m.tierGiftProductColumn, accessor: (row) => catalogReferenceLabel(row.productTitle, row.offerId, unavailableLabel), width: 280, minWidth: 160, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-    { id: "variant", header: m.tierGiftVariantColumn, accessor: (row) => row.variantLabel, width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-    { id: "seller", header: m.tierGiftSellerColumn, accessor: (row) => catalogReferenceLabel(row.sellerName, row.sellerId, unavailableLabel), width: 180, minWidth: 120, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-    { id: "capability", header: m.tierGiftCapabilityColumn, accessor: (row) => row.capability === "gift-only" ? m.tierGiftCapabilityGiftOnly : m.tierGiftCapabilityBoth, width: 150, minWidth: 110, sortable: false, filterable: false, hideable: false, resizable: false, reorderable: false },
-  ];
-  const giftQueryAdapter = async (query: { search?: string; page: number; pageSize: number }) => {
-    const page = await giftAdapter.readPage({ search: query.search ?? "", page: query.page, pageSize: query.pageSize });
-    const rows: GiftPickerRow[] = page.rows.map((row) => ({ ...row, id: row.offerId }));
-    return { rows, total: page.total };
   };
 
   return (
@@ -475,44 +453,14 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
                         </Field>
                       </div>
                       <div className="space-y-1.5" data-testid="tier-gifts-section">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-foreground">{m.tierGiftSection}</span>
-                          <Button type="button" tone="secondary" className="min-h-9 px-3 text-xs" data-testid="tier-add-gift" onClick={() => setGiftModalOpen(true)}>{m.tierAddGift}</Button>
-                        </div>
-                        <p role="note" className="rounded-lg border border-warning/40 bg-warning/5 p-2 text-[11px] text-warning" data-testid="tier-gift-pending-note">
-                          {m.tierGiftPendingShort}
-                        </p>
-                        {components.gifts.length > 0 ? (
-                          <div className="space-y-1" data-testid="tier-selected-gifts">
-                            {components.gifts.map((gift) => {
-                              const offerId = previewTierGiftKey(gift);
-                              const fieldKey = `tier-gift-${tier.id}-${offerId}`;
-                              const precision = gift.giftBundleId ? 0 : gift.giftQuantityPrecision ?? 0;
-                              return (
-                                <div key={offerId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-1.5" data-testid={`tier-gift-row-${offerId}`}>
-                                  <div className="min-w-0 flex-1">
-                                    <p className="break-words text-xs font-bold">{catalogReferenceLabel(gift.giftMeta?.productTitle, gift.giftOfferId, unavailableLabel)}</p>
-                                    <p className="text-[11px] text-muted">{[catalogReferenceLabel(gift.giftMeta?.variantLabel, undefined, ""), catalogReferenceLabel(gift.giftMeta?.sellerName, undefined, unavailableLabel)].filter(Boolean).join(" · ")}</p>
-                                  </div>
-                                  <label className="flex items-center gap-1">
-                                    <span className="sr-only">{m.tierGiftQuantityLabel}</span>
-                                    <Input type="text" inputMode={precision > 0 ? "decimal" : "numeric"} dir="ltr" className="!w-20 !min-h-9 !text-center tabular-nums" aria-label={m.tierGiftQuantityLabel} data-testid="tier-gift-qty"
-                                      value={invalidFields[fieldKey] ?? (gift.giftQty == null ? "" : fmtInt.format(gift.giftQty))} placeholder={m.dash}
-                                      onChange={(event) => {
-                                        const raw = event.target.value;
-                                        const parsed = previewParseTierQuantityInput(raw, precision);
-                                        if (parsed.kind === "valid" || parsed.kind === "empty") {
-                                          setFieldInvalid(fieldKey, null);
-                                          writeGiftQty(tier.id, offerId, parsed.kind === "valid" ? parsed.value : null);
-                                        } else setFieldInvalid(fieldKey, raw);
-                                      }} />
-                                  </label>
-                                  <Button type="button" tone="ghost" className="min-h-9 px-2 text-xs text-danger" data-testid="tier-gift-remove" onClick={() => { setFieldInvalid(fieldKey, null); removeGift(tier.id, offerId); }}>{m.tierGiftRemove}</Button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : null}
+                        <PreviewUnifiedGiftFields key={tier.id} tierMode mode="all" currency={currency} giftEditAccess={giftEditAccess}
+                          reward={{ kind: "gift-line", id: tier.id, funding: reward.funding, giftMode: "different",
+                            target: { kind: "all" }, triggerQty: 1, giftVariantId: "", giftQty: 1, giftUnitPriceMinor: 0,
+                            inventoryPolicy: "reserve", design: { giftVersion: 2, giftItems: tierGiftItems(tier) } }}
+                          onChange={next => {
+                            if (next.kind === "gift-line" && next.design?.giftItems)
+                              patchTier(tier.id, current => withTierGiftItems(current, next.design!.giftItems!));
+                          }} />
                       </div>
                       {localError ? <p role="alert" className="text-xs font-semibold text-danger" data-testid="tier-local-error">{localError}</p> : null}
                       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-2">
@@ -541,55 +489,6 @@ export function PreviewTierBenefitEditor({ reward, currencyLabel = "", currencyD
           <Button type="button" tone="secondary" data-testid="tier-delete-cancel" onClick={() => setDeleteConfirm(null)}>{m.tierBasisSwitchCancel}</Button>
           <Button type="button" tone="danger" data-testid="tier-delete-confirm" onClick={confirmDelete}>{m.tierRemove}</Button>
         </>} />
-      {giftModalOpen ? (
-        <AppGridSelectionDialog<GiftPickerRow>
-          open
-          onClose={() => setGiftModalOpen(false)}
-          validateSelection={(rows) => {
-            const existing = tiers.find(t => t.id === expandedId)?.benefits?.filter(b => b.kind === "gift-pack") ?? [];
-            const keys = new Set(existing.map(previewTierGiftKey));
-            rows.forEach(row => keys.add(row.offerId));
-            return keys.size > 20 || rows.some(row => row.authorization !== "authorized") ? m.tierV2GiftPendingError : null;
-          }}
-          onConfirm={(rows) => {
-            if (expandedId) patchTier(expandedId, tier => {
-              const benefits = [...(tier.benefits ?? [])];
-              for (const row of rows) {
-                const index = benefits.findIndex(b => b.kind === "gift-pack" && previewTierGiftKey(b) === row.offerId);
-                const existing = index >= 0 ? benefits[index] : undefined;
-                const next: PreviewTierBenefit = {
-                  ...existing, kind: "gift-pack", percentageBps: null, amountMinor: null,
-                  giftOfferId: row.offerId, giftQty: existing?.giftQty ?? 1,
-                  giftQuantityPrecision: row.quantityPrecision ?? null, giftQuantityStep: row.quantityStep ?? null,
-                  giftMeta: { productTitle: row.productTitle, variantLabel: row.variantLabel,
-                    sellerName: row.sellerName, capability: row.capability,
-                    authorization: row.authorization === "authorized" ? "authorized" : "pending" },
-                };
-                if (index >= 0) benefits[index] = next; else benefits.push(next);
-              }
-              return { ...tier, benefits };
-            });
-            setGiftModalOpen(false);
-          }
-          title={m.tierAddGift}
-          description={m.tierGiftPendingLong}
-          columns={giftColumns}
-          queryAdapter={giftQueryAdapter}
-          locale={legacyResourceLocaleForCulture(culture)}
-          culture={culture}
-          direction={registry.locale.direction}
-          gridId="promotion-tier-gift-offer-selector"
-          testId="tier-gift-picker"
-          allLabel={m.tierGiftProductColumn}
-          selectedLabel={m.tierAddGift}
-          confirmLabel={m.tierBasisSwitchConfirm}
-          cancelLabel={m.tierBasisSwitchCancel}
-          emptyLabel={m.tierGiftPendingLong}
-          clearLabel={m.tierBasisSwitchCancel}
-          rowNoun={{ fa: m.tierGiftProductColumn, en: m.tierGiftProductColumn }}
-          pickerOptions={{ pageSize: 20, searchDebounceMs: 300 }}
-        />
-      ) : null}
     </div>
   );
 }

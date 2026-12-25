@@ -282,6 +282,10 @@ function mapTieredBenefit(
       });
     }
     for (const gift of parsed.gifts) {
+      if (gift.giftQuantityMetadataPending || gift.giftFixtureLabel) {
+        issues.push({ code: "benefit.tier-gift-quantity-invalid", detail: tier.id });
+        continue;
+      }
       const offerId = normalizeGuid(gift.giftOfferId);
       if (!offerId) {
         issues.push({ code: "benefit.tier-gift-offer-not-guid", detail: `${tier.id}:${gift.giftOfferId ?? ""}` });

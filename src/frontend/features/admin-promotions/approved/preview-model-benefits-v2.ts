@@ -129,7 +129,7 @@ export type PreviewBenefitIssueCode =
   | "gift-items-empty" | "gift-items-limit" | "gift-items-invalid" | "gift-quantity-invalid" | "gift-authorization-invalid" | "gift-repeat-invalid" | "gift-choice-invalid"
   | "bundle-catalog-invalid" | "bundle-currency" | "bundle-campaign-currency" | "bundle-seller-scope" | "bundle-price-exceeds-normal" | "selection-missing";
 
-export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean; quantitySupport?: PreviewTierV2QuantitySupport };
+export type PreviewBenefitValidationContext = { currency?: string; sellerId?: string | null; /** Item-identifying scope lives in the rule Items scope (new rules model). */ scopeManaged?: boolean; quantitySupport?: PreviewTierV2QuantitySupport; giftContractAvailable?: boolean };
 
 const targetComplete = (reward: PreviewReward): boolean => {
   const design = (reward as { design?: { targetMode?: string } }).design;
@@ -250,7 +250,7 @@ export function previewBenefitBlockingIssues(reward: PreviewReward, context: Pre
     case "quantity-tier":
     case "spend-tier": {
       if (previewTierIsV2(reward)) {
-        for (const issue of previewTierV2Issues(reward, false, context.quantitySupport)) {
+        for (const issue of previewTierV2Issues(reward, context.giftContractAvailable === true, context.quantitySupport)) {
           if (issue === "tier-v2-empty") issues.add("tier-empty");
           else if (issue === "tier-v2-quantity-pending" || issue === "tier-v2-quantity-unavailable") issues.add("tier-quantity-pending");
           else if (issue === "tier-v2-quantity-precision") issues.add("tier-bounds");

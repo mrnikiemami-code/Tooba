@@ -1,6 +1,7 @@
 /**
  * TOOBA-PROMOTION-P0 — پله‌ها، کران‌ها، تکرار و محاسبهٔ مبلغ پله.
  */
+import type { PreviewGiftBundleComponent, PreviewGiftProvenance, PreviewGiftItem } from "./preview-gift-candidates-base.ts";
 import type { PreviewFundingSplit } from "./preview-model-money.ts";
 import { previewApplyRate } from "./preview-model-money.ts";
 
@@ -17,6 +18,12 @@ export type PreviewTierBenefit = {
   giftBundleRevision?: number | null;
   giftQuantityPrecision?: number | null;
   giftQuantityStep?: number | null;
+  giftQuantityMetadataPending?: boolean;
+  /** Owner reference supplier and exact versioned composition, presentation only; contract validates authority. */
+  giftSellerId?: string;
+  giftBundleComponents?: PreviewGiftBundleComponent[];
+  giftProvenance?: PreviewGiftProvenance;
+  giftFixtureLabel?: PreviewGiftItem["fixtureLabel"];
   componentId?: string | null;
   /** فهرست مجاز انتخاب هدیه؛ فقط برای `gift-choice`. */
   choices?: string[];

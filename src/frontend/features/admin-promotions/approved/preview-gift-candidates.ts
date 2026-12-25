@@ -197,9 +197,10 @@ function validPrecisionMetadata(precision: number | null | undefined): { ok: tru
   return { ok: true, precision };
 }
 
-export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity" | "quantityPrecision" | "quantityStep" | "kind">): PreviewGiftIssueCode[] {
+export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity" | "quantityPrecision" | "quantityStep" | "quantityMetadataPending" | "kind">): PreviewGiftIssueCode[] {
   const issues: PreviewGiftIssueCode[] = [];
-  const metadata = validPrecisionMetadata(item.quantityPrecision);
+  if (item.kind === "offer" && item.quantityMetadataPending) return ["gift-quantity-metadata-unsupported"];
+  const metadata = validPrecisionMetadata(item.kind === "bundle" ? 0 : item.quantityPrecision);
   if (!metadata.ok) return ["gift-quantity-metadata-unsupported"];
   if (typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0) return ["gift-item-quantity-invalid"];
   const precision = item.kind === "bundle" ? 0 : metadata.precision;
@@ -268,9 +269,8 @@ export function previewGiftItemsIssues(
     else if (item.authorization !== "authorized") issues.push({ code: "gift-item-unauthorized", index, key: item.key });
     if (mode === "choice") {
       if (item.quantity !== 1) issues.push({ code: "gift-choice-quantity-not-one", index, key: item.key });
-    } else {
-      for (const code of previewGiftQuantityIssues(item)) issues.push({ code, index, key: item.key });
     }
+    for (const code of previewGiftQuantityIssues(item)) issues.push({ code, index, key: item.key });
   });
   return issues;
 }
@@ -509,7 +509,7 @@ export function previewCustomerGiftChoice(
             bundleRevisionRef: provenance?.bundleRevisionRef ?? current.bundleId + "@" + String(current.bundleRevision),
           },
         }
-      : { quantityPrecision: current.quantityPrecision ?? null, quantityStep: current.quantityStep ?? null }),
+      : { quantityPrecision: current.quantityPrecision ?? null, quantityStep: current.quantityStep ?? null, quantityMetadataPending: current.quantityMetadataPending }),
   };
   const evidence = [
     "gift-choice-awarded:quantity=1",

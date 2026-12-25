@@ -664,6 +664,11 @@ export const fa = {
   giftModalDescription: "کالا و بسته معادل‌اند؛ حداکثر ۲۰ مورد متمایز و صفحه‌بندی ۲۰تایی فهرست کاندیدا.",
   giftModalPendingOffer: "پیشنهادهای مجاز هدیه هنوز در دسترس نیستند.",
   giftModalPendingBundle: "بسته‌های مجاز هدیه هنوز در دسترس نیستند.",
+  giftStockColumn: "وضعیت موجودی",
+  giftStockAvailable: "موجود",
+  giftStockUnavailable: "ناموجود",
+  giftStockUnknown: "نامشخص",
+  giftStockReadNote: "موجودی فعلی صرفاً اطلاع‌رسانی است؛ در زمان تخصیص هدیه دوباره بررسی می‌شود.",
   giftPendingInventoryNote: "امکان اعطای هدیه به موجودی و مجوز تأمین‌کننده وابسته است.",
   giftPendingNote: "اتصال واقعی کالا، بسته و موجودی هنوز در دسترس نیست؛ فهرست کاندیدا در وضعیت انتظار و بسته است و هیچ هدیهٔ ساختگی ساخته یا ذخیره نمی‌شود.",
   giftModalEmptyOffer: "فهرست واقعی کالاهای هدیه در دسترس نیست.",
@@ -683,7 +688,6 @@ export const fa = {
   giftLegacyRepairCancel: "انصراف",
   giftSummaryAll: "{count} هدیهٔ انتخاب‌شده · همه به مشتری اعطا می‌شوند",
   giftSummaryChoice: "{count} گزینهٔ مجاز · مشتری یک کالا یا بستهٔ کامل انتخاب می‌کند",
-
   /* ——— OWNER-PARTICIPATION-FUNDING-FINAL ——— */
   fundingCampaignTitle: "تأمین مالی کمپین",
   fundingBudgetStripTitle: "بودجه (فقط‌خواندنی)",
@@ -791,5 +795,4 @@ export const fa = {
   fundingSimLiveDraft: "تأمین مالی پیش‌نویس زنده (طبق مدل مؤثر)",
   fundingSimLiveBlocked: "فعال‌سازی مسدود است؛ سهم مؤثر محاسبه نمی‌شود.",
   fundingSimLiveNone: "هیچ برنامهٔ تأمین مالی v2 نوشته نشده؛ تقسیم قدیمی حفظ می‌شود.",
-
 } as const;

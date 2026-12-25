@@ -370,7 +370,7 @@ export function PromotionDesignPreviewScreen({
           if (reward.kind === "quantity-tier" || reward.kind === "spend-tier") {
             if (previewTierIsV2(reward)) {
               const quantitySupport = previewTierQuantitySupport(rule.itemScope, state);
-              const tierIssues = previewTierV2Issues(reward, false, quantitySupport);
+              const tierIssues = previewTierV2Issues(reward, Boolean(operational && catalog.giftSelectionAdapter && !catalog.giftSelectionAdapter.labelledFixture), quantitySupport);
               if (tierIssues.includes("tier-v2-quantity-pending")) errors.push(`${name}: ${pm.tierV2QuantityPendingError}`);
               if (tierIssues.includes("tier-v2-quantity-unavailable")) errors.push(`${name}: ${pm.tierV2QuantityUnavailableError}`);
               if (tierIssues.includes("tier-v2-quantity-precision")) errors.push(`${name}: ${pm.tierV2QuantityBoundsError}`);
@@ -712,7 +712,7 @@ export function PromotionDesignPreviewScreen({
 
               {screen === "rewards" ? (
                 <PreviewBenefitsWorkspace
-                  rewards={draft.rewards}
+                  rewards={draft.rewards} fundingCampaign={draft}
                   condition={draft.condition}
                   currency={draft.currencyCode ?? ""}
                   currencyLabel={currencyLabel}

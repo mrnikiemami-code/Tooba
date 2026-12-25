@@ -339,6 +339,7 @@ export function previewTierV2Issues(
         const precision = benefit.giftBundleId ? 0 : benefit.giftQuantityPrecision ?? 0;
         const quantity = previewTierQuantityToScaled(benefit.giftQty, precision);
         const step = benefit.giftQuantityStep == null ? null : previewTierQuantityToScaled(benefit.giftQuantityStep, precision);
+        if (benefit.giftQuantityMetadataPending || benefit.giftFixtureLabel) issues.add("tier-v2-gift-pending");
         if (!benefit.giftOfferId || !key || quantity === null
             || (benefit.giftQuantityStep != null && (step === null || quantity % step !== 0))
             || (benefit.giftBundleId && !positiveSafeInt(benefit.giftBundleRevision))) issues.add("tier-v2-gift-invalid");

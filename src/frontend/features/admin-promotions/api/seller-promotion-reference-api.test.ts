@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createOperationalGiftSelectionAdapter } from "../operational/operational-gift-adapter.ts";
 import { loadSellerOfferCurrencies, loadSellerReferencePage } from "./seller-promotion-reference-api.ts";
-import type { PromotionReferenceRequest } from "./condition-reference-api.ts";
+import { bundleReferenceIdentity, loadBundleReferenceRevisions, type PromotionReferenceRequest } from "./condition-reference-api.ts";
 
 const id = (n: number) => "10000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const SELLER = "11111111-1111-4111-8111-111111111111";
@@ -89,7 +90,7 @@ test("SELLER LANE: offer page fails closed on invalid input, malformed payloads 
 test("SELLER LANE: offer resolution reads the seller offer item route and keeps missing offers unavailable", async () => {
   const { calls, request } = recorder((path) => {
     if (path === "/v1/seller/offers/" + id(1)) {
-      return json({ offerId: id(1), productTitle: "هدیه", amount: 5000, currency: "IRR" });
+      return json({ offerId: id(1), productTitle: "هدیه", amount: 5000, currency: "IRR", sellerPartyId: SELLER });
     }
     if (path === "/v1/seller/offers/" + id(2)) return json({ errorCode: "promotion.missing" }, 404);
     return json({ errorCode: "seller.authorization.denied" }, 403);
@@ -220,7 +221,7 @@ test("SELLER LANE: admin-only reference kinds fail closed without any server req
     invoked += 1;
     return json({ items: [], totalCount: 0 });
   };
-  for (const kind of ["brand", "category", "market", "bundle"] as const) {
+  for (const kind of ["brand", "category", "market"] as const) {
     assert.deepEqual(
       await loadSellerReferencePage(kind, "", 1, undefined, "gift", request),
       { rows: [], total: 0, source: "reference" },
@@ -246,4 +247,67 @@ test("SELLER LANE: currency options come from the seller-owned currencies route"
 
   const malformed = recorder(() => json({ items: [] }));
   await assert.rejects(loadSellerOfferCurrencies(malformed.request), /offer\.currency\.invalid_reference/);
+});
+
+const bundleRow = (rev: number, seller = SELLER) => ({ id: id(1), label: "Bundle", bundleRevision: rev, compositionMode: "fixed_all_of", sellerPartyId: seller, currency: "IRR", components: [{ offerId: id(2), sellerPartyId: seller, quantity: 1 }], isPublishable: true });
+
+test("F04-01 seller bundle list is owner-scoped and actual, never admin", async () => {
+  const { calls, request } = recorder(() => json({ items: [bundleRow(2)], totalCount: 1 }));
+  const result = await loadSellerReferencePage("bundle", "", 1, undefined, "gift", request, { sellerId: SELLER });
+  assert.equal(result.rows[0]?.bundle?.bundleRevision, 2);
+  assert.match(calls[0]!.path, /^\/v1\/seller\/catalog\/bundles\/references\?/);
+  const foreign = recorder(() => json({ items: [bundleRow(2, id(99))], totalCount: 1 }));
+  await assert.rejects(loadSellerReferencePage("bundle", "", 1, undefined, "gift", foreign.request, { sellerId: SELLER }), /reference-unavailable/);
+});
+
+test("F04-01 exact seller bundle read keeps two revisions of one identity and refuses a substituted revision", async () => {
+  const keys = [bundleReferenceIdentity(id(1), 1), bundleReferenceIdentity(id(1), 2)];
+  const { calls, request } = recorder(() => json({ items: [bundleRow(1), bundleRow(2)], totalCount: 2 }));
+  const rows = await loadBundleReferenceRevisions(keys, request, "seller", SELLER);
+  assert.deepEqual(rows.map(row => bundleReferenceIdentity(row.id, row.bundle?.bundleRevision)), keys);
+  const url = new URL(calls[0]!.path, "https://example.test");
+  assert.equal(url.pathname, "/v1/seller/catalog/bundles/references");
+  assert.deepEqual(url.searchParams.getAll("includeRevision"), keys);
+  const wrong = recorder(() => json({ items: [bundleRow(3)], totalCount: 1 }));
+  await assert.rejects(loadBundleReferenceRevisions(keys, wrong.request, "seller", SELLER), /reference-unavailable/);
+  await assert.rejects(loadBundleReferenceRevisions(keys, null, "seller", SELLER), /reference-unavailable/);
+});
+
+test("F04-02 gift-only Offer without a default price stays on the candidate page", async () => {
+  const { request } = recorder(() => json({ items: [{
+    offerId: id(1), sellerPartyId: SELLER, productTitle: "هدیه",
+    status: "Active", giftCapable: true, saleCapable: false, amount: null, currency: "",
+  }], totalCount: 1 }));
+  const adapter = createOperationalGiftSelectionAdapter(request, { lane: "seller", sellerId: SELLER });
+  const page = await adapter.readPage({ source: "offer", page: 1, pageSize: 20, search: "" });
+  assert.equal(page.total, 1);
+  assert.equal(page.rows[0]?.key, "offer:" + id(1));
+  assert.equal(page.rows[0]?.capability, "gift-only");
+});
+
+test("F04-02 seller Offer reads reject absent owner, missing identity, and foreign owner", async () => {
+  for (const payload of [
+    { productTitle: "A", sellerPartyId: SELLER },
+    { offerId: id(1), productTitle: "A" },
+    { offerId: id(1), productTitle: "A", sellerPartyId: id(99) },
+  ]) {
+    const exact = recorder(() => json(payload));
+    await assert.rejects(loadSellerReferencePage("offer", "", 1, [id(1)], "gift", exact.request, { sellerId: SELLER }), /reference-unavailable/);
+    const page = recorder(() => json({ items: [payload], totalCount: 1 }));
+    await assert.rejects(loadSellerReferencePage("offer", "", 1, undefined, "gift", page.request, { sellerId: SELLER }), /reference-unavailable/);
+  }
+});
+
+test("F04-04 temporary insufficient bundle component stock stays authorized but unavailable", async () => {
+  const { request } = recorder(path => path.startsWith("/v1/seller/catalog/bundles/references")
+    ? json({ items: [bundleRow(2)], totalCount: 1 })
+    : json({ offerId: id(2), sellerPartyId: SELLER, productTitle: "Component", status: "Active",
+      giftCapable: true, saleCapable: false, giftAvailableQuantity: 0, unitQuantityMetadataAvailable: true,
+      unitQuantityDecimalPlaces: 0 }));
+  const adapter = createOperationalGiftSelectionAdapter(request, { lane: "seller", sellerId: SELLER });
+  const page = await adapter.readPage({ source: "bundle", search: "", page: 1, pageSize: 20 });
+  assert.equal(page.total, 1);
+  assert.equal(page.rows[0]?.authorization, "authorized");
+  assert.equal(page.rows[0]?.availability, "unavailable");
+  assert.equal(adapter.validateSelection(page.rows).ok, true);
 });

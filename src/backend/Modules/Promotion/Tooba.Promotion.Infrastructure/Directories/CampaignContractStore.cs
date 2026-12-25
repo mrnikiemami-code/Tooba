@@ -595,6 +595,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
             foreach (var key in bundleKeys)
             {
                 if (!definitions.TryGetValue(key, out var definition) || definition is null
+                    || definition.BundleId != key.BundleId || definition.BundleRevision != key.BundleRevision
                     || definition.SellerPartyId == Guid.Empty
                     || !string.Equals((definition.Currency ?? "").Trim().ToUpperInvariant(), document.Currency,
                         StringComparison.Ordinal))
@@ -623,8 +624,46 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 foreach (var g in t.Gifts) ValidateBundleReferenceSeller(g, resolvedBundles, offerSuppliers);
         }
 
+        var giftBundles = document.Benefits.SelectMany(b => b.GiftItems.Concat(b.Tiers.SelectMany(t => t.Gifts)))
+            .Where(row => row.RowKind == "bundle")
+            .Select(row => new BundleRevisionKey(row.BundleId!.Value, row.BundleRevision!.Value))
+            .Distinct().Select(key => resolvedBundles[key]).ToArray();
+        await ValidateGiftBundleComponentsAsync(giftBundles, token);
         await RequireGiftQuantityPoliciesAsync(document, giftReferenceOffers, token);
         return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles, giftReferenceOffers);
+    }
+
+    // Gift admission is separate from Catalog's generic bundle/sale availability. No stock is
+    // reserved here and a temporary stock shortage does not revoke gift capability.
+    private async Task ValidateGiftBundleComponentsAsync(
+        IReadOnlyCollection<BundleDefinitionReference> definitions, CancellationToken token)
+    {
+        if (definitions.Count == 0) return;
+        foreach (var definition in definitions)
+        {
+            if (!definition.IsPublishable || definition.CompositionMode != BundleCompositionMode.FixedAllOf
+                || definition.Components is not { Count: > 0 } components
+                || components.Any(component => component.OfferId == Guid.Empty || component.Quantity <= 0m
+                    || component.SellerPartyId != definition.SellerPartyId)
+                || components.Select(component => component.OfferId).Distinct().Count() != components.Count)
+                Invalid();
+        }
+
+        var ids = definitions.SelectMany(definition => definition.Components)
+            .Select(component => component.OfferId).Distinct().ToArray();
+        var references = await offers.FindOffersBatchAsync(ids, token)
+            ?? new Dictionary<Guid, OfferReference>();
+        var facts = await giftEligibility.GetOfferGiftEligibilityBatchAsync(ids, token)
+            ?? new Dictionary<Guid, OfferGiftEligibilityFact>();
+        foreach (var component in definitions.SelectMany(definition => definition.Components))
+        {
+            if (!references.TryGetValue(component.OfferId, out var reference) || reference is null
+                || reference.OfferId != component.OfferId || reference.Status != OfferStatus.Active
+                || reference.SellerPartyId != component.SellerPartyId
+                || !facts.TryGetValue(component.OfferId, out var fact) || fact is null
+                || fact.OfferId != component.OfferId || !fact.Exists || !fact.GiftCapable || !fact.EligibleForGift)
+                Invalid();
+        }
     }
 
     // A reference that was valid in the draft can be revoked or change supplier before confirmation.

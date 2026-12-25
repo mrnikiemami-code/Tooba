@@ -1,3 +1,5 @@
+import { bundleCompositionLabel, componentNamesFromOffers } from "../api/campaign-reference-admission.ts";
+import { bundleReferenceIdentity } from "../api/condition-reference-api.ts";
 /**
  * Operational transport controller for the approved promotion workspace.
  * Reads and persists the real campaign through the authorized typed Host APIs and maps
@@ -32,7 +34,7 @@ import {
   collectCampaignBundleIds,
   collectContractReferences,
   collectTreeReferences,
-  loadReferenceRows,
+  loadReferenceRows, loadHistoricalBundleRows,
   type ReferenceLookup,
 } from "./operational-references.ts";
 import type { PreviewCampaign, PreviewCampaignListRow, PreviewRule } from "../approved/preview-model-campaign.ts";
@@ -233,26 +235,32 @@ function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
   return {
     offerLabelOf: id => lookup.labelOf(id),
     variantLabelOf: id => lookup.offers.get(id.toLowerCase())?.offer?.variantLabel ?? null,
-    offerQuantityPolicyOf: id => lookup.offers.get(id.toLowerCase())?.offer ?? null,
+    offerQuantityPolicyOf: id => {
+      const offer = lookup.offers.get(id.toLowerCase())?.offer;
+      return offer?.quantityPrecision !== undefined ? { quantityPrecision: offer.quantityPrecision, quantityStep: offer.quantityStep ?? null } : null;
+    },
     offerSellerOf: id => {
       const row = lookup.offers.get(id.toLowerCase());
       const sellerId = row?.price?.sellerId;
       if (!sellerId) return null;
       return { sellerId, sellerName: row.offer?.sellerLabel ?? lookup.labelOf(sellerId) };
     },
-    bundleLabelOf: id => lookup.labelOf(id),
-    bundleSellerOf: id => {
-      const bundle = lookup.bundles.get(id.toLowerCase())?.bundle;
+    bundleLabelOf: (id, revision) => {
+      const row = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision));
+      return row ? bundleCompositionLabel(row, componentNamesFromOffers(row, lookup.offers)) : id;
+    },
+    bundleSellerOf: (id, revision) => {
+      const bundle = lookup.bundles.get(revision === undefined ? id.toLowerCase() : bundleReferenceIdentity(id, revision))?.bundle;
       if (!bundle?.sellerPartyId) return null;
       return { sellerId: bundle.sellerPartyId, sellerName: bundle.sellerLabel ?? lookup.labelOf(bundle.sellerPartyId) };
     },
     bundleComponentsOf: (id, revision) => {
-      const bundle = lookup.bundles.get(id.toLowerCase())?.bundle;
+      const bundle = lookup.bundles.get(bundleReferenceIdentity(id, revision))?.bundle;
       if (!bundle || bundle.bundleRevision !== revision) return null;
       return (bundle.components ?? []).map(component => ({
         offerId: component.offerId,
         quantity: component.quantity,
-        availability: bundle.isPublishable ? ("available" as const) : ("unknown" as const),
+        availability: "unknown" as const,
       }));
     },
     productLabelOf: id => lookup.labelOf(id),
@@ -281,7 +289,7 @@ export async function loadOperationalCampaign(
     const wanted = {
       offers: new Set<string>(), products: new Set<string>(), variants: new Set<string>(),
       sellers: new Set<string>(), brands: new Set<string>(), categories: new Set<string>(),
-      bundles: new Set<string>(), markets: new Set<string>(),
+      bundles: new Set<string>(), bundleRevisions: new Set<string>(), markets: new Set<string>(),
     };
     collectContractReferences(contract, wanted);
     collectTreeReferences(trees, wanted);
@@ -292,7 +300,7 @@ export async function loadOperationalCampaign(
     if (contract.sellerPartyId && isGuid(contract.sellerPartyId)) wanted.sellers.add(contract.sellerPartyId);
 
     const refs = referenceOptions(runtime);
-    const [offers, products, variants, sellers, brands, categories, bundles, markets] = await Promise.all([
+    const [offers, products, variants, sellers, brands, categories, bundles, markets, historicalBundles] = await Promise.all([
       loadReferenceRows("offer", [...wanted.offers], runtime.request, "gift", refs),
       loadReferenceRows("product", [...wanted.products], runtime.request, "gift", refs),
       loadReferenceRows("variant", [...wanted.variants], runtime.request, "gift", refs),
@@ -301,7 +309,13 @@ export async function loadOperationalCampaign(
       loadReferenceRows("category", [...wanted.categories], runtime.request, "gift", refs),
       loadReferenceRows("bundle", [...wanted.bundles], runtime.request, "gift", refs),
       loadReferenceRows("market", [...wanted.markets], runtime.request, "gift", refs),
+      loadHistoricalBundleRows([...wanted.bundleRevisions], runtime.request, refs),
     ]);
+    for (const [key, row] of historicalBundles) bundles.set(key, row);
+    const componentIds = [...new Set([...bundles.values()].flatMap(row => row.bundle?.components?.map(component => component.offerId.toLowerCase()) ?? []))]
+      .filter(id => !offers.has(id));
+    const componentOffers = await loadReferenceRows("offer", componentIds, runtime.request, "gift", refs);
+    for (const [id, row] of componentOffers) offers.set(id, row);
     const lookup = buildReferenceLookup({ offers, products, variants, sellers, brands, categories, bundles, markets });
     const directMembers = await readDirectCustomers(runtime, campaignId, customerTree);
     const finalRules = await readAllRules(conditionApi, campaignId);

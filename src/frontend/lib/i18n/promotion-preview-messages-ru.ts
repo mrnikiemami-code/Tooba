@@ -665,6 +665,11 @@ export const ru: PromotionPreviewMessages = {
   giftModalDescription: "Товары и наборы равнозначны; до 20 различных позиций, список кандидатов по 20 на страницу.",
   giftModalPendingOffer: "Допущенные предложения подарков пока недоступны.",
   giftModalPendingBundle: "Допущенные наборы подарков пока недоступны.",
+  giftStockColumn: "Наличие на складе",
+  giftStockAvailable: "В наличии",
+  giftStockUnavailable: "Нет в наличии",
+  giftStockUnknown: "Неизвестно",
+  giftStockReadNote: "Текущие остатки носят информационный характер; наличие проверяется повторно при выдаче подарка.",
   giftPendingInventoryNote: "Для подарка нужны наличие и разрешение поставщика.",
   giftPendingNote: "Реальные связи товаров, наборов и остатков недоступны; список кандидатов ожидает и закрыт, вымышленный подарок не создаётся и не сохраняется.",
   giftModalEmptyOffer: "Реальный список подарочных товаров недоступен.",
@@ -684,7 +689,6 @@ export const ru: PromotionPreviewMessages = {
   giftLegacyRepairCancel: "Отмена",
   giftSummaryAll: "{count} выбранных подарков · все выдаются клиенту",
   giftSummaryChoice: "{count} разрешённых опций · клиент выбирает один товар или полный набор",
-
   /* ——— OWNER-PARTICIPATION-FUNDING-FINAL ——— */
   fundingCampaignTitle: "Финансирование кампании",
   fundingBudgetStripTitle: "Бюджет (только чтение)",
@@ -792,5 +796,4 @@ export const ru: PromotionPreviewMessages = {
   fundingSimLiveDraft: "Финансирование черновика (действующая модель)",
   fundingSimLiveBlocked: "Активация заблокирована; действующая доля не вычисляется.",
   fundingSimLiveNone: "План финансирования v2 не задан; сохраняется прежнее разделение.",
-
 };

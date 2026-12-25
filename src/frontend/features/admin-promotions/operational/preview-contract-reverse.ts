@@ -29,8 +29,8 @@ export type ContractReverseOptions = {
   variantLabelOf?: (offerId: string) => string | null;
   offerQuantityPolicyOf?: (offerId: string) => { quantityPrecision?: number; quantityStep?: number | null } | null;
   offerSellerOf?: (offerId: string) => { sellerId: string; sellerName: string } | null;
-  bundleLabelOf?: (bundleId: string) => string;
-  bundleSellerOf?: (bundleId: string) => { sellerId: string; sellerName: string } | null;
+  bundleLabelOf?: (bundleId: string, revision?: number) => string;
+  bundleSellerOf?: (bundleId: string, revision?: number) => { sellerId: string; sellerName: string } | null;
   bundleComponentsOf?: (bundleId: string, revision: number) => PreviewGiftBundleComponent[] | null;
   productLabelOf?: (productId: string) => string;
 };
@@ -102,6 +102,8 @@ function reverseTierRow(basis: "quantity" | "spend", tier: CampaignContractDocum
         kind: "gift-pack", percentageBps: null, amountMinor: null, giftOfferId: gift.offerId, giftQty: gift.quantity,
         giftRowId: gift.rowId, giftBundleId: item.bundleId, giftBundleRevision: item.bundleRevision,
         giftQuantityPrecision: item.quantityPrecision, giftQuantityStep: item.quantityStep,
+        giftQuantityMetadataPending: item.quantityMetadataPending, giftSellerId: item.sellerId,
+        giftBundleComponents: item.components, giftProvenance: item.provenance,
         giftMeta: { productTitle: item.productTitle, variantLabel: item.variantLabel ?? "",
           sellerName: item.sellerName, capability: item.capability, authorization: "authorized" },
       });
@@ -130,6 +132,7 @@ function reverseGiftItem(
   if (row.rowKind === "offer" && row.offerId) {
     const offerId = row.offerId;
     const meta = options.offerSellerOf?.(offerId) ?? null;
+    const quantity = options.offerQuantityPolicyOf?.(offerId) ?? null;
     return {
       kind: "offer",
       key: previewGiftOfferKey(offerId),
@@ -140,7 +143,8 @@ function reverseGiftItem(
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,
-      ...options.offerQuantityPolicyOf?.(offerId),
+      ...(options.offerQuantityPolicyOf ? { quantityPrecision: quantity?.quantityPrecision ?? null,
+        quantityStep: quantity?.quantityStep ?? null, quantityMetadataPending: quantity?.quantityPrecision === undefined } : {}),
       capability: "gift-only",
       authorization: "authorized",
     };
@@ -148,7 +152,7 @@ function reverseGiftItem(
   if (row.rowKind === "bundle" && row.bundleId && row.bundleRevision) {
     const bundleId = row.bundleId;
     const revision = row.bundleRevision;
-    const meta = options.bundleSellerOf?.(bundleId) ?? null;
+    const meta = options.bundleSellerOf?.(bundleId, revision) ?? null;
     // The persisted reference Offer is the owner's explicit choice and is preserved verbatim on
     // every round trip; it is never re-derived from bundle components.
     return {
@@ -159,7 +163,7 @@ function reverseGiftItem(
       bundleRevision: revision,
       referenceOfferId: normalizeGuid(row.offerId),
       components: options.bundleComponentsOf?.(bundleId, revision) ?? [],
-      productTitle: options.bundleLabelOf?.(bundleId) ?? bundleId,
+      productTitle: options.bundleLabelOf?.(bundleId, revision) ?? bundleId,
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,

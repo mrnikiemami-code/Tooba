@@ -1,4 +1,3 @@
-import { readOfferQuantityPolicy } from "./condition-reference-api.ts";
 /**
  * Seller-lane reference transport for promotion authoring. Every read goes through an
  * authenticated seller route; seller identity and scope stay on the Host and no admin-only
@@ -7,7 +6,7 @@ import { readOfferQuantityPolicy } from "./condition-reference-api.ts";
 import type { AdminOfferCurrencyOption } from "../../../app/admin/offers/admin-offer-api";
 import { parseOfferCurrencies } from "../../../lib/offer-workspace/currency-contract.ts";
 import {
-  PROMOTION_REFERENCE_PAGE_SIZE,
+  PROMOTION_REFERENCE_PAGE_SIZE, mapPromotionReferencePage,
   type PromotionOfferPurpose,
   type PromotionPagedReferenceKind,
   type PromotionReferenceOfferMeta,
@@ -36,8 +35,8 @@ function offerLabel(parts: {
 function offerRow(id: string, fields: {
   productTitle?: string; variantLabel?: string; sellerLabel?: string; sellerSku?: string;
   status?: string; amount: unknown; currency?: string; sellerId: string;
-  giftCapable?: boolean; saleCapable?: boolean;
-  quantityPrecision?: number; quantityStep?: number | null;
+  giftCapable?: boolean; saleCapable?: boolean; quantityMetadataAvailable?: boolean;
+  quantityPrecision?: unknown; quantityStep?: unknown; giftAvailableQuantity?: unknown;
 }): PromotionReferenceRow {
   const label = offerLabel(fields);
   const meta: PromotionReferenceOfferMeta = {};
@@ -48,9 +47,13 @@ function offerRow(id: string, fields: {
   if (fields.status) meta.status = fields.status;
   if (fields.giftCapable !== undefined) meta.giftCapable = fields.giftCapable;
   if (fields.saleCapable !== undefined) meta.saleCapable = fields.saleCapable;
-  if (fields.quantityPrecision !== undefined) {
+  if (typeof fields.giftAvailableQuantity === "number" && Number.isFinite(fields.giftAvailableQuantity) && fields.giftAvailableQuantity >= 0)
+    meta.giftAvailableQuantity = fields.giftAvailableQuantity;
+  if (fields.quantityMetadataAvailable === true && typeof fields.quantityPrecision === "number"
+      && Number.isSafeInteger(fields.quantityPrecision) && fields.quantityPrecision >= 0 && fields.quantityPrecision <= 6
+      && (fields.quantityStep == null || (typeof fields.quantityStep === "number" && Number.isFinite(fields.quantityStep) && fields.quantityStep > 0))) {
     meta.quantityPrecision = fields.quantityPrecision;
-    meta.quantityStep = fields.quantityStep;
+    meta.quantityStep = typeof fields.quantityStep === "number" ? fields.quantityStep : null;
   }
   const amount = typeof fields.amount === "number" && Number.isFinite(fields.amount) ? fields.amount : null;
   return {
@@ -90,7 +93,8 @@ async function loadSellerOfferPage(search: string, page: number, purpose: Promot
   const rows = payload.items.map(raw => {
     const item = record(raw);
     const id = text(prop(item, "offerId", "OfferId"));
-    if (!id) throw new Error("reference-unavailable");
+    const owner = text(prop(item, "sellerPartyId", "SellerPartyId"));
+    if (!id || !owner || (sellerId && owner.toLowerCase() !== sellerId.trim().toLowerCase())) throw new Error("reference-unavailable");
     return offerRow(id, {
       productTitle: text(prop(item, "productTitle", "ProductTitle")),
       variantLabel: text(prop(item, "variantLabel", "VariantLabel")),
@@ -99,14 +103,16 @@ async function loadSellerOfferPage(search: string, page: number, purpose: Promot
       status: text(prop(item, "status", "Status")),
       amount: prop(item, "amount", "Amount"),
       currency: text(prop(item, "currency", "Currency")),
-      sellerId: text(prop(item, "sellerPartyId", "SellerPartyId")) ?? sellerId?.trim() ?? "",
+      sellerId: owner,
       giftCapable: flag(prop(item, "giftCapable", "GiftCapable")),
       saleCapable: flag(prop(item, "saleCapable", "SaleCapable")),
-      ...readOfferQuantityPolicy(prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
-        prop(item, "unitQuantityStep", "UnitQuantityStep"), prop(item, "unitRoundingMode", "UnitRoundingMode")),
+      quantityMetadataAvailable: flag(prop(item, "unitQuantityMetadataAvailable", "UnitQuantityMetadataAvailable")),
+      quantityPrecision: prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
+      quantityStep: prop(item, "unitQuantityStep", "UnitQuantityStep"),
+      giftAvailableQuantity: prop(item, "giftAvailableQuantity", "GiftAvailableQuantity"),
     });
   });
-  if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error("reference-unavailable");
+  if (new Set(rows.map(row => row.id.toLowerCase())).size !== rows.length) throw new Error("reference-unavailable");
   return { rows, total: payload.totalCount, source: "reference" };
 }
 
@@ -122,8 +128,10 @@ async function loadSellerOfferById(ids: readonly string[], request: PromotionRef
     if (!response.ok) throw new Error("reference-unavailable");
     const item = record(await response.json());
     const offerId = text(prop(item, "offerId", "OfferId"));
-    if (offerId && offerId.toLowerCase() !== id.toLowerCase()) throw new Error("reference-unavailable");
-    rows.push(offerRow(offerId ?? id, {
+    const owner = text(prop(item, "sellerPartyId", "SellerPartyId"));
+    if (!offerId || offerId.toLowerCase() !== id.toLowerCase() || !owner
+        || (sellerId && owner.toLowerCase() !== sellerId.trim().toLowerCase())) throw new Error("reference-unavailable");
+    rows.push(offerRow(offerId, {
       productTitle: text(prop(item, "productTitle", "ProductTitle")),
       variantLabel: text(prop(item, "variantLabel", "VariantLabel")),
       sellerLabel: text(prop(item, "sellerDisplayName", "SellerDisplayName")),
@@ -131,11 +139,13 @@ async function loadSellerOfferById(ids: readonly string[], request: PromotionRef
       status: text(prop(item, "status", "Status")),
       amount: prop(item, "amount", "Amount"),
       currency: text(prop(item, "currency", "Currency")),
-      sellerId: text(prop(item, "sellerPartyId", "SellerPartyId")) ?? sellerId?.trim() ?? "",
+      sellerId: owner,
       giftCapable: flag(prop(item, "giftCapable", "GiftCapable")),
       saleCapable: flag(prop(item, "saleCapable", "SaleCapable")),
-      ...readOfferQuantityPolicy(prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
-        prop(item, "unitQuantityStep", "UnitQuantityStep"), prop(item, "unitRoundingMode", "UnitRoundingMode")),
+      quantityMetadataAvailable: flag(prop(item, "unitQuantityMetadataAvailable", "UnitQuantityMetadataAvailable")),
+      quantityPrecision: prop(item, "unitQuantityDecimalPlaces", "UnitQuantityDecimalPlaces"),
+      quantityStep: prop(item, "unitQuantityStep", "UnitQuantityStep"),
+      giftAvailableQuantity: prop(item, "giftAvailableQuantity", "GiftAvailableQuantity"),
     }));
   }
   return { rows, total: rows.length, source: "reference" };
@@ -236,7 +246,19 @@ export async function loadSellerReferencePage(kind: PromotionPagedReferenceKind,
     return ids ? unavailableRows(ids) : loadSellerVariantPage(search, page, request);
   }
   if (kind === "seller") return loadSellerSelfPage(options.sellerId, search, page, ids, request);
-  // Brand, category, market and bundle references have no seller surface; fail closed without admin calls.
+  if (kind === "bundle") {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PROMOTION_REFERENCE_PAGE_SIZE) });
+    if (search.trim()) params.set("search", search.trim());
+    ids?.forEach(id => params.append("includeId", id));
+    const response = await request("/v1/seller/catalog/bundles/references?" + params, { cache: "no-store" });
+    if (!response.ok) throw new Error("reference-unavailable");
+    const result = mapPromotionReferencePage(await response.json());
+    if (result.rows.some(row => !row.bundle?.sellerPartyId || (options.sellerId
+      && row.bundle.sellerPartyId.toLowerCase() !== options.sellerId.toLowerCase())
+      || (ids && !ids.some(id => id.toLowerCase() === row.id.toLowerCase())))) throw new Error("reference-unavailable");
+    return result;
+  }
+  // Brand, category and market references have no seller surface; fail closed without admin calls.
   return ids ? unavailableRows(ids) : emptyPage();
 }
 

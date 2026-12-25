@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Results;
@@ -6,8 +7,22 @@ using Tooba.Catalog.Contracts.Errors;
 namespace Tooba.Catalog.Application.Bundles.Queries;
 
 /// <summary>Catalog-owned bounded reference search over the latest immutable revision of each bundle.</summary>
-public sealed record BundleReferenceQuery(string? Search, int Page, int PageSize, Guid[]? IncludeIds)
-    : IRequest<Result<BundleReferencePage>>;
+public sealed record BundleReferenceQuery(string? Search, int Page, int PageSize, Guid[]? IncludeIds,
+    Guid? SellerPartyId = null, BundleReferenceRevisionKey[]? IncludeRevisions = null)
+    : IRequest<Result<BundleReferencePage>>
+{
+    /// <summary>Parses an exact bundle-id@revision transport key; malformed keys fail handler validation.</summary>
+    public static BundleReferenceRevisionKey ParseRevisionKey(string value)
+    {
+        var parts = value.Split('@');
+        return parts.Length == 2 && Guid.TryParseExact(parts[0], "D", out var id)
+            && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var revision)
+            ? new BundleReferenceRevisionKey(id, revision) : new BundleReferenceRevisionKey(Guid.Empty, 0);
+    }
+}
+
+/// <summary>Exact immutable identity for a bounded historical bundle reference read.</summary>
+public sealed record BundleReferenceRevisionKey(Guid BundleId, long BundleRevision);
 
 /// <summary>One component of a latest bundle revision reference row.</summary>
 public sealed record BundleReferenceComponentRow(Guid OfferId, decimal Quantity, Guid SellerPartyId);
@@ -35,7 +50,12 @@ public sealed class SearchBundleReferencesHandler(IBundleReferencesReader reader
     {
         if (request.Page is < 1 or > 100000 || request.PageSize is < 1 or > 20
             || request.Search?.Length > 200
+            || request.SellerPartyId == Guid.Empty
             || request.IncludeIds is { Length: > 20 }
+            || (request.IncludeRevisions is { } keys && (keys.Length is < 1 or > 20
+                || request.IncludeIds is not null || request.Page != 1 || keys.Length > request.PageSize
+                || !string.IsNullOrWhiteSpace(request.Search) || keys.Distinct().Count() != keys.Length
+                || keys.Any(key => key.BundleId == Guid.Empty || key.BundleRevision < 1)))
             || request.IncludeIds?.Any(id => id == Guid.Empty) == true
             || (request.IncludeIds is not null
                 && (request.Page != 1 || request.IncludeIds.Length > request.PageSize || !string.IsNullOrWhiteSpace(request.Search))))

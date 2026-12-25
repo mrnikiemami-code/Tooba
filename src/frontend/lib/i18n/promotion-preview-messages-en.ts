@@ -665,6 +665,11 @@ export const en: PromotionPreviewMessages = {
   giftModalDescription: "Products and bundles are equivalent; up to 20 distinct items, candidate list paged at 20 per page.",
   giftModalPendingOffer: "Authorized gift offers are not available yet.",
   giftModalPendingBundle: "Authorized gift bundles are not available yet.",
+  giftStockColumn: "Stock availability",
+  giftStockAvailable: "Available",
+  giftStockUnavailable: "Unavailable",
+  giftStockUnknown: "Unknown",
+  giftStockReadNote: "Current stock is informational; availability must be rechecked when the gift is awarded.",
   giftPendingInventoryNote: "Gifts require available inventory and supplier authorization.",
   giftPendingNote: "Real product, bundle and inventory connections are unavailable; the candidate list stays pending and fail-closed and no fabricated gift is created or saved.",
   giftModalEmptyOffer: "The real gift product list is unavailable.",
@@ -684,7 +689,6 @@ export const en: PromotionPreviewMessages = {
   giftLegacyRepairCancel: "Cancel",
   giftSummaryAll: "{count} selected gift items · all are granted to the customer",
   giftSummaryChoice: "{count} allowed options · the customer chooses one product or complete bundle",
-
   /* ——— OWNER-PARTICIPATION-FUNDING-FINAL ——— */
   fundingCampaignTitle: "Campaign funding",
   fundingBudgetStripTitle: "Budget (read-only)",
@@ -792,5 +796,4 @@ export const en: PromotionPreviewMessages = {
   fundingSimLiveDraft: "Live draft funding (effective model)",
   fundingSimLiveBlocked: "Activation is blocked; the effective share is not computed.",
   fundingSimLiveNone: "No v2 funding plan is authored; the legacy split is retained.",
-
 };
