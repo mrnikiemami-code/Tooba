@@ -20,11 +20,9 @@ internal sealed partial class CampaignContractStore
                     : await giftQuantityPolicies.GetEffectiveQuantityPolicyForVariantAsync(offer.CatalogVariantId, token);
                 policies.Add(offer.CatalogVariantId, policy);
             }
-            if (policy is null)
-            {
-                if (!CampaignQuantity.IsExact(gift.Quantity, 0)) throw ScopeRejected();
-                continue;
-            }
+            // Unknown does not prove zero decimals even for a whole-unit input.
+            if (policy is null || policy.ProductId == Guid.Empty || policy.UnitOfMeasureId == Guid.Empty)
+                throw ScopeRejected();
             if (!CampaignQuantity.IsExact(gift.Quantity, policy.DecimalPlaces)
                 || (policy.Step is { } step && (step <= 0 || gift.Quantity % step != 0)))
                 throw ScopeRejected();
