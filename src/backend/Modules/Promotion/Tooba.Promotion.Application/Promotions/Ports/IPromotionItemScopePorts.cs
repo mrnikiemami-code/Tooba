@@ -87,10 +87,20 @@ public interface IPromotionStoredScopeProbe
         CancellationToken token);
 }
 
+/// <summary>Internal eligibility proof over exactly the persisted Items scope; incomplete is never authority.</summary>
+public sealed record PromotionQualificationScope(PromotionItemScopeSpec? Spec,
+    IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches, PromotionStoredScopeSelector? StoredSelector,
+    IPromotionStoredScopeProbe? Probe);
+public sealed record PromotionQualificationProducts(bool Complete, IReadOnlyList<Guid> ProductIds);
+
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver
 {
     Task<PromotionItemScopeResult> ResolveAsync(PromotionItemScopeResolveRequest request, CancellationToken token);
+    /// <summary>Exact distinct eligible products, bounded by the owner qualification limit.</summary>
+    Task<PromotionQualificationProducts> ReadQualificationProductsAsync(Guid? ownerSellerId, string? market,
+        string currency, PromotionQualificationScope scope, CancellationToken token) =>
+        Task.FromResult(new PromotionQualificationProducts(false, []));
     Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token);
     Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(PromotionItemScopeSellerRosterRequest request, CancellationToken token);
     /// <summary>Complete exact distinct eligible seller set for the authored scope (confirmation recipient snapshot).</summary>

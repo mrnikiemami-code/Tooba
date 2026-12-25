@@ -64,6 +64,18 @@ public sealed class PromotionConditionTreeCqrsTests
     }
 
     [Fact]
+    public void Product_minimums_require_exact_complete_authoritative_product_set()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var operands = new PromotionProductQuantityOperands([new(a, 2), new(b, int.MaxValue)]);
+        operands.RequireExactProducts(true, [b, a]);
+        Assert.Throws<ContractOperationException>(() => operands.RequireExactProducts(false, [a, b]));
+        foreach (var invalid in new Guid[][] { [a], [a, a], [a, Guid.NewGuid()], [a, b, Guid.NewGuid()] })
+            Assert.Throws<ContractOperationException>(() => operands.RequireExactProducts(true, invalid));
+    }
+
+    [Fact]
     public async Task Product_minimums_cannot_bypass_workspace_through_append()
     {
         var store = new Store();

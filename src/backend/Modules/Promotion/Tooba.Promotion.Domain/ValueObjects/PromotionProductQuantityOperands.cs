@@ -20,4 +20,15 @@ public sealed record PromotionProductQuantityOperands(IReadOnlyList<PromotionPro
             || Rows.Select(x => x.ProductId).Distinct().Count() != Rows.Count)
             throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
     }
+
+    /// <summary>Require the complete authoritative distinct product population, not a partial page.</summary>
+    public void RequireExactProducts(bool complete, IReadOnlyList<Guid> eligibleProductIds)
+    {
+        RequireValid();
+        if (!complete || eligibleProductIds is null || eligibleProductIds.Count != Rows.Count
+            || eligibleProductIds.Any(x => x == Guid.Empty)
+            || eligibleProductIds.Distinct().Count() != eligibleProductIds.Count
+            || !Rows.Select(x => x.ProductId).ToHashSet().SetEquals(eligibleProductIds))
+            throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+    }
 }

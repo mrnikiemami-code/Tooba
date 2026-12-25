@@ -14,7 +14,7 @@ using Tooba.StoreContext.Contracts.Current;
 namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>Single server-side item-scope resolver: counts, matched rows, candidates and seller derivation.</summary>
-internal sealed class ItemScopeResolver(
+internal sealed partial class ItemScopeResolver(
     ICurrentStoreCommerceContext storeContext,
     IClock clock,
     ICatalogItemScopeQuery catalog,
@@ -791,8 +791,20 @@ internal sealed class ItemScopeResolver(
     public async Task<IReadOnlyList<Guid>> ListEligibleSellersFromDirectBatchesAsync(Guid? ownerSellerId, string currency,
         IAsyncEnumerable<PromotionItemScopeDirect> batches, CancellationToken token)
     {
-        var ctx = Context(currency);
         var sellerIds = new HashSet<Guid>();
+        await VisitDirectEligibleRowsAsync(ownerSellerId, Context(currency), batches, rows =>
+        {
+            sellerIds.UnionWith(rows.Select(x => x.SellerPartyId));
+            return Task.FromResult(true);
+        }, token);
+        return sellerIds.OrderBy(x => x).ToArray();
+    }
+
+    // Reuse the existing F07 bounded direct admission and candidate pages for qualification.
+    private async Task<bool> VisitDirectEligibleRowsAsync(Guid? ownerSellerId, ScopeContext ctx,
+        IAsyncEnumerable<PromotionItemScopeDirect> batches,
+        Func<IReadOnlyList<OfferItemScopeRow>, Task<bool>> visit, CancellationToken token)
+    {
         var owner = ownerSellerId is { } seller ? new[] { seller } : null;
         await foreach (var batch in batches.WithCancellation(token))
         {
@@ -814,7 +826,7 @@ internal sealed class ItemScopeResolver(
                     .Distinct().ToArray(), token)).ToHashSet();
                 var admitted = rows.Where(x => eligible.ContainsKey(x.OfferId) && existing.Contains(x.CatalogVariantId)).ToArray();
                 if (!admitted.Select(x => x.OfferId).ToHashSet().SetEquals(offerIds)) Invalid();
-                sellerIds.UnionWith(admitted.Select(x => x.SellerPartyId));
+                if (!await visit(admitted)) return false;
             }
             if (productIds.Count > 0)
             {
@@ -822,27 +834,28 @@ internal sealed class ItemScopeResolver(
                 if (!existing.ToHashSet().SetEquals(productIds)) Invalid();
                 var variants = await catalog.ResolveProductVariantIdsAsync(existing.ToArray(), token);
                 foreach (var chunk in variants.Distinct().Chunk(200))
-                    await CollectVariantSellersAsync(chunk);
+                    if (!await VisitVariantRowsAsync(chunk)) return false;
             }
             if (variantIds.Count > 0)
             {
                 var existing = await catalog.ResolveExistingVariantIdsAsync(variantIds.ToArray(), token);
                 if (!existing.ToHashSet().SetEquals(variantIds)) Invalid();
-                await CollectVariantSellersAsync(existing.ToArray());
+                if (!await VisitVariantRowsAsync(existing.ToArray())) return false;
             }
         }
-        return sellerIds.OrderBy(x => x).ToArray();
+        return true;
 
-        async Task CollectVariantSellersAsync(IReadOnlyCollection<Guid> variants)
+        async Task<bool> VisitVariantRowsAsync(IReadOnlyCollection<Guid> variants)
         {
-            if (variants.Count == 0) return;
+            if (variants.Count == 0) return true;
             var filter = new OfferItemScopeFilter(SellerIds: owner, VariantIds: variants, Channel: ctx.Channel);
             await foreach (var rows in ActiveOfferPagesAsync(filter, token))
             {
                 var eligible = await prices.GetEligiblePricesAsync(rows.Select(x => x.OfferId).ToArray(),
                     BasePriceFilter(ctx), token);
-                sellerIds.UnionWith(rows.Where(x => eligible.ContainsKey(x.OfferId)).Select(x => x.SellerPartyId));
+                if (!await visit(rows.Where(x => eligible.ContainsKey(x.OfferId)).ToArray())) return false;
             }
+            return true;
         }
     }
 
@@ -851,9 +864,20 @@ internal sealed class ItemScopeResolver(
     public async Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId,
         string currency, PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token)
     {
-        var ctx = Context(currency);
-        var matcher = await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
         var sellerIds = new HashSet<Guid>();
+        await VisitStoredDynamicAsync(ownerSellerId, Context(currency), selector, probe, candidate =>
+        {
+            sellerIds.Add(candidate.SellerId);
+            return true;
+        }, token);
+        return sellerIds.OrderBy(x => x).ToArray();
+    }
+
+    private async Task<bool> VisitStoredDynamicAsync(Guid? ownerSellerId, ScopeContext ctx,
+        PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe,
+        Func<StoredScopeCandidate, bool> visit, CancellationToken token)
+    {
+        var matcher = await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
         var filter = new OfferItemScopeFilter(SellerIds: ownerSellerId is { } owner ? [owner] : null,
             Channel: ctx.Channel);
         await foreach (var rows in ActiveOfferPagesAsync(filter, token))
@@ -878,9 +902,9 @@ internal sealed class ItemScopeResolver(
             })).Where(x => x != Guid.Empty).Distinct().ToArray();
             var matched = await probe.ReadMatchesAsync(keys, token);
             foreach (var candidate in candidates)
-                if (matcher.Matches(candidate, matched)) sellerIds.Add(candidate.SellerId);
+                if (matcher.Matches(candidate, matched) && !visit(candidate)) return false;
         }
-        return sellerIds.OrderBy(x => x).ToArray();
+        return true;
     }
 
     private async IAsyncEnumerable<IReadOnlyList<OfferItemScopeRow>> ActiveOfferPagesAsync(
