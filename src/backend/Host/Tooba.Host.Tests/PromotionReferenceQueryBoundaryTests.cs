@@ -1,4 +1,5 @@
 using Tooba.Catalog.Application.References;
+using Tooba.Catalog.Application.Bundles.Queries;
 using Tooba.Party.Application.Admin.Sellers.Queries;
 using Tooba.Offer.Application.Offers.Queries.References;
 using Tooba.StoreContext.Contracts.Current;
@@ -70,6 +71,39 @@ public sealed class PromotionReferenceQueryBoundaryTests
         Assert.Equal("retail", context.Current.Market);
         context.Current = context.Current with { AllowedMarkets = ["wholesale"] };
         Assert.True((await handler.Handle(request, default)).IsFailure);
+    }
+
+    [Fact]
+    public async Task Bundle_exact_reference_keys_are_validated_before_catalog_reader()
+    {
+        var reader = new BundleReader();
+        var handler = new SearchBundleReferencesHandler(reader);
+        var id = Guid.NewGuid();
+        var key = new BundleReferenceRevisionKey(id, 1);
+        var valid = new BundleReferenceQuery(null, 1, 20, null, Guid.NewGuid(), [key, new(id, 2)]);
+        foreach (var request in new[] { valid with { IncludeRevisions = [key, key] },
+            valid with { Page = 2 }, valid with { PageSize = 1 }, valid with { SellerPartyId = Guid.Empty },
+            valid with { IncludeRevisions = [BundleReferenceQuery.ParseRevisionKey("invalid")] },
+            valid with { IncludeIds = [id] }, valid with { Search = "x" },
+            valid with { IncludeRevisions = Enumerable.Range(1, 21).Select(i => new BundleReferenceRevisionKey(id, i)).ToArray() },
+            valid with { IncludeRevisions = null, IncludeIds = [id, id] } })
+            Assert.True((await handler.Handle(request, default)).IsFailure);
+        Assert.Equal(0, reader.Calls);
+        Assert.True((await handler.Handle(valid, default)).IsSuccess);
+        Assert.Equal(1, reader.Calls);
+        Assert.Equal(valid, reader.Last);
+    }
+
+    private sealed class BundleReader : IBundleReferencesReader
+    {
+        public int Calls { get; private set; }
+        public BundleReferenceQuery? Last { get; private set; }
+        public Task<BundleReferencePage> QueryAsync(BundleReferenceQuery request, CancellationToken token)
+        {
+            Calls++;
+            Last = request;
+            return Task.FromResult(new BundleReferencePage([], 0));
+        }
     }
 
     private sealed class CatalogReader : ICatalogReferenceReader

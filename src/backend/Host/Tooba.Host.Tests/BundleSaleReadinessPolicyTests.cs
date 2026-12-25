@@ -86,6 +86,39 @@ public sealed class BundleSaleReadinessPolicyTests
     }
 
     [Fact]
+    public void Missing_owner_facts_and_stock_are_distinguished()
+    {
+        var capabilities = Capabilities;
+        capabilities.Remove(a);
+        var missingCapability = BundleSaleReadinessPolicy.Evaluate(Request, key, Definition, Offers, capabilities, Stock);
+        Assert.False(missingCapability.SaleCapable);
+        Assert.Equal(OfferBundleContractReasons.SourceUnavailable, missingCapability.ReasonCode);
+        var missingStock = BundleSaleReadinessPolicy.Evaluate(Request, key, Definition, Offers, Capabilities,
+            new Dictionary<Guid, InventoryAvailability>());
+        Assert.True(missingStock.SaleCapable);
+        Assert.False(missingStock.Available);
+        Assert.Equal(OfferBundleContractReasons.SourceUnavailable, missingStock.ReasonCode);
+        var foreignOffer = Offers;
+        foreignOffer[a] = foreignOffer[a] with { OfferId = b };
+        Assert.False(BundleSaleReadinessPolicy.Evaluate(Request, key, Definition, foreignOffer, Capabilities, Stock).SaleCapable);
+    }
+
+    [Fact]
+    public void Exact_quantity_bounds_reject_database_overflow_and_fractional_complete_pack()
+    {
+        Assert.True(BundleCompositionFingerprint.IsValidQuantity(999999999999.999999m));
+        Assert.False(BundleCompositionFingerprint.IsValidQuantity(1000000000000m));
+        Assert.False(BundleCompositionFingerprint.IsValidQuantity(0.0000001m));
+        var stock = Stock;
+        stock[b] = stock[b] with { Available = 1.499999m };
+        var readiness = BundleSaleReadinessPolicy.Evaluate(Request, key, Definition, Offers, Capabilities, stock);
+        Assert.True(readiness.SaleCapable);
+        Assert.Equal(2m, readiness.MaximumCompleteBundleUnits);
+        var oversized = Definition with { Components = [new(a, 1000000000000m, owner)] };
+        Assert.False(BundleSaleReadinessPolicy.Evaluate(Request, key, oversized, Offers, Capabilities, Stock).SaleCapable);
+    }
+
+    [Fact]
     public void Revision_shape_preserves_historical_digest_and_rejects_bad_components()
     {
         var model = new BundleRevisionWriteModel(key.BundleId, 1, "fixed_all_of", owner, "USD", null,

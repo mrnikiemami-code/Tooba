@@ -1,3 +1,4 @@
+using Tooba.Catalog.Application.Bundles.Models;
 using Tooba.Inventory.Contracts.Availability;
 using Tooba.Offer.Contracts.Dtos;
 
@@ -31,19 +32,20 @@ public static class BundleSaleReadinessPolicy
             return Block(OfferBundleContractReasons.BundleNotFound);
         if (!definition.IsPublishable || definition.CompositionMode != BundleCompositionMode.FixedAllOf || definition.GateCode is not null)
             return Block(OfferBundleContractReasons.CompositionGated);
-        if (string.IsNullOrWhiteSpace(definition.CompositionFingerprint) || definition.Components is not { Count: >= 1 and <= 200 }
-            || definition.Components.Select(c => c.OfferId).Distinct().Count() != definition.Components.Count
-            || definition.Components.Any(c => c.OfferId == Guid.Empty || c.SellerPartyId != request.SellerPartyId
-                || c.Quantity <= 0m || decimal.Round(c.Quantity, 6) != c.Quantity))
+        if (string.IsNullOrWhiteSpace(definition.CompositionFingerprint) || definition.Components is not { Count: >= 1 and <= BundleCompositionFingerprint.MaximumComponents }
+            || definition.Components.Any(c => c is null || c.OfferId == Guid.Empty || c.SellerPartyId != request.SellerPartyId
+                || !BundleCompositionFingerprint.IsValidQuantity(c.Quantity))
+            || definition.Components.Select(c => c.OfferId).Distinct().Count() != definition.Components.Count)
             return Block(OfferBundleContractReasons.BundleUnavailable);
         foreach (var component in definition.Components)
         {
             if (!offers.TryGetValue(component.OfferId, out var offer) || offer is null
                 || offer.OfferId != component.OfferId || offer.CatalogVariantId == Guid.Empty
-                || offer.SellerPartyId != component.SellerPartyId || offer.Channel != request.Channel
-                || offer.Status != OfferStatus.Active
                 || !capabilities.TryGetValue(component.OfferId, out var capability) || capability is null
-                || capability.OfferId != component.OfferId || !capability.Exists || !capability.SaleCapable)
+                || capability.OfferId != component.OfferId)
+                return Block(OfferBundleContractReasons.SourceUnavailable, fingerprint: definition.CompositionFingerprint);
+            if (offer.SellerPartyId != component.SellerPartyId || offer.Channel != request.Channel
+                || offer.Status != OfferStatus.Active || !capability.Exists || !capability.SaleCapable)
                 return Block(OfferBundleContractReasons.BundleUnavailable, fingerprint: definition.CompositionFingerprint);
         }
 
@@ -55,7 +57,8 @@ public static class BundleSaleReadinessPolicy
                 || fact.Available < 0m)
                 return Block(OfferBundleContractReasons.SourceUnavailable, true, definition.CompositionFingerprint);
             decimal units;
-            try { units = decimal.Floor(fact.Available / component.Quantity); }
+            // Remove the exact fractional remainder before division to avoid rounding a pack up.
+            try { units = (fact.Available - fact.Available % component.Quantity) / component.Quantity; }
             catch (OverflowException) { return Block(OfferBundleContractReasons.SourceUnavailable, true, definition.CompositionFingerprint); }
             maximum = maximum is null || units < maximum ? units : maximum;
         }

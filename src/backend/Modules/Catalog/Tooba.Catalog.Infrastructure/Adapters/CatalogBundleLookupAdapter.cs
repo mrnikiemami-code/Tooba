@@ -83,7 +83,7 @@ public sealed class CatalogBundleLookupAdapter(
         var result = new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
         if (keys is null || keys.Count == 0) return result;
         foreach (var batch in keys.Where(k => k is not null && k.BundleId != Guid.Empty && k.BundleRevision >= 1)
-                     .Distinct().Chunk(60))
+                     .Distinct().Chunk(20))
         {
             var bundleIds = batch.Select(k => k.BundleId).ToArray();
             var revisions = batch.Select(k => k.BundleRevision).ToArray();
@@ -91,7 +91,7 @@ public sealed class CatalogBundleLookupAdapter(
                 SELECT r.bundle_id, r.bundle_revision, r.composition_mode, r.seller_party_id,
                        r.currency, r.composition_fingerprint
                 FROM catalog.bundle_revisions r
-                JOIN unnest({bundleIds}, {revisions}) AS k(bundle_id, bundle_revision)
+                JOIN unnest({bundleIds}::uuid[], {revisions}::bigint[]) AS k(bundle_id, bundle_revision)
                   ON k.bundle_id = r.bundle_id AND k.bundle_revision = r.bundle_revision
                 """).ToListAsync(cancellationToken);
             var componentRows = await db.Database.SqlQuery<BundleComponentRow>($"""
@@ -124,37 +124,43 @@ public sealed class CatalogBundleLookupAdapter(
         var definitions = await FindBundlesBatchAsync(request.Keys, cancellationToken);
         var eligibleDefinitions = definitions.Values.Where(d => d.IsPublishable && d.SellerPartyId == request.SellerPartyId
             && d.Currency == request.Currency && d.Components.All(c => c.SellerPartyId == request.SellerPartyId));
-        var identities = eligibleDefinitions.SelectMany(d => d.Components).Select(c => c.OfferId).Distinct();
-        var offerFacts = new Dictionary<Guid, OfferReference>();
-        var capabilityFacts = new Dictionary<Guid, OfferGiftEligibilityFact>();
-        var stockFacts = new Dictionary<Guid, InventoryAvailability>();
-        var failed = capabilities is null;
-        if (!failed)
+        var identities = eligibleDefinitions.SelectMany(d => d.Components).Select(c => c.OfferId).Distinct().ToArray();
+        var offerFacts = await ReadOwnerFactsAsync(identities, offers.FindOffersBatchAsync, cancellationToken);
+        var capabilityFacts = capabilities is null
+            ? new Dictionary<Guid, OfferGiftEligibilityFact>()
+            : await ReadOwnerFactsAsync(identities, capabilities.GetOfferGiftEligibilityBatchAsync, cancellationToken);
+        var stockFacts = await ReadOwnerFactsAsync(identities, inventory.GetAvailabilityBatchAsync, cancellationToken);
+        foreach (var key in request.Keys)
+        {
+            result[key] = BundleSaleReadinessPolicy.Evaluate(request, key,
+                definitions.GetValueOrDefault(key), offerFacts, capabilityFacts, stockFacts);
+        }
+        return result;
+    }
+
+    private static async Task<Dictionary<Guid, T>> ReadOwnerFactsAsync<T>(
+        IReadOnlyCollection<Guid> identities,
+        Func<IReadOnlyCollection<Guid>, CancellationToken, Task<IReadOnlyDictionary<Guid, T>>> read,
+        CancellationToken cancellationToken)
+    {
+        var facts = new Dictionary<Guid, T>();
+        foreach (var ids in identities.Chunk(200))
         {
             try
             {
-                foreach (var ids in identities.Chunk(200))
-                {
-                    foreach (var pair in await offers.FindOffersBatchAsync(ids, cancellationToken))
-                        if (ids.Contains(pair.Key)) offerFacts.Add(pair.Key, pair.Value);
-                    foreach (var pair in await capabilities!.GetOfferGiftEligibilityBatchAsync(ids, cancellationToken))
-                        if (ids.Contains(pair.Key)) capabilityFacts.Add(pair.Key, pair.Value);
-                    foreach (var pair in await inventory.GetAvailabilityBatchAsync(ids, cancellationToken))
-                        if (ids.Contains(pair.Key)) stockFacts.Add(pair.Key, pair.Value);
-                }
+                var batch = await read(ids, cancellationToken);
+                if (batch is null) continue;
+                foreach (var id in ids)
+                    if (batch.TryGetValue(id, out var fact))
+                        facts.Add(id, fact);
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
-                failed = true;
+                // Missing owner facts fail closed only for dependent revisions. Inventory failure
+                // must not erase independently proved sale capability.
             }
         }
-        foreach (var key in request.Keys)
-        {
-            result[key] = failed
-                ? new BundleSaleReadinessFact(key, false, false, 0m, null, OfferBundleContractReasons.SourceUnavailable)
-                : BundleSaleReadinessPolicy.Evaluate(request, key, definitions.GetValueOrDefault(key), offerFacts, capabilityFacts, stockFacts);
-        }
-        return result;
+        return facts;
     }
 
     /// <inheritdoc />

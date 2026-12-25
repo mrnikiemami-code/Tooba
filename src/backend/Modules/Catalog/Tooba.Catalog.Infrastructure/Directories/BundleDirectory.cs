@@ -128,7 +128,7 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
         CancellationToken cancellationToken)
     {
         var definition = await _bundleLookup.FindBundleAsync(bundleId, bundleRevision, cancellationToken);
-        if (definition is null)
+        if (definition is null || definition.BundleId != bundleId || definition.BundleRevision != bundleRevision)
         {
             return Invalid<BundleRevisionView>();
         }
@@ -228,21 +228,25 @@ public sealed class BundleDirectory : IBundleDirectory, Tooba.Catalog.Applicatio
                         bundleRevision,
                         compositionMode,
                         sellerPartyId,
-                        currency));
+                        currency,
+                        CompositionFingerprint: reader.GetString(5)));
                 }
             }
 
             if (rows.Count > 0)
             {
                 var keys = rows.Select(row => new BundleRevisionKey(row.Id, row.BundleRevision)).ToArray();
-                var definitions = await _bundleLookup.FindBundlesBatchAsync(keys, token);
+                var definitions = await _bundleLookup.FindBundlesBatchAsync(keys, token)
+                    ?? new Dictionary<BundleRevisionKey, BundleDefinitionReference>();
                 for (var index = 0; index < rows.Count; index++)
                 {
                     if (!definitions.TryGetValue(keys[index], out var definition) || definition is null
                         || definition.BundleId != rows[index].Id || definition.BundleRevision != rows[index].BundleRevision
-                        || definition.SellerPartyId != rows[index].SellerPartyId || definition.Currency != rows[index].Currency)
+                        || definition.SellerPartyId != rows[index].SellerPartyId || definition.Currency != rows[index].Currency
+                        || definition.CompositionMode != CatalogBundleLookupAdapter.ParseMode(rows[index].CompositionMode)
+                        || !string.Equals(definition.CompositionFingerprint, rows[index].CompositionFingerprint, StringComparison.Ordinal))
                     {
-                        rows[index] = rows[index] with { GateCode = OfferBundleContractReasons.BundleNotFound };
+                        rows[index] = rows[index] with { CompositionFingerprint = null, GateCode = OfferBundleContractReasons.SourceUnavailable };
                         continue;
                     }
                     rows[index] = rows[index] with
