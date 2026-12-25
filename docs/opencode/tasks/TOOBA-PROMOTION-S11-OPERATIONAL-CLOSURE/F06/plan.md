@@ -211,3 +211,31 @@ Worker ref reverified as 0609bcd2d246ae28c48062d771ed3b93accf33dc. R04 exact F04
 ### R05 follow-up — exact current reference admission on historical reopen
 - Operational reverse carries owner facts again: exact direct gift capability/supplier, exact historical fixed bundle revision/currency/member reference and every component's authorized current gift identity; unavailable facts remain pending, revoked/invalid facts unauthorized, not re-marked authorized by the tier bridge. Existing saved IDs/revision/reference and amounts remain in the view; an invalid current reference cannot silently become a newly valid draft. Reuse the existing lane-aware admission helpers (gift identity can be eligible before valuation, confirmation still uses actual Pricing). Legacy tier repair retains even a bundle with a missing reference as pending; dialog-disabled and actual-save quantity support now match.
 - Source only. UI mount, typed compile, actual seller and historical save/read, Graphify/AQ NOT_RUN.
+
+### Remote source-repair handoff (pre-ledger exact SHA)
+Architect source head verified: `1bba5bed5b5d5d71f773180702b93591d7c9c76e`. Worker ref independently verified unchanged: `0609bcd2d246ae28c48062d771ed3b93accf33dc`. No force-push, merge, owner-local access, migration application, runtime deployment, CI execution or changes to guards/baselines. GitHub reported zero push workflow runs for the inspected source head. Each checkpoint is remotely committed; this ledger itself will be a separate docs-only commit.
+
+| Exact remote commit | Coherent checkpoint | Files | Remote lease/readback |
+| --- | --- | ---: | --- |
+| `ddefcf1d0bb6aea1ad96aab245c011c6a365fbe4` | fix(promotion): R01 preserve and validate typed seller consent conditions | 7 | verified |
+| `b820f9a59571daae7cded1c552e8788111f70298` | fix(promotion): R02 preserve independent exact seller caps and matrix terms | 5 | verified |
+| `0431dabbb36f9d72c4494e42f01ab492d2f63264` | fix(promotion): R03 expose independent cap controls and require quantity authority | 8 | verified |
+| `f74290a2268c65956c633ee3bde27e26b580b870` | fix(promotion): R06 bound initial typed price scope acquisition | 2 | verified |
+| `6e0371b73251f0e202993e7a46bd20a10f614993` | fix(promotion): preserve approved empty all condition groups in consent | 3 | verified |
+| `0fce869a416cfb94cd7a18babea7f1b4bdea0559` | fix(promotion): R07 record separate typed condition semantic fingerprints | 7 | verified |
+| `e2f07f7c578e45e775ba23f07625229e693cd3f7` | fix(promotion): R08 document all F06 migration overrides | 6 | verified |
+| `18d2d0f2aaaa0f29ec5acf5325a7d8e3fdf7bb6f` | fix(promotion): R01 freeze authorized localized product labels | 11 | verified |
+| `4a250c3bf300ee8f19fbca95d6c05bdc726e6d2e` | fix(promotion): R05 reconcile authorized versioned tier gift lanes | 43 | verified |
+| `2c7790d181986ae0ef7bc7b03e0f254c05aff567` | fix(promotion): R08 reconcile frozen currency scale with exact quantity migrations | 11 | verified |
+| `6fd7405f45430ec56a4d3ee754620ebd5ed8493d` | fix(promotion): R07 compare structural audience and frozen economic terms | 9 | verified |
+| `81175feb8081b7dd984a8c649d41f2214a105f8c` | fix(promotion): R02 freeze seller display scale and exact cap presentation | 9 | verified |
+| `31d8dcae90547571bb2734adcc7ac0abc7f9be1a` | fix(promotion): R05 reject unproved gift precision and cover exact commitments | 4 | verified |
+| `1bba5bed5b5d5d71f773180702b93591d7c9c76e` | fix(promotion): R05 recheck exact gift authority on historical reopen | 5 | verified |
+
+**Remaining work and acceptance gate for the next owner:**
+1. R04 / F04-08: explicitly blocked for a real versioned mixed/bundle SetPrice matrix. Catalog exact gift bundle composition/eligibility and funding reference Offer are not an authoritative full bundle effective price. Obtain an approved existing Pricing-owned contract for actual bundle revision + owner/market/channel/currency/effective price/availability, or approved owner implementation, then bind that exact full 1–60 matrix and exercise the whole-scope fail-closed rules. Do not derive a bundle price from a component, a gift reference, a guessed sum or latest revision, and do not remove the current blocker. Ordinary Offer matrix is preserved.
+2. Merge review the targeted R05/R08 worker owner paths, especially the manually repaired mapping/snapshot (never overwrite the architect F06 migrations with malformed worker mapping/snapshot), shared picker/transport and exact seller route. Worker branch supplies its F04-specific lifecycle and immutable historical commitment read/display changes; those are not a completed F06 runtime evidence claim. Preserve F05 history, F07 owner boundaries and guard baselines.
+3. On the actual reconciled DEV environment run the existing focused tests, backend compile, TypeScript, original mandatory eight architecture and applicable frontend/i18n guards; do not treat pre-existing guard debt or source tests as PASS. Apply both forward migrations in order while retaining frozen rows/triggers, then prove independent owner admin/seller save/read, exact 0.000001 and 2.500001 + maximum edge/next-step rejection, stale/replay/foreign owner negatives, R06 2000/2001 and parity, R07 exact original historic hash plus successor semantic comparison and material change, current/historical consent and correct currency scales/commitments. Run applicable offline Graphify once per required workflow, final official build only at integrated freeze. Record actual exit codes, test count, runId, evidence path and exact remote SHA here. No applicable NOT_RUN may be relabelled PASS.
+4. R02 legacy arbitrary Int64 monetary values outside the browser-safe numeric wire still must be shown via exact authenticated text echo or treated as read-only/blocked; never display an IEEE-754 rounded amount as exact. Existing frontend blocks new acceptance when the numeric amount is unsafe. Extend actual historical exact-read fixture coverage where needed.
+
+**State: F06_SOURCE_REPAIRS_PUSHED — R04 OWNER DEPENDENCY + E VALIDATION OPEN.** R01/R02/R03/R05/R06/R07/R08 have recorded source changes and focused regression sources where applicable, not a final acceptance certificate. Do not set F06-FINAL or merge to release without the remaining authority and exact-SHA acceptance evidence.
