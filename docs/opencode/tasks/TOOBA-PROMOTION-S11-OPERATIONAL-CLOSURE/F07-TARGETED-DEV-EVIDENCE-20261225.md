@@ -1,7 +1,7 @@
 # F07 targeted DEV validation ledger — 2026-12-25
 
-Scope: minimal F07 targeted handoff only. No S12, no rerun of the 123 DEV checks, no full FE/BE suite, no Fast/Full Build, no guard/baseline edits, no main changes.
-Result: targeted backend/frontend/smoke checks PASS. Architecture guards FAIL with one new FE-SIZE finding on a Promotion path. F07 remains OPEN for independent architect acceptance; no waiver is claimed.
+Scope: minimal F07 targeted handoff only. No S12, no rerun of the 123 DEV checks, no full FE/BE suite, no Fast/Full Build, no guard/baseline edits, no main changes. Follow-up `Fix here` was limited to clearing the new Promotion-path FE-SIZE finding.
+Result: targeted backend/frontend/smoke checks PASS at `c26a40c7...`. Follow-up whitespace-only fix `96ac4805...` brings `design-preview-screen.tsx` from 801 to 800 LOC; post-fix fresh frontend tests and TypeScript pass, and fresh guards show only the known 3 legacy failures and 15 baseline FE-SIZE entries with the Promotion-path finding cleared. F07 remains OPEN for independent architect acceptance; no waiver is claimed.
 
 ## Tested source and environment
 
@@ -10,6 +10,7 @@ Result: targeted backend/frontend/smoke checks PASS. Architecture guards FAIL wi
 - Local commits ahead of handoff base (strictly Promotion backend mechanical compile/test fixes):
   - `32c8ad7af63606ef4a2739fccbe5be6bc0982dc3` — explicit projection expression tree in `PromotionCampaignDraftStore.cs`.
   - `c26a40c70321bc58c7bcf7aa1bc08e2b6cf473fa` — non-null `Guid` seller identity in the F07 provider fixture.
+- Follow-up source fix: `96ac48057b946f6e508b391aaebb60ae4371c934` — removes only the redundant trailing blank line at EOF in `src/frontend/features/admin-promotions/approved/design-preview-screen.tsx` (physical LOC 801 -> 800; FE-SIZE allows <= 800). No code semantics, guard, baseline, backend, or infrastructure change.
 - Active authorized DEV: Marketplace edition, `tooba_marketplace`; Host artifact `hostSha 01A880D91D519B4697185480B9FD6ACA159825BCA95589BA30B2537497BEF1CB`, runner `runnerSha 8ECD4C60602064EAE9D24A4FF79396C421285EE56273B49990AC58745DE6C7A6`, prepared `2026-12-25T07:09:31.8996363+03:30` (after the two local commits). Provider DEV gate was enabled only for the single filtered backend invocation; credentials/connection string were read at runtime from local DEV configuration and are not recorded here.
 - Prior integrated evidence at `14c81609e68392064035dc19e49e1334b599d881` remains valid only for its recorded source and was not promoted as fresh PASS.
 
@@ -23,6 +24,9 @@ Result: targeted backend/frontend/smoke checks PASS. Architecture guards FAIL wi
 | TypeScript | `node src/frontend/node_modules/typescript/bin/tsc --noEmit -p src/frontend/tsconfig.json` | 0 | PASS, no diagnostics | 8392 ms |
 | Real DEV smoke | final combined API/Playwright run against active DEV `/fa/admin/promotions/campaigns`, runId `my2gm8yf` | 0 | PASS 76/76 checks | 10933 ms |
 | Architecture guards | existing six guard files via `node --experimental-strip-types --test ...` once in `src/frontend` | 1 | FAIL: 8 PASS / 3 FAIL / 0 SKIP | 252 ms wrapper; 214.3628 ms runner |
+| Frontend two files (post-fix) | same focused command after `96ac4805...` | 0 | PASS 8, FAIL 0, SKIP 0 | 223 ms wrapper; 184.9401 ms runner |
+| TypeScript (post-fix) | same `tsc --noEmit` after `96ac4805...` | 0 | PASS, no diagnostics | 3781 ms |
+| Architecture guards (post-fix) | existing six guard files after `96ac4805...` | 1 | FAIL: 8 PASS / 3 FAIL / 0 SKIP (known legacy only) | 235 ms wrapper; 193.885 ms runner |
 
 ## Backend and 500k provider result
 
@@ -86,12 +90,22 @@ Candidate run (once, unchanged guard files/baselines): exit 1; 8 PASS, 3 FAIL, 0
 - PASS: `FE-BOUNDARY`, `FE-BOUNDARY-001`, guard file/package wiring, canonical test discovery, critical storefront script wiring, and the three `FE-SEO-001` characterization tests.
 - FAIL `FE-FOLDER-001`: same 23 legacy flat `src/frontend/app/admin/*` files recorded in prior baseline/scope review.
 - FAIL `FE-FOLDER-002`: same 9 legacy `admin-api.ts` exports recorded in prior baseline/scope review.
-- FAIL `FE-SIZE`: 16 violations, not the 15 in `S11-FINAL-ARCHITECTURE-GUARDS.txt` / `ARCHITECT-S11-GUARD-SCOPE-REVIEW.md`.
+- FAIL `FE-SIZE`: initial run had 16 violations, not the 15 in `S11-FINAL-ARCHITECTURE-GUARDS.txt` / `ARCHITECT-S11-GUARD-SCOPE-REVIEW.md`.
   - New extra violation: `NEW_OVERSIZED_FILE src/frontend/features/admin-promotions/approved/design-preview-screen.tsx: 801 > 800`.
-  - Provenance: that file is 799 LOC at `14c81609e...` and 801 LOC at handoff source `66f28fe1e...` and current HEAD; only source commit touching it in the range is `1427b9766` (`S11 F07: page authoritative campaign summaries without contract N+1`). It was already present in the handoff source, not introduced by the two current validation commits or by the smoke. No fix was applied.
-  - All guard/baseline files are byte-identical from `14c81609e...` through HEAD; current HEAD changes since handoff base are only the two backend Promotion files.
+  - Provenance: that file is 799 LOC at `14c81609e...` and 801 LOC at handoff source `66f28fe1e...` and tested source `c26a40c7...`; only source commit touching it in the range is `1427b9766` (`S11 F07: page authoritative campaign summaries without contract N+1`). It was already present in the handoff source, not introduced by the two current validation commits or by the smoke. No fix was applied in the initial run.
+  - All guard/baseline files are byte-identical from `14c81609e...` through tested source `c26a40c7...`; changes since handoff base were only the two backend Promotion files.
 
-Guard delta conclusion: no guard/baseline weakening and no new violation from this handoff's two mechanical commits; however the candidate is not baseline-only under the handoff rule "No new violation accepted" because one Promotion-path FE-SIZE violation exists. This is reported as an architecture blocker, not waived or fixed speculatively.
+Initial guard delta conclusion: no guard/baseline weakening and no new violation from this handoff's two mechanical commits; however the candidate was not baseline-only under the handoff rule "No new violation accepted" because one Promotion-path FE-SIZE violation existed. This was reported as an architecture blocker, not waived or fixed speculatively. User then directed `Fix here`.
+
+### Post-fix guard/test rerun (`96ac48057b946f6e508b391aaebb60ae4371c934`)
+
+- Source fix: removed only the redundant trailing blank line at EOF of `src/frontend/features/admin-promotions/approved/design-preview-screen.tsx`; physical LOC 801 -> 800; no guard or baseline edits.
+- Fresh guards: exit 1; 8 PASS / 3 FAIL / 0 SKIP (wrapper 235 ms; runner 193.885 ms). Failures remain only `FE-FOLDER-001` (23 legacy flat admin files), `FE-FOLDER-002` (9 legacy `admin-api.ts` exports), and `FE-SIZE` (15 entries identical to the known prior baseline list). `design-preview-screen.tsx` no longer appears; the Promotion-path FE-SIZE finding is cleared.
+- Fresh focused frontend tests: exit 0; 8 PASS / 0 FAIL / 0 SKIP (wrapper 223 ms; runner 184.9401 ms).
+- Fresh TypeScript: exit 0; no diagnostics; 3781 ms.
+- Backend focused tests, 500k provider test, and real DEV smoke were not rerun after the whitespace-only fix (post-fix NOT_RUN). Their recorded results above remain for `c26a40c7...`, whose runtime behavior is unchanged by deleting a trailing blank line.
+
+Guard delta conclusion after fix: Promotion-path FE-SIZE finding cleared; only the three pre-existing legacy guard failures and their known baseline entries remain, with no guard/baseline edits or waiver.
 
 ## Gaps / NOT_RUN
 
@@ -100,6 +114,6 @@ Guard delta conclusion: no guard/baseline weakening and no new violation from th
 - Seller-owned owner-cell rendering in the operational UI: NOT_RUN/not covered (all 40 rows on pages 1–2 were platform-owned); seller recipient/scope isolation was covered via API.
 - Full 123 DEV checks, F01/F02 rerun, full FE/BE suites, full S11, Fast/Full Build, S12: intentionally NOT_RUN per handoff.
 - Earlier local smoke-script iterations were aborted on mechanical fixture/DOM assumptions and created additional smoke-named DEV fixtures; only final run `my2gm8yf` is reported as the fresh PASS. No provider staging rows remain and no smoke-fixture cleanup was performed.
-- F07 remains OPEN pending independent architect acceptance; the guard blocker and all NOT_RUN items remain open.
+- F07 remains OPEN pending independent architect acceptance; all NOT_RUN items remain open. The new Promotion-path FE-SIZE guard finding is cleared by `96ac4805...`, while the three known legacy guard failures remain as before with no guard/baseline edits or waiver.
 
 Terminal: `STOP_FOR_ARCHITECT`.
