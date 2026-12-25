@@ -23,7 +23,7 @@ internal sealed partial class ItemScopeResolver(
     IPriceItemScopeQueryGateway prices,
     IPartyLookup parties,
     ICatalogOfferReadGateway offerRead,
-    IPromotionItemScopeSelectionStore selections) : IPromotionItemScopeResolver
+    IPromotionItemScopeSelectionStore selections, ICurrencyReferenceReader? currencies = null) : IPromotionItemScopeResolver
 {
     private const int MatchedPageSize = 20;
     private const int SellerListTake = 20;
@@ -766,7 +766,7 @@ internal sealed partial class ItemScopeResolver(
         IAsyncEnumerable<PromotionItemScopeDirect> batches, CancellationToken token)
     {
         var sellerIds = new HashSet<Guid>();
-        await VisitDirectEligibleRowsAsync(ownerSellerId, Context(currency), batches, rows =>
+        await VisitDirectEligibleRowsAsync(ownerSellerId, Context(currency), batches, (rows, _) =>
         {
             sellerIds.UnionWith(rows.Select(x => x.SellerPartyId));
             return Task.FromResult(true);
@@ -777,7 +777,7 @@ internal sealed partial class ItemScopeResolver(
     // Reuse the existing F07 bounded direct admission and candidate pages for qualification.
     private async Task<bool> VisitDirectEligibleRowsAsync(Guid? ownerSellerId, ScopeContext ctx,
         IAsyncEnumerable<PromotionItemScopeDirect> batches,
-        Func<IReadOnlyList<OfferItemScopeRow>, Task<bool>> visit, CancellationToken token)
+        Func<IReadOnlyList<OfferItemScopeRow>, IReadOnlyDictionary<Guid, PriceItemScopeValue>, Task<bool>> visit, CancellationToken token)
     {
         var owner = ownerSellerId is { } seller ? new[] { seller } : null;
         await foreach (var batch in batches.WithCancellation(token))
@@ -800,7 +800,7 @@ internal sealed partial class ItemScopeResolver(
                     .Distinct().ToArray(), token)).ToHashSet();
                 var admitted = rows.Where(x => eligible.ContainsKey(x.OfferId) && existing.Contains(x.CatalogVariantId)).ToArray();
                 if (!admitted.Select(x => x.OfferId).ToHashSet().SetEquals(offerIds)) Invalid();
-                if (!await visit(admitted)) return false;
+                if (!await visit(admitted, eligible)) return false;
             }
             if (productIds.Count > 0)
             {
@@ -827,7 +827,7 @@ internal sealed partial class ItemScopeResolver(
             {
                 var eligible = await prices.GetEligiblePricesAsync(rows.Select(x => x.OfferId).ToArray(),
                     BasePriceFilter(ctx), token);
-                if (!await visit(rows.Where(x => eligible.ContainsKey(x.OfferId)).ToArray())) return false;
+                if (!await visit(rows.Where(x => eligible.ContainsKey(x.OfferId)).ToArray(), eligible)) return false;
             }
             return true;
         }
@@ -868,9 +868,10 @@ internal sealed partial class ItemScopeResolver(
             var candidates = eligible.Where(row => existing.Contains(row.CatalogVariantId)).Select(row =>
             {
                 var fact = facts[row.CatalogVariantId];
+                var price = eligiblePrices[row.OfferId];
+                if (price is null || price.OfferId != row.OfferId) throw StoredScopeMatcher.Invalid();
                 return new StoredScopeCandidate(fact.ProductId, row.CatalogVariantId, fact.BrandId,
-                    row.SellerPartyId, fact.CategoryIds, eligiblePrices[row.OfferId]?.Amount,
-                    eligiblePrices[row.OfferId]?.Currency);
+                    row.SellerPartyId, fact.CategoryIds, price.Amount, price.Currency, row.OfferId);
             }).ToArray();
             var keys = candidates.SelectMany(x => x.CategoryIds.Concat(new[] {
                 x.ProductId, x.VariantId, x.SellerId, x.BrandId ?? Guid.Empty

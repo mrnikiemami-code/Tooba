@@ -40,7 +40,7 @@ internal sealed partial class ItemScopeResolver
         bool finished;
         if (scope.DirectBatches is { } batches)
         {
-            finished = await VisitDirectEligibleRowsAsync(ownerSellerId, ctx, batches, ReadPageAsync, token);
+            finished = await VisitDirectEligibleRowsAsync(ownerSellerId, ctx, batches, (rows, _) => ReadPageAsync(rows), token);
         }
         else
         {

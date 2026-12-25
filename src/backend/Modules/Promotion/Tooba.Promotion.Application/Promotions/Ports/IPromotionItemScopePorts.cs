@@ -93,6 +93,8 @@ public sealed record PromotionQualificationScope(PromotionItemScopeSpec? Spec,
     IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches, PromotionStoredScopeSelector? StoredSelector,
     IPromotionStoredScopeProbe? Probe);
 public sealed record PromotionQualificationProducts(bool Complete, IReadOnlyList<Guid> ProductIds);
+/// <summary>Complete bounded price facts for the entire persisted paid scope, not a candidate page.</summary>
+public sealed record PromotionScopedPriceProof(bool Complete, IReadOnlyList<ScopedPriceOfferFact> Offers);
 
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver
@@ -102,6 +104,10 @@ public interface IPromotionItemScopeResolver
     Task<PromotionQualificationProducts> ReadQualificationProductsAsync(Guid? ownerSellerId, string? market,
         string currency, PromotionQualificationScope scope, CancellationToken token) =>
         Task.FromResult(new PromotionQualificationProducts(false, []));
+    /// <summary>Returns complete exact Offer price membership or incomplete, stopping on the 61st unique Offer.</summary>
+    Task<PromotionScopedPriceProof> ReadScopedPriceOffersAsync(Guid? ownerSellerId, string? market, string currency,
+        PromotionQualificationScope scope, CancellationToken token) =>
+        Task.FromResult(new PromotionScopedPriceProof(false, []));
     Task<PromotionItemScopeMatchedResult> QueryMatchedAsync(PromotionItemScopeMatchedRequest request, CancellationToken token);
     Task<PromotionItemScopeSellerRosterResult> QuerySellerRosterAsync(PromotionItemScopeSellerRosterRequest request, CancellationToken token);
     /// <summary>Complete exact distinct eligible seller set for the authored scope (confirmation recipient snapshot).</summary>

@@ -6,7 +6,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 /// <summary>One bounded Offer/Catalog fact used for stored-scope membership checks.</summary>
 internal sealed record StoredScopeCandidate(Guid ProductId, Guid VariantId, Guid? BrandId,
-    Guid SellerId, IReadOnlyList<Guid> CategoryIds, decimal? SalePrice = null, string? SalePriceCurrency = null)
+    Guid SellerId, IReadOnlyList<Guid> CategoryIds, decimal? SalePrice = null, string? SalePriceCurrency = null, Guid OfferId = default)
 {
     internal IReadOnlyList<Guid> Values(string field) => field switch
     {

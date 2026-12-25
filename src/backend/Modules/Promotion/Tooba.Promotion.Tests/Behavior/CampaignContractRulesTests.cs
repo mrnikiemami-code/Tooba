@@ -243,3 +243,40 @@ public sealed class CampaignContractRulesTests
     private static LimitsInput Limits(string claimPolicy, string? coupon) =>
         new("limited", 1_000_000, 100, 2, "campaign", 500_000, claimPolicy, coupon, []);
 }
+
+public sealed class CampaignScopedPriceMatrixTests
+{
+    [Fact]
+    public void Currency_scale_is_exact_and_not_inferred()
+    {
+        Assert.True(CampaignScopedPriceMatrix.TryToMinor(12.34m, 2, out var usd));
+        Assert.Equal(1234L, usd);
+        Assert.True(CampaignScopedPriceMatrix.TryToMinor(120000m, 0, out var irr));
+        Assert.Equal(120000L, irr);
+        Assert.False(CampaignScopedPriceMatrix.TryToMinor(12.345m, 2, out _));
+        Assert.False(CampaignScopedPriceMatrix.TryToMinor(1.5m, 0, out _));
+        Assert.False(CampaignScopedPriceMatrix.TryToMinor(decimal.MaxValue, 4, out _));
+    }
+
+    [Fact]
+    public void Matrix_must_be_exact_and_binding_ignores_row_order()
+    {
+        var seller = Guid.NewGuid();
+        var facts = Enumerable.Range(0, 60).Select(_ =>
+            new ScopedPriceOfferFact(Guid.NewGuid(), seller, 1000, "USD")).ToArray();
+        var rows = facts.Select((fact, i) => new SetPriceTargetInput(Guid.NewGuid(), fact.OfferId, 100 + i, "USD")).ToArray();
+        var binding = CampaignScopedPriceMatrix.RequireExactTargets(true, facts, rows, "IR", "USD", seller);
+        Assert.Equal(binding, CampaignScopedPriceMatrix.RequireExactTargets(true, facts.Reverse().ToArray(),
+            rows.Reverse().ToArray(), "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(false, facts, rows, "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts, rows[..59], "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts,
+            rows[..59].Append(rows[0]).ToArray(), "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts,
+            rows[..59].Append(rows[59] with { SpecialPriceMinor = 1000 }).ToArray(), "IR", "USD", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true, facts, rows, "IR", "IRR", seller));
+        Assert.Throws<ContractOperationException>(() => CampaignScopedPriceMatrix.RequireExactTargets(true,
+            facts.Append(new ScopedPriceOfferFact(Guid.NewGuid(), seller, 1000, "USD")).ToArray(),
+            rows, "IR", "USD", seller));
+    }
+}
