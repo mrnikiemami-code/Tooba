@@ -50,6 +50,9 @@ function offerCandidateOf(row: PromotionReferenceRow): PreviewGiftOfferCandidate
     sellerId: sellerId.trim(),
     sellerName: meta.sellerLabel?.trim() || sellerId.trim(),
     capability: meta.saleCapable === true ? "sale-and-gift" : "gift-only",
+    quantityPrecision: meta.quantityPrecision ?? null,
+    quantityStep: meta.quantityStep ?? null,
+    quantityMetadataPending: meta.quantityPrecision === undefined,
     authorization: "authorized",
     availability: "unknown",
   };

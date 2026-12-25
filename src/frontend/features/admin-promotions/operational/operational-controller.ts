@@ -234,6 +234,8 @@ function buildReverseOptions(lookup: ReferenceLookup): ContractReverseOptions {
   return {
     offerLabelOf: id => lookup.labelOf(id),
     variantLabelOf: id => lookup.offers.get(id.toLowerCase())?.offer?.variantLabel ?? null,
+    offerQuantityOf: id => { const offer = lookup.offers.get(id.toLowerCase())?.offer;
+      return offer?.quantityPrecision !== undefined ? { precision: offer.quantityPrecision, step: offer.quantityStep ?? null } : null; },
     offerSellerOf: id => {
       const row = lookup.offers.get(id.toLowerCase());
       const sellerId = row?.price?.sellerId;

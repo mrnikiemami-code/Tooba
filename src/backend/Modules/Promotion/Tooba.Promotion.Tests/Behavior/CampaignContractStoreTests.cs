@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Ports;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -610,7 +611,7 @@ public sealed class CampaignContractStoreTests
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
             facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver(),
-            new LanguageRegistry(), currencyReferences: facts);
+            new LanguageRegistry(), currencyReferences: facts, catalogQuantity: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
@@ -691,13 +692,22 @@ public sealed class CampaignContractStoreTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader, ICatalogOfferReadGateway
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
         public Dictionary<Guid, OfferGiftAvailabilityFact> GiftAvailability { get; } = [];
         public Dictionary<Guid, OfferReference> Offers { get; } = [];
         public Dictionary<Guid, PriceQuote> Prices { get; } = [];
+        public int QuantityPrecision { get; set; }
+        public decimal? QuantityStep { get; set; }
+
+        public Task<IReadOnlyDictionary<Guid, CatalogOfferPresentation>> GetOfferPresentationsAsync(
+            IReadOnlyCollection<Guid> catalogVariantIds, CancellationToken cancellationToken, string? locale = null) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, CatalogOfferPresentation>>(catalogVariantIds.ToDictionary(id => id,
+                id => new CatalogOfferPresentation(id, id, "Test product", null, "unit", null, null,
+                    UnitQuantityDecimalPlaces: QuantityPrecision, UnitQuantityStep: QuantityStep)));
+
         public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
 
         public Task<IReadOnlyList<SystemCurrencyView>> ListActiveAsync(CancellationToken cancellationToken) =>

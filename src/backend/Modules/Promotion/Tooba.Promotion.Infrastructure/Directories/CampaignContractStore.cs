@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Tooba.BuildingBlocks;
 using Tooba.BuildingBlocks.Security;
+using Tooba.Catalog.Contracts.Ports;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -24,7 +25,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
-    ILanguageLookup languages, ICurrentEdition? edition = null, ICurrencyReferenceReader? currencyReferences = null) : ICampaignContractStore
+    ILanguageLookup languages, ICurrentEdition? edition = null, ICurrencyReferenceReader? currencyReferences = null, ICatalogOfferReadGateway? catalogQuantity = null) : ICampaignContractStore
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -610,6 +611,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             }
         }
 
+        await ValidateDirectGiftQuantitiesAsync(document, giftReferenceOffers, token);
         var giftBundles = document.Benefits.SelectMany(b => b.GiftItems.Concat(b.Tiers.SelectMany(t => t.Gifts)))
             .Where(row => row.RowKind == "bundle")
             .Select(row => new BundleRevisionKey(row.BundleId!.Value, row.BundleRevision!.Value))
@@ -624,6 +626,27 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         }
 
         return new ResolvedReferences(eligible, offerSuppliers, resolvedBundles, giftReferenceOffers);
+    }
+
+    private async Task ValidateDirectGiftQuantitiesAsync(CampaignContractDocument document,
+        IReadOnlyDictionary<Guid, OfferReference> references, CancellationToken token)
+    {
+        var rows = document.Benefits.SelectMany(benefit => benefit.GiftItems.Concat(
+            benefit.Tiers.SelectMany(tier => tier.Gifts))).Where(row => row.RowKind == "offer").ToArray();
+        if (rows.Length == 0) return;
+        if (catalogQuantity is null) throw new ContractOperationException(PromotionErrorCodes.CampaignValidation);
+        var variants = rows.Select(row => references[row.OfferId!.Value].CatalogVariantId).Distinct().ToArray();
+        var metadata = await catalogQuantity.GetOfferPresentationsAsync(variants, token);
+        foreach (var row in rows)
+        {
+            var variant = references[row.OfferId!.Value].CatalogVariantId;
+            if (!metadata.TryGetValue(variant, out var product) || product is null
+                || product.CatalogVariantId != variant || product.ProductId == Guid.Empty
+                || product.UnitQuantityDecimalPlaces is < 0 or > 6
+                || decimal.Round(row.Quantity, product.UnitQuantityDecimalPlaces) != row.Quantity
+                || (product.UnitQuantityStep is { } step && (step <= 0m || row.Quantity % step != 0m)))
+                Invalid();
+        }
     }
 
     // Gift admission is separate from Catalog's generic bundle/sale availability. No stock is

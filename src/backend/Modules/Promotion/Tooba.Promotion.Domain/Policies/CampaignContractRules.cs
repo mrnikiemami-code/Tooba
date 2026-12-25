@@ -193,7 +193,7 @@ public static class CampaignContractRules
                         || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                 }
                 else Invalid();
-                if (g.Quantity <= 0) Invalid();
+                if (g.Quantity <= 0 || (g.RowKind == "bundle" && g.Quantity != decimal.Truncate(g.Quantity))) Invalid();
             }
             if (gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                     != gifts.Count(g => g.RowKind == "offer")
@@ -309,7 +309,7 @@ public static class CampaignContractRules
                                 || g.BundleId == Guid.Empty || g.BundleRevision is null or < 1) Invalid();
                         }
                         else Invalid();
-                        if (g.Quantity <= 0) Invalid();
+                        if (g.Quantity <= 0 || (g.RowKind == "bundle" && g.Quantity != decimal.Truncate(g.Quantity))) Invalid();
                     }
                     if (tier.Gifts.Where(g => g.RowKind == "offer").Select(g => g.OfferId).Distinct().Count()
                             != tier.Gifts.Count(g => g.RowKind == "offer")

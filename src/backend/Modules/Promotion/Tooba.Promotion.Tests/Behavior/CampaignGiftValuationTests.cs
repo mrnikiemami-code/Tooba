@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Tooba.BuildingBlocks;
+using Tooba.Catalog.Contracts.Ports;
 using Tooba.Localization.Contracts.Ports;
 using Tooba.Offer.Contracts.Dtos;
 using Tooba.Offer.Contracts.Ports;
@@ -333,6 +334,26 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Empty(await db.Set<CampaignGiftCommitmentShare>().AsNoTracking().ToArrayAsync());
     }
 
+    [Fact]
+    public async Task Offer_quantity_respects_authoritative_product_precision_and_step()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts { QuantityPrecision = 2, QuantityStep = 0.25m };
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        foreach (var invalidQuantity in new[] { 0.1m, 0.251m })
+            await ExpectCode(() => store.SaveDraftAsync(scope, 1, "Quantity", Now.AddMinutes(-1), null, "IR",
+                Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, invalidQuantity)), default),
+                PromotionErrorCodes.CampaignValidation);
+        var draft = await store.SaveDraftAsync(scope, 1, "Quantity", Now.AddMinutes(-1), null, "IR",
+            Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 0.25m)), default);
+        Assert.Equal(0.25m, draft.Document!.Benefits.Single().GiftItems.Single().Quantity);
+    }
+
     private static void SeedBundleFacts(Facts facts)
     {
         var key = new BundleRevisionKey(BundleId, 1);
@@ -372,7 +393,7 @@ public sealed class CampaignGiftReferenceOfferTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts, facts, facts, facts, facts,
-            new ScopeResolver(), new LanguageRegistry(), currencyReferences: facts);
+            new ScopeResolver(), new LanguageRegistry(), currencyReferences: facts, catalogQuantity: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         DocumentWith([benefit], [plan ?? SellerPlan()]);
@@ -438,7 +459,7 @@ public sealed class CampaignGiftReferenceOfferTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader, ICatalogOfferReadGateway
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
@@ -447,6 +468,15 @@ public sealed class CampaignGiftReferenceOfferTests
         public Dictionary<BundleRevisionKey, BundleDefinitionReference> Bundles { get; } = [];
         public Dictionary<BundleRevisionKey, BundleAvailabilityFact> BundleAvailability { get; } = [];
         public Dictionary<Guid, PriceQuote> Prices { get; } = [];
+        public int QuantityPrecision { get; set; }
+        public decimal? QuantityStep { get; set; }
+
+        public Task<IReadOnlyDictionary<Guid, CatalogOfferPresentation>> GetOfferPresentationsAsync(
+            IReadOnlyCollection<Guid> catalogVariantIds, CancellationToken cancellationToken, string? locale = null) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, CatalogOfferPresentation>>(catalogVariantIds.ToDictionary(id => id,
+                id => new CatalogOfferPresentation(id, id, "Test product", null, "unit", null, null,
+                    UnitQuantityDecimalPlaces: QuantityPrecision, UnitQuantityStep: QuantityStep)));
+
         public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
 
         public Task<IReadOnlyList<SystemCurrencyView>> ListActiveAsync(CancellationToken cancellationToken) =>

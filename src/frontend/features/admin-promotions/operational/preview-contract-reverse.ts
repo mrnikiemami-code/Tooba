@@ -26,6 +26,7 @@ export type ContractReverseOptions = {
   ownerSellerId?: string | null;
   offerLabelOf?: (offerId: string) => string;
   variantLabelOf?: (offerId: string) => string | null;
+  offerQuantityOf?: (offerId: string) => { precision: number; step: number | null } | null;
   offerSellerOf?: (offerId: string) => { sellerId: string; sellerName: string } | null;
   bundleLabelOf?: (bundleId: string, revision?: number) => string;
   bundleSellerOf?: (bundleId: string, revision?: number) => { sellerId: string; sellerName: string } | null;
@@ -121,6 +122,7 @@ function reverseGiftItem(
   if (row.rowKind === "offer" && row.offerId) {
     const offerId = row.offerId;
     const meta = options.offerSellerOf?.(offerId) ?? null;
+    const quantity = options.offerQuantityOf?.(offerId) ?? null;
     return {
       kind: "offer",
       key: previewGiftOfferKey(offerId),
@@ -131,6 +133,7 @@ function reverseGiftItem(
       sellerId: meta?.sellerId ?? "",
       sellerName: meta?.sellerName ?? "",
       quantity: row.quantity,
+      ...(options.offerQuantityOf ? { quantityPrecision: quantity?.precision ?? null, quantityStep: quantity?.step ?? null, quantityMetadataPending: quantity === null } : {}),
       capability: "gift-only",
       authorization: "authorized",
     };

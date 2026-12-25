@@ -196,19 +196,26 @@ function validPrecisionMetadata(precision: number | null | undefined): { ok: tru
   return { ok: true, precision };
 }
 
-export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity" | "quantityPrecision" | "kind">): PreviewGiftIssueCode[] {
+export function previewGiftQuantityIssues(item: Pick<PreviewGiftItem, "quantity" | "quantityPrecision" | "quantityStep" | "quantityMetadataPending" | "kind">): PreviewGiftIssueCode[] {
   const issues: PreviewGiftIssueCode[] = [];
-  const metadata = validPrecisionMetadata(item.quantityPrecision);
+  if (item.kind === "offer" && item.quantityMetadataPending) return ["gift-quantity-metadata-unsupported"];
+  const metadata = validPrecisionMetadata(item.kind === "bundle" ? 0 : item.quantityPrecision);
   if (!metadata.ok) return ["gift-quantity-metadata-unsupported"];
   if (typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0) return ["gift-item-quantity-invalid"];
   if (metadata.precision === 0) {
-    if (!Number.isSafeInteger(item.quantity)) issues.push("gift-item-quantity-invalid");
+    if (!Number.isSafeInteger(item.quantity) || (item.kind === "offer" && item.quantityStep != null
+      && (!Number.isSafeInteger(item.quantityStep) || item.quantityStep <= 0 || item.quantity % item.quantityStep !== 0))) issues.push("gift-item-quantity-invalid");
     return issues;
   }
   const factor = 10 ** metadata.precision;
   const scaled = item.quantity * factor;
   if (!Number.isSafeInteger(Math.round(scaled)) || Math.abs(scaled - Math.round(scaled)) > 1e-9 || Math.round(scaled) < 1) {
     issues.push("gift-item-quantity-invalid");
+  }
+  if (item.kind === "offer" && item.quantityStep != null) {
+    const step = item.quantityStep * factor;
+    if (!Number.isSafeInteger(Math.round(step)) || Math.round(step) < 1 || Math.abs(step - Math.round(step)) > 1e-9
+      || Math.round(scaled) % Math.round(step) !== 0) return ["gift-item-quantity-invalid"];
   }
   return issues;
 }
@@ -269,9 +276,8 @@ export function previewGiftItemsIssues(
     else if (item.authorization !== "authorized") issues.push({ code: "gift-item-unauthorized", index, key: item.key });
     if (mode === "choice") {
       if (item.quantity !== 1) issues.push({ code: "gift-choice-quantity-not-one", index, key: item.key });
-    } else {
-      for (const code of previewGiftQuantityIssues(item)) issues.push({ code, index, key: item.key });
     }
+    for (const code of previewGiftQuantityIssues(item)) issues.push({ code, index, key: item.key });
   });
   return issues;
 }

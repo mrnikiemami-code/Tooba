@@ -75,10 +75,14 @@ public sealed class OfferReadModelComposer(
                 product?.PrimaryMediaAssetId,
                 product?.BrandName,
                 product?.VariantLabel,
+                UnitQuantityDecimalPlaces: product?.UnitQuantityDecimalPlaces ?? 0,
+                UnitQuantityStep: product?.UnitQuantityStep,
+                UnitRoundingMode: product?.UnitRoundingMode,
                 SellerPartyId: offer.SellerPartyId,
                 OfferRevision: offer.UpdatedAt.ToString("O"),
                 SaleCapable: offer.SaleCapable,
-                GiftCapable: offer.GiftCapable);
+                GiftCapable: offer.GiftCapable,
+                UnitQuantityMetadataAvailable: product is not null);
         }).ToArray();
     }
 
@@ -158,6 +162,7 @@ public sealed class OfferReadModelComposer(
             fulfillment?.ShippingMethodIds ?? [])
         {
             SaleCapable = offer.SaleCapable,
+            UnitQuantityMetadataAvailable = product is not null,
             GiftCapable = offer.GiftCapable,
         };
     }
