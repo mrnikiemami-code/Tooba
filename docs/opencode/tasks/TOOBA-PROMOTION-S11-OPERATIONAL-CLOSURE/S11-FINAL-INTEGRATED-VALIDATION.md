@@ -19,6 +19,11 @@ git rev-parse HEAD
 Result: fast-forward `837b03a6c..787d84a3b`, `HEAD` matched the expected SHA
 `787d84a3bc79e55250817010b62c82020131de30` before validation changes.
 
+The remote handoff commit `6874ee50cf04a2c7c9b9d2fe67f7832c4dc6559b`
+(`docs(promotion): publish integrated S11 validation handoff for Claude`) was fetched after the
+validation run. It adds only `VALIDATE-INTEGRATED-PROMOTION.md`, leaving the tested Promotion
+source tree unchanged; the validation commit was replayed on top of it for remote parity.
+
 ## 2. Mechanical and test changes in this validation pass
 
 - `src/frontend/app/admin/promotions/design-preview/preview-funding-plans.mount.test.tsx`:
