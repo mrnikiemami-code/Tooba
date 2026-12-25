@@ -610,7 +610,7 @@ public sealed class CampaignContractStoreTests
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts, ScopeResolver? resolver = null) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts.PartnersRegistry, facts.GiftLookup,
             facts.OfferGateway, facts.BundleLookup, facts.PriceGateway, resolver ?? new ScopeResolver(),
-            new LanguageRegistry());
+            new LanguageRegistry(), currencyReferences: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         new("IRR", null, [benefit], [plan ?? PlatformPlan()], new LimitsInput("limited", 1_000_000, 100, 2,
@@ -691,13 +691,22 @@ public sealed class CampaignContractStoreTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
         public Dictionary<Guid, OfferGiftAvailabilityFact> GiftAvailability { get; } = [];
         public Dictionary<Guid, OfferReference> Offers { get; } = [];
         public Dictionary<Guid, PriceQuote> Prices { get; } = [];
+
+        public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
+
+        public Task<IReadOnlyList<SystemCurrencyView>> ListActiveAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SystemCurrencyView>>(Currencies);
+
+        public Task<bool> IsActiveAsync(string code, CancellationToken cancellationToken) =>
+            Task.FromResult(Currencies.Any(currency => currency.Code == code));
+
 
         public ICommercialPartnerRegistry PartnersRegistry => this;
         public IOfferGiftEligibilityLookup GiftLookup => this;

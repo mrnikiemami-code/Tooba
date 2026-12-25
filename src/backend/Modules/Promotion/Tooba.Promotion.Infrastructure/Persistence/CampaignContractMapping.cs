@@ -370,6 +370,7 @@ internal static class CampaignContractMapping
                 t.HasCheckConstraint("ck_gift_commitments_authority", "authority IN ('marketplace','supplier')");
                 t.HasCheckConstraint("ck_gift_commitments_market", "char_length(market) BETWEEN 1 AND 16 AND market = btrim(market)");
                 t.HasCheckConstraint("ck_gift_commitments_currency", "currency ~ '^[A-Z]{3}$'");
+                t.HasCheckConstraint("ck_gift_commitments_currency_scale", "currency_decimal_places IS NOT NULL AND currency_decimal_places BETWEEN 0 AND 4");
                 t.HasCheckConstraint("ck_gift_commitments_channel", "sales_channel BETWEEN 0 AND 5");
                 t.HasCheckConstraint("ck_gift_commitments_amounts", "quantity > 0 AND unit_price_minor > 0 AND total_minor > 0 AND customer_charge_minor = 0");
             });

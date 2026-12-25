@@ -25,7 +25,8 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
     IPromotionUseCaseGuard guard, ICommercialPartnerRegistry partners,
     IOfferGiftEligibilityLookup giftEligibility, IOfferLookupGateway offers,
     IOfferBundleLookup bundles, IPriceLookupGateway prices, IPromotionItemScopeResolver scopeResolver,
-    ILanguageLookup languages, ICurrentEdition? edition = null, ICatalogCartQuantityPolicyGateway? giftQuantityPolicies = null) : ICampaignContractStore
+    ILanguageLookup languages, ICurrentEdition? edition = null, ICatalogCartQuantityPolicyGateway? giftQuantityPolicies = null,
+    ICurrencyReferenceReader? currencyReferences = null) : ICampaignContractStore
 {
     private const string ZeroFingerprint = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -1770,6 +1771,13 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         if (!string.Equals(currency, (document.Currency ?? "").Trim().ToUpperInvariant(), StringComparison.Ordinal))
             throw ConfirmRejected();
 
+        // Read the active scale from the Pricing-owned registry, never locale/ISO guesses.
+        if (currencyReferences is null) throw ConfirmRejected();
+        var configured = await currencyReferences.ListActiveAsync(token);
+        var matched = configured.Where(row => string.Equals(row.Code, currency, StringComparison.Ordinal)).ToArray();
+        if (matched.Length != 1 || matched[0].DecimalPlaces is < 0 or > 4) throw ConfirmRejected();
+        var decimalPlaces = matched[0].DecimalPlaces;
+
         var quotes = new Dictionary<Guid, PriceQuote>();
         var byChannel = new Dictionary<SalesChannel, SortedSet<Guid>>();
         foreach (var row in rows)
@@ -1793,7 +1801,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                     || !string.Equals((quote.Market ?? "").Trim(), market, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals((quote.Currency ?? "").Trim().ToUpperInvariant(), currency,
                         StringComparison.Ordinal)
-                    || quote.Amount <= 0m)
+                    || quote.Amount <= 0m || !quote.IsAuthored)
                     throw ConfirmRejected();
                 quotes[offerId] = quote;
             }
@@ -1806,7 +1814,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 || !references.GiftReferenceOffers.TryGetValue(offerId, out var offerRef))
                 throw ConfirmRejected();
             var supplier = ResolveGiftSupplier(row.Row, references);
-            var unitMinor = ToMinorUnits(quote.Amount, currency);
+            var unitMinor = ToMinorUnits(quote.Amount, decimalPlaces);
             long totalMinor;
             long[] amounts;
             try
@@ -1827,7 +1835,7 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
                 row.IsTier ? null : row.Row.RowId, row.IsTier ? (Guid?)row.Row.RowId : null, row.Row.RowKind,
                 offerId, row.Row.BundleId, row.Row.BundleRevision, row.Row.Quantity, supplier, row.Authority,
                 row.Plan.PlanId, market, currency, (int)offerRef.Channel, quote.PriceId, unitMinor, totalMinor,
-                now));
+                now, decimalPlaces));
             var planAllocations = row.Plan.Allocations ?? [];
             for (var index = 0; index < planAllocations.Count; index++)
             {
@@ -1840,14 +1848,15 @@ internal sealed partial class CampaignContractStore(PromotionDbContext db, ICloc
         return (headers, shares);
     }
 
-    private static long ToMinorUnits(decimal amount, string currency)
+    private static long ToMinorUnits(decimal amount, int decimalPlaces)
     {
-        if (amount <= 0m) throw ConfirmRejected();
+        if (amount <= 0m || decimalPlaces is < 0 or > 4) throw ConfirmRejected();
         try
         {
-            var factor = currency is "IRR" or "JPY" or "KRW" ? 1m : 100m;
-            var minor = decimal.Round(amount * factor, 0, MidpointRounding.AwayFromZero);
-            if (minor <= 0m || minor > long.MaxValue) throw ConfirmRejected();
+            var minor = amount;
+            for (var place = 0; place < decimalPlaces; place++) minor *= 10m;
+            if (minor <= 0m || minor > long.MaxValue || minor != decimal.Truncate(minor))
+                throw ConfirmRejected();
             return (long)minor;
         }
         catch (OverflowException)

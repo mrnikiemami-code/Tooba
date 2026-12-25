@@ -42,6 +42,8 @@ public sealed class CampaignGiftCommitment
     public string Market { get; private set; } = "";
     /// <summary>ISO 4217 currency of the contract document and resolved price.</summary>
     public string Currency { get; private set; } = "";
+    /// <summary>Frozen authored minor-unit scale; null only on legacy pre-scale commitments.</summary>
+    public int? CurrencyDecimalPlaces { get; private set; }
     /// <summary>Offer sales channel used for price resolution.</summary>
     public int SalesChannel { get; private set; }
     /// <summary>Resolved active base price identity.</summary>
@@ -60,13 +62,13 @@ public sealed class CampaignGiftCommitment
         Guid? giftItemId, Guid? tierGiftId, string rowKind, Guid referenceOfferId, Guid? bundleId,
         long? bundleRevision, decimal quantity, Guid supplierPartyId, string authority, Guid planId,
         string market, string currency, int salesChannel, Guid priceId, long unitPriceMinor, long totalMinor,
-        DateTimeOffset committedAt)
+        DateTimeOffset committedAt, int currencyDecimalPlaces)
     {
         if (commitmentId == Guid.Empty || revisionId == Guid.Empty || benefitId == Guid.Empty
             || giftItemId == Guid.Empty || tierGiftId == Guid.Empty || referenceOfferId == Guid.Empty
             || bundleId == Guid.Empty || supplierPartyId == Guid.Empty || planId == Guid.Empty
             || priceId == Guid.Empty || !CampaignQuantity.IsExactAtAnyScale(quantity, rowKind == "bundle" ? 0 : 6) || unitPriceMinor <= 0 || totalMinor <= 0
-            || committedAt == default)
+            || committedAt == default || currencyDecimalPlaces is < 0 or > 4)
             throw Invalid();
         if ((giftItemId is not null) == (tierGiftId is not null)) throw Invalid();
         var offer = rowKind == "offer";
@@ -86,7 +88,8 @@ public sealed class CampaignGiftCommitment
             GiftItemId = giftItemId, TierGiftId = tierGiftId, RowKind = rowKind,
             ReferenceOfferId = referenceOfferId, BundleId = bundleId, BundleRevision = bundleRevision,
             Quantity = quantity, SupplierPartyId = supplierPartyId, Authority = authority, PlanId = planId,
-            Market = normalizedMarket, Currency = normalizedCurrency, SalesChannel = salesChannel,
+            Market = normalizedMarket, Currency = normalizedCurrency, CurrencyDecimalPlaces = currencyDecimalPlaces,
+            SalesChannel = salesChannel,
             PriceId = priceId, UnitPriceMinor = unitPriceMinor, TotalMinor = totalMinor,
             CustomerChargeMinor = 0, CommittedAt = committedAt,
         };

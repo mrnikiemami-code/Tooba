@@ -35,8 +35,14 @@ public readonly record struct AuthoredCurrency
         return new AuthoredCurrency(code);
     }
 
-    /// <summary>Decimal scale. IRR, JPY, and KRW have none; other currencies use two digits.</summary>
-    public int Scale => Value is "IRR" or "JPY" or "KRW" ? 0 : 2;
+    /// <summary>Canonical authored scale; the existing zero/two-digit policy is retained
+    /// and supported three-decimal currencies use their full minor-unit precision.</summary>
+    public int Scale => Value switch
+    {
+        "IRR" or "JPY" or "KRW" => 0,
+        "BHD" or "IQD" or "JOD" or "KWD" or "LYD" or "OMR" or "TND" => 3,
+        _ => 2,
+    };
 
     /// <inheritdoc />
     public override string ToString() => Value;

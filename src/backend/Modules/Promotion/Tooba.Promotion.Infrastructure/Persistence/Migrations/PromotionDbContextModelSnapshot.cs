@@ -1796,6 +1796,10 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<int?>("CurrencyDecimalPlaces")
+                        .HasColumnType("integer")
+                        .HasColumnName("currency_decimal_places");
+
                     b.Property<long>("CustomerChargeMinor")
                         .HasColumnType("bigint")
                         .HasColumnName("customer_charge_minor");
@@ -1888,6 +1892,8 @@ namespace Tooba.Promotion.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_gift_commitments_channel", "sales_channel BETWEEN 0 AND 5");
 
                             t.HasCheckConstraint("ck_gift_commitments_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_gift_commitments_currency_scale", "currency_decimal_places IS NOT NULL AND currency_decimal_places BETWEEN 0 AND 4");
 
                             t.HasCheckConstraint("ck_gift_commitments_identity", "(row_kind = 'offer' AND bundle_id IS NULL AND bundle_revision IS NULL) OR (row_kind = 'bundle' AND bundle_id IS NOT NULL AND bundle_revision IS NOT NULL AND bundle_revision >= 1)");
 
