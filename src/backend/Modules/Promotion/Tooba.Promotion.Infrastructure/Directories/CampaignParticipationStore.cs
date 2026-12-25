@@ -373,14 +373,18 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         var hasContract = await db.Set<CampaignContractRevision>().AsNoTracking()
             .AnyAsync(x => x.CampaignId == r.CampaignId && x.RevisionNumber == r.CampaignRevision, token);
         var terms = hasContract ? await TryGetTermsAsync(r.CampaignId, r.CampaignRevision, token) : null;
-        var termsMatch = terms is not null && IsActiveLifecycle(terms.Lifecycle)
+        // Read authority and response authority are distinct. Never return a document that
+        // does not belong to this durable letter, even when the caller owns the request.
+        var termsMatch = terms is not null && terms.RevisionNumber == r.CampaignRevision
             && string.Equals(terms.TermsFingerprint, r.TermsFingerprint, StringComparison.Ordinal)
             && terms.ParticipationDeadline == r.ResponseDeadline;
-        var termsStale = hasContract && (!current || !termsMatch);
-        var canAccept = current && r.IsOpen(now) && termsMatch;
+        var termsCurrent = termsMatch && IsActiveLifecycle(terms!.Lifecycle);
+        var termsStale = hasContract && (!current || !termsCurrent);
+        var canRespond = current && r.IsOpen(now) && (!hasContract || termsCurrent);
+        var canAccept = canRespond && termsCurrent;
         return new SellerParticipationLetter(r.RequestId, r.CampaignId, r.CampaignName, r.EffectiveFrom,
             r.EffectiveTo, r.ResponseDeadline, Status(r, now, current), Roles(r.Roles), r.CreatedAt,
-            r.RespondedAt, current && r.IsOpen(now), canAccept, terms, termsStale);
+            r.RespondedAt, canRespond, canAccept, termsMatch ? terms : null, termsStale);
     }
 
     private static bool IsActiveLifecycle(string lifecycle) =>

@@ -300,6 +300,37 @@ public sealed class CampaignParticipationStoreTests
     }
 
     [Fact]
+    public async Task Letter_with_mismatched_request_fingerprint_never_exposes_other_terms()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await SeedScope(db, campaignId, Offer);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, SellerC);
+        var resolver = new ScopeResolver { Sellers = [SellerA] };
+        var contracts = Store(db, facts, resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await contracts.SaveDraftAsync(scope, 1, "Consent", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        await contracts.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value,
+            "confirmed", null, null, default);
+
+        // Simulate an inconsistent historic request without modifying the stored contract.
+        var row = await db.Set<CampaignParticipationRequest>().SingleAsync();
+        var requestId = row.RequestId;
+        db.Entry(row).Property(x => x.TermsFingerprint).CurrentValue = new string('f', 64);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var participation = new CampaignParticipationStore(db, new FixedClock(), new SeqIds(),
+            new AllowGuard(), resolver, contracts);
+        var letter = await participation.GetLetterAsync(SellerA, requestId, default);
+        Assert.Null(letter.Terms);
+        Assert.True(letter.TermsStale);
+        Assert.False(letter.CanRespond);
+        Assert.False(letter.CanAccept);
+    }
+
+    [Fact]
     public async Task Platform_exclusion_cannot_address_a_seller_owned_campaign()
     {
         await using var db = new PromotionDbContext(Db());
