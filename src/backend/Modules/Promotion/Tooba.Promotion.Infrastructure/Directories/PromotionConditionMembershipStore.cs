@@ -255,7 +255,8 @@ internal sealed class PromotionConditionMembershipStore(PromotionDbContext db, I
             // A standalone committed scope edit cannot bypass the workspace product population proof.
             if (await db.Set<PromotionConditionNode>().AsNoTracking().AnyAsync(x =>
                 x.PromotionVersionId == version.PromotionVersionId
-                && x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily, token)) Invalid();
+                && (x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
+                    || x.PredicateFamily == PromotionConditionNode.SalePriceFamily), token)) Invalid();
 
             var added = await db.Database.SqlQuery<int>($"""
                 SELECT count(*)::integer AS "Value"

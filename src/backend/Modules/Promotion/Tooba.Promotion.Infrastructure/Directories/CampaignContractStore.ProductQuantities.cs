@@ -34,29 +34,44 @@ internal sealed partial class CampaignContractStore
     }
 
     // SaveDraft and Confirm use the same owner proof, inside their existing transaction.
-    private async Task<PersistedScope?> RequireProductQuantityScopeAsync(CommercialCampaign campaign,
+    private async Task<PersistedScope?> RequireTypedConditionScopeAsync(CommercialCampaign campaign,
         string currency, CancellationToken token)
     {
-        var count = await (from node in db.Set<PromotionConditionNode>().AsNoTracking()
-                           join version in db.Set<PromotionVersion>().AsNoTracking()
-                               on node.PromotionVersionId equals version.PromotionVersionId
-                           join rule in db.Promotions.AsNoTracking()
-                               on version.PromotionId equals rule.PromotionId
-                           where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
-                               && version.State == "draft"
-                               && node.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
-                           select node.NodeId).CountAsync(token);
-        if (count == 0) return null;
-
-        var scope = await BuildPersistedScopeAsync(campaign, token);
+        var counts = await (from node in db.Set<PromotionConditionNode>().AsNoTracking()
+                            join version in db.Set<PromotionVersion>().AsNoTracking()
+                                on node.PromotionVersionId equals version.PromotionVersionId
+                            join rule in db.Promotions.AsNoTracking()
+                                on version.PromotionId equals rule.PromotionId
+                            where rule.CampaignId == campaign.CampaignId && rule.RuleSchemaVersion == 1
+                                && version.State == "draft"
+                                && (node.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
+                                    || node.PredicateFamily == PromotionConditionNode.SalePriceFamily)
+                            select node.PredicateFamily).GroupBy(x => x).Select(g => new { Family = g.Key, Count = g.Count() })
+                            .ToArrayAsync(token);
+        if (counts.Length == 0) return null;
+        var quantityCount = counts.SingleOrDefault(x => x.Family == PromotionConditionNode.ProductQuantityFamily)?.Count ?? 0;
+        var priceCount = counts.SingleOrDefault(x => x.Family == PromotionConditionNode.SalePriceFamily)?.Count ?? 0;
+        var scope = await BuildPersistedScopeAsync(campaign, token, expectedCurrency: currency);
         var operands = ProductOperands(scope.Conditions.Root).ToArray();
-        if (operands.Length != count) throw ScopeRejected();
-        var proof = await scopeResolver.ReadQualificationProductsAsync(campaign.SellerPartyId,
-            campaign.Market, currency, new(scope.Spec, scope.DirectBatches, scope.StoredSelector,
-                scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups)), token);
-        foreach (var operand in operands)
-            operand.RequireExactProducts(proof.Complete, proof.ProductIds);
+        if (operands.Length != quantityCount || CountPrice(scope.Conditions.Root) != priceCount) throw ScopeRejected();
+        if (priceCount > 0)
+        {
+            if (scope.StoredSelector is null) throw ScopeRejected();
+            await scopeResolver.RequireStoredSalePriceScopeAsync(campaign.Market, currency, scope.StoredSelector,
+                new StoredScopeProbe(db, scope.Groups), token);
+        }
+        if (quantityCount > 0)
+        {
+            var proof = await scopeResolver.ReadQualificationProductsAsync(campaign.SellerPartyId,
+                campaign.Market, currency, new(scope.Spec, scope.DirectBatches, scope.StoredSelector,
+                    scope.StoredSelector is null ? null : new StoredScopeProbe(db, scope.Groups)), token);
+            foreach (var operand in operands)
+                operand.RequireExactProducts(proof.Complete, proof.ProductIds);
+        }
         return scope;
+
+        static int CountPrice(CampaignParticipationConditionNode? n) =>
+            n is null ? 0 : (n.SalePrice is null ? 0 : 1) + n.Children.Sum(CountPrice);
 
         static IEnumerable<PromotionProductQuantityOperands> ProductOperands(CampaignParticipationConditionNode? n)
         {

@@ -6,6 +6,14 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class ItemScopeResolver
 {
+    public async Task RequireStoredSalePriceScopeAsync(string? market, string currency,
+        PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token)
+    {
+        var ctx = Context(currency);
+        if (market is null || market != ctx.Market) Invalid();
+        await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
+    }
+
     // The approved authoring form uses From for every unary operator. Accept the previous
     // server-side To convention for lt/lte only when From is absent. Never accept both.
     internal static bool TryReadSalePrice(PromotionItemScopeSelector node, string currency,

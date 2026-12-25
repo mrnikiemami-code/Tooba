@@ -45,7 +45,9 @@ public sealed record CampaignParticipationConditionNode(
     string Kind, string? Operator, bool Excluding, string? Fact, bool IncludeDescendants,
     int MemberCount, IReadOnlyList<CampaignParticipationConditionNode> Children,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    PromotionProductQuantityOperands? ProductQuantities = null);
+    PromotionProductQuantityOperands? ProductQuantities = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PromotionSalePriceOperands? SalePrice = null);
 
 /// <summary>Campaign scope mode for sellers: "all_items" or a persisted condition tree.</summary>
 public sealed record CampaignParticipationConditionSummary(

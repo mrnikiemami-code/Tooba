@@ -122,6 +122,11 @@ public interface IPromotionItemScopeResolver
         PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token) =>
         throw new NotSupportedException("Stored dynamic scope requires the owning resolver.");
 
+    /// <summary>Validate exact stored dynamic shape and owner market before accepting typed price terms.</summary>
+    Task RequireStoredSalePriceScopeAsync(string? market, string currency, PromotionStoredScopeSelector selector,
+        IPromotionStoredScopeProbe probe, CancellationToken token) =>
+        throw new NotSupportedException("Stored price scope requires the owning resolver.");
+
     /// <summary>Current seller-specific relevance of a bounded authored member page, not frozen consent or availability.</summary>
     Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,
         string kind, IReadOnlyList<Guid> ids, CancellationToken token) =>

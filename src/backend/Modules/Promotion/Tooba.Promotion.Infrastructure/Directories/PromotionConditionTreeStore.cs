@@ -43,7 +43,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
                     .OrderByDescending(x => x.RevisionNumber).Select(x => x.Currency).FirstOrDefaultAsync(token)
                 : null;
             var workspace = db.ActiveCampaignWorkspaceTransaction is not null;
-            if (!workspace && await HasProductQuantitiesAsync(versionId, token)) Invalid();
+            if (!workspace && await HasWorkspaceOnlyConditionsAsync(versionId, token)) Invalid();
             var adoptionScope = new AdoptionScope(owner.SellerPartyId,
                 campaign?.Market ?? (workspace ? input.WorkspaceMarket : null),
                 workspace ? input.WorkspaceCurrency : currency, workspace && campaign is not null);
@@ -76,7 +76,9 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
             foreach (var adoption in adoptions)
                 await CopyItemScopeMembersAsync(adoption, token);
             await tx.CommitAsync(token);
-            return new(nodes[0].NodeId, nodes.Count, version.Revision, adoptions.FirstOrDefault()?.Market);
+            return new(nodes[0].NodeId, nodes.Count, version.Revision, adoptions.FirstOrDefault()?.Market
+                ?? (nodes.Any(n => n.PredicateFamily is PromotionConditionNode.SalePriceFamily or PromotionConditionNode.ProductQuantityFamily)
+                    ? adoptionScope.Market : null));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -109,8 +111,19 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         if (input is null || nodes.Count >= PromotionVersion.MaxConditionNodes) Invalid();
         var children = input.Children ?? Array.Empty<PromotionConditionReplacementNode>();
         PromotionConditionNode node;
-        if (input.SalePrice is not null) Invalid(); // Held until Items placement and immutable material are wired.
-        if (input.ProductQuantities is { } quantities)
+        if (input.SalePrice is { } salePrice)
+        {
+            if (!adoptionScope.Workspace || parent is null || adoptionScope.Currency is null || adoptionScope.Market is null
+                || input.GroupOperator is not null || input.TargetFact is not null || input.ComparisonOperator is not null
+                || input.IncludeDescendants || input.Scalar is not null || input.ReferenceSet is not null
+                || input.QualifyingQuantity is not null || input.ProductQuantities is not null
+                || input.DirectReferenceIds is not null || input.SelectionSetId is not null
+                || input.SelectionSetRevision is not null || input.SelectionSetMemberCount is not null
+                || children.Count != 0) Invalid();
+            node = PromotionConditionNode.CreateSalePrice(ids.NewId(), versionId, parent, sort,
+                salePrice, adoptionScope.Currency!, now);
+        }
+        else if (input.ProductQuantities is { } quantities)
         {
             // Only the workspace transaction reaches the authoritative contract admission after
             // replacing the Items tree. A standalone replace cannot introduce this material.
@@ -273,7 +286,7 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         try
         {
             version = await RequireVersionAsync(scope, versionId, true, token);
-            if (await HasProductQuantitiesAsync(versionId, token)) Invalid();
+            if (await HasWorkspaceOnlyConditionsAsync(versionId, token)) Invalid();
             var parent = await RequireParentAsync(versionId, parentId, token);
             var now = clock.UtcNow;
             // Serialize all writers on the same version before examining sibling order/cardinality.
@@ -444,9 +457,10 @@ internal sealed class PromotionConditionTreeStore(PromotionDbContext db, IClock 
         }).ToArray();
     }
 
-    private Task<bool> HasProductQuantitiesAsync(Guid versionId, CancellationToken token) =>
+    private Task<bool> HasWorkspaceOnlyConditionsAsync(Guid versionId, CancellationToken token) =>
         db.Set<PromotionConditionNode>().AsNoTracking().AnyAsync(x => x.PromotionVersionId == versionId
-            && x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily, token);
+            && (x.PredicateFamily == PromotionConditionNode.ProductQuantityFamily
+                || x.PredicateFamily == PromotionConditionNode.SalePriceFamily), token);
 
     private async Task<PromotionVersion> RequireVersionAsync(PromotionMembershipScope scope, Guid versionId,
         bool tracked, CancellationToken token)
