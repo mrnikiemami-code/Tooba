@@ -337,6 +337,44 @@ public sealed class CampaignParticipationStoreTests
     }
 
     [Fact]
+    public async Task Confirmed_roster_pages_and_filters_only_persisted_current_recipients()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await SeedScope(db, campaignId, Offer);
+        var facts = new Facts();
+        facts.Offers[Offer] = OfferReference(Offer, SellerC);
+        var sellers = Enumerable.Range(1, 25).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
+        var resolver = new ScopeResolver { Sellers = sellers };
+        var contracts = Store(db, facts, resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await contracts.SaveDraftAsync(scope, 1, "Roster", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        await contracts.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var calendar = new MutableClock();
+        var participation = new CampaignParticipationStore(db, calendar, new SeqIds(), new AllowGuard(), resolver, contracts);
+        var page = await participation.GetRosterAsync(scope, draft.RevisionNumber, 2, null, default);
+        Assert.Equal(25, page.TotalCount);
+        Assert.Equal(20, page.PageSize);
+        Assert.Equal(sellers.Skip(20).ToArray(), page.Rows.Select(x => x.SellerPartyId).ToArray());
+        Assert.All(page.Rows, row => Assert.True(row.CanExclude));
+
+        await participation.ExcludeAsync(scope, draft.RevisionNumber, sellers[24], default);
+        var filtered = await participation.GetRosterAsync(scope, draft.RevisionNumber, 1, [sellers[24], SellerC], default);
+        var excluded = Assert.Single(filtered.Rows);
+        Assert.Equal(1, filtered.TotalCount);
+        Assert.Equal(CampaignParticipationStatuses.Excluded, excluded.Status);
+        Assert.False(excluded.CanExclude);
+        Assert.Empty((await participation.GetRosterAsync(scope, draft.RevisionNumber, 1, [], default)).Rows);
+        calendar.UtcNow = Deadline.AddSeconds(1);
+        var expired = await participation.GetRosterAsync(scope, draft.RevisionNumber, 1, [sellers[0]], default);
+        Assert.Equal(CampaignParticipationStatuses.Expired, Assert.Single(expired.Rows).Status);
+        Assert.False(Assert.Single(expired.Rows).CanExclude);
+        await Assert.ThrowsAsync<ContractOperationException>(() =>
+            participation.GetRosterAsync(scope, draft.RevisionNumber + 1, 1, null, default));
+    }
+
+    [Fact]
     public async Task Platform_exclusion_cannot_address_a_seller_owned_campaign()
     {
         await using var db = new PromotionDbContext(Db());

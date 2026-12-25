@@ -111,6 +111,7 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
 
     public async Task<CampaignParticipationSummary> GetSummaryAsync(PromotionCampaignScope scope, CancellationToken token)
     {
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
         var campaign = await RequireCampaignAsync(scope, tracked: false, token);
         if (campaign.SellerPartyId != scope.EffectiveOwnerSellerId)
             throw new ContractOperationException(PromotionErrorCodes.Missing);
@@ -126,12 +127,51 @@ internal sealed class CampaignParticipationStore(PromotionDbContext db, IClock c
         var superseded = await db.CampaignParticipationRequests.AsNoTracking()
             .CountAsync(x => x.CampaignId == campaign.CampaignId && (current == null || x.CampaignRevision != current
                 || x.TermsFingerprint != campaign.ParticipationFingerprint), token);
+        await tx.CommitAsync(token);
         return new CampaignParticipationSummary(campaign.CampaignId, campaign.Status, current,
             current != null ? campaign.ParticipationDeadline : null, counts.Sum(x => x.Count),
             Count(CampaignParticipationStatuses.Pending), Count(CampaignParticipationStatuses.Accepted),
             Count(CampaignParticipationStatuses.Declined), Count(CampaignParticipationStatuses.Expired),
             superseded + Count(CampaignParticipationStatuses.Superseded),
             Count(CampaignParticipationStatuses.Excluded));
+    }
+
+    public async Task<CampaignParticipationRosterPage> GetRosterAsync(PromotionCampaignScope scope, long revision,
+        int page, IReadOnlyCollection<Guid>? matchingSellerIds, CancellationToken token)
+    {
+        if (revision < 1 || page is < 1 or > 100000 || matchingSellerIds is { Count: >= 2000 }
+            || matchingSellerIds?.Contains(Guid.Empty) == true) Invalid();
+        await using var tx = await CampaignWorkspaceStoreTransaction.BeginAsync(db, IsolationLevel.RepeatableRead, token);
+        var campaign = await RequireCampaignAsync(scope, tracked: false, token);
+        if (campaign.SellerPartyId != scope.EffectiveOwnerSellerId)
+            throw new ContractOperationException(PromotionErrorCodes.Missing);
+        if (await ResolveCurrentRevisionAsync(campaign, token) != revision
+            || string.IsNullOrWhiteSpace(campaign.ParticipationFingerprint))
+            throw new ContractOperationException(PromotionErrorCodes.ParticipationTermsUnavailable);
+
+        var now = clock.UtcNow;
+        var rows = db.CampaignParticipationRequests.AsNoTracking()
+            .Where(x => x.CampaignId == campaign.CampaignId && x.CampaignRevision == revision
+                && x.TermsFingerprint == campaign.ParticipationFingerprint);
+        if (matchingSellerIds is not null)
+        {
+            var allowed = matchingSellerIds.Distinct().ToArray();
+            // Empty search result means no matching recipients, never an unrestricted query.
+            if (allowed.Length == 0)
+            {
+                await tx.CommitAsync(token);
+                return new CampaignParticipationRosterPage(campaign.CampaignId, revision, page, MaxPageSize, 0, []);
+            }
+            rows = rows.Where(x => allowed.Contains(x.SellerPartyId));
+        }
+        var total = await rows.CountAsync(token);
+        var selected = await rows.OrderBy(x => x.SellerPartyId)
+            .Skip((page - 1) * MaxPageSize).Take(MaxPageSize).ToArrayAsync(token);
+        var result = selected.Select(x => new CampaignParticipationRosterRow(x.SellerPartyId, null,
+            Roles(x.Roles), x.EffectiveStatus(now), x.Status == CampaignParticipationStatuses.Accepted
+            || (x.Status == CampaignParticipationStatuses.Pending && now < x.ResponseDeadline))).ToArray();
+        await tx.CommitAsync(token);
+        return new CampaignParticipationRosterPage(campaign.CampaignId, revision, page, MaxPageSize, total, result);
     }
 
     public async Task<SellerParticipationInboxPage> ListForSellerAsync(Guid sellerPartyId, string? statusFilter, int page,
