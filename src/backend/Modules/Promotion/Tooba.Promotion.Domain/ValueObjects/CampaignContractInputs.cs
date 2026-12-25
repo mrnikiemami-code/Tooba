@@ -27,6 +27,7 @@ public sealed record BenefitInput(
     IReadOnlyList<BenefitCapInput> Caps,
     string? SetPriceScopeMode = null, string? SetPriceScopeBinding = null)
 {
+    /// <summary>Exact invariant readback of the repeat step.</summary>
     public string? RepeatStepExact => RepeatStep is { } step ? CampaignQuantity.ExactText(step) : null;
 }
 
@@ -34,6 +35,7 @@ public sealed record BenefitInput(
 public sealed record GiftRowInput(Guid RowId, string RowKind, Guid? OfferId, Guid? BundleId,
     long? BundleRevision, decimal Quantity)
 {
+    /// <summary>Exact invariant readback of the awarded quantity.</summary>
     public string QuantityExact => CampaignQuantity.ExactText(Quantity);
 }
 
@@ -48,7 +50,9 @@ public sealed record TierInput(Guid TierId, string Basis, decimal? QuantityFrom,
     long? SpendFromMinor, long? SpendToMinor, IReadOnlyList<TierComponentInput> Components,
     IReadOnlyList<GiftRowInput> Gifts, IReadOnlyList<TierCapInput> Caps)
 {
+    /// <summary>Exact invariant readback of the inclusive lower bound.</summary>
     public string? QuantityFromExact => QuantityFrom is { } from ? CampaignQuantity.ExactText(from) : null;
+    /// <summary>Exact invariant readback of the inclusive upper bound.</summary>
     public string? QuantityToExact => QuantityTo is { } to ? CampaignQuantity.ExactText(to) : null;
 }
 
@@ -60,6 +64,7 @@ public sealed record TierComponentInput(Guid ComponentId, string ComponentKind, 
 public sealed record BenefitCapInput(Guid BenefitId, string Unit, long? CapAmount,
     decimal? QuantityAmount = null, short? QuantityPrecision = null)
 {
+    /// <summary>Exact invariant readback of the physical cap.</summary>
     public string? QuantityAmountExact => QuantityAmount is { } amount ? CampaignQuantity.ExactText(amount) : null;
 }
 

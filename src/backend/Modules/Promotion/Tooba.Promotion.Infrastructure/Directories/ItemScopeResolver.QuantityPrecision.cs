@@ -6,6 +6,7 @@ namespace Tooba.Promotion.Infrastructure.Directories;
 
 internal sealed partial class ItemScopeResolver
 {
+    /// <inheritdoc />
     public async Task<int?> ReadQuantityPrecisionAsync(Guid? ownerSellerId, string? market,
         string currency, PromotionQualificationScope scope, CancellationToken token)
     {
