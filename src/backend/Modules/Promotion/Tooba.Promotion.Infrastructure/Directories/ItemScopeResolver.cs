@@ -129,7 +129,7 @@ internal sealed class ItemScopeResolver(
             IncludeCategoriesSet ? IncludeCategories : null, ExcludeCategories.Count > 0 ? ExcludeCategories : null);
     }
 
-    private static bool ConstantSelectionMatches(string? op, IReadOnlyList<string>? refs, string value)
+    internal static bool ConstantSelectionMatches(string? op, IReadOnlyList<string>? refs, string value)
     {
         if (refs is not { Count: > 0 }) return false;
         var list = refs.Select(r => r.Trim().ToLowerInvariant()).Where(r => r.Length > 0).ToArray();
@@ -844,6 +844,43 @@ internal sealed class ItemScopeResolver(
                 sellerIds.UnionWith(rows.Where(x => eligible.ContainsKey(x.OfferId)).Select(x => x.SellerPartyId));
             }
         }
+    }
+
+    /// <summary>Large stored Dynamic recipient derivation: one active Offer page at a time,
+    /// bounded Pricing/Catalog facts and exact Promotion membership probes.</summary>
+    public async Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId,
+        string currency, PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token)
+    {
+        var ctx = Context(currency);
+        var matcher = await StoredScopeMatcher.PrepareAsync(selector, probe, ctx.Market, ctx.Currency, token);
+        var sellerIds = new HashSet<Guid>();
+        var filter = new OfferItemScopeFilter(SellerIds: ownerSellerId is { } owner ? [owner] : null,
+            Channel: ctx.Channel);
+        await foreach (var rows in ActiveOfferPagesAsync(filter, token))
+        {
+            var eligiblePrices = await prices.GetEligiblePricesAsync(rows.Select(x => x.OfferId).ToArray(),
+                BasePriceFilter(ctx), token);
+            var eligible = rows.Where(x => eligiblePrices.ContainsKey(x.OfferId)).ToArray();
+            if (eligible.Length == 0) continue;
+            var variantIds = eligible.Select(x => x.CatalogVariantId).Distinct().ToArray();
+            var existing = (await catalog.ResolveExistingVariantIdsAsync(variantIds, token)).ToHashSet();
+            if (existing.Count == 0) continue;
+            var facts = (await catalog.GetVariantFactsAsync(existing.ToArray(), "fa-IR", token)).ToDictionary(x => x.VariantId);
+            if (existing.Any(id => !facts.ContainsKey(id))) Invalid();
+            var candidates = eligible.Where(row => existing.Contains(row.CatalogVariantId)).Select(row =>
+            {
+                var fact = facts[row.CatalogVariantId];
+                return new StoredScopeCandidate(fact.ProductId, row.CatalogVariantId, fact.BrandId,
+                    row.SellerPartyId, fact.CategoryIds);
+            }).ToArray();
+            var keys = candidates.SelectMany(x => x.CategoryIds.Concat(new[] {
+                x.ProductId, x.VariantId, x.SellerId, x.BrandId ?? Guid.Empty
+            })).Where(x => x != Guid.Empty).Distinct().ToArray();
+            var matched = await probe.ReadMatchesAsync(keys, token);
+            foreach (var candidate in candidates)
+                if (matcher.Matches(candidate, matched)) sellerIds.Add(candidate.SellerId);
+        }
+        return sellerIds.OrderBy(x => x).ToArray();
     }
 
     private async IAsyncEnumerable<IReadOnlyList<OfferItemScopeRow>> ActiveOfferPagesAsync(

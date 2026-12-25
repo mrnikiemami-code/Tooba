@@ -73,6 +73,20 @@ public sealed record PromotionItemScopeSellerRosterResult(
     string Status, IReadOnlyList<string> IssueCodes, int TotalCount, int Page, int PageSize,
     IReadOnlyList<PromotionItemScopeSellerRosterRow> Rows);
 
+/// <summary>Internal stored condition tree for recipient derivation. Set keys are Promotion-owned
+/// copied identities, never browser-authored item-scope source references.</summary>
+public sealed record PromotionStoredScopeSelector(string Kind, string? Operator, string? Field,
+    string? LeafOperator, Guid? SelectionSetId, IReadOnlyList<string>? Codes,
+    IReadOnlyList<PromotionStoredScopeSelector>? Children);
+
+/// <summary>Probe exact stored set membership within the owning Promotion transaction.</summary>
+public interface IPromotionStoredScopeProbe
+{
+    Task<bool> HasIntersectionAsync(IReadOnlyList<Guid> selectionSetIds, CancellationToken token);
+    Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> ReadMatchesAsync(IReadOnlyCollection<Guid> candidateIds,
+        CancellationToken token);
+}
+
 /// <summary>Single server-side resolver for counts, matched rows, candidates and seller derivation.</summary>
 public interface IPromotionItemScopeResolver
 {
@@ -91,6 +105,11 @@ public interface IPromotionItemScopeResolver
                 new PromotionItemScopeSpec("direct", batch, null), token));
         return sellers.OrderBy(x => x).ToArray();
     }
+
+    /// <summary>Derives recipients from a large stored boolean tree without materializing its members.</summary>
+    Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId, string currency,
+        PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token) =>
+        throw new NotSupportedException("Stored dynamic scope requires the owning resolver.");
 
     /// <summary>Current seller-specific relevance of a bounded authored member page, not frozen consent or availability.</summary>
     Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,

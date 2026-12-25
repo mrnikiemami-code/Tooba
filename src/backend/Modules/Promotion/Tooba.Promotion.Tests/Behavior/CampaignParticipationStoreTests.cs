@@ -170,6 +170,25 @@ public sealed class CampaignParticipationStoreTests
     }
 
     [Fact]
+    public async Task Large_dynamic_scope_uses_owning_selection_probe_for_recipients()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        var members = Enumerable.Range(1, 41).Select(i => new Guid(i, 0, 0, new byte[8])).ToArray();
+        await SeedScope(db, campaignId, members, fact: "product_id");
+        var resolver = new ScopeResolver { Sellers = [SellerA], StoredProbeCandidate = members[0] };
+        var store = Store(db, new Facts(), resolver);
+        var scope = new PromotionCampaignScope(campaignId, null);
+        var draft = await store.SaveDraftAsync(scope, 1, "Consent", EffectiveFrom, EffectiveTo, "IR",
+            Document(PercentageBenefit(Guid.NewGuid(), 1000)), default);
+        await store.TransitionAsync(scope, draft.CampaignRevision, draft.RevisionId!.Value, "confirmed", null, null, default);
+        Assert.NotNull(resolver.LastStoredSelector);
+        Assert.Equal(0, resolver.Calls);
+        Assert.Contains(members[0], Assert.Single(resolver.StoredProbeMatches!.Values));
+        Assert.Equal(1, await db.Set<CampaignParticipationRequest>().CountAsync());
+    }
+
+    [Fact]
     public async Task Large_letter_uses_selection_identity_and_bounded_pages_with_exact_request_authority()
     {
         await using var db = new PromotionDbContext(Db());
@@ -333,7 +352,7 @@ public sealed class CampaignParticipationStoreTests
     private static Task SeedScope(PromotionDbContext db, Guid campaignId, Guid offerId) => SeedScope(db, campaignId, [offerId]);
 
     private static async Task SeedScope(PromotionDbContext db, Guid campaignId, IReadOnlyList<Guid> offerIds,
-        IReadOnlyList<Guid>? second = null, bool approvedUnion = false)
+        IReadOnlyList<Guid>? second = null, bool approvedUnion = false, string fact = "offer_id")
     {
         var campaign = CommercialCampaign.CreateDraft(campaignId, null, "Consent", EffectiveFrom, EffectiveTo, Now, "IR");
         db.Add(campaign);
@@ -354,7 +373,7 @@ public sealed class CampaignParticipationStoreTests
         if (second is not null) AddLeaf(second, 1);
         void AddLeaf(IReadOnlyList<Guid> values, int order)
         {
-            var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, parent, order, "offer_id",
+            var node = PromotionConditionNode.CreateDirectTarget(Guid.NewGuid(), versionId, parent, order, fact,
                 "in", false, Now);
             node.ApplyMembershipDelta(values.Count, 0);
             db.Add(node);
@@ -507,6 +526,17 @@ public sealed class CampaignParticipationStoreTests
         public int Calls { get; private set; }
         public PromotionItemScopeSpec? LastScope { get; private set; }
         public List<Guid[]> ReceivedDirectOffers { get; } = [];
+        public Guid StoredProbeCandidate { get; set; }
+        public PromotionStoredScopeSelector? LastStoredSelector { get; private set; }
+        public IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>? StoredProbeMatches { get; private set; }
+
+        public async Task<IReadOnlyList<Guid>> ListEligibleSellersFromStoredDynamicAsync(Guid? ownerSellerId,
+            string currency, PromotionStoredScopeSelector selector, IPromotionStoredScopeProbe probe, CancellationToken token)
+        {
+            LastStoredSelector = selector;
+            StoredProbeMatches = await probe.ReadMatchesAsync([StoredProbeCandidate], token);
+            return Sellers.ToArray();
+        }
         public Task<IReadOnlyList<Guid>?> ReadSellerRelevantScopeMembersAsync(Guid sellerId, string? market, string currency,
             string kind, IReadOnlyList<Guid> ids, CancellationToken token)
             => Task.FromResult<IReadOnlyList<Guid>?>(ids.Take(1).ToArray());

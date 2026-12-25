@@ -40,7 +40,8 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         PromotionItemScopeSpec? Spec,
         IReadOnlyList<CampaignParticipationScopeGroup> Groups,
         CampaignParticipationConditionSummary Conditions,
-        IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches = null);
+        IAsyncEnumerable<PromotionItemScopeDirect>? DirectBatches = null,
+        PromotionStoredScopeSelector? StoredSelector = null);
 
     private sealed record TargetLeaf(string Fact, string Operator, IReadOnlyList<Guid> Ids);
 
@@ -625,8 +626,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         {
             selling = persisted.DirectBatches is { } batches
                 ? await scopeResolver.ListEligibleSellersFromDirectBatchesAsync(campaign.SellerPartyId, revision.Currency, batches, token)
-                : await scopeResolver.ListAllEligibleSellerIdsAsync(campaign.SellerPartyId,
-                    revision.Currency, persisted.Spec ?? throw ScopeRejected(), token);
+                : persisted.StoredSelector is { } stored
+                    ? await scopeResolver.ListEligibleSellersFromStoredDynamicAsync(campaign.SellerPartyId,
+                        revision.Currency, stored, new StoredScopeProbe(db, persisted.Groups), token)
+                    : await scopeResolver.ListAllEligibleSellerIdsAsync(campaign.SellerPartyId,
+                        revision.Currency, persisted.Spec ?? throw ScopeRejected(), token);
             if (selling is null) throw ScopeRejected();
         }
         catch (ContractOperationException)
@@ -729,10 +733,11 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                 && x.ComparisonOperator == "in" && x.PredicateFact is ("offer_id" or "product_id" or "variant_id"));
         var legacyDirect = !approvedEnvelope && targetNodes.Length > 0
             && targetNodes.All(x => x.PredicateFact == "offer_id");
-        // The union/intersection of direct authored IDs can be computed/paged by Promotion.
-        // General dynamic boolean scope still uses its existing semantics.
+        // All large authored membership stays in Promotion. Direct conditions stream the
+        // union/intersection; general boolean predicates use exact membership probes.
         var streamDirect = materializeForRecipients && !includeInline && (approvedDirect || legacyDirect);
-        var loadIds = includeInline || (materializeForRecipients && !streamDirect);
+        var probeDynamic = materializeForRecipients && !includeInline && !streamDirect;
+        var loadIds = includeInline;
         var members = !loadIds || setIds.Length == 0
             ? Array.Empty<PromotionConditionMember>()
             : await memberQuery.ToArrayAsync(token);
@@ -831,6 +836,7 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
             or "seller_party_id")))
             throw ScopeRejected();
 
+        var storedKeys = new Dictionary<PromotionItemScopeSelector, Guid>(ReferenceEqualityComparer.Instance);
         PromotionItemScopeSelector? Build(Guid nodeId)
         {
             var node = byId[nodeId];
@@ -873,8 +879,10 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
                     "neq" => "ne",
                     _ => throw ScopeRejected(),
                 };
-                return new PromotionItemScopeSelector("leaf", null, field, leafOperator,
+                var selectorLeaf = new PromotionItemScopeSelector("leaf", null, field, leafOperator,
                     leaf.Ids.Select(x => x.ToString("D")).ToArray(), null, null, null, null);
+                if (probeDynamic) storedKeys.Add(selectorLeaf, setByNode[node.NodeId].SelectionSetId);
+                return selectorLeaf;
             }
             if (node.NodeKind != "group") throw ScopeRejected();
             var childIds = childrenByParent.TryGetValue(nodeId, out var childNodes)
@@ -907,8 +915,53 @@ internal sealed class CampaignContractStore(PromotionDbContext db, IClock clock,
         }
         var selector = Build(scopeRoot.NodeId);
         if (selector is null) throw ScopeRejected();
+        if (probeDynamic)
+        {
+            PromotionStoredScopeSelector StoreNode(PromotionItemScopeSelector node) => new(node.Kind, node.Operator,
+                node.Field, node.LeafOperator, storedKeys.TryGetValue(node, out var setId) ? setId : null,
+                node.Field is "market" or "currency" ? node.RefIds : null,
+                node.Children?.Select(StoreNode).ToArray());
+            return new PersistedScope(null, groups, conditions, StoredSelector: StoreNode(selector));
+        }
         return new PersistedScope(materializeForRecipients ? new PromotionItemScopeSpec("dynamic", null, selector) : null,
             groups, conditions);
+    }
+
+    // Only set identities derived from the validated campaign scope may be probed. The callback
+    // runs in the same serializable confirmation transaction and never accesses another module.
+    private sealed class StoredScopeProbe(PromotionDbContext context,
+        IReadOnlyList<CampaignParticipationScopeGroup> groups) : IPromotionStoredScopeProbe
+    {
+        private readonly Guid[] allowed = groups.SelectMany(x => x.Selections ??
+            Array.Empty<CampaignParticipationScopeReference>()).Select(x => x.SelectionSetId).Distinct().ToArray();
+
+        public async Task<bool> HasIntersectionAsync(IReadOnlyList<Guid> selectionSetIds, CancellationToken token)
+        {
+            var ids = selectionSetIds.Distinct().ToArray();
+            if (ids.Length == 0 || ids.Any(id => !allowed.Contains(id))) throw ScopeRejected();
+            if (ids.Length == 1) return true; // Exact positive nonempty count already verified.
+            return await context.Set<PromotionConditionMember>().AsNoTracking()
+                .Where(x => ids.Contains(x.SelectionSetId)).GroupBy(x => x.ReferenceId)
+                .Where(g => g.Count() == ids.Length).AnyAsync(token);
+        }
+
+        public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> ReadMatchesAsync(
+            IReadOnlyCollection<Guid> candidateIds, CancellationToken token)
+        {
+            var result = new Dictionary<Guid, HashSet<Guid>>();
+            foreach (var chunk in candidateIds.Where(x => x != Guid.Empty).Distinct().Chunk(200))
+            {
+                var matches = await context.Set<PromotionConditionMember>().AsNoTracking()
+                    .Where(x => allowed.Contains(x.SelectionSetId) && chunk.Contains(x.ReferenceId))
+                    .Select(x => new { x.SelectionSetId, x.ReferenceId }).ToArrayAsync(token);
+                foreach (var row in matches)
+                {
+                    if (!result.TryGetValue(row.SelectionSetId, out var set)) result[row.SelectionSetId] = set = [];
+                    set.Add(row.ReferenceId);
+                }
+            }
+            return result.ToDictionary(x => x.Key, x => (IReadOnlySet<Guid>)x.Value);
+        }
     }
 
     private async IAsyncEnumerable<PromotionItemScopeDirect> StreamDirectBatchesAsync(
