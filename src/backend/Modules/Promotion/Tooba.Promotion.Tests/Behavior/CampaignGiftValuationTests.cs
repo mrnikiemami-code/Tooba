@@ -262,6 +262,58 @@ public sealed class CampaignGiftReferenceOfferTests
         Assert.Equal(2, await db.Set<CampaignGiftCommitment>().AsNoTracking().CountAsync());
     }
 
+    [Theory]
+    [InlineData("IRR", 0, "123", 123L)]
+    [InlineData("USD", 2, "1.23", 123L)]
+    [InlineData("KWD", 3, "1.234", 1234L)]
+    public async Task Confirmation_uses_active_registry_currency_precision(string currency, int scale,
+        string amountText, long expectedMinor)
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Currencies.Clear();
+        facts.Currencies.Add(new SystemCurrencyView(currency, currency, currency, scale, 0));
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace,
+            decimal.Parse(amountText, System.Globalization.CultureInfo.InvariantCulture), currency, true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var document = Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)) with { Currency = currency };
+        var draft = await store.SaveDraftAsync(scope, 1, "Currency", Now.AddMinutes(-1), null, "IR", document, default);
+        await store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default);
+        var commitment = await db.Set<CampaignGiftCommitment>().AsNoTracking().SingleAsync();
+        Assert.Equal(expectedMinor, commitment.UnitPriceMinor);
+        Assert.Equal(expectedMinor, commitment.TotalMinor);
+        Assert.Equal(0L, commitment.CustomerChargeMinor);
+    }
+
+    [Fact]
+    public async Task Confirmation_rejects_missing_currency_and_sub_minor_price_without_commitment()
+    {
+        await using var db = new PromotionDbContext(Db());
+        var campaignId = Guid.NewGuid();
+        await Seed(db, campaignId);
+        var facts = new Facts();
+        facts.Currencies.Clear();
+        facts.Offers[Offer] = OfferReference(Offer, Seller);
+        facts.GiftFacts[Offer] = new OfferGiftEligibilityFact(Offer, true, false, true, true);
+        facts.Prices[Offer] = new PriceQuote(Guid.NewGuid(), Offer, "IR", SalesChannel.Marketplace, 1.234m, "USD", true, true);
+        var store = Store(db, facts);
+        var scope = new PromotionCampaignScope(campaignId, Seller);
+        var document = Document(GiftBenefit(Guid.NewGuid(), Guid.NewGuid(), Offer, 1m)) with { Currency = "USD" };
+        var draft = await store.SaveDraftAsync(scope, 1, "Currency", Now.AddMinutes(-1), null, "IR", document, default);
+        await ExpectCode(() => store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default),
+            PromotionErrorCodes.CampaignConfirmRejected);
+        facts.Currencies.Add(new SystemCurrencyView("USD", "US Dollar", "USD", 2, 0));
+        await ExpectCode(() => store.TransitionAsync(scope, 2, draft.RevisionId!.Value, "confirmed", null, null, default),
+            PromotionErrorCodes.CampaignConfirmRejected);
+        Assert.Empty(await db.Set<CampaignGiftCommitment>().AsNoTracking().ToArrayAsync());
+        Assert.Empty(await db.Set<CampaignGiftCommitmentShare>().AsNoTracking().ToArrayAsync());
+    }
+
     private static void SeedBundleFacts(Facts facts)
     {
         var key = new BundleRevisionKey(BundleId, 1);
@@ -301,7 +353,7 @@ public sealed class CampaignGiftReferenceOfferTests
 
     private static CampaignContractStore Store(PromotionDbContext db, Facts facts) =>
         new(db, new FixedClock(), new SeqIds(), new AllowGuard(), facts, facts, facts, facts, facts,
-            new ScopeResolver(), new LanguageRegistry());
+            new ScopeResolver(), new LanguageRegistry(), currencyReferences: facts);
 
     private static CampaignContractDocument Document(BenefitInput benefit, FundingPlanInput? plan = null) =>
         DocumentWith([benefit], [plan ?? SellerPlan()]);
@@ -367,7 +419,7 @@ public sealed class CampaignGiftReferenceOfferTests
     }
 
     private sealed class Facts : ICommercialPartnerRegistry, IOfferGiftEligibilityLookup, IOfferLookupGateway,
-        IOfferBundleLookup, IPriceLookupGateway
+        IOfferBundleLookup, IPriceLookupGateway, ICurrencyReferenceReader
     {
         public Dictionary<Guid, CommercialPartnerReference> Partners { get; } = [];
         public Dictionary<Guid, OfferGiftEligibilityFact> GiftFacts { get; } = [];
@@ -376,6 +428,13 @@ public sealed class CampaignGiftReferenceOfferTests
         public Dictionary<BundleRevisionKey, BundleDefinitionReference> Bundles { get; } = [];
         public Dictionary<BundleRevisionKey, BundleAvailabilityFact> BundleAvailability { get; } = [];
         public Dictionary<Guid, PriceQuote> Prices { get; } = [];
+        public List<SystemCurrencyView> Currencies { get; } = [new("IRR", "Iranian Rial", "IRR", 0, 0)];
+
+        public Task<IReadOnlyList<SystemCurrencyView>> ListActiveAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SystemCurrencyView>>(Currencies);
+
+        public Task<bool> IsActiveAsync(string code, CancellationToken cancellationToken) =>
+            Task.FromResult(Currencies.Any(currency => currency.Code == code));
 
         public Task<CommercialPartnerReference?> FindEligibleAsync(Guid partyId, CancellationToken cancellationToken) =>
             Task.FromResult(Partners.TryGetValue(partyId, out var found) && found.IsEligible ? found : null);
