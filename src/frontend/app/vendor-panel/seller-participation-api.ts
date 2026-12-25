@@ -482,7 +482,7 @@ function mapConditionNode(value: unknown, currency: string): SellerParticipation
   let salePrice: SellerParticipationConditionNode["salePrice"] = null;
   if (kind === "group") {
     if (!["all", "any", "not"].includes(operator ?? "") || fact != null
-      || children.length === 0 || (operator === "not" && children.length !== 1)) return null;
+      || (operator !== "all" && children.length === 0) || (operator === "not" && children.length !== 1)) return null;
   } else if (!fact || !operator || children.length !== 0) return null;
   if (fact === "qualifying_product_quantities") {
     const record = asRecord(rawQuantities);

@@ -173,3 +173,5 @@ Worker ref reverified as 0609bcd2d246ae28c48062d771ed3b93accf33dc. R04 exact F04
 
 ### Repair checkpoint R06 — bounded initial dynamic price/boolean read (source)
 - Initial typed-price and mixed OR/NOT selector resolves Pricing and Catalog on owner active Offer pages (20 per request), aligned with persisted matcher eligibility; no all-eligible ID, all-Offer, or all-facts fetch on this path. Exact memory-backed matching is bounded to 2,000 distinct results; the next match returns invalid/unavailable with zero result, never a truncated valid scope. Strict price eligibility for the same memory result uses bounded exact matched-ID batches, not a new broad global list. Existing no-price conjunction/direct/all acquisition remains unchanged. Test source/runtime and Graphify/AQ NOT_RUN; DEV should prove parity and 2000/2001 behavior, including duplicate/price/currency negatives and owner lanes.
+
+- R01 follow-up: the approved two-group envelope intentionally allows an empty ALL group (e.g. no qualifying terms). Keep that explicit identity valid on FE/BE; empty ANY/NOT remain rejected. Missing summary/children and missing typed operands still fail closed.

@@ -109,7 +109,8 @@ internal static class CampaignConsentScopeStore
             if (node.Children is null || node.MemberCount < 0) return false;
             if (node.Kind == "group")
                 return node.ProductQuantities is null && node.SalePrice is null && node.Fact is null
-                    && node.Operator is ("all" or "any" or "not") && node.Children.Count > 0
+                    && node.Operator is ("all" or "any" or "not")
+                    && (node.Operator == "all" || node.Children.Count > 0)
                     && (node.Operator != "not" || node.Children.Count == 1)
                     && node.Children.All(child => child is not null && Visit(child));
             if (node.Kind != "predicate" || node.Children.Count != 0 || node.Fact is null || node.Operator is null)
