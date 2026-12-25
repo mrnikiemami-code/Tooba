@@ -1,0 +1,514 @@
+{
+  "candidateBaseSha": "787d84a3bc79e55250817010b62c82020131de30",
+  "hostBinarySha256": "585D0F29223F9C9028152A1CD15F0810ED5F464823AA558A61F1D4AE432B5A95",
+  "managedHostRunId": "71f19a0dfca243b5b674dff9a263e13b",
+  "proofRunId": "my2dwroy",
+  "base": "http://127.0.0.1:5088",
+  "startedAt": "2026-12-25T02:41:45.778Z",
+  "finishedAt": "2026-12-25T02:41:53.382Z",
+  "elapsedSeconds": 7.604,
+  "total": 123,
+  "passed": 123,
+  "failed": 0,
+  "skipped": 0,
+  "created": {
+    "sellerA": "40b6ad24-030f-496c-a9d1-6879492585f4",
+    "platform": "4273dd5a-64aa-46ce-8162-622e5cb02cb7",
+    "workspaceRollback": "e9ddd179-9bae-45d2-ab31-d44361cdd900",
+    "sellerBWorkspace": "5479f53e-0752-44dd-8955-1d9286717937"
+  },
+  "checks": [
+    {
+      "name": "preflight admin dev-context 200",
+      "ok": true
+    },
+    {
+      "name": "preflight seller dev-contexts distinct A/B and admin actor",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A create 201",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A create id equals creationId",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A create Location seller route",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A create owner from boundary (injected owner ignored)",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A create revision 1",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A create replay same creationId returns same draft 201",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A replay same creationId different payload rejected 409",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B replay A creation rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin platform replay A creation rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller B replay A creation rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A list 200",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A list contains campaign A",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A list rows all owned by A",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B list 200",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B list excludes campaign A",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B list rows all owned by B",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A item readback 200 owner A revision 1",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A fresh contract draft readback",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A fresh rules empty",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B GET /v1/seller/promotion-campaigns/<A> rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B GET /v1/seller/promotion-campaigns/<A>/contract rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B PUT /v1/seller/promotion-campaigns/<A>/contract rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B PUT /v1/seller/promotion-campaigns/<A>/contract/workspace rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B GET /v1/seller/promotion-campaigns/<A>/rules rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B POST /v1/seller/promotion-campaigns/<A>/rules rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B POST /v1/seller/promotion-campaigns/<A>/contract/transitions rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B GET /v1/seller/promotion-campaigns/<A>/customer-targeting/tree rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 actor B with seller header A denied 403 seller.authorization.denied",
+      "ok": true
+    },
+    {
+      "name": "F02 actor A with seller header B denied 403 seller.authorization.denied",
+      "ok": true
+    },
+    {
+      "name": "F02 campaign A unchanged after cross-owner attempts",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) GET /v1/admin/promotion-campaigns/<A>/seller/<B> rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) GET /v1/admin/promotion-campaigns/<A>/seller/<B>/contract rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) PUT /v1/admin/promotion-campaigns/<A>/seller/<B>/contract rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) PUT /v1/admin/promotion-campaigns/<A>/seller/<B>/contract/workspace rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) GET /v1/admin/promotion-campaigns/<A>/seller/<B>/rules rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) GET /v1/admin/promotion-campaigns/<A>/seller/<B>/customer-targeting/tree rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(A) item readback 200 owner A",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(A) fresh contract readback 200",
+      "ok": true
+    },
+    {
+      "name": "F02 platform item route hides seller-owned campaign 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A contract save 200 revision 1 draft",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A contract save owner stays A despite injected owner",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A contract save document terms",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A contract readback matches saved revision 1",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A item readback revision 2 name v1 owner A",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A stale contract save rejected 409 revision_conflict",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A contract unchanged after stale save",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A stale workspace save (old revision) rejected 409",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A workspace save (wrong opened revision) rejected 409",
+      "ok": true
+    },
+    {
+      "name": "F02 seller route has no confirm endpoint",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A confirm transition 200 confirmed revision 1",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A confirmed readback 200",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A new version draft 200 revision 2",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A new version readback matches",
+      "ok": true
+    },
+    {
+      "name": "F01 seller A item readback revision 4 name v2 owner A",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(A) readback matches seller A saved history head",
+      "ok": true
+    },
+    {
+      "name": "F01 DB seller A has 2 contract revisions",
+      "ok": true
+    },
+    {
+      "name": "F01 DB seller A revision 1 preserved as superseded with confirmation",
+      "ok": true
+    },
+    {
+      "name": "F01 DB seller A revision 2 is new draft",
+      "ok": true
+    },
+    {
+      "name": "F01 DB seller A confirm transition recorded",
+      "ok": true
+    },
+    {
+      "name": "F01 DB seller A supersede transition recorded",
+      "ok": true
+    },
+    {
+      "name": "F01 DB seller A campaign head",
+      "ok": true
+    },
+    {
+      "name": "F01 platform create 201",
+      "ok": true
+    },
+    {
+      "name": "F01 platform create Location platform route",
+      "ok": true
+    },
+    {
+      "name": "F01 platform create owner null revision 1",
+      "ok": true
+    },
+    {
+      "name": "F01 platform item readback 200",
+      "ok": true
+    },
+    {
+      "name": "F01 platform fresh contract draft readback",
+      "ok": true
+    },
+    {
+      "name": "F01 platform create replay same payload on untouched draft returns same campaign 201",
+      "ok": true
+    },
+    {
+      "name": "F01 platform create replay payload mismatch rejected 409",
+      "ok": true
+    },
+    {
+      "name": "F01 platform contract save 200 revision 1 draft",
+      "ok": true
+    },
+    {
+      "name": "F01 platform contract save stays platform owned despite injected seller",
+      "ok": true
+    },
+    {
+      "name": "F01 platform contract save document terms",
+      "ok": true
+    },
+    {
+      "name": "F01 platform contract readback matches saved revision 1",
+      "ok": true
+    },
+    {
+      "name": "F01 platform item readback revision 2 name v1",
+      "ok": true
+    },
+    {
+      "name": "F01 platform stale contract save rejected 409 revision_conflict",
+      "ok": true
+    },
+    {
+      "name": "F01 platform contract unchanged after stale save",
+      "ok": true
+    },
+    {
+      "name": "F01 platform create replay after draft rename rejected 409 without mutation",
+      "ok": true
+    },
+    {
+      "name": "F01 DB platform single draft revision row",
+      "ok": true
+    },
+    {
+      "name": "F01 DB platform campaign head",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace campaign create 201 revision 1",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace fresh tree read 200 revision 1",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace fresh rules empty",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace fresh contract draft",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace invalid document rejected 400 campaign.validation",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace rollback leaves campaign revision 1 name intact",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace rollback leaves no contract revision",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace rollback leaves rules empty",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace rollback leaves customer tree unchanged",
+      "ok": true
+    },
+    {
+      "name": "F01 DB rollback persisted zero partial rows",
+      "ok": true
+    },
+    {
+      "name": "F01 DB rollback campaign row untouched",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace valid atomic save 200 revision 1 draft",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace valid save contract readback matches",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace valid save rule readback",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace valid save tree readback",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace valid save item readback revision 4",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace stale save (old revision) rejected 409",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace stale save (wrong opened revision) rejected 409",
+      "ok": true
+    },
+    {
+      "name": "F01 workspace contract unchanged after stale saves",
+      "ok": true
+    },
+    {
+      "name": "F01 DB workspace valid save persisted one tree/rule/revision",
+      "ok": true
+    },
+    {
+      "name": "F01 DB workspace revision row",
+      "ok": true
+    },
+    {
+      "name": "F01 DB workspace campaign head",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B create 201 owner B revision 1",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B fresh tree read 200 revision 1",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace invalid document rejected 400 campaign.validation",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace rollback leaves campaign revision 1 unchanged",
+      "ok": true
+    },
+    {
+      "name": "F02 DB seller B rollback persisted zero partial rows",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace valid atomic save 200 revision 1 draft",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace save funding mode seller",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace contract readback matches",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace rule readback",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B workspace tree readback",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B item readback revision 4",
+      "ok": true
+    },
+    {
+      "name": "F02 admin-seller(B) readback matches seller B saved head",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A read seller B campaign item rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A read seller B campaign contract rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A read seller B campaign rules rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A read seller B campaign tree rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller A write seller B campaign rejected 404 promotion.missing",
+      "ok": true
+    },
+    {
+      "name": "F02 seller B campaign unchanged after seller A attempts",
+      "ok": true
+    },
+    {
+      "name": "F01/F02 DB seller B workspace valid save persisted one tree/rule/revision",
+      "ok": true
+    },
+    {
+      "name": "F02 DB seller B revision row owned by B",
+      "ok": true
+    },
+    {
+      "name": "F02 DB seller B campaign head",
+      "ok": true
+    }
+  ]
+}

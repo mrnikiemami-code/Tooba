@@ -1,0 +1,86 @@
+{
+  "candidateBaseSha": "787d84a3bc79e55250817010b62c82020131de30",
+  "generatedAt": "2026-12-25T02:50:26.453Z",
+  "command": "node .tmp-dev-dual-edition/run-promotion-validation.mjs",
+  "groups": [
+    {
+      "name": "promotion-features-pure",
+      "files": 32,
+      "startedAt": "2026-12-25T02:42:49.042Z",
+      "elapsedMs": 632,
+      "exitCode": 0,
+      "tests": 171,
+      "pass": 171,
+      "fail": 0,
+      "skipped": 0,
+      "duration_ms": 589.9723
+    },
+    {
+      "name": "promotion-design-preview-pure",
+      "files": 31,
+      "startedAt": "2026-12-25T02:42:49.676Z",
+      "elapsedMs": 783,
+      "exitCode": 0,
+      "tests": 270,
+      "pass": 270,
+      "fail": 0,
+      "skipped": 0,
+      "duration_ms": 744.5298
+    },
+    {
+      "name": "vendor-panel-seller",
+      "files": 3,
+      "startedAt": "2026-12-25T02:42:50.459Z",
+      "elapsedMs": 162,
+      "exitCode": 0,
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "duration_ms": 123.3778
+    },
+    {
+      "name": "promotion-i18n-related",
+      "files": 12,
+      "startedAt": "2026-12-25T02:42:50.622Z",
+      "elapsedMs": 267,
+      "exitCode": 0,
+      "tests": 53,
+      "pass": 53,
+      "fail": 0,
+      "skipped": 0,
+      "duration_ms": 229.5786
+    },
+    {
+      "name": "supporting-design-system",
+      "files": 3,
+      "startedAt": "2026-12-25T02:42:50.890Z",
+      "elapsedMs": 139,
+      "exitCode": 0,
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0,
+      "duration_ms": 102.0781
+    },
+    {
+      "name": "promotion-design-preview-mounts",
+      "files": 5,
+      "startedAt": "2026-12-25T02:42:51.029Z",
+      "elapsedMs": 5589,
+      "exitCode": 0,
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "skipped": 0,
+      "duration_ms": 5483.7817
+    }
+  ],
+  "totals": {
+    "tests": 551,
+    "pass": 551,
+    "fail": 0,
+    "skipped": 0,
+    "elapsedMs": 7572
+  }
+}

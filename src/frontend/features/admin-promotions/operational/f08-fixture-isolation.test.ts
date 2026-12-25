@@ -91,3 +91,43 @@ test("F02/F08: seller roster uses authenticated seller lane and refuses missing 
     await assert.rejects(unavailable({ search: "", page: 1, pageSize: 8 }), /scope-unavailable/);
   }
 });
+
+test("R1: explicit null operational transport never invokes ambient admin in gift selection or roster", async () => {
+  const originalFetch = globalThis.fetch;
+  let ambient = 0;
+  globalThis.fetch = (async () => { ambient += 1; throw new Error("ambient fetch forbidden"); }) as typeof fetch;
+  try {
+    const query = { source: "offer" as const, page: 1, pageSize: 20, search: "" };
+    const adapter = createOperationalGiftSelectionAdapter(null);
+    await assert.rejects(adapter.readPage(query), /reference-unavailable/);
+    assert.deepEqual(await adapter.resolveSelected(["offer:11111111-1111-4111-8111-111111111111"]),
+      { status: "unavailable", rows: [], code: "reference-unavailable" });
+    for (const [request, lane] of [[null, "admin"], [null, "seller"], [undefined, "seller"]] as const) {
+      const roster = buildParticipationRosterQuery({ mode: "all" }, "IRR", "fa-IR", null, request, lane);
+      assert.ok(roster);
+      await assert.rejects(roster({ search: "", page: 1, pageSize: 8 }), /scope-unavailable/);
+    }
+    assert.equal(ambient, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("R1/F02: seller lane gift selection uses only seller-owned reference routes with the captured request", async () => {
+  const seller = "11111111-1111-4111-8111-111111111111";
+  const offer = "11111111-1111-4111-8111-222222222222";
+  const seen: string[] = [];
+  const adapter = createOperationalGiftSelectionAdapter(async (path, init) => {
+    seen.push(path);
+    assert.equal(init.method, "POST");
+    return new Response(JSON.stringify({ items: [{
+      offerId: offer, productTitle: "Gift", variantLabel: "Standard", sellerDisplayName: "Seller",
+      sellerPartyId: seller, currency: "IRR", amount: 1200, giftCapable: true, saleCapable: false, status: "active",
+    }], totalCount: 1 }));
+  }, { lane: "seller", sellerId: seller });
+  const page = await adapter.readPage({ source: "offer", page: 1, pageSize: 20, search: "gift" });
+  assert.equal(page.status, "ready");
+  assert.equal(page.rows.length, 1);
+  assert.equal(page.rows[0]?.sellerId, seller);
+  assert.deepEqual(seen, ["/v1/seller/offers/query"]);
+});
